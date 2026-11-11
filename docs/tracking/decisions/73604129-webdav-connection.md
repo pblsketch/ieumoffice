@@ -45,4 +45,4 @@ Drive와 다른 점:
 - 사용자는 설정 → 연동에서 WebDAV 서버를 더하고, 홈의 WebDAV에서 열고, 저장하면 서버에 올라간다.
 - 새 전송 경로가 하나 생긴다: 앱 ↔ 사용자가 적은 WebDAV 서버(목록, 내려받기, 올리기, 로그인). `PRIVACY.md`에 적었다. 앱이 정한 제3자 서버는 없다.
 - 새 PC 쪽 파일: `webdav-servers.json`(서버 목록, 비밀번호는 암호화), `webdav-cache/`(열어 본 사본과 `index.json`). 사본은 30일 안 열지 않고 올리지 못한 수정도 없으면 지운다.
-- 남은 것: 실제 서버(Nextcloud, 시놀로지 Digest, 자체 서명 인증서) 사람 확인. 단위 테스트는 가짜 서버로 로직만 확인했다. `docs/tracking/status.md`에 적었다.
+- 실제 서버 확인: WebDAV 테스트 서버(WsgiDAV)와 Nextcloud로 열기·저장을 확인했다. 남은 것은 Digest를 쓰는 Synology, 자체 서명 인증서 NAS, 느린 NAS다. 단위 테스트는 가짜 서버로 로직만 확인했다.
