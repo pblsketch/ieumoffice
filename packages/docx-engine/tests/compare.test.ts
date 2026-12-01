@@ -346,4 +346,25 @@ describe('document comparison (pictures, pending changes, ids)', () => {
     expect(summary.insertedParagraphs).toBe(1)
     expect(summary.deletedParagraphs).toBe(0)
   })
+
+  it('pairs edited paragraphs and rejects unrelated ones across large unanchored regions', async () => {
+    const left: string[] = []
+    const right: string[] = []
+    for (let i = 1; i <= 15; i++) {
+      left.push(
+        `<w:p><w:r><w:t>Metric ${i}: latency=${i * 10}ms, throughput=${500 - i * 10} ops/s across worker pool.</w:t></w:r></w:p>`,
+      )
+      right.push(
+        `<w:p><w:r><w:t>Metric ${i}: latency=${i * 8}ms, throughput=${600 - i * 10} ops/s across native pool.</w:t></w:r></w:p>`,
+      )
+    }
+    left.push(
+      '<w:p><w:r><w:t>Completely removed legacy paragraph alpha beta gamma.</w:t></w:r></w:p>',
+    )
+    right.push('<w:p><w:r><w:t>Freshly added closing note omega sigma tau.</w:t></w:r></w:p>')
+    const { summary } = await compare(left.join(''), right.join(''))
+    expect(summary.changedParagraphs).toBe(15)
+    expect(summary.deletedParagraphs).toBe(1)
+    expect(summary.insertedParagraphs).toBe(1)
+  })
 })
