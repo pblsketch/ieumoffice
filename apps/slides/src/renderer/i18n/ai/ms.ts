@@ -248,6 +248,11 @@ export const ms = {
   aiTplPreviewAlt: 'Pratonton muka depan {name}',
   aiTplAppliesToNew:
     'Slaid sedia ada kekal seperti asal. Templat ini digunakan untuk slaid yang dibuat oleh AI mulai sekarang.',
+  aiTplAppliesOnGenerate:
+    'Templat dipilih. Masukkan topik di bawah dan AI akan membina slaid dalam gaya ini.',
+  aiTplApplyToExisting: 'Gunakan pada slaid semasa',
+  aiTplApplyExistingPrompt:
+    'Gunakan templat yang dipilih pada semua slaid sedia ada sambil mengekalkan semua teks dan data sedia ada.',
   aiTplFontsNotice:
     'Fon templat disertakan dalam aplikasi ini. Program lain seperti PowerPoint mungkin memaparkan fon yang berbeza.',
   aiTplOpenFonts: 'Buka folder fon',

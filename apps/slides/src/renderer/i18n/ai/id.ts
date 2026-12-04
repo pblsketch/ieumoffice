@@ -249,6 +249,11 @@ export const id = {
   aiTplPreviewAlt: 'Pratinjau sampul {name}',
   aiTplAppliesToNew:
     'Slide yang sudah ada tidak berubah. Templat ini berlaku untuk slide yang dibuat AI mulai sekarang.',
+  aiTplAppliesOnGenerate:
+    'Templat dipilih. Masukkan topik di bawah dan AI akan membuat slide dengan gaya ini.',
+  aiTplApplyToExisting: 'Terapkan ke slide saat ini',
+  aiTplApplyExistingPrompt:
+    'Terapkan templat yang dipilih ke semua slide yang ada dengan tetap mempertahankan seluruh teks dan data yang ada.',
   aiTplFontsNotice:
     'Font templat sudah disertakan dalam aplikasi ini. Program lain seperti PowerPoint mungkin menampilkan font yang berbeda.',
   aiTplOpenFonts: 'Buka folder font',
