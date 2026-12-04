@@ -195,7 +195,7 @@ function isControlOrReplacement(ch: string): boolean {
   return code <= 0x1f || (code >= 0x7f && code <= 0x9f) || code === 0xfffd
 }
 
-let koreanLegacyDecoder: TextDecoder | null | undefined
+let koreanLegacyDecoder: { decode(input: Uint8Array): string } | null | undefined
 
 /**
  * A name-table string in a legacy Korean code page (Windows Wansung, platform 3 encoding 5, or
