@@ -5,7 +5,7 @@
  * call is a fake on DeckAccess; nothing here reaches a provider.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { listSlideTemplates } from '@genoffice/pipelines/slides/templates'
+import { listSlideTemplates, presentationStyleSheet } from '@genoffice/pipelines/slides/templates'
 import type { RenderSlide } from '@genoffice/pptx-render'
 import { createSlidesSkill, type DeckAccess } from '../src/renderer/ai/slides-skill'
 import {
@@ -36,6 +36,8 @@ vi.mock('@genoffice/pipelines/slides/templates', async (importOriginal) => {
 })
 
 const builtin = listSlideTemplates()[0]!
+// what the generator reads: the template text with its sizes on the presentation scale
+const builtinStyle = presentationStyleSheet(builtin.styleSheet)
 
 interface SavedFile {
   topic: string
@@ -220,10 +222,10 @@ describe('a built-in template is selected (6.2)', () => {
     expect(res.isError).toBeFalsy()
     expect(deck.generateStyleSkill).not.toHaveBeenCalled()
     expect(deck.stages).not.toContain('style')
-    expect(deck.planStyles).toEqual([builtin.styleSheet])
+    expect(deck.planStyles).toEqual([builtinStyle])
     expect(deck.pageCalls).toHaveLength(2)
     for (const args of deck.pageCalls) {
-      expect(args.style).toBe(builtin.styleSheet)
+      expect(args.style).toBe(builtinStyle)
       expect(args.templateDevices).toBe(true)
     }
   })
@@ -234,7 +236,7 @@ describe('a built-in template is selected (6.2)', () => {
     })
     await run(deck, pagesCall({ insert_mode: 'append' }))
     expect(deck.landModes).toEqual(['append'])
-    expect(deck.pageCalls[0]!.style).toBe(styleWithRequests(builtin.styleSheet, ['mostly blue']))
+    expect(deck.pageCalls[0]!.style).toBe(styleWithRequests(builtinStyle, ['mostly blue']))
     expect(deck.pageCalls[0]!.templateDevices).toBe(true)
     expect(deck.generateStyleSkill).not.toHaveBeenCalled()
   })
@@ -247,7 +249,7 @@ describe('a built-in template is selected (6.2)', () => {
     const res = await run(deck, call('regenerate_slide', { slideIndex: 1, brief: 'Redo it' }))
     expect(res.isError).toBeFalsy()
     expect(deck.pageCalls).toHaveLength(1)
-    expect(deck.pageCalls[0]!.style).toBe(styleWithRequests(builtin.styleSheet, ['mostly blue']))
+    expect(deck.pageCalls[0]!.style).toBe(styleWithRequests(builtinStyle, ['mostly blue']))
     expect(deck.pageCalls[0]!.templateDevices).toBe(true)
   })
 
@@ -308,9 +310,9 @@ describe('added requests (6.4)', () => {
     const deck = makeDeck({ selected: { kind: 'builtin', key: builtin.id } })
     await run(deck, topicCall({ style: 'mostly blue' }))
     expect(deck.stored()).toMatchObject({ key: builtin.id, adjustments: ['mostly blue'] })
-    const expected = styleWithRequests(builtin.styleSheet, ['mostly blue'])
+    const expected = styleWithRequests(builtinStyle, ['mostly blue'])
     expect(deck.pageCalls[0]!.style).toBe(expected)
-    expect(expected.startsWith(`${builtin.styleSheet}\n\n## Requests the user added`)).toBe(true)
+    expect(expected.startsWith(`${builtinStyle}\n\n## Requests the user added`)).toBe(true)
     expect(deck.generateStyleSkill).not.toHaveBeenCalled()
   })
 
@@ -320,7 +322,7 @@ describe('added requests (6.4)', () => {
     await run(deck, pagesCall({ insert_mode: 'append', style: 'serif titles' }))
     expect(deck.stored()?.adjustments).toEqual(['mostly blue', 'serif titles'])
     expect(deck.pageCalls.at(-1)!.style).toBe(
-      styleWithRequests(builtin.styleSheet, ['mostly blue', 'serif titles']),
+      styleWithRequests(builtinStyle, ['mostly blue', 'serif titles']),
     )
   })
 
@@ -333,7 +335,7 @@ describe('added requests (6.4)', () => {
     expect(res.isError).toBeFalsy()
     expect(deck.stored()?.adjustments).toEqual(['mostly blue'])
     expect(deck.pageCalls[0]!.style).toBe(
-      styleWithRequests(builtin.styleSheet, ['mostly blue', 'serif titles']),
+      styleWithRequests(builtinStyle, ['mostly blue', 'serif titles']),
     )
   })
 
@@ -345,7 +347,7 @@ describe('added requests (6.4)', () => {
     })
     await run(deck, topicCall({ style_template: builtin.id, style: 'mostly blue' }))
     expect(deck.stored()).toMatchObject({ key: 'Mine', adjustments: ['old request'] })
-    expect(deck.pageCalls[0]!.style).toBe(builtin.styleSheet)
+    expect(deck.pageCalls[0]!.style).toBe(builtinStyle)
     expect(deck.pageCalls[0]!.templateDevices).toBe(true)
   })
 
@@ -365,7 +367,7 @@ describe('added requests (6.4)', () => {
     await deck.templateSelection.clearRequests()
     await run(deck, topicCall())
     expect(deck.stored()).toMatchObject({ key: builtin.id, adjustments: [] })
-    expect(deck.pageCalls[0]!.style).toBe(builtin.styleSheet)
+    expect(deck.pageCalls[0]!.style).toBe(builtinStyle)
   })
 
   it('removing the selection goes back to an invented style', async () => {
@@ -389,7 +391,7 @@ describe('naming a template in the conversation (6.5)', () => {
     const res = await run(deck, topicCall({ style_template: builtin.id }))
     expect(res.output).not.toContain('Note:')
     expect(deck.stored()).toMatchObject({ kind: 'builtin', key: builtin.id, adjustments: [] })
-    expect(deck.pageCalls[0]!.style).toBe(builtin.styleSheet)
+    expect(deck.pageCalls[0]!.style).toBe(builtinStyle)
     expect(deck.pageCalls[0]!.templateDevices).toBe(true)
     expect(deck.changes.at(-1)).toBe(builtin.id)
   })
@@ -399,7 +401,7 @@ describe('naming a template in the conversation (6.5)', () => {
     await run(deck, topicCall({ style_template: `  ${builtin.name.toUpperCase()} ` }))
     expect(deck.stored()).toMatchObject({ kind: 'builtin', key: builtin.id })
     expect(deck.generateStyleSkill).not.toHaveBeenCalled()
-    expect(deck.pageCalls[0]!.style).toBe(builtin.styleSheet)
+    expect(deck.pageCalls[0]!.style).toBe(builtinStyle)
   })
 
   it('a saved style’s name', async () => {
@@ -423,7 +425,7 @@ describe('naming a template in the conversation (6.5)', () => {
     const deck = makeDeck({ saved: { [builtin.name]: plainSaved } })
     await run(deck, topicCall({ style_template: builtin.name }))
     expect(deck.stored()).toMatchObject({ kind: 'builtin', key: builtin.id })
-    expect(deck.pageCalls[0]!.style).toBe(builtin.styleSheet)
+    expect(deck.pageCalls[0]!.style).toBe(builtinStyle)
   })
 
   it('no selection, a built-in named with a style: the style is ignored and nothing is kept', async () => {
@@ -432,7 +434,7 @@ describe('naming a template in the conversation (6.5)', () => {
     await run(deck, topicCall({ style_template: builtin.id, style: 'Deep navy + gold system' }))
     expect(deck.stored()).toMatchObject({ kind: 'builtin', key: builtin.id, adjustments: [] })
     for (const args of deck.pageCalls) {
-      expect(args.style).toBe(builtin.styleSheet)
+      expect(args.style).toBe(builtinStyle)
       expect(args.style).not.toContain('Requests the user added')
     }
     expect(deck.generateStyleSkill).not.toHaveBeenCalled()
@@ -452,7 +454,7 @@ describe('naming a template in the conversation (6.5)', () => {
     })
     await run(deck, topicCall({ style_template: builtin.id, style: 'mostly blue' }))
     expect(deck.stored()).toMatchObject({ key: builtin.id, adjustments: [] })
-    expect(deck.pageCalls[0]!.style).toBe(builtin.styleSheet)
+    expect(deck.pageCalls[0]!.style).toBe(builtinStyle)
   })
 
   it('the selected template named again with a style: the request is kept and applied', async () => {
@@ -462,7 +464,7 @@ describe('naming a template in the conversation (6.5)', () => {
     await run(deck, topicCall({ style_template: builtin.name, style: 'serif titles' }))
     expect(deck.stored()?.adjustments).toEqual(['mostly blue', 'serif titles'])
     expect(deck.pageCalls[0]!.style).toBe(
-      styleWithRequests(builtin.styleSheet, ['mostly blue', 'serif titles']),
+      styleWithRequests(builtinStyle, ['mostly blue', 'serif titles']),
     )
   })
 
@@ -472,7 +474,7 @@ describe('naming a template in the conversation (6.5)', () => {
     })
     await run(deck, topicCall({ style_template: builtin.name }))
     expect(deck.stored()?.adjustments).toEqual(['mostly blue'])
-    expect(deck.pageCalls[0]!.style).toBe(styleWithRequests(builtin.styleSheet, ['mostly blue']))
+    expect(deck.pageCalls[0]!.style).toBe(styleWithRequests(builtinStyle, ['mostly blue']))
   })
 
   it('an unknown name: the selection stays, the note lists usable names, generation goes on with the selection', async () => {
@@ -490,7 +492,7 @@ describe('naming a template in the conversation (6.5)', () => {
     expect(res.output).toContain(builtin.name)
     expect(res.output).toContain('Mine')
     expect(deck.pageCalls).toHaveLength(2)
-    expect(deck.pageCalls[0]!.style).toBe(styleWithRequests(builtin.styleSheet, ['mostly blue']))
+    expect(deck.pageCalls[0]!.style).toBe(styleWithRequests(builtinStyle, ['mostly blue']))
   })
 
   it('an unknown name on a call that fails early: the failure still names the usable templates', async () => {
@@ -656,14 +658,14 @@ describe('the three tools (6.6)', () => {
     const res = await run(deck, call('save_style_template', { name: 'My Coral' }))
     expect(res.isError).toBeFalsy()
     expect(deck.saved['My Coral']).toMatchObject({
-      styleSkill: styleWithRequests(builtin.styleSheet, ['mostly blue']),
+      styleSkill: styleWithRequests(builtinStyle, ['mostly blue']),
       basedOn: builtin.id,
     })
     // and using it later carries the exemption along
     const later = makeDeck({ saved: deck.saved })
     await run(later, topicCall({ style_template: 'My Coral' }))
     expect(later.pageCalls[0]!.templateDevices).toBe(true)
-    expect(later.pageCalls[0]!.style).toBe(styleWithRequests(builtin.styleSheet, ['mostly blue']))
+    expect(later.pageCalls[0]!.style).toBe(styleWithRequests(builtinStyle, ['mostly blue']))
   })
 
   it('saving with a saved style selected after reopening stores its text merged with the requests', async () => {
@@ -688,9 +690,25 @@ describe('the three tools (6.6)', () => {
     const res = await run(deck, call('save_style_template', { name: 'Copy' }))
     expect(res.isError).toBeFalsy()
     expect(deck.saved['Copy']).toMatchObject({
-      styleSkill: 'PLAIN SAVED STYLE',
+      // a style from a template is read, and kept, on the presentation scale
+      styleSkill: presentationStyleSheet('PLAIN SAVED STYLE'),
       basedOn: builtin.id,
     })
+  })
+
+  it('a saved style from a template has its template part lifted, not the requests the user added', async () => {
+    const raw = styleWithRequests('Body 12pt; labels 9pt.', ['body text 16pt'])
+    const deck = makeDeck({
+      selected: { kind: 'saved', key: 'Mine' },
+      saved: { Mine: { ...plainSaved, styleSkill: raw, basedOn: builtin.id } },
+    })
+    await run(deck, topicCall())
+    const style = deck.pageCalls[0]!.style
+    expect(style).toBe(
+      styleWithRequests(presentationStyleSheet('Body 12pt; labels 9pt.'), ['body text 16pt']),
+    )
+    expect(style).toContain('Body 22pt; labels 14pt.')
+    expect(style).toContain('1. body text 16pt')
   })
 
   it('saving without a selection stores this window’s last style and no origin', async () => {
@@ -709,7 +727,8 @@ describe('the three tools (6.6)', () => {
     await run(deck, topicCall())
     await run(deck, call('save_style_template', { name: 'Copy' }))
     expect(deck.saved['Copy']).toMatchObject({
-      styleSkill: 'PLAIN SAVED STYLE',
+      // a style from a template is read, and kept, on the presentation scale
+      styleSkill: presentationStyleSheet('PLAIN SAVED STYLE'),
       basedOn: builtin.id,
     })
   })

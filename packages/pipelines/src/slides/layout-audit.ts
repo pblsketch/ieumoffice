@@ -541,3 +541,68 @@ export function formatAudit(issues: string[], round?: string): string {
     : "\n→ Immediately write another execute_slide_script to fix these issues (don't stop, don't ask the user, don't declare completion). els reflects the new positions after the last apply; compute from it directly. At most 2 fix rounds; only if still unresolved tell the user honestly.\n</layout-audit>"
   return head + body + tail
 }
+
+/** Type-size check of a generated page; mirrors PRESENTATION_MIN_* in templates/type-scale.ts */
+export const TYPE_MIN_TEXT_PT = 14
+export const TYPE_MIN_BODY_PT = 20
+/** Runs at this size and up are titles and figures, not body text */
+const TYPE_DISPLAY_PT = 32
+/** Fewer body characters than this are too little to call the body small */
+const TYPE_BODY_MIN_CHARS = 40
+
+interface TypeRun {
+  pt: number
+  chars: number
+}
+
+function collectTypeRuns(nodes: readonly RenderNode[], out: TypeRun[]): void {
+  for (const n of nodes) {
+    if (n.decoration) continue
+    if (n.type === 'group') collectTypeRuns((n as GroupRenderNode).children, out)
+    else if (n.type === 'shape' || n.type === 'text') {
+      for (const line of (n as ShapeRenderNode).text?.lines ?? [])
+        for (const r of line.runs) {
+          const chars = r.isBullet ? 0 : r.text.trim().length
+          if (chars > 0 && r.fontSizePx > 0)
+            out.push({ pt: Math.round(((r.fontSizePx * 72) / 96) * 10) / 10, chars })
+        }
+    }
+  }
+}
+
+/**
+ * Text too small for a projected deck: runs below 14pt, and body text (the
+ * runs under 32pt, weighted by characters) whose median sits below 20pt.
+ * For pages the AI writes; the page is 1280 px wide (96 px per inch). Not part
+ * of auditSlideLayout, whose output the command line promises.
+ */
+export function auditTypeScale(slide: RenderSlide): string[] {
+  const runs: TypeRun[] = []
+  collectTypeRuns(slide.nodes, runs)
+  const issues: string[] = []
+  const tiny = runs.filter((r) => r.pt < TYPE_MIN_TEXT_PT)
+  if (tiny.length > 0) {
+    const smallest = Math.min(...tiny.map((r) => r.pt))
+    issues.push(
+      `Text too small to read when projected: ${tiny.length} run(s) below ${TYPE_MIN_TEXT_PT}pt (smallest ${smallest}pt); raise them to ${TYPE_MIN_TEXT_PT}pt or more`,
+    )
+  }
+  const body = runs.filter((r) => r.pt < TYPE_DISPLAY_PT).sort((a, b) => a.pt - b.pt)
+  const total = body.reduce((n, r) => n + r.chars, 0)
+  if (total >= TYPE_BODY_MIN_CHARS) {
+    let seen = 0
+    let median = 0
+    for (const r of body) {
+      seen += r.chars
+      if (seen * 2 >= total) {
+        median = r.pt
+        break
+      }
+    }
+    if (median < TYPE_MIN_BODY_PT)
+      issues.push(
+        `Body text is ${median}pt, too small for a presentation: set body text to ${TYPE_MIN_BODY_PT}pt or more and cut the wording or split the page instead of shrinking it`,
+      )
+  }
+  return issues
+}

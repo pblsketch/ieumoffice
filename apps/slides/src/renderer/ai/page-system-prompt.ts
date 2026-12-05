@@ -7,7 +7,21 @@
  * only on request. tests/page-system-prompt.test.ts pins both.
  */
 
-import type { SlideTemplateEffect } from '@genoffice/pipelines/slides/templates'
+import {
+  PRESENTATION_MIN_BODY_PT,
+  PRESENTATION_MIN_TEXT_PT,
+  PRESENTATION_TYPE_SCALE,
+  type SlideTemplateEffect,
+} from '@genoffice/pipelines/slides/templates'
+
+/** "big titles 40-56, subtitles 24-32, …" from the shared presentation scale */
+function typeScaleLine(): string {
+  const s = PRESENTATION_TYPE_SCALE
+  return (
+    `big titles ${s.title.join('-')}, subtitles ${s.subtitle.join('-')}, body ${s.body.join('-')}, ` +
+    `labels, captions and sources ${s.label.join('-')}, hero KPI numbers ${s.hero.join('-')}`
+  )
+}
 
 export interface PageSystemPromptOptions {
   canvasW: number
@@ -80,14 +94,14 @@ export function buildPageSystemPrompt({
     'Element types:\n' +
     '- Shape: {"type":"shape","shape":"roundRect","x":80,"y":120,"w":360,"h":200,"fill":"#RRGGBB or #RRGGBBAA (AA=alpha, 00 transparent)","stroke":{"color":"#RRGGBB","widthPt":1},"paragraphs":[...optional label text, vertically centered...]}\n' +
     '  Allowed shape values: rect, roundRect, ellipse, triangle, rightArrow, leftArrow, upArrow, downArrow, chevron, diamond, parallelogram, trapezoid, hexagon, pentagon, pie, donut, star5, heart, cloud, line, lineArrow. line/lineArrow draw the diagonal of their box from top-left to bottom-right and need a stroke (a horizontal rule = a box with h:1).\n' +
-    '- Text: {"type":"text","x":80,"y":60,"w":800,"h":90,"valign":"top","paragraphs":[{"align":"left","lineSpacingPct":110,"spaceAfterPt":6,"bullet":false,"runs":[{"text":"...","sizePt":18,"bold":true,"italic":false,"color":"#RRGGBB","font":"Font Name"}]}]}\n' +
+    '- Text: {"type":"text","x":80,"y":60,"w":800,"h":90,"valign":"top","paragraphs":[{"align":"left","lineSpacingPct":110,"spaceAfterPt":6,"bullet":false,"runs":[{"text":"...","sizePt":24,"bold":true,"italic":false,"color":"#RRGGBB","font":"Font Name"}]}]}\n' +
     '  A paragraph may mix runs of different weight/color/size (e.g. a big number run + a small unit run in one line).\n' +
     '- Image: {"type":"image","url":"https://...","x":660,"y":80,"w":540,"h":560} — center-cropped to fill its box (object-fit: cover).\n' +
     '\n' +
     '## Hard layout rules\n' +
     '- Text boxes have ZERO inner padding: the box top-left is exactly where the first glyph starts. Size every box from its content: one line is about sizePt*1.8 px tall at lineSpacingPct 110; a CJK character is about sizePt*1.35 px wide, a Latin character about sizePt*0.7 px. Text wraps at the box width — count the wrapped lines and make the box tall enough, plus one spare line.\n' +
     '- Text must never overflow its box or overlap other text. Keep >=8px between text and card edges, >=20px between a big title and its subtitle, >=5px between stacked text blocks in the same column — self-check every pair before output.\n' +
-    '- Font sizes in pt: big titles 32-48, subtitles 18-24, body 12-15, hero KPI numbers up to 80.\n' +
+    `- Font sizes in pt, for a deck projected on a screen and read across a room: ${typeScaleLine()}. Body text is never below ${PRESENTATION_MIN_BODY_PT}pt and no text is below ${PRESENTATION_MIN_TEXT_PT}pt. When the content does not fit at these sizes, cut it to short phrases or leave part of it for another page; never shrink the type to fit.\n` +
     '- Spread content across the whole page; do not cram it into the top half leaving large blank areas; make text and images as large as the layout allows.\n' +
     '\n' +
     '## Visuals and assets\n' +

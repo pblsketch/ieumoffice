@@ -77,7 +77,7 @@ Canvas is 1280 × 720 px, origin top-left, integers only; text, images, tables a
 
 **Spacing**: ≥ 8 px between text and a card edge, ≥ 20 px between a title and its subtitle, ≥ 5 px between stacked text blocks. Check every pair before output.
 
-**Type scale (pt)**: big titles 32 to 48, subtitles 18 to 24, body 12 to 15, hero numbers up to 80.
+**Type scale (pt)**: the deck is projected on a screen and read across a room. Big titles 40 to 56, subtitles 24 to 32, body 20 to 28, labels, captions and sources 14 to 18, hero numbers 72 to 160. Body text is never below 20 and no text is below 14. When the content does not fit at these sizes, cut it to short phrases or move part of it to another page; never shrink the type. The built-in templates printed by `ieumoffice guide slides templates <id>` already carry sizes on this scale.
 
 **Fill the page**: spread content over the whole canvas; no content crammed into the top half above a blank field. Make text and images as large as the layout allows.
 
