@@ -248,6 +248,10 @@ export const pl = {
   aiTplPreviewAlt: 'Podgląd okładki: {name}',
   aiTplAppliesToNew:
     'Istniejące slajdy pozostają bez zmian. Ten szablon obejmie slajdy, które AI utworzy od teraz.',
+  aiTplAppliesOnGenerate: 'Wybrano szablon. Wpisz temat poniżej, a AI utworzy slajdy w tym stylu.',
+  aiTplApplyToExisting: 'Zastosuj do bieżących slajdów',
+  aiTplApplyExistingPrompt:
+    'Zastosuj wybrany szablon do wszystkich istniejących slajdów, zachowując cały dotychczasowy tekst i dane.',
   aiTplFontsNotice:
     'Czcionki szablonu są dołączone do tej aplikacji. Inne programy, takie jak PowerPoint, mogą pokazać inną czcionkę.',
   aiTplOpenFonts: 'Otwórz folder czcionek',
