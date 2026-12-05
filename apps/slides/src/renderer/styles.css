@@ -3470,6 +3470,26 @@ body.vib .slide-list {
   color: var(--color-text-secondary);
 }
 
+.ai-tpl-notice-action {
+  margin-inline-start: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ai-tpl-notice-action:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.ai-tpl-notice-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ── AI element edit queue ─────────────────────────────────────────────── */
 
 /* Anchored annotation popover: fixed-size, mounted at the app root so the
