@@ -5,7 +5,7 @@
  * the two preload calls that validates like the real store does.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { listSlideTemplates } from '@genoffice/pipelines/slides/templates'
+import { listSlideTemplates, presentationStyleSheet } from '@genoffice/pipelines/slides/templates'
 import {
   createTemplateSelectionState,
   resolveAppliedTemplate,
@@ -202,7 +202,8 @@ describe('what a selection means for generation', () => {
       kind: 'builtin',
       key: builtin.id,
       name: builtin.name,
-      styleText: builtin.styleSheet,
+      // sizes lifted for a projected deck
+      styleText: presentationStyleSheet(builtin.styleSheet),
       basedOn: builtin.id,
       requests: ['mostly blue'],
     })

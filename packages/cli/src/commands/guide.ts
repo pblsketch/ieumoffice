@@ -243,7 +243,7 @@ function opText(entry: OpEntry): string {
  * the MCP guide tool returns text only.
  */
 async function templatesGuide(id: string | undefined, json: boolean): Promise<CommandResult> {
-  const { listSlideTemplates, findSlideTemplate } =
+  const { listSlideTemplates, findSlideTemplate, presentationStyleSheet } =
     await import('@genoffice/pipelines/slides/templates')
   const all = listSlideTemplates()
   const brief = ({ id, name, scheme, description, fonts }: (typeof all)[number]) => ({
@@ -294,9 +294,11 @@ async function templatesGuide(id: string | undefined, json: boolean): Promise<Co
   const shipped = branded(
     `These fonts ship with GenOffice: ${fontList(t).join(', ')}; a deck that names them shows in them in the app and in \`ieumoffice slides render\`.`,
   )
+  // font sizes lifted for a projected deck, as the app's page writer reads the sheet
+  const sheet = presentationStyleSheet(t.styleSheet)
   return {
-    summary: `${t.styleSheet}\n\n${shipped}`,
-    ...(json ? { detail: { ...brief(t), styleSheet: t.styleSheet } } : {}),
+    summary: `${sheet}\n\n${shipped}`,
+    ...(json ? { detail: { ...brief(t), styleSheet: sheet } } : {}),
   }
 }
 

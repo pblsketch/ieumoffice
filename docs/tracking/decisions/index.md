@@ -213,3 +213,4 @@
 | [0217](0217-drive-materials-ai-send-guard.md)                 | 만들기 자료의 드라이브 출처를 새 탭에서 기억하고 무료 AI 전송을 거절한다                                          | 2026-12-05 |
 | [0218](0218-mobile-onboarding-device-documents.md)            | 모바일 첫 실행을 다섯 장 소개로 바꾸고, Android에서 기기 문서 찾기(모든 파일 접근)를 선택 권한으로 둔다           | 2026-12-05 |
 | [0219](0219-school-documents-and-worksheet-skills.md)         | 학교 공문서·형성평가지 기본 스킬을 더하고, 공문 표기 점검에 요일·금액·예산표·붙임·○○ 규칙을 더한다                | 2026-12-04 |
+| [0220](0220-slide-presentation-type-scale.md)                 | AI가 만드는 슬라이드의 글자 크기를 발표용으로 키운다(본문 20pt 이상, 어떤 글도 14pt 이상)                         | 2026-12-05 |

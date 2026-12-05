@@ -8,7 +8,11 @@ import type {
 } from '@genoffice/pptx-render'
 import type { AgentToolCall, AgentToolDef, ReadUrlResult, SlideComment } from '../../shared/ipc'
 import { OP_GROUPS, opGuide, opGuideCatalog, opSignatureIndex } from '@genoffice/pptx-ops/op-docs'
-import { auditSlideLayout, formatAudit } from '@genoffice/pipelines/slides/layout-audit'
+import {
+  auditSlideLayout,
+  auditTypeScale,
+  formatAudit,
+} from '@genoffice/pipelines/slides/layout-audit'
 import {
   findSlideTemplate,
   formatDeckStructurePromptNote,
@@ -3048,7 +3052,8 @@ async function executeTool(
             )
           break
         }
-        const issues = slide ? auditSlideLayout(slide) : []
+        // the type check only here: these are the pages the model wrote, for a projected deck
+        const issues = slide ? [...auditSlideLayout(slide), ...auditTypeScale(slide)] : []
         lines.push(
           `"${title}" is page ${at + 1} (slideIndex ${at})${error ? `, ${error}` : ''}.` +
             (issues.length > 0 ? ` Layout audit: ${issues.join('; ')}` : ''),

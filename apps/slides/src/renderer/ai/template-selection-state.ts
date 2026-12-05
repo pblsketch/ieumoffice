@@ -10,7 +10,11 @@
  * added requests are attached to a style text.
  */
 import { useSyncExternalStore } from 'react'
-import { listSlideTemplates, type SlideTemplate } from '@genoffice/pipelines/slides/templates'
+import {
+  listSlideTemplates,
+  presentationStyleSheet,
+  type SlideTemplate,
+} from '@genoffice/pipelines/slides/templates'
 import type {
   TemplateSelection,
   TemplateSelectionInput,
@@ -205,7 +209,11 @@ export interface AppliedTemplate {
   key: string
   /** The name to show and to tell the model */
   name: string
-  /** The style text, without the added requests */
+  /**
+   * The style text, without the added requests. A built-in template's text, and
+   * a saved style's text when it was saved from one, has its font sizes lifted
+   * onto the presentation scale (presentationStyleSheet).
+   */
   styleText: string
   /** Saved styles only: the chrome skeleton saved with the style */
   layout?: LayoutSkeleton
@@ -227,7 +235,7 @@ export function appliedBuiltinTemplate(
     kind: 'builtin',
     key: template.id,
     name: template.name,
-    styleText: template.styleSheet,
+    styleText: presentationStyleSheet(template.styleSheet),
     basedOn: template.id,
     requests: [...requests],
   }
@@ -246,7 +254,7 @@ export function appliedSavedStyle(
     kind: 'saved',
     key: name,
     name,
-    styleText: record.styleSkill,
+    styleText: origin ? liftTemplatePart(record.styleSkill) : record.styleSkill,
     ...(record.layout ? { layout: record.layout } : {}),
     ...(origin ? { basedOn: origin.id } : {}),
     requests: [...requests],
@@ -277,6 +285,19 @@ export async function resolveAppliedTemplate(
 const ADDED_REQUESTS_HEADING =
   '## Requests the user added to this style (oldest first)\n' +
   'Where a request conflicts with the style above, the request wins; where two requests conflict, the later one wins. Everything the requests do not mention stays as the style sets it: keep its fonts and its layouts unless a request says to change them.'
+
+const REQUESTS_HEADING_LINE = ADDED_REQUESTS_HEADING.split('\n')[0]!
+
+/**
+ * A saved style that came from a built-in template, with the template's part
+ * lifted onto the presentation scale. The requests the user added stay as
+ * written: a size the user asked for is the user's.
+ */
+function liftTemplatePart(styleSkill: string): string {
+  const at = styleSkill.indexOf(`\n\n${REQUESTS_HEADING_LINE}`)
+  if (at < 0) return presentationStyleSheet(styleSkill)
+  return `${presentationStyleSheet(styleSkill.slice(0, at))}${styleSkill.slice(at)}`
+}
 
 /** The style text the planner and the page writer read: the template's text, then the added requests as a block of their own */
 export function styleWithRequests(styleText: string, requests: readonly string[]): string {

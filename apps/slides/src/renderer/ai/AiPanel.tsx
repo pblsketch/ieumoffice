@@ -1668,6 +1668,7 @@ export function AiPanel({
           '\n' +
           '## brief\n' +
           'Describe in detail what goes in each region of the layout; prefer real data/facts from the reference material, no "XX%" placeholders; cover gives main/sub titles and mood; data gives metric names + concrete values + changes.\n' +
+          'The deck is projected, with body text at 20pt or more: plan each content page to hold about six short lines or three to four cards, and give dense material more pages rather than more words per page.\n' +
           '\n' +
           '## image_queries\n' +
           'Array: one entry per photo slot on the page. If the reference material contains ready image URLs (starting with http), use them directly; otherwise put English image-search keywords (describing a concrete scene, e.g. "summer palace kunming lake", not generic words like "park") — the system auto-searches and fills real URLs back. Travel/product/people/brand pages get images by default; give [] only when the page truly needs no photos (fill with typography/icons; never count on CSS-drawn fake images).'

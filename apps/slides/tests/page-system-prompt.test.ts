@@ -3,7 +3,9 @@
  * The page writer's system prompt. A request no built-in design template
  * applies to must send exactly the text it sent before templates existed: the
  * baseline fixture was captured from the inline string in AiPanel.tsx before
- * it was moved into buildPageSystemPrompt.
+ * it was moved into buildPageSystemPrompt. Since then only the type-scale line
+ * and the example run's size changed, to the presentation scale of
+ * `@genoffice/pipelines/slides/templates` (type-scale.ts).
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
