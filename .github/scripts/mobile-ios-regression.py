@@ -579,12 +579,17 @@ def safe_area(p):
     p.open("pdf")
     p.see('[data-testid="pdf-scroll"]')
     p.shot("02-editor")
-    p.evidence["editor"] = p.evaluate("""(() => {
+    editor_bounds = """(() => {
       const frame = document.querySelector('[data-testid="editor-header"]');
-      const r = frame.querySelector('[data-testid="editor-back-btn"]').getBoundingClientRect();
+      const back = frame?.querySelector('[data-testid="editor-back-btn"]');
+      if (!back) return null;
+      const r = back.getBoundingClientRect();
       return {backTop:r.top, headerTop:frame.getBoundingClientRect().top,
         headerPadding:parseFloat(getComputedStyle(frame).paddingTop)};
-    })()""")
+    })()"""
+    p.evidence["editor"] = p.wait(
+        "PDF editor header did not yield its safe-area bounds", lambda: p.evaluate(editor_bounds), 20,
+    )
     assert home["inset"] > 0, "The WebView did not report a positive safe top inset"
     assert home["inset"] <= home["textTop"] <= home["inset"] + 36, f"Home header misaligned: {home}"
     assert home["inset"] - 2 <= p.evidence["editor"]["backTop"] <= home["inset"] + 20, "Editor header misaligned"
@@ -847,15 +852,16 @@ def v6_html_edit(p):
 
 
 def v1_mindmap(p):
-    """V1 Mindmap check: the new-document card must exist whenever V1 is in the build."""
+    """Create a mind map from the Home create sheet and verify the editor opens."""
     p.see('[data-testid="mobile-home-screen"]')
     if not (REPO / "apps/mobile/src/renderer/editors/mindmap/kind.ts").exists():
         raise SkipCase("V1 mindmap (.xmind) is not in this build")
-    has_card = p.evaluate(
-        "!!document.querySelector("
-        "'[data-testid=\"home-create-xmind\"], [data-testid=\"home-new-xmind-btn\"]')"
-    )
-    assert has_card, "V1 mindmap is in the build but its new-document card is missing on Home"
+    p.click('[data-testid="home-fab"]')
+    create_card = '[data-testid="home-create-sheet"] [data-testid="home-create-xmind"]'
+    p.see(create_card)
+    p.click(create_card)
+    p.see('[data-testid="mindmap-workspace"]')
+    p.shot("01-created")
 
 
 def v2_scan(p):

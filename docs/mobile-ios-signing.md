@@ -53,7 +53,7 @@ openssl req -new -key ios-dist.key -out ios-dist.csr -subj "//CN=IeumOffice Dist
 
 1. App Store Connect에 앱(`com.ieumoffice.mobile`)이 있어야 올릴 수 있다.
 2. Actions → **Mobile iOS TestFlight** → **Run workflow**. 처음에는 `upload_testflight`를 끄고 IPA만 만들어 본다. TestFlight 올리기는 `main`에서 실행할 때만 된다(다른 가지에서 켜면 시작하자마자 멈춘다).
-3. 빌드 번호(`CFBundleVersion`)는 실행 번호로 저절로 오른다. 앱 버전은 `tauri.conf.json`의 값이다.
+3. 빌드 번호(`CFBundleVersion`)는 실행 번호로 저절로 오른다. 앱 버전은 `tauri.conf.json`의 값이며, `tauri.ios.conf.json`에 버전이 있으면 iOS 빌드에서 그 값을 사용한다.
 4. 올린 뒤 TestFlight 내부 테스트 그룹에 iPad의 Apple 계정을 넣어 확인한다.
 
 ## 5. Codemagic으로 빌드하기

@@ -63,12 +63,25 @@ const SAMPLE_PBXPROJ = `// !$*UTF8*$!
 
 describe('store readiness native config', () => {
   describe('iOS PrivacyInfo.xcprivacy', () => {
-    it('declares no tracking, no collected data types, and FileTimestamp required reasons', () => {
+    it('declares AI answer reports, no tracking, and FileTimestamp required reasons', () => {
       const xml = readFileSync(join(NATIVE_CONFIG, 'ios', 'PrivacyInfo.xcprivacy'), 'utf8')
-      expect(xml).toContain('<key>NSPrivacyTracking</key>')
-      expect(xml).toContain('<false/>')
-      expect(xml).toContain('<key>NSPrivacyTrackingDomains</key>')
-      expect(xml).toContain('<key>NSPrivacyCollectedDataTypes</key>')
+      expect(xml).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/)
+      expect(xml).toMatch(/<key>NSPrivacyTrackingDomains<\/key>\s*<array\/>/)
+      const disclosures = xml
+        .match(
+          /<key>NSPrivacyCollectedDataTypes<\/key>([\s\S]+?)<key>NSPrivacyAccessedAPITypes<\/key>/,
+        )?.[1]
+        .match(/<dict>[\s\S]*?<\/dict>/g)
+      expect(disclosures).toHaveLength(2)
+      for (const [index, category] of ['OtherDiagnosticData', 'OtherUserContent'].entries()) {
+        const disclosure = disclosures?.[index]
+        expect(disclosure).toContain(`<string>NSPrivacyCollectedDataType${category}</string>`)
+        expect(disclosure).toContain(
+          '<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>',
+        )
+        expect(disclosure).toMatch(/<key>NSPrivacyCollectedDataTypeLinked<\/key>\s*<false\/>/)
+        expect(disclosure).toMatch(/<key>NSPrivacyCollectedDataTypeTracking<\/key>\s*<false\/>/)
+      }
       expect(xml).toContain('<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>')
       expect(xml).toContain('<string>C617.1</string>')
       expect(xml).toContain('<string>3B52.1</string>')
