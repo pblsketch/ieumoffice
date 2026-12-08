@@ -1,12 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { mkdtemp, open, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
@@ -2028,23 +2020,26 @@ function registerHtmlIpc(): void {
     },
   )
 
-  ipcMain.handle(HTML_CHANNELS.filesReadImage, async (e, filePath: string): Promise<AttachmentImageResult> => {
-    if (!canReadAttachment(e.sender.id, filePath))
-      return { ok: false, error: 'html: path not granted to this view' }
-    const name = basename(filePath)
-    const ext = name.split('.').pop()?.toLowerCase() ?? ''
-    const mime = ATTACHMENT_IMAGE_MIME[ext]
-    if (!mime) return { ok: false, error: `${name}: ${tm('errNotImage')}` }
-    try {
-      const info = await stat(filePath)
-      if (info.size > ATTACHABLE_IMAGE_MAX_BYTES) {
-        return { ok: false, error: `${name}: ${tm('errImageTooLarge')}` }
+  ipcMain.handle(
+    HTML_CHANNELS.filesReadImage,
+    async (e, filePath: string): Promise<AttachmentImageResult> => {
+      if (!canReadAttachment(e.sender.id, filePath))
+        return { ok: false, error: 'html: path not granted to this view' }
+      const name = basename(filePath)
+      const ext = name.split('.').pop()?.toLowerCase() ?? ''
+      const mime = ATTACHMENT_IMAGE_MIME[ext]
+      if (!mime) return { ok: false, error: `${name}: ${tm('errNotImage')}` }
+      try {
+        const info = await stat(filePath)
+        if (info.size > ATTACHABLE_IMAGE_MAX_BYTES) {
+          return { ok: false, error: `${name}: ${tm('errImageTooLarge')}` }
+        }
+        return { ok: true, base64: (await readFile(filePath)).toString('base64'), mime }
+      } catch {
+        return { ok: false, error: `${name}: ${tm('errUnreadable')}` }
       }
-      return { ok: true, base64: (await readFile(filePath)).toString('base64'), mime }
-    } catch {
-      return { ok: false, error: `${name}: ${tm('errUnreadable')}` }
-    }
-  })
+    },
+  )
 
   ipcMain.handle(HTML_CHANNELS.pickImage, async (e): Promise<string | null> => {
     const docPath = savePathByWc.get(e.sender.id)
@@ -2251,16 +2246,11 @@ function registerHtmlIpc(): void {
       activePrintPreviewByWc.set(wcId, slot)
       const workDir = await mkdtemp(join(tmpdir(), 'genoffice-html-preview-'))
       try {
-        const pdf = await renderPrintPdf(
-          request.html,
-          savePathByWc.get(wcId),
-          workDir,
-          (win) => {
-            if (activePrintPreviewByWc.get(wcId)?.seq !== seq) return false
-            slot.win = win
-            return true
-          },
-        )
+        const pdf = await renderPrintPdf(request.html, savePathByWc.get(wcId), workDir, (win) => {
+          if (activePrintPreviewByWc.get(wcId)?.seq !== seq) return false
+          slot.win = win
+          return true
+        })
         return activePrintPreviewByWc.get(wcId)?.seq === seq ? pdf : null
       } catch (err) {
         if (activePrintPreviewByWc.get(wcId)?.seq === seq) {
