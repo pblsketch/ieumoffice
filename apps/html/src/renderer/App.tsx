@@ -43,6 +43,7 @@ import {
 } from '@genoffice/electron-utils/version-timeline-channels'
 import {
   DEFAULT_HTML_TWEAKS,
+  buildHtmlTweaksCss,
   buildHtmlTweaksPatch,
   buildHtmlTweaksResetPatch,
   type HtmlTweaksState,
@@ -336,10 +337,16 @@ export default function App() {
   const previewRef = useRef<PreviewFrameHandle>(null)
   const envelopeRef = useRef<Envelope>(DEFAULT_ENVELOPE)
   const printHtml = useMemo(
-    () => (pageSetup ? serializeDocText({ text, envelope: envelopeRef.current }) : null),
-    [pageSetup, text],
+    () =>
+      pageSetup && view !== 'source'
+        ? serializeDocText({ text, envelope: envelopeRef.current })
+        : null,
+    [pageSetup, view, text],
   )
   const { thumbs } = usePageThumbs(printHtml)
+  const viewRef = useRef<ViewMode>(view)
+  viewRef.current = view
+  const docEmpty = useMemo(() => isDocEmpty(text), [text])
   const textRef = useRef('')
   const savedTextRef = useRef('')
   const savingRef = useRef(false)
@@ -394,6 +401,7 @@ export default function App() {
 
   /** the marks of the AI's last changes are on the page (the card offers to take them off) */
   const [aiMarksShown, setAiMarksShown] = useState(false)
+  const aiMarksShownRef = useRef(false)
   /** an AI change since the marks were last cleared took text out: no mark shows it */
   const aiUnmarkedRef = useRef(false)
   /**
@@ -420,10 +428,12 @@ export default function App() {
   const syncAiMarks = useCallback(() => {
     const shown = (editorRef.current?.aiRanges().length ?? 0) > 0
     if (!shown) aiUnmarkedRef.current = false
+    aiMarksShownRef.current = shown
     setAiMarksShown(shown)
     postAiMarks()
   }, [postAiMarks])
   const clearAiMarks = useCallback(() => {
+    if (!aiMarksShownRef.current && (editorRef.current?.aiRanges().length ?? 0) === 0) return
     editorRef.current?.clearHighlights()
     syncAiMarks()
   }, [syncAiMarks])
@@ -499,29 +509,30 @@ export default function App() {
       window.htmlApi.updatePreview(instrumentForPreview(nextText, map, inspectorSource))
       pushedTextRef.current = nextText
       pushedVersionRef.current = map.version
-      setServedVersion(map.version)
       if (reload) {
+        setServedVersion(map.version)
         frameVersionsRef.current = new Set([map.version])
         setPreviewNonce((n) => n + 1)
       } else frameVersionsRef.current.add(map.version)
     },
     [getMap],
   )
-  // push the instrumented buffer to html-preview:// and reload the frame, debounced per keystroke
+  // push the instrumented buffer to html-preview:// and reload the frame, debounced per keystroke (skipped in source-only view)
   useEffect(() => {
-    if (status !== 'ready' || pushedTextRef.current === text) return
+    if (status !== 'ready' || view === 'source' || pushedTextRef.current === text) return
     if (previewTimerRef.current !== null) window.clearTimeout(previewTimerRef.current)
+    const delay = text.length >= 300_000 ? 450 : PREVIEW_DEBOUNCE_MS
     previewTimerRef.current = window.setTimeout(() => {
       previewTimerRef.current = null
       pushPreview(text)
-    }, PREVIEW_DEBOUNCE_MS)
+    }, delay)
     return () => {
       if (previewTimerRef.current !== null) {
         window.clearTimeout(previewTimerRef.current)
         previewTimerRef.current = null
       }
     }
-  }, [text, status, pushPreview])
+  }, [text, status, view, pushPreview])
 
   useEffect(() => {
     localStorage.setItem('htmlapp.viewMode', view)
@@ -575,14 +586,43 @@ export default function App() {
     localStorage.setItem('htmlapp.stylePanel', panelOpen ? '1' : '0')
   }, [panelOpen])
 
+  const stageGeomRef = useRef({ stageLeft: 0, stageTop: 0, stageWidth: 0, hostLeft: 0, hostTop: 0 })
+  const measureStageGeom = useCallback(() => {
+    const stageEl = stageRef.current
+    if (!stageEl) return
+    const stage = stageEl.getBoundingClientRect()
+    const host = stageEl.querySelector('.preview-host')?.getBoundingClientRect()
+    const next = {
+      stageLeft: stage.left,
+      stageTop: stage.top,
+      stageWidth: stage.width,
+      hostLeft: host ? host.left : stage.left,
+      hostTop: host ? host.top : stage.top,
+    }
+    const prev = stageGeomRef.current
+    if (
+      prev.stageLeft !== next.stageLeft ||
+      prev.stageTop !== next.stageTop ||
+      prev.stageWidth !== next.stageWidth ||
+      prev.hostLeft !== next.hostLeft ||
+      prev.hostTop !== next.hostTop
+    ) {
+      stageGeomRef.current = next
+      setStageTick((n) => n + 1)
+    }
+  }, [])
   // the device host is centred in the stage: any stage resize (split view, AI dock, device) moves it
   useEffect(() => {
     const stage = stageRef.current
     if (!stage || status !== 'ready') return
-    const ro = new ResizeObserver(() => setStageTick((n) => n + 1))
+    measureStageGeom()
+    const ro = new ResizeObserver(measureStageGeom)
     ro.observe(stage)
     return () => ro.disconnect()
-  }, [status])
+  }, [status, measureStageGeom])
+  useLayoutEffect(() => {
+    if (status === 'ready') measureStageGeom()
+  }, [status, zoom, device, view, measureStageGeom])
 
   useLayoutEffect(() => {
     const el = barRef.current
@@ -600,7 +640,12 @@ export default function App() {
 
   const refreshHistory = useCallback(() => {
     const editor = editorRef.current
-    if (editor) setHistoryState({ undo: editor.canUndo(), redo: editor.canRedo() })
+    if (!editor) return
+    const nextUndo = editor.canUndo()
+    const nextRedo = editor.canRedo()
+    setHistoryState((prev) =>
+      prev.undo === nextUndo && prev.redo === nextRedo ? prev : { undo: nextUndo, redo: nextRedo },
+    )
   }, [])
 
   /** every text change goes through here so the version counter and the map cache stay coherent */
@@ -657,14 +702,16 @@ export default function App() {
 
   const flushStylesRef = useRef<(() => void) | null>(null)
   const flushDraftsRef = useRef<(() => void) | null>(null)
+  const flushTweaksRef = useRef<(() => void) | null>(null)
   /** the panel's open drafts, read without committing them */
   const peekDraftsRef = useRef<(() => PanelDrafts) | null>(null)
   /** what a save would write now, pending edits included, nothing committed (set each render) */
   const sourceWithPendingRef = useRef<() => string>(() => textRef.current)
-  /** land live style pokes and open panel drafts in the source before anything reads, saves or edits it */
+  /** land live style pokes, tweaks and open panel drafts in the source before anything reads, saves or edits it */
   const flushPending = useCallback(() => {
     flushDraftsRef.current?.()
     flushStylesRef.current?.()
+    flushTweaksRef.current?.()
   }, [])
 
   const replaceAll = useCallback(
@@ -987,9 +1034,30 @@ export default function App() {
           return
         case 'gx:rect':
           if (msg.sid !== selectedSidRef.current) return
-          setSelRect(msg.rect)
-          setSelComputed(msg.computed)
-          setSelText({ run: msg.textRun, index: msg.textRunIndex, editable: msg.inlineEditable })
+          setSelRect((prev) =>
+            prev &&
+            prev.x === msg.rect.x &&
+            prev.y === msg.rect.y &&
+            prev.width === msg.rect.width &&
+            prev.height === msg.rect.height
+              ? prev
+              : msg.rect,
+          )
+          if (msg.computed) setSelComputed(msg.computed)
+          if (
+            msg.textRun !== undefined &&
+            msg.textRunIndex !== undefined &&
+            msg.inlineEditable !== undefined
+          ) {
+            const run = msg.textRun
+            const index = msg.textRunIndex
+            const editable = msg.inlineEditable
+            setSelText((prev) =>
+              prev.run === run && prev.index === index && prev.editable === editable
+                ? prev
+                : { run, index, editable },
+            )
+          }
           return
         case 'gx:textSelect':
           setTextSel({
@@ -1140,7 +1208,12 @@ export default function App() {
   // the source cursor picks the covering element (no reveal: the user is already there)
   const onCursor = useCallback(
     (c: CursorInfo) => {
-      setCursor(c)
+      if (viewRef.current !== 'preview') {
+        setCursor((prev) =>
+          prev.line === c.line && prev.col === c.col && prev.pos === c.pos ? prev : c,
+        )
+      }
+      if (viewRef.current === 'source' && textRef.current.length >= 300_000) return
       // [pos, pos+1): a cursor sitting on a boundary belongs to the element that starts there
       const e = elementCovering(getMap(), c.pos, Math.min(c.pos + 1, textRef.current.length))
       const sid = e && !STRUCTURAL.has(e.tag) ? e.sid : null
@@ -1325,23 +1398,42 @@ export default function App() {
     }
     runManual([{ op: 'set_attr', sid, name: 'src', value: rel }])
   }
-  const imageDialogLabels: ImageDialogLabels = {
-    cancel: t('cancel'),
-    apply: t('imageApply'),
-    applying: t('imageProcessing'),
-    loading: t('imageLoading'),
-    loadFailed: t('imageLoadFail'),
-    processFailed: t('imageProcessFail'),
-    cutoutTitle: t('imageRemoveBg'),
-    tolerance: t('imageCutoutTolerance'),
-    cutoutHint: (pct) => t('imageCutoutHint', { pct }),
-    cropTitle: t('imageCrop'),
-    cropHint: t('imageCropHint'),
-  }
+  const findStrings = useMemo<FindPanelStrings>(
+    () => ({
+      findPlaceholder: t('findPlaceholder'),
+      replacePlaceholder: t('replacePlaceholder'),
+      matchCase: t('matchCase'),
+      wholeWord: t('wholeWord'),
+      noResults: t('noResults'),
+      prevMatch: t('prevMatch'),
+      nextMatch: t('nextMatch'),
+      closeEsc: t('closeEsc'),
+      replace: t('replace'),
+      replaceAll: t('replaceAll'),
+    }),
+    [t],
+  )
+
+  const imageDialogLabels = useMemo<ImageDialogLabels>(
+    () => ({
+      cancel: t('cancel'),
+      apply: t('imageApply'),
+      applying: t('imageProcessing'),
+      loading: t('imageLoading'),
+      loadFailed: t('imageLoadFail'),
+      processFailed: t('imageProcessFail'),
+      cutoutTitle: t('imageRemoveBg'),
+      tolerance: t('imageCutoutTolerance'),
+      cutoutHint: (pct) => t('imageCutoutHint', { pct }),
+      cropTitle: t('imageCrop'),
+      cropHint: t('imageCropHint'),
+    }),
+    [t],
+  )
 
   // ── element-scoped AI edits: queue them on the selected element or run one right away ──
   const askTarget = useMemo(() => {
-    if (!selectedEntry || STRUCTURAL.has(selectedEntry.tag)) return null
+    if (!aiOn || !selectedEntry || STRUCTURAL.has(selectedEntry.tag)) return null
     return {
       sid: selectedEntry.sid,
       tag: selectedEntry.tag,
@@ -1349,7 +1441,7 @@ export default function App() {
       excerpt: sourceText(text, selectedEntry).trim() || `<${selectedEntry.tag}>`,
       start: selectedEntry.range[0],
     }
-  }, [selectedEntry, text])
+  }, [aiOn, selectedEntry, text])
   /** the rest of a multiple selection, as targets for the same AI request */
   const askOthers = useMemo(() => {
     if (!askTarget) return []
@@ -1418,13 +1510,13 @@ export default function App() {
     // stageTick: the stage moved or resized (AI dock, split view, device recentre) without the frame-local rect changing
     void stageTick
     const stage = stageRef.current?.getBoundingClientRect()
-    const host = stageRef.current?.querySelector('.preview-host')?.getBoundingClientRect()
-    if (!selRect || !stage || !host) return null
+    const g = stageGeomRef.current
+    if (!selRect || !stage) return null
     const z = zoom / 100
-    const left = Math.max(stage.left, host.left + selRect.x * z)
-    const top = Math.max(stage.top, host.top + selRect.y * z)
-    const right = Math.min(stage.right, host.left + (selRect.x + selRect.width) * z)
-    const bottom = Math.min(stage.bottom, host.top + (selRect.y + selRect.height) * z)
+    const left = Math.max(stage.left, g.hostLeft + selRect.x * z)
+    const top = Math.max(stage.top, g.hostTop + selRect.y * z)
+    const right = Math.min(stage.right, g.hostLeft + (selRect.x + selRect.width) * z)
+    const bottom = Math.min(stage.bottom, g.hostTop + (selRect.y + selRect.height) * z)
     if (right <= left || bottom <= top) return null
     return { left, top, right, bottom, viewTop: stage.top, viewBottom: stage.bottom }
   }, [selRect, zoom, stageTick])
@@ -1562,8 +1654,23 @@ export default function App() {
   // the batches flushPending would run (styles, then the panel's alt text and
   // text run), applied to a scratch copy of the source for crash-recovery copies
   sourceWithPendingRef.current = () => {
+    const live = textRef.current
     const drafts = peekDraftsRef.current?.() ?? {}
-    const map = getMap()
+    const hasPendingStyles = Object.keys(pendingStylesRef.current).length > 0
+    if (
+      !hasPendingStyles &&
+      !drafts.css &&
+      drafts.alt === undefined &&
+      drafts.text === undefined &&
+      !pendingTweaksRef.current
+    ) {
+      return live
+    }
+    const baseText = pendingTweaksRef.current
+      ? applyPatches(live, [buildHtmlTweaksPatch(live, pendingTweaksRef.current)])
+      : live
+    const map =
+      baseText === textRef.current ? getMap() : buildParseMap(baseText, versionRef.current, mapRef.current)
     const styles = {
       ...pendingStylesRef.current,
       ...(drafts.css ? parseDeclarations(drafts.css) : {}),
@@ -1580,7 +1687,7 @@ export default function App() {
       sid !== null && drafts.text !== undefined && selText.index >= 0
         ? [{ op: 'set_text_node', sid, index: selText.index, text: drafts.text }]
         : []
-    return withPendingEdits(textRef.current, map, [styleOps, altOps, textOps])
+    return withPendingEdits(baseText, map, [styleOps, altOps, textOps])
   }
 
   const doSave = useCallback(
@@ -1732,7 +1839,11 @@ export default function App() {
   const [tweaksOpen, setTweaksOpen] = useState(false)
   const [tweaksState, setTweaksState] = useState<HtmlTweaksState>(DEFAULT_HTML_TWEAKS)
   const tweaksBaselineRef = useRef<string | null>(null)
+  const tweaksTimerRef = useRef<number | null>(null)
+  const pendingTweaksRef = useRef<HtmlTweaksState | null>(null)
   const [timelineOpen, setTimelineOpen] = useState(false)
+  const timelineOpenRef = useRef(false)
+  timelineOpenRef.current = timelineOpen
   const [timelineEntries, setTimelineEntries] = useState<DrawerVersionEntry[]>([])
   const timelineAdapterRef = useRef<HtmlTimelineAdapter | null>(null)
   const refreshTimelineRef = useRef<() => void>(() => {})
@@ -1755,6 +1866,7 @@ export default function App() {
   timelineAdapterRef.current = htmlTimelineAdapter
 
   const refreshTimeline = useCallback(() => {
+    if (!timelineOpenRef.current) return
     void htmlTimelineAdapter.list().then((items) => setTimelineEntries(items))
   }, [htmlTimelineAdapter])
   refreshTimelineRef.current = refreshTimeline
@@ -1763,24 +1875,65 @@ export default function App() {
     if (timelineOpen) refreshTimeline()
   }, [timelineOpen, refreshTimeline])
 
+  const commitTweaksNow = useCallback(
+    (next: HtmlTweaksState) => {
+      if (tweaksTimerRef.current !== null) {
+        window.clearTimeout(tweaksTimerRef.current)
+        tweaksTimerRef.current = null
+      }
+      pendingTweaksRef.current = null
+      const base = textRef.current
+      const patch = buildHtmlTweaksPatch(base, next)
+      const updated = applyPatches(base, [patch])
+      editorRef.current?.applyPatches([patch], false)
+      commitText(updated, true)
+      pushPreview(updated, false)
+    },
+    [commitText, pushPreview],
+  )
+  flushTweaksRef.current = () => {
+    const pending = pendingTweaksRef.current
+    if (pending) commitTweaksNow(pending)
+  }
+
+  useEffect(
+    () => () => {
+      if (tweaksTimerRef.current !== null) window.clearTimeout(tweaksTimerRef.current)
+    },
+    [],
+  )
+
   const openTweaks = useCallback(() => {
     tweaksBaselineRef.current = textRef.current
     setTweaksOpen(true)
   }, [])
 
+  const closeTweaks = useCallback(() => {
+    flushTweaksRef.current?.()
+    tweaksBaselineRef.current = null
+    setTweaksOpen(false)
+  }, [])
+
   const applyTweaksState = useCallback(
     (next: HtmlTweaksState) => {
       setTweaksState(next)
-      flushPending()
-      const base = textRef.current
-      const patch = buildHtmlTweaksPatch(base, next)
-      editorRef.current?.applyPatches([patch], false)
-      commitText(applyPatches(base, [patch]), true)
+      pendingTweaksRef.current = next
+      previewRef.current?.post({ type: 'gx:previewTweaks', css: buildHtmlTweaksCss(next) })
+      if (tweaksTimerRef.current !== null) window.clearTimeout(tweaksTimerRef.current)
+      tweaksTimerRef.current = window.setTimeout(() => {
+        tweaksTimerRef.current = null
+        flushTweaksRef.current?.()
+      }, 250)
     },
-    [commitText, flushPending],
+    [],
   )
 
   const resetTweaks = useCallback(() => {
+    if (tweaksTimerRef.current !== null) {
+      window.clearTimeout(tweaksTimerRef.current)
+      tweaksTimerRef.current = null
+    }
+    pendingTweaksRef.current = null
     setTweaksState(DEFAULT_HTML_TWEAKS)
     if (tweaksBaselineRef.current === null) return
     flushPending()
@@ -2027,77 +2180,80 @@ export default function App() {
     })
   }, [])
 
-  const aiDeps: HtmlAiDeps = {
-    access: {
-      getText: () => textRef.current,
-      getVersion: () => versionRef.current,
-      getMap,
-      getLastManualVersion: () => lastManualVersionRef.current,
-      getFilePath: () => pathRef.current,
-      getSelectedSid: () => selectedSidRef.current,
-      applyOps: (ops) => {
-        flushPending()
-        return applyOps(ops, false)
+  const aiDeps = useMemo<HtmlAiDeps>(
+    () => ({
+      access: {
+        getText: () => textRef.current,
+        getVersion: () => versionRef.current,
+        getMap,
+        getLastManualVersion: () => lastManualVersionRef.current,
+        getFilePath: () => pathRef.current,
+        getSelectedSid: () => selectedSidRef.current,
+        applyOps: (ops) => {
+          flushPending()
+          return applyOps(ops, false)
+        },
+        replaceAll: (html) => replaceAll(html, true),
+        measurePages: async () => {
+          if (!previewUrl) return null
+          // the probe reads the copy the main process serves: make that the text as it is now
+          flushPending()
+          pushPreview(textRef.current)
+          const setup = readPageSetup(textRef.current)
+          const measure = await probePages({
+            url: previewUrl,
+            version: pushedVersionRef.current,
+            paper: {
+              width: setup.width,
+              height: setup.height,
+              marginTop: setup.marginTop,
+              marginBottom: setup.marginBottom,
+              gap: PAPER_GAP,
+              // nobody sees this frame
+              desk: 'transparent',
+              ink: 'transparent',
+            },
+          })
+          return measure && { setup, measure }
+        },
       },
-      replaceAll: (html) => replaceAll(html, true),
-      measurePages: async () => {
-        if (!previewUrl) return null
-        // the probe reads the copy the main process serves: make that the text as it is now
-        flushPending()
-        pushPreview(textRef.current)
-        const setup = readPageSetup(textRef.current)
-        const measure = await probePages({
-          url: previewUrl,
-          version: pushedVersionRef.current,
-          paper: {
-            width: setup.width,
-            height: setup.height,
-            marginTop: setup.marginTop,
-            marginBottom: setup.marginBottom,
-            gap: PAPER_GAP,
-            // nobody sees this frame
-            desk: 'transparent',
-            ink: 'transparent',
-          },
-        })
-        return measure && { setup, measure }
+      getSnapshot: () => ({ text: textRef.current }),
+      restoreSnapshot: (snapshot) => replaceAll(snapshot.text, false),
+      onPrompt: (text) => {
+        if (pathRef.current || provisionalNameRef.current) return
+        const name = deriveNameFromPrompt(text)
+        if (!name) return
+        provisionalNameRef.current = name
+        window.htmlApi.setProvisionalTitle(name)
       },
-    },
-    getSnapshot: () => ({ text: textRef.current }),
-    restoreSnapshot: (snapshot) => replaceAll(snapshot.text, false),
-    onPrompt: (text) => {
-      if (pathRef.current || provisionalNameRef.current) return
-      const name = deriveNameFromPrompt(text)
-      if (!name) return
-      provisionalNameRef.current = name
-      window.htmlApi.setProvisionalTitle(name)
-    },
-    onRunDone: (mutated) => {
-      // AI wrote into a never-saved document: save it silently under the page's own title,
-      // falling back to the name of the request that started it
-      if (!mutated || pathRef.current) return
-      const text = textRef.current
-      const name =
-        derivePageTitleName(text) || provisionalNameRef.current || deriveAutoFileName(text)
-      if (name) void doSave('save', name)
-    },
-    clearHighlights: clearAiMarks,
-    changedPlaces: () => {
-      const ranges = editorRef.current?.aiRanges() ?? []
-      if (ranges.length === 0 || aiUnmarkedRef.current) return undefined
-      const { sids, complete } = changedElements(getMap(), textRef.current, ranges)
-      return complete && sids.length > 0 ? sids.length : undefined
-    },
-    onBriefConfirmed: (brief) => {
-      briefRef.current = brief
-    },
-    previewDraft: setDraftHtml,
-    navigateTo: (sid) => {
-      const e = getMap().bySid.get(sid)
-      if (!e) return
-      selectSid(sid, { reveal: true })
-    },
-  }
+      onRunDone: (mutated) => {
+        // AI wrote into a never-saved document: save it silently under the page's own title,
+        // falling back to the name of the request that started it
+        if (!mutated || pathRef.current) return
+        const text = textRef.current
+        const name =
+          derivePageTitleName(text) || provisionalNameRef.current || deriveAutoFileName(text)
+        if (name) void doSave('save', name)
+      },
+      clearHighlights: clearAiMarks,
+      changedPlaces: () => {
+        const ranges = editorRef.current?.aiRanges() ?? []
+        if (ranges.length === 0 || aiUnmarkedRef.current) return undefined
+        const { sids, complete } = changedElements(getMap(), textRef.current, ranges)
+        return complete && sids.length > 0 ? sids.length : undefined
+      },
+      onBriefConfirmed: (brief) => {
+        briefRef.current = brief
+      },
+      previewDraft: setDraftHtml,
+      navigateTo: (sid) => {
+        const e = getMap().bySid.get(sid)
+        if (!e) return
+        selectSid(sid, { reveal: true })
+      },
+    }),
+    [getMap, flushPending, applyOps, replaceAll, previewUrl, pushPreview, doSave, clearAiMarks, selectSid],
+  )
 
   const statusText = useMemo(() => {
     if (saveState === 'saving') return t('saving')
@@ -2156,30 +2312,16 @@ export default function App() {
   /** stage geometry for the floating toolbar: frame coordinates scale with the CSS zoom and shift by the centred device host */
   const floatLayout = () => {
     void stageTick
-    const stage = stageRef.current?.getBoundingClientRect()
-    const host = stageRef.current?.querySelector('.preview-host')?.getBoundingClientRect()
+    const g = stageGeomRef.current
     return {
       zoom,
-      offsetX: stage && host ? host.left - stage.left : 0,
-      offsetY: stage && host ? host.top - stage.top : 0,
+      offsetX: g.hostLeft - g.stageLeft,
+      offsetY: g.hostTop - g.stageTop,
       // the style panel floats over the right edge of the stage
-      stageWidth: Math.max(0, (stage?.width ?? 0) - (panelShown && hasElement ? 280 : 0)),
+      stageWidth: Math.max(0, g.stageWidth - (panelShown && hasElement ? 280 : 0)),
       barWidth: barSize.w,
       barHeight: barSize.h,
     }
-  }
-
-  const findStrings: FindPanelStrings = {
-    findPlaceholder: t('findPlaceholder'),
-    replacePlaceholder: t('replacePlaceholder'),
-    matchCase: t('matchCase'),
-    wholeWord: t('wholeWord'),
-    noResults: t('noResults'),
-    prevMatch: t('prevMatch'),
-    nextMatch: t('nextMatch'),
-    closeEsc: t('closeEsc'),
-    replace: t('replace'),
-    replaceAll: t('replaceAll'),
   }
 
   return (
@@ -2212,7 +2354,7 @@ export default function App() {
         onInsert={(kind, opts) => void insertElement(kind, opts)}
         onMath={() => openMathRef.current()}
         onInsertSkeleton={insertSkeleton}
-        canInsertSkeleton={canvasMode === 'edit' && isDocEmpty(textRef.current)}
+        canInsertSkeleton={canvasMode === 'edit' && docEmpty}
         onApplyTemplate={applyPracticalTemplate}
         onAiPreset={(text) => {
           flushPending()
@@ -2283,7 +2425,7 @@ export default function App() {
           {view !== 'preview' && (
             <Breadcrumb
               text={text}
-              map={getMap()}
+              map={selectedSid !== null ? getMap() : null}
               sid={selectedSid}
               state={selectedState}
               onSelect={(sid) => selectSid(sid, { reveal: true })}
@@ -2338,7 +2480,7 @@ export default function App() {
                   onLoad={onPreviewLoad}
                   draft={draftHtml}
                 />
-                {canvasMode === 'edit' && view !== 'source' && isDocEmpty(text) && !draftHtml && (
+                {canvasMode === 'edit' && view !== 'source' && docEmpty && !draftHtml && (
                   <div className="html-blank-templates" data-testid="html-blank-templates">
                     <div className="html-blank-templates-panel">
                       <h2 className="html-blank-templates-title">
@@ -2401,7 +2543,7 @@ export default function App() {
                       onReplaceImage={replaceImage}
                       onCropImage={() => void openPictureDialog('crop')}
                       onCutoutImage={() => void openPictureDialog('cutout')}
-                      canAskAi={aiOn && askTarget !== null}
+                      canAskAi={aiOn && hasElement}
                       onAskAi={askAi}
                       tag={selectedEntry.tag}
                       onMove={moveSelected}
@@ -2494,7 +2636,7 @@ export default function App() {
                 type="button"
                 className="status-item"
                 aria-pressed={tweaksOpen}
-                onClick={() => (tweaksOpen ? setTweaksOpen(false) : openTweaks())}
+                onClick={() => (tweaksOpen ? closeTweaks() : openTweaks())}
               >
                 {tweaksText(lang, 'title')}
               </button>
@@ -2552,7 +2694,7 @@ export default function App() {
             value={tweaksState}
             onChange={applyTweaksState}
             onReset={resetTweaks}
-            onClose={() => setTweaksOpen(false)}
+            onClose={closeTweaks}
           />
         )}
         <VersionTimelineDrawer

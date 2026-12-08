@@ -32,12 +32,22 @@ export async function drawPageThumbs(
     for (let i = 0; i < Math.min(doc.numPages, MAX_THUMBS); i++) {
       if (isStale()) break
       const page = await doc.getPage(i + 1)
-      const base = page.getViewport({ scale: 1 })
-      const viewport = page.getViewport({ scale: (width * scale) / base.width })
-      canvas.width = Math.floor(viewport.width)
-      canvas.height = Math.floor(viewport.height)
-      await page.render({ canvas, viewport }).promise
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+      let base: ReturnType<typeof page.getViewport>
+      try {
+        base = page.getViewport({ scale: 1 })
+        const viewport = page.getViewport({ scale: (width * scale) / base.width })
+        canvas.width = Math.floor(viewport.width)
+        canvas.height = Math.floor(viewport.height)
+        await page.render({ canvas, viewport }).promise
+      } finally {
+        page.cleanup()
+      }
+      let blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/webp', 0.82),
+      )
+      if (!blob) {
+        blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+      }
       if (!blob || isStale()) break
       onPage(i, { url: URL.createObjectURL(blob), ratio: base.height / base.width })
     }

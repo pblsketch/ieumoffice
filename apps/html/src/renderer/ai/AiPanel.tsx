@@ -77,7 +77,7 @@ import {
   type ProjectRunPrepared,
   useSubscriptionUsageUpdates,
 } from '@genoffice/ui'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from 'react'
 import {
   AgentLoop,
@@ -314,6 +314,20 @@ const PANEL_WIDTH_KEY = 'html-ai-panel-width'
 const PANEL_WIDTH_DEFAULT = 360
 const PANEL_WIDTH_MIN = 280
 const MAX_SNAPSHOTS = 20
+const MAX_SNAPSHOT_BYTES = 25 * 1024 * 1024
+const MIN_SNAPSHOTS = 3
+
+function trimSnapshots<T extends { doc: { text: string } }>(list: T[]): T[] {
+  const capped = list.slice(-MAX_SNAPSHOTS)
+  let total = 0
+  for (let i = capped.length - 1; i >= 0; i--) {
+    total += capped[i]!.doc.text.length * 2
+    if (total > MAX_SNAPSHOT_BYTES && capped.length - i > MIN_SNAPSHOTS) {
+      return capped.slice(i + 1)
+    }
+  }
+  return capped
+}
 const TOOL_OUTPUT_MAX_CHARS = 2000
 
 function clampPanelWidth(w: number): number {
@@ -591,7 +605,7 @@ const MODEL_BRIDGE: AiModelPickerBridge = {
   openModelSettings: () => window.htmlApi.openAiModelSettings().catch(() => {}),
 }
 
-export function AiPanel({
+export const AiPanel = memo(function AiPanel({
   deps,
   filePath,
   preset,
@@ -1304,7 +1318,7 @@ export function AiPanel({
     runChangeLinesRef.current = []
     if (!doc) return {}
     const id = nextSnapshotIdRef.current++
-    setSnapshots((prev) => [...prev, { id, doc }].slice(-MAX_SNAPSHOTS))
+    setSnapshots((prev) => trimSnapshots([...prev, { id, doc }]))
     const count = depsRef.current.changedPlaces?.()
     return {
       changes: {
@@ -2333,13 +2347,22 @@ export function AiPanel({
     )
   }
 
+  const snapshotIds = useMemo(() => new Set(snapshots.map((s) => s.id)), [snapshots])
   /** the card's state: an applied run whose snapshot fell out of the ring can no longer be taken back */
   const cardState = (changes: RunChanges): AiChangesState =>
-    changes.state === 'applied' && !snapshots.some((s) => s.id === changes.id)
-      ? 'expired'
-      : changes.state
-  /** the newest reply with a changes card: only its run's changes are marked */
-  const latestChangesIdx = chat.map((entry) => entry.changes !== undefined).lastIndexOf(true)
+    changes.state === 'applied' && !snapshotIds.has(changes.id) ? 'expired' : changes.state
+  /** the newest reply with a changes card, plus the highest applied change id (O(M) single pass) */
+  const { latestChangesIdx, maxAppliedChangeId } = useMemo(() => {
+    let lastIdx = -1
+    let maxApplied = -1
+    for (let idx = 0; idx < chat.length; idx++) {
+      const c = chat[idx]!.changes
+      if (!c) continue
+      lastIdx = idx
+      if (c.state === 'applied' && c.id > maxApplied) maxApplied = c.id
+    }
+    return { latestChangesIdx: lastIdx, maxAppliedChangeId: maxApplied }
+  }, [chat])
 
   // Re-derive the display width on window resize (max is 60% of the window);
   // growing the window back restores the preferred width
@@ -2634,12 +2657,7 @@ export function AiPanel({
                     if (sid !== undefined) depsRef.current.navigateTo(sid)
                   }}
                   canRevert={!busy}
-                  revertsLater={chat.some(
-                    (later) =>
-                      later.changes &&
-                      later.changes.id > entry.changes!.id &&
-                      later.changes.state === 'applied',
-                  )}
+                  revertsLater={entry.changes.id < maxAppliedChangeId}
                   onRevert={() => revertRun(entry.changes!.id)}
                   // the marks are of the newest run's changes
                   onClearMarks={
@@ -2953,7 +2971,7 @@ export function AiPanel({
       </div>
     </aside>
   )
-}
+})
 
 function Svg({ children }: { children: ReactNode }): ReactElement {
   return (
