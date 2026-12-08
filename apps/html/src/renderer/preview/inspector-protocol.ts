@@ -23,6 +23,8 @@ export type ToInspector =
   | { type: 'gx:scrollTo'; y: number }
   /** lay the page out on the paper it prints on, or (null) back as one continuous page */
   | { type: 'gx:setPaged'; paper: PaperLayout | null }
+  /** live preview of Tweaks panel CSS inside the frame without reloading the iframe */
+  | { type: 'gx:previewTweaks'; css: string | null }
   /** measure the paper view once fonts and pictures have settled; answered with gx:pageReport */
   | { type: 'gx:measurePages' }
   /** show this slide of the deck the frame found (0-based, in the order gx:slides counts them) */
@@ -105,10 +107,10 @@ export type FromInspectorBody =
       type: 'gx:rect'
       sid: number
       rect: ElementRect
-      computed: ComputedSnapshot
-      textRun: string | null
-      textRunIndex: number
-      inlineEditable: boolean
+      computed?: ComputedSnapshot
+      textRun?: string | null
+      textRunIndex?: number
+      inlineEditable?: boolean
     }
   | { type: 'gx:select'; element: ElementFingerprint | null; dynamic: boolean }
   /** shift / ctrl+click changed what is selected alongside the gx:select element; read with readExtraSids */

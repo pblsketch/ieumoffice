@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n/locale'
 import { drawPageThumbs, type PageThumb } from './print-thumbs'
 
@@ -15,47 +15,60 @@ const REDRAW_MS = 700
 export function usePageThumbs(html: string | null): { thumbs: Array<PageThumb | null> } {
   const [thumbs, setThumbs] = useState<Array<PageThumb | null>>([])
   const liveRef = useRef<Array<PageThumb | null>>([])
+  const scheduledOnceRef = useRef(false)
   useEffect(() => {
     if (html === null) return
     let stale = false
-    const timer = window.setTimeout(
-      async () => {
-        try {
-          const pdf = await window.htmlApi.renderPrintPreview({ html })
-          if (stale || !pdf) return
-          const pages = await drawPageThumbs(
-            pdf,
-            THUMB_WIDTH,
-            (index, thumb) => {
-              const next = liveRef.current.slice()
-              if (next[index]) URL.revokeObjectURL(next[index].url)
-              next[index] = thumb
-              liveRef.current = next
-              setThumbs(next)
-            },
-            () => stale,
-          )
-          if (stale) return
-          // pages the document no longer has, and slots for those past the drawing limit
-          const next = Array.from({ length: pages }, (_, i) => liveRef.current[i] ?? null)
-          for (const dropped of liveRef.current.slice(pages))
-            if (dropped) URL.revokeObjectURL(dropped.url)
-          liveRef.current = next
-          setThumbs(next)
-        } catch (err) {
-          console.error('[html] page thumbnails failed:', err)
+    let flushRaf: number | null = null
+    const flushThumbs = () => {
+      flushRaf = null
+      if (!stale) setThumbs(liveRef.current.slice())
+    }
+    const scheduleFlush = () => {
+      if (flushRaf !== null) return
+      flushRaf = window.requestAnimationFrame(flushThumbs)
+    }
+    const delay = scheduledOnceRef.current ? REDRAW_MS : 0
+    scheduledOnceRef.current = true
+    const timer = window.setTimeout(async () => {
+      try {
+        const pdf = await window.htmlApi.renderPrintPreview({ html })
+        if (stale || !pdf) return
+        const pages = await drawPageThumbs(
+          pdf,
+          THUMB_WIDTH,
+          (index, thumb) => {
+            const next = liveRef.current
+            if (next[index]) URL.revokeObjectURL(next[index].url)
+            next[index] = thumb
+            scheduleFlush()
+          },
+          () => stale,
+        )
+        if (stale) return
+        if (flushRaf !== null) {
+          window.cancelAnimationFrame(flushRaf)
+          flushRaf = null
         }
-      },
-      // the first drawing has nothing to wait for; later ones let the typing settle
-      liveRef.current.length ? REDRAW_MS : 0,
-    )
+        // pages the document no longer has, and slots for those past the drawing limit
+        const next = Array.from({ length: pages }, (_, i) => liveRef.current[i] ?? null)
+        for (const dropped of liveRef.current.slice(pages))
+          if (dropped) URL.revokeObjectURL(dropped.url)
+        liveRef.current = next
+        setThumbs(next)
+      } catch (err) {
+        console.error('[html] page thumbnails failed:', err)
+      }
+    }, delay)
     return () => {
       stale = true
       window.clearTimeout(timer)
+      if (flushRaf !== null) window.cancelAnimationFrame(flushRaf)
     }
   }, [html])
   useEffect(() => {
     if (html !== null) return
+    scheduledOnceRef.current = false
     for (const thumb of liveRef.current) if (thumb) URL.revokeObjectURL(thumb.url)
     liveRef.current = []
     setThumbs([])
@@ -80,7 +93,7 @@ interface Props {
   onPick(page: number): void
 }
 
-export function PageRail({ thumbs, pages, current, ratio, onPick }: Props) {
+export const PageRail = memo(function PageRail({ thumbs, pages, current, ratio, onPick }: Props) {
   const { t } = useI18n()
   const currentRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -113,4 +126,4 @@ export function PageRail({ thumbs, pages, current, ratio, onPick }: Props) {
       })}
     </nav>
   )
-}
+})
