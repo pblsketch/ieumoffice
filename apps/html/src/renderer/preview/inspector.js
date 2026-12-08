@@ -187,14 +187,6 @@
     }
     writeBoxRect(box, el.getBoundingClientRect())
   }
-  /** a mark of an AI change: an element with no box on the page (hidden, collapsed) gets none */
-  const placeMark = (box, el) => {
-    if (!el || !el.isConnected || el.getClientRects().length === 0) {
-      box.style.display = 'none'
-      return
-    }
-    place(box, el)
-  }
   const describe = (el) => {
     const cls = (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean).slice(0, 2)
     return (
@@ -436,17 +428,22 @@
     const hoverTarget = resolveHoverTarget()
     const hoverChanged = hoverTarget !== hovered
     hovered = hoverTarget
-    const hoverRect = hoverTarget && hoverTarget.isConnected ? hoverTarget.getBoundingClientRect() : null
+    const hoverRect =
+      hoverTarget && hoverTarget.isConnected ? hoverTarget.getBoundingClientRect() : null
     const selConnected = !!(selected && selected.isConnected)
     const selRectRead = selConnected ? selected.getBoundingClientRect() : null
     const handleTarget = extras.length ? null : selected
     const showHandles = !!(selecting() && !editing && !drag && resizable(handleTarget))
     const showGrip = canShowGrip(handleTarget)
-    const extraRects = extras.map((el) => (el && el.isConnected ? el.getBoundingClientRect() : null))
+    const extraRects = extras.map((el) =>
+      el && el.isConnected ? el.getBoundingClientRect() : null,
+    )
     const hlRects = highlightBoxes.map(({ el }) =>
       el && el.isConnected && el.getClientRects().length > 0 ? el.getBoundingClientRect() : null,
     )
-    const pinRects = markPins.map(({ el }) => (el && el.isConnected ? el.getBoundingClientRect() : null))
+    const pinRects = markPins.map(({ el }) =>
+      el && el.isConnected ? el.getBoundingClientRect() : null,
+    )
 
     // 2. Write phase: mutate all overlay DOM styles together with no interleaved reads
     if (hoverChanged || hoverTarget) writeBoxRect(hoverBox, hoverRect)
@@ -555,7 +552,10 @@
    * children like <strong> / <a> / <br> (committed as the whole inner HTML); null = not inline
    * editable (no text, or block children next to several runs: those edits go through AI or source) */
   const hasVisibleText = (el) => {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    const walker = document.createTreeWalker(
+      el,
+      window.NodeFilter ? window.NodeFilter.SHOW_TEXT : 4,
+    )
     let n
     while ((n = walker.nextNode())) {
       if (n.nodeValue && /\S/.test(n.nodeValue)) return true
@@ -1487,12 +1487,20 @@
     const collectFromRules = (rules) => {
       for (const rule of rules) {
         try {
-          if (rule.cssRules) collectFromRules(rule.cssRules)
-          else if (rule.styleSheet) collectFromRules(rule.styleSheet.cssRules)
-          else if (rule.selectorText && /break/i.test(rule.cssText || '')) {
-            for (const el of document.querySelectorAll(rule.selectorText)) {
-              if (sidOf(el) !== null) candidates.add(el)
+          if (rule.selectorText) {
+            if (/break/i.test(rule.cssText || '')) {
+              if (rule.cssRules && rule.cssRules.length > 0) {
+                fullScanNeeded = true
+                return
+              }
+              for (const el of document.querySelectorAll(rule.selectorText)) {
+                if (sidOf(el) !== null) candidates.add(el)
+              }
             }
+          } else if (rule.cssRules && rule.cssRules.length > 0) {
+            collectFromRules(rule.cssRules)
+          } else if (rule.styleSheet) {
+            collectFromRules(rule.styleSheet.cssRules)
           }
         } catch {
           fullScanNeeded = true
@@ -2085,8 +2093,7 @@
       if (
         r.type === 'attributes' &&
         t === document.documentElement &&
-        (r.attributeName === 'style' ||
-          (r.attributeName && r.attributeName.startsWith(MARK)))
+        (r.attributeName === 'style' || (r.attributeName && r.attributeName.startsWith(MARK)))
       ) {
         continue
       }

@@ -1187,8 +1187,12 @@ export function createHtmlSkillCore(access: HtmlDocAccess): {
             // tried on a copy first when any op payload introduces <!doctype or <html>
             const maybeAddsDoc = finalOps.some(
               (op) =>
-                ('html' in op && typeof op.html === 'string' && /<!doctype|<html\b/i.test(op.html)) ||
-                ('text' in op && typeof op.text === 'string' && /<!doctype|<html\b/i.test(op.text)) ||
+                ('html' in op &&
+                  typeof op.html === 'string' &&
+                  /<!doctype|<html\b/i.test(op.html)) ||
+                ('text' in op &&
+                  typeof op.text === 'string' &&
+                  /<!doctype|<html\b/i.test(op.text)) ||
                 ('tag' in op && typeof op.tag === 'string' && /^html$/i.test(op.tag)),
             )
             if (maybeAddsDoc) {

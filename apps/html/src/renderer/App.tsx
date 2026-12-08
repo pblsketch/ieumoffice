@@ -1670,7 +1670,9 @@ export default function App() {
       ? applyPatches(live, [buildHtmlTweaksPatch(live, pendingTweaksRef.current)])
       : live
     const map =
-      baseText === textRef.current ? getMap() : buildParseMap(baseText, versionRef.current, mapRef.current)
+      baseText === textRef.current
+        ? getMap()
+        : buildParseMap(baseText, versionRef.current, mapRef.current)
     const styles = {
       ...pendingStylesRef.current,
       ...(drafts.css ? parseDeclarations(drafts.css) : {}),
@@ -1914,19 +1916,16 @@ export default function App() {
     setTweaksOpen(false)
   }, [])
 
-  const applyTweaksState = useCallback(
-    (next: HtmlTweaksState) => {
-      setTweaksState(next)
-      pendingTweaksRef.current = next
-      previewRef.current?.post({ type: 'gx:previewTweaks', css: buildHtmlTweaksCss(next) })
-      if (tweaksTimerRef.current !== null) window.clearTimeout(tweaksTimerRef.current)
-      tweaksTimerRef.current = window.setTimeout(() => {
-        tweaksTimerRef.current = null
-        flushTweaksRef.current?.()
-      }, 250)
-    },
-    [],
-  )
+  const applyTweaksState = useCallback((next: HtmlTweaksState) => {
+    setTweaksState(next)
+    pendingTweaksRef.current = next
+    previewRef.current?.post({ type: 'gx:previewTweaks', css: buildHtmlTweaksCss(next) })
+    if (tweaksTimerRef.current !== null) window.clearTimeout(tweaksTimerRef.current)
+    tweaksTimerRef.current = window.setTimeout(() => {
+      tweaksTimerRef.current = null
+      flushTweaksRef.current?.()
+    }, 250)
+  }, [])
 
   const resetTweaks = useCallback(() => {
     if (tweaksTimerRef.current !== null) {
@@ -2252,7 +2251,17 @@ export default function App() {
         selectSid(sid, { reveal: true })
       },
     }),
-    [getMap, flushPending, applyOps, replaceAll, previewUrl, pushPreview, doSave, clearAiMarks, selectSid],
+    [
+      getMap,
+      flushPending,
+      applyOps,
+      replaceAll,
+      previewUrl,
+      pushPreview,
+      doSave,
+      clearAiMarks,
+      selectSid,
+    ],
   )
 
   const statusText = useMemo(() => {
