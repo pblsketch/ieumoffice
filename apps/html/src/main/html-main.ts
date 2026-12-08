@@ -7,7 +7,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { mkdtemp, open, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, open, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -926,6 +926,11 @@ function canReadAttachment(wcId: number, filePath: string): boolean {
 }
 /** Latest buffer text pushed by each renderer; served by html-preview:// to the preview iframe */
 const previewTextByWc = new Map<number, string>()
+const previewBytesCacheByWc = new Map<
+  number,
+  { text: string; baseHref: string | null; bytes: Buffer }
+>()
+const activePrintPreviewByWc = new Map<number, { seq: number; win: BrowserWindow | null }>()
 const closeSaveWaiters = new Map<number, (ok: boolean) => void>()
 /** Resolvers for menu-triggered saves, resolved when the renderer's save invoke completes */
 const saveWaiters = new Map<number, (ok: boolean) => void>()
@@ -1125,7 +1130,8 @@ async function renderPrintPdf(
   html: string,
   docPath: string | undefined,
   workDir: string,
-): Promise<Buffer> {
+  onWindow?: (win: BrowserWindow) => boolean,
+): Promise<Buffer | null> {
   const base = docPath ? assetBaseHref(dirname(docPath)) : null
   const htmlPath = join(workDir, 'print.html')
   await writeFile(htmlPath, buildPreviewDocument(html, base), 'utf8')
@@ -1134,14 +1140,16 @@ async function renderPrintPdf(
     webPreferences: { sandbox: true, javascript: false },
   })
   try {
+    if (onWindow && !onWindow(printWin)) return null
     await printWin.loadFile(htmlPath)
+    if (printWin.isDestroyed?.()) return null
     return await printWin.webContents.printToPDF({
       pageSize: 'A4',
       printBackground: true,
       margins: { top: 0.6, bottom: 0.6, left: 0.6, right: 0.6 },
     })
   } finally {
-    printWin.destroy()
+    if (!printWin.isDestroyed?.()) printWin.destroy()
   }
 }
 
@@ -1268,7 +1276,9 @@ async function writeHtmlPdf(
 ): Promise<ExportResult> {
   const workDir = await mkdtemp(join(tmpdir(), 'genoffice-html-pdf-'))
   try {
-    await writeFile(target, await renderPrintPdf(html, docPath, workDir))
+    const pdf = await renderPrintPdf(html, docPath, workDir)
+    if (!pdf) return { ok: false, error: 'Print cancelled' }
+    await writeFile(target, pdf)
     openExportedPdf(target)
     return { ok: true, path: target }
   } catch (err) {
@@ -1526,8 +1536,10 @@ export function htmlSaveToPath(contents: WebContents, filePath: string): Promise
   })
 }
 
-async function writeTextAtomic(path: string, text: string): Promise<void> {
-  await atomicWriteFile(path, Buffer.from(text, 'utf8'))
+async function writeTextAtomic(path: string, text: string): Promise<Uint8Array> {
+  const bytes = Buffer.from(text, 'utf8')
+  await atomicWriteFile(path, bytes)
+  return bytes
 }
 
 function fileNameBase(name: string | undefined): string {
@@ -1625,7 +1637,6 @@ async function serveHtmlAsset(request: Request): Promise<Response> {
   if (/^\/[a-zA-Z]:\//.test(target)) target = target.slice(1)
   target = resolve(target)
   const knownExt = PREVIEW_ASSET_EXTS.has(extname(target).toLowerCase())
-  if (!existsSync(target)) return new Response(null, { status: 404 })
   let inDocDir = false
   for (const doc of new Set([...openPathByWc.values(), ...savePathByWc.values()])) {
     const dir = resolve(dirname(doc))
@@ -1638,7 +1649,11 @@ async function serveHtmlAsset(request: Request): Promise<Response> {
   if (!inDocDir) return new Response(null, { status: 403 })
   let mime: string | null = null
   if (!knownExt) {
-    mime = extensionlessAssetMime(target, await readHead(target), request.headers.get('accept'))
+    try {
+      mime = extensionlessAssetMime(target, await readHead(target), request.headers.get('accept'))
+    } catch {
+      return new Response(null, { status: 404 })
+    }
     if (!mime) return new Response(null, { status: 404 })
   }
   const res = await net.fetch(pathToFileURL(target).toString())
@@ -1689,7 +1704,15 @@ function registerHtmlIpc(): void {
     const text = previewTextByWc.get(wcId)
     if (text === undefined) return null
     const doc = savePathByWc.get(wcId)
-    return { text, baseHref: doc ? assetBaseHref(dirname(doc)) : null }
+    const baseHref = doc ? assetBaseHref(dirname(doc)) : null
+    const cached = previewBytesCacheByWc.get(wcId)
+    if (cached && cached.text === text && cached.baseHref === baseHref) {
+      return cached
+    }
+    const bytes = Buffer.from(buildPreviewDocument(text, baseHref), 'utf8')
+    const entry = { text, baseHref, bytes }
+    previewBytesCacheByWc.set(wcId, entry)
+    return entry
   })
 
   ipcMain.handle(HTML_CHANNELS.consumePending, (e) => openPathByWc.get(e.sender.id) ?? null)
@@ -1887,9 +1910,10 @@ function registerHtmlIpc(): void {
             : null
         const textToWrite = prepared?.text ?? request.text
         const savedImageSources = prepared?.imageSources ?? imageSources
+        let writtenBytes: Uint8Array | undefined
         try {
           // a page placed in the project was written by the project's write guard
-          if (!placed) await writeTextAtomic(target, textToWrite)
+          if (!placed) writtenBytes = await writeTextAtomic(target, textToWrite)
         } catch (error) {
           if (prepared) await rollbackPreparedSaveAsAssets(prepared).catch(() => {})
           throw error
@@ -1905,7 +1929,7 @@ function registerHtmlIpc(): void {
         // the document is saved: its recovery copy goes ('saved' passes even while quitting)
         recovery.saved(e.sender.id, recoveryAtRequest)
         // Refresh the record for the written bytes; the view no longer edits a moved-away path
-        await rememberDiskState(e.sender.id, target)
+        await rememberDiskState(e.sender.id, target, writtenBytes)
         if (currentPath && currentPath !== target) forgetDiskState(e.sender.id, currentPath)
         const pendingNames = prepared
           ? prepared.created.map((record) => record.name)
@@ -2004,7 +2028,7 @@ function registerHtmlIpc(): void {
     },
   )
 
-  ipcMain.handle(HTML_CHANNELS.filesReadImage, (e, filePath: string): AttachmentImageResult => {
+  ipcMain.handle(HTML_CHANNELS.filesReadImage, async (e, filePath: string): Promise<AttachmentImageResult> => {
     if (!canReadAttachment(e.sender.id, filePath))
       return { ok: false, error: 'html: path not granted to this view' }
     const name = basename(filePath)
@@ -2012,11 +2036,11 @@ function registerHtmlIpc(): void {
     const mime = ATTACHMENT_IMAGE_MIME[ext]
     if (!mime) return { ok: false, error: `${name}: ${tm('errNotImage')}` }
     try {
-      const stat = statSync(filePath)
-      if (stat.size > ATTACHABLE_IMAGE_MAX_BYTES) {
+      const info = await stat(filePath)
+      if (info.size > ATTACHABLE_IMAGE_MAX_BYTES) {
         return { ok: false, error: `${name}: ${tm('errImageTooLarge')}` }
       }
-      return { ok: true, base64: readFileSync(filePath).toString('base64'), mime }
+      return { ok: true, base64: (await readFile(filePath)).toString('base64'), mime }
     } catch {
       return { ok: false, error: `${name}: ${tm('errUnreadable')}` }
     }
@@ -2213,18 +2237,38 @@ function registerHtmlIpc(): void {
   )
 
   // Page thumbnails of the paper view: the very PDF the export writes, handed back in
-  // memory. A page that cannot be rendered has no thumbnails; that is not worth a dialog.
+  // memory. Enforce single-flight latest-wins per tab so rapid edits destroy superseded
+  // hidden windows instead of piling up concurrent renderers.
   ipcMain.handle(
     HTML_CHANNELS.printPreview,
     async (e, request: PrintHtmlRequest): Promise<Uint8Array | null> => {
       if (typeof request?.html !== 'string') return null
+      const wcId = e.sender.id
+      const prev = activePrintPreviewByWc.get(wcId)
+      const seq = (prev?.seq ?? 0) + 1
+      if (prev?.win && !prev.win.isDestroyed?.()) prev.win.destroy()
+      const slot: { seq: number; win: BrowserWindow | null } = { seq, win: null }
+      activePrintPreviewByWc.set(wcId, slot)
       const workDir = await mkdtemp(join(tmpdir(), 'genoffice-html-preview-'))
       try {
-        return await renderPrintPdf(request.html, savePathByWc.get(e.sender.id), workDir)
+        const pdf = await renderPrintPdf(
+          request.html,
+          savePathByWc.get(wcId),
+          workDir,
+          (win) => {
+            if (activePrintPreviewByWc.get(wcId)?.seq !== seq) return false
+            slot.win = win
+            return true
+          },
+        )
+        return activePrintPreviewByWc.get(wcId)?.seq === seq ? pdf : null
       } catch (err) {
-        console.error('[html] print preview failed:', err)
+        if (activePrintPreviewByWc.get(wcId)?.seq === seq) {
+          console.error('[html] print preview failed:', err)
+        }
         return null
       } finally {
+        if (activePrintPreviewByWc.get(wcId)?.seq === seq) activePrintPreviewByWc.delete(wcId)
         await rm(workDir, { recursive: true, force: true }).catch(() => {})
       }
     },
@@ -2395,6 +2439,12 @@ function grantAndTrack(wc: WebContents, openPath?: string | null): void {
     dirtyByWc.delete(wcId)
     docDiskStates.delete(wcId)
     previewTextByWc.delete(wcId)
+    previewBytesCacheByWc.delete(wcId)
+    const activePrint = activePrintPreviewByWc.get(wcId)
+    if (activePrint) {
+      if (activePrint.win && !activePrint.win.isDestroyed()) activePrint.win.destroy()
+      activePrintPreviewByWc.delete(wcId)
+    }
     closeSaveWaiters.get(wcId)?.(false)
     closeSaveWaiters.delete(wcId)
     saveWaiters.get(wcId)?.(false)
