@@ -15,15 +15,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import {
-  mkdir,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join, normalize } from 'node:path'
 import type {
   RecordVersionInput,
