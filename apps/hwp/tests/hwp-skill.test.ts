@@ -1503,7 +1503,7 @@ describe('format_paragraph', () => {
   })
 
   it('tells the model to name the rest in one call once it formats paragraphs one by one', async () => {
-    const { call, beginRun } = setup()
+    const { call, beginRun, bridge } = setup()
     beginRun()
     const one = (find: string) => call('format_paragraph', { find, indent: 'mark' })
     expect((await one('가. 첫째')).output).not.toContain('more_finds')
@@ -1515,12 +1515,19 @@ describe('format_paragraph', () => {
     const third = await one('다. 셋째')
     expect(third.output).toContain(`${ONE_BY_ONE_AFTER} paragraphs have now been given`)
     expect(third.output).toContain('more_finds')
-    // a call that names several paragraphs is the way out, not one more of them
+    // one more paragraph alone with that formatting is sent back, unformatted
+    const calls = vi.mocked(bridge.formatParagraph).mock.calls.length
+    const fourth = await one('라. 넷째')
+    expect(fourth.isError).toBe(true)
+    expect(fourth.output).toContain('more_finds')
+    expect(vi.mocked(bridge.formatParagraph).mock.calls.length).toBe(calls)
+    // a call that names several paragraphs is the way out
     const batch = await call('format_paragraph', {
       find: '라. 넷째',
       more_finds: ['마. 다섯째'],
       indent: 'mark',
     })
+    expect(batch.mutated).toBe(true)
     expect(batch.output).not.toContain('one call each')
     // a new request starts counting again
     beginRun()

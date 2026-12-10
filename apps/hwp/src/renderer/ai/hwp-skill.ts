@@ -4398,6 +4398,8 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
    * each: a light model wrote a notice and then hung its twenty lines by their marks one
    * call at a time until the request ran out of time (2026-12-10).
    */
+  const oneByOneSoFar = (format: object): number =>
+    formattedOneByOne.get(JSON.stringify(format)) ?? 0
   const oneByOneNote = (format: object, paragraphs: number): string => {
     if (paragraphs > 1) return ''
     const key = JSON.stringify(format)
@@ -5576,6 +5578,14 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         if (finds.some(hasLineBreak)) return bad(call, ONE_LINE_HELP)
         const format = wholeParagraphFormatArgs(call)
         if (!format) return bad(call, NO_FORMAT_HELP)
+        // told once to name the rest in one call, a light model went on one by one (2026-12-10):
+        // past that point a call for one more paragraph with the same formatting is sent back
+        if (finds.length === 1 && oneByOneSoFar(format) >= ONE_BY_ONE_AFTER) {
+          return bad(
+            call,
+            `Not done: ${oneByOneSoFar(format)} paragraphs have already been given this same formatting one call each. Send this paragraph and every other one that still needs this formatting in ONE format_paragraph call: find for one of them and more_finds for all the others.`,
+          )
+        }
         const occurrence = call.input.occurrence
         const first = typeof occurrence === 'number' ? occurrence : null
         // one paragraph at a time, each its own undo step and its own change, as before
