@@ -202,7 +202,6 @@ export const ms = {
     'Berjalan dalam panel AI dan mod Ejen melalui protokol ACP rasmi Antigravity CLI. Menurut terma Google, pekerja dan kontraktor Google boleh melihat kandungan yang ditukar, dan kandungan itu boleh digunakan untuk menambah baik produk Google, jadi jangan hantar bahan sulit. Penggunaan untuk penambahbaikan ditetapkan dalam tetapan Antigravity. Hanya untuk umur 18 tahun ke atas. Apabila dijalankan daripada aplikasi ini, kredit AI tidak digunakan selepas had pelan dicapai.',
   errChatOnly:
     'Sambungan {provider} hanya berfungsi dalam sembang AI. Untuk tugas ini, pilih AI lain di Tetapan → AI.',
-  freeSolarName: 'Solar Percuma',
   freeSolarDesc:
     'Sehingga 100 perbualan percuma sehari, tanpa log masuk dan tanpa kunci API. Ia hanya digunakan semasa dihidupkan, dan tiada AI lain bertukar kepadanya dengan sendiri.',
   freeSolarTurnOn: 'Hidupkan',
@@ -213,7 +212,7 @@ export const ms = {
   freeSolarQuota:
     'Baki perbualan percuma hari ini: {remaining}/{limit} (ditetapkan semula tengah malam waktu Korea)',
   freeSolarPrivacy:
-    'Semasa dihidupkan, perbualan anda dan token penggunaan percuma pemasangan ini dihantar ke perkhidmatan Solar Percuma. Perkhidmatan menentukan negara dan rangkaian daripada alamat sambungan dan tidak menyimpan perbualan.',
+    'Semasa dihidupkan, perbualan anda dan token penggunaan percuma pemasangan ini dihantar ke perkhidmatan Solar Free. Perkhidmatan menentukan negara dan rangkaian daripada alamat sambungan dan tidak menyimpan perbualan.',
   errSolarDaily:
     'Perbualan percuma hari ini sudah habis. Ditetapkan semula tengah malam waktu Korea.',
   errSolarDailyReset:
@@ -221,29 +220,55 @@ export const ms = {
   errSolarNetworkDaily:
     'Penggunaan percuma rangkaian ini untuk hari ini sudah habis. Ditetapkan semula tengah malam waktu Korea.',
   errSolarMonth:
-    'Kuota Solar Percuma bulan ini sudah habis. Anda boleh menggunakannya semula bulan depan.',
+    'Kuota Solar Free bulan ini sudah habis. Anda boleh menggunakannya semula bulan depan.',
   errSolarShared:
     'Penggunaan percuma dihadkan hari ini kerana digunakan dari beberapa rangkaian. Esok boleh digunakan semula.',
   errSolarTooNew: 'Penggunaan percuma dihadkan buat seketika. Cuba lagi dalam beberapa jam.',
   errSolarRevoked:
-    'Kebenaran penggunaan percuma telah ditarik balik. Hidupkan semula Solar Percuma di Tetapan → AI.',
+    'Kebenaran penggunaan percuma telah ditarik balik. Hidupkan semula Solar Free di Tetapan → AI.',
   errSolarRegion:
-    'Solar Percuma tidak boleh dimulakan dari luar Korea buat masa ini. Cuba lagi nanti.',
-  errSolarNetwork: 'Solar Percuma tidak boleh digunakan pada rangkaian ini (awan atau pengehosan).',
+    'Solar Free tidak boleh dimulakan dari luar Korea buat masa ini. Cuba lagi nanti.',
+  errSolarNetwork: 'Solar Free tidak boleh digunakan pada rangkaian ini (awan atau pengehosan).',
   errSolarInstallLimit:
     'Terlalu banyak pemasangan pada rangkaian ini memulakan penggunaan percuma. Cuba lagi esok.',
-  errSolarPaused:
-    'Solar Percuma dijeda. Ia akan disemak semula apabila aplikasi dibuka seterusnya.',
-  errSolarInstallsPaused: 'Solar Percuma tidak boleh dimulakan buat masa ini. Cuba lagi nanti.',
+  errSolarPaused: 'Solar Free dijeda. Ia akan disemak semula apabila aplikasi dibuka seterusnya.',
+  errSolarInstallsPaused: 'Solar Free tidak boleh dimulakan buat masa ini. Cuba lagi nanti.',
   errSolarTooLarge: 'Kandungan terlalu panjang. Pendekkan perbualan dan cuba lagi.',
   errSolarRejected:
     'Permintaan tidak dapat diproses. Pendekkan kandungan atau buang imej dan cuba lagi.',
   errSolarFailed: 'Permintaan tidak dapat diproses.',
   errSolarUnavailable: 'Ralat sementara berlaku. Cuba lagi sebentar lagi.',
-  errSolarUnreachable: 'Solar Percuma tidak dapat dihubungi. Semak sambungan internet anda.',
+  errSolarUnreachable: 'Solar Free tidak dapat dihubungi. Semak sambungan internet anda.',
   errSolarOffTopic:
-    'Solar Percuma hanya untuk kerja dokumen dalam aplikasi ini. Hantar permintaan tentang dokumen anda.',
-  connectFreeSolarTitle: 'Solar Percuma dimatikan',
+    'Solar Free hanya untuk kerja dokumen dalam aplikasi ini. Hantar permintaan tentang dokumen anda.',
+  connectFreeSolarTitle: 'Solar Free dimatikan',
   connectFreeSolarBody:
-    'Hidupkan Solar Percuma di Tetapan → AI untuk terus menggunakannya tanpa log masuk. Anda juga boleh memilih AI lain.',
+    'Hidupkan Solar Free di Tetapan → AI untuk terus menggunakannya tanpa log masuk. Anda juga boleh memilih AI lain.',
+  freeSolarQuotaLine: 'Baki {remaining} daripada {limit} permintaan percuma hari ini',
+  freeSolarQuotaTip: 'Baki {remaining} permintaan percuma hari ini',
+  freeSolarStatusOn: 'Disambungkan',
+  freeSolarStatusInUse: 'Disambungkan · digunakan',
+  freeSolarStatusOff: 'Tidak disambungkan',
+  freeSolarBadgeFree: 'Percuma',
+  freeSolarBadgeKey: 'Kunci sendiri',
+  freeSolarKeyTitle: 'Kunci API Upstage',
+  freeSolarKeyMake: 'Buat kunci',
+  freeSolarKeyConnect: 'Sambung',
+  freeSolarKeyCost: 'Dengan kunci Upstage anda sendiri, akaun Upstage anda dicaj.',
+  freeSolarKeyInUse: 'Kunci Upstage anda · tiada had harian, dicaj ke akaun Upstage anda',
+  freeSolarKeyDisconnect: 'Putuskan kunci',
+  freeSolarKeyInvalid:
+    'Kunci ini tidak boleh digunakan. Semak sama ada anda menyalin keseluruhan kunci.',
+  freeSolarKeyNetwork: 'Kunci tidak dapat disemak. Semak sambungan internet dan tekan sekali lagi.',
+  freeSolarOtherAi: 'Tetapan AI lain',
+  freeSolarExhausted:
+    '{limit} permintaan percuma Solar Free hari ini sudah habis. Anda boleh menggunakannya secara percuma semula mulai {time}.',
+  freeSolarStartTitle: 'Mula percuma dengan Solar Free',
+  freeSolarStartBody:
+    'Tanpa kunci dan tanpa daftar, percuma sehingga 100 permintaan sehari. Apa yang anda hantar kepada AI dihantar ke Upstage dan tidak digunakan untuk melatih AI.',
+  guideOtherFreeTitle: 'Sambung AI percuma lain',
+  guideOtherFreeBody: 'Sambung OpenRouter atau Google Gemini.',
+  freeSolarSectionTitle: 'Guna secara percuma',
+  freeSolarSectionBody:
+    'Tanpa langganan pun anda boleh menyambung AI percuma dan terus menggunakannya. Ada had harian.',
 } satisfies Record<keyof typeof zh, string>

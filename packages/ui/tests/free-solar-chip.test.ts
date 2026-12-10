@@ -38,11 +38,11 @@ describe('the model chip on free Solar', () => {
       root.render(createElement(AiModelPicker, { bridge, lang: 'ko', subscriptionStatuses: {} }))
     })
     const chip = host.querySelector<HTMLButtonElement>('.ai-model-chip')!
-    expect(chip.textContent).toContain('무료 Solar')
+    expect(chip.textContent).toContain('Solar Free')
     expect(chip.textContent).not.toContain('solar-free')
     act(() => chip.click())
     const rows = [...host.querySelectorAll('.ai-model-item-text')].map((el) => el.textContent)
-    expect(rows).toContain('무료 Solar')
+    expect(rows).toContain('Solar Free')
     expect(rows).not.toContain('solar-free')
   })
 })

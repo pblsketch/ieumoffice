@@ -13,11 +13,7 @@ import {
   aiSubscriptionText,
 } from '@genoffice/ui'
 import type { Lang } from '@genoffice/i18n'
-import {
-  AI_SUBSCRIPTION_PROVIDERS,
-  FREE_PARTNER_ID,
-  selectAiProvider,
-} from '@genoffice/ai-provider/browser'
+import { AI_SUBSCRIPTION_PROVIDERS, selectAiProvider } from '@genoffice/ai-provider/browser'
 import type { AiSettings, AiSubscriptionProviderId } from '@genoffice/ai-provider/browser'
 import { FreeSolarSection } from './FreeSolarSection'
 import { LocalAiSection } from './LocalAiSection'
@@ -92,11 +88,6 @@ function choiceLabel(choice: AiSelectionChoice, t: TFunc, lang: Lang): string {
     return choice.model
       ? aiSubscriptionText(lang, 'pickerAutoUsingModel', { provider: name, model: choice.model })
       : aiSubscriptionText(lang, 'pickerAutoUsing', { provider: name })
-  }
-  // free Solar has a name in each language; the catalog keeps the English one
-  if (choice.provider === FREE_PARTNER_ID) {
-    const solar = aiSubscriptionText(lang, 'freeSolarName')
-    return choice.unavailable ? t('setAiUseUnavailable', { provider: solar }) : solar
   }
   if (choice.unavailable) return t('setAiUseUnavailable', { provider: name })
   const running = choice.model ? `${name} · ${choice.model}` : name
@@ -281,7 +272,7 @@ export function AiSection({
     <>
       <h3 className="set-pane-title">{t('setSecAi')}</h3>
       {/* the first item of the AI section (owner's request): free AI with no sign-in */}
-      <FreeSolarSection lang={lang} />
+      <FreeSolarSection lang={lang} settings={settings} />
       <h4 className="set-pane-subtitle set-sub-title">{t('setSubTitle')}</h4>
       <div className="set-field-desc set-ai-note">{aiSubscriptionText(lang, 'connectBody')}</div>
       <div className="set-sub-cards" ref={cardsRef}>

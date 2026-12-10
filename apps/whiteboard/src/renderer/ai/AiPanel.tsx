@@ -28,7 +28,7 @@ import {
 import {
   localModelCapabilities,
   type AiSettings,
-  type AiSubscriptionProviderId,
+  type AiProviderId,
   type AiSubscriptionUsage,
 } from '@genoffice/ai-provider/browser'
 import type { Lang } from '@genoffice/i18n'
@@ -1191,7 +1191,7 @@ export function AiPanel({
     else if (runInstructionRef.current) send(runInstructionRef.current, [], NO_SKILL_USE)
   }
 
-  const continueWith = (provider: AiSubscriptionProviderId): void => {
+  const continueWith = (provider: AiProviderId): void => {
     const last = [...chat].reverse().find((entry) => entry.role === 'user')
     sendGate.continueWith(provider, () => {
       if (last) send(last.text, last.attachments ?? [], entrySkillUse(last))

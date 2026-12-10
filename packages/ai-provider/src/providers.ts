@@ -1,4 +1,4 @@
-import { FREE_PARTNER_ID, FREE_PARTNER_MODEL_ID } from './free-partner'
+import { FREE_PARTNER_ID, FREE_PARTNER_MODEL_ID, FREE_SOLAR_NAME } from './free-partner'
 import { openAiSecrets } from './settings-secrets'
 import { resolveCustomEndpoints } from './custom-endpoints'
 import { aiModelEffortsOf } from './effort'
@@ -565,7 +565,7 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
   },
   {
     id: FREE_PARTNER_ID,
-    label: 'Free Solar',
+    label: FREE_SOLAR_NAME,
     // Upstage's free Solar with no sign-in: one fixed model name, which the service
     // maps to its real model. No key is typed: the install token is the
     // app's own and stays in the main process (free-partner.ts).

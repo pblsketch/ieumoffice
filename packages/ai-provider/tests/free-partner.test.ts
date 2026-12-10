@@ -1,10 +1,14 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { aiFetch, setAiTransientRetryDelays } from '../src/fetch'
 import {
   FREE_PARTNER_ACTIVE_BASE_URL,
   FREE_PARTNER_BETA_BASE_URL,
   FREE_PARTNER_ID,
+  FREE_PARTNER_IPC_CHANNELS,
   FREE_PARTNER_MODEL_ID,
+  FREE_SOLAR_BRIDGE_KEY,
   FREE_PARTNER_USE_BETA,
   freePartnerActionOf,
   freePartnerQuotaFromBody,
@@ -14,9 +18,13 @@ import {
   isFreePartnerOffTopicAnswer,
   createFreePartnerOffTopicFilter,
   withoutFreePartnerOffTopic,
+  withUpstageKey,
+  withoutUpstageKey,
 } from '../src/free-partner'
 import {
   FreePartnerClient,
+  UPSTAGE_MODELS_URL,
+  checkUpstageKey,
   createFreePartnerTokenMemoryStore,
   leadingZeroBits,
   nextKstMidnight,
@@ -638,5 +646,68 @@ describe('what crosses IPC', () => {
       until: 'retry-after',
     })
     expect(freePartnerActionOf(503, undefined)).toMatchObject({ stop: 'unavailable' })
+  })
+})
+
+describe("the person's own Upstage key", () => {
+  it('is checked by listing models: refused is invalid, anything else is network', async () => {
+    const answer = (status: number) =>
+      vi.fn(async (_url: string, _init: RequestInit) => new Response('{}', { status }))
+    const ok = answer(200)
+    expect(await checkUpstageKey(' up_valid_key ', ok)).toEqual({ ok: true })
+    expect(ok).toHaveBeenCalledWith(UPSTAGE_MODELS_URL, expect.objectContaining({ method: 'GET' }))
+    expect(headerOf(ok.mock.calls[0]![1], 'authorization')).toBe('Bearer up_valid_key')
+    expect(await checkUpstageKey('up_wrong_key', answer(401))).toEqual({
+      ok: false,
+      reason: 'invalid',
+    })
+    expect(await checkUpstageKey('up_wrong_key', answer(500))).toEqual({
+      ok: false,
+      reason: 'network',
+    })
+    const down = vi.fn(async () => {
+      throw new Error('ECONNRESET')
+    })
+    expect(await checkUpstageKey('up_valid_key', down)).toEqual({ ok: false, reason: 'network' })
+  })
+
+  it('never sends something that is no key', async () => {
+    const fetchSpy = vi.fn()
+    expect(await checkUpstageKey('', fetchSpy)).toEqual({ ok: false, reason: 'invalid' })
+    expect(await checkUpstageKey('has spaces inside', fetchSpy)).toEqual({
+      ok: false,
+      reason: 'invalid',
+    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('is saved as the Upstage key provider and put in use; removing it goes back to Solar Free', () => {
+    const base = {
+      ...normalizeAiSettings({ providers: {} }),
+      provider: FREE_PARTNER_ID,
+      freePartnerOn: true as const,
+    }
+    const keyed = withUpstageKey(base, 'up_mine', 'solar-pro4')
+    expect(keyed.provider).toBe('upstage')
+    expect(keyed.providers.upstage).toMatchObject({ apiKey: 'up_mine', model: 'solar-pro4' })
+    const back = withoutUpstageKey(keyed)
+    expect(back.provider).toBe(FREE_PARTNER_ID)
+    expect(back.providers.upstage.apiKey).toBe('')
+    // with Solar Free off, the selection goes back to auto instead
+    expect(withoutUpstageKey({ ...keyed, freePartnerOn: undefined }).provider).toBe('auto')
+    // another selection is left alone
+    expect(withoutUpstageKey({ ...keyed, provider: 'openai' }).provider).toBe('openai')
+  })
+
+  it("the preload bridge uses the contract's window key and channels", () => {
+    const source = readFileSync(
+      join(__dirname, '../../electron-utils/src/free-solar-bridge.ts'),
+      'utf8',
+    )
+    expect(source).toContain(`FREE_SOLAR_BRIDGE_KEY = '${FREE_SOLAR_BRIDGE_KEY}'`)
+    for (const [name, channel] of Object.entries(FREE_PARTNER_IPC_CHANNELS)) {
+      if (name === 'enable' || name === 'disable') continue
+      expect(source, name).toContain(`${name}: '${channel}'`)
+    }
   })
 })

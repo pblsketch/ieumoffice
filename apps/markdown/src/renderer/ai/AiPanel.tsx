@@ -47,11 +47,7 @@ import {
   windowMcpUsableServers,
   toolStepLabel,
 } from '@genoffice/agent-core'
-import type {
-  AiSettings,
-  AiSubscriptionProviderId,
-  AiSubscriptionUsage,
-} from '@genoffice/ai-provider/browser'
+import type { AiSettings, AiProviderId, AiSubscriptionUsage } from '@genoffice/ai-provider/browser'
 import { chatOnlyProviderSelected, localModelCapabilities } from '@genoffice/ai-provider/browser'
 import {
   AiComposer,
@@ -1376,8 +1372,7 @@ export function AiPanel({
       : NO_SKILL_USE
 
   /** "Continue with …" on a blocked run: that provider becomes the selection, then the request reruns */
-  const continueWith = (provider: AiSubscriptionProviderId): void =>
-    sendGate.continueWith(provider, retry)
+  const continueWith = (provider: AiProviderId): void => sendGate.continueWith(provider, retry)
 
   // keep the scope chip & queue rows in sync with the editor selection/content
   useEffect(() => {

@@ -298,8 +298,11 @@ describe('the default view', () => {
     installSubscription(statusMap('ready', 'signed-out'))
     await openModal()
     await openAiSection()
+    // the section opens on "use for free", whose only card is Solar Free
     const title = host.querySelector('.set-pane-title')!
-    expect(title.nextElementSibling?.hasAttribute('data-free-solar')).toBe(true)
+    const freeTitle = title.nextElementSibling!
+    expect(freeTitle.classList.contains('set-sub-title')).toBe(true)
+    expect(freeTitle.textContent).toBe('Use for free')
     const row = host.querySelector('[data-free-solar]')!
     const cards = host.querySelector('.set-sub-cards')!
     expect(row.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -311,8 +314,9 @@ describe('the default view', () => {
     expect(css).toMatch(
       /\.set-ai-note\[data-free-solar-note\] \+ \.set-sub-title \{\s*margin-top: 32px;/,
     )
-    // the first switch of the section is free Solar's
-    expect(host.querySelector('.set-switch[role="switch"]')?.closest('[data-free-solar]')).toBe(row)
+    // the section's first button is Solar Free's "turn on": nothing is on before the press
+    expect(host.querySelector('.set-pane button')?.closest('[data-free-solar]')).toBe(row)
+    expect(row.querySelector('[data-action="turn-on"]')).not.toBeNull()
   })
 
   it('shows the account connections with API key inputs collapsed', async () => {
@@ -323,7 +327,7 @@ describe('the default view', () => {
 
     expect(card('claude-code').dataset.state).toBe('ready')
     expect(card('codex').dataset.state).toBe('signed-out')
-    expect(host.querySelectorAll('.ai-sub-card:not(.free-ai-card)')).toHaveLength(4)
+    expect(host.querySelectorAll('.set-sub-cards .ai-sub-card')).toHaveLength(4)
     expect(host.querySelector('.free-ai-card')).toBeNull()
 
     expect(host.querySelector('input[type="password"]:not(.free-ai-key)')).toBeNull()
@@ -459,7 +463,7 @@ describe('the default view', () => {
 
     await click(button('Manage connections'))
     expect(nav('AI')?.classList.contains('active')).toBe(true)
-    expect(host.querySelectorAll('.ai-sub-card:not(.free-ai-card)')).toHaveLength(4)
+    expect(host.querySelectorAll('.set-sub-cards .ai-sub-card')).toHaveLength(4)
   })
 })
 
@@ -1397,7 +1401,7 @@ describe('without the main-process handlers', () => {
     installSubscription(statusMap('ready', 'ready'))
     await openModal()
     await openAiSection()
-    expect(host.querySelectorAll('.ai-sub-card')).toHaveLength(4)
+    expect(host.querySelectorAll('.set-sub-cards .ai-sub-card')).toHaveLength(4)
     expect(dropdown('AI to use')).toBeNull()
     await settle()
     expect(unhandled).toEqual([])

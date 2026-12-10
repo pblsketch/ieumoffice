@@ -221,11 +221,7 @@ import {
   windowMcpUsableServers,
   toolStepLabel,
 } from '@genoffice/agent-core'
-import type {
-  AiSettings,
-  AiSubscriptionProviderId,
-  AiSubscriptionUsage,
-} from '@genoffice/ai-provider/browser'
+import type { AiSettings, AiProviderId, AiSubscriptionUsage } from '@genoffice/ai-provider/browser'
 import { localModelCapabilities } from '@genoffice/ai-provider/browser'
 import { type WorkbookOperation } from '@genoffice/xlsx-gateway/domain/workbook-dsl'
 import {
@@ -2464,7 +2460,7 @@ export function App({
 
   /** "Continue with <provider>" on a blocked reply: that provider becomes the
    *  selection (the model picker shows it) and the failed request is sent again. */
-  function handleContinueWith(provider: AiSubscriptionProviderId, replyIndex: number): void {
+  function handleContinueWith(provider: AiProviderId, replyIndex: number): void {
     if (aiBusy) return
     const sourceIndex = blockedRunSourceIndex(chat, replyIndex)
     const source = chat[sourceIndex]

@@ -9,20 +9,27 @@
  *   the app starts with it on, and when Settings asks (`refresh`), never on a
  *   timer.
  */
-import { ipcMain, webContents } from 'electron'
+import { ipcMain, shell, webContents } from 'electron'
+import { safeExternalUrl } from '@genoffice/electron-utils'
 import { aiFeaturesOn } from '@genoffice/electron-utils/app-choice'
 import {
+  AI_PROVIDERS,
   FREE_PARTNER_IPC_CHANNELS,
   FREE_PARTNER_OFF_STATUS,
+  UPSTAGE_KEY_PAGE,
   freePartnerOn,
+  withUpstageKey,
+  withoutUpstageKey,
 } from '@genoffice/ai-provider/browser'
 import type {
   AiSettings,
   FreePartnerEnableResult,
   FreePartnerStatus,
+  UpstageKeyResult,
 } from '@genoffice/ai-provider/browser'
 import {
   FreePartnerClient,
+  checkUpstageKey,
   createFreePartnerTokenFileStore,
   setFreePartnerClient,
 } from '@genoffice/ai-provider/free-partner'
@@ -33,6 +40,10 @@ export interface FreeSolarIpcDeps {
   readSettings: () => AiSettings
   /** saves the switch (and the selection with it) and tells every window */
   setOn: (on: boolean) => void
+  /** checks, writes and announces new settings; false when they were refused */
+  writeSettings: (settings: AiSettings) => boolean
+  /** checks a pasted Upstage key; the real check unless a test hands in its own */
+  checkKey?: ((apiKey: unknown) => Promise<UpstageKeyResult>) | undefined
 }
 
 function broadcast(status: FreePartnerStatus): void {
@@ -88,6 +99,31 @@ export function registerFreeSolarIpc(deps: FreeSolarIpcDeps): FreePartnerClient 
       return client.status()
     },
   )
+
+  // the person's own Upstage key: pasted and connected by them, so the paid provider is their pick
+  ipcMain.handle(
+    FREE_PARTNER_IPC_CHANNELS.keyConnect,
+    async (_event, input: unknown): Promise<UpstageKeyResult> => {
+      if (!aiFeaturesOn()) return { ok: false, reason: 'network' }
+      const apiKey = (input as { apiKey?: unknown } | null)?.apiKey
+      const result = await (deps.checkKey ?? checkUpstageKey)(apiKey)
+      if (!result.ok) return result
+      const model = AI_PROVIDERS.find((meta) => meta.id === 'upstage')?.defaultModel ?? ''
+      const written = deps.writeSettings(
+        withUpstageKey(deps.readSettings(), String(apiKey).trim(), model),
+      )
+      return written ? { ok: true } : { ok: false, reason: 'network' }
+    },
+  )
+
+  ipcMain.handle(FREE_PARTNER_IPC_CHANNELS.keyDisconnect, () => {
+    deps.writeSettings(withoutUpstageKey(deps.readSettings()))
+  })
+
+  ipcMain.handle(FREE_PARTNER_IPC_CHANNELS.keyPage, async () => {
+    const target = safeExternalUrl(UPSTAGE_KEY_PAGE)
+    if (target) await shell.openExternal(target).catch(() => undefined)
+  })
 
   return client
 }

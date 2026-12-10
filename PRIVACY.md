@@ -105,9 +105,9 @@ that they are sent without encryption, and for a public IP address over
 `https://` it notes that they are sent to that server. It only tells you; the
 address is saved either way.
 
-## Free Solar
+## Solar Free
 
-Free Solar is a free AI run by **Upstage**, with no sign-in and no API key. It
+Solar Free is a free AI run by **Upstage**, with no sign-in and no API key. It
 is off until you turn it on under **Settings → AI**, and it is used only while
 it is on and chosen as the AI. No other connection switches to it by itself.
 
@@ -116,18 +116,24 @@ it is on and chosen as the AI. No other connection switches to it by itself.
   computes it locally first. The token is kept in the app's data folder
   (`free-partner-token.json`), sealed the same way as API keys, and only the
   part of the app that sends requests reads it. It never appears in a window,
-  a log or an error report. Turning Free Solar off keeps the token, so turning
+  a log or an error report. Turning Solar Free off keeps the token, so turning
   it on again does not ask for a new one.
 - **When you use it**, the same content as any AI request goes to Upstage over
   HTTPS: your conversation, the parts of the document the request works on,
   and the token. Pictures are not sent on this path. Upstage does not keep the
-  conversation.
+  conversation and does not use it to train AI.
+- **Your own Upstage key.** When today's free requests are used up, or in
+  Settings, you can paste an Upstage API key of your own. The app checks it by
+  asking Upstage for its list of models (no model is called), then saves it
+  like any other API key and uses it as the AI in use. Requests on it go to
+  Upstage under your own account and are billed to it. Disconnecting the key
+  removes it and goes back to Solar Free.
 - **What the service sees about your connection:** like any web service, it
   sees the address you connect from. It uses that address to tell the country
   and whether the network is a cloud or hosting network, and to count use per
   network.
 - **What the app asks besides requests:** today's remaining free conversations
-  (`GET /v1/quota`, with the token) when the app starts with Free Solar on and
+  (`GET /v1/quota`, with the token) when the app starts with Solar Free on and
   when you open Settings. Each answer also reports the remaining count.
 - **Nothing is sent while it is off**, and nothing is sent while AI features
   are turned off in the app.

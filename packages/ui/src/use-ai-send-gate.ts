@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   isSubscriptionProvider,
   providerSelectionOf,
+  type AiProviderId,
   type AiSettings,
   type AiSubscriptionProviderId,
   type AiSubscriptionStatuses,
@@ -105,7 +106,7 @@ export interface AiSendGateController<R, S extends AiSettings = AiSettings> {
    * "Continue with <provider>" on a blocked run: store that provider as the
    * selection, then run `rerun` (the last user message with its attachments).
    */
-  readonly continueWith: (provider: AiSubscriptionProviderId, rerun: () => void) => void
+  readonly continueWith: (provider: AiProviderId, rerun: () => void) => void
   /** forget a held request (new chat, panel reset) */
   readonly reset: () => void
 }
@@ -288,7 +289,7 @@ export function useAiSendGate<R, S extends AiSettings = AiSettings>(
     })
   }
 
-  const continueWith = (provider: AiSubscriptionProviderId, rerun: () => void) => {
+  const continueWith = (provider: AiProviderId, rerun: () => void) => {
     void saveChange((latest) => withAiContinueProvider(latest, provider)).then((saved) => {
       if (saved) rerun()
     })

@@ -204,7 +204,6 @@ export const nl = {
     'Werkt in het AI-paneel en in de agentmodus via het officiële ACP-protocol van Antigravity CLI. Volgens de voorwaarden van Google kunnen medewerkers en contractanten van Google bekijken wat wordt uitgewisseld en kan het worden gebruikt om Google-producten te verbeteren. Stuur daarom geen vertrouwelijk materiaal. Of het voor verbetering wordt gebruikt, stel je in bij Antigravity. Alleen voor 18 jaar en ouder. Vanuit deze app wordt na het bereiken van de limiet van je abonnement geen AI-tegoed gebruikt.',
   errChatOnly:
     'De verbinding met {provider} werkt alleen in de AI-chat. Kies voor deze taak een andere AI in Instellingen → AI.',
-  freeSolarName: 'Gratis Solar',
   freeSolarDesc:
     'Tot 100 gratis gesprekken per dag, zonder inloggen en zonder API-sleutel. Het wordt alleen gebruikt zolang het aanstaat, en geen andere AI schakelt er vanzelf naar over.',
   freeSolarTurnOn: 'Aanzetten',
@@ -215,7 +214,7 @@ export const nl = {
   freeSolarQuota:
     'Gratis gesprekken over vandaag: {remaining}/{limit} (reset om middernacht Koreaanse tijd)',
   freeSolarPrivacy:
-    'Zolang het aanstaat, worden je gesprek en het gratis gebruikstoken van deze installatie naar de dienst Gratis Solar gestuurd. De dienst bepaalt land en netwerk aan de hand van het verbindingsadres en bewaart het gesprek niet.',
+    'Zolang het aanstaat, worden je gesprek en het gratis gebruikstoken van deze installatie naar de dienst Solar Free gestuurd. De dienst bepaalt land en netwerk aan de hand van het verbindingsadres en bewaart het gesprek niet.',
   errSolarDaily:
     'De gratis gesprekken van vandaag zijn op. Ze worden om middernacht Koreaanse tijd gereset.',
   errSolarDailyReset:
@@ -223,30 +222,58 @@ export const nl = {
   errSolarNetworkDaily:
     'Het gratis gebruik van dit netwerk voor vandaag is op. Het wordt om middernacht Koreaanse tijd gereset.',
   errSolarMonth:
-    'Het gratis Solar-tegoed van deze maand is op. Volgende maand kun je het weer gebruiken.',
+    'Het Solar Free-tegoed van deze maand is op. Volgende maand kun je het weer gebruiken.',
   errSolarShared:
     'Het gratis gebruik is vandaag beperkt omdat het vanaf meerdere netwerken is gebruikt. Morgen kan het weer.',
   errSolarTooNew:
     'Het gratis gebruik is een tijdje beperkt. Probeer het over een paar uur opnieuw.',
   errSolarRevoked:
-    'De toestemming voor gratis gebruik is ingetrokken. Zet Gratis Solar opnieuw aan via Instellingen → AI.',
+    'De toestemming voor gratis gebruik is ingetrokken. Zet Solar Free opnieuw aan via Instellingen → AI.',
   errSolarRegion:
-    'Gratis Solar kan nu niet vanuit het buitenland worden gestart. Probeer het later opnieuw.',
-  errSolarNetwork: 'Gratis Solar kan niet worden gebruikt op dit netwerk (cloud of hosting).',
+    'Solar Free kan nu niet vanuit het buitenland worden gestart. Probeer het later opnieuw.',
+  errSolarNetwork: 'Solar Free kan niet worden gebruikt op dit netwerk (cloud of hosting).',
   errSolarInstallLimit:
     'Te veel installaties op dit netwerk zijn met gratis gebruik begonnen. Probeer het morgen opnieuw.',
   errSolarPaused:
-    'Gratis Solar is gepauzeerd. Bij de volgende start van de app wordt het opnieuw gecontroleerd.',
-  errSolarInstallsPaused: 'Gratis Solar kan nu niet worden gestart. Probeer het later opnieuw.',
+    'Solar Free is gepauzeerd. Bij de volgende start van de app wordt het opnieuw gecontroleerd.',
+  errSolarInstallsPaused: 'Solar Free kan nu niet worden gestart. Probeer het later opnieuw.',
   errSolarTooLarge: 'De inhoud is te lang. Maak het gesprek korter en probeer het opnieuw.',
   errSolarRejected:
     'Het verzoek kon niet worden verwerkt. Maak de inhoud korter of laat afbeeldingen weg en probeer het opnieuw.',
   errSolarFailed: 'Het verzoek kon niet worden verwerkt.',
   errSolarUnavailable: 'Er is een tijdelijke fout opgetreden. Probeer het zo opnieuw.',
-  errSolarUnreachable: 'Gratis Solar was niet bereikbaar. Controleer je internetverbinding.',
+  errSolarUnreachable: 'Solar Free was niet bereikbaar. Controleer je internetverbinding.',
   errSolarOffTopic:
-    'Gratis Solar is alleen voor documentwerk in deze app. Stuur in plaats daarvan een verzoek over je document.',
-  connectFreeSolarTitle: 'Gratis Solar staat uit',
+    'Solar Free is alleen voor documentwerk in deze app. Stuur in plaats daarvan een verzoek over je document.',
+  connectFreeSolarTitle: 'Solar Free staat uit',
   connectFreeSolarBody:
-    'Zet Gratis Solar aan via Instellingen → AI om het meteen te gebruiken, zonder inloggen. Je kunt ook een andere AI kiezen.',
+    'Zet Solar Free aan via Instellingen → AI om het meteen te gebruiken, zonder inloggen. Je kunt ook een andere AI kiezen.',
+  freeSolarQuotaLine: 'Vandaag nog {remaining} van {limit} gratis verzoeken',
+  freeSolarQuotaTip: 'Vandaag nog {remaining} gratis verzoeken',
+  freeSolarStatusOn: 'Verbonden',
+  freeSolarStatusInUse: 'Verbonden · in gebruik',
+  freeSolarStatusOff: 'Niet verbonden',
+  freeSolarBadgeFree: 'Gratis',
+  freeSolarBadgeKey: 'Eigen sleutel',
+  freeSolarKeyTitle: 'Upstage-API-sleutel',
+  freeSolarKeyMake: 'Sleutel maken',
+  freeSolarKeyConnect: 'Verbinden',
+  freeSolarKeyCost: 'Met je eigen Upstage-sleutel wordt je Upstage-account belast.',
+  freeSolarKeyInUse: 'Je Upstage-sleutel · geen daglimiet, kosten op je Upstage-account',
+  freeSolarKeyDisconnect: 'Sleutel loskoppelen',
+  freeSolarKeyInvalid:
+    'Deze sleutel kan niet worden gebruikt. Controleer of je de hele sleutel hebt gekopieerd.',
+  freeSolarKeyNetwork:
+    'De sleutel kon niet worden gecontroleerd. Controleer je internetverbinding en druk nogmaals.',
+  freeSolarOtherAi: 'Andere AI-instellingen',
+  freeSolarExhausted:
+    'De {limit} gratis Solar Free-verzoeken van vandaag zijn op. Vanaf {time} kun je het weer gratis gebruiken.',
+  freeSolarStartTitle: 'Gratis beginnen met Solar Free',
+  freeSolarStartBody:
+    'Zonder sleutel en zonder aanmelden, tot 100 gratis verzoeken per dag. Wat je naar de AI stuurt, gaat naar Upstage en wordt niet gebruikt om AI te trainen.',
+  guideOtherFreeTitle: 'Andere gratis AI verbinden',
+  guideOtherFreeBody: 'OpenRouter of Google Gemini verbinden.',
+  freeSolarSectionTitle: 'Gratis gebruiken',
+  freeSolarSectionBody:
+    'Ook zonder abonnement kun je een gratis AI verbinden en meteen gebruiken. Er geldt een daglimiet.',
 } satisfies Record<keyof typeof zh, string>

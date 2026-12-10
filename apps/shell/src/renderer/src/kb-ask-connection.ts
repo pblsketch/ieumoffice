@@ -7,7 +7,6 @@
 import type {
   AiProviderId,
   AiSettings,
-  AiSubscriptionProviderId,
   AiSubscriptionStatuses,
 } from '@genoffice/ai-provider/browser'
 import type { IpcStreamError } from '@genoffice/agent-core'
@@ -92,10 +91,7 @@ export function askBlockedRunOf(error: IpcStreamError | null | undefined): AskBl
  * Settings after "continue with <provider>": that provider becomes the stored
  * selection (so Settings shows it as the AI in use), keeping the model it last used.
  */
-export function withContinuedProvider(
-  settings: AiSettings,
-  provider: AiSubscriptionProviderId,
-): AiSettings {
+export function withContinuedProvider(settings: AiSettings, provider: AiProviderId): AiSettings {
   return withAiProviderSelection(settings, {
     provider,
     model: settings.providers?.[provider]?.model ?? '',

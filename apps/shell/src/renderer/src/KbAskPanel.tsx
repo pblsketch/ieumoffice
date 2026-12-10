@@ -89,7 +89,7 @@ import {
   localContextLimit,
   localModelCapabilities,
   selectAiProvider,
-  type AiSubscriptionProviderId,
+  type AiProviderId,
 } from '@genoffice/ai-provider/browser'
 import {
   askBlockedRunOf,
@@ -837,7 +837,7 @@ export function KbAskPanel({
   }, [gateNow])
 
   /** "Continue with <provider>" on a blocked run: select that provider and ask the question again */
-  const continueWith = (provider: AiSubscriptionProviderId): void => {
+  const continueWith = (provider: AiProviderId): void => {
     if (busy || loopRef.current?.busy) return
     const question = [...messages].reverse().find((m) => m.role === 'user')
     void changeAiSettings((current) => withContinuedProvider(current, provider)).then((next) => {

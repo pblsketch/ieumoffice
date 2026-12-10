@@ -199,7 +199,6 @@ export const hi = {
     'AI पैनल और एजेंट मोड में आधिकारिक Antigravity CLI ACP प्रोटोकॉल से चलता है। Google की शर्तों के अनुसार Google के कर्मचारी और ठेकेदार भेजी-पाई गई सामग्री देख सकते हैं और उसका उपयोग Google उत्पाद सुधारने में हो सकता है, इसलिए गोपनीय सामग्री न भेजें। सुधार के लिए उपयोग Antigravity सेटिंग्स में तय होता है। केवल 18 वर्ष या उससे अधिक आयु के लिए। इस ऐप से चलाने पर प्लान की सीमा पार होने के बाद भी AI क्रेडिट खर्च नहीं होते।',
   errChatOnly:
     '{provider} कनेक्शन केवल AI चैट में काम करता है। इस काम के लिए सेटिंग्स → AI में दूसरा AI चुनें।',
-  freeSolarName: 'मुफ़्त Solar',
   freeSolarDesc:
     'बिना साइन-इन और बिना API कुंजी के रोज़ 100 तक मुफ़्त बातचीत। यह तभी इस्तेमाल होता है जब चालू हो, और कोई दूसरा AI अपने-आप इस पर नहीं आता।',
   freeSolarTurnOn: 'चालू करें',
@@ -209,31 +208,57 @@ export const hi = {
   freeSolarStarting: 'शुरू हो रहा है…',
   freeSolarQuota: 'आज बची मुफ़्त बातचीत: {remaining}/{limit} (कोरिया समय की आधी रात को रीसेट)',
   freeSolarPrivacy:
-    'चालू रहने पर आपकी बातचीत और इस इंस्टॉलेशन का मुफ़्त उपयोग टोकन मुफ़्त Solar सेवा को भेजा जाता है। सेवा कनेक्शन के पते से देश और नेटवर्क तय करती है और बातचीत को सहेजती नहीं है।',
+    'चालू रहने पर आपकी बातचीत और इस इंस्टॉलेशन का मुफ़्त उपयोग टोकन Solar Free सेवा को भेजा जाता है। सेवा कनेक्शन के पते से देश और नेटवर्क तय करती है और बातचीत को सहेजती नहीं है।',
   errSolarDaily: 'आज की मुफ़्त बातचीत खत्म हो गई। कोरिया समय की आधी रात को रीसेट होगी।',
   errSolarDailyReset: 'आज की मुफ़्त बातचीत खत्म हो गई। {time} से फिर इस्तेमाल कर सकते हैं।',
   errSolarNetworkDaily:
     'इस नेटवर्क का आज का मुफ़्त उपयोग खत्म हो गया। कोरिया समय की आधी रात को रीसेट होगा।',
-  errSolarMonth: 'इस महीने का मुफ़्त Solar कोटा खत्म हो गया। अगले महीने फिर इस्तेमाल कर सकते हैं।',
+  errSolarMonth: 'इस महीने का Solar Free कोटा खत्म हो गया। अगले महीने फिर इस्तेमाल कर सकते हैं।',
   errSolarShared:
     'कई नेटवर्क से इस्तेमाल होने के कारण आज मुफ़्त उपयोग सीमित है। कल फिर इस्तेमाल कर सकते हैं।',
   errSolarTooNew: 'मुफ़्त उपयोग कुछ समय के लिए सीमित है। कुछ घंटों बाद फिर कोशिश करें।',
   errSolarRevoked:
-    'मुफ़्त उपयोग की अनुमति वापस ले ली गई। सेटिंग → AI में मुफ़्त Solar फिर से चालू करें।',
-  errSolarRegion: 'अभी विदेश से मुफ़्त Solar नया शुरू नहीं किया जा सकता। बाद में फिर कोशिश करें।',
-  errSolarNetwork: 'इस नेटवर्क (क्लाउड या होस्टिंग) पर मुफ़्त Solar इस्तेमाल नहीं किया जा सकता।',
+    'मुफ़्त उपयोग की अनुमति वापस ले ली गई। सेटिंग → AI में Solar Free फिर से चालू करें।',
+  errSolarRegion: 'अभी विदेश से Solar Free नया शुरू नहीं किया जा सकता। बाद में फिर कोशिश करें।',
+  errSolarNetwork: 'इस नेटवर्क (क्लाउड या होस्टिंग) पर Solar Free इस्तेमाल नहीं किया जा सकता।',
   errSolarInstallLimit:
     'इस नेटवर्क पर बहुत सारे इंस्टॉलेशन ने मुफ़्त उपयोग शुरू किया है। कल फिर कोशिश करें।',
-  errSolarPaused: 'मुफ़्त Solar रुका हुआ है। अगली बार ऐप शुरू होने पर फिर जाँचा जाएगा।',
-  errSolarInstallsPaused: 'अभी मुफ़्त Solar शुरू नहीं किया जा सकता। बाद में फिर कोशिश करें।',
+  errSolarPaused: 'Solar Free रुका हुआ है। अगली बार ऐप शुरू होने पर फिर जाँचा जाएगा।',
+  errSolarInstallsPaused: 'अभी Solar Free शुरू नहीं किया जा सकता। बाद में फिर कोशिश करें।',
   errSolarTooLarge: 'सामग्री बहुत लंबी है। बातचीत छोटी करके फिर कोशिश करें।',
   errSolarRejected: 'अनुरोध संसाधित नहीं हो सका। सामग्री छोटी करें या चित्र हटाकर फिर कोशिश करें।',
   errSolarFailed: 'अनुरोध संसाधित नहीं हो सका।',
   errSolarUnavailable: 'एक अस्थायी त्रुटि हुई। थोड़ी देर में फिर कोशिश करें।',
-  errSolarUnreachable: 'मुफ़्त Solar से जुड़ नहीं सका। इंटरनेट कनेक्शन जाँचें।',
+  errSolarUnreachable: 'Solar Free से जुड़ नहीं सका। इंटरनेट कनेक्शन जाँचें।',
   errSolarOffTopic:
-    'मुफ़्त Solar केवल इस ऐप में दस्तावेज़ के काम के लिए है। अपने दस्तावेज़ से जुड़ा अनुरोध भेजें।',
-  connectFreeSolarTitle: 'मुफ़्त Solar बंद है',
+    'Solar Free केवल इस ऐप में दस्तावेज़ के काम के लिए है। अपने दस्तावेज़ से जुड़ा अनुरोध भेजें।',
+  connectFreeSolarTitle: 'Solar Free बंद है',
   connectFreeSolarBody:
-    'बिना साइन-इन तुरंत इस्तेमाल करने के लिए सेटिंग → AI में मुफ़्त Solar चालू करें। आप कोई दूसरा AI भी चुन सकते हैं।',
+    'बिना साइन-इन तुरंत इस्तेमाल करने के लिए सेटिंग → AI में Solar Free चालू करें। आप कोई दूसरा AI भी चुन सकते हैं।',
+  freeSolarQuotaLine: 'आज {limit} में से {remaining} मुफ़्त अनुरोध बचे हैं',
+  freeSolarQuotaTip: 'आज {remaining} मुफ़्त अनुरोध बचे हैं',
+  freeSolarStatusOn: 'जुड़ा है',
+  freeSolarStatusInUse: 'जुड़ा है · इस्तेमाल में',
+  freeSolarStatusOff: 'जुड़ा नहीं',
+  freeSolarBadgeFree: 'मुफ़्त',
+  freeSolarBadgeKey: 'अपनी कुंजी',
+  freeSolarKeyTitle: 'Upstage API कुंजी',
+  freeSolarKeyMake: 'कुंजी बनाएँ',
+  freeSolarKeyConnect: 'जोड़ें',
+  freeSolarKeyCost: 'अपनी Upstage कुंजी से इस्तेमाल करने पर आपके Upstage खाते से शुल्क लगता है।',
+  freeSolarKeyInUse: 'आपकी Upstage कुंजी · कोई दैनिक सीमा नहीं, शुल्क आपके Upstage खाते से',
+  freeSolarKeyDisconnect: 'कुंजी हटाएँ',
+  freeSolarKeyInvalid: 'यह कुंजी इस्तेमाल नहीं की जा सकती। जाँचें कि पूरी कुंजी कॉपी हुई है।',
+  freeSolarKeyNetwork: 'कुंजी जाँची नहीं जा सकी। इंटरनेट कनेक्शन जाँचकर फिर दबाएँ।',
+  freeSolarOtherAi: 'दूसरी AI सेटिंग',
+  freeSolarExhausted:
+    'आज के {limit} मुफ़्त Solar Free अनुरोध खत्म हो गए। {time} से फिर मुफ़्त इस्तेमाल कर सकते हैं।',
+  freeSolarStartTitle: 'Solar Free के साथ मुफ़्त शुरू करें',
+  freeSolarStartBody:
+    'न कुंजी, न साइन-अप, रोज़ 100 अनुरोध तक मुफ़्त। AI को भेजी गई सामग्री Upstage को जाती है और AI प्रशिक्षण में इस्तेमाल नहीं होती।',
+  guideOtherFreeTitle: 'दूसरा मुफ़्त AI जोड़ें',
+  guideOtherFreeBody: 'OpenRouter या Google Gemini जोड़ें।',
+  freeSolarSectionTitle: 'मुफ़्त में इस्तेमाल करें',
+  freeSolarSectionBody:
+    'सदस्यता के बिना भी आप मुफ़्त AI जोड़कर तुरंत इस्तेमाल कर सकते हैं। रोज़ की एक सीमा है।',
 } satisfies Record<keyof typeof zh, string>

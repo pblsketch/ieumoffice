@@ -200,7 +200,6 @@ export const vi = {
     'Chạy trong bảng AI và chế độ Tác tử qua giao thức ACP chính thức của Antigravity CLI. Theo điều khoản của Google, nhân viên và nhà thầu của Google có thể xem nội dung trao đổi, và nội dung có thể được dùng để cải thiện sản phẩm Google, vì vậy đừng gửi tài liệu mật. Việc dùng để cải thiện được đặt trong cài đặt Antigravity. Chỉ dành cho người từ 18 tuổi trở lên. Khi chạy từ ứng dụng này, tín dụng AI không bị dùng sau khi hết hạn mức gói.',
   errChatOnly:
     'Kết nối {provider} chỉ dùng được trong trò chuyện AI. Với việc này, hãy chọn AI khác trong Cài đặt → AI.',
-  freeSolarName: 'Solar miễn phí',
   freeSolarDesc:
     'Tối đa 100 cuộc trò chuyện miễn phí mỗi ngày, không cần đăng nhập hay khóa API. Chỉ được dùng khi đang bật, và không AI nào khác tự chuyển sang nó.',
   freeSolarTurnOn: 'Bật',
@@ -211,33 +210,59 @@ export const vi = {
   freeSolarQuota:
     'Số cuộc trò chuyện miễn phí còn lại hôm nay: {remaining}/{limit} (đặt lại lúc nửa đêm giờ Hàn Quốc)',
   freeSolarPrivacy:
-    'Khi bật, nội dung trò chuyện và mã sử dụng miễn phí của bản cài đặt này được gửi tới dịch vụ Solar miễn phí. Dịch vụ xác định quốc gia và mạng từ địa chỉ kết nối và không lưu nội dung trò chuyện.',
+    'Khi bật, nội dung trò chuyện và mã sử dụng miễn phí của bản cài đặt này được gửi tới dịch vụ Solar Free. Dịch vụ xác định quốc gia và mạng từ địa chỉ kết nối và không lưu nội dung trò chuyện.',
   errSolarDaily:
     'Đã dùng hết lượt trò chuyện miễn phí hôm nay. Sẽ đặt lại lúc nửa đêm giờ Hàn Quốc.',
   errSolarDailyReset:
     'Đã dùng hết lượt trò chuyện miễn phí hôm nay. Bạn có thể dùng lại từ {time}.',
   errSolarNetworkDaily:
     'Mức dùng miễn phí hôm nay của mạng này đã hết. Sẽ đặt lại lúc nửa đêm giờ Hàn Quốc.',
-  errSolarMonth: 'Hạn mức Solar miễn phí của tháng này đã hết. Bạn có thể dùng lại vào tháng sau.',
+  errSolarMonth: 'Hạn mức Solar Free của tháng này đã hết. Bạn có thể dùng lại vào tháng sau.',
   errSolarShared:
     'Hôm nay việc dùng miễn phí bị giới hạn vì đã dùng từ nhiều mạng. Ngày mai có thể dùng lại.',
   errSolarTooNew: 'Việc dùng miễn phí tạm thời bị giới hạn. Hãy thử lại sau vài giờ.',
-  errSolarRevoked:
-    'Quyền dùng miễn phí đã bị thu hồi. Hãy bật lại Solar miễn phí trong Cài đặt → AI.',
-  errSolarRegion: 'Hiện không thể bắt đầu dùng Solar miễn phí từ nước ngoài. Hãy thử lại sau.',
-  errSolarNetwork: 'Không thể dùng Solar miễn phí trên mạng này (đám mây hoặc lưu trữ).',
+  errSolarRevoked: 'Quyền dùng miễn phí đã bị thu hồi. Hãy bật lại Solar Free trong Cài đặt → AI.',
+  errSolarRegion: 'Hiện không thể bắt đầu dùng Solar Free từ nước ngoài. Hãy thử lại sau.',
+  errSolarNetwork: 'Không thể dùng Solar Free trên mạng này (đám mây hoặc lưu trữ).',
   errSolarInstallLimit:
     'Quá nhiều bản cài đặt trên mạng này đã bắt đầu dùng miễn phí. Hãy thử lại vào ngày mai.',
-  errSolarPaused: 'Solar miễn phí đang tạm dừng. Sẽ kiểm tra lại khi ứng dụng khởi động lần sau.',
-  errSolarInstallsPaused: 'Hiện không thể bắt đầu dùng Solar miễn phí. Hãy thử lại sau.',
+  errSolarPaused: 'Solar Free đang tạm dừng. Sẽ kiểm tra lại khi ứng dụng khởi động lần sau.',
+  errSolarInstallsPaused: 'Hiện không thể bắt đầu dùng Solar Free. Hãy thử lại sau.',
   errSolarTooLarge: 'Nội dung quá dài. Hãy rút ngắn cuộc trò chuyện rồi thử lại.',
   errSolarRejected: 'Không thể xử lý yêu cầu. Hãy rút ngắn nội dung hoặc bỏ hình ảnh rồi thử lại.',
   errSolarFailed: 'Không thể xử lý yêu cầu.',
   errSolarUnavailable: 'Đã xảy ra lỗi tạm thời. Hãy thử lại sau giây lát.',
-  errSolarUnreachable: 'Không kết nối được tới Solar miễn phí. Hãy kiểm tra kết nối Internet.',
+  errSolarUnreachable: 'Không kết nối được tới Solar Free. Hãy kiểm tra kết nối Internet.',
   errSolarOffTopic:
-    'Solar miễn phí chỉ dùng cho công việc tài liệu trong ứng dụng này. Hãy gửi yêu cầu liên quan đến tài liệu của bạn.',
-  connectFreeSolarTitle: 'Solar miễn phí đang tắt',
+    'Solar Free chỉ dùng cho công việc tài liệu trong ứng dụng này. Hãy gửi yêu cầu liên quan đến tài liệu của bạn.',
+  connectFreeSolarTitle: 'Solar Free đang tắt',
   connectFreeSolarBody:
-    'Bật Solar miễn phí trong Cài đặt → AI để dùng ngay mà không cần đăng nhập. Bạn cũng có thể chọn AI khác.',
+    'Bật Solar Free trong Cài đặt → AI để dùng ngay mà không cần đăng nhập. Bạn cũng có thể chọn AI khác.',
+  freeSolarQuotaLine: 'Hôm nay còn {remaining}/{limit} yêu cầu miễn phí',
+  freeSolarQuotaTip: 'Hôm nay còn {remaining} yêu cầu miễn phí',
+  freeSolarStatusOn: 'Đã kết nối',
+  freeSolarStatusInUse: 'Đã kết nối · đang dùng',
+  freeSolarStatusOff: 'Chưa kết nối',
+  freeSolarBadgeFree: 'Miễn phí',
+  freeSolarBadgeKey: 'Khóa riêng',
+  freeSolarKeyTitle: 'Khóa API Upstage',
+  freeSolarKeyMake: 'Tạo khóa',
+  freeSolarKeyConnect: 'Kết nối',
+  freeSolarKeyCost: 'Dùng khóa Upstage của bạn thì tài khoản Upstage của bạn bị tính phí.',
+  freeSolarKeyInUse:
+    'Khóa Upstage của bạn · không giới hạn mỗi ngày, tính phí vào tài khoản Upstage',
+  freeSolarKeyDisconnect: 'Ngắt kết nối khóa',
+  freeSolarKeyInvalid: 'Không thể dùng khóa này. Hãy kiểm tra bạn đã sao chép đủ khóa.',
+  freeSolarKeyNetwork: 'Không kiểm tra được khóa. Hãy kiểm tra kết nối Internet rồi bấm lại.',
+  freeSolarOtherAi: 'Cài đặt AI khác',
+  freeSolarExhausted:
+    'Đã dùng hết {limit} yêu cầu Solar Free miễn phí hôm nay. Bạn có thể dùng miễn phí lại từ {time}.',
+  freeSolarStartTitle: 'Bắt đầu miễn phí với Solar Free',
+  freeSolarStartBody:
+    'Không cần khóa, không cần đăng ký, miễn phí tới 100 yêu cầu mỗi ngày. Nội dung gửi cho AI được chuyển tới Upstage và không dùng để huấn luyện AI.',
+  guideOtherFreeTitle: 'Kết nối AI miễn phí khác',
+  guideOtherFreeBody: 'Kết nối OpenRouter hoặc Google Gemini.',
+  freeSolarSectionTitle: 'Dùng miễn phí',
+  freeSolarSectionBody:
+    'Không cần gói đăng ký, bạn vẫn có thể kết nối AI miễn phí và dùng ngay. Có giới hạn mỗi ngày.',
 } satisfies Record<keyof typeof zh, string>

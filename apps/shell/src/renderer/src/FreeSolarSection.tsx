@@ -1,28 +1,45 @@
 import { useEffect, useState } from 'react'
-import { aiSubscriptionText } from '@genoffice/ui'
+import { FreeSolarKeyRow, aiSubscriptionText } from '@genoffice/ui'
 import type { Lang } from '@genoffice/i18n'
 import {
   FREE_PARTNER_OFF_STATUS,
+  FREE_SOLAR_NAME,
   freePartnerEnableResultOf,
   freePartnerStatusOf,
+  freeSolarBridge,
 } from '@genoffice/ai-provider/browser'
-import type { FreePartnerStatus, FreePartnerStopCode } from '@genoffice/ai-provider/browser'
+import type {
+  AiSettings,
+  FreePartnerStatus,
+  FreePartnerStopCode,
+} from '@genoffice/ai-provider/browser'
 import { freeSolarRowView } from './free-solar'
 
 /**
- * Free Solar in Settings → AI: one row with a switch, the existing settings
- * row and switch look (DESIGN.md). On only by the person's press; the main
- * process asks for the install token then and never hands it here.
+ * Solar Free in Settings → AI (design 2 and 6): the first card of the section,
+ * on the subscription cards' own parts. Turned on only by the person's press;
+ * the main process asks for the install token then and never hands it here.
+ * Once on, the card shows today's free requests and the row for the person's
+ * own Upstage key; with that key connected, it says the key bills their
+ * account and offers to disconnect it (back to Solar Free).
  */
-export function FreeSolarSection({ lang }: { lang: Lang }) {
+export function FreeSolarSection({
+  lang,
+  settings = null,
+}: {
+  lang: Lang
+  /** the AI settings as read, for the own-key state and what is in use; null while loading */
+  settings?: AiSettings | null | undefined
+}) {
   const [status, setStatus] = useState<FreePartnerStatus>(FREE_PARTNER_OFF_STATUS)
   const [failed, setFailed] = useState<FreePartnerStopCode | null>(null)
   const [pressing, setPressing] = useState(false)
+  const bridge = freeSolarBridge()
 
   useEffect(() => {
     let alive = true
     // opening Settings is one of the two moments the quota is asked for
-    // a host without the free Solar bridge (an older preload) shows it off
+    // a host without the Solar Free bridge (an older preload) shows it off
     void window.aiOffice
       .getFreeSolarStatus?.(true)
       ?.then((next) => {
@@ -38,11 +55,11 @@ export function FreeSolarSection({ lang }: { lang: Lang }) {
     }
   }, [])
 
-  const toggle = async () => {
+  const press = async (turnOn: boolean) => {
     setFailed(null)
     setPressing(true)
     try {
-      if (status.on) {
+      if (!turnOn) {
         setStatus(freePartnerStatusOf(await window.aiOffice.disableFreeSolar()))
       } else {
         // read again here: a bridge that answers anything else reads as a failed turn-on
@@ -57,43 +74,90 @@ export function FreeSolarSection({ lang }: { lang: Lang }) {
     }
   }
 
-  const view = freeSolarRowView(lang, status, failed, pressing)
-  const name = aiSubscriptionText(lang, 'freeSolarName')
+  const view = freeSolarRowView(lang, status, failed, pressing, settings)
+  const t = (key: Parameters<typeof aiSubscriptionText>[1], params?: Record<string, number>) =>
+    aiSubscriptionText(lang, key, params)
+  const connected = view.on || view.ownKey
+  const statusText = view.busy
+    ? t('freeSolarStarting')
+    : connected
+      ? t(view.inUse ? 'freeSolarStatusInUse' : 'freeSolarStatusOn')
+      : t('freeSolarStatusOff')
   return (
     <>
-      <div className="set-field set-field-top" data-free-solar="">
-        <div className="set-field-text">
-          <div className="set-field-stack">
-            <div className="set-field-label">{name}</div>
-            <div className="set-field-desc">{aiSubscriptionText(lang, 'freeSolarDesc')}</div>
-            {/* where it stands, in the line under the description like the other rows' notes */}
-            <div
-              className="set-field-desc"
-              data-note="state"
-              data-state={view.on ? 'on' : 'off'}
-              role="status"
+      <h4 className="set-pane-subtitle set-sub-title">{t('freeSolarSectionTitle')}</h4>
+      <div className="set-field-desc set-ai-note">{t('freeSolarSectionBody')}</div>
+      <div
+        className="ai-sub-card"
+        data-free-solar=""
+        data-tone={connected && !view.busy ? 'ok' : 'neutral'}
+        data-state={view.ownKey ? 'own-key' : view.on ? 'on' : 'off'}
+      >
+        <div className="ai-sub-card-head">
+          <span className="ai-sub-card-name">{FREE_SOLAR_NAME}</span>
+          {connected && (
+            <span
+              className="ai-sub-guide-badge"
+              data-badge={view.ownKey ? 'own-key' : 'guideBadgeReady'}
             >
-              {view.busy
-                ? aiSubscriptionText(lang, 'freeSolarStarting')
-                : aiSubscriptionText(lang, view.on ? 'freeSolarOn' : 'freeSolarOff')}
-              {!view.busy && view.quota && (
-                <span data-note="quota">
-                  {' · '}
-                  {aiSubscriptionText(lang, 'freeSolarQuota', view.quota)}
-                </span>
-              )}
-            </div>
-          </div>
+              {t(view.ownKey ? 'freeSolarBadgeKey' : 'freeSolarBadgeFree')}
+            </span>
+          )}
+          <span className="ai-sub-card-status" role="status" data-note="state">
+            {statusText}
+          </span>
         </div>
-        <button
-          className="set-switch"
-          role="switch"
-          aria-checked={view.on}
-          aria-label={name}
-          aria-busy={view.busy}
-          disabled={view.busy}
-          onClick={() => void toggle()}
-        />
+        {view.ownKey ? (
+          <>
+            <p className="ai-sub-note">{t('freeSolarKeyInUse')}</p>
+            {bridge && (
+              <div className="ai-sub-actions">
+                <button
+                  type="button"
+                  className="ai-sub-btn"
+                  data-action="disconnect-key"
+                  onClick={() => void bridge.disconnectKey()}
+                >
+                  {t('freeSolarKeyDisconnect')}
+                </button>
+              </div>
+            )}
+          </>
+        ) : view.on ? (
+          <>
+            {view.quota && (
+              <p className="ai-sub-note" data-note="quota">
+                {t('freeSolarQuotaLine', view.quota)}
+              </p>
+            )}
+            {bridge && <FreeSolarKeyRow lang={lang} bridge={bridge} />}
+            <button
+              type="button"
+              className="ai-sub-link"
+              data-action="turn-off"
+              disabled={view.busy}
+              onClick={() => void press(false)}
+            >
+              {t('freeSolarTurnOff')}
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="ai-sub-note">{t('freeSolarDesc')}</p>
+            <div className="ai-sub-actions">
+              <button
+                type="button"
+                className="ai-sub-btn primary"
+                data-action="turn-on"
+                aria-busy={view.busy}
+                disabled={view.busy}
+                onClick={() => void press(true)}
+              >
+                {t('freeSolarTurnOn')}
+              </button>
+            </div>
+          </>
+        )}
       </div>
       {view.problem && (
         <div className="set-sub-failed" role="alert" data-provider="upstage-free">
@@ -101,7 +165,7 @@ export function FreeSolarSection({ lang }: { lang: Lang }) {
         </div>
       )}
       <div className="set-field-desc set-ai-note" data-free-solar-note="">
-        {aiSubscriptionText(lang, 'freeSolarPrivacy')}
+        {t('freeSolarPrivacy')}
       </div>
     </>
   )

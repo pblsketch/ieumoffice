@@ -16,6 +16,9 @@
  */
 import type { AiSettings } from './types'
 
+/** The name every screen shows, in every language: a proper name, never translated */
+export const FREE_SOLAR_NAME = 'Solar Free'
+
 /** The provider id; one constant so the name can change in one place */
 export const FREE_PARTNER_ID = 'upstage-free' as const
 export type FreePartnerProviderId = typeof FREE_PARTNER_ID
@@ -421,7 +424,114 @@ export const FREE_PARTNER_IPC_CHANNELS = {
   status: 'ai:free-partner-status',
   /** pushed whenever the state changes (a chat answer's quota, a stop) */
   changed: 'ai:free-partner-changed',
+  /**
+   * `{ apiKey }`: the person's own Upstage key, checked (no model is called)
+   * and saved as the Upstage key provider's, which becomes the AI in use
+   */
+  keyConnect: 'ai:upstage-key-connect',
+  /** forget the Upstage key; a selection of it goes back to Solar Free */
+  keyDisconnect: 'ai:upstage-key-disconnect',
+  /** open Upstage's page where a key is made, in the system browser */
+  keyPage: 'ai:upstage-key-page',
+  /** open Settings on the AI section */
+  openSettings: 'ai:open-model-settings',
 } as const
+
+/** Where Upstage's API keys are made; opened in the system browser */
+export const UPSTAGE_KEY_PAGE = 'https://console.upstage.ai/api-keys'
+
+/** How checking a pasted Upstage key went: `invalid` is a key Upstage refused */
+export type UpstageKeyResult = { ok: true } | { ok: false; reason: 'invalid' | 'network' }
+
+export function upstageKeyResultOf(raw: unknown): UpstageKeyResult {
+  const value = (raw ?? {}) as { ok?: unknown; reason?: unknown }
+  if (value.ok === true) return { ok: true }
+  return { ok: false, reason: value.reason === 'invalid' ? 'invalid' : 'network' }
+}
+
+/**
+ * Settings with the person's own Upstage key saved as the Upstage key
+ * provider's and that provider in use. It bills the person's Upstage account,
+ * so only their own press (pasting the key and pressing connect) gets here.
+ */
+export function withUpstageKey(settings: AiSettings, apiKey: string, defaultModel: string) {
+  const current = settings.providers.upstage
+  return {
+    ...settings,
+    provider: 'upstage' as const,
+    providers: {
+      ...settings.providers,
+      upstage: { ...current, apiKey, model: current?.model?.trim() || defaultModel },
+    },
+  }
+}
+
+/** Settings without the Upstage key; a selection of it goes back to Solar Free (or auto when that is off) */
+export function withoutUpstageKey(settings: AiSettings): AiSettings {
+  return {
+    ...settings,
+    provider:
+      settings.provider === 'upstage'
+        ? settings.freePartnerOn === true
+          ? FREE_PARTNER_ID
+          : 'auto'
+        : settings.provider,
+    providers: { ...settings.providers, upstage: { ...settings.providers.upstage, apiKey: '' } },
+  }
+}
+
+/**
+ * What every window's preload exposes as `window.ieumFreeSolar`: where Solar
+ * Free stands (no token ever) and the person's own Upstage key as the way on
+ * once today's free requests are used up. Absent in a host without it.
+ */
+export interface FreeSolarBridge {
+  status(refresh?: boolean): Promise<FreePartnerStatus>
+  onChanged(listener: (status: FreePartnerStatus) => void): () => void
+  connectKey(apiKey: string): Promise<UpstageKeyResult>
+  disconnectKey(): Promise<void>
+  openKeyPage(): Promise<void>
+  openSettings(): Promise<void>
+}
+
+export const FREE_SOLAR_BRIDGE_KEY = 'ieumFreeSolar'
+
+type RawBridge = {
+  [K in keyof FreeSolarBridge]: (...args: never[]) => unknown
+}
+
+/**
+ * The window's Solar Free bridge, when its preload installed one. The preload
+ * passes answers on as they came; every one is read again here.
+ */
+export function freeSolarBridge(): FreeSolarBridge | undefined {
+  const holder = globalThis as unknown as Record<string, Partial<RawBridge> | undefined>
+  const raw = holder[FREE_SOLAR_BRIDGE_KEY]
+  if (!raw || typeof raw.status !== 'function') return undefined
+  const call = async (name: keyof FreeSolarBridge, ...args: unknown[]): Promise<unknown> => {
+    const fn = raw[name] as ((...a: unknown[]) => unknown) | undefined
+    return typeof fn === 'function' ? fn(...args) : null
+  }
+  return {
+    status: async (refresh) => freePartnerStatusOf(await call('status', refresh).catch(() => null)),
+    onChanged(listener) {
+      const fn = raw.onChanged as ((l: (s: unknown) => void) => unknown) | undefined
+      const off = typeof fn === 'function' ? fn((s) => listener(freePartnerStatusOf(s))) : null
+      return typeof off === 'function' ? (off as () => void) : () => undefined
+    },
+    connectKey: async (apiKey) =>
+      upstageKeyResultOf(await call('connectKey', apiKey).catch(() => null)),
+    disconnectKey: async () => {
+      await call('disconnectKey').catch(() => undefined)
+    },
+    openKeyPage: async () => {
+      await call('openKeyPage').catch(() => undefined)
+    },
+    openSettings: async () => {
+      await call('openSettings').catch(() => undefined)
+    },
+  }
+}
 
 /** What the screens know about the free AI; no token ever */
 export interface FreePartnerStatus {

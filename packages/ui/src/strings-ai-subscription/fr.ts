@@ -206,7 +206,6 @@ export const fr = {
     'Fonctionne dans le panneau IA et en mode Agent via le protocole officiel ACP de la CLI Antigravity. Selon les conditions de Google, des employés et prestataires de Google peuvent consulter vos échanges, qui peuvent servir à améliorer les produits Google : n’envoyez pas de documents confidentiels. Leur utilisation à des fins d’amélioration se règle dans les paramètres d’Antigravity. Réservé aux personnes de 18 ans et plus. Depuis cette application, aucun crédit IA n’est dépensé une fois la limite du forfait atteinte.',
   errChatOnly:
     'La connexion {provider} ne fonctionne que dans le chat IA. Pour cette tâche, choisissez une autre IA dans Paramètres → IA.',
-  freeSolarName: 'Solar gratuit',
   freeSolarDesc:
     "Jusqu'à 100 conversations gratuites par jour, sans connexion ni clé API. Il n'est utilisé que lorsqu'il est activé, et aucune autre IA ne bascule vers lui d'elle-même.",
   freeSolarTurnOn: 'Activer',
@@ -217,7 +216,7 @@ export const fr = {
   freeSolarQuota:
     "Conversations gratuites restantes aujourd'hui : {remaining}/{limit} (réinitialisation à minuit, heure de Corée)",
   freeSolarPrivacy:
-    "Lorsqu'il est activé, votre conversation et le jeton d'utilisation gratuite de cette installation sont envoyés au service Solar gratuit. Le service déduit le pays et le réseau de l'adresse de connexion et ne conserve pas la conversation.",
+    "Lorsqu'il est activé, votre conversation et le jeton d'utilisation gratuite de cette installation sont envoyés au service Solar Free. Le service déduit le pays et le réseau de l'adresse de connexion et ne conserve pas la conversation.",
   errSolarDaily:
     "Les conversations gratuites d'aujourd'hui sont épuisées. Réinitialisation à minuit, heure de Corée.",
   errSolarDailyReset:
@@ -225,31 +224,59 @@ export const fr = {
   errSolarNetworkDaily:
     "L'utilisation gratuite de ce réseau pour aujourd'hui est épuisée. Réinitialisation à minuit, heure de Corée.",
   errSolarMonth:
-    "Le quota Solar gratuit de ce mois est épuisé. Vous pourrez l'utiliser à nouveau le mois prochain.",
+    "Le quota Solar Free de ce mois est épuisé. Vous pourrez l'utiliser à nouveau le mois prochain.",
   errSolarShared:
     "L'utilisation gratuite est limitée aujourd'hui car elle a eu lieu depuis plusieurs réseaux. Vous pourrez l'utiliser demain.",
   errSolarTooNew:
     "L'utilisation gratuite est limitée pour un moment. Réessayez dans quelques heures.",
   errSolarRevoked:
-    "Le droit d'utilisation gratuite a été retiré. Réactivez Solar gratuit dans Paramètres → IA.",
+    "Le droit d'utilisation gratuite a été retiré. Réactivez Solar Free dans Paramètres → IA.",
   errSolarRegion:
-    "Solar gratuit ne peut pas être lancé depuis l'étranger pour le moment. Réessayez plus tard.",
-  errSolarNetwork: "Solar gratuit n'est pas disponible sur ce réseau (cloud ou hébergement).",
+    "Solar Free ne peut pas être lancé depuis l'étranger pour le moment. Réessayez plus tard.",
+  errSolarNetwork: "Solar Free n'est pas disponible sur ce réseau (cloud ou hébergement).",
   errSolarInstallLimit:
     "Trop d'installations ont démarré l'utilisation gratuite sur ce réseau. Réessayez demain.",
   errSolarPaused:
-    "Solar gratuit est en pause. Ce sera vérifié au prochain démarrage de l'application.",
-  errSolarInstallsPaused:
-    'Solar gratuit ne peut pas être lancé pour le moment. Réessayez plus tard.',
+    "Solar Free est en pause. Ce sera vérifié au prochain démarrage de l'application.",
+  errSolarInstallsPaused: 'Solar Free ne peut pas être lancé pour le moment. Réessayez plus tard.',
   errSolarTooLarge: 'Le contenu est trop long. Raccourcissez la conversation et réessayez.',
   errSolarRejected:
     "La demande n'a pas pu être traitée. Raccourcissez le contenu ou retirez les images, puis réessayez.",
   errSolarFailed: "La demande n'a pas pu être traitée.",
   errSolarUnavailable: "Une erreur temporaire s'est produite. Réessayez dans un instant.",
-  errSolarUnreachable: 'Impossible de joindre Solar gratuit. Vérifiez votre connexion Internet.',
+  errSolarUnreachable: 'Impossible de joindre Solar Free. Vérifiez votre connexion Internet.',
   errSolarOffTopic:
-    'Solar gratuit sert uniquement au travail sur les documents dans cette application. Envoyez plutôt une demande concernant votre document.',
-  connectFreeSolarTitle: 'Solar gratuit est désactivé',
+    'Solar Free sert uniquement au travail sur les documents dans cette application. Envoyez plutôt une demande concernant votre document.',
+  connectFreeSolarTitle: 'Solar Free est désactivé',
   connectFreeSolarBody:
-    "Activez Solar gratuit dans Paramètres → IA pour l'utiliser tout de suite, sans connexion. Vous pouvez aussi choisir une autre IA.",
+    "Activez Solar Free dans Paramètres → IA pour l'utiliser tout de suite, sans connexion. Vous pouvez aussi choisir une autre IA.",
+  freeSolarQuotaLine: "{remaining} requêtes gratuites sur {limit} restantes aujourd'hui",
+  freeSolarQuotaTip: "{remaining} requêtes gratuites restantes aujourd'hui",
+  freeSolarStatusOn: 'Connecté',
+  freeSolarStatusInUse: 'Connecté · utilisé',
+  freeSolarStatusOff: 'Non connecté',
+  freeSolarBadgeFree: 'Gratuit',
+  freeSolarBadgeKey: 'Clé personnelle',
+  freeSolarKeyTitle: 'Clé API Upstage',
+  freeSolarKeyMake: 'Créer une clé',
+  freeSolarKeyConnect: 'Connecter',
+  freeSolarKeyCost: 'Avec votre propre clé Upstage, votre compte Upstage est facturé.',
+  freeSolarKeyInUse:
+    'Votre clé Upstage · pas de limite quotidienne, facturé sur votre compte Upstage',
+  freeSolarKeyDisconnect: 'Déconnecter la clé',
+  freeSolarKeyInvalid:
+    'Cette clé ne peut pas être utilisée. Vérifiez que vous avez copié la clé entière.',
+  freeSolarKeyNetwork:
+    "La clé n'a pas pu être vérifiée. Vérifiez votre connexion Internet et appuyez de nouveau.",
+  freeSolarOtherAi: 'Autres réglages IA',
+  freeSolarExhausted:
+    "Les {limit} requêtes gratuites Solar Free d'aujourd'hui sont épuisées. Vous pourrez l'utiliser gratuitement à nouveau à partir de {time}.",
+  freeSolarStartTitle: 'Commencer gratuitement avec Solar Free',
+  freeSolarStartBody:
+    "Sans clé ni inscription, jusqu'à 100 requêtes gratuites par jour. Ce que vous envoyez à l'IA est transmis à Upstage et n'est pas utilisé pour entraîner l'IA.",
+  guideOtherFreeTitle: 'Connecter une autre IA gratuite',
+  guideOtherFreeBody: 'Connecter OpenRouter ou Google Gemini.',
+  freeSolarSectionTitle: 'Utiliser gratuitement',
+  freeSolarSectionBody:
+    "Même sans abonnement, vous pouvez connecter une IA gratuite et l'utiliser tout de suite. Il y a une limite quotidienne.",
 } satisfies Record<keyof typeof zh, string>

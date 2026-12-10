@@ -198,7 +198,6 @@ export const en = {
     'Runs in the AI panel and Agent mode through the official Antigravity CLI ACP protocol. Under Google’s terms, Google employees and contractors may view what you exchange, and it may be used to improve Google products, so do not send confidential material. Whether it is used for improvement is set in Antigravity settings. For ages 18 and over. Runs from this app do not spend AI credits after your plan limit is reached.',
   errChatOnly:
     'The {provider} connection works only in the AI chat. For this task, choose another AI in Settings → AI.',
-  freeSolarName: 'Free Solar',
   freeSolarDesc:
     'Up to 100 free conversations a day, with no sign-in and no API key. It is used only while it is on, and no other AI switches to it on its own.',
   freeSolarTurnOn: 'Turn on',
@@ -209,31 +208,58 @@ export const en = {
   freeSolarQuota:
     'Free conversations left today: {remaining}/{limit} (resets at midnight Korea time)',
   freeSolarPrivacy:
-    "While it is on, your conversation and this installation's free-use token are sent to the free Solar service. The service judges the country and network from the connecting address and does not keep the conversation.",
+    "While it is on, your conversation and this installation's free-use token are sent to the Solar Free service. The service judges the country and network from the connecting address and does not keep the conversation.",
   errSolarDaily: "Today's free conversations are used up. They reset at midnight Korea time.",
   errSolarDailyReset: "Today's free conversations are used up. You can use it again at {time}.",
   errSolarNetworkDaily:
     "This network's free use for today is used up. It resets at midnight Korea time.",
-  errSolarMonth: "This month's free Solar allowance is used up. You can use it again next month.",
+  errSolarMonth: "This month's Solar Free allowance is used up. You can use it again next month.",
   errSolarShared:
     'Free use is limited today because it was used from several networks. You can use it again tomorrow.',
   errSolarTooNew: 'Free use is limited for a while. Try again in a few hours.',
-  errSolarRevoked: 'Free use was withdrawn. Try turning free Solar on again in Settings → AI.',
-  errSolarRegion: 'Free Solar cannot be started from outside Korea right now. Try again later.',
-  errSolarNetwork: 'Free Solar cannot be used on this network (cloud or hosting).',
+  errSolarRevoked: 'Free use was withdrawn. Try turning Solar Free on again in Settings → AI.',
+  errSolarRegion: 'Solar Free cannot be started from outside Korea right now. Try again later.',
+  errSolarNetwork: 'Solar Free cannot be used on this network (cloud or hosting).',
   errSolarInstallLimit:
     'Too many installations on this network started free use. Try again tomorrow.',
-  errSolarPaused: 'Free Solar is paused. It is checked again when the app starts next.',
-  errSolarInstallsPaused: 'Free Solar cannot be started right now. Try again later.',
+  errSolarPaused: 'Solar Free is paused. It is checked again when the app starts next.',
+  errSolarInstallsPaused: 'Solar Free cannot be started right now. Try again later.',
   errSolarTooLarge: 'The content is too long. Shorten the conversation and try again.',
   errSolarRejected:
     'The request could not be processed. Shorten the content or leave out images, then try again.',
   errSolarFailed: 'The request could not be processed.',
   errSolarUnavailable: 'A temporary error occurred. Try again shortly.',
-  errSolarUnreachable: 'Free Solar could not be reached. Check your internet connection.',
+  errSolarUnreachable: 'Solar Free could not be reached. Check your internet connection.',
   errSolarOffTopic:
-    'Free Solar works only for document work in this app. Send a request about your document instead.',
-  connectFreeSolarTitle: 'Free Solar is turned off',
+    'Solar Free works only for document work in this app. Send a request about your document instead.',
+  connectFreeSolarTitle: 'Solar Free is turned off',
   connectFreeSolarBody:
-    'Turn on Free Solar in Settings → AI to use it right away, with no sign-in. You can also choose another AI.',
+    'Turn on Solar Free in Settings → AI to use it right away, with no sign-in. You can also choose another AI.',
+  freeSolarQuotaLine: '{remaining} of {limit} free requests left today',
+  freeSolarQuotaTip: '{remaining} free requests left today',
+  freeSolarStatusOn: 'Connected',
+  freeSolarStatusInUse: 'Connected · in use',
+  freeSolarStatusOff: 'Not connected',
+  freeSolarBadgeFree: 'Free',
+  freeSolarBadgeKey: 'Own key',
+  freeSolarKeyTitle: 'Upstage API key',
+  freeSolarKeyMake: 'Make a key',
+  freeSolarKeyConnect: 'Connect',
+  freeSolarKeyCost: 'With your own Upstage key, your Upstage account is charged.',
+  freeSolarKeyInUse: 'Your Upstage key · no daily limit, charged to your Upstage account',
+  freeSolarKeyDisconnect: 'Disconnect key',
+  freeSolarKeyInvalid: 'This key cannot be used. Check that you copied the whole key.',
+  freeSolarKeyNetwork:
+    'The key could not be checked. Check your internet connection and press again.',
+  freeSolarOtherAi: 'Other AI settings',
+  freeSolarExhausted:
+    "Today's {limit} free Solar Free requests are used up. You can use it free again from {time}.",
+  freeSolarStartTitle: 'Start free with Solar Free',
+  freeSolarStartBody:
+    'No key and no sign-up, free up to 100 requests a day. What you send to the AI goes to Upstage and is not used to train AI.',
+  guideOtherFreeTitle: 'Connect another free AI',
+  guideOtherFreeBody: 'Connect OpenRouter or Google Gemini.',
+  freeSolarSectionTitle: 'Use for free',
+  freeSolarSectionBody:
+    'Without a subscription you can connect a free AI and use it right away. There is a daily limit.',
 } satisfies Record<keyof typeof zh, string>

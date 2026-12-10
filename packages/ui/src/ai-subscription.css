@@ -529,3 +529,71 @@
 .ai-sub-guide-info .ai-sub-link:hover {
   color: var(--accent);
 }
+
+/* the person's own Upstage key: Settings' Solar Free card and the AI pane once the free requests are used up */
+.ai-sub-key {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: stretch;
+}
+
+.ai-sub-key-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-sub-key-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ai-sub-key-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-sub-key-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-6);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.ai-sub-key-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.ai-sub-key[data-state='ok'] .ai-sub-key-input {
+  border-color: var(--success);
+}
+
+.ai-sub-key-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.ai-sub-key-check,
+.ai-sub-key-ok {
+  color: var(--success);
+}
+
+.ai-sub-key-ok {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* a badge beside a card's name (Solar Free: free, or the person's own key) */
+.ai-sub-card-head .ai-sub-guide-badge {
+  margin-inline-start: 0;
+}

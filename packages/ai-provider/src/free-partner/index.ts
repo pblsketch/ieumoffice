@@ -27,3 +27,4 @@ export {
 } from './pow'
 export type { PowChallenge } from './pow'
 export { FREE_PARTNER_MAX_OUTPUT_TOKENS, withoutImages } from './stream'
+export { UPSTAGE_MODELS_URL, checkUpstageKey } from './upstage-key'

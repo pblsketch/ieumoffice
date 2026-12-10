@@ -18,18 +18,14 @@ const on = (): AiSettings => ({
 })
 
 describe('the model picker', () => {
-  it('names free Solar in the screen language', () => {
-    const group = (lang?: 'ko' | 'ja') =>
-      aiProviderPickerGroups(on(), {}, lang).find((g) => g.id === FREE_PARTNER_ID)
-    expect(group('ko')?.label).toBe('무료 Solar')
-    expect(group('ja')?.label).toBe('無料 Solar')
-    // a caller with no language keeps the catalog's name
-    expect(group()?.label).toBe('Free Solar')
+  it('names it Solar Free, a proper name the same in every language', () => {
+    const group = aiProviderPickerGroups(on(), {}).find((g) => g.id === FREE_PARTNER_ID)
+    expect(group?.label).toBe('Solar Free')
   })
 
   it('does not list it while it is off', () => {
     const off = { ...on(), freePartnerOn: undefined }
-    expect(aiProviderPickerGroups(off, {}, 'ko').some((g) => g.id === FREE_PARTNER_ID)).toBe(false)
+    expect(aiProviderPickerGroups(off, {}).some((g) => g.id === FREE_PARTNER_ID)).toBe(false)
   })
 })
 
@@ -43,7 +39,7 @@ describe('the prompt while it is chosen but off', () => {
       settings: true,
       providers: [],
     })
-    expect(aiSubscriptionText('ko', view!.titleKey)).toBe('무료 Solar가 꺼져 있습니다')
+    expect(aiSubscriptionText('ko', view!.titleKey)).toBe('Solar Free가 꺼져 있습니다')
   })
 })
 

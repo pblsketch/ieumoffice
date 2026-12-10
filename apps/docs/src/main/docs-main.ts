@@ -4614,6 +4614,7 @@ export function registerAiIpc(): void {
       writeAiSettingsFile(withFreePartnerOn(readJson<unknown>(SETTINGS_PATH(), {}), on))
       broadcastAiSettingsChanged()
     },
+    writeSettings: writeRendererAiSettings,
   })
 
   // the first listing waits for the windows: a key provider's list is not needed to show them

@@ -19,6 +19,7 @@
     "./connector-attach-channels": "./src/connector-attach-channels.ts",
     "./copy-file": "./src/copy-file.ts",
     "./drop-open": "./src/drop-open.ts",
+    "./free-solar-bridge": "./src/free-solar-bridge.ts",
     "./editor-entrance": "./src/editor-entrance.ts",
     "./doc-attach-bridge": "./src/doc-attach-bridge.ts",
     "./doc-attach-channels": "./src/doc-attach-channels.ts",

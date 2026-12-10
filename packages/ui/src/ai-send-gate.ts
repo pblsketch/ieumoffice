@@ -25,6 +25,7 @@ import {
   subscriptionStateOf,
   subscriptionStatusErrorKind,
   type AiProviderChoice,
+  type AiProviderId,
   type AiSettings,
   type AiSubscriptionProviderId,
   type AiSubscriptionStatuses,
@@ -231,7 +232,7 @@ export function withAiSubscriptionNoticeSeen<S extends AiSettings>(settings: S):
  */
 export function withAiContinueProvider<S extends AiSettings>(
   settings: S,
-  provider: AiSubscriptionProviderId,
+  provider: AiProviderId,
 ): S {
   return withAiProviderSelection(settings, {
     provider,

@@ -205,7 +205,6 @@ export const it = {
     'Funziona nel pannello IA e in modalità Agente tramite il protocollo ufficiale ACP di Antigravity CLI. In base ai termini di Google, dipendenti e collaboratori di Google possono vedere i contenuti scambiati, che possono essere usati per migliorare i prodotti Google: non inviare materiale riservato. L’uso per il miglioramento si imposta nelle impostazioni di Antigravity. Solo dai 18 anni in su. Dall’app non vengono spesi crediti IA una volta raggiunto il limite del piano.',
   errChatOnly:
     'La connessione {provider} funziona solo nella chat IA. Per questa attività scegli un’altra IA in Impostazioni → IA.',
-  freeSolarName: 'Solar gratuito',
   freeSolarDesc:
     "Fino a 100 conversazioni gratuite al giorno, senza accesso né chiave API. Viene usato solo mentre è attivo, e nessun'altra IA passa a esso da sola.",
   freeSolarTurnOn: 'Attiva',
@@ -216,7 +215,7 @@ export const it = {
   freeSolarQuota:
     'Conversazioni gratuite rimaste oggi: {remaining}/{limit} (azzeramento a mezzanotte, ora coreana)',
   freeSolarPrivacy:
-    "Mentre è attivo, la conversazione e il token di uso gratuito di questa installazione vengono inviati al servizio Solar gratuito. Il servizio ricava paese e rete dall'indirizzo di connessione e non conserva la conversazione.",
+    "Mentre è attivo, la conversazione e il token di uso gratuito di questa installazione vengono inviati al servizio Solar Free. Il servizio ricava paese e rete dall'indirizzo di connessione e non conserva la conversazione.",
   errSolarDaily:
     'Le conversazioni gratuite di oggi sono esaurite. Si azzerano a mezzanotte, ora coreana.',
   errSolarDailyReset:
@@ -224,29 +223,56 @@ export const it = {
   errSolarNetworkDaily:
     "L'uso gratuito di questa rete per oggi è esaurito. Si azzera a mezzanotte, ora coreana.",
   errSolarMonth:
-    'La quota di Solar gratuito di questo mese è esaurita. Potrai usarlo di nuovo il mese prossimo.',
+    'La quota di Solar Free di questo mese è esaurita. Potrai usarlo di nuovo il mese prossimo.',
   errSolarShared:
     "Oggi l'uso gratuito è limitato perché è stato usato da più reti. Potrai usarlo domani.",
   errSolarTooNew: "L'uso gratuito è limitato per un po'. Riprova tra qualche ora.",
   errSolarRevoked:
-    'Il permesso di uso gratuito è stato revocato. Riattiva Solar gratuito in Impostazioni → IA.',
-  errSolarRegion:
-    "Al momento non è possibile avviare Solar gratuito dall'estero. Riprova più tardi.",
-  errSolarNetwork: 'Solar gratuito non può essere usato su questa rete (cloud o hosting).',
+    'Il permesso di uso gratuito è stato revocato. Riattiva Solar Free in Impostazioni → IA.',
+  errSolarRegion: "Al momento non è possibile avviare Solar Free dall'estero. Riprova più tardi.",
+  errSolarNetwork: 'Solar Free non può essere usato su questa rete (cloud o hosting).',
   errSolarInstallLimit:
     "Troppe installazioni su questa rete hanno avviato l'uso gratuito. Riprova domani.",
-  errSolarPaused: "Solar gratuito è in pausa. Verrà ricontrollato al prossimo avvio dell'app.",
-  errSolarInstallsPaused: 'Al momento non è possibile avviare Solar gratuito. Riprova più tardi.',
+  errSolarPaused: "Solar Free è in pausa. Verrà ricontrollato al prossimo avvio dell'app.",
+  errSolarInstallsPaused: 'Al momento non è possibile avviare Solar Free. Riprova più tardi.',
   errSolarTooLarge: 'Il contenuto è troppo lungo. Accorcia la conversazione e riprova.',
   errSolarRejected:
     'Impossibile elaborare la richiesta. Accorcia il contenuto o togli le immagini e riprova.',
   errSolarFailed: 'Impossibile elaborare la richiesta.',
   errSolarUnavailable: 'Si è verificato un errore temporaneo. Riprova tra poco.',
-  errSolarUnreachable:
-    'Impossibile raggiungere Solar gratuito. Controlla la connessione a Internet.',
+  errSolarUnreachable: 'Impossibile raggiungere Solar Free. Controlla la connessione a Internet.',
   errSolarOffTopic:
-    'Solar gratuito serve solo per lavorare sui documenti in questa app. Invia una richiesta sul tuo documento.',
-  connectFreeSolarTitle: 'Solar gratuito è disattivato',
+    'Solar Free serve solo per lavorare sui documenti in questa app. Invia una richiesta sul tuo documento.',
+  connectFreeSolarTitle: 'Solar Free è disattivato',
   connectFreeSolarBody:
-    "Attiva Solar gratuito in Impostazioni → IA per usarlo subito, senza accesso. Puoi anche scegliere un'altra IA.",
+    "Attiva Solar Free in Impostazioni → IA per usarlo subito, senza accesso. Puoi anche scegliere un'altra IA.",
+  freeSolarQuotaLine: 'Oggi restano {remaining} richieste gratuite su {limit}',
+  freeSolarQuotaTip: 'Oggi restano {remaining} richieste gratuite',
+  freeSolarStatusOn: 'Connesso',
+  freeSolarStatusInUse: 'Connesso · in uso',
+  freeSolarStatusOff: 'Non connesso',
+  freeSolarBadgeFree: 'Gratis',
+  freeSolarBadgeKey: 'Chiave propria',
+  freeSolarKeyTitle: 'Chiave API Upstage',
+  freeSolarKeyMake: 'Crea una chiave',
+  freeSolarKeyConnect: 'Connetti',
+  freeSolarKeyCost: 'Con la tua chiave Upstage, il costo va sul tuo account Upstage.',
+  freeSolarKeyInUse:
+    'La tua chiave Upstage · nessun limite giornaliero, addebitato sul tuo account Upstage',
+  freeSolarKeyDisconnect: 'Scollega chiave',
+  freeSolarKeyInvalid:
+    'Questa chiave non può essere usata. Controlla di aver copiato tutta la chiave.',
+  freeSolarKeyNetwork:
+    'Impossibile verificare la chiave. Controlla la connessione a Internet e premi di nuovo.',
+  freeSolarOtherAi: 'Altre impostazioni IA',
+  freeSolarExhausted:
+    'Le {limit} richieste gratuite di Solar Free di oggi sono esaurite. Potrai usarlo gratis di nuovo dalle {time}.',
+  freeSolarStartTitle: 'Inizia gratis con Solar Free',
+  freeSolarStartBody:
+    "Senza chiave né registrazione, fino a 100 richieste gratuite al giorno. Ciò che invii all'IA va a Upstage e non viene usato per addestrare l'IA.",
+  guideOtherFreeTitle: "Connetti un'altra IA gratuita",
+  guideOtherFreeBody: 'Connetti OpenRouter o Google Gemini.',
+  freeSolarSectionTitle: 'Usa gratis',
+  freeSolarSectionBody:
+    "Anche senza abbonamento puoi connettere un'IA gratuita e usarla subito. C'è un limite giornaliero.",
 } satisfies Record<keyof typeof zh, string>

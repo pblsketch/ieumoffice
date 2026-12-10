@@ -61,6 +61,7 @@ import {
 import type {
   AiProviderChoice,
   AiSettings,
+  AiProviderId,
   AiSubscriptionProviderId,
   AiSubscriptionStatuses,
   AiSubscriptionUsage,
@@ -348,7 +349,7 @@ export interface AiPanelSubscription {
   /** the first-connection notice was acknowledged */
   readonly onAcknowledgeNotice: () => void
   /** "continue with <provider>" on the blocked reply at this chat index */
-  readonly onContinueWith: (provider: AiSubscriptionProviderId, replyIndex: number) => void
+  readonly onContinueWith: (provider: AiProviderId, replyIndex: number) => void
 }
 
 /** a blocked notice drawn before the settings are read offers no metered connection */

@@ -200,7 +200,6 @@ export const tr = {
     'AI panelinde ve Ajan modunda resmi Antigravity CLI ACP protokolü üzerinden çalışır. Google’ın şartlarına göre Google çalışanları ve yüklenicileri paylaşılan içeriği görebilir ve içerik Google ürünlerini geliştirmek için kullanılabilir; bu yüzden gizli materyal göndermeyin. Geliştirme için kullanılıp kullanılmayacağı Antigravity ayarlarından belirlenir. Yalnızca 18 yaş ve üzeri içindir. Bu uygulamadan çalıştırıldığında plan sınırı aşılsa da AI kredisi harcanmaz.',
   errChatOnly:
     '{provider} bağlantısı yalnızca AI sohbetinde çalışır. Bu iş için Ayarlar → AI bölümünden başka bir AI seçin.',
-  freeSolarName: 'Ücretsiz Solar',
   freeSolarDesc:
     'Oturum açmadan ve API anahtarı olmadan günde 100 ücretsiz sohbete kadar. Yalnızca açıkken kullanılır ve başka bir yapay zekâ kendiliğinden ona geçmez.',
   freeSolarTurnOn: 'Aç',
@@ -211,34 +210,59 @@ export const tr = {
   freeSolarQuota:
     'Bugün kalan ücretsiz sohbet: {remaining}/{limit} (Kore saatiyle gece yarısı sıfırlanır)',
   freeSolarPrivacy:
-    'Açıkken sohbetiniz ve bu kurulumun ücretsiz kullanım belirteci Ücretsiz Solar hizmetine gönderilir. Hizmet ülkeyi ve ağı bağlantı adresinden belirler ve sohbeti saklamaz.',
+    'Açıkken sohbetiniz ve bu kurulumun ücretsiz kullanım belirteci Solar Free hizmetine gönderilir. Hizmet ülkeyi ve ağı bağlantı adresinden belirler ve sohbeti saklamaz.',
   errSolarDaily: 'Bugünkü ücretsiz sohbetler bitti. Kore saatiyle gece yarısı sıfırlanır.',
   errSolarDailyReset:
     'Bugünkü ücretsiz sohbetler bitti. {time} itibarıyla yeniden kullanabilirsiniz.',
   errSolarNetworkDaily:
     'Bu ağın bugünkü ücretsiz kullanımı bitti. Kore saatiyle gece yarısı sıfırlanır.',
-  errSolarMonth: 'Bu ayın Ücretsiz Solar kotası bitti. Gelecek ay yeniden kullanabilirsiniz.',
+  errSolarMonth: 'Bu ayın Solar Free kotası bitti. Gelecek ay yeniden kullanabilirsiniz.',
   errSolarShared:
     'Birden fazla ağdan kullanıldığı için ücretsiz kullanım bugün sınırlandı. Yarın yeniden kullanabilirsiniz.',
   errSolarTooNew: 'Ücretsiz kullanım bir süre sınırlandı. Birkaç saat sonra yeniden deneyin.',
   errSolarRevoked:
-    "Ücretsiz kullanım izni geri alındı. Ayarlar → Yapay Zekâ bölümünden Ücretsiz Solar'ı yeniden açın.",
+    "Ücretsiz kullanım izni geri alındı. Ayarlar → Yapay Zekâ bölümünden Solar Free'yi yeniden açın.",
   errSolarRegion:
-    'Şu anda yurt dışından Ücretsiz Solar yeni başlatılamıyor. Daha sonra yeniden deneyin.',
-  errSolarNetwork: 'Bu ağda (bulut veya barındırma) Ücretsiz Solar kullanılamaz.',
+    'Şu anda yurt dışından Solar Free yeni başlatılamıyor. Daha sonra yeniden deneyin.',
+  errSolarNetwork: 'Bu ağda (bulut veya barındırma) Solar Free kullanılamaz.',
   errSolarInstallLimit:
     'Bu ağda çok fazla kurulum ücretsiz kullanımı başlattı. Yarın yeniden deneyin.',
-  errSolarPaused:
-    'Ücretsiz Solar duraklatıldı. Uygulama bir sonraki açılışında yeniden denetlenir.',
-  errSolarInstallsPaused: 'Ücretsiz Solar şu anda başlatılamıyor. Daha sonra yeniden deneyin.',
+  errSolarPaused: 'Solar Free duraklatıldı. Uygulama bir sonraki açılışında yeniden denetlenir.',
+  errSolarInstallsPaused: 'Solar Free şu anda başlatılamıyor. Daha sonra yeniden deneyin.',
   errSolarTooLarge: 'İçerik çok uzun. Sohbeti kısaltıp yeniden deneyin.',
   errSolarRejected: 'İstek işlenemedi. İçeriği kısaltın veya görselleri çıkarıp yeniden deneyin.',
   errSolarFailed: 'İstek işlenemedi.',
   errSolarUnavailable: 'Geçici bir hata oluştu. Birazdan yeniden deneyin.',
-  errSolarUnreachable: "Ücretsiz Solar'a ulaşılamadı. İnternet bağlantınızı denetleyin.",
+  errSolarUnreachable: "Solar Free'ye ulaşılamadı. İnternet bağlantınızı denetleyin.",
   errSolarOffTopic:
-    'Ücretsiz Solar yalnızca bu uygulamadaki belge işleri içindir. Bunun yerine belgenizle ilgili bir istek gönderin.',
-  connectFreeSolarTitle: 'Ücretsiz Solar kapalı',
+    'Solar Free yalnızca bu uygulamadaki belge işleri içindir. Bunun yerine belgenizle ilgili bir istek gönderin.',
+  connectFreeSolarTitle: 'Solar Free kapalı',
   connectFreeSolarBody:
-    "Oturum açmadan hemen kullanmak için Ayarlar → Yapay Zekâ bölümünden Ücretsiz Solar'ı açın. Başka bir yapay zekâ da seçebilirsiniz.",
+    "Oturum açmadan hemen kullanmak için Ayarlar → Yapay Zekâ bölümünden Solar Free'yi açın. Başka bir yapay zekâ da seçebilirsiniz.",
+  freeSolarQuotaLine: 'Bugün {limit} ücretsiz isteğin {remaining} tanesi kaldı',
+  freeSolarQuotaTip: 'Bugün {remaining} ücretsiz istek kaldı',
+  freeSolarStatusOn: 'Bağlı',
+  freeSolarStatusInUse: 'Bağlı · kullanımda',
+  freeSolarStatusOff: 'Bağlı değil',
+  freeSolarBadgeFree: 'Ücretsiz',
+  freeSolarBadgeKey: 'Kendi anahtarı',
+  freeSolarKeyTitle: 'Upstage API anahtarı',
+  freeSolarKeyMake: 'Anahtar oluştur',
+  freeSolarKeyConnect: 'Bağlan',
+  freeSolarKeyCost: 'Kendi Upstage anahtarınızla Upstage hesabınızdan ücret alınır.',
+  freeSolarKeyInUse: 'Upstage anahtarınız · günlük sınır yok, Upstage hesabınızdan ücretlendirilir',
+  freeSolarKeyDisconnect: 'Anahtar bağlantısını kes',
+  freeSolarKeyInvalid: 'Bu anahtar kullanılamaz. Anahtarın tamamını kopyaladığınızı denetleyin.',
+  freeSolarKeyNetwork: 'Anahtar denetlenemedi. İnternet bağlantınızı denetleyip yeniden basın.',
+  freeSolarOtherAi: 'Diğer yapay zekâ ayarları',
+  freeSolarExhausted:
+    'Bugünkü {limit} ücretsiz Solar Free isteği bitti. {time} itibarıyla yeniden ücretsiz kullanabilirsiniz.',
+  freeSolarStartTitle: 'Solar Free ile ücretsiz başlayın',
+  freeSolarStartBody:
+    "Anahtar ve kayıt gerekmez, günde 100 isteğe kadar ücretsiz. Yapay zekâya gönderdikleriniz Upstage'e gider ve yapay zekâ eğitiminde kullanılmaz.",
+  guideOtherFreeTitle: 'Başka bir ücretsiz yapay zekâ bağlayın',
+  guideOtherFreeBody: 'OpenRouter veya Google Gemini bağlayın.',
+  freeSolarSectionTitle: 'Ücretsiz kullan',
+  freeSolarSectionBody:
+    'Abonelik olmadan da ücretsiz bir yapay zekâ bağlayıp hemen kullanabilirsiniz. Günlük bir sınır vardır.',
 } satisfies Record<keyof typeof zh, string>
