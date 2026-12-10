@@ -282,6 +282,21 @@ describe('aiChatFetch waits out per-minute limits', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('waits out a Retry-After of a whole minute, the most a per-minute limit asks', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(limited({ 'retry-after': '60' }))
+      .mockResolvedValueOnce(new Response('ok'))
+    vi.stubGlobal('fetch', fetchMock)
+    const pending = aiChatFetch({ touch: () => {} }, 'https://x/', { method: 'POST', body: '{}' })
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect((await pending).status).toBe(200)
+  })
+
   it('waits at least the schedule step when the vendor says to retry now', async () => {
     vi.useFakeTimers()
     setAiChatBusyRetryDelays([2000, 5000])
