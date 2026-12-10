@@ -1,6 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
@@ -301,6 +303,14 @@ describe('the default view', () => {
     const row = host.querySelector('[data-free-solar]')!
     const cards = host.querySelector('.set-sub-cards')!
     expect(row.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // the sending note closes free Solar's part; the subscription title follows it, and the
+    // stylesheet gives that title the usual gap between sections
+    const note = host.querySelector('[data-free-solar-note]')!
+    expect(note.nextElementSibling?.classList.contains('set-sub-title')).toBe(true)
+    const css = readFileSync(join(__dirname, '../src/renderer/src/settings.css'), 'utf8')
+    expect(css).toMatch(
+      /\.set-ai-note\[data-free-solar-note\] \+ \.set-sub-title \{\s*margin-top: 32px;/,
+    )
     // the first switch of the section is free Solar's
     expect(host.querySelector('.set-switch[role="switch"]')?.closest('[data-free-solar]')).toBe(row)
   })

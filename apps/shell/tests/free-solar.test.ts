@@ -83,6 +83,11 @@ describe('FreeSolarSection', () => {
     expect(api.enableFreeSolar).toHaveBeenCalledTimes(1)
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     expect(host.textContent).toContain('오늘 남은 무료 대화: 87/100회')
+    // the state sits in the description flow, one line with the quota, not in a value column
+    expect(host.querySelector('.set-field-value')).toBeNull()
+    const state = host.querySelector('.set-field-stack [data-note="state"]')!
+    expect(state.classList.contains('set-field-desc')).toBe(true)
+    expect(state.textContent).toBe('켜짐 · 오늘 남은 무료 대화: 87/100회 (한국 시각 자정에 초기화)')
   })
 
   it('stays off and says why when turning on failed', async () => {

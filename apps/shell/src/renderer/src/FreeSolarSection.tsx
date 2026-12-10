@@ -66,16 +66,23 @@ export function FreeSolarSection({ lang }: { lang: Lang }) {
           <div className="set-field-stack">
             <div className="set-field-label">{name}</div>
             <div className="set-field-desc">{aiSubscriptionText(lang, 'freeSolarDesc')}</div>
-            <div className="set-field-value" data-state={view.on ? 'on' : 'off'} role="status">
+            {/* where it stands, in the line under the description like the other rows' notes */}
+            <div
+              className="set-field-desc"
+              data-note="state"
+              data-state={view.on ? 'on' : 'off'}
+              role="status"
+            >
               {view.busy
                 ? aiSubscriptionText(lang, 'freeSolarStarting')
                 : aiSubscriptionText(lang, view.on ? 'freeSolarOn' : 'freeSolarOff')}
+              {!view.busy && view.quota && (
+                <span data-note="quota">
+                  {' · '}
+                  {aiSubscriptionText(lang, 'freeSolarQuota', view.quota)}
+                </span>
+              )}
             </div>
-            {view.quota && (
-              <div className="set-field-desc" data-note="quota">
-                {aiSubscriptionText(lang, 'freeSolarQuota', view.quota)}
-              </div>
-            )}
           </div>
         </div>
         <button
@@ -93,7 +100,7 @@ export function FreeSolarSection({ lang }: { lang: Lang }) {
           {view.problem}
         </div>
       )}
-      <div className="set-field-desc set-ai-note">
+      <div className="set-field-desc set-ai-note" data-free-solar-note="">
         {aiSubscriptionText(lang, 'freeSolarPrivacy')}
       </div>
     </>
