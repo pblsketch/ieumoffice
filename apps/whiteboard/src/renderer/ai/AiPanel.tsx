@@ -1427,6 +1427,7 @@ export function AiPanel({
                   kind={entry.blocked.kind}
                   provider={entry.blocked.provider}
                   resetsAt={entry.blocked.resetsAt}
+                  freeCode={entry.blocked.freeCode}
                   message={entry.text}
                   settings={aiSettings ?? {}}
                   statuses={isLast && !busy ? sub.statuses : {}}

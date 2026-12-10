@@ -2296,6 +2296,7 @@ function AiPanelInner({
                   kind={blockedCause.kind}
                   provider={blockedCause.provider}
                   resetsAt={blockedCause.resetsAt}
+                  freeCode={blockedCause.freeCode}
                   message={entry.error}
                   settings={liveSettings}
                   // only the run that just stopped can be continued on another connection

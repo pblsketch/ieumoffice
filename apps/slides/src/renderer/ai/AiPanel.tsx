@@ -1402,6 +1402,7 @@ export function AiPanel({
                       kind: chunk.errorCode,
                       provider: chunk.errorProvider,
                       resetsAt: chunk.errorResetsAt,
+                      freeCode: chunk.errorFreeCode,
                     })
                   : undefined) ??
                 chunk.error ??
@@ -3021,6 +3022,7 @@ export function AiPanel({
                     kind={entry.blocked.kind}
                     provider={entry.blocked.provider}
                     resetsAt={entry.blocked.resetsAt}
+                    freeCode={entry.blocked.freeCode}
                     message={entry.error}
                     settings={liveSettings}
                     // only the run that just stopped can be continued

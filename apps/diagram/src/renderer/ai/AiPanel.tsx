@@ -1503,6 +1503,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
                   kind={entry.blocked.kind}
                   provider={entry.blocked.provider}
                   resetsAt={entry.blocked.resetsAt}
+                  freeCode={entry.blocked.freeCode}
                   message={entry.text}
                   settings={aiSettings ?? {}}
                   // only the run that just stopped offers "continue with …": it reruns the last request

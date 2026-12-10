@@ -2882,6 +2882,8 @@ export const aiSettingsInputSchema = z
       })
       .strict()
       .optional(),
+    // free Solar's switch: only a literal true; the main process keeps the stored value on save
+    freePartnerOn: z.literal(true).optional(),
     headlessSubscriptionEnabled: z.boolean().optional(),
     headlessSubscriptionConsentVersion: z.number().int().nonnegative().optional(),
     subscriptionNoticeSeen: z.boolean().optional(),

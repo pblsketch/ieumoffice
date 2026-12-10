@@ -1278,6 +1278,7 @@ export function KbAskPanel({
                 kind={m.blocked.kind}
                 provider={m.blocked.provider}
                 resetsAt={m.blocked.resetsAt}
+                freeCode={m.blocked.freeCode}
                 message={m.blockedReason}
                 settings={aiSettings ?? {}}
                 // only the run that just stopped can be continued on another connection

@@ -175,6 +175,13 @@ describe('the send gate', () => {
     expect(notice?.[0], 'blocked notice').toMatch(/statuses=\{[\s\S]*?&& !(ai)?[bB]usy[\s\S]*?\}/)
   })
 
+  it.each(Object.keys(EDITORS))("%s: the blocked notice gets free Solar's stop code", (name) => {
+    const panel = source(EDITORS[name]!.panel)
+    const notice = panel.match(/<AiBlockedNotice[\s\S]{0,900}?\/>/)
+    // without it every free Solar stop reads as "a temporary error"
+    expect(notice?.[0], 'blocked notice').toMatch(/freeCode=\{[\w.]+\.freeCode\}/)
+  })
+
   it.each(Object.keys(EDITORS))('%s: carries no gate of its own', (name) => {
     const dir = name === 'sheets' ? 'apps/sheets/src/renderer/ai' : `apps/${name}/src/renderer/ai`
     for (const file of filesUnder(dir)) {

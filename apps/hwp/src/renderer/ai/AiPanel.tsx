@@ -1819,6 +1819,7 @@ export function AiPanel({
                   kind={blocked.kind}
                   provider={blocked.provider}
                   resetsAt={blocked.resetsAt}
+                  freeCode={blocked.freeCode}
                   message={entry.text}
                   settings={aiSettings ?? {}}
                   // the continue button belongs to the run that just stopped, not to older replies

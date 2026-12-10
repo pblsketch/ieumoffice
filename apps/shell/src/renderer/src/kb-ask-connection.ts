@@ -68,6 +68,8 @@ export interface AskBlockedRun {
   provider?: AiProviderId
   /** epoch milliseconds: when a used-up limit resets */
   resetsAt?: number
+  /** why free Solar stopped, on kind 'free-ai' */
+  freeCode?: string
 }
 
 /**
@@ -82,6 +84,7 @@ export function askBlockedRunOf(error: IpcStreamError | null | undefined): AskBl
     ...(typeof error.resetsAt === 'number' && Number.isFinite(error.resetsAt)
       ? { resetsAt: error.resetsAt }
       : {}),
+    ...(typeof error.freeCode === 'string' ? { freeCode: error.freeCode } : {}),
   }
 }
 
