@@ -19,6 +19,7 @@ import {
   isFreeTierModelRefusal,
 } from '../../../../../../packages/ai-provider/src/free-ai'
 import {
+  setAiChatBusyRetryDelays as setPcChatBusyRetryDelays,
   setAiTransientRetryDelays as setPcTransientRetryDelays,
   withUserAgent,
   type AiFetchResend,
@@ -41,6 +42,14 @@ let transientRetryDelays: readonly number[] = DEFAULT_TRANSIENT_RETRY_DELAYS_MS
 export function setAiTransientRetryDelays(delays: readonly number[] | null): void {
   transientRetryDelays = delays ?? DEFAULT_TRANSIENT_RETRY_DELAYS_MS
   setPcTransientRetryDelays(delays)
+}
+
+/**
+ * PC waits longer in a chat turn (aiChatFetch); the phone keeps its short schedule for
+ * now, so this only passes the setting on to PC's copy, as setAiTransientRetryDelays does.
+ */
+export function setAiChatBusyRetryDelays(delays: readonly number[] | null): void {
+  setPcChatBusyRetryDelays(delays)
 }
 
 /** a Retry-After longer than this is not waited for: the failure is reported instead */
@@ -107,6 +116,7 @@ export async function aiFetch(
     if (!resendable || signal?.aborted || !(await isTransientRefusal(response))) break
     const after = retryAfterMs(response)
     if (after !== undefined && after > MAX_RETRY_AFTER_MS) break
+    watch?.onWait?.(after ?? delay)
     if (!(await wait(after ?? delay, signal))) break
     // the refused answer is dropped unread; only the last one reaches the caller
     void response.body?.cancel().catch(() => {})
@@ -114,4 +124,16 @@ export async function aiFetch(
     response = await relayOnce(url, init)
   }
   return response
+}
+
+/**
+ * A chat turn's request, as PC's protocols send it: the turn's watchdog is told at each
+ * wait so a wait is not taken for a provider that stopped answering.
+ */
+export function aiChatFetch(
+  wd: { touch: () => void },
+  url: string,
+  init: RequestInit,
+): Promise<Response> {
+  return aiFetch(url, init, { onWait: () => wd.touch() })
 }
