@@ -288,7 +288,8 @@ export interface AiFetchWatch {
 /** waits a chat turn makes after a busy answer that names no time */
 const CHAT_BUSY_RETRY_DELAYS_MS: readonly number[] = [2000, 5000, 10_000, 20_000, 30_000]
 /** the longest single wait a chat turn makes; a service asking for more is reported */
-const CHAT_MAX_RETRY_AFTER_MS = 60_000
+// a minute and the 250 ms margin chatWaitMs adds: a per-minute limit says at most 60 s
+const CHAT_MAX_RETRY_AFTER_MS = 60_250
 /** all waits of one chat turn together */
 const CHAT_MAX_TOTAL_WAIT_MS = 120_000
 
