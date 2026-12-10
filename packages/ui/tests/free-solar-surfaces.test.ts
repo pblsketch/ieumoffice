@@ -2,6 +2,8 @@
 // Solar Free in the AI pane and the first-run guide (design 3, 4, 5 and 1): the
 // model chip's count once few requests are left, the day-over notice with the
 // person's own Upstage key, and the guide's Solar Free answer.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -76,6 +78,47 @@ describe('the model chip', () => {
     installBridge(status(90))
     const chip = await render()
     expect(chip.textContent).toBe('Solar Free')
+  })
+
+  it('keeps the name whole: no key mark, and only this chip is held from shortening', async () => {
+    installBridge(status(18))
+    const chip = await render()
+    expect(chip.querySelector('.gs-provider-logo')).toBeNull()
+    expect(chip.closest('.ai-model-picker')!.hasAttribute('data-whole-name')).toBe(true)
+    const css = readFileSync(join(__dirname, '../src/ai-model-picker.css'), 'utf8')
+    // the picker and the chip do not shrink, and the text is not cut with an ellipsis
+    expect(css).toMatch(/\.ai-model-picker\[data-whole-name\] \{\s*flex-shrink: 0;/)
+    expect(css).toMatch(
+      /\.ai-model-picker\[data-whole-name\] \.ai-model-chip \{\s*flex-shrink: 0;\s*max-width: none;/,
+    )
+    expect(css).toMatch(
+      /\.ai-model-picker\[data-whole-name\] \.ai-model-chip-text \{\s*overflow: visible;\s*text-overflow: clip;/,
+    )
+    // the shared rule that shortens every other name is unchanged
+    expect(css).toMatch(
+      /\.ai-model-chip-text \{\s*min-width: 0;\s*overflow: hidden;\s*text-overflow: ellipsis;/,
+    )
+  })
+
+  it('leaves any other provider to shorten as before, with its mark', async () => {
+    const other: AiModelPickerBridge = {
+      getSettings: async () => {
+        const s = normalizeAiSettings({ providers: {} })
+        s.provider = 'openai'
+        s.providers.openai = { apiKey: 'sk-test', model: 'gpt-5.5' }
+        return s
+      },
+      setSettings: async () => undefined,
+    }
+    await act(async () => {
+      root.render(
+        createElement(AiModelPicker, { bridge: other, lang: 'ko', subscriptionStatuses: {} }),
+      )
+    })
+    await flush()
+    const chip = host.querySelector<HTMLButtonElement>('.ai-model-chip')!
+    expect(chip.closest('.ai-model-picker')!.hasAttribute('data-whole-name')).toBe(false)
+    expect(chip.querySelector('.gs-provider-logo')).not.toBeNull()
   })
 
   it('adds the count at 20 or fewer, with the sentence on hover and for screen readers', async () => {

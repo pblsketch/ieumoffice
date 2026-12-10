@@ -236,6 +236,7 @@ export function AiModelPicker({
     freeLow !== undefined
       ? aiSubscriptionText(lang, 'freeSolarQuotaTip', { remaining: freeLow })
       : undefined
+  const wholeName = Boolean(usable && current?.provider === FREE_PARTNER_ID)
   const chipText =
     usable && currentGroup?.kind === 'auto' && modelName
       ? aiSubscriptionText(lang, 'pickerAutoUsing', { provider: modelName })
@@ -254,6 +255,8 @@ export function AiModelPicker({
   return (
     <div
       className="ai-model-picker"
+      // Solar Free's chip shows its short name whole, count included: only other names shorten
+      data-whole-name={wholeName ? '' : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && open) {
           e.stopPropagation()
@@ -281,7 +284,8 @@ export function AiModelPicker({
             : `${strings.title}: ${withEffort(fullText)}`
         }
       >
-        {currentUsable && currentGroup && <PickerMark group={currentGroup} />}
+        {/* Solar Free goes without the key mark: the room is the name's */}
+        {currentUsable && currentGroup && !wholeName && <PickerMark group={currentGroup} />}
         <span className="ai-model-chip-text">{withEffort(chipText)}</span>
         {currentUsable && picked?.metered && (
           <span className="ai-model-cost" title={paidTitle}>
