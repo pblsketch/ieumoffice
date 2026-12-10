@@ -139,8 +139,8 @@ export function AiModelPicker({
 
   const groups = useMemo<AiProviderPickerGroup[]>(() => {
     if (!settings) return []
-    return aiProviderPickerGroups(settings, subscriptionStatuses ?? {})
-  }, [settings, subscriptionStatuses])
+    return aiProviderPickerGroups(settings, subscriptionStatuses ?? {}, lang)
+  }, [settings, subscriptionStatuses, lang])
   const picked = settings ? aiProviderPickerSelection(settings, subscriptionStatuses ?? {}) : null
   const current: AiProviderPickerSelection | null = picked
   const sameGroup = (g: { id: string; endpoint?: string | undefined }) =>

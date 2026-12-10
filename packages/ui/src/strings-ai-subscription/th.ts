@@ -227,4 +227,7 @@ export const th = {
   errSolarUnavailable: 'เกิดข้อผิดพลาดชั่วคราว โปรดลองอีกครั้งในอีกสักครู่',
   errSolarUnreachable: 'ไม่สามารถเชื่อมต่อกับ Solar ฟรี ได้ โปรดตรวจสอบการเชื่อมต่ออินเทอร์เน็ต',
   errSolarOffTopic: 'Solar ฟรี ใช้ได้เฉพาะงานเอกสารในแอปนี้ โปรดส่งคำขอที่เกี่ยวกับเอกสารของคุณ',
+  connectFreeSolarTitle: 'Solar ฟรี ปิดอยู่',
+  connectFreeSolarBody:
+    'เปิด Solar ฟรี ใน การตั้งค่า → AI เพื่อใช้ได้ทันทีโดยไม่ต้องลงชื่อเข้าใช้ หรือจะเลือก AI อื่นก็ได้',
 } satisfies Record<keyof typeof zh, string>

@@ -208,4 +208,6 @@ export const zhTW = {
   errSolarUnavailable: '發生暫時性錯誤，請稍後再試。',
   errSolarUnreachable: '無法連線到免費 Solar 服務，請檢查網路連線。',
   errSolarOffTopic: '免費 Solar 只用於本應用程式的文件工作。請改為傳送與文件相關的請求。',
+  connectFreeSolarTitle: '免費 Solar 已關閉',
+  connectFreeSolarBody: '在 設定 → AI 中開啟免費 Solar，無需登入即可立即使用。也可以選擇其他 AI。',
 } satisfies Record<keyof typeof zh, string>

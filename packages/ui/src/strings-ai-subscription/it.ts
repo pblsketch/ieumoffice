@@ -246,4 +246,7 @@ export const it = {
     'Impossibile raggiungere Solar gratuito. Controlla la connessione a Internet.',
   errSolarOffTopic:
     'Solar gratuito serve solo per lavorare sui documenti in questa app. Invia una richiesta sul tuo documento.',
+  connectFreeSolarTitle: 'Solar gratuito è disattivato',
+  connectFreeSolarBody:
+    "Attiva Solar gratuito in Impostazioni → IA per usarlo subito, senza accesso. Puoi anche scegliere un'altra IA.",
 } satisfies Record<keyof typeof zh, string>

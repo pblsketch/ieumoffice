@@ -233,4 +233,7 @@ export const en = {
   errSolarUnreachable: 'Free Solar could not be reached. Check your internet connection.',
   errSolarOffTopic:
     'Free Solar works only for document work in this app. Send a request about your document instead.',
+  connectFreeSolarTitle: 'Free Solar is turned off',
+  connectFreeSolarBody:
+    'Turn on Free Solar in Settings → AI to use it right away, with no sign-in. You can also choose another AI.',
 } satisfies Record<keyof typeof zh, string>

@@ -237,4 +237,7 @@ export const cs = {
     'Službu Solar zdarma se nepodařilo zastihnout. Zkontrolujte připojení k internetu.',
   errSolarOffTopic:
     'Solar zdarma slouží jen k práci s dokumenty v této aplikaci. Pošlete požadavek týkající se dokumentu.',
+  connectFreeSolarTitle: 'Solar zdarma je vypnutý',
+  connectFreeSolarBody:
+    'Zapněte Solar zdarma v Nastavení → AI a hned ho používejte bez přihlášení. Můžete také zvolit jinou AI.',
 } satisfies Record<keyof typeof zh, string>

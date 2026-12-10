@@ -238,4 +238,7 @@ export const tr = {
   errSolarUnreachable: "Ücretsiz Solar'a ulaşılamadı. İnternet bağlantınızı denetleyin.",
   errSolarOffTopic:
     'Ücretsiz Solar yalnızca bu uygulamadaki belge işleri içindir. Bunun yerine belgenizle ilgili bir istek gönderin.',
+  connectFreeSolarTitle: 'Ücretsiz Solar kapalı',
+  connectFreeSolarBody:
+    "Oturum açmadan hemen kullanmak için Ayarlar → Yapay Zekâ bölümünden Ücretsiz Solar'ı açın. Başka bir yapay zekâ da seçebilirsiniz.",
 } satisfies Record<keyof typeof zh, string>

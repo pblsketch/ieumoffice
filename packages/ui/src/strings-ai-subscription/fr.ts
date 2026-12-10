@@ -249,4 +249,7 @@ export const fr = {
   errSolarUnreachable: 'Impossible de joindre Solar gratuit. Vérifiez votre connexion Internet.',
   errSolarOffTopic:
     'Solar gratuit sert uniquement au travail sur les documents dans cette application. Envoyez plutôt une demande concernant votre document.',
+  connectFreeSolarTitle: 'Solar gratuit est désactivé',
+  connectFreeSolarBody:
+    "Activez Solar gratuit dans Paramètres → IA pour l'utiliser tout de suite, sans connexion. Vous pouvez aussi choisir une autre IA.",
 } satisfies Record<keyof typeof zh, string>

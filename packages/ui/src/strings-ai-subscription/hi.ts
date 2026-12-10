@@ -233,4 +233,7 @@ export const hi = {
   errSolarUnreachable: 'मुफ़्त Solar से जुड़ नहीं सका। इंटरनेट कनेक्शन जाँचें।',
   errSolarOffTopic:
     'मुफ़्त Solar केवल इस ऐप में दस्तावेज़ के काम के लिए है। अपने दस्तावेज़ से जुड़ा अनुरोध भेजें।',
+  connectFreeSolarTitle: 'मुफ़्त Solar बंद है',
+  connectFreeSolarBody:
+    'बिना साइन-इन तुरंत इस्तेमाल करने के लिए सेटिंग → AI में मुफ़्त Solar चालू करें। आप कोई दूसरा AI भी चुन सकते हैं।',
 } satisfies Record<keyof typeof zh, string>

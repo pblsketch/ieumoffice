@@ -242,4 +242,7 @@ export const pl = {
   errSolarUnreachable: 'Nie udało się połączyć z Darmowym Solar. Sprawdź połączenie z internetem.',
   errSolarOffTopic:
     'Darmowy Solar służy tylko do pracy z dokumentami w tej aplikacji. Wyślij prośbę dotyczącą dokumentu.',
+  connectFreeSolarTitle: 'Darmowy Solar jest wyłączony',
+  connectFreeSolarBody:
+    'Włącz Darmowy Solar w Ustawienia → AI, aby od razu z niego korzystać bez logowania. Możesz też wybrać inną AI.',
 } satisfies Record<keyof typeof zh, string>

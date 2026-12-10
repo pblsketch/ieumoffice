@@ -243,4 +243,7 @@ export const ms = {
   errSolarUnreachable: 'Solar Percuma tidak dapat dihubungi. Semak sambungan internet anda.',
   errSolarOffTopic:
     'Solar Percuma hanya untuk kerja dokumen dalam aplikasi ini. Hantar permintaan tentang dokumen anda.',
+  connectFreeSolarTitle: 'Solar Percuma dimatikan',
+  connectFreeSolarBody:
+    'Hidupkan Solar Percuma di Tetapan → AI untuk terus menggunakannya tanpa log masuk. Anda juga boleh memilih AI lain.',
 } satisfies Record<keyof typeof zh, string>

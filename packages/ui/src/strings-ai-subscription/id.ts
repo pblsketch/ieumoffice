@@ -236,4 +236,7 @@ export const id = {
   errSolarUnreachable: 'Solar Gratis tidak dapat dihubungi. Periksa koneksi internet Anda.',
   errSolarOffTopic:
     'Solar Gratis hanya untuk pekerjaan dokumen di aplikasi ini. Kirim permintaan tentang dokumen Anda.',
+  connectFreeSolarTitle: 'Solar Gratis sedang mati',
+  connectFreeSolarBody:
+    'Nyalakan Solar Gratis di Pengaturan → AI untuk langsung memakainya tanpa masuk. Anda juga bisa memilih AI lain.',
 } satisfies Record<keyof typeof zh, string>

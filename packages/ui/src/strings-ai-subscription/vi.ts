@@ -237,4 +237,7 @@ export const vi = {
   errSolarUnreachable: 'Không kết nối được tới Solar miễn phí. Hãy kiểm tra kết nối Internet.',
   errSolarOffTopic:
     'Solar miễn phí chỉ dùng cho công việc tài liệu trong ứng dụng này. Hãy gửi yêu cầu liên quan đến tài liệu của bạn.',
+  connectFreeSolarTitle: 'Solar miễn phí đang tắt',
+  connectFreeSolarBody:
+    'Bật Solar miễn phí trong Cài đặt → AI để dùng ngay mà không cần đăng nhập. Bạn cũng có thể chọn AI khác.',
 } satisfies Record<keyof typeof zh, string>

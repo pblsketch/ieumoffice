@@ -61,7 +61,7 @@ export function jobProviderOptions(
   lang: Lang,
   notConnected: (provider: string) => string,
 ): { options: JobProviderOption[]; value: string } {
-  const groups = aiProviderPickerGroups(settings, statuses)
+  const groups = aiProviderPickerGroups(settings, statuses, lang)
   const current = aiProviderPickerSelection(settings, statuses)
   const options: JobProviderOption[] = []
   const autoChoice = selectAiProvider({ ...settings, provider: 'auto' }, statuses, {

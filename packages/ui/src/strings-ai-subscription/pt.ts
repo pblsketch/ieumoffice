@@ -243,4 +243,7 @@ export const pt = {
     'Não foi possível conectar ao Solar grátis. Verifique sua conexão com a internet.',
   errSolarOffTopic:
     'O Solar grátis serve apenas para trabalhar com documentos neste app. Envie um pedido sobre o seu documento.',
+  connectFreeSolarTitle: 'O Solar grátis está desligado',
+  connectFreeSolarBody:
+    'Ligue o Solar grátis em Configurações → IA para usar na hora, sem login. Você também pode escolher outra IA.',
 } satisfies Record<keyof typeof zh, string>

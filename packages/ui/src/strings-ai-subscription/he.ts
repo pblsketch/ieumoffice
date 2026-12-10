@@ -220,4 +220,7 @@ export const he = {
   errSolarUnreachable: 'לא ניתן היה להתחבר ל-Solar בחינם. בדקו את החיבור לאינטרנט.',
   errSolarOffTopic:
     'Solar בחינם מיועד רק לעבודה על מסמכים באפליקציה הזו. שלחו בקשה שקשורה למסמך שלכם.',
+  connectFreeSolarTitle: 'Solar בחינם כבוי',
+  connectFreeSolarBody:
+    'הפעילו את Solar בחינם בהגדרות ← AI כדי להשתמש בו מיד, בלי התחברות. אפשר גם לבחור AI אחר.',
 } satisfies Record<keyof typeof zh, string>

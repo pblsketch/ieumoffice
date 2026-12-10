@@ -23,6 +23,9 @@ import {
   type AiSubscriptionStatuses,
 } from '@genoffice/ai-provider/browser'
 import { aiProviderDisplayName, aiSubscriptionProviderName } from './ai-subscription'
+import { aiSubscriptionText } from './strings-ai-subscription'
+import { FREE_PARTNER_ID } from '@genoffice/ai-provider/browser'
+import type { Lang } from '@genoffice/i18n'
 
 export interface AiModelPickerSelection {
   readonly provider: AiProviderId
@@ -154,6 +157,8 @@ export interface AiProviderPickerCurrent extends AiProviderPickerSelection {
 export function aiProviderPickerGroups(
   input: AiSettings,
   statuses: AiSubscriptionStatuses,
+  /** the screen language: names that have one per language (free Solar) are given in it */
+  lang?: Lang,
 ): AiProviderPickerGroup[] {
   const settings = resolveCustomEndpoints(input)
   const groups: AiProviderPickerGroup[] = []
@@ -207,7 +212,9 @@ export function aiProviderPickerGroups(
     if (!isKeyProviderConfigured(settings, meta.id)) continue
     const config = settings.providers[meta.id]
     const models = keyProviderModels(meta.id, config.model, config.models)
-    groups.push({ kind: 'key', id: meta.id, label: meta.label, models, metered: false })
+    const label =
+      meta.id === FREE_PARTNER_ID && lang ? aiSubscriptionText(lang, 'freeSolarName') : meta.label
+    groups.push({ kind: 'key', id: meta.id, label, models, metered: false })
   }
   return groups
 }

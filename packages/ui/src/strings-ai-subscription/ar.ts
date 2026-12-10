@@ -227,4 +227,7 @@ export const ar = {
   errSolarUnreachable: 'تعذّر الوصول إلى Solar المجاني. تحقق من اتصالك بالإنترنت.',
   errSolarOffTopic:
     'Solar المجاني مخصص لأعمال المستندات في هذا التطبيق فقط. أرسل طلبًا يتعلق بمستندك.',
+  connectFreeSolarTitle: 'Solar المجاني متوقف',
+  connectFreeSolarBody:
+    'فعّل Solar المجاني من الإعدادات ← الذكاء الاصطناعي لاستخدامه فورًا دون تسجيل دخول. يمكنك أيضًا اختيار ذكاء اصطناعي آخر.',
 } satisfies Record<keyof typeof zh, string>

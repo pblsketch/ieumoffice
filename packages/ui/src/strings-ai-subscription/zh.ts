@@ -205,4 +205,6 @@ export const zh = {
   errSolarUnavailable: '发生临时错误，请稍后再试。',
   errSolarUnreachable: '无法连接到免费 Solar 服务，请检查网络连接。',
   errSolarOffTopic: '免费 Solar 仅用于本应用的文档工作。请改为发送与文档相关的请求。',
+  connectFreeSolarTitle: '免费 Solar 已关闭',
+  connectFreeSolarBody: '在 设置 → AI 中开启免费 Solar，无需登录即可立即使用。也可以选择其他 AI。',
 }

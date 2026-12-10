@@ -215,20 +215,21 @@ export class FreePartnerClient {
     if (this.chatHold?.code === 'token_revoked') this.chatHold = undefined
     this.reissuedSinceSuccess = false
     this.changed()
+    let failure: FreePartnerStopCode | undefined
     try {
       const stored = await this.deps.store.read(this.baseUrl)
       if (!stored) await this.install(signal)
       this.hasToken = true
       this.enabled = true
       await this.refreshQuota(signal).catch(() => undefined)
-      return { ok: true, status: this.status() }
     } catch (error) {
-      const code = error instanceof AiRunError && error.freeCode ? error.freeCode : 'network'
-      return { ok: false, code, status: this.status() }
-    } finally {
-      this.busy = false
-      this.changed()
+      failure = error instanceof AiRunError && error.freeCode ? error.freeCode : 'network'
     }
+    // the press is over before anyone hears about it: the answer and the broadcast say not busy
+    this.busy = false
+    this.changed()
+    const status = this.status()
+    return failure ? { ok: false, code: failure, status } : { ok: true, status }
   }
 
   /** The person turned it off: nothing more is sent. The token stays for the next time. */

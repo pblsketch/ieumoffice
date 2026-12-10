@@ -26,7 +26,11 @@ import {
   type AiUsageWindow,
   type SubscriptionStatusErrorKind,
 } from '@genoffice/ai-provider/browser'
-import { isFreePartnerStopCode, type FreePartnerStopCode } from '@genoffice/ai-provider/browser'
+import {
+  FREE_PARTNER_ID,
+  isFreePartnerStopCode,
+  type FreePartnerStopCode,
+} from '@genoffice/ai-provider/browser'
 import { htmlLang, type Lang } from '@genoffice/i18n'
 import { aiSubscriptionText, type AiSubscriptionStringKey } from './strings-ai-subscription'
 import { aiContextText } from './strings-ai-context'
@@ -621,6 +625,16 @@ export function aiConnectPromptView(choice: AiProviderChoice): AiConnectPromptVi
       titleKey: 'connectOffTitle',
       bodyKey: 'connectOffBody',
       providerName,
+      providers: [],
+      settings: true,
+      free: false,
+    }
+  }
+  // free Solar is chosen but turned off: the way in is its switch in Settings → AI
+  if (choice.provider === FREE_PARTNER_ID) {
+    return {
+      titleKey: 'connectFreeSolarTitle',
+      bodyKey: 'connectFreeSolarBody',
       providers: [],
       settings: true,
       free: false,

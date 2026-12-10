@@ -240,4 +240,7 @@ export const ja = {
     '無料 Solar サービスに接続できませんでした。インターネット接続を確認してください。',
   errSolarOffTopic:
     '無料 Solar はこのアプリの文書作業専用です。文書に関する依頼として送り直してください。',
+  connectFreeSolarTitle: '無料 Solar はオフになっています',
+  connectFreeSolarBody:
+    '設定 → AI で無料 Solar をオンにすると、ログインなしですぐに使えます。他のAIを選ぶこともできます。',
 } satisfies Record<keyof typeof zh, string>

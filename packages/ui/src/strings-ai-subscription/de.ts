@@ -254,4 +254,7 @@ export const de = {
     'Kostenloses Solar war nicht erreichbar. Prüfen Sie Ihre Internetverbindung.',
   errSolarOffTopic:
     'Kostenloses Solar ist nur für die Dokumentarbeit in dieser App gedacht. Senden Sie stattdessen eine Anfrage zu Ihrem Dokument.',
+  connectFreeSolarTitle: 'Kostenloses Solar ist ausgeschaltet',
+  connectFreeSolarBody:
+    'Schalten Sie Kostenloses Solar unter Einstellungen → KI ein, um es sofort ohne Anmeldung zu nutzen. Sie können auch eine andere KI wählen.',
 } satisfies Record<keyof typeof zh, string>

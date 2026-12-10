@@ -246,4 +246,7 @@ export const nl = {
   errSolarUnreachable: 'Gratis Solar was niet bereikbaar. Controleer je internetverbinding.',
   errSolarOffTopic:
     'Gratis Solar is alleen voor documentwerk in deze app. Stuur in plaats daarvan een verzoek over je document.',
+  connectFreeSolarTitle: 'Gratis Solar staat uit',
+  connectFreeSolarBody:
+    'Zet Gratis Solar aan via Instellingen → AI om het meteen te gebruiken, zonder inloggen. Je kunt ook een andere AI kiezen.',
 } satisfies Record<keyof typeof zh, string>

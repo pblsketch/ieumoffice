@@ -227,4 +227,7 @@ export const ko = {
   errSolarUnreachable: '무료 Solar 서비스에 연결하지 못했습니다. 인터넷 연결을 확인하세요.',
   errSolarOffTopic:
     '무료 Solar는 이 앱의 문서 작업에만 쓸 수 있습니다. 문서와 관련된 요청으로 다시 보내 주세요.',
+  connectFreeSolarTitle: '무료 Solar가 꺼져 있습니다',
+  connectFreeSolarBody:
+    '설정 → AI에서 무료 Solar를 켜면 로그인 없이 바로 쓸 수 있습니다. 다른 AI를 골라도 됩니다.',
 } satisfies Record<keyof typeof zh, string>

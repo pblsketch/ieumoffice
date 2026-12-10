@@ -10,6 +10,7 @@ import {
   freePartnerQuotaFromBody,
   freePartnerQuotaFromHeaders,
   freePartnerStatusOf,
+  type FreePartnerStatus,
   isFreePartnerOffTopicAnswer,
   mayBeFreePartnerOffTopicAnswer,
 } from '../src/free-partner'
@@ -174,6 +175,25 @@ describe('the token', () => {
     expect(result.status.quota).toEqual({ limit: 100, remaining: 87, resetsAt: 4000000000000 })
     // the status the screens get has no token in it
     expect(JSON.stringify(result.status)).not.toContain(TOKEN)
+  })
+
+  it.each([
+    ['a token', () => json(200, { token: TOKEN })],
+    ['a refusal', () => err(403, 'region_not_allowed')],
+  ])('is no longer busy once the press is over (%s)', async (_name, answer) => {
+    const service = fakeService({
+      '/v1/installs': [answer],
+      '/v1/quota': [() => json(200, { limit: 100, remaining: 100, resets_at: 4e9 })],
+    })
+    const told: FreePartnerStatus[] = []
+    const c = client(service, createFreePartnerTokenMemoryStore(), {
+      onChange: (status) => told.push(status),
+    })
+    const result = await c.enable()
+    expect(result.status.busy).toBe(false)
+    expect(told[0]?.busy).toBe(true)
+    expect(told.at(-1)?.busy).toBe(false)
+    expect(c.status().busy).toBe(false)
   })
 
   it('gives up after three rounds of proof of work', async () => {
