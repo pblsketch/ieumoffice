@@ -52,6 +52,7 @@
 - 한글 고수 만들기 실행부(결정 0234, `src/main/gosu-build/`): 설계서 검사와 고쳐 쓰기(그림 번호만, 경로 거절), 고정 명령으로 `build.py` 실행, 최소 환경, 멈춤·탭 닫기·종료 때 하위 프로세스까지 끝내기, 임시 폴더 지우기. 한글 편집기 뒷단에 `setHwpGosuBuilder`로 넘긴다.
 - 에이전트 세션의 환경 더하기(결정 0232, `src/main/agent/agent-command-env.ts`): 점검을 통과한 Python 폴더를 PATH 맨 앞에, `PYTHONDONTWRITEBYTECODE`, `GOSU_RENDER_CMD`, Codex 읽기 폴더(Python 폴더, 앱 설치 폴더). 통과하지 못하면 아무것도 더하지 않는다.
 - 기본 스킬 `hangeul-gosu`(결정 0233, `resources/builtin-skills/hangeul-gosu`): 원 저장소 커밋 `c048840`에 이음오피스 변경을 얹은 사본. 다시 맞추는 법은 `docs/operations.md`의 "한글 고수 사본 다시 맞추기".
+- 설정 → AI의 무료 Solar 줄(`src/renderer/src/FreeSolarSection.tsx`, 보이는 규칙은 `free-solar.ts`의 `freeSolarRowView`): 기존 설정 줄과 `set-switch` 모양, 누를 때만 켠다. 설정을 열 때 `getFreeSolarStatus(true)`로 남은 대화를 한 번 묻는다. 출처 문구(제공사 이름)는 화면에 넣지 않는다(허락 대기).
 
 ## 맡지 않는 것 (경계)
 

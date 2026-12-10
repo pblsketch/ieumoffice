@@ -79,7 +79,11 @@ export async function streamForProvider(
   }
   const protocol: Exclude<
     AiProtocol,
-    'codex-app-server' | 'claude-code-cli' | 'chatgpt-responses' | 'antigravity-acp' | 'upstage-free'
+    | 'codex-app-server'
+    | 'claude-code-cli'
+    | 'chatgpt-responses'
+    | 'antigravity-acp'
+    | 'upstage-free'
   > = endpoint.protocol
   return withOutputCapFallback(baseUrl, config.model, maxTokens, (cap) => {
     switch (protocol) {

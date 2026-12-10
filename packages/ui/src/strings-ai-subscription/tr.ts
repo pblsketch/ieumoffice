@@ -200,4 +200,42 @@ export const tr = {
     'AI panelinde ve Ajan modunda resmi Antigravity CLI ACP protokolü üzerinden çalışır. Google’ın şartlarına göre Google çalışanları ve yüklenicileri paylaşılan içeriği görebilir ve içerik Google ürünlerini geliştirmek için kullanılabilir; bu yüzden gizli materyal göndermeyin. Geliştirme için kullanılıp kullanılmayacağı Antigravity ayarlarından belirlenir. Yalnızca 18 yaş ve üzeri içindir. Bu uygulamadan çalıştırıldığında plan sınırı aşılsa da AI kredisi harcanmaz.',
   errChatOnly:
     '{provider} bağlantısı yalnızca AI sohbetinde çalışır. Bu iş için Ayarlar → AI bölümünden başka bir AI seçin.',
+  freeSolarName: 'Ücretsiz Solar',
+  freeSolarDesc:
+    'Oturum açmadan ve API anahtarı olmadan günde 100 ücretsiz sohbete kadar. Yalnızca açıkken kullanılır ve başka bir yapay zekâ kendiliğinden ona geçmez.',
+  freeSolarTurnOn: 'Aç',
+  freeSolarTurnOff: 'Kapat',
+  freeSolarOn: 'Açık',
+  freeSolarOff: 'Kapalı',
+  freeSolarStarting: 'Başlatılıyor…',
+  freeSolarQuota:
+    'Bugün kalan ücretsiz sohbet: {remaining}/{limit} (Kore saatiyle gece yarısı sıfırlanır)',
+  freeSolarPrivacy:
+    'Açıkken sohbetiniz ve bu kurulumun ücretsiz kullanım belirteci Ücretsiz Solar hizmetine gönderilir. Hizmet ülkeyi ve ağı bağlantı adresinden belirler ve sohbeti saklamaz.',
+  errSolarDaily: 'Bugünkü ücretsiz sohbetler bitti. Kore saatiyle gece yarısı sıfırlanır.',
+  errSolarDailyReset:
+    'Bugünkü ücretsiz sohbetler bitti. {time} itibarıyla yeniden kullanabilirsiniz.',
+  errSolarNetworkDaily:
+    'Bu ağın bugünkü ücretsiz kullanımı bitti. Kore saatiyle gece yarısı sıfırlanır.',
+  errSolarMonth: 'Bu ayın Ücretsiz Solar kotası bitti. Gelecek ay yeniden kullanabilirsiniz.',
+  errSolarShared:
+    'Birden fazla ağdan kullanıldığı için ücretsiz kullanım bugün sınırlandı. Yarın yeniden kullanabilirsiniz.',
+  errSolarTooNew: 'Ücretsiz kullanım bir süre sınırlandı. Birkaç saat sonra yeniden deneyin.',
+  errSolarRevoked:
+    "Ücretsiz kullanım izni geri alındı. Ayarlar → Yapay Zekâ bölümünden Ücretsiz Solar'ı yeniden açın.",
+  errSolarRegion:
+    'Şu anda yurt dışından Ücretsiz Solar yeni başlatılamıyor. Daha sonra yeniden deneyin.',
+  errSolarNetwork: 'Bu ağda (bulut veya barındırma) Ücretsiz Solar kullanılamaz.',
+  errSolarInstallLimit:
+    'Bu ağda çok fazla kurulum ücretsiz kullanımı başlattı. Yarın yeniden deneyin.',
+  errSolarPaused:
+    'Ücretsiz Solar duraklatıldı. Uygulama bir sonraki açılışında yeniden denetlenir.',
+  errSolarInstallsPaused: 'Ücretsiz Solar şu anda başlatılamıyor. Daha sonra yeniden deneyin.',
+  errSolarTooLarge: 'İçerik çok uzun. Sohbeti kısaltıp yeniden deneyin.',
+  errSolarRejected: 'İstek işlenemedi. İçeriği kısaltın veya görselleri çıkarıp yeniden deneyin.',
+  errSolarFailed: 'İstek işlenemedi.',
+  errSolarUnavailable: 'Geçici bir hata oluştu. Birazdan yeniden deneyin.',
+  errSolarUnreachable: "Ücretsiz Solar'a ulaşılamadı. İnternet bağlantınızı denetleyin.",
+  errSolarOffTopic:
+    'Ücretsiz Solar yalnızca bu uygulamadaki belge işleri içindir. Bunun yerine belgenizle ilgili bir istek gönderin.',
 } satisfies Record<keyof typeof zh, string>

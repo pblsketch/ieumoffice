@@ -202,4 +202,45 @@ export const ms = {
     'Berjalan dalam panel AI dan mod Ejen melalui protokol ACP rasmi Antigravity CLI. Menurut terma Google, pekerja dan kontraktor Google boleh melihat kandungan yang ditukar, dan kandungan itu boleh digunakan untuk menambah baik produk Google, jadi jangan hantar bahan sulit. Penggunaan untuk penambahbaikan ditetapkan dalam tetapan Antigravity. Hanya untuk umur 18 tahun ke atas. Apabila dijalankan daripada aplikasi ini, kredit AI tidak digunakan selepas had pelan dicapai.',
   errChatOnly:
     'Sambungan {provider} hanya berfungsi dalam sembang AI. Untuk tugas ini, pilih AI lain di Tetapan → AI.',
+  freeSolarName: 'Solar Percuma',
+  freeSolarDesc:
+    'Sehingga 100 perbualan percuma sehari, tanpa log masuk dan tanpa kunci API. Ia hanya digunakan semasa dihidupkan, dan tiada AI lain bertukar kepadanya dengan sendiri.',
+  freeSolarTurnOn: 'Hidupkan',
+  freeSolarTurnOff: 'Matikan',
+  freeSolarOn: 'Hidup',
+  freeSolarOff: 'Mati',
+  freeSolarStarting: 'Memulakan…',
+  freeSolarQuota:
+    'Baki perbualan percuma hari ini: {remaining}/{limit} (ditetapkan semula tengah malam waktu Korea)',
+  freeSolarPrivacy:
+    'Semasa dihidupkan, perbualan anda dan token penggunaan percuma pemasangan ini dihantar ke perkhidmatan Solar Percuma. Perkhidmatan menentukan negara dan rangkaian daripada alamat sambungan dan tidak menyimpan perbualan.',
+  errSolarDaily:
+    'Perbualan percuma hari ini sudah habis. Ditetapkan semula tengah malam waktu Korea.',
+  errSolarDailyReset:
+    'Perbualan percuma hari ini sudah habis. Anda boleh menggunakannya semula mulai {time}.',
+  errSolarNetworkDaily:
+    'Penggunaan percuma rangkaian ini untuk hari ini sudah habis. Ditetapkan semula tengah malam waktu Korea.',
+  errSolarMonth:
+    'Kuota Solar Percuma bulan ini sudah habis. Anda boleh menggunakannya semula bulan depan.',
+  errSolarShared:
+    'Penggunaan percuma dihadkan hari ini kerana digunakan dari beberapa rangkaian. Esok boleh digunakan semula.',
+  errSolarTooNew: 'Penggunaan percuma dihadkan buat seketika. Cuba lagi dalam beberapa jam.',
+  errSolarRevoked:
+    'Kebenaran penggunaan percuma telah ditarik balik. Hidupkan semula Solar Percuma di Tetapan → AI.',
+  errSolarRegion:
+    'Solar Percuma tidak boleh dimulakan dari luar Korea buat masa ini. Cuba lagi nanti.',
+  errSolarNetwork: 'Solar Percuma tidak boleh digunakan pada rangkaian ini (awan atau pengehosan).',
+  errSolarInstallLimit:
+    'Terlalu banyak pemasangan pada rangkaian ini memulakan penggunaan percuma. Cuba lagi esok.',
+  errSolarPaused:
+    'Solar Percuma dijeda. Ia akan disemak semula apabila aplikasi dibuka seterusnya.',
+  errSolarInstallsPaused: 'Solar Percuma tidak boleh dimulakan buat masa ini. Cuba lagi nanti.',
+  errSolarTooLarge: 'Kandungan terlalu panjang. Pendekkan perbualan dan cuba lagi.',
+  errSolarRejected:
+    'Permintaan tidak dapat diproses. Pendekkan kandungan atau buang imej dan cuba lagi.',
+  errSolarFailed: 'Permintaan tidak dapat diproses.',
+  errSolarUnavailable: 'Ralat sementara berlaku. Cuba lagi sebentar lagi.',
+  errSolarUnreachable: 'Solar Percuma tidak dapat dihubungi. Semak sambungan internet anda.',
+  errSolarOffTopic:
+    'Solar Percuma hanya untuk kerja dokumen dalam aplikasi ini. Hantar permintaan tentang dokumen anda.',
 } satisfies Record<keyof typeof zh, string>

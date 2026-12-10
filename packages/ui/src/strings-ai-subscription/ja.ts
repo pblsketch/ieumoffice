@@ -202,4 +202,42 @@ export const ja = {
     'AI パネルとエージェントモードで公式の Antigravity CLI ACP プロトコルにより動作します。Google の規約により、やり取りした内容を Google の従業員や委託業者が閲覧することがあり、製品の改善に使われることがあります。機密資料は送らないでください。改善に使うかどうかは Antigravity の設定で決められます。18 歳以上の方のみ利用できます。このアプリから実行するときは、プランの上限を超えても AI クレジットを使いません。',
   errChatOnly:
     '{provider} の接続は AI チャットでのみ使えます。この作業には設定 → AI で別の AI を選んでください。',
+  freeSolarName: '無料 Solar',
+  freeSolarDesc:
+    'ログインもAPIキーも不要で、1日100回まで無料で会話できます。オンにしたときだけ使われ、他のAIから自動で切り替わることはありません。',
+  freeSolarTurnOn: 'オンにする',
+  freeSolarTurnOff: 'オフにする',
+  freeSolarOn: 'オン',
+  freeSolarOff: 'オフ',
+  freeSolarStarting: '開始中…',
+  freeSolarQuota: '今日の残り無料会話: {remaining}/{limit}回（韓国時間の午前0時にリセット）',
+  freeSolarPrivacy:
+    'オンにすると、会話の内容とこのインストールの無料利用トークンが無料 Solar サービスに送信されます。サービスは接続元アドレスから国とネットワークを判断し、会話の内容は保存しません。',
+  errSolarDaily: '今日の無料会話をすべて使いました。韓国時間の午前0時にリセットされます。',
+  errSolarDailyReset: '今日の無料会話をすべて使いました。{time}から再び使えます。',
+  errSolarNetworkDaily:
+    'このネットワークの今日の無料利用分を使い切りました。韓国時間の午前0時にリセットされます。',
+  errSolarMonth: '今月の無料 Solar 提供分を使い切りました。来月また使えます。',
+  errSolarShared:
+    '今日は複数のネットワークで使われたため、無料利用が制限されました。明日また使えます。',
+  errSolarTooNew: '無料利用がしばらく制限されています。数時間後にもう一度お試しください。',
+  errSolarRevoked:
+    '無料利用の権限が取り消されました。設定 → AI で無料 Solar をもう一度オンにしてください。',
+  errSolarRegion:
+    '現在、海外から無料 Solar を新たに開始することはできません。しばらくしてからお試しください。',
+  errSolarNetwork: 'このネットワーク（クラウド・ホスティング）では無料 Solar を使えません。',
+  errSolarInstallLimit:
+    'このネットワークでのインストールが多すぎるため、無料利用を開始できません。明日もう一度お試しください。',
+  errSolarPaused: '無料 Solar の提供は一時停止中です。次にアプリを起動したときに再確認します。',
+  errSolarInstallsPaused:
+    '現在、無料 Solar を新たに開始できません。しばらくしてからお試しください。',
+  errSolarTooLarge: '内容が長すぎます。会話を短くしてもう一度お試しください。',
+  errSolarRejected:
+    'リクエストを処理できませんでした。内容を短くするか画像を外して、もう一度お試しください。',
+  errSolarFailed: 'リクエストを処理できませんでした。',
+  errSolarUnavailable: '一時的なエラーが発生しました。しばらくしてからお試しください。',
+  errSolarUnreachable:
+    '無料 Solar サービスに接続できませんでした。インターネット接続を確認してください。',
+  errSolarOffTopic:
+    '無料 Solar はこのアプリの文書作業専用です。文書に関する依頼として送り直してください。',
 } satisfies Record<keyof typeof zh, string>

@@ -194,4 +194,37 @@ export const ko = {
     '기본 AI 창과 에이전트 모드에서 Antigravity CLI의 공식 ACP 프로토콜로 동작합니다. Google 약관에 따라 Google 직원과 계약자가 주고받은 내용을 볼 수 있고 제품 개선에 쓰일 수 있으니, 비밀 자료는 보내지 마세요. 제품 개선에 쓸지는 Antigravity 설정에서 정합니다. 18세 이상만 쓸 수 있습니다. 이 앱에서 실행할 때는 요금제 한도를 넘어도 AI 크레딧을 쓰지 않습니다.',
   errChatOnly:
     '{provider} 연결은 AI 대화에서만 쓸 수 있습니다. 이 작업에는 설정 → AI에서 다른 AI를 고르세요.',
+  freeSolarName: '무료 Solar',
+  freeSolarDesc:
+    '로그인이나 API 키 없이 하루 대화 100회까지 무료로 씁니다. 켜야만 쓰이고, 다른 AI에서 저절로 넘어가지 않습니다.',
+  freeSolarTurnOn: '켜기',
+  freeSolarTurnOff: '끄기',
+  freeSolarOn: '켜짐',
+  freeSolarOff: '꺼짐',
+  freeSolarStarting: '시작하는 중…',
+  freeSolarQuota: '오늘 남은 무료 대화: {remaining}/{limit}회 (한국 시각 자정에 초기화)',
+  freeSolarPrivacy:
+    '켜면 대화 내용과 이 설치의 무료 사용 토큰이 무료 Solar 서비스로 전송됩니다. 서비스는 접속 주소로 국가와 네트워크를 판단하며, 대화 내용을 보관하지 않습니다.',
+  errSolarDaily: '오늘의 무료 대화를 모두 썼습니다. 한국 시각 자정에 초기화됩니다.',
+  errSolarDailyReset: '오늘의 무료 대화를 모두 썼습니다. {time}부터 다시 쓸 수 있습니다.',
+  errSolarNetworkDaily:
+    '이 네트워크의 오늘 무료 사용량이 모두 소진되었습니다. 한국 시각 자정에 초기화됩니다.',
+  errSolarMonth: '이번 달 무료 Solar 제공량이 모두 소진되었습니다. 다음 달에 다시 쓸 수 있습니다.',
+  errSolarShared:
+    '오늘은 여러 네트워크에서 사용되어 무료 사용이 제한되었습니다. 내일 다시 쓸 수 있습니다.',
+  errSolarTooNew: '무료 사용이 잠시 제한되었습니다. 몇 시간 뒤에 다시 시도하세요.',
+  errSolarRevoked: '무료 사용 권한이 해제되었습니다. 설정 → AI에서 무료 Solar를 다시 켜 보세요.',
+  errSolarRegion: '지금은 해외에서 무료 Solar를 새로 시작할 수 없습니다. 잠시 후 다시 시도하세요.',
+  errSolarNetwork: '지금 쓰는 네트워크(클라우드·호스팅)에서는 무료 Solar를 쓸 수 없습니다.',
+  errSolarInstallLimit:
+    '이 네트워크에서 설치가 너무 많아 무료 사용을 시작할 수 없습니다. 내일 다시 시도하세요.',
+  errSolarPaused: '무료 Solar 제공이 일시 중지되었습니다. 앱을 다시 켜면 다시 확인합니다.',
+  errSolarInstallsPaused: '지금은 무료 Solar를 새로 시작할 수 없습니다. 잠시 후 다시 시도하세요.',
+  errSolarTooLarge: '내용이 너무 깁니다. 대화를 줄여 다시 시도하세요.',
+  errSolarRejected: '요청을 처리하지 못했습니다. 내용을 줄이거나 그림을 빼고 다시 시도하세요.',
+  errSolarFailed: '요청을 처리하지 못했습니다.',
+  errSolarUnavailable: '일시적인 오류가 발생했습니다. 잠시 후 다시 시도하세요.',
+  errSolarUnreachable: '무료 Solar 서비스에 연결하지 못했습니다. 인터넷 연결을 확인하세요.',
+  errSolarOffTopic:
+    '무료 Solar는 이 앱의 문서 작업에만 쓸 수 있습니다. 문서와 관련된 요청으로 다시 보내 주세요.',
 } satisfies Record<keyof typeof zh, string>

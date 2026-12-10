@@ -469,6 +469,7 @@ export {
   aiSubscriptionVendorName,
   aiUsagePercent,
   formatAiResetTime,
+  freeSolarStopText,
   isAiBlockedRunKind,
   type AiBlockedRunKind,
   type AiConnectPromptView,

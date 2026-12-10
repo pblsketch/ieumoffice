@@ -22,8 +22,7 @@ export interface PowChallenge {
 /** a challenge as the 428 body carries it (top level, not inside `error`); null when malformed */
 export function powChallengeOf(body: unknown): PowChallenge | null {
   const c = (body as { challenge?: unknown } | null)?.challenge as
-    | { challenge?: unknown; difficulty_bits?: unknown; expires_at?: unknown }
-    | undefined
+    { challenge?: unknown; difficulty_bits?: unknown; expires_at?: unknown } | undefined
   if (!c || typeof c !== 'object') return null
   const bits = c.difficulty_bits
   if (

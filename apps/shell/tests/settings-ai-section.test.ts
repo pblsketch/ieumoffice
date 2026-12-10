@@ -82,6 +82,15 @@ function statusMap(
   return { 'claude-code': status('claude-code', claude), codex: status('codex', codex) }
 }
 
+/** the automatic-requests switch under Advanced (free Solar's switch sits above it) */
+function firstSwitchBelowFreeSolar(): HTMLElement | null {
+  return (
+    [...host.querySelectorAll<HTMLElement>('.set-switch[role="switch"]')].find(
+      (el) => !el.closest('[data-free-solar]'),
+    ) ?? null
+  )
+}
+
 function installHome(settings: AiSettings): void {
   stored = settings
   setAiSettings = vi.fn(async (next: AiSettings) => {
@@ -943,7 +952,7 @@ describe('automatic requests', () => {
     })
     await flush()
     await openAdvanced()
-    await click(host.querySelector('.set-switch[role="switch"]'))
+    await click(firstSwitchBelowFreeSolar())
     expect(host.querySelector('.set-adv-confirm')?.textContent).toContain(
       '시간당 한도가 없어 프로그램이 이미지 생성 같은 요청을 얼마든지 보낼 수 있고, 그 요청에 문서 전체의 글과 페이지 그림이 담길 수 있습니다. 프로그램이 자동으로 구독을 쓰는 것은 두 회사가 권장하지 않으며, 계정에 제한이 걸릴 수 있습니다.',
     )
@@ -1236,7 +1245,7 @@ describe('saving', () => {
     expect(dropdown('AI to use')?.textContent).toBe('Automatic · Claude')
 
     await openAdvanced()
-    await click(host.querySelector('.set-switch[role="switch"]'))
+    await click(firstSwitchBelowFreeSolar())
     await click(button('Turn on anyway'))
     expectClean(lastSaved())
   })

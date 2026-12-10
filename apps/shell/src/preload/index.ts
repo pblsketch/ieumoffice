@@ -5,9 +5,12 @@ import {
   AI_PROVIDERS,
   AI_SEARCH_PROVIDERS,
   FREE_AI_IPC_CHANNELS,
+  FREE_PARTNER_IPC_CHANNELS,
   SUBSCRIPTION_IPC_CHANNELS,
   freeAiConnectResultOf,
   freeAiQuotaOf,
+  freePartnerEnableResultOf,
+  freePartnerStatusOf,
   getProviderAdapter,
 } from '@genoffice/ai-provider/browser'
 import type {
@@ -737,6 +740,22 @@ const homeApi: HomeApi = {
   },
   async openFreeAiKeyPage(provider) {
     await ipcRenderer.invoke(FREE_AI_IPC_CHANNELS.openKeyPage, { provider })
+  },
+  async enableFreeSolar() {
+    return freePartnerEnableResultOf(await ipcRenderer.invoke(FREE_PARTNER_IPC_CHANNELS.enable))
+  },
+  async disableFreeSolar() {
+    return freePartnerStatusOf(await ipcRenderer.invoke(FREE_PARTNER_IPC_CHANNELS.disable))
+  },
+  async getFreeSolarStatus(refresh) {
+    return freePartnerStatusOf(
+      await ipcRenderer.invoke(FREE_PARTNER_IPC_CHANNELS.status, { refresh: refresh === true }),
+    )
+  },
+  onFreeSolarChanged(handler) {
+    const listener = (_event: IpcRendererEvent, raw: unknown) => handler(freePartnerStatusOf(raw))
+    ipcRenderer.on(FREE_PARTNER_IPC_CHANNELS.changed, listener)
+    return () => ipcRenderer.removeListener(FREE_PARTNER_IPC_CHANNELS.changed, listener)
   },
 }
 

@@ -110,6 +110,7 @@ export async function chatFreePartner(
     chatFetch: request.chatFetch,
     maxTokens: FREE_PARTNER_MAX_OUTPUT_TOKENS,
   })
-  if (result.ok && isFreePartnerOffTopicAnswer(result.content ?? '')) throw freePartnerStop('off_topic')
+  if (result.ok && isFreePartnerOffTopicAnswer(result.content ?? ''))
+    throw freePartnerStop('off_topic')
   return result
 }

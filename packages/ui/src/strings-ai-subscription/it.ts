@@ -205,4 +205,45 @@ export const it = {
     'Funziona nel pannello IA e in modalità Agente tramite il protocollo ufficiale ACP di Antigravity CLI. In base ai termini di Google, dipendenti e collaboratori di Google possono vedere i contenuti scambiati, che possono essere usati per migliorare i prodotti Google: non inviare materiale riservato. L’uso per il miglioramento si imposta nelle impostazioni di Antigravity. Solo dai 18 anni in su. Dall’app non vengono spesi crediti IA una volta raggiunto il limite del piano.',
   errChatOnly:
     'La connessione {provider} funziona solo nella chat IA. Per questa attività scegli un’altra IA in Impostazioni → IA.',
+  freeSolarName: 'Solar gratuito',
+  freeSolarDesc:
+    "Fino a 100 conversazioni gratuite al giorno, senza accesso né chiave API. Viene usato solo mentre è attivo, e nessun'altra IA passa a esso da sola.",
+  freeSolarTurnOn: 'Attiva',
+  freeSolarTurnOff: 'Disattiva',
+  freeSolarOn: 'Attivo',
+  freeSolarOff: 'Disattivo',
+  freeSolarStarting: 'Avvio…',
+  freeSolarQuota:
+    'Conversazioni gratuite rimaste oggi: {remaining}/{limit} (azzeramento a mezzanotte, ora coreana)',
+  freeSolarPrivacy:
+    "Mentre è attivo, la conversazione e il token di uso gratuito di questa installazione vengono inviati al servizio Solar gratuito. Il servizio ricava paese e rete dall'indirizzo di connessione e non conserva la conversazione.",
+  errSolarDaily:
+    'Le conversazioni gratuite di oggi sono esaurite. Si azzerano a mezzanotte, ora coreana.',
+  errSolarDailyReset:
+    'Le conversazioni gratuite di oggi sono esaurite. Potrai usarlo di nuovo alle {time}.',
+  errSolarNetworkDaily:
+    "L'uso gratuito di questa rete per oggi è esaurito. Si azzera a mezzanotte, ora coreana.",
+  errSolarMonth:
+    'La quota di Solar gratuito di questo mese è esaurita. Potrai usarlo di nuovo il mese prossimo.',
+  errSolarShared:
+    "Oggi l'uso gratuito è limitato perché è stato usato da più reti. Potrai usarlo domani.",
+  errSolarTooNew: "L'uso gratuito è limitato per un po'. Riprova tra qualche ora.",
+  errSolarRevoked:
+    'Il permesso di uso gratuito è stato revocato. Riattiva Solar gratuito in Impostazioni → IA.',
+  errSolarRegion:
+    "Al momento non è possibile avviare Solar gratuito dall'estero. Riprova più tardi.",
+  errSolarNetwork: 'Solar gratuito non può essere usato su questa rete (cloud o hosting).',
+  errSolarInstallLimit:
+    "Troppe installazioni su questa rete hanno avviato l'uso gratuito. Riprova domani.",
+  errSolarPaused: "Solar gratuito è in pausa. Verrà ricontrollato al prossimo avvio dell'app.",
+  errSolarInstallsPaused: 'Al momento non è possibile avviare Solar gratuito. Riprova più tardi.',
+  errSolarTooLarge: 'Il contenuto è troppo lungo. Accorcia la conversazione e riprova.',
+  errSolarRejected:
+    'Impossibile elaborare la richiesta. Accorcia il contenuto o togli le immagini e riprova.',
+  errSolarFailed: 'Impossibile elaborare la richiesta.',
+  errSolarUnavailable: 'Si è verificato un errore temporaneo. Riprova tra poco.',
+  errSolarUnreachable:
+    'Impossibile raggiungere Solar gratuito. Controlla la connessione a Internet.',
+  errSolarOffTopic:
+    'Solar gratuito serve solo per lavorare sui documenti in questa app. Invia una richiesta sul tuo documento.',
 } satisfies Record<keyof typeof zh, string>

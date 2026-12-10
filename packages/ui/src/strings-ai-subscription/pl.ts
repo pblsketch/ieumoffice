@@ -203,4 +203,43 @@ export const pl = {
     'Działa w panelu AI oraz w trybie Agenta przez oficjalny protokół ACP narzędzia Antigravity CLI. Zgodnie z warunkami Google pracownicy i podwykonawcy Google mogą przeglądać wymieniane treści, które mogą też służyć do ulepszania produktów Google, dlatego nie wysyłaj poufnych materiałów. O wykorzystaniu do ulepszania decydujesz w ustawieniach Antigravity. Tylko dla osób od 18 lat. Uruchomienia z tej aplikacji nie zużywają kredytów AI po przekroczeniu limitu planu.',
   errChatOnly:
     'Połączenie {provider} działa tylko w czacie AI. Do tego zadania wybierz inną AI w Ustawienia → AI.',
+  freeSolarName: 'Darmowy Solar',
+  freeSolarDesc:
+    'Do 100 darmowych rozmów dziennie, bez logowania i bez klucza API. Jest używany tylko wtedy, gdy jest włączony, i żadna inna AI nie przełącza się na niego sama.',
+  freeSolarTurnOn: 'Włącz',
+  freeSolarTurnOff: 'Wyłącz',
+  freeSolarOn: 'Włączony',
+  freeSolarOff: 'Wyłączony',
+  freeSolarStarting: 'Uruchamianie…',
+  freeSolarQuota:
+    'Pozostałe darmowe rozmowy dziś: {remaining}/{limit} (reset o północy czasu koreańskiego)',
+  freeSolarPrivacy:
+    'Gdy jest włączony, rozmowa i token darmowego użycia tej instalacji są wysyłane do usługi Darmowy Solar. Usługa ustala kraj i sieć na podstawie adresu połączenia i nie przechowuje rozmowy.',
+  errSolarDaily: 'Darmowe rozmowy na dziś się skończyły. Reset o północy czasu koreańskiego.',
+  errSolarDailyReset: 'Darmowe rozmowy na dziś się skończyły. Znów możesz korzystać od {time}.',
+  errSolarNetworkDaily:
+    'Darmowy limit tej sieci na dziś się wyczerpał. Reset o północy czasu koreańskiego.',
+  errSolarMonth:
+    'Darmowy limit Solar na ten miesiąc się wyczerpał. Znów możesz korzystać w przyszłym miesiącu.',
+  errSolarShared:
+    'Dziś darmowe użycie jest ograniczone, bo korzystano z kilku sieci. Jutro znów będzie dostępne.',
+  errSolarTooNew: 'Darmowe użycie jest chwilowo ograniczone. Spróbuj ponownie za kilka godzin.',
+  errSolarRevoked:
+    'Uprawnienie do darmowego użycia zostało cofnięte. Włącz ponownie Darmowy Solar w Ustawienia → AI.',
+  errSolarRegion:
+    'Obecnie nie można rozpocząć korzystania z Darmowego Solar spoza Korei. Spróbuj później.',
+  errSolarNetwork: 'W tej sieci (chmura lub hosting) nie można korzystać z Darmowego Solar.',
+  errSolarInstallLimit:
+    'Zbyt wiele instalacji w tej sieci rozpoczęło darmowe użycie. Spróbuj jutro.',
+  errSolarPaused:
+    'Darmowy Solar jest wstrzymany. Zostanie sprawdzony ponownie przy następnym uruchomieniu aplikacji.',
+  errSolarInstallsPaused: 'Obecnie nie można uruchomić Darmowego Solar. Spróbuj później.',
+  errSolarTooLarge: 'Treść jest za długa. Skróć rozmowę i spróbuj ponownie.',
+  errSolarRejected:
+    'Nie udało się przetworzyć żądania. Skróć treść lub usuń obrazy i spróbuj ponownie.',
+  errSolarFailed: 'Nie udało się przetworzyć żądania.',
+  errSolarUnavailable: 'Wystąpił chwilowy błąd. Spróbuj za moment.',
+  errSolarUnreachable: 'Nie udało się połączyć z Darmowym Solar. Sprawdź połączenie z internetem.',
+  errSolarOffTopic:
+    'Darmowy Solar służy tylko do pracy z dokumentami w tej aplikacji. Wyślij prośbę dotyczącą dokumentu.',
 } satisfies Record<keyof typeof zh, string>

@@ -199,4 +199,42 @@ export const cs = {
     'Běží v panelu AI a v režimu Agenta přes oficiální protokol ACP nástroje Antigravity CLI. Podle podmínek Google mohou zaměstnanci a dodavatelé Google vidět vyměňovaný obsah a ten může sloužit ke zlepšování produktů Google, proto neposílejte důvěrné materiály. Zda se použije ke zlepšování, určíte v nastavení Antigravity. Jen pro osoby od 18 let. Při spuštění z této aplikace se po vyčerpání limitu tarifu nečerpají AI kredity.',
   errChatOnly:
     'Připojení {provider} funguje jen v chatu s AI. Pro tento úkol zvolte jinou AI v Nastavení → AI.',
+  freeSolarName: 'Solar zdarma',
+  freeSolarDesc:
+    'Až 100 konverzací zdarma denně, bez přihlášení a bez klíče API. Používá se jen, když je zapnutý, a žádná jiná AI na něj sama nepřepne.',
+  freeSolarTurnOn: 'Zapnout',
+  freeSolarTurnOff: 'Vypnout',
+  freeSolarOn: 'Zapnuto',
+  freeSolarOff: 'Vypnuto',
+  freeSolarStarting: 'Spouštění…',
+  freeSolarQuota:
+    'Zbývající konverzace zdarma dnes: {remaining}/{limit} (obnova o půlnoci korejského času)',
+  freeSolarPrivacy:
+    'Když je zapnutý, konverzace a token bezplatného použití této instalace se odesílají službě Solar zdarma. Služba určuje zemi a síť podle adresy připojení a konverzaci neuchovává.',
+  errSolarDaily: 'Dnešní konverzace zdarma jsou vyčerpány. Obnoví se o půlnoci korejského času.',
+  errSolarDailyReset: 'Dnešní konverzace zdarma jsou vyčerpány. Znovu je můžete použít od {time}.',
+  errSolarNetworkDaily:
+    'Bezplatné použití této sítě je pro dnešek vyčerpáno. Obnoví se o půlnoci korejského času.',
+  errSolarMonth:
+    'Bezplatný limit Solar pro tento měsíc je vyčerpán. Znovu ho můžete použít příští měsíc.',
+  errSolarShared:
+    'Dnes je bezplatné použití omezeno, protože probíhalo z více sítí. Zítra bude opět dostupné.',
+  errSolarTooNew: 'Bezplatné použití je na chvíli omezeno. Zkuste to znovu za několik hodin.',
+  errSolarRevoked:
+    'Oprávnění k bezplatnému použití bylo odebráno. Znovu zapněte Solar zdarma v Nastavení → AI.',
+  errSolarRegion: 'Solar zdarma teď nelze nově spustit ze zahraničí. Zkuste to později.',
+  errSolarNetwork: 'V této síti (cloud nebo hosting) nelze Solar zdarma používat.',
+  errSolarInstallLimit:
+    'V této síti zahájilo bezplatné použití příliš mnoho instalací. Zkuste to zítra.',
+  errSolarPaused: 'Solar zdarma je pozastaven. Při dalším spuštění aplikace se to znovu ověří.',
+  errSolarInstallsPaused: 'Solar zdarma teď nelze spustit. Zkuste to později.',
+  errSolarTooLarge: 'Obsah je příliš dlouhý. Zkraťte konverzaci a zkuste to znovu.',
+  errSolarRejected:
+    'Požadavek nelze zpracovat. Zkraťte obsah nebo vynechte obrázky a zkuste to znovu.',
+  errSolarFailed: 'Požadavek nelze zpracovat.',
+  errSolarUnavailable: 'Došlo k dočasné chybě. Zkuste to za chvíli.',
+  errSolarUnreachable:
+    'Službu Solar zdarma se nepodařilo zastihnout. Zkontrolujte připojení k internetu.',
+  errSolarOffTopic:
+    'Solar zdarma slouží jen k práci s dokumenty v této aplikaci. Pošlete požadavek týkající se dokumentu.',
 } satisfies Record<keyof typeof zh, string>

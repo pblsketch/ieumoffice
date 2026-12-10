@@ -207,4 +207,51 @@ export const de = {
     'Läuft im AI-Bereich und im Agentenmodus über das offizielle Antigravity-CLI-ACP-Protokoll. Nach den Bedingungen von Google können Mitarbeitende und Auftragnehmer von Google die ausgetauschten Inhalte einsehen, und sie können zur Verbesserung von Google-Produkten verwendet werden. Senden Sie daher keine vertraulichen Unterlagen. Ob sie zur Verbesserung genutzt werden, legen Sie in den Antigravity-Einstellungen fest. Nur ab 18 Jahren. Aus dieser App gestartet werden nach Erreichen des Tariflimits keine KI-Guthaben verbraucht.',
   errChatOnly:
     'Die Verbindung zu {provider} funktioniert nur im KI-Chat. Wählen Sie für diese Aufgabe unter Einstellungen → KI eine andere KI.',
+  freeSolarName: 'Kostenloses Solar',
+  freeSolarDesc:
+    'Bis zu 100 kostenlose Unterhaltungen pro Tag, ohne Anmeldung und ohne API-Schlüssel. Es wird nur genutzt, solange es eingeschaltet ist, und keine andere KI wechselt von selbst dorthin.',
+  freeSolarTurnOn: 'Einschalten',
+  freeSolarTurnOff: 'Ausschalten',
+  freeSolarOn: 'Ein',
+  freeSolarOff: 'Aus',
+  freeSolarStarting: 'Wird gestartet…',
+  freeSolarQuota:
+    'Heute verbleibende kostenlose Unterhaltungen: {remaining}/{limit} (Zurücksetzung um Mitternacht koreanischer Zeit)',
+  freeSolarPrivacy:
+    'Solange es eingeschaltet ist, werden Ihre Unterhaltung und das Nutzungstoken dieser Installation an den Dienst Kostenloses Solar gesendet. Der Dienst bestimmt Land und Netzwerk anhand der Verbindungsadresse und speichert die Unterhaltung nicht.',
+  errSolarDaily:
+    'Die kostenlosen Unterhaltungen für heute sind aufgebraucht. Sie werden um Mitternacht koreanischer Zeit zurückgesetzt.',
+  errSolarDailyReset:
+    'Die kostenlosen Unterhaltungen für heute sind aufgebraucht. Ab {time} können Sie es wieder nutzen.',
+  errSolarNetworkDaily:
+    'Die kostenlose Nutzung dieses Netzwerks für heute ist aufgebraucht. Sie wird um Mitternacht koreanischer Zeit zurückgesetzt.',
+  errSolarMonth:
+    'Das kostenlose Solar-Kontingent dieses Monats ist aufgebraucht. Ab nächstem Monat ist es wieder verfügbar.',
+  errSolarShared:
+    'Die kostenlose Nutzung ist heute eingeschränkt, weil sie in mehreren Netzwerken verwendet wurde. Morgen geht es wieder.',
+  errSolarTooNew:
+    'Die kostenlose Nutzung ist vorübergehend eingeschränkt. Versuchen Sie es in einigen Stunden erneut.',
+  errSolarRevoked:
+    'Die kostenlose Nutzung wurde widerrufen. Schalten Sie Kostenloses Solar unter Einstellungen → KI erneut ein.',
+  errSolarRegion:
+    'Kostenloses Solar kann derzeit nicht aus dem Ausland neu gestartet werden. Versuchen Sie es später erneut.',
+  errSolarNetwork:
+    'In diesem Netzwerk (Cloud oder Hosting) kann Kostenloses Solar nicht genutzt werden.',
+  errSolarInstallLimit:
+    'In diesem Netzwerk wurden zu viele Installationen gestartet. Versuchen Sie es morgen erneut.',
+  errSolarPaused:
+    'Kostenloses Solar ist pausiert. Beim nächsten Start der App wird es erneut geprüft.',
+  errSolarInstallsPaused:
+    'Kostenloses Solar kann gerade nicht gestartet werden. Versuchen Sie es später erneut.',
+  errSolarTooLarge:
+    'Der Inhalt ist zu lang. Kürzen Sie die Unterhaltung und versuchen Sie es erneut.',
+  errSolarRejected:
+    'Die Anfrage konnte nicht verarbeitet werden. Kürzen Sie den Inhalt oder lassen Sie Bilder weg und versuchen Sie es erneut.',
+  errSolarFailed: 'Die Anfrage konnte nicht verarbeitet werden.',
+  errSolarUnavailable:
+    'Ein vorübergehender Fehler ist aufgetreten. Versuchen Sie es gleich noch einmal.',
+  errSolarUnreachable:
+    'Kostenloses Solar war nicht erreichbar. Prüfen Sie Ihre Internetverbindung.',
+  errSolarOffTopic:
+    'Kostenloses Solar ist nur für die Dokumentarbeit in dieser App gedacht. Senden Sie stattdessen eine Anfrage zu Ihrem Dokument.',
 } satisfies Record<keyof typeof zh, string>

@@ -179,7 +179,8 @@ export function freePartnerActionOf(status: number, code: string | undefined): F
       return { kind: 'stop', stop: 'app_error', until: 'none' }
   }
   // an answer with no code of the table: the model service's own 4xx, or a broken answer
-  if (status >= 400 && status < 500) return { kind: 'stop', stop: 'upstream_rejected', until: 'none' }
+  if (status >= 400 && status < 500)
+    return { kind: 'stop', stop: 'upstream_rejected', until: 'none' }
   return { kind: 'stop', stop: 'unavailable', until: 'none' }
 }
 

@@ -179,7 +179,14 @@ export class FreePartnerClient {
       ready: this.hasToken,
       busy: this.busy,
       ...(quota ? { quota } : {}),
-      ...(hold ? { stopped: { code: hold.code, ...(hold.until !== undefined ? { until: hold.until } : {}) } } : {}),
+      ...(hold
+        ? {
+            stopped: {
+              code: hold.code,
+              ...(hold.until !== undefined ? { until: hold.until } : {}),
+            },
+          }
+        : {}),
     }
   }
 
@@ -453,10 +460,7 @@ export class FreePartnerClient {
           break
       }
       const held = this.activeHold(this.chatHold)
-      throw freePartnerStop(
-        action.stop,
-        held && held.code === action.stop ? held.until : undefined,
-      )
+      throw freePartnerStop(action.stop, held && held.code === action.stop ? held.until : undefined)
     }
   }
 

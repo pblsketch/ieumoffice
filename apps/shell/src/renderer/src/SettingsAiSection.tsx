@@ -13,8 +13,13 @@ import {
   aiSubscriptionText,
 } from '@genoffice/ui'
 import type { Lang } from '@genoffice/i18n'
-import { AI_SUBSCRIPTION_PROVIDERS, selectAiProvider } from '@genoffice/ai-provider/browser'
+import {
+  AI_SUBSCRIPTION_PROVIDERS,
+  FREE_PARTNER_ID,
+  selectAiProvider,
+} from '@genoffice/ai-provider/browser'
 import type { AiSettings, AiSubscriptionProviderId } from '@genoffice/ai-provider/browser'
+import { FreeSolarSection } from './FreeSolarSection'
 import { LocalAiSection } from './LocalAiSection'
 import type { TFunc } from './locale'
 import type { SubscriptionConnection } from './subscription-client'
@@ -87,6 +92,11 @@ function choiceLabel(choice: AiSelectionChoice, t: TFunc, lang: Lang): string {
     return choice.model
       ? aiSubscriptionText(lang, 'pickerAutoUsingModel', { provider: name, model: choice.model })
       : aiSubscriptionText(lang, 'pickerAutoUsing', { provider: name })
+  }
+  // free Solar has a name in each language; the catalog keeps the English one
+  if (choice.provider === FREE_PARTNER_ID) {
+    const solar = aiSubscriptionText(lang, 'freeSolarName')
+    return choice.unavailable ? t('setAiUseUnavailable', { provider: solar }) : solar
   }
   if (choice.unavailable) return t('setAiUseUnavailable', { provider: name })
   const running = choice.model ? `${name} · ${choice.model}` : name
@@ -355,6 +365,7 @@ export function AiSection({
           </Fragment>
         ))}
       </div>
+      <FreeSolarSection lang={lang} />
       {settings && <LocalAiSection t={t} settings={settings} onApply={change} />}
       {settings && (
         <>

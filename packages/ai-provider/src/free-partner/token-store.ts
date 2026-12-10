@@ -37,7 +37,10 @@ export function createFreePartnerTokenFileStore(dataDir: string): FreePartnerTok
   return {
     async read(baseUrl) {
       try {
-        const raw = JSON.parse(await readFile(path, 'utf8')) as { token?: unknown; baseUrl?: unknown }
+        const raw = JSON.parse(await readFile(path, 'utf8')) as {
+          token?: unknown
+          baseUrl?: unknown
+        }
         if (raw.baseUrl !== baseUrl || typeof raw.token !== 'string') return null
         const token = openSecretValue(raw.token)
         return isFreePartnerToken(token) ? token : null
@@ -49,10 +52,14 @@ export function createFreePartnerTokenFileStore(dataDir: string): FreePartnerTok
       await mkdir(dataDir, { recursive: true })
       const temp = `${path}.${process.pid}.${randomUUID()}.tmp`
       try {
-        await writeFile(temp, `${JSON.stringify({ baseUrl, token: sealSecretValue(token) }, null, 2)}\n`, {
-          encoding: 'utf8',
-          mode: 0o600,
-        })
+        await writeFile(
+          temp,
+          `${JSON.stringify({ baseUrl, token: sealSecretValue(token) }, null, 2)}\n`,
+          {
+            encoding: 'utf8',
+            mode: 0o600,
+          },
+        )
         await rename(temp, path)
       } catch (error) {
         await rm(temp, { force: true }).catch(() => undefined)

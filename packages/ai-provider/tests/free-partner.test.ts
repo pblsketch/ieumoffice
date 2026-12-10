@@ -56,7 +56,10 @@ function sse(text: string, headers: Record<string, string> = {}): Response {
     `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\n`,
     'data: [DONE]\n\n',
   ].join('')
-  return new Response(events, { status: 200, headers: { 'content-type': 'text/event-stream', ...headers } })
+  return new Response(events, {
+    status: 200,
+    headers: { 'content-type': 'text/event-stream', ...headers },
+  })
 }
 
 /** a fake service: answers are taken in order per path */
@@ -96,7 +99,10 @@ function client(
 const chatInit = (): RequestInit => ({
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ model: FREE_PARTNER_MODEL_ID, messages: [{ role: 'user', content: 'hi' }] }),
+  body: JSON.stringify({
+    model: FREE_PARTNER_MODEL_ID,
+    messages: [{ role: 'user', content: 'hi' }],
+  }),
 })
 
 afterEach(() => {
@@ -172,8 +178,9 @@ describe('the token', () => {
 
   it('gives up after three rounds of proof of work', async () => {
     const challenge = { challenge: 'c', difficulty_bits: 1, expires_at: 4e9 }
-    const answers = Array.from({ length: 4 }, () => () =>
-      json(428, { error: { code: 'pow_invalid' }, challenge }),
+    const answers = Array.from(
+      { length: 4 },
+      () => () => json(428, { error: { code: 'pow_invalid' }, challenge }),
     )
     const service = fakeService({ '/v1/installs': answers })
     const result = await client(service, createFreePartnerTokenMemoryStore()).enable()
@@ -182,7 +189,9 @@ describe('the token', () => {
   })
 
   it('reuses a stored token instead of asking for another', async () => {
-    const service = fakeService({ '/v1/quota': [() => json(200, { limit: 100, remaining: 5, resets_at: 9 })] })
+    const service = fakeService({
+      '/v1/quota': [() => json(200, { limit: 100, remaining: 5, resets_at: 9 })],
+    })
     await client(service).enable()
     expect(service.calls.map((c) => c.url)).toEqual([`${BASE}/v1/quota`])
   })
@@ -229,7 +238,12 @@ describe('a chat request', () => {
   it('puts the token in and reads the quota headers', async () => {
     const service = fakeService({
       '/v1/chat/completions': [
-        () => sse('ok', { 'x-quota-limit': '100', 'x-quota-remaining': '86', 'x-quota-reset': '4000000000' }),
+        () =>
+          sse('ok', {
+            'x-quota-limit': '100',
+            'x-quota-remaining': '86',
+            'x-quota-reset': '4000000000',
+          }),
       ],
     })
     const c = client(service)
@@ -262,7 +276,10 @@ describe('a chat request', () => {
     })
     const c = client(service)
     await c.setEnabled(true)
-    await expect(c.chat(chatInit())).rejects.toMatchObject({ kind: 'free-ai', freeCode: 'token_revoked' })
+    await expect(c.chat(chatInit())).rejects.toMatchObject({
+      kind: 'free-ai',
+      freeCode: 'token_revoked',
+    })
     // the next message does not start another token request on its own
     await expect(c.chat(chatInit())).rejects.toMatchObject({ freeCode: 'token_revoked' })
     expect(service.calls.filter((call) => call.url.endsWith('/v1/installs'))).toHaveLength(1)
@@ -291,7 +308,16 @@ describe('a chat request', () => {
   })
 
   it.each([
-    ['daily_limit', 429, { 'retry-after': '600', 'x-quota-limit': '100', 'x-quota-remaining': '0', 'x-quota-reset': '2000' }],
+    [
+      'daily_limit',
+      429,
+      {
+        'retry-after': '600',
+        'x-quota-limit': '100',
+        'x-quota-remaining': '0',
+        'x-quota-reset': '2000',
+      },
+    ],
     ['address_daily_limit', 429, { 'retry-after': '600' }],
     ['budget_exhausted', 429, { 'retry-after': '600' }],
     ['token_shared', 403, {}],
@@ -355,7 +381,9 @@ describe('aiFetch and the lasting refusals', () => {
     'never resends %s, however short the Retry-After',
     async (code) => {
       setAiTransientRetryDelays([0, 0])
-      const fetchMock = vi.fn(async () => err(code === 'partner_disabled' ? 503 : 429, code, { 'retry-after': '1' }))
+      const fetchMock = vi.fn(async () =>
+        err(code === 'partner_disabled' ? 503 : 429, code, { 'retry-after': '1' }),
+      )
       vi.stubGlobal('fetch', fetchMock)
       await aiFetch('https://free.test/x', { method: 'POST', body: '{}' })
       expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -432,7 +460,8 @@ describe('the stream', () => {
   })
 
   it('recognizes the sentence alone, in JSON, and not inside a longer answer', () => {
-    const s = '이 서비스는 이음오피스 문서 작업에만 쓸 수 있습니다. This service works only for IeumOffice documents.'
+    const s =
+      '이 서비스는 이음오피스 문서 작업에만 쓸 수 있습니다. This service works only for IeumOffice documents.'
     expect(isFreePartnerOffTopicAnswer(s)).toBe(true)
     expect(isFreePartnerOffTopicAnswer(JSON.stringify({ error: s }))).toBe(true)
     expect(isFreePartnerOffTopicAnswer(`${s}\n${'x'.repeat(500)}`)).toBe(false)
@@ -468,7 +497,9 @@ describe('settings', () => {
 
   it('reads the switch from the file and keeps the token out of it', () => {
     expect(normalizeAiSettings({ providers: {}, freePartnerOn: true }).freePartnerOn).toBe(true)
-    expect(normalizeAiSettings({ providers: {}, freePartnerOn: 'yes' }).freePartnerOn).toBeUndefined()
+    expect(
+      normalizeAiSettings({ providers: {}, freePartnerOn: 'yes' }).freePartnerOn,
+    ).toBeUndefined()
     expect(base().providers[FREE_PARTNER_ID]).toEqual({ apiKey: '', model: 'solar-free' })
   })
 })
@@ -494,7 +525,11 @@ describe('what crosses IPC', () => {
   })
 
   it('reads quota headers and bodies', () => {
-    const h = new Headers({ 'x-quota-limit': '100', 'x-quota-remaining': '87', 'x-quota-reset': '10' })
+    const h = new Headers({
+      'x-quota-limit': '100',
+      'x-quota-remaining': '87',
+      'x-quota-reset': '10',
+    })
     expect(freePartnerQuotaFromHeaders(h)).toEqual({ limit: 100, remaining: 87, resetsAt: 10_000 })
     expect(freePartnerQuotaFromHeaders(new Headers())).toBeNull()
     expect(freePartnerQuotaFromBody({ limit: 100, remaining: 87, resets_at: 10 })).toEqual({
@@ -511,7 +546,10 @@ describe('what crosses IPC', () => {
     expect(freePartnerActionOf(502, 'upstream_unavailable')).toEqual({ kind: 'backoff' })
     expect(freePartnerActionOf(401, 'token_invalid')).toEqual({ kind: 'reissue' })
     expect(freePartnerActionOf(428, 'pow_required')).toEqual({ kind: 'pow' })
-    expect(freePartnerActionOf(429, 'daily_limit')).toMatchObject({ kind: 'stop', until: 'retry-after' })
+    expect(freePartnerActionOf(429, 'daily_limit')).toMatchObject({
+      kind: 'stop',
+      until: 'retry-after',
+    })
     expect(freePartnerActionOf(503, undefined)).toMatchObject({ stop: 'unavailable' })
   })
 })

@@ -219,6 +219,7 @@ import {
   resolveAiRun,
   subscriptionStreamCallbacks,
   withMeteredAccepted,
+  withFreePartnerOn,
   withSubscriptionOff,
   type AiRunTexts,
 } from './ai-run'
@@ -312,6 +313,7 @@ import {
   writeStarredItems,
 } from './starred-files'
 import { registerFreeAiIpc } from './free-ai-ipc'
+import { registerFreeSolarIpc } from './free-solar-ipc'
 import {
   aiGatedDetect,
   aiGatedKeyModelRefresher,
@@ -4602,6 +4604,16 @@ export function registerAiIpc(): void {
     readSettings: storedAiSettings,
     writeSettings: writeRendererAiSettings,
     windowFor: hostWindowFor,
+  })
+
+  // free Solar: the install token stays in this process (free-solar-ipc.ts)
+  registerFreeSolarIpc({
+    dataDir: app.getPath('userData'),
+    readSettings: storedAiSettings,
+    setOn: (on) => {
+      writeAiSettingsFile(withFreePartnerOn(readJson<unknown>(SETTINGS_PATH(), {}), on))
+      broadcastAiSettingsChanged()
+    },
   })
 
   // the first listing waits for the windows: a key provider's list is not needed to show them

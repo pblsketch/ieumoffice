@@ -105,6 +105,33 @@ that they are sent without encryption, and for a public IP address over
 `https://` it notes that they are sent to that server. It only tells you; the
 address is saved either way.
 
+## Free Solar
+
+Free Solar is a free AI run by **Upstage**, with no sign-in and no API key. It
+is off until you turn it on under **Settings → AI**, and it is used only while
+it is on and chosen as the AI. No other connection switches to it by itself.
+
+- **When you turn it on**, the app asks Upstage's service once for an
+  installation token. If the service asks for a proof of work, your PC
+  computes it locally first. The token is kept in the app's data folder
+  (`free-partner-token.json`), sealed the same way as API keys, and only the
+  part of the app that sends requests reads it. It never appears in a window,
+  a log or an error report. Turning Free Solar off keeps the token, so turning
+  it on again does not ask for a new one.
+- **When you use it**, the same content as any AI request goes to Upstage over
+  HTTPS: your conversation, the parts of the document the request works on,
+  and the token. Pictures are not sent on this path. Upstage does not keep the
+  conversation.
+- **What the service sees about your connection:** like any web service, it
+  sees the address you connect from. It uses that address to tell the country
+  and whether the network is a cloud or hosting network, and to count use per
+  network.
+- **What the app asks besides requests:** today's remaining free conversations
+  (`GET /v1/quota`, with the token) when the app starts with Free Solar on and
+  when you open Settings. Each answer also reports the remaining count.
+- **Nothing is sent while it is off**, and nothing is sent while AI features
+  are turned off in the app.
+
 ## How far hiding reaches
 
 The desktop Word, PowerPoint, Markdown and HTML editors let you hide parts of a document
