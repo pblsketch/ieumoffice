@@ -128,7 +128,7 @@ function radiusFor(radius: HtmlTweaksRadius): string {
   }
 }
 
-export function buildHtmlTweaksStyleTag(state: HtmlTweaksState): string {
+export function buildHtmlTweaksCss(state: HtmlTweaksState): string {
   const pal = HTML_TWEAKS_PALETTES.find((p) => p.id === state.palette) ?? HTML_TWEAKS_PALETTES[0]!
   const accent = /^#[0-9a-fA-F]{6}$/.test(state.accent) ? state.accent : pal.accent
   const fontScale = clamp(Math.round(state.fontScalePct), 85, 125)
@@ -136,8 +136,7 @@ export function buildHtmlTweaksStyleTag(state: HtmlTweaksState): string {
   const pad = paddingFor(state.density)
   const rad = radiusFor(state.radius)
 
-  return `<style id="ieum-tweaks">
-:root {
+  return `:root {
   --tweak-bg: ${pal.bg};
   --tweak-surface: ${pal.surface};
   --tweak-text: ${pal.text};
@@ -155,8 +154,11 @@ body {
 }
 h1, h2, h3, a { color: var(--tweak-accent); }
 table, th, td, .kpi, .card, .callout { border-color: var(--tweak-border); border-radius: var(--tweak-radius); }
-th, .kpi, .card, .callout { background-color: var(--tweak-surface); }
-</style>`
+th, .kpi, .card, .callout { background-color: var(--tweak-surface); }`
+}
+
+export function buildHtmlTweaksStyleTag(state: HtmlTweaksState): string {
+  return `<style id="ieum-tweaks">\n${buildHtmlTweaksCss(state)}\n</style>`
 }
 
 /** Computes a single atomic `Patch` that installs or updates `<style id="ieum-tweaks">`. */

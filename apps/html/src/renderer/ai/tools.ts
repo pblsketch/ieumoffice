@@ -1184,17 +1184,28 @@ export function createHtmlSkillCore(access: HtmlDocAccess): {
           const finish = (finalOps: HtmlOp[]): ToolExecution => {
             const before = access.getText()
             // compileOps and applyPatches only read their inputs, so the batch can be
-            // tried on a copy first; a result with a second doctype or <html> is a
-            // duplicated page no matter which op put it there
-            const trial = compileOps(before, access.getMap(), finalOps)
-            if (trial.errors.length === 0) {
-              const added = addedDocumentMarkers(before, applyPatches(before, trial.patches))
-              if (added)
-                return {
-                  output: `0 of ${ops.length} ops applied — the batch would raise the number of ${added} in the document, a copy of the page. ${WHOLE_DOCUMENT_ADVICE}`,
-                  isError: true,
-                  summary: t('aiToolApplyOpsFailed'),
-                }
+            // tried on a copy first when any op payload introduces <!doctype or <html>
+            const maybeAddsDoc = finalOps.some(
+              (op) =>
+                ('html' in op &&
+                  typeof op.html === 'string' &&
+                  /<!doctype|<html\b/i.test(op.html)) ||
+                ('text' in op &&
+                  typeof op.text === 'string' &&
+                  /<!doctype|<html\b/i.test(op.text)) ||
+                ('tag' in op && typeof op.tag === 'string' && /^html$/i.test(op.tag)),
+            )
+            if (maybeAddsDoc) {
+              const trial = compileOps(before, access.getMap(), finalOps)
+              if (trial.errors.length === 0) {
+                const added = addedDocumentMarkers(before, applyPatches(before, trial.patches))
+                if (added)
+                  return {
+                    output: `0 of ${ops.length} ops applied — the batch would raise the number of ${added} in the document, a copy of the page. ${WHOLE_DOCUMENT_ADVICE}`,
+                    isError: true,
+                    summary: t('aiToolApplyOpsFailed'),
+                  }
+              }
             }
             const result = access.applyOps(finalOps, label)
             if (!result.ok) {

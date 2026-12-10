@@ -124,8 +124,8 @@
     [${MARK}-band] { position: fixed; z-index: 2147483647; pointer-events: none; box-sizing: border-box; border: 1px solid var(--gx-select, #0f7fff); background: rgba(15,127,255,0.08); }
     html[${MARK}-banding], html[${MARK}-banding] * { user-select: none !important; cursor: crosshair !important; }
     html[${MARK}-dragging], html[${MARK}-dragging] * { cursor: grabbing !important; user-select: none !important; }
-    html[${MARK}-cursor="text"] *:not([${MARK}]) { cursor: text !important; }
-    html[${MARK}-cursor="move"] *:not([${MARK}]) { cursor: move !important; }
+    [${MARK}-hover-cursor="text"] { cursor: text !important; }
+    [${MARK}-hover-cursor="move"] { cursor: move !important; }
     html[${MARK}-resizing], html[${MARK}-resizing] * { user-select: none !important; }
     html[${MARK}-sliding], html[${MARK}-sliding] * { cursor: move !important; user-select: none !important; }
   `
@@ -169,25 +169,23 @@
   dropBar.style.display = 'none'
   document.documentElement.appendChild(dropBar)
 
-  const place = (box, el) => {
-    if (!el || !el.isConnected) {
+  const writeBoxRect = (box, r) => {
+    if (!r) {
       box.style.display = 'none'
       return
     }
-    const r = el.getBoundingClientRect()
     box.style.display = 'block'
     box.style.left = `${r.left}px`
     box.style.top = `${r.top}px`
     box.style.width = `${Math.max(r.width, 2)}px`
     box.style.height = `${Math.max(r.height, 2)}px`
   }
-  /** a mark of an AI change: an element with no box on the page (hidden, collapsed) gets none */
-  const placeMark = (box, el) => {
-    if (!el || !el.isConnected || el.getClientRects().length === 0) {
+  const place = (box, el) => {
+    if (!el || !el.isConnected) {
       box.style.display = 'none'
       return
     }
-    place(box, el)
+    writeBoxRect(box, el.getBoundingClientRect())
   }
   const describe = (el) => {
     const cls = (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean).slice(0, 2)
@@ -197,12 +195,11 @@
       (cls.length ? `.${cls.join('.')}` : '')
     )
   }
-  const placeLabel = (el) => {
-    if (!el) {
+  const writeLabelRect = (el, r) => {
+    if (!el || !r) {
       label.style.display = 'none'
       return
     }
-    const r = el.getBoundingClientRect()
     label.textContent = describe(el)
     label.style.display = 'block'
     label.style.left = `${Math.max(0, r.left)}px`
@@ -292,29 +289,40 @@
     ...textRunOf(el),
   })
   let rectQueued = false
+  let rectFullNeeded = true
   /** the host draws the floating toolbar from this; sent after every scroll / resize / live style poke */
-  const postRect = () => {
+  const postRect = (geometryOnly = false) => {
+    if (!geometryOnly) rectFullNeeded = true
     if (rectQueued) return
     rectQueued = true
     window.requestAnimationFrame(() => {
       rectQueued = false
+      const full = rectFullNeeded
+      rectFullNeeded = false
       const sid = selected && selected.isConnected ? sidOf(selected) : null
       if (sid === null) return
-      post({
-        type: 'gx:rect',
-        sid,
-        rect: rectOf(selected),
-        computed: snapshot(selected),
-        ...textRunOf(selected),
-      })
+      if (full) {
+        post({
+          type: 'gx:rect',
+          sid,
+          rect: rectOf(selected),
+          computed: snapshot(selected),
+          ...textRunOf(selected),
+        })
+      } else {
+        post({
+          type: 'gx:rect',
+          sid,
+          rect: rectOf(selected),
+        })
+      }
     })
   }
-  const placePin = (pin, el) => {
-    if (!el || !el.isConnected) {
+  const writePinRect = (pin, r) => {
+    if (!r) {
       pin.style.display = 'none'
       return
     }
-    const r = el.getBoundingClientRect()
     pin.style.display = 'block'
     pin.style.left = `${Math.max(0, r.right - 9)}px`
     pin.style.top = `${Math.max(0, r.top - 9)}px`
@@ -323,9 +331,17 @@
   let pointer = null
   /** pointer feedback like PowerPoint/WPS: an I-beam over editable text (a click there places the
    * caret), the move cursor over the rest of the selected element (a press there drags it) */
-  const setCursor = (kind) => {
-    if (kind) document.documentElement.setAttribute(`${MARK}-cursor`, kind)
-    else document.documentElement.removeAttribute(`${MARK}-cursor`)
+  let curCursor = null
+  let cursorEl = null
+  const setCursor = (kind, el = null) => {
+    const target = kind && el && el.isConnected ? el : null
+    const nextKind = target ? kind : null
+    if (nextKind === curCursor && target === cursorEl) return
+    if (cursorEl && cursorEl !== target) cursorEl.removeAttribute(`${MARK}-hover-cursor`)
+    if (target && nextKind) target.setAttribute(`${MARK}-hover-cursor`, nextKind)
+    else if (cursorEl) cursorEl.removeAttribute(`${MARK}-hover-cursor`)
+    curCursor = nextKind
+    cursorEl = target
   }
   const cursorFor = (el, x, y) => {
     if (!el) return null
@@ -333,15 +349,15 @@
     return el === selected && sidOf(el) !== null ? 'move' : null
   }
   let hovered = null
+  let hoverRaf = 0
   const hover = (el) => {
-    place(hoverBox, el)
     if (el === hovered) return
     hovered = el
-    post({ type: 'gx:hover', sid: el ? sidOf(el) : null })
+    place(hoverBox, el)
   }
-  const rehover = () => {
-    if (!pointer || !selecting() || editing || drag || resizing || slide) return hover(null)
-    hover(targetOf(document.elementFromPoint(pointer.x, pointer.y)))
+  const resolveHoverTarget = () => {
+    if (!pointer || !selecting() || editing || drag || resizing || slide) return null
+    return targetOf(document.elementFromPoint(pointer.x, pointer.y))
   }
   const NO_RESIZE = new Set(['tr', 'tbody', 'thead', 'tfoot', 'colgroup', 'col', 'li', 'option'])
   /** replaced elements take width / height (and slide sideways) whatever their display */
@@ -355,13 +371,11 @@
     const d = window.getComputedStyle(el).display
     return d !== 'inline' && d !== 'contents' && d !== 'none'
   }
-  const placeHandles = (el) => {
-    const show = selecting() && !editing && !drag && resizable(el)
-    if (!show) {
+  const writeHandlesRect = (r) => {
+    if (!r) {
       for (const { el: h } of handles) h.style.display = 'none'
       return
     }
-    const r = el.getBoundingClientRect()
     const xs = { w: r.left, e: r.right, n: r.left + r.width / 2, s: r.left + r.width / 2 }
     const ys = { n: r.top, s: r.bottom, e: r.top + r.height / 2, w: r.top + r.height / 2 }
     for (const { dir, el: h } of handles) {
@@ -380,8 +394,8 @@
   }
   /** drag grip beside the left edge; below the box when the element hugs the viewport edge, inside as a last resort.
    * Replaced elements (images / video) have no text to protect: their whole body drags, so they carry no grip. */
-  const placeGrip = (el) => {
-    const show =
+  const canShowGrip = (el) =>
+    !!(
       selecting() &&
       !editing &&
       !drag &&
@@ -391,11 +405,12 @@
       sidOf(el) !== null &&
       el !== document.body &&
       !REPLACED.has(el.tagName.toLowerCase())
-    if (!show) {
+    )
+  const writeGripRect = (r) => {
+    if (!r) {
       grip.style.display = 'none'
       return
     }
-    const r = el.getBoundingClientRect()
     grip.style.display = 'block'
     if (r.left >= 16) {
       grip.style.left = `${r.left - 15}px`
@@ -408,17 +423,50 @@
       grip.style.top = `${Math.max(0, r.top + 3)}px`
     }
   }
-  const refresh = () => {
-    rehover()
-    place(selectBox, selected)
-    placeLabel(selected)
-    // resizing and dragging act on one element: with several selected neither is offered
-    placeHandles(extras.length ? null : selected)
-    placeGrip(extras.length ? null : selected)
-    extras.forEach((el, i) => place(extraBoxes[i], el))
-    for (const { box, el } of highlightBoxes) placeMark(box, el)
-    for (const { pin, el } of markPins) placePin(pin, el)
-    if (selected) postRect()
+  const refresh = (geometryOnly = false) => {
+    // 1. Read phase: gather all DOM layout measurements before any overlay style writes
+    const hoverTarget = resolveHoverTarget()
+    const hoverChanged = hoverTarget !== hovered
+    hovered = hoverTarget
+    const hoverRect =
+      hoverTarget && hoverTarget.isConnected ? hoverTarget.getBoundingClientRect() : null
+    const selConnected = !!(selected && selected.isConnected)
+    const selRectRead = selConnected ? selected.getBoundingClientRect() : null
+    const handleTarget = extras.length ? null : selected
+    const showHandles = !!(selecting() && !editing && !drag && resizable(handleTarget))
+    const showGrip = canShowGrip(handleTarget)
+    const extraRects = extras.map((el) =>
+      el && el.isConnected ? el.getBoundingClientRect() : null,
+    )
+    const hlRects = highlightBoxes.map(({ el }) =>
+      el && el.isConnected && el.getClientRects().length > 0 ? el.getBoundingClientRect() : null,
+    )
+    const pinRects = markPins.map(({ el }) =>
+      el && el.isConnected ? el.getBoundingClientRect() : null,
+    )
+
+    // 2. Write phase: mutate all overlay DOM styles together with no interleaved reads
+    if (hoverChanged || hoverTarget) writeBoxRect(hoverBox, hoverRect)
+    writeBoxRect(selectBox, selRectRead)
+    writeLabelRect(selRectRead ? selected : null, selRectRead)
+    writeHandlesRect(showHandles ? selRectRead : null)
+    writeGripRect(showGrip ? selRectRead : null)
+    for (let i = 0; i < extraBoxes.length; i++) writeBoxRect(extraBoxes[i], extraRects[i])
+    for (let i = 0; i < highlightBoxes.length; i++) writeBoxRect(highlightBoxes[i].box, hlRects[i])
+    for (let i = 0; i < markPins.length; i++) writePinRect(markPins[i].pin, pinRects[i])
+    if (selected) postRect(geometryOnly)
+  }
+  let refreshRaf = 0
+  let refreshGeomOnly = true
+  const scheduleRefresh = (geometryOnly = true) => {
+    if (!geometryOnly) refreshGeomOnly = false
+    if (refreshRaf) return
+    refreshRaf = window.requestAnimationFrame(() => {
+      refreshRaf = 0
+      const geomOnly = refreshGeomOnly
+      refreshGeomOnly = true
+      refresh(geomOnly)
+    })
   }
 
   /** elements selected alongside `selected` (shift / ctrl+click); the host applies delete,
@@ -441,7 +489,26 @@
       else post({ type: 'gx:select', element: fingerprint(el), dynamic: sidOf(el) === null })
     }
   }
-  const bySid = (sid) => document.querySelector(`[${SID}="${sid}"]`)
+  let sidCache = null
+  const buildSidCache = () => {
+    const map = new Map()
+    for (const el of document.querySelectorAll(`[${SID}]`)) {
+      const sid = sidOf(el)
+      if (sid !== null) map.set(sid, el)
+    }
+    sidCache = map
+    return map
+  }
+  const bySid = (sid) => {
+    if (sid === null || sid === undefined) return null
+    if (!sidCache) buildSidCache()
+    const cached = sidCache.get(sid)
+    if (cached && cached.isConnected && sidOf(cached) === sid) return cached
+    const found = document.querySelector(`[${SID}="${sid}"]`)
+    if (found) sidCache.set(sid, found)
+    else if (cached) sidCache.delete(sid)
+    return found
+  }
   /** shift / ctrl+click: add the element to the selection, or take it out again */
   const toggleSelect = (el) => {
     if (sidOf(el) === null) return
@@ -484,10 +551,21 @@
    * (committed as set_text_node, the smallest source diff); 'html' = text mixed with phrasing
    * children like <strong> / <a> / <br> (committed as the whole inner HTML); null = not inline
    * editable (no text, or block children next to several runs: those edits go through AI or source) */
+  const hasVisibleText = (el) => {
+    const walker = document.createTreeWalker(
+      el,
+      window.NodeFilter ? window.NodeFilter.SHOW_TEXT : 4,
+    )
+    let n
+    while ((n = walker.nextNode())) {
+      if (n.nodeValue && /\S/.test(n.nodeValue)) return true
+    }
+    return false
+  }
   const editMode = (el) => {
     if (!el || sidOf(el) === null || !TEXT_TAGS.has(el.tagName.toLowerCase())) return null
     if (el.matches('span[data-latex],div[data-latex]')) return null
-    if (!(el.textContent || '').trim()) return null
+    if (!hasVisibleText(el)) return null
     const children = Array.from(el.children)
     if (children.length && children.every((c) => INLINE_TAGS.has(c.tagName.toLowerCase())))
       return 'html'
@@ -498,6 +576,8 @@
   const innerSource = (el) => {
     const clone = el.cloneNode(true)
     for (const n of clone.querySelectorAll(`[${SID}]`)) n.removeAttribute(SID)
+    for (const n of clone.querySelectorAll(`[${MARK}-hover-cursor]`))
+      n.removeAttribute(`${MARK}-hover-cursor`)
     return clone.innerHTML
   }
   /** the current native selection, when it lies entirely inside `el` */
@@ -517,6 +597,7 @@
     }
     const mode = editMode(el)
     if (!mode) return
+    setCursor(null)
     // read the pre-edit selection before focus() can move it
     const kept = at ? selectionIn(el) : null
     const node = mode === 'text' ? directTextNodes(el)[0] : null
@@ -909,14 +990,30 @@
   )
 
   // ---- events (capture phase: we see them before the page's own handlers) ----
+  let hoverEventTarget = null
   document.addEventListener(
     'mousemove',
     (e) => {
       pointer = { x: e.clientX, y: e.clientY }
-      if (!selecting() || editing || drag || resizing || slide) return setCursor(null)
-      const el = targetOf(e.target)
-      hover(el)
-      setCursor(cursorFor(el, e.clientX, e.clientY))
+      hoverEventTarget = e.target
+      if (!selecting() || editing || drag || resizing || slide) {
+        setCursor(null)
+        hover(null)
+        return
+      }
+      if (hoverRaf) return
+      hoverRaf = window.requestAnimationFrame(() => {
+        hoverRaf = 0
+        if (!pointer || !selecting() || editing || drag || resizing || slide) {
+          setCursor(null)
+          hover(null)
+          return
+        }
+        const el = targetOf(hoverEventTarget)
+        const nextCursor = cursorFor(el, pointer.x, pointer.y)
+        hover(el)
+        setCursor(nextCursor, el)
+      })
     },
     true,
   )
@@ -1170,7 +1267,7 @@
   window.addEventListener(
     'scroll',
     (e) => {
-      refresh()
+      scheduleRefresh(true)
       if (e.target !== document || scrollQueued) return
       scrollQueued = true
       window.requestAnimationFrame(() => {
@@ -1180,7 +1277,7 @@
     },
     true,
   )
-  window.addEventListener('resize', refresh)
+  window.addEventListener('resize', () => scheduleRefresh(false))
   document.addEventListener('focusout', (e) => {
     if (editing && e.target === editing.el) finishEdit(true)
   })
@@ -1385,7 +1482,44 @@
   const breakRules = () => {
     const out = []
     const forced = []
-    for (const el of document.querySelectorAll(`[${SID}]`)) {
+    const candidates = new Set()
+    let fullScanNeeded = false
+    const collectFromRules = (rules) => {
+      for (const rule of rules) {
+        try {
+          if (rule.selectorText) {
+            if (/break/i.test(rule.cssText || '')) {
+              if (rule.cssRules && rule.cssRules.length > 0) {
+                fullScanNeeded = true
+                return
+              }
+              for (const el of document.querySelectorAll(rule.selectorText)) {
+                if (sidOf(el) !== null) candidates.add(el)
+              }
+            }
+          } else if (rule.cssRules && rule.cssRules.length > 0) {
+            collectFromRules(rule.cssRules)
+          } else if (rule.styleSheet) {
+            collectFromRules(rule.styleSheet.cssRules)
+          }
+        } catch {
+          fullScanNeeded = true
+        }
+      }
+    }
+    for (const sheet of document.styleSheets) {
+      if (sheet.ownerNode && isOwn(sheet.ownerNode)) continue
+      try {
+        collectFromRules(sheet.cssRules)
+      } catch {
+        fullScanNeeded = true
+      }
+    }
+    if (!fullScanNeeded) {
+      for (const el of document.querySelectorAll(`[${SID}][style*="break" i]`)) candidates.add(el)
+    }
+    const list = fullScanNeeded ? document.querySelectorAll(`[${SID}]`) : candidates
+    for (const el of list) {
       const c = window.getComputedStyle(el)
       const d = []
       if (PAGE_BREAKS.has(c.breakBefore)) {
@@ -1407,10 +1541,21 @@
     }
     return 'rgb(255, 255, 255)'
   }
+  const positionPaperLabels = () => {
+    if (!paper) return
+    const { marginTop, height, marginBottom, gap } = paper.layout
+    const sheet = marginTop + height + marginBottom
+    const period = sheet + gap
+    paper.labels.forEach((el, i) => {
+      el.style.top = `${gap + i * period + sheet}px`
+      el.textContent = `${i + 1} / ${paper.pages}`
+    })
+  }
   const paintPaper = () => {
     const { width, height, marginTop, marginBottom, gap, desk, ink } = paper.layout
     const sheet = marginTop + height + marginBottom
     const period = sheet + gap
+    document.documentElement.style.setProperty('--gx-paper-pages', String(Math.max(1, paper.pages)))
     paper.style.textContent = `
       html:root {
         display: block !important; box-sizing: content-box !important;
@@ -1423,14 +1568,11 @@
         row-gap: ${marginBottom + gap + marginTop}px !important; column-fill: auto !important;
         scrollbar-width: none !important;
         background: repeating-linear-gradient(to bottom, ${paper.sheet} 0, ${paper.sheet} ${sheet}px, ${desk} ${sheet}px, ${desk} ${period}px)
-          0 ${gap}px / 100% ${Math.max(1, paper.pages) * period - gap}px no-repeat ${desk} !important;
+          0 ${gap}px / 100% calc(var(--gx-paper-pages, 1) * ${period}px - ${gap}px) no-repeat ${desk} !important;
       }
       [${MARK}-pageno] { position: absolute; left: 0; width: ${width}px; height: ${gap}px; font: 11px/${gap}px -apple-system, system-ui, sans-serif; text-align: center; color: ${ink}; pointer-events: none; user-select: none; }
       ${paper.rules}`
-    paper.labels.forEach((el, i) => {
-      el.style.top = `${gap + i * period + sheet}px`
-      el.textContent = `${i + 1} / ${paper.pages}`
-    })
+    positionPaperLabels()
   }
   /** rows of the root multicol: every one is a full page tall, the last included */
   const countPages = () => {
@@ -1452,7 +1594,8 @@
       document.documentElement.appendChild(el)
       paper.labels.push(el)
     }
-    paintPaper()
+    document.documentElement.style.setProperty('--gx-paper-pages', String(Math.max(1, pages)))
+    positionPaperLabels()
     post({ type: 'gx:paged', pages, sheet: paper.sheet })
     refresh()
   }
@@ -1460,6 +1603,7 @@
     if (!paper) return
     paper.observer.disconnect()
     paper.style.remove()
+    document.documentElement.style.removeProperty('--gx-paper-pages')
     for (const el of paper.labels) el.remove()
     for (const [list, text] of paper.media) list.mediaText = text
     paper = null
@@ -1681,7 +1825,14 @@
     for (let depth = 0; root && depth < 4; depth++) {
       const children = content(root)
       const byTag = new Map()
-      for (const el of children) byTag.set(el.tagName, [...(byTag.get(el.tagName) || []), el])
+      for (const el of children) {
+        let group = byTag.get(el.tagName)
+        if (!group) {
+          group = []
+          byTag.set(el.tagName, group)
+        }
+        group.push(el)
+      }
       for (const group of byTag.values()) {
         if (group.length < 2 || group.length * 2 < children.length) continue
         if (root.querySelector('[role="tablist"]')) continue
@@ -1905,13 +2056,19 @@
   const goToSlide = (index) => {
     slideQueue = slideQueue.then(() => turnTo(index)).catch(() => undefined)
   }
+  let cachedSlides = null
+  const getSlides = () => {
+    if (cachedSlides && cachedSlides.every((el) => el.isConnected)) return cachedSlides
+    cachedSlides = findSlides()
+    return cachedSlides
+  }
   let slideReport = ''
   let slideTimer = null
   const reportSlides = () => {
     slideTimer = null
     // the paper view has its own rail
     if (paper) return
-    const slides = findSlides()
+    const slides = getSlides()
     const report = {
       count: slides.length,
       current: slides.length ? currentSlide(slides) : 0,
@@ -1928,16 +2085,48 @@
   }
   // a deck turns its slides through classes and styles; the inspector's own boxes do not count
   new window.MutationObserver((records) => {
-    if (records.some((r) => r.target.nodeType === 1 && !isOverlay(r.target))) scheduleSlides()
+    let sawStructure = false
+    let sawContentMutation = false
+    for (const r of records) {
+      const t = r.target
+      if (t.nodeType !== 1 || isOverlay(t) || t.id === 'ieum-tweaks') continue
+      if (
+        r.type === 'attributes' &&
+        t === document.documentElement &&
+        (r.attributeName === 'style' || (r.attributeName && r.attributeName.startsWith(MARK)))
+      ) {
+        continue
+      }
+      sawContentMutation = true
+      if (r.type === 'childList' || r.attributeName === SID) sawStructure = true
+    }
+    if (sawStructure) sidCache = null
+    if (sawContentMutation) {
+      cachedSlides = null
+      scheduleSlides()
+    }
   }).observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'],
+    attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', SID],
     childList: true,
     subtree: true,
   })
-  window.addEventListener('scroll', () => scheduleSlides(), true)
-  window.addEventListener('resize', () => scheduleSlides())
-  whenSettled().then(() => scheduleSlides(0))
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (cachedSlides && cachedSlides.length === 0) return
+      scheduleSlides()
+    },
+    true,
+  )
+  window.addEventListener('resize', () => {
+    cachedSlides = null
+    scheduleSlides()
+  })
+  whenSettled().then(() => {
+    cachedSlides = null
+    scheduleSlides(0)
+  })
 
   window.addEventListener('message', (e) => {
     const msg = e.data
@@ -2020,9 +2209,24 @@
         if (drag) endDrag(false)
         if (slide) endSlide(false)
         mode = msg.mode
-        rehover()
+        hover(resolveHoverTarget())
         if (mode === 'browse') select(null, false)
         break
+      case 'gx:previewTweaks': {
+        let styleEl = document.getElementById('ieum-tweaks')
+        if (msg.css === null) {
+          if (styleEl && styleEl.tagName === 'STYLE') styleEl.remove()
+        } else {
+          if (!styleEl || styleEl.tagName !== 'STYLE') {
+            styleEl = document.createElement('style')
+            styleEl.id = 'ieum-tweaks'
+            ;(document.head || document.documentElement).appendChild(styleEl)
+          }
+          styleEl.textContent = msg.css
+        }
+        scheduleRefresh(false)
+        break
+      }
       case 'gx:beginTextEdit':
         select(bySid(msg.sid), false)
         beginEdit(selected)

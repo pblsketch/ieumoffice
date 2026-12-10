@@ -2,7 +2,7 @@
  * No-AI live style Tweaks panel for HTML documents (T14).
  * Works independently of AI settings (`aiVisible === false`).
  */
-import type { ReactElement } from 'react'
+import { memo, type ReactElement } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import { tweaksText, type TweaksStringKey } from '@genoffice/ui'
 import {
@@ -30,7 +30,7 @@ export interface HtmlTweaksPanelProps {
   onClose(): void
 }
 
-export function HtmlTweaksPanel({
+export const HtmlTweaksPanel = memo(function HtmlTweaksPanel({
   lang,
   value,
   onChange,
@@ -161,4 +161,4 @@ export function HtmlTweaksPanel({
       </div>
     </aside>
   )
-}
+})
