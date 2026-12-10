@@ -14,6 +14,7 @@
     "./local-models": "./src/local-models.ts",
     "./local-test": "./src/local-test.ts",
     "./free-connect": "./src/free-connect.ts",
+    "./free-partner": "./src/free-partner/index.ts",
     "./subscription": "./src/subscription.ts",
     "./antigravity-acp": "./src/antigravity-acp.ts",
     "./antigravity-panel": "./src/antigravity-panel.ts",

@@ -213,6 +213,10 @@ export function sanitizeAiSettings(input: unknown): AiSettings | null {
   // a save keeps the stored value (decision 0114: only the main process turns a CLI off or on)
   const subscriptionOff = sanitizeSubscriptionOff(raw.subscriptionOff)
   if (subscriptionOff) settings.subscriptionOff = subscriptionOff
+  // rides on run requests as the renderer read it; a save keeps the stored value
+  // (only the main process turns the free AI on or off), and a run checks the
+  // main process's own switch as well (free-partner/stream.ts)
+  if (raw.freePartnerOn === true) settings.freePartnerOn = true
   if (typeof raw.headlessSubscriptionEnabled === 'boolean') {
     settings.headlessSubscriptionEnabled = raw.headlessSubscriptionEnabled
   }

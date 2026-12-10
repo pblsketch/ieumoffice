@@ -9,6 +9,7 @@
  */
 import { PRODUCT_NAME } from '@genoffice/i18n'
 import { freeLimitOf, isFreeTierModelRefusal } from './free-ai'
+import { FREE_PARTNER_NO_RESEND_CODES, freePartnerErrorCodeOf } from './free-partner'
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>
 
@@ -251,13 +252,19 @@ function wait(ms: number, signal: AbortSignal | null | undefined): Promise<boole
 
 /**
  * Whether a refusal is worth one more try: a busy answer, or a 429 that is not
- * today's free allowance being used up (that one lasts until the reset).
+ * today's free allowance being used up (that one lasts until the reset), and
+ * not one of the free AI's answers that hold until a reset.
  */
 async function isTransientRefusal(response: Response): Promise<boolean> {
-  if (response.status === 503 || response.status === 529) return true
-  if (response.status !== 429) return false
+  if (response.status !== 429 && response.status !== 503 && response.status !== 529) return false
   try {
-    const text = `HTTP 429: ${await response.clone().text()}`
+    const body = await response.clone().text()
+    // the free AI's daily, monthly and switched-off answers last until a reset
+    // (often midnight): sending again, even after a short Retry-After, never helps
+    const code = freePartnerErrorCodeOf(body)
+    if (code && FREE_PARTNER_NO_RESEND_CODES.has(code)) return false
+    if (response.status !== 429) return true
+    const text = `HTTP 429: ${body}`
     return !freeLimitOf(text) && !isFreeTierModelRefusal(text)
   } catch {
     return true

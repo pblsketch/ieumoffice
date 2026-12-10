@@ -1,0 +1,358 @@
+/**
+ * Free Solar: Upstage's free AI with no sign-in and no key, a partner service
+ * the person turns on in Settings with one press. Browser-safe: the constants, the error table,
+ * what the settings say and what crosses IPC. The install token, the requests
+ * and the proof of work live in the main process (`./free-partner/`).
+ *
+ * - The service speaks OpenAI Chat Completions and authenticates with an
+ *   install token (Bearer) the app asks for once per installation.
+ * - It is used only while the person has turned it on (`freePartnerOn`), and
+ *   only when it is the selected AI. `auto` never lands on it, and no other
+ *   provider moves to it on its own.
+ * - The token never reaches a renderer: the screens see whether the free AI is
+ *   on, how many conversations are left today and why it stopped.
+ *
+ * The addresses and the model name are one constant each here.
+ */
+import type { AiSettings } from './types'
+
+/** The provider id; one constant so the name can change in one place */
+export const FREE_PARTNER_ID = 'upstage-free' as const
+export type FreePartnerProviderId = typeof FREE_PARTNER_ID
+
+/** This app's partner id: the last path segment of the base URLs */
+export const FREE_PARTNER_PARTNER_ID = 'ieum-office'
+/** The production base URL (announced, not open yet) */
+export const FREE_PARTNER_BASE_URL = `https://partner.api.upstage.ai/${FREE_PARTNER_PARTNER_ID}`
+/** The test environment's base URL; its tokens do not work on production */
+export const FREE_PARTNER_BETA_BASE_URL = `https://partner-api.ap-northeast-2.beta.devstage.ai/${FREE_PARTNER_PARTNER_ID}`
+/**
+ * Which service the app talks to: the test environment until production
+ * opens. The one switch to flip; a token is kept per base URL, so switching
+ * asks for a new token on the next turn-on.
+ */
+export const FREE_PARTNER_USE_BETA = true
+export const FREE_PARTNER_ACTIVE_BASE_URL = FREE_PARTNER_USE_BETA
+  ? FREE_PARTNER_BETA_BASE_URL
+  : FREE_PARTNER_BASE_URL
+/** The model name the app sends; the service maps it to its real model */
+export const FREE_PARTNER_MODEL_ID = 'solar-free'
+
+/** Whether the person turned the free AI on (only the main process writes it) */
+export function freePartnerOn(settings: Pick<AiSettings, 'freePartnerOn'> | null | undefined) {
+  return settings?.freePartnerOn === true
+}
+
+// ── error codes ───────────────────────────────────────────
+
+/**
+ * Every `error.code` of the service's table. An upstream 4xx can carry a code
+ * outside it; those read as `upstream_rejected`.
+ */
+export const FREE_PARTNER_ERROR_CODES = [
+  'invalid_request',
+  'model_not_found',
+  'token_invalid',
+  'token_revoked',
+  'region_not_allowed',
+  'network_not_eligible',
+  'token_too_new',
+  'token_shared',
+  'partner_not_found',
+  'not_found',
+  'method_not_allowed',
+  'request_too_large',
+  'pow_required',
+  'pow_invalid',
+  'install_limit',
+  'rate_limited',
+  'daily_limit',
+  'address_daily_limit',
+  'capacity_exhausted',
+  'budget_exhausted',
+  'upstream_unavailable',
+  'partner_disabled',
+  'installs_paused',
+  'store_unavailable',
+] as const
+export type FreePartnerErrorCode = (typeof FREE_PARTNER_ERROR_CODES)[number]
+
+/**
+ * What stops the free AI and is shown to the person. `upstream_rejected`: the
+ * model service turned the request down (too long a conversation, an image);
+ * `app_error`: a request this app built wrong (a bug, never the person's fault);
+ * `token_revoked` also stands for a token that stopped working when no new
+ * one could be had; `network`: the service could not be reached; `off_topic`:
+ * the service answered with its fixed "documents only" sentence.
+ */
+export type FreePartnerStopCode =
+  | 'daily_limit'
+  | 'address_daily_limit'
+  | 'budget_exhausted'
+  | 'token_shared'
+  | 'token_too_new'
+  | 'token_revoked'
+  | 'region_not_allowed'
+  | 'network_not_eligible'
+  | 'install_limit'
+  | 'partner_disabled'
+  | 'installs_paused'
+  | 'request_too_large'
+  | 'upstream_rejected'
+  | 'app_error'
+  | 'unavailable'
+  | 'network'
+  | 'off_topic'
+
+export const FREE_PARTNER_STOP_CODES: readonly FreePartnerStopCode[] = [
+  'daily_limit',
+  'address_daily_limit',
+  'budget_exhausted',
+  'token_shared',
+  'token_too_new',
+  'token_revoked',
+  'region_not_allowed',
+  'network_not_eligible',
+  'install_limit',
+  'partner_disabled',
+  'installs_paused',
+  'request_too_large',
+  'upstream_rejected',
+  'app_error',
+  'unavailable',
+  'network',
+  'off_topic',
+]
+
+export function isFreePartnerStopCode(value: unknown): value is FreePartnerStopCode {
+  return (FREE_PARTNER_STOP_CODES as readonly unknown[]).includes(value)
+}
+
+/**
+ * What the app does with one answer code (the service's table):
+ * - `wait`: send again after Retry-After (per-minute limits, a busy service);
+ * - `backoff`: send again after a growing pause (the model service failed);
+ * - `reissue`: drop the token, get one new token, send once more;
+ * - `pow`: solve the proof of work and ask for a token again;
+ * - `stop`: never send again for this; `until` says how long nothing is sent.
+ */
+export type FreePartnerAction =
+  | { kind: 'wait' }
+  | { kind: 'backoff' }
+  | { kind: 'reissue' }
+  | { kind: 'pow' }
+  | { kind: 'stop'; stop: FreePartnerStopCode; until: 'retry-after' | 'none' }
+
+export function freePartnerActionOf(status: number, code: string | undefined): FreePartnerAction {
+  switch (code) {
+    case 'rate_limited':
+    case 'capacity_exhausted':
+    case 'store_unavailable':
+      return { kind: 'wait' }
+    case 'upstream_unavailable':
+      return { kind: 'backoff' }
+    case 'token_invalid':
+    case 'token_revoked':
+      return { kind: 'reissue' }
+    case 'pow_required':
+    case 'pow_invalid':
+      return { kind: 'pow' }
+    // until midnight KST (or the first of next month): nothing is sent before then
+    case 'daily_limit':
+    case 'address_daily_limit':
+    case 'budget_exhausted':
+    case 'install_limit':
+      return { kind: 'stop', stop: code, until: 'retry-after' }
+    case 'token_shared':
+    case 'token_too_new':
+    case 'region_not_allowed':
+    case 'network_not_eligible':
+    case 'partner_disabled':
+    case 'installs_paused':
+    case 'request_too_large':
+      return { kind: 'stop', stop: code, until: 'none' }
+    case 'invalid_request':
+    case 'model_not_found':
+    case 'partner_not_found':
+    case 'not_found':
+    case 'method_not_allowed':
+      return { kind: 'stop', stop: 'app_error', until: 'none' }
+  }
+  // an answer with no code of the table: the model service's own 4xx, or a broken answer
+  if (status >= 400 && status < 500) return { kind: 'stop', stop: 'upstream_rejected', until: 'none' }
+  return { kind: 'stop', stop: 'unavailable', until: 'none' }
+}
+
+/**
+ * Codes after which the free AI is not called again today (or this month),
+ * whatever the wait: `aiFetch` never resends them, even when Retry-After is
+ * a few seconds before midnight.
+ */
+export const FREE_PARTNER_NO_RESEND_CODES: ReadonlySet<string> = new Set([
+  'daily_limit',
+  'address_daily_limit',
+  'budget_exhausted',
+  'install_limit',
+  'token_shared',
+  'token_too_new',
+  'partner_disabled',
+  'installs_paused',
+])
+
+/** `error.code` of a service error body (`{"error": {"code": …}}`), if it has one */
+export function freePartnerErrorCodeOf(body: string): string | undefined {
+  try {
+    const parsed = JSON.parse(body) as { error?: { code?: unknown } }
+    const code = parsed?.error?.code
+    return typeof code === 'string' && /^[a-z_]{1,64}$/.test(code) ? code : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// ── quota ─────────────────────────────────────────────────
+
+/** Today's free conversations, from the `x-quota-*` headers or `GET /v1/quota` */
+export interface FreePartnerQuota {
+  limit: number
+  remaining: number
+  /** epoch milliseconds: the next reset (midnight KST) */
+  resetsAt: number
+}
+
+const count = (value: unknown): number | undefined => {
+  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : undefined
+}
+
+/** The quota the `x-quota-*` headers of a chat answer carry; null when any is missing */
+export function freePartnerQuotaFromHeaders(headers: Headers): FreePartnerQuota | null {
+  const limit = count(headers.get('x-quota-limit'))
+  const remaining = count(headers.get('x-quota-remaining'))
+  const reset = count(headers.get('x-quota-reset'))
+  if (limit === undefined || remaining === undefined || reset === undefined) return null
+  return { limit, remaining, resetsAt: reset * 1000 }
+}
+
+/** The quota of a `GET /v1/quota` body (`resets_at` in Unix seconds) */
+export function freePartnerQuotaFromBody(body: unknown): FreePartnerQuota | null {
+  const value = (body ?? {}) as { limit?: unknown; remaining?: unknown; resets_at?: unknown }
+  const limit = count(value.limit)
+  const remaining = count(value.remaining)
+  const reset = count(value.resets_at)
+  if (limit === undefined || remaining === undefined || reset === undefined) return null
+  return { limit, remaining, resetsAt: reset * 1000 }
+}
+
+// ── the fixed answer to requests that are not document work ──
+
+/**
+ * The service answers a request that is not this app's document work with one
+ * fixed sentence in Korean and English (HTTP 200, counted). The app shows its
+ * own notice in the screen's language instead. Matched by both halves so a
+ * document that merely quotes one of them is not taken for it.
+ */
+const OFF_TOPIC_KO = '이 서비스는 이음오피스 문서 작업에만 쓸 수 있습니다'
+const OFF_TOPIC_EN = 'This service works only for IeumOffice documents'
+
+const OFF_TOPIC_FULL = `${OFF_TOPIC_KO}. ${OFF_TOPIC_EN}.`
+
+/**
+ * Whether streamed text so far could still turn into the fixed sentence (or
+ * its JSON form): the stream holds such text back until it knows.
+ */
+export function mayBeFreePartnerOffTopicAnswer(text: string): boolean {
+  const start = text.trimStart()
+  if (start.length > 400) return false
+  if (start === '' || start.startsWith('{')) return true
+  return OFF_TOPIC_FULL.startsWith(start) || start.startsWith(OFF_TOPIC_FULL)
+}
+
+export function isFreePartnerOffTopicAnswer(text: string): boolean {
+  const trimmed = text.trim()
+  if (trimmed.length > 400) return false
+  let body = trimmed
+  // a request that asked for JSON gets `{"error": "<the sentence>"}`
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as { error?: unknown }
+      if (typeof parsed.error !== 'string') return false
+      body = parsed.error
+    } catch {
+      return false
+    }
+  }
+  return body.includes(OFF_TOPIC_KO) && body.includes(OFF_TOPIC_EN)
+}
+
+// ── IPC ───────────────────────────────────────────────────
+
+/** IPC channels of the free AI; the Word main process registers them */
+export const FREE_PARTNER_IPC_CHANNELS = {
+  /** turn it on: get the install token if there is none, then save the switch */
+  enable: 'ai:free-partner-enable',
+  /** turn it off: the switch is saved off, the token stays for the next time */
+  disable: 'ai:free-partner-disable',
+  /** where it stands now; `{ refresh: true }` asks the service for the quota (Settings opened) */
+  status: 'ai:free-partner-status',
+  /** pushed whenever the state changes (a chat answer's quota, a stop) */
+  changed: 'ai:free-partner-changed',
+} as const
+
+/** What the screens know about the free AI; no token ever */
+export interface FreePartnerStatus {
+  on: boolean
+  /** a token is stored; false before the first turn-on or after the service dropped it */
+  ready: boolean
+  /** turning on is under way (the token request, the proof of work) */
+  busy: boolean
+  quota?: FreePartnerQuota | undefined
+  /** why it cannot be used now, and until when (epoch ms) when that is known */
+  stopped?: { code: FreePartnerStopCode; until?: number | undefined } | undefined
+}
+
+export const FREE_PARTNER_OFF_STATUS: FreePartnerStatus = { on: false, ready: false, busy: false }
+
+export type FreePartnerEnableResult =
+  | { ok: true; status: FreePartnerStatus }
+  | { ok: false; code: FreePartnerStopCode; status: FreePartnerStatus }
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+
+function quotaOf(raw: unknown): FreePartnerQuota | undefined {
+  if (!isRecord(raw)) return undefined
+  const limit = count(raw.limit)
+  const remaining = count(raw.remaining)
+  const resetsAt = count(raw.resetsAt)
+  return limit !== undefined && remaining !== undefined && resetsAt !== undefined
+    ? { limit, remaining, resetsAt }
+    : undefined
+}
+
+/** A status as a renderer reads it: anything malformed is "off" */
+export function freePartnerStatusOf(raw: unknown): FreePartnerStatus {
+  if (!isRecord(raw)) return FREE_PARTNER_OFF_STATUS
+  const quota = quotaOf(raw.quota)
+  const stoppedRaw = isRecord(raw.stopped) ? raw.stopped : undefined
+  const until = stoppedRaw ? count(stoppedRaw.until) : undefined
+  const stopped =
+    stoppedRaw && isFreePartnerStopCode(stoppedRaw.code)
+      ? { code: stoppedRaw.code, ...(until !== undefined ? { until } : {}) }
+      : undefined
+  return {
+    on: raw.on === true,
+    ready: raw.ready === true,
+    busy: raw.busy === true,
+    ...(quota ? { quota } : {}),
+    ...(stopped ? { stopped } : {}),
+  }
+}
+
+/** An enable answer as a renderer reads it */
+export function freePartnerEnableResultOf(raw: unknown): FreePartnerEnableResult {
+  const value = isRecord(raw) ? raw : {}
+  const status = freePartnerStatusOf(value.status)
+  if (value.ok === true) return { ok: true, status }
+  return { ok: false, code: isFreePartnerStopCode(value.code) ? value.code : 'network', status }
+}

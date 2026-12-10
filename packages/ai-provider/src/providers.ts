@@ -1,3 +1,4 @@
+import { FREE_PARTNER_ID, FREE_PARTNER_MODEL_ID } from './free-partner'
 import { openAiSecrets } from './settings-secrets'
 import { resolveCustomEndpoints } from './custom-endpoints'
 import { aiModelEffortsOf } from './effort'
@@ -563,6 +564,16 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     keyPlaceholder: 'CMD API key',
   },
   {
+    id: FREE_PARTNER_ID,
+    label: 'Free Solar',
+    // Upstage's free Solar with no sign-in: one fixed model name, which the service
+    // maps to its real model. No key is typed: the install token is the
+    // app's own and stays in the main process (free-partner.ts).
+    models: [FREE_PARTNER_MODEL_ID],
+    defaultModel: FREE_PARTNER_MODEL_ID,
+    keyPlaceholder: '',
+  },
+  {
     id: 'custom',
     label: 'Custom',
     models: [],
@@ -743,6 +754,16 @@ export function withStoredSubscriptionOff(next: AiSettings, stored: AiSettings):
     : settings
 }
 
+/**
+ * `next` with the free AI's switch as `stored` has it. Only the main process
+ * turns it on (after the install token was had) or off: a window that saves a
+ * copy it read earlier changes neither.
+ */
+export function withStoredFreePartnerOn(next: AiSettings, stored: AiSettings): AiSettings {
+  const { freePartnerOn: _sent, ...settings } = next
+  return stored.freePartnerOn === true ? { ...settings, freePartnerOn: true } : settings
+}
+
 /** Every top-level field this build reads, with the pre-provider ones it migrates */
 const KNOWN_SETTINGS_FIELDS: Record<keyof AiSettings | keyof LegacyAiSettings, true> = {
   provider: true,
@@ -755,6 +776,7 @@ const KNOWN_SETTINGS_FIELDS: Record<keyof AiSettings | keyof LegacyAiSettings, t
   maxOutputTokens: true,
   meteredAccepted: true,
   subscriptionOff: true,
+  freePartnerOn: true,
   headlessSubscriptionEnabled: true,
   headlessSubscriptionConsentVersion: true,
   subscriptionNoticeSeen: true,
@@ -1015,6 +1037,7 @@ export function resolveAiSettings(stored: unknown, defaults: AiSettings): AiSett
     search: resolveAiSearchSettings(settings.search ?? defaults.search),
     meteredAccepted: sanitizeMeteredAccepted(settings.meteredAccepted ?? defaults.meteredAccepted),
     ...(subscriptionOff ? { subscriptionOff } : {}),
+    ...(settings.freePartnerOn === true ? { freePartnerOn: true as const } : {}),
     headlessSubscriptionEnabled: headlessSubscriptionOn({
       headlessSubscriptionEnabled:
         settings.headlessSubscriptionEnabled ?? defaults.headlessSubscriptionEnabled,

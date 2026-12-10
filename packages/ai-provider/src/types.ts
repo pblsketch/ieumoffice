@@ -5,6 +5,7 @@ import type {
   IpcStreamErrorKind,
 } from '@genoffice/agent-core'
 import type { AiEffort, AiModelEffort } from './effort'
+import type { FreePartnerStopCode } from './free-partner'
 
 export type AiProviderId =
   | 'codex'
@@ -41,6 +42,7 @@ export type AiProviderId =
   | 'opencode-zen'
   | 'opencode-go'
   | 'commandcode'
+  | 'upstage-free'
   | 'custom'
 
 /**
@@ -452,6 +454,11 @@ export interface AiSettings {
    */
   subscriptionOff?: Partial<Record<AiSubscriptionCliId, true>> | undefined
   /**
+   * The person turned on the free AI with no sign-in (`upstage-free`). Only the
+   * main process writes it, after the install token was had; absent = off.
+   */
+  freePartnerOn?: true | undefined
+  /**
    * headless callers (terminal commands, MCP) may use subscription providers; absent = false.
    * Reads as false unless `headlessSubscriptionConsentVersion` is the current consent version.
    */
@@ -564,6 +571,8 @@ export interface AiStreamChunk {
   errorProvider?: AiSubscriptionProviderId
   /** epoch milliseconds: when the limit resets ('rate-limit', when reported) or calls are allowed again ('headless-limit') */
   errorResetsAt?: number
+  /** why the free AI (`upstage-free`) stopped, on errorCode 'free-ai' */
+  errorFreeCode?: FreePartnerStopCode
   /** normalized stop reason carried on 'done' ('max_tokens' = output cut off by the token limit) */
   stopReason?: string
   /** tokens the provider billed for this turn, carried on 'usage' (always sent before 'done') */

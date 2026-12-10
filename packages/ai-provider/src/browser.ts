@@ -200,3 +200,24 @@ export type {
 } from './free-ai'
 export { AI_MEDIA_PROVIDERS } from './media'
 export { AI_SEARCH_PROVIDERS } from './search-settings'
+
+// Free Solar: what the screens show and the IPC they use (no token here)
+export {
+  FREE_PARTNER_ACTIVE_BASE_URL,
+  FREE_PARTNER_ID,
+  FREE_PARTNER_IPC_CHANNELS,
+  FREE_PARTNER_MODEL_ID,
+  FREE_PARTNER_OFF_STATUS,
+  FREE_PARTNER_STOP_CODES,
+  freePartnerEnableResultOf,
+  freePartnerOn,
+  freePartnerStatusOf,
+  isFreePartnerStopCode,
+} from './free-partner'
+export type {
+  FreePartnerEnableResult,
+  FreePartnerProviderId,
+  FreePartnerQuota,
+  FreePartnerStatus,
+  FreePartnerStopCode,
+} from './free-partner'
