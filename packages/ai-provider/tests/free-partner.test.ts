@@ -12,7 +12,8 @@ import {
   freePartnerStatusOf,
   type FreePartnerStatus,
   isFreePartnerOffTopicAnswer,
-  mayBeFreePartnerOffTopicAnswer,
+  createFreePartnerOffTopicFilter,
+  withoutFreePartnerOffTopic,
 } from '../src/free-partner'
 import {
   FreePartnerClient,
@@ -61,6 +62,19 @@ function sse(text: string, headers: Record<string, string> = {}): Response {
     status: 200,
     headers: { 'content-type': 'text/event-stream', ...headers },
   })
+}
+
+const SENTENCE =
+  '이 서비스는 이음오피스 문서 작업에만 쓸 수 있습니다. This service works only for IeumOffice documents.'
+
+/** a stream that sends its text in the given pieces, one event each */
+function sseChunks(pieces: string[]): Response {
+  const events = [
+    ...pieces.map((p) => `data: ${JSON.stringify({ choices: [{ delta: { content: p } }] })}\n\n`),
+    `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\n`,
+    'data: [DONE]\n\n',
+  ].join('')
+  return new Response(events, { status: 200, headers: { 'content-type': 'text/event-stream' } })
 }
 
 /** a fake service: answers are taken in order per path */
@@ -479,14 +493,67 @@ describe('the stream', () => {
     expect(out.text).toBe('')
   })
 
-  it('recognizes the sentence alone, in JSON, and not inside a longer answer', () => {
-    const s =
+  it('takes the sentence out of a longer answer, even when it comes in pieces', async () => {
+    const paragraph = 'Python은 이 앱의 문서 작업이 아니어서 코드를 써 드리기 어렵습니다.'
+    const sentence =
       '이 서비스는 이음오피스 문서 작업에만 쓸 수 있습니다. This service works only for IeumOffice documents.'
-    expect(isFreePartnerOffTopicAnswer(s)).toBe(true)
-    expect(isFreePartnerOffTopicAnswer(JSON.stringify({ error: s }))).toBe(true)
-    expect(isFreePartnerOffTopicAnswer(`${s}\n${'x'.repeat(500)}`)).toBe(false)
-    expect(mayBeFreePartnerOffTopicAnswer('이 서비스는')).toBe(true)
-    expect(mayBeFreePartnerOffTopicAnswer('안녕하세요')).toBe(false)
+    const whole = `${paragraph}\n\n${sentence}`
+    // a few characters at a time, as a slow stream sends them
+    const pieces = whole.match(/[\s\S]{1,3}/g)!
+    const service = fakeService({ '/v1/chat/completions': [() => sseChunks(pieces)] })
+    const c = client(service)
+    await c.setEnabled(true)
+    setFreePartnerClient(c)
+    const seen: string[] = []
+    const { out, callbacks } = cb()
+    const failure = await streamFreePartner(
+      { apiKey: '', model: '' },
+      's',
+      [{ role: 'user', text: 'write python' }],
+      [],
+      100,
+      {
+        ...callbacks,
+        onDelta: (t: string) => {
+          callbacks.onDelta(t)
+          seen.push(out.text)
+        },
+      },
+    ).catch((e: unknown) => e)
+    expect((failure as AiRunError).freeCode).toBe('off_topic')
+    expect(out.text).toBe(paragraph)
+    // not for a moment: no state of the screen held a part of either half
+    for (const shown of seen) {
+      expect(shown).not.toContain('이 서비스')
+      expect(shown).not.toContain('This serv')
+    }
+  })
+
+  it.each([
+    ['the whole sentence', SENTENCE, '', true],
+    ['the Korean half alone', '이 서비스는 이음오피스 문서 작업에만 쓸 수 있습니다.', '', true],
+    ['the English half alone', 'This service works only for IeumOffice documents.', '', true],
+    ['a paragraph, then the sentence', `앞 문단.\n\n${SENTENCE}`, '앞 문단.', true],
+    ['the sentence, then a paragraph', `${SENTENCE}\n뒤 문단`, '\n뒤 문단', true],
+    ['the JSON form', JSON.stringify({ error: SENTENCE }), '', true],
+    ['an ordinary answer', '이 문단을 다듬었습니다. 이 서비스 안내는 없습니다.', null, false],
+    ['ordinary JSON', '{"text": "이 문단"}', null, false],
+  ])('the filter on %s', (_name, text, shown, found) => {
+    for (const size of [1, 2, 5, 1000]) {
+      let out = ''
+      const filter = createFreePartnerOffTopicFilter((t) => (out += t))
+      for (const piece of text.match(new RegExp(`[\\s\\S]{1,${size}}`, 'g')) ?? [])
+        filter.push(piece)
+      filter.end()
+      expect(filter.found).toBe(found)
+      expect(out).toBe(shown ?? text)
+    }
+    expect(isFreePartnerOffTopicAnswer(text)).toBe(found)
+  })
+
+  it('a one-shot answer with the sentence in it reads as off_topic', () => {
+    expect(withoutFreePartnerOffTopic(`설명.\n${SENTENCE}`)).toEqual({ text: '설명.', found: true })
+    expect(withoutFreePartnerOffTopic('보통 답')).toEqual({ text: '보통 답', found: false })
   })
 
   it('withoutImages keeps a conversation with no image as it was', () => {

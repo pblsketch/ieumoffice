@@ -248,42 +248,165 @@ export function freePartnerQuotaFromBody(body: unknown): FreePartnerQuota | null
 // ── the fixed answer to requests that are not document work ──
 
 /**
- * The service answers a request that is not this app's document work with one
- * fixed sentence in Korean and English (HTTP 200, counted). The app shows its
- * own notice in the screen's language instead. Matched by both halves so a
- * document that merely quotes one of them is not taken for it.
+ * The service has the model answer a request that is not this app's document
+ * work with one fixed sentence in Korean and English (HTTP 200, counted). The
+ * model may also write a paragraph of its own first and add the sentence after
+ * it. The app never shows the sentence: it takes it out and shows its own
+ * notice in the screen's language. Either half counts.
  */
-const OFF_TOPIC_KO = '이 서비스는 이음오피스 문서 작업에만 쓸 수 있습니다'
-const OFF_TOPIC_EN = 'This service works only for IeumOffice documents'
+const OFF_TOPIC_HALVES: readonly string[] = [
+  '이 서비스는 이음오피스 문서 작업에만 쓸 수 있습니다',
+  'This service works only for IeumOffice documents',
+]
+const LONGEST_HALF = Math.max(...OFF_TOPIC_HALVES.map((half) => half.length))
+/** a JSON answer longer than this is not the `{"error": …}` form */
+const OFF_TOPIC_JSON_MAX = 400
 
-const OFF_TOPIC_FULL = `${OFF_TOPIC_KO}. ${OFF_TOPIC_EN}.`
+/** the end of a half: its period and the spaces after it */
+const AFTER_HALF = /^[.。]?[ \t]*/
 
-/**
- * Whether streamed text so far could still turn into the fixed sentence (or
- * its JSON form): the stream holds such text back until it knows.
- */
-export function mayBeFreePartnerOffTopicAnswer(text: string): boolean {
-  const start = text.trimStart()
-  if (start.length > 400) return false
-  if (start === '' || start.startsWith('{')) return true
-  return OFF_TOPIC_FULL.startsWith(start) || start.startsWith(OFF_TOPIC_FULL)
+/** `{"error": "<a half>"}`: the form a request that asked for JSON gets */
+function isOffTopicJson(text: string): boolean {
+  const trimmed = text.trim()
+  if (!trimmed.startsWith('{') || trimmed.length > OFF_TOPIC_JSON_MAX) return false
+  try {
+    const parsed = JSON.parse(trimmed) as { error?: unknown }
+    return (
+      typeof parsed.error === 'string' &&
+      OFF_TOPIC_HALVES.some((half) => (parsed.error as string).includes(half))
+    )
+  } catch {
+    return false
+  }
 }
 
-export function isFreePartnerOffTopicAnswer(text: string): boolean {
-  const trimmed = text.trim()
-  if (trimmed.length > 400) return false
-  let body = trimmed
-  // a request that asked for JSON gets `{"error": "<the sentence>"}`
-  if (trimmed.startsWith('{')) {
-    try {
-      const parsed = JSON.parse(trimmed) as { error?: unknown }
-      if (typeof parsed.error !== 'string') return false
-      body = parsed.error
-    } catch {
-      return false
-    }
+/** The first half in `text` at or after nothing: its place and length, or null */
+function firstHalf(text: string): { at: number; length: number } | null {
+  let first: { at: number; length: number } | null = null
+  for (const half of OFF_TOPIC_HALVES) {
+    const at = text.indexOf(half)
+    if (at >= 0 && (!first || at < first.at)) first = { at, length: half.length }
   }
-  return body.includes(OFF_TOPIC_KO) && body.includes(OFF_TOPIC_EN)
+  return first
+}
+
+/** `text` with the fixed sentence taken out, and whether it was there */
+export function withoutFreePartnerOffTopic(text: string): { text: string; found: boolean } {
+  if (isOffTopicJson(text)) return { text: '', found: true }
+  let rest = text
+  let out = ''
+  let found = false
+  for (let hit = firstHalf(rest); hit; hit = firstHalf(rest)) {
+    found = true
+    out += rest.slice(0, hit.at)
+    rest = rest.slice(hit.at + hit.length).replace(AFTER_HALF, '')
+  }
+  out += rest
+  return found ? { text: out.trimEnd(), found } : { text, found }
+}
+
+/** Whether an answer carries the fixed sentence (or either half of it) anywhere */
+export function isFreePartnerOffTopicAnswer(text: string): boolean {
+  return withoutFreePartnerOffTopic(text).found
+}
+
+export interface FreePartnerOffTopicFilter {
+  /** a piece of streamed text: what cannot be part of the sentence goes on at once */
+  push(text: string): void
+  /** the stream ended: what was held back goes on, unless it was the sentence */
+  end(): void
+  /** the sentence (or a half of it) was in the answer */
+  readonly found: boolean
+}
+
+/**
+ * Streams text on while keeping the fixed sentence off the screen, even for a
+ * moment: text that could still be the start of a half is held until the next
+ * piece tells, a half is dropped with its period, and an answer that opens
+ * with `{` is held whole (up to 400 characters) in case it is the JSON form.
+ */
+export function createFreePartnerOffTopicFilter(
+  emit: (text: string) => void,
+): FreePartnerOffTopicFilter {
+  let pending = ''
+  let started = false
+  let found = false
+  let afterHalf = false
+  /** the answer opened with `{`: held whole while it may be the JSON form */
+  let json: boolean | undefined
+
+  const send = (text: string) => {
+    if (!text) return
+    if (text.trim()) started = true
+    emit(text)
+  }
+
+  const flow = (final: boolean) => {
+    for (;;) {
+      if (afterHalf) {
+        const tail = AFTER_HALF.exec(pending)?.[0] ?? ''
+        pending = pending.slice(tail.length)
+        // the period may still be on its way
+        if (!pending && !final) return
+        afterHalf = false
+      }
+      const hit = firstHalf(pending)
+      if (!hit) break
+      found = true
+      // the line breaks before the sentence would only leave a gap
+      send(pending.slice(0, hit.at).replace(/\s+$/, ''))
+      pending = pending.slice(hit.at + hit.length)
+      afterHalf = true
+    }
+    if (final) {
+      send(found && !pending.trim() ? '' : pending)
+      pending = ''
+      return
+    }
+    // hold back the longest end that could still grow into a half
+    let hold = 0
+    for (let k = Math.min(pending.length, LONGEST_HALF - 1); k > 0; k--) {
+      const end = pending.slice(-k)
+      if (OFF_TOPIC_HALVES.some((half) => half.startsWith(end))) {
+        hold = k
+        break
+      }
+    }
+    // spaces at the end wait for what follows them, so a dropped half leaves no gap
+    let cut = pending.length - hold
+    while (cut > 0 && /\s/.test(pending[cut - 1]!)) cut--
+    send(pending.slice(0, cut))
+    pending = pending.slice(cut)
+  }
+
+  return {
+    push(text) {
+      pending += text
+      if (json === undefined && !started) {
+        const start = pending.trimStart()
+        if (start) json = start.startsWith('{')
+      }
+      if (json) {
+        if (pending.trim().length <= OFF_TOPIC_JSON_MAX) return
+        json = false
+      }
+      flow(false)
+    },
+    end() {
+      if (json) {
+        json = false
+        if (isOffTopicJson(pending)) {
+          found = true
+          pending = ''
+          return
+        }
+      }
+      flow(true)
+    },
+    get found() {
+      return found
+    },
+  }
 }
 
 // ── IPC ───────────────────────────────────────────────────

@@ -13,8 +13,8 @@
 import type { AgentMessage, AgentToolDef } from '@genoffice/agent-core'
 import {
   FREE_PARTNER_MODEL_ID,
+  createFreePartnerOffTopicFilter,
   isFreePartnerOffTopicAnswer,
-  mayBeFreePartnerOffTopicAnswer,
 } from '../free-partner'
 import { chatOpenAiCompatible, streamOpenAiCompatible } from '../protocols/openai-compatible'
 import type { StreamCallbacks } from '../protocols/shared'
@@ -71,18 +71,8 @@ export async function streamFreePartner(
   const stripped = withoutImages(messages)
   if (stripped.dropped) cb.onInputTruncated?.()
   const request = requestOf(client, config)
-  // hold text back while it could still be the fixed sentence
-  let held = ''
-  let passing = false
-  const onDelta = (text: string) => {
-    if (passing) return cb.onDelta(text)
-    held += text
-    if (mayBeFreePartnerOffTopicAnswer(held)) return
-    passing = true
-    const out = held
-    held = ''
-    cb.onDelta(out)
-  }
+  // the service's fixed "documents only" sentence never reaches the screen, even for a moment
+  const filter = createFreePartnerOffTopicFilter((text) => cb.onDelta(text))
   await streamOpenAiCompatible(
     request.baseUrl,
     request.config,
@@ -90,12 +80,11 @@ export async function streamFreePartner(
     stripped.messages,
     tools,
     Math.min(maxTokens, FREE_PARTNER_MAX_OUTPUT_TOKENS),
-    { ...cb, onDelta },
+    { ...cb, onDelta: (text) => filter.push(text) },
     { chatFetch: request.chatFetch },
   )
-  if (passing || held === '') return
-  if (isFreePartnerOffTopicAnswer(held)) throw freePartnerStop('off_topic')
-  cb.onDelta(held)
+  filter.end()
+  if (filter.found) throw freePartnerStop('off_topic')
 }
 
 export async function chatFreePartner(
