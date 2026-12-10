@@ -291,6 +291,20 @@ describe('the default view', () => {
     expect(labels).toEqual(['Account', 'AI', 'Skills', 'General', 'Integrations', 'About'])
   })
 
+  it('puts free Solar first in the AI section, above the subscription cards', async () => {
+    installHome(defaultAiSettings())
+    installSubscription(statusMap('ready', 'signed-out'))
+    await openModal()
+    await openAiSection()
+    const title = host.querySelector('.set-pane-title')!
+    expect(title.nextElementSibling?.hasAttribute('data-free-solar')).toBe(true)
+    const row = host.querySelector('[data-free-solar]')!
+    const cards = host.querySelector('.set-sub-cards')!
+    expect(row.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // the first switch of the section is free Solar's
+    expect(host.querySelector('.set-switch[role="switch"]')?.closest('[data-free-solar]')).toBe(row)
+  })
+
   it('shows the account connections with API key inputs collapsed', async () => {
     installHome(defaultAiSettings())
     installSubscription(statusMap('ready', 'signed-out'))

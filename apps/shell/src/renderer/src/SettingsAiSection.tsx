@@ -280,6 +280,8 @@ export function AiSection({
   return (
     <>
       <h3 className="set-pane-title">{t('setSecAi')}</h3>
+      {/* the first item of the AI section (owner's request): free AI with no sign-in */}
+      <FreeSolarSection lang={lang} />
       <h4 className="set-pane-subtitle set-sub-title">{t('setSubTitle')}</h4>
       <div className="set-field-desc set-ai-note">{aiSubscriptionText(lang, 'connectBody')}</div>
       <div className="set-sub-cards" ref={cardsRef}>
@@ -365,7 +367,6 @@ export function AiSection({
           </Fragment>
         ))}
       </div>
-      <FreeSolarSection lang={lang} />
       {settings && <LocalAiSection t={t} settings={settings} onApply={change} />}
       {settings && (
         <>

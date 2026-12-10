@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 import { aiSubscriptionText } from '@genoffice/ui'
 import type { Lang } from '@genoffice/i18n'
-import { FREE_PARTNER_OFF_STATUS } from '@genoffice/ai-provider/browser'
+import {
+  FREE_PARTNER_OFF_STATUS,
+  freePartnerEnableResultOf,
+  freePartnerStatusOf,
+} from '@genoffice/ai-provider/browser'
 import type { FreePartnerStatus, FreePartnerStopCode } from '@genoffice/ai-provider/browser'
 import { freeSolarRowView } from './free-solar'
 
@@ -22,11 +26,11 @@ export function FreeSolarSection({ lang }: { lang: Lang }) {
     void window.aiOffice
       .getFreeSolarStatus?.(true)
       ?.then((next) => {
-        if (alive) setStatus(next)
+        if (alive) setStatus(freePartnerStatusOf(next))
       })
       .catch(() => {})
     const off = window.aiOffice.onFreeSolarChanged?.((next) => {
-      if (alive) setStatus(next)
+      if (alive) setStatus(freePartnerStatusOf(next))
     })
     return () => {
       alive = false
@@ -39,9 +43,10 @@ export function FreeSolarSection({ lang }: { lang: Lang }) {
     setPressing(true)
     try {
       if (status.on) {
-        setStatus(await window.aiOffice.disableFreeSolar())
+        setStatus(freePartnerStatusOf(await window.aiOffice.disableFreeSolar()))
       } else {
-        const result = await window.aiOffice.enableFreeSolar()
+        // read again here: a bridge that answers anything else reads as a failed turn-on
+        const result = freePartnerEnableResultOf(await window.aiOffice.enableFreeSolar())
         setStatus(result.status)
         if (!result.ok) setFailed(result.code)
       }
