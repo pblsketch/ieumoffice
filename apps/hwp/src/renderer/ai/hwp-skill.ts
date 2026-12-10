@@ -1236,12 +1236,18 @@ const TOOLS: HwpToolDef[] = [
     name: 'format_paragraph',
     edits: true,
     description:
-      'Change the formatting of the whole paragraph that contains a piece of text: its alignment, line spacing, indent, margins, spacing, border, background, tab stops, list and style, and character formatting for all of its text. Only the properties you pass change; a style is applied first and the rest goes over it.',
+      'Change the formatting of the whole paragraph that contains a piece of text: its alignment, line spacing, indent, margins, spacing, border, background, tab stops, list and style, and character formatting for all of its text. Only the properties you pass change; a style is applied first and the rest goes over it. To give several paragraphs the same formatting, name them all in one call (more_finds), not one call each.',
     inputSchema: {
       type: 'object',
       properties: {
         find: { type: 'string', description: 'exact text found in the paragraph to format' },
         occurrence: { type: 'integer' },
+        more_finds: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'more paragraphs to give the same formatting in this call: exact text found in each (each must occur once; occurrence applies to find only)',
+        },
         ...PARAGRAPH_FORMAT_SCHEMA,
         ...TEXT_FORMAT_SCHEMA,
         every_word: EVERY_WORD_SCHEMA,
@@ -3214,7 +3220,7 @@ function hangLines(hangs: AgentPageMap['hangs'] | undefined): string[] {
   if (hangs.offMore) off.push(`${hangs.offMore} more paragraph(s) like these.`)
   if (off.length > 0) {
     off.push(
-      'Hang them by their marks: indent "mark" on their style (edit_style, or in style_paragraphs) when the lines of that style start with marks, else format_paragraph with find and indent "mark". Never type spaces to line a second line up.',
+      'Hang them by their marks: indent "mark" on their style (edit_style, or in style_paragraphs) when the lines of that style start with marks, else one format_paragraph call with indent "mark" that names all of them (find and more_finds). Never type spaces to line a second line up.',
     )
   }
   const spaced = hangs.spaced.map(
@@ -3428,6 +3434,9 @@ function checkBoxArgs(call: AgentToolCall): AgentCheckBox[] | null {
 
 const isWhere = (value: unknown): value is AgentWhere =>
   value === 'after' || value === 'before' || value === 'end'
+
+/** Paragraphs given the same formatting one call each before the model is told to batch them. */
+export const ONE_BY_ONE_AFTER = 3
 
 const isTextList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'string')
@@ -4382,6 +4391,21 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
   let addedThisRun: string[] = []
   /** delete_paragraph calls (find, occurrence) refused for hitting one of those, this run */
   let refusedDeletes = new Set<string>()
+  /** paragraphs given each formatting one call at a time in this run, by the formatting */
+  let formattedOneByOne = new Map<string, number>()
+  /**
+   * Said once a run has given the same formatting to ONE_BY_ONE_AFTER paragraphs one call
+   * each: a light model wrote a notice and then hung its twenty lines by their marks one
+   * call at a time until the request ran out of time (2026-12-10).
+   */
+  const oneByOneNote = (format: object, paragraphs: number): string => {
+    if (paragraphs > 1) return ''
+    const key = JSON.stringify(format)
+    const count = (formattedOneByOne.get(key) ?? 0) + 1
+    formattedOneByOne.set(key, count)
+    if (count < ONE_BY_ONE_AFTER) return ''
+    return `\n${count} paragraphs have now been given this same formatting one call each in this request. Give it to every other paragraph that still needs it in ONE call: format_paragraph with find and more_finds naming each of them, or, when their lines all start with the same mark, a style applied by that mark with style_paragraphs.`
+  }
   let cutAtStart: number | 'unmeasured' | 'unknown' = 'unmeasured'
   // what the change of the call being run said about the rows of a head across the columns
   let tallerRows: AgentTallerRow[] = []
@@ -5540,45 +5564,89 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
       case 'format_paragraph': {
         const find = textArg(call, 'find')
         if (!find) return bad(call, 'find must be a non-empty string')
-        if (hasLineBreak(find)) return bad(call, ONE_LINE_HELP)
+        const rawMore = call.input.more_finds
+        if (rawMore !== undefined && rawMore !== null && !isTextList(rawMore)) {
+          return bad(call, 'more_finds must be a list of non-empty strings')
+        }
+        const more = (rawMore ?? []).filter((text) => text.length > 0)
+        const finds = [
+          find,
+          ...more.filter((text, index) => text !== find && more.indexOf(text) === index),
+        ]
+        if (finds.some(hasLineBreak)) return bad(call, ONE_LINE_HELP)
         const format = wholeParagraphFormatArgs(call)
         if (!format) return bad(call, NO_FORMAT_HELP)
         const occurrence = call.input.occurrence
-        const target = typeof occurrence === 'number' ? occurrence : null
-        const outcome = await changeWithMemoApproval(
-          () => bridge.formatParagraph(find, target, format),
-          (options) => bridge.formatParagraph(find, target, format, options),
-        )
-        if (outcome.kind !== 'done')
-          return bad(call, memoRemovalDeclined(outcome.refusal, outcome.kind))
-        const result = outcome.result
-        if (!result.ok && result.reason === 'not_hung') {
-          return {
-            output: `Nothing was changed: the paragraph could not be hung by its mark.${hangNote(result.hang, false)}`,
-            summary: label('aiToolFormat', { text: quote(find) }),
-          }
-        }
-        if (!result.ok) {
-          if (result.reason === 'no_such_style') return bad(call, noSuchStyle(result))
-          if (result.reason === 'words_set_apart') return bad(call, wordsSetApartHelp(result))
-          return bad(
-            call,
-            result.reason === 'unsupported_place'
-              ? 'Nothing was changed: the paragraph properties and paragraph style of that paragraph cannot be set here (it is inside an equation, or in a table inside another table). Its character formatting, character styles included, can still be changed with format_text.'
-              : placeRefusal(result),
+        const first = typeof occurrence === 'number' ? occurrence : null
+        // one paragraph at a time, each its own undo step and its own change, as before
+        const missed: string[] = []
+        let done = 0
+        let inTable = false
+        let keptOwnLook: number | undefined
+        let hung: string = ''
+        for (const [index, text] of finds.entries()) {
+          const target = index === 0 ? first : null
+          const outcome = await changeWithMemoApproval(
+            () => bridge.formatParagraph(text, target, format),
+            (options) => bridge.formatParagraph(text, target, format, options),
           )
+          if (outcome.kind !== 'done') {
+            const why = memoRemovalDeclined(outcome.refusal, outcome.kind)
+            if (finds.length === 1) return bad(call, why)
+            missed.push(`${quote(text)}: ${why}`)
+            continue
+          }
+          const result = outcome.result
+          if (!result.ok && result.reason === 'not_hung') {
+            const why = `Nothing was changed: the paragraph could not be hung by its mark.${hangNote(result.hang, false)}`
+            if (finds.length === 1)
+              return { output: why, summary: label('aiToolFormat', { text: quote(find) }) }
+            missed.push(`${quote(text)}: ${why}`)
+            continue
+          }
+          if (!result.ok) {
+            const why =
+              result.reason === 'no_such_style'
+                ? noSuchStyle(result)
+                : result.reason === 'words_set_apart'
+                  ? wordsSetApartHelp(result)
+                  : result.reason === 'unsupported_place'
+                    ? 'Nothing was changed: the paragraph properties and paragraph style of that paragraph cannot be set here (it is inside an equation, or in a table inside another table). Its character formatting, character styles included, can still be changed with format_text.'
+                    : placeRefusal(result)
+            // the paragraphs formatted before it stay formatted and are reported as such
+            if (finds.length === 1 || (done === 0 && result.reason === 'no_such_style')) {
+              return bad(call, why)
+            }
+            missed.push(`${quote(text)}: ${why}`)
+            continue
+          }
+          deps.onChange({
+            kind: 'format',
+            from: changeText(text),
+            to: describeFormat(format, label),
+            count: 1,
+            place: result.place,
+          })
+          done += 1
+          inTable ||= result.inTable === true
+          if (result.keptOwnLook !== undefined) {
+            keptOwnLook = (keptOwnLook ?? 0) + result.keptOwnLook
+          }
+          hung ||= hangNote(result.hang)
         }
-        deps.onChange({
-          kind: 'format',
-          from: changeText(find),
-          to: describeFormat(format, label),
-          count: 1,
-          place: result.place,
-        })
+        const summary = label('aiToolFormat', { text: quote(find) })
+        if (done === 0) {
+          return bad(call, `Nothing was changed.\n${missed.join('\n')}`)
+        }
+        const head =
+          finds.length === 1
+            ? `Formatted the paragraph${inTable ? ' in the table cell' : ''}.`
+            : `Formatted ${done} of the ${finds.length} paragraphs.`
+        const left = missed.length > 0 ? `\nNot formatted:\n${missed.join('\n')}` : ''
         return {
-          output: `Formatted the paragraph${result.inTable ? ' in the table cell' : ''}.${keptOwnLookNote(result.keptOwnLook)}${hangNote(result.hang)}`,
+          output: `${head}${keptOwnLookNote(keptOwnLook)}${hung}${left}${oneByOneNote(format, finds.length)}`,
           mutated: true,
-          summary: label('aiToolFormat', { text: quote(find) }),
+          summary,
         }
       }
       case 'read_selection': {
@@ -9594,6 +9662,7 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
     beginRun: () => {
       addedThisRun = []
       refusedDeletes = new Set()
+      formattedOneByOne = new Map()
       cutAtStart = 'unmeasured'
     },
     refreshContext: async () => {
