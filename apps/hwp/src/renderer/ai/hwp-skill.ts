@@ -1037,7 +1037,7 @@ const TOOLS: HwpToolDef[] = [
     name: 'style_paragraphs',
     edits: true,
     description:
-      'Give paragraphs their look in one call (one undo step): make paragraph styles, or change the ones the document already has by that name, and apply them. Each apply rule gives its style to every body paragraph that starts with starts_with (leading spaces aside; table cells are left alone), or to the one paragraph find occurs in. Rules by find go first; any other paragraph takes the first rule that names it. A starts_with of one character skips a line where the same character follows with no space (○○) and a cut line; numbered "1." skips a date (11. 12.(목)). Up to 12 styles and 40 rules a call. Use it to style a whole document after writing it: one style for each kind of line, told by the mark the line starts with.',
+      'Give paragraphs their look in one call (one undo step): make paragraph styles, or change the ones the document already has by that name, and apply them. Each apply rule gives its style to every body paragraph that starts with starts_with (leading spaces aside; table cells are left alone), or to the one paragraph find occurs in. Rules by find go first; any other paragraph takes the first rule that names it. A starts_with of one character skips a line where the same character follows with no space (○○) and a cut line; numbered "1." skips a date (11. 12.(목)). Up to 12 styles and 200 rules a call. Use it to style a whole document after writing it: one style for each kind of line, told by the mark the line starts with.',
     inputSchema: {
       type: 'object',
       properties: {

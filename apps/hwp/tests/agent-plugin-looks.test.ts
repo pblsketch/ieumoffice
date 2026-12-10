@@ -1579,9 +1579,11 @@ describe('the limits of one call', () => {
     ).toThrow(/^styles takes up to 12; send the rest in another call$/)
     expect(() =>
       plugin.styleParagraphs({
-        apply: many(41).map((find) => ({ style: '바탕글', find })),
+        apply: many(201).map((find) => ({ style: '바탕글', find })),
       }),
-    ).toThrow(/^apply takes up to 40 rules; send the rest in another call$/)
+    ).toThrow(
+      /^apply takes up to 200 rules; nothing was changed\. Lines that start with the same mark .* take one rule with startsWith/,
+    )
     expect(() =>
       plugin.insertTable(
         TITLE,

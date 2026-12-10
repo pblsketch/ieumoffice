@@ -4586,7 +4586,7 @@ describe('the skill as the model sees it', () => {
     const tools = new Map(setup().skill.tools.map((tool) => [tool.name, JSON.stringify(tool)]))
     expect(tools.get('insert_paragraphs')).toContain('up to 100 a call')
     expect(tools.get('insert_equations')).toContain('all of them in one call (up to 60)')
-    expect(tools.get('style_paragraphs')).toContain('Up to 12 styles and 40 rules a call.')
+    expect(tools.get('style_paragraphs')).toContain('Up to 12 styles and 200 rules a call.')
     expect(tools.get('insert_table')).toContain('up to 400 cells')
     expect(tools.get('set_header_footer')).toContain('one line of up to 200 characters')
   })
