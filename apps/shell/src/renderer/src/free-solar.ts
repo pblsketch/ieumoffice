@@ -21,9 +21,16 @@ export interface FreeSolarRowView {
   readonly on: boolean
   /** a press is under way (the token request) */
   readonly busy: boolean
-  /** the person's own Upstage key is connected: the card says so instead of the free count */
+  /**
+   * the person's own Upstage key is connected. It sits beside Solar Free, not
+   * in its place: the free part keeps its own on/off and count either way.
+   */
   readonly ownKey: boolean
-  /** Solar Free, or the person's own key, is the AI in use */
+  /** Solar Free (the free connection) is the AI in use */
+  readonly freeInUse: boolean
+  /** the person's own Upstage key is the AI in use */
+  readonly keyInUse: boolean
+  /** either of the two is the AI in use */
   readonly inUse: boolean
   /** today's free requests, while on and known */
   readonly quota?: { remaining: number; limit: number } | undefined
@@ -45,15 +52,18 @@ export function freeSolarRowView(
   const time = until !== undefined ? formatAiResetTime(lang, until, now) : undefined
   const ownKey = settings ? isKeyProviderConfigured(settings, 'upstage') : false
   const selection = settings ? providerSelectionOf(settings) : undefined
-  const inUse = ownKey ? selection === 'upstage' : status.on && selection === FREE_PARTNER_ID
+  const freeInUse = status.on && selection === FREE_PARTNER_ID
+  const keyInUse = ownKey && selection === 'upstage'
   return {
     on: status.on,
     busy,
     ownKey,
-    inUse,
-    ...(status.on && !ownKey && status.quota
+    freeInUse,
+    keyInUse,
+    inUse: freeInUse || keyInUse,
+    ...(status.on && status.quota
       ? { quota: { remaining: status.quota.remaining, limit: status.quota.limit } }
       : {}),
-    ...(stop && !busy && !ownKey ? { problem: freeSolarStopText(lang, stop, time) } : {}),
+    ...(stop && !busy ? { problem: freeSolarStopText(lang, stop, time) } : {}),
   }
 }
