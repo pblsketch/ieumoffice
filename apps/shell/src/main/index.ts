@@ -162,6 +162,7 @@ import { openGenerateWindowForDocument } from './generate/generate-window'
 import { builtinCraftDirFor } from './user-skills/builtin-craft-dir'
 import { FEEDBACK_SURVEY_URL, feedbackDetails, feedbackText, platformLabel } from './feedback'
 import { registerDriveIpc, type DriveService } from './drive/drive-ipc'
+import { registerWebDavIpc, type WebDavService } from './webdav/webdav-ipc'
 import { registerEditorChoiceIpc, type EditorChoiceService } from './editor-choice-main'
 import { createEditorGate, installEditorGate, whenReady, type OpenOrigin } from './editor-gate'
 import { aiOffRefusalText, watchAiFeatures } from './ai-off-main'
@@ -1170,6 +1171,8 @@ function publishRecentFileSettings(): void {
 }
 /** Google Drive (decision 0033); registered once this instance holds the single-instance lock */
 let driveService: DriveService | null = null
+/** WebDAV servers: copies of their files and the sync of saves */
+let webdavService: WebDavService | null = null
 /** the person's own MCP servers (user MCP spec 5.1); started once the app is ready */
 let mcpHub: McpHub | null = null
 const OPEN_DOCUMENTS_PATH = () => join(app.getPath('userData'), OPEN_DOCUMENTS_FILE)
@@ -6668,6 +6671,11 @@ function openDocumentPath(filePath: string, origin: OpenOrigin = 'user'): boolea
     void viaDrive.catch(() => routeDocumentPath(filePath))
     return true
   }
+  const viaWebDav = webdavService?.reopen(filePath)
+  if (viaWebDav) {
+    void viaWebDav.catch(() => routeDocumentPath(filePath))
+    return true
+  }
   const opened = routeDocumentPath(filePath)
   return opened
 }
@@ -11525,6 +11533,17 @@ app.whenReady().then(async () => {
     documentOf: (id) =>
       (tabManager?.describeWebContents(id) ?? detachedDocumentFor(id))?.filePath ?? null,
   })
+  webdavService = registerWebDavIpc({
+    userData: () => app.getPath('userData'),
+    lang: () => currentLang(),
+    window: () => shellWindow,
+    // a server copy opens like any local file; the WebDAV service already chose the copy
+    openPath: (path) => routeDocumentPath(path),
+    isOpen: (path) =>
+      (tabManager?.openFilePaths() ?? []).some(
+        (open) => resolve(open).toLowerCase() === resolve(path).toLowerCase(),
+      ),
+  })
   // The person's own MCP servers: one connection per server for every window;
   // Settings changes them through a channel only the shell window may use.
   mcpHub = startMcpHub({
@@ -12212,6 +12231,7 @@ function releaseAppResources(): void {
   stopAgentSessions()
   void closeAllAntigravityPanelSessions()
   driveService?.stop()
+  webdavService?.stop()
   void mcpHub?.stopAll()
   stopQuickLookRuntime()
   cleanupPdfToolsOnQuit()
