@@ -2,7 +2,7 @@
 // turning off puts a selection of it back to auto, and nothing else moves.
 import { describe, expect, it } from 'vitest'
 import { FREE_PARTNER_ID, normalizeAiSettings } from '@genoffice/ai-provider'
-import { withFreePartnerOn } from '../src/main/ai-run'
+import { withFreePartnerDataConsent, withFreePartnerOn } from '../src/main/ai-run'
 
 describe('withFreePartnerOn', () => {
   it('turning on stores the switch and makes it the AI in use', () => {
@@ -27,5 +27,31 @@ describe('withFreePartnerOn', () => {
   it('never writes a token into the settings', () => {
     const on = withFreePartnerOn({ providers: {} }, true)
     expect(on.providers[FREE_PARTNER_ID]).toEqual({ apiKey: '', model: 'solar-free' })
+  })
+})
+
+describe('withFreePartnerDataConsent', () => {
+  const at = '2026-12-11T01:02:03.000Z'
+
+  it('stores both boxes with the time, and nothing else moves', () => {
+    const next = withFreePartnerDataConsent(
+      { provider: 'openai', providers: {} },
+      { personal: true, use: false },
+      at,
+    )
+    expect(next.freePartnerDataConsent).toEqual({ personal: true, use: false, at })
+    expect(next.provider).toBe('openai')
+    expect(normalizeAiSettings(next).freePartnerDataConsent).toEqual({
+      personal: true,
+      use: false,
+      at,
+    })
+  })
+
+  it('a withdrawal is kept as both off, with its time', () => {
+    const on = withFreePartnerDataConsent({ providers: {} }, { personal: true, use: true }, at)
+    const later = '2026-12-12T00:00:00.000Z'
+    const off = withFreePartnerDataConsent(on, { personal: false, use: false }, later)
+    expect(off.freePartnerDataConsent).toEqual({ personal: false, use: false, at: later })
   })
 })

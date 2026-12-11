@@ -17,14 +17,22 @@
  *   more after a growing pause.
  * - The token is never logged, never put in an error message and never
  *   handed to a renderer: `status()` has no token.
+ * - A request that carries the token carries `X-Data-Collection: allow` only
+ *   while the person has ticked both consent boxes (`setDataConsent`), read
+ *   at the moment it is sent; otherwise no such header at all.
  */
 import { aiFetch, type AiFetchWatch } from '../fetch'
 import {
   FREE_PARTNER_ACTIVE_BASE_URL,
+  FREE_PARTNER_DATA_HEADER,
+  FREE_PARTNER_DATA_HEADER_VALUE,
+  FREE_PARTNER_NO_DATA_CONSENT,
   freePartnerActionOf,
+  freePartnerDataAllowed,
   freePartnerErrorCodeOf,
   freePartnerQuotaFromBody,
   freePartnerQuotaFromHeaders,
+  type FreePartnerDataConsent,
   type FreePartnerEnableResult,
   type FreePartnerQuota,
   type FreePartnerStatus,
@@ -143,6 +151,8 @@ export class FreePartnerClient {
   /** a new token was had and no request has worked with it yet */
   private reissuedSinceSuccess = false
   private installing: Promise<string> | null = null
+  /** the two consent boxes as the settings file has them; both off until told */
+  private dataConsent: FreePartnerDataConsent = FREE_PARTNER_NO_DATA_CONSENT
 
   constructor(deps: FreePartnerClientDeps) {
     this.deps = deps
@@ -174,10 +184,12 @@ export class FreePartnerClient {
   status(): FreePartnerStatus {
     const hold = this.activeHold(this.chatHold) ?? this.activeHold(this.installHold)
     const quota = this.quota && this.quota.resetsAt > this.now() ? this.quota : undefined
+    const consent = this.dataConsent
     return {
       on: this.enabled,
       ready: this.hasToken,
       busy: this.busy,
+      ...(consent.personal || consent.use ? { dataConsent: { ...consent } } : {}),
       ...(quota ? { quota } : {}),
       ...(hold
         ? {
@@ -192,6 +204,20 @@ export class FreePartnerClient {
 
   isEnabled(): boolean {
     return this.enabled
+  }
+
+  /**
+   * The two consent boxes as saved. Takes effect from the next request sent:
+   * a box unticked mid-conversation drops the header from the very next one.
+   */
+  setDataConsent(consent: FreePartnerDataConsent): void {
+    this.dataConsent = { personal: consent.personal === true, use: consent.use === true }
+    this.changed()
+  }
+
+  /** the request's headers with the token, and the consent header only when both boxes are ticked */
+  private authorized(init: RequestInit, token: string): RequestInit {
+    return withBearer(init, token, freePartnerDataAllowed(this.dataConsent))
   }
 
   /**
@@ -349,11 +375,13 @@ export class FreePartnerClient {
     const token = await this.deps.store.read(this.baseUrl)
     if (!token) return null
     const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-    const response = await this.fetch(`${this.baseUrl}/v1/quota`, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${token}` },
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    })
+    const response = await this.fetch(
+      `${this.baseUrl}/v1/quota`,
+      this.authorized(
+        { method: 'GET', signal: signal ? AbortSignal.any([signal, timeout]) : timeout },
+        token,
+      ),
+    )
     const text = await response.text().catch(() => '')
     if (!response.ok) {
       // a broken token is dealt with by the next chat (one new token); the quota does not ask for one
@@ -396,7 +424,7 @@ export class FreePartnerClient {
     let reissued = false
     let backoff = 0
     for (;;) {
-      const response = await this.fetch(url, withBearer(init, token), watch)
+      const response = await this.fetch(url, this.authorized(init, token), watch)
       if (response.ok) {
         this.reissuedSinceSuccess = false
         this.noteQuota(freePartnerQuotaFromHeaders(response.headers))
@@ -481,17 +509,23 @@ export class FreePartnerClient {
   }
 }
 
-/** `init` with the token as its Authorization header, whatever the protocol put there */
-function withBearer(init: RequestInit, token: string): RequestInit {
+/**
+ * `init` with the token as its Authorization header, whatever the protocol put
+ * there, and the consent header only when `dataAllowed` (never another value)
+ */
+function withBearer(init: RequestInit, token: string, dataAllowed: boolean): RequestInit {
   const headers: Record<string, string> = {}
   const given = init.headers
   if (given instanceof Headers) given.forEach((value, name) => (headers[name] = value))
   else if (Array.isArray(given)) for (const [name, value] of given) headers[name] = value
   else Object.assign(headers, given)
+  const dataHeader = FREE_PARTNER_DATA_HEADER.toLowerCase()
   for (const name of Object.keys(headers)) {
-    if (name.toLowerCase() === 'authorization') delete headers[name]
+    const lower = name.toLowerCase()
+    if (lower === 'authorization' || lower === dataHeader) delete headers[name]
   }
   headers.Authorization = `Bearer ${token}`
+  if (dataAllowed) headers[FREE_PARTNER_DATA_HEADER] = FREE_PARTNER_DATA_HEADER_VALUE
   return { ...init, headers }
 }
 

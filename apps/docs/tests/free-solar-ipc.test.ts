@@ -5,10 +5,11 @@ import { FREE_PARTNER_IPC_CHANNELS } from '@genoffice/ai-provider/browser'
 import { defaultAiSettings } from '@genoffice/ai-provider'
 import { registerFreeSolarIpc } from '../src/main/free-solar-ipc'
 
-const { handle, aiOn, enable } = vi.hoisted(() => ({
+const { handle, aiOn, enable, setDataConsent } = vi.hoisted(() => ({
   handle: vi.fn(),
   aiOn: { value: true },
   enable: vi.fn(),
+  setDataConsent: vi.fn(),
 }))
 vi.mock('electron', () => ({
   ipcMain: { handle },
@@ -24,6 +25,7 @@ vi.mock('@genoffice/ai-provider/free-partner', () => ({
     refreshQuota = async () => undefined
     isEnabled = () => false
     disable = () => undefined
+    setDataConsent = setDataConsent
     status = () => ({ on: false, ready: false, busy: false })
   },
   checkUpstageKey: vi.fn(),
@@ -36,18 +38,27 @@ const call = (channel: string, input?: unknown) => {
   return found![1]({ sender: {} }, input)
 }
 
+const setOn = vi.fn()
+const saveConsent = vi.fn()
+let stored = defaultAiSettings()
+
+function register() {
+  registerFreeSolarIpc({
+    dataDir: 'unused',
+    readSettings: () => stored,
+    setOn,
+    setDataConsent: saveConsent,
+    writeSettings: () => true,
+  })
+}
+
 describe('Solar Free IPC and the AI switch', () => {
-  const setOn = vi.fn()
   beforeEach(() => {
     vi.clearAllMocks()
     aiOn.value = true
+    stored = defaultAiSettings()
     enable.mockResolvedValue({ ok: true })
-    registerFreeSolarIpc({
-      dataDir: 'unused',
-      readSettings: () => defaultAiSettings(),
-      setOn,
-      writeSettings: () => true,
-    })
+    register()
   })
 
   it('with AI features off: the status says policy, and turning on asks the service nothing', async () => {
@@ -71,5 +82,36 @@ describe('Solar Free IPC and the AI switch', () => {
     expect(result.ok).toBe(true)
     expect(enable).toHaveBeenCalledOnce()
     expect(setOn).toHaveBeenCalledWith(true)
+  })
+})
+
+describe('Solar Free IPC and the consent boxes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    handle.mockReset()
+    aiOn.value = true
+    stored = defaultAiSettings()
+  })
+
+  it('starts with both off when the file has none, and with the stored boxes otherwise', () => {
+    register()
+    expect(setDataConsent).toHaveBeenLastCalledWith({ personal: false, use: false })
+    handle.mockReset()
+    stored = {
+      ...defaultAiSettings(),
+      freePartnerDataConsent: { personal: true, use: true, at: '2026-12-11T00:00:00.000Z' },
+    }
+    register()
+    expect(setDataConsent).toHaveBeenLastCalledWith({ personal: true, use: true })
+  })
+
+  it('saves the ticks and hands them to the client at once; anything odd reads as off', () => {
+    register()
+    call(FREE_PARTNER_IPC_CHANNELS.dataConsent, { personal: true, use: true })
+    expect(saveConsent).toHaveBeenLastCalledWith({ personal: true, use: true })
+    expect(setDataConsent).toHaveBeenLastCalledWith({ personal: true, use: true })
+    call(FREE_PARTNER_IPC_CHANNELS.dataConsent, { personal: 'yes', use: true })
+    expect(saveConsent).toHaveBeenLastCalledWith({ personal: false, use: true })
+    expect(setDataConsent).toHaveBeenLastCalledWith({ personal: false, use: true })
   })
 })

@@ -89,6 +89,13 @@ describe('FreeSolarSection', () => {
       onFreeSolarChanged: vi.fn(() => () => {}),
       enableFreeSolar: vi.fn(enable),
       disableFreeSolar: vi.fn(async () => OFF),
+      setFreeSolarDataConsent: vi.fn(
+        async (consent: { personal: boolean; use: boolean }): Promise<FreePartnerStatus> => ({
+          ...ON,
+          ...(consent.personal || consent.use ? { dataConsent: consent } : {}),
+        }),
+      ),
+      openFreeSolarTerms: vi.fn(async () => undefined),
     }
     window.aiOffice = api as unknown as HomeApi
     const bridge = {
@@ -180,6 +187,69 @@ describe('FreeSolarSection', () => {
     await flush()
     expect(card().dataset.state).toBe('off')
     expect(host.querySelector('[role="alert"]')!.textContent).toContain('설치가 너무 많아')
+  })
+
+  it('consent to keep requests: folded inside the card only while on, two boxes off by default', async () => {
+    const { api } = install(async () => ({ ok: true, status: ON }))
+    act(() => root.render(createElement(FreeSolarSection, { lang: 'ko', settings: settings() })))
+    await flush()
+    // off: no consent part at all
+    expect(host.querySelector('[data-free-solar-data]')).toBeNull()
+    await act(async () =>
+      card().querySelector<HTMLButtonElement>('[data-action="turn-on"]')!.click(),
+    )
+    await flush()
+    const part = card().querySelector<HTMLDetailsElement>('[data-free-solar-data]')!
+    expect(part.tagName).toBe('DETAILS')
+    expect(part.open).toBe(false)
+    expect(part.querySelector('summary')!.textContent).toBe('AI 품질 개선에 내 요청 보태기(선택)')
+    const boxes = part.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
+    expect(boxes).toHaveLength(2)
+    expect([...boxes].map((b) => b.checked)).toEqual([false, false])
+    // each box has its own details
+    for (const which of ['personal', 'use']) {
+      const row = part.querySelector(`[data-consent="${which}"]`)!
+      expect(row.querySelector('details summary')!.textContent).toBe('자세히')
+      expect(row.querySelector('details')!.textContent).toContain('저장일로부터 1년 뒤 파기')
+    }
+    expect(api.setFreeSolarDataConsent).not.toHaveBeenCalled()
+  })
+
+  it('consent: a tick is saved through the main process and the boxes show its answer', async () => {
+    const { api } = install(async () => ({ ok: true, status: ON }), ON)
+    act(() => root.render(createElement(FreeSolarSection, { lang: 'en', settings: freeInUse() })))
+    await flush()
+    const box = (which: string) =>
+      card().querySelector<HTMLInputElement>(`[data-consent="${which}"] input`)!
+    await act(async () => box('personal').click())
+    await flush()
+    expect(api.setFreeSolarDataConsent).toHaveBeenLastCalledWith({ personal: true, use: false })
+    expect(box('personal').checked).toBe(true)
+    expect(box('use').checked).toBe(false)
+    await act(async () => box('use').click())
+    await flush()
+    expect(api.setFreeSolarDataConsent).toHaveBeenLastCalledWith({ personal: true, use: true })
+    expect([box('personal').checked, box('use').checked]).toEqual([true, true])
+    // unticking is a withdrawal, saved the same way
+    await act(async () => box('personal').click())
+    await flush()
+    expect(api.setFreeSolarDataConsent).toHaveBeenLastCalledWith({ personal: false, use: true })
+    expect(box('personal').checked).toBe(false)
+    await act(async () => card().querySelector<HTMLButtonElement>('[data-action="terms"]')!.click())
+    expect(api.openFreeSolarTerms).toHaveBeenCalledOnce()
+  })
+
+  it('consent: the boxes start as the main process has them', async () => {
+    install(async () => ({ ok: true, status: ON }), {
+      ...ON,
+      dataConsent: { personal: true, use: true },
+    })
+    act(() => root.render(createElement(FreeSolarSection, { lang: 'ko', settings: freeInUse() })))
+    await flush()
+    const boxes = card().querySelectorAll<HTMLInputElement>(
+      '[data-free-solar-data] input[type="checkbox"]',
+    )
+    expect([...boxes].map((b) => b.checked)).toEqual([true, true])
   })
 
   it('never shows a token: the bridge hands none', async () => {

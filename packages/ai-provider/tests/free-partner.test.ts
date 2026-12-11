@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { aiFetch, setAiTransientRetryDelays } from '../src/fetch'
 import {
   FREE_PARTNER_ACTIVE_BASE_URL,
+  FREE_PARTNER_BASE_URL,
   FREE_PARTNER_BETA_BASE_URL,
   FREE_PARTNER_ID,
   FREE_PARTNER_IPC_CHANNELS,
@@ -136,11 +137,13 @@ afterEach(() => {
 })
 
 describe('constants', () => {
-  it('talks to the test service until production opens, with the fixed model name', () => {
+  it('talks to the production service, with the fixed model name', () => {
     expect(FREE_PARTNER_ID).toBe('upstage-free')
     expect(FREE_PARTNER_MODEL_ID).toBe('solar-free')
-    expect(FREE_PARTNER_USE_BETA).toBe(true)
-    expect(FREE_PARTNER_ACTIVE_BASE_URL).toBe(FREE_PARTNER_BETA_BASE_URL)
+    expect(FREE_PARTNER_USE_BETA).toBe(false)
+    expect(FREE_PARTNER_ACTIVE_BASE_URL).toBe(FREE_PARTNER_BASE_URL)
+    expect(FREE_PARTNER_BASE_URL).toBe('https://partner.api.upstage.ai/ieum-office')
+    expect(FREE_PARTNER_BETA_BASE_URL).not.toBe(FREE_PARTNER_BASE_URL)
     expect(FREE_PARTNER_ACTIVE_BASE_URL.endsWith('/ieum-office')).toBe(true)
   })
 })
@@ -733,8 +736,8 @@ describe("the person's own Upstage key", () => {
     )
     expect(source).toContain(`FREE_SOLAR_BRIDGE_KEY = '${FREE_SOLAR_BRIDGE_KEY}'`)
     for (const [name, channel] of Object.entries(FREE_PARTNER_IPC_CHANNELS)) {
-      // turning off stays in Settings; turning on is also the AI panel's first-send offer
-      if (name === 'disable') continue
+      // turning off and the consent boxes stay in Settings; turning on is also the AI panel's first-send offer
+      if (name === 'disable' || name === 'dataConsent' || name === 'termsPage') continue
       expect(source, name).toContain(`${name}: '${channel}'`)
     }
   })

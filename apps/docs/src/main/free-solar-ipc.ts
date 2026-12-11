@@ -8,6 +8,8 @@
  * - Nothing goes to the service while it is off. The quota is asked for when
  *   the app starts with it on, and when Settings asks (`refresh`), never on a
  *   timer.
+ * - The two consent boxes (Upstage may keep the requests) are saved here and
+ *   handed to the client at once: the next request follows them.
  */
 import { ipcMain, shell, webContents } from 'electron'
 import { safeExternalUrl } from '@genoffice/electron-utils'
@@ -17,12 +19,15 @@ import {
   FREE_PARTNER_IPC_CHANNELS,
   FREE_PARTNER_OFF_STATUS,
   UPSTAGE_KEY_PAGE,
+  UPSTAGE_TERMS_URL,
+  freePartnerDataConsentOf,
   freePartnerOn,
   withUpstageKey,
   withoutUpstageKey,
 } from '@genoffice/ai-provider/browser'
 import type {
   AiSettings,
+  FreePartnerDataConsent,
   FreePartnerEnableResult,
   FreePartnerStatus,
   UpstageKeyResult,
@@ -40,6 +45,8 @@ export interface FreeSolarIpcDeps {
   readSettings: () => AiSettings
   /** saves the switch (and the selection with it) and tells every window */
   setOn: (on: boolean) => void
+  /** saves the two consent boxes (with the time) and tells every window */
+  setDataConsent: (consent: FreePartnerDataConsent) => void
   /** checks, writes and announces new settings; false when they were refused */
   writeSettings: (settings: AiSettings) => boolean
   /** checks a pasted Upstage key; the real check unless a test hands in its own */
@@ -59,8 +66,10 @@ export function registerFreeSolarIpc(deps: FreeSolarIpcDeps): FreePartnerClient 
   })
   setFreePartnerClient(client)
 
-  // the switch as the file has it; the first quota look waits for the app to be up
-  const startOn = freePartnerOn(deps.readSettings())
+  // the switch and the consent boxes as the file has them; the first quota look waits for the app to be up
+  const startSettings = deps.readSettings()
+  client.setDataConsent(freePartnerDataConsentOf(startSettings.freePartnerDataConsent))
+  const startOn = freePartnerOn(startSettings)
   void client.setEnabled(startOn).then(() => {
     if (startOn && aiFeaturesOn()) void client.refreshQuota().catch(() => undefined)
   })
@@ -91,6 +100,17 @@ export function registerFreeSolarIpc(deps: FreeSolarIpcDeps): FreePartnerClient 
     deps.setOn(false)
     return client.status()
   })
+
+  // the person's own ticks: saved, and the client follows them from the next request on
+  ipcMain.handle(
+    FREE_PARTNER_IPC_CHANNELS.dataConsent,
+    (_event, input: unknown): FreePartnerStatus => {
+      const consent = freePartnerDataConsentOf(input)
+      deps.setDataConsent(consent)
+      client.setDataConsent(consent)
+      return client.status()
+    },
+  )
 
   ipcMain.handle(
     FREE_PARTNER_IPC_CHANNELS.status,
@@ -124,6 +144,11 @@ export function registerFreeSolarIpc(deps: FreeSolarIpcDeps): FreePartnerClient 
 
   ipcMain.handle(FREE_PARTNER_IPC_CHANNELS.keyPage, async () => {
     const target = safeExternalUrl(UPSTAGE_KEY_PAGE)
+    if (target) await shell.openExternal(target).catch(() => undefined)
+  })
+
+  ipcMain.handle(FREE_PARTNER_IPC_CHANNELS.termsPage, async () => {
+    const target = safeExternalUrl(UPSTAGE_TERMS_URL)
     if (target) await shell.openExternal(target).catch(() => undefined)
   })
 

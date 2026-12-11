@@ -189,6 +189,26 @@ export function withFreePartnerOn(stored: unknown, on: boolean): AiSettings {
   }
 }
 
+/**
+ * The stored settings with Solar Free's two consent boxes as the person left
+ * them, and when (ISO time). Both off is kept as such, with its time, so the
+ * file records the withdrawal.
+ */
+export function withFreePartnerDataConsent(
+  stored: unknown,
+  consent: { personal: boolean; use: boolean },
+  at: string,
+): AiSettings {
+  return {
+    ...normalizeAiSettings(stored),
+    freePartnerDataConsent: {
+      personal: consent.personal === true,
+      use: consent.use === true,
+      at,
+    },
+  }
+}
+
 /** The stored settings with one vendor CLI turned off in this app, or back on (decision 0114) */
 export function withSubscriptionOff(
   stored: unknown,

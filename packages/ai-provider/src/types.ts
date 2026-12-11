@@ -459,6 +459,13 @@ export interface AiSettings {
    */
   freePartnerOn?: true | undefined
   /**
+   * The person let Upstage keep their Solar Free requests: two separate boxes
+   * (personal information, use of the data) and when they last changed (ISO
+   * time). Requests carry `X-Data-Collection: allow` only with both ticked.
+   * Only the main process writes it; absent = both off.
+   */
+  freePartnerDataConsent?: { personal: boolean; use: boolean; at?: string | undefined } | undefined
+  /**
    * headless callers (terminal commands, MCP) may use subscription providers; absent = false.
    * Reads as false unless `headlessSubscriptionConsentVersion` is the current consent version.
    */

@@ -219,6 +219,7 @@ import {
   resolveAiRun,
   subscriptionStreamCallbacks,
   withMeteredAccepted,
+  withFreePartnerDataConsent,
   withFreePartnerOn,
   withSubscriptionOff,
   type AiRunTexts,
@@ -4612,6 +4613,16 @@ export function registerAiIpc(): void {
     readSettings: storedAiSettings,
     setOn: (on) => {
       writeAiSettingsFile(withFreePartnerOn(readJson<unknown>(SETTINGS_PATH(), {}), on))
+      broadcastAiSettingsChanged()
+    },
+    setDataConsent: (consent) => {
+      writeAiSettingsFile(
+        withFreePartnerDataConsent(
+          readJson<unknown>(SETTINGS_PATH(), {}),
+          consent,
+          new Date().toISOString(),
+        ),
+      )
       broadcastAiSettingsChanged()
     },
     writeSettings: writeRendererAiSettings,

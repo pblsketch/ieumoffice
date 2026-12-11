@@ -204,14 +204,20 @@ export { AI_SEARCH_PROVIDERS } from './search-settings'
 // Free Solar: what the screens show and the IPC they use (no token here)
 export {
   FREE_PARTNER_ACTIVE_BASE_URL,
+  FREE_PARTNER_DATA_HEADER,
+  FREE_PARTNER_DATA_HEADER_VALUE,
   FREE_PARTNER_ID,
   FREE_PARTNER_IPC_CHANNELS,
+  FREE_PARTNER_NO_DATA_CONSENT,
   FREE_PARTNER_MODEL_ID,
   FREE_PARTNER_OFF_STATUS,
   FREE_PARTNER_STOP_CODES,
   FREE_SOLAR_BRIDGE_KEY,
   FREE_SOLAR_NAME,
   UPSTAGE_KEY_PAGE,
+  UPSTAGE_TERMS_URL,
+  freePartnerDataAllowed,
+  freePartnerDataConsentOf,
   freePartnerEnableResultOf,
   freeSolarBridge,
   upstageKeyResultOf,
@@ -222,6 +228,7 @@ export {
   isFreePartnerStopCode,
 } from './free-partner'
 export type {
+  FreePartnerDataConsent,
   FreePartnerEnableResult,
   FreePartnerProviderId,
   FreePartnerQuota,

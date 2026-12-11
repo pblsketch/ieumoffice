@@ -17,7 +17,12 @@ import { join } from 'node:path'
 
 import { localEndpointFieldsOf } from './local-profile'
 import { aiEffortOf, aiModelEffortsOf } from './effort'
-import { AI_SUBSCRIPTION_PROVIDERS, readUrlSettingsOf, sanitizeSubscriptionOff } from './providers'
+import {
+  AI_SUBSCRIPTION_PROVIDERS,
+  readUrlSettingsOf,
+  sanitizeFreePartnerDataConsent,
+  sanitizeSubscriptionOff,
+} from './providers'
 import { AI_PROVIDER_ADAPTERS, normalizeBaseUrl } from './registry'
 import type {
   AiCustomEndpoint,
@@ -217,6 +222,9 @@ export function sanitizeAiSettings(input: unknown): AiSettings | null {
   // (only the main process turns the free AI on or off), and a run checks the
   // main process's own switch as well (free-partner/stream.ts)
   if (raw.freePartnerOn === true) settings.freePartnerOn = true
+  // the two consent boxes: real booleans only, and a short time; a save keeps the stored value
+  const consent = sanitizeFreePartnerDataConsent(raw.freePartnerDataConsent)
+  if (consent) settings.freePartnerDataConsent = consent
   if (typeof raw.headlessSubscriptionEnabled === 'boolean') {
     settings.headlessSubscriptionEnabled = raw.headlessSubscriptionEnabled
   }

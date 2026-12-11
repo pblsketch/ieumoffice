@@ -25,16 +25,16 @@ export type FreePartnerProviderId = typeof FREE_PARTNER_ID
 
 /** This app's partner id: the last path segment of the base URLs */
 export const FREE_PARTNER_PARTNER_ID = 'ieum-office'
-/** The production base URL (announced, not open yet) */
+/** The production base URL */
 export const FREE_PARTNER_BASE_URL = `https://partner.api.upstage.ai/${FREE_PARTNER_PARTNER_ID}`
 /** The test environment's base URL; its tokens do not work on production */
 export const FREE_PARTNER_BETA_BASE_URL = `https://partner-api.ap-northeast-2.beta.devstage.ai/${FREE_PARTNER_PARTNER_ID}`
 /**
- * Which service the app talks to: the test environment until production
- * opens. The one switch to flip; a token is kept per base URL, so switching
- * asks for a new token on the next turn-on.
+ * Which service the app talks to: production. The one switch to flip back to
+ * the test environment; a token is kept per base URL, so switching asks for a
+ * new token on the next turn-on.
  */
-export const FREE_PARTNER_USE_BETA = true
+export const FREE_PARTNER_USE_BETA = false
 export const FREE_PARTNER_ACTIVE_BASE_URL = FREE_PARTNER_USE_BETA
   ? FREE_PARTNER_BETA_BASE_URL
   : FREE_PARTNER_BASE_URL
@@ -44,6 +44,45 @@ export const FREE_PARTNER_MODEL_ID = 'solar-free'
 /** Whether the person turned the free AI on (only the main process writes it) */
 export function freePartnerOn(settings: Pick<AiSettings, 'freePartnerOn'> | null | undefined) {
   return settings?.freePartnerOn === true
+}
+
+// ── letting Upstage keep the requests (off unless the person ticks both boxes) ──
+
+/**
+ * The header a request carries when the person agreed to both: Upstage may
+ * keep it to improve the service. Without both there is no header at all
+ * (never a "deny" value).
+ */
+export const FREE_PARTNER_DATA_HEADER = 'X-Data-Collection'
+export const FREE_PARTNER_DATA_HEADER_VALUE = 'allow'
+
+/** Upstage's terms, linked from the consent's details (placeholder: the address awaits checking) */
+export const UPSTAGE_TERMS_URL = 'https://www.upstage.ai/terms-of-service'
+
+/** The two separate agreements; both must be ticked for the header */
+export interface FreePartnerDataConsent {
+  /** collecting and using personal information */
+  personal: boolean
+  /** using the data (service improvement, AI research and training) */
+  use: boolean
+}
+
+/** As the settings file keeps it: the two boxes and when they last changed (ISO time) */
+export interface StoredFreePartnerDataConsent extends FreePartnerDataConsent {
+  at?: string | undefined
+}
+
+export const FREE_PARTNER_NO_DATA_CONSENT: FreePartnerDataConsent = { personal: false, use: false }
+
+/** The two boxes as stored; anything malformed or absent is both off */
+export function freePartnerDataConsentOf(raw: unknown): FreePartnerDataConsent {
+  const value = (raw ?? {}) as { personal?: unknown; use?: unknown }
+  return { personal: value.personal === true, use: value.use === true }
+}
+
+/** Whether requests carry the header: both boxes ticked */
+export function freePartnerDataAllowed(consent: FreePartnerDataConsent | null | undefined) {
+  return consent?.personal === true && consent.use === true
 }
 
 // ── error codes ───────────────────────────────────────────
@@ -435,6 +474,10 @@ export const FREE_PARTNER_IPC_CHANNELS = {
   keyPage: 'ai:upstage-key-page',
   /** open Settings on the AI section */
   openSettings: 'ai:open-model-settings',
+  /** `{ personal, use }`: the two consent boxes, saved and used from the next request on */
+  dataConsent: 'ai:free-partner-data-consent',
+  /** open Upstage's terms, in the system browser */
+  termsPage: 'ai:upstage-terms-page',
 } as const
 
 /** Where Upstage's API keys are made; opened in the system browser */
@@ -548,6 +591,8 @@ export interface FreePartnerStatus {
   stopped?: { code: FreePartnerStopCode; until?: number | undefined } | undefined
   /** a policy of this PC keeps it from starting (AI features off); nothing may offer it */
   policyOff?: true | undefined
+  /** the two consent boxes, when either is ticked; absent = both off */
+  dataConsent?: FreePartnerDataConsent | undefined
 }
 
 export const FREE_PARTNER_OFF_STATUS: FreePartnerStatus = { on: false, ready: false, busy: false }
@@ -579,11 +624,13 @@ export function freePartnerStatusOf(raw: unknown): FreePartnerStatus {
     stoppedRaw && isFreePartnerStopCode(stoppedRaw.code)
       ? { code: stoppedRaw.code, ...(until !== undefined ? { until } : {}) }
       : undefined
+  const consent = freePartnerDataConsentOf(raw.dataConsent)
   return {
     on: raw.on === true,
     ready: raw.ready === true,
     busy: raw.busy === true,
     ...(raw.policyOff === true ? { policyOff: true as const } : {}),
+    ...(consent.personal || consent.use ? { dataConsent: consent } : {}),
     ...(quota ? { quota } : {}),
     ...(stopped ? { stopped } : {}),
   }

@@ -755,13 +755,32 @@ export function withStoredSubscriptionOff(next: AiSettings, stored: AiSettings):
 }
 
 /**
+ * The Solar Free consent boxes as a settings file may hold them: only real
+ * booleans, and an ISO-like time of at most 40 characters. Undefined when the
+ * value is not an object (absent = both off).
+ */
+export function sanitizeFreePartnerDataConsent(raw: unknown): AiSettings['freePartnerDataConsent'] {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined
+  const value = raw as { personal?: unknown; use?: unknown; at?: unknown }
+  const at = typeof value.at === 'string' && value.at.length <= 40 ? value.at : undefined
+  return { personal: value.personal === true, use: value.use === true, ...(at ? { at } : {}) }
+}
+
+/**
  * `next` with the free AI's switch as `stored` has it. Only the main process
  * turns it on (after the install token was had) or off: a window that saves a
  * copy it read earlier changes neither.
  */
 export function withStoredFreePartnerOn(next: AiSettings, stored: AiSettings): AiSettings {
-  const { freePartnerOn: _sent, ...settings } = next
-  return stored.freePartnerOn === true ? { ...settings, freePartnerOn: true } : settings
+  const { freePartnerOn: _sent, freePartnerDataConsent: _sentConsent, ...settings } = next
+  return {
+    ...settings,
+    ...(stored.freePartnerOn === true ? { freePartnerOn: true as const } : {}),
+    // the consent boxes, too, change only through their own IPC in the main process
+    ...(stored.freePartnerDataConsent
+      ? { freePartnerDataConsent: stored.freePartnerDataConsent }
+      : {}),
+  }
 }
 
 /** Every top-level field this build reads, with the pre-provider ones it migrates */
@@ -777,6 +796,7 @@ const KNOWN_SETTINGS_FIELDS: Record<keyof AiSettings | keyof LegacyAiSettings, t
   meteredAccepted: true,
   subscriptionOff: true,
   freePartnerOn: true,
+  freePartnerDataConsent: true,
   headlessSubscriptionEnabled: true,
   headlessSubscriptionConsentVersion: true,
   subscriptionNoticeSeen: true,
@@ -1007,6 +1027,7 @@ export function resolveAiSettings(stored: unknown, defaults: AiSettings): AiSett
   const subscriptionOff = sanitizeSubscriptionOff(
     settings.subscriptionOff ?? defaults.subscriptionOff,
   )
+  const dataConsent = sanitizeFreePartnerDataConsent(settings.freePartnerDataConsent)
   const storedProviders = isRecord(settings.providers) ? settings.providers : undefined
   if (!storedProviders) {
     if (settings.apiKey) {
@@ -1038,6 +1059,7 @@ export function resolveAiSettings(stored: unknown, defaults: AiSettings): AiSett
     meteredAccepted: sanitizeMeteredAccepted(settings.meteredAccepted ?? defaults.meteredAccepted),
     ...(subscriptionOff ? { subscriptionOff } : {}),
     ...(settings.freePartnerOn === true ? { freePartnerOn: true as const } : {}),
+    ...(dataConsent ? { freePartnerDataConsent: dataConsent } : {}),
     headlessSubscriptionEnabled: headlessSubscriptionOn({
       headlessSubscriptionEnabled:
         settings.headlessSubscriptionEnabled ?? defaults.headlessSubscriptionEnabled,

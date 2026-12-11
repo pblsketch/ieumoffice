@@ -275,4 +275,19 @@ export const ja = {
     'ログインなしで1日100回まで無料です。送信した内容は Upstage に送られ、AI の学習には使われません。',
   freeSolarOfferSend: 'Solar Free で送信',
   freeSolarOfferOther: '別の AI を接続',
+  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
+  // every language but Korean carries the English text until then
+  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  freeSolarDataLead:
+    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
+  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
+  freeSolarDataUse: 'I agree to the use of my data',
+  freeSolarDataDetails: 'Details',
+  freeSolarDataPersonalDetail:
+    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+  freeSolarDataUseDetail:
+    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+  freeSolarDataWithdraw:
+    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
+  freeSolarDataTerms: 'Upstage Terms of Service',
 } satisfies Record<keyof typeof zh, string>
