@@ -262,7 +262,7 @@ export const ms = {
   freeSolarKeyNetwork: 'Kunci tidak dapat disemak. Semak sambungan internet dan tekan sekali lagi.',
   freeSolarOtherAi: 'Tetapan AI lain',
   freeSolarExhausted:
-    '{limit} permintaan percuma Solar Free hari ini sudah habis. Anda boleh menggunakannya secara percuma semula mulai {time}.',
+    '{limit} permintaan Solar Free hari ini sudah habis. Anda boleh menggunakannya secara percuma semula mulai {time}.',
   freeSolarStartTitle: 'Mula dengan Solar Free',
   freeSolarStartBody:
     'Tanpa kunci dan tanpa daftar, percuma sehingga 100 permintaan sehari. Apa yang anda hantar kepada AI dihantar ke Upstage dan tidak digunakan untuk melatih AI.',
@@ -272,4 +272,9 @@ export const ms = {
   freeSolarSectionBody:
     'Tanpa langganan pun anda boleh menyambung AI percuma dan terus menggunakannya. Ada had harian.',
   freeSolarProvidedBy: 'AI percuma yang disediakan oleh Upstage',
+  freeSolarOfferTitle: 'Hantar sekarang dengan Solar Free?',
+  freeSolarOfferBody:
+    'Percuma sehingga 100 kali sehari tanpa log masuk. Apa yang anda hantar pergi ke Upstage dan tidak digunakan untuk melatih AI.',
+  freeSolarOfferSend: 'Hantar dengan Solar Free',
+  freeSolarOfferOther: 'Sambungkan AI lain',
 } satisfies Record<keyof typeof zh, string>

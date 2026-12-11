@@ -231,4 +231,8 @@ export const zh = {
   freeSolarSectionTitle: '免费使用',
   freeSolarSectionBody: '即使没有订阅，也可以连接免费 AI 立即使用。每天的用量有上限。',
   freeSolarProvidedBy: '由 Upstage 提供的免费 AI',
+  freeSolarOfferTitle: '现在用 Solar Free 发送吗？',
+  freeSolarOfferBody: '无需登录，每天最多免费 100 次。发送的内容会传给 Upstage，不会用于训练 AI。',
+  freeSolarOfferSend: '用 Solar Free 发送',
+  freeSolarOfferOther: '连接其他 AI',
 }

@@ -262,7 +262,7 @@ export const ru = {
     'Не удалось проверить ключ. Проверьте подключение к интернету и нажмите ещё раз.',
   freeSolarOtherAi: 'Другие настройки ИИ',
   freeSolarExhausted:
-    'Сегодняшние {limit} бесплатных запросов Solar Free закончились. Снова бесплатно можно будет пользоваться с {time}.',
+    'Сегодняшние {limit} запросов Solar Free закончились. Снова бесплатно можно будет пользоваться с {time}.',
   freeSolarStartTitle: 'Начать с Solar Free',
   freeSolarStartBody:
     'Без ключа и регистрации, до 100 бесплатных запросов в день. Отправленное ИИ передаётся в Upstage и не используется для обучения ИИ.',
@@ -272,4 +272,9 @@ export const ru = {
   freeSolarSectionBody:
     'Даже без подписки можно подключить бесплатный ИИ и сразу им пользоваться. Есть дневной лимит.',
   freeSolarProvidedBy: 'Бесплатный ИИ от Upstage',
+  freeSolarOfferTitle: 'Отправить сейчас через Solar Free?',
+  freeSolarOfferBody:
+    'Бесплатно до 100 раз в день, без входа. Отправленное передаётся в Upstage и не используется для обучения ИИ.',
+  freeSolarOfferSend: 'Отправить через Solar Free',
+  freeSolarOfferOther: 'Подключить другой ИИ',
 } satisfies Record<keyof typeof zh, string>

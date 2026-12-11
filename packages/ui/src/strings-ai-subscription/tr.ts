@@ -256,7 +256,7 @@ export const tr = {
   freeSolarKeyNetwork: 'Anahtar denetlenemedi. İnternet bağlantınızı denetleyip yeniden basın.',
   freeSolarOtherAi: 'Diğer yapay zekâ ayarları',
   freeSolarExhausted:
-    'Bugünkü {limit} ücretsiz Solar Free isteği bitti. {time} itibarıyla yeniden ücretsiz kullanabilirsiniz.',
+    'Bugünkü {limit} Solar Free isteği bitti. {time} itibarıyla yeniden ücretsiz kullanabilirsiniz.',
   freeSolarStartTitle: 'Solar Free ile başlayın',
   freeSolarStartBody:
     "Anahtar ve kayıt gerekmez, günde 100 isteğe kadar ücretsiz. Yapay zekâya gönderdikleriniz Upstage'e gider ve yapay zekâ eğitiminde kullanılmaz.",
@@ -266,4 +266,9 @@ export const tr = {
   freeSolarSectionBody:
     'Abonelik olmadan da ücretsiz bir yapay zekâ bağlayıp hemen kullanabilirsiniz. Günlük bir sınır vardır.',
   freeSolarProvidedBy: "Upstage'in sunduğu ücretsiz yapay zekâ",
+  freeSolarOfferTitle: 'Şimdi Solar Free ile gönderilsin mi?',
+  freeSolarOfferBody:
+    "Oturum açmadan günde 100 kereye kadar ücretsiz. Gönderdikleriniz Upstage'e gider ve yapay zekâ eğitiminde kullanılmaz.",
+  freeSolarOfferSend: 'Solar Free ile gönder',
+  freeSolarOfferOther: 'Başka bir yapay zekâ bağla',
 } satisfies Record<keyof typeof zh, string>

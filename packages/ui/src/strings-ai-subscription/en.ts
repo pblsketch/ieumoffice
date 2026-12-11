@@ -253,7 +253,7 @@ export const en = {
     'The key could not be checked. Check your internet connection and press again.',
   freeSolarOtherAi: 'Other AI settings',
   freeSolarExhausted:
-    "Today's {limit} free Solar Free requests are used up. You can use it free again from {time}.",
+    "Today's {limit} Solar Free requests are used up. You can use it free again from {time}.",
   freeSolarStartTitle: 'Start with Solar Free',
   freeSolarStartBody:
     'No key and no sign-up, free up to 100 requests a day. What you send to the AI goes to Upstage and is not used to train AI.',
@@ -263,4 +263,9 @@ export const en = {
   freeSolarSectionBody:
     'Without a subscription you can connect a free AI and use it right away. There is a daily limit.',
   freeSolarProvidedBy: 'Free AI provided by Upstage',
+  freeSolarOfferTitle: 'Send it with Solar Free now?',
+  freeSolarOfferBody:
+    'Free up to 100 times a day, with no sign-in. What you send goes to Upstage and is not used to train AI.',
+  freeSolarOfferSend: 'Send with Solar Free',
+  freeSolarOfferOther: 'Connect another AI',
 } satisfies Record<keyof typeof zh, string>

@@ -487,6 +487,8 @@ export function withoutUpstageKey(settings: AiSettings): AiSettings {
  */
 export interface FreeSolarBridge {
   status(refresh?: boolean): Promise<FreePartnerStatus>
+  /** turn it on: the person's press, never before (the token is asked for then) */
+  enable(): Promise<FreePartnerEnableResult>
   onChanged(listener: (status: FreePartnerStatus) => void): () => void
   connectKey(apiKey: string): Promise<UpstageKeyResult>
   disconnectKey(): Promise<void>
@@ -519,6 +521,7 @@ export function freeSolarBridge(): FreeSolarBridge | undefined {
       const off = typeof fn === 'function' ? fn((s) => listener(freePartnerStatusOf(s))) : null
       return typeof off === 'function' ? (off as () => void) : () => undefined
     },
+    enable: async () => freePartnerEnableResultOf(await call('enable').catch(() => null)),
     connectKey: async (apiKey) =>
       upstageKeyResultOf(await call('connectKey', apiKey).catch(() => null)),
     disconnectKey: async () => {
@@ -543,6 +546,8 @@ export interface FreePartnerStatus {
   quota?: FreePartnerQuota | undefined
   /** why it cannot be used now, and until when (epoch ms) when that is known */
   stopped?: { code: FreePartnerStopCode; until?: number | undefined } | undefined
+  /** a policy of this PC keeps it from starting (AI features off); nothing may offer it */
+  policyOff?: true | undefined
 }
 
 export const FREE_PARTNER_OFF_STATUS: FreePartnerStatus = { on: false, ready: false, busy: false }
@@ -578,6 +583,7 @@ export function freePartnerStatusOf(raw: unknown): FreePartnerStatus {
     on: raw.on === true,
     ready: raw.ready === true,
     busy: raw.busy === true,
+    ...(raw.policyOff === true ? { policyOff: true as const } : {}),
     ...(quota ? { quota } : {}),
     ...(stopped ? { stopped } : {}),
   }

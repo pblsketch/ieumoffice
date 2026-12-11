@@ -66,10 +66,12 @@ export function registerFreeSolarIpc(deps: FreeSolarIpcDeps): FreePartnerClient 
   })
 
   let pending: AbortController | null = null
+  /** what a window learns while a policy keeps it from starting: off, and why */
+  const policyOffStatus = (): FreePartnerStatus => ({ ...FREE_PARTNER_OFF_STATUS, policyOff: true })
 
   ipcMain.handle(FREE_PARTNER_IPC_CHANNELS.enable, async (): Promise<FreePartnerEnableResult> => {
     // nothing is asked for while AI features are off (editor choice spec 8.3)
-    if (!aiFeaturesOn()) return { ok: false, code: 'unavailable', status: client.status() }
+    if (!aiFeaturesOn()) return { ok: false, code: 'unavailable', status: policyOffStatus() }
     pending?.abort()
     const attempt = new AbortController()
     pending = attempt
@@ -93,7 +95,7 @@ export function registerFreeSolarIpc(deps: FreeSolarIpcDeps): FreePartnerClient 
   ipcMain.handle(
     FREE_PARTNER_IPC_CHANNELS.status,
     async (_event, input: unknown): Promise<FreePartnerStatus> => {
-      if (!aiFeaturesOn()) return FREE_PARTNER_OFF_STATUS
+      if (!aiFeaturesOn()) return policyOffStatus()
       const refresh = (input as { refresh?: unknown } | null)?.refresh === true
       if (refresh && client.isEnabled()) await client.refreshQuota().catch(() => undefined)
       return client.status()

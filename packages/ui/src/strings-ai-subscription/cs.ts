@@ -255,8 +255,7 @@ export const cs = {
   freeSolarKeyNetwork:
     'Klíč se nepodařilo ověřit. Zkontrolujte připojení k internetu a stiskněte znovu.',
   freeSolarOtherAi: 'Jiné nastavení AI',
-  freeSolarExhausted:
-    'Dnešních {limit} požadavků Solar Free zdarma je vyčerpáno. Zdarma znovu od {time}.',
+  freeSolarExhausted: 'Dnešních {limit} požadavků Solar Free je vyčerpáno. Zdarma znovu od {time}.',
   freeSolarStartTitle: 'Začít se Solar Free',
   freeSolarStartBody:
     'Bez klíče a registrace, až 100 požadavků zdarma denně. Co pošlete AI, jde do Upstage a nepoužívá se k trénování AI.',
@@ -266,4 +265,9 @@ export const cs = {
   freeSolarSectionBody:
     'I bez předplatného můžete připojit AI zdarma a hned ji používat. Platí denní limit.',
   freeSolarProvidedBy: 'AI zdarma od společnosti Upstage',
+  freeSolarOfferTitle: 'Odeslat hned přes Solar Free?',
+  freeSolarOfferBody:
+    'Zdarma až 100krát denně, bez přihlášení. Co odešlete, jde do Upstage a nepoužívá se k trénování AI.',
+  freeSolarOfferSend: 'Odeslat přes Solar Free',
+  freeSolarOfferOther: 'Připojit jinou AI',
 } satisfies Record<keyof typeof zh, string>

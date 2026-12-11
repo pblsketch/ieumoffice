@@ -262,7 +262,7 @@ export const pt = {
     'Não foi possível verificar a chave. Verifique a conexão com a internet e pressione de novo.',
   freeSolarOtherAi: 'Outras configurações de IA',
   freeSolarExhausted:
-    'Os {limit} pedidos grátis do Solar Free de hoje acabaram. Você poderá usar grátis de novo a partir de {time}.',
+    'Os {limit} pedidos do Solar Free de hoje acabaram. Você poderá usar grátis de novo a partir de {time}.',
   freeSolarStartTitle: 'Começar com o Solar Free',
   freeSolarStartBody:
     'Sem chave e sem cadastro, até 100 pedidos grátis por dia. O que você envia à IA vai para a Upstage e não é usado para treinar IA.',
@@ -272,4 +272,9 @@ export const pt = {
   freeSolarSectionBody:
     'Mesmo sem assinatura, você pode conectar uma IA grátis e usar na hora. Há um limite diário.',
   freeSolarProvidedBy: 'IA grátis oferecida pela Upstage',
+  freeSolarOfferTitle: 'Enviar agora com o Solar Free?',
+  freeSolarOfferBody:
+    'Grátis até 100 vezes por dia, sem login. O que você envia vai para a Upstage e não é usado para treinar IA.',
+  freeSolarOfferSend: 'Enviar com o Solar Free',
+  freeSolarOfferOther: 'Conectar outra IA',
 } satisfies Record<keyof typeof zh, string>

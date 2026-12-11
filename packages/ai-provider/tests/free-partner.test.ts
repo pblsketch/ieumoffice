@@ -14,6 +14,7 @@ import {
   freePartnerQuotaFromBody,
   freePartnerQuotaFromHeaders,
   freePartnerStatusOf,
+  freeSolarBridge,
   type FreePartnerStatus,
   isFreePartnerOffTopicAnswer,
   createFreePartnerOffTopicFilter,
@@ -617,6 +618,32 @@ describe('what crosses IPC', () => {
       stopped: { code: 'daily_limit', until: 5 },
     })
     expect(freePartnerStatusOf(null)).toEqual({ on: false, ready: false, busy: false })
+    // a policy that keeps it from starting crosses as one flag, nothing else
+    expect(freePartnerStatusOf({ on: false, policyOff: true })).toEqual({
+      on: false,
+      ready: false,
+      busy: false,
+      policyOff: true,
+    })
+    expect(freePartnerStatusOf({ policyOff: 'yes' })).not.toHaveProperty('policyOff')
+  })
+
+  it('the window bridge turns on through the preload and reads the answer again', async () => {
+    const enable = vi.fn(async () => ({
+      ok: true,
+      status: { on: true, ready: true, token: TOKEN },
+    }))
+    ;(globalThis as Record<string, unknown>)[FREE_SOLAR_BRIDGE_KEY] = {
+      status: async () => null,
+      enable,
+    }
+    try {
+      const result = await freeSolarBridge()!.enable()
+      expect(enable).toHaveBeenCalledOnce()
+      expect(result).toEqual({ ok: true, status: { on: true, ready: true, busy: false } })
+    } finally {
+      delete (globalThis as Record<string, unknown>)[FREE_SOLAR_BRIDGE_KEY]
+    }
   })
 
   it('reads quota headers and bodies', () => {
@@ -706,7 +733,8 @@ describe("the person's own Upstage key", () => {
     )
     expect(source).toContain(`FREE_SOLAR_BRIDGE_KEY = '${FREE_SOLAR_BRIDGE_KEY}'`)
     for (const [name, channel] of Object.entries(FREE_PARTNER_IPC_CHANNELS)) {
-      if (name === 'enable' || name === 'disable') continue
+      // turning off stays in Settings; turning on is also the AI panel's first-send offer
+      if (name === 'disable') continue
       expect(source, name).toContain(`${name}: '${channel}'`)
     }
   })

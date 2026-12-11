@@ -238,8 +238,7 @@ export const he = {
   freeSolarKeyInvalid: 'אי אפשר להשתמש במפתח הזה. בדקו שהעתקתם את כל המפתח.',
   freeSolarKeyNetwork: 'לא ניתן היה לבדוק את המפתח. בדקו את החיבור לאינטרנט ולחצו שוב.',
   freeSolarOtherAi: 'הגדרות AI אחרות',
-  freeSolarExhausted:
-    '{limit} בקשות Solar Free בחינם של היום נוצלו. אפשר להשתמש בחינם שוב החל מ-{time}.',
+  freeSolarExhausted: '{limit} בקשות Solar Free של היום נוצלו. אפשר להשתמש בחינם שוב החל מ-{time}.',
   freeSolarStartTitle: 'להתחיל עם Solar Free',
   freeSolarStartBody:
     'בלי מפתח ובלי הרשמה, עד 100 בקשות בחינם ביום. מה ששולחים ל-AI עובר ל-Upstage ואינו משמש לאימון AI.',
@@ -248,4 +247,9 @@ export const he = {
   freeSolarSectionTitle: 'שימוש בחינם',
   freeSolarSectionBody: 'גם בלי מינוי אפשר לחבר AI בחינם ולהשתמש בו מיד. יש מגבלה יומית.',
   freeSolarProvidedBy: 'AI בחינם שמספקת Upstage',
+  freeSolarOfferTitle: 'לשלוח עכשיו עם Solar Free?',
+  freeSolarOfferBody:
+    'בחינם עד 100 פעמים ביום, בלי התחברות. מה ששולחים עובר אל Upstage ולא משמש לאימון AI.',
+  freeSolarOfferSend: 'לשלוח עם Solar Free',
+  freeSolarOfferOther: 'לחבר AI אחר',
 } satisfies Record<keyof typeof zh, string>

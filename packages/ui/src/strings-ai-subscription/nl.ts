@@ -267,7 +267,7 @@ export const nl = {
     'De sleutel kon niet worden gecontroleerd. Controleer je internetverbinding en druk nogmaals.',
   freeSolarOtherAi: 'Andere AI-instellingen',
   freeSolarExhausted:
-    'De {limit} gratis Solar Free-verzoeken van vandaag zijn op. Vanaf {time} kun je het weer gratis gebruiken.',
+    'De {limit} Solar Free-verzoeken van vandaag zijn op. Vanaf {time} kun je het weer gratis gebruiken.',
   freeSolarStartTitle: 'Beginnen met Solar Free',
   freeSolarStartBody:
     'Zonder sleutel en zonder aanmelden, tot 100 gratis verzoeken per dag. Wat je naar de AI stuurt, gaat naar Upstage en wordt niet gebruikt om AI te trainen.',
@@ -277,4 +277,9 @@ export const nl = {
   freeSolarSectionBody:
     'Ook zonder abonnement kun je een gratis AI verbinden en meteen gebruiken. Er geldt een daglimiet.',
   freeSolarProvidedBy: 'Gratis AI aangeboden door Upstage',
+  freeSolarOfferTitle: 'Nu met Solar Free versturen?',
+  freeSolarOfferBody:
+    'Tot 100 keer per dag gratis, zonder inloggen. Wat je verstuurt gaat naar Upstage en wordt niet gebruikt om AI te trainen.',
+  freeSolarOfferSend: 'Versturen met Solar Free',
+  freeSolarOfferOther: 'Andere AI koppelen',
 } satisfies Record<keyof typeof zh, string>

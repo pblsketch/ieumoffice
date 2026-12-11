@@ -246,7 +246,7 @@ export const th = {
   freeSolarKeyNetwork: 'ตรวจสอบคีย์ไม่ได้ โปรดตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วกดอีกครั้ง',
   freeSolarOtherAi: 'ตั้งค่า AI อื่น',
   freeSolarExhausted:
-    'ใช้คำขอ Solar Free ฟรี {limit} ครั้งของวันนี้หมดแล้ว ใช้ฟรีได้อีกครั้งตั้งแต่ {time}',
+    'ใช้คำขอ Solar Free {limit} ครั้งของวันนี้หมดแล้ว ใช้ฟรีได้อีกครั้งตั้งแต่ {time}',
   freeSolarStartTitle: 'เริ่มใช้ด้วย Solar Free',
   freeSolarStartBody:
     'ไม่ต้องใช้คีย์และไม่ต้องสมัคร ใช้ฟรีได้สูงสุดวันละ 100 ครั้ง เนื้อหาที่ส่งให้ AI จะถูกส่งไปยัง Upstage และไม่ถูกใช้ฝึก AI',
@@ -255,4 +255,9 @@ export const th = {
   freeSolarSectionTitle: 'ใช้ฟรี',
   freeSolarSectionBody: 'แม้ไม่มีการสมัครสมาชิก ก็เชื่อมต่อ AI ฟรีและใช้ได้ทันที มีขีดจำกัดต่อวัน',
   freeSolarProvidedBy: 'AI ฟรีที่ให้บริการโดย Upstage',
+  freeSolarOfferTitle: 'ส่งด้วย Solar Free เลยไหม',
+  freeSolarOfferBody:
+    'ใช้ฟรีได้วันละสูงสุด 100 ครั้งโดยไม่ต้องลงชื่อเข้าใช้ เนื้อหาที่ส่งจะไปที่ Upstage และไม่ถูกใช้ฝึก AI',
+  freeSolarOfferSend: 'ส่งด้วย Solar Free',
+  freeSolarOfferOther: 'เชื่อมต่อ AI อื่น',
 } satisfies Record<keyof typeof zh, string>

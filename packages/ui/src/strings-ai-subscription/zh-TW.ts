@@ -234,4 +234,8 @@ export const zhTW = {
   freeSolarSectionTitle: '免費使用',
   freeSolarSectionBody: '即使沒有訂閱，也可以連線免費 AI 立即使用。每天的用量有上限。',
   freeSolarProvidedBy: '由 Upstage 提供的免費 AI',
+  freeSolarOfferTitle: '現在用 Solar Free 傳送嗎？',
+  freeSolarOfferBody: '不需登入，每天最多免費 100 次。傳送的內容會傳給 Upstage，不會用於訓練 AI。',
+  freeSolarOfferSend: '用 Solar Free 傳送',
+  freeSolarOfferOther: '連接其他 AI',
 } satisfies Record<keyof typeof zh, string>

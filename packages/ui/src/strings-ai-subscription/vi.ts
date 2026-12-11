@@ -256,7 +256,7 @@ export const vi = {
   freeSolarKeyNetwork: 'Không kiểm tra được khóa. Hãy kiểm tra kết nối Internet rồi bấm lại.',
   freeSolarOtherAi: 'Cài đặt AI khác',
   freeSolarExhausted:
-    'Đã dùng hết {limit} yêu cầu Solar Free miễn phí hôm nay. Bạn có thể dùng miễn phí lại từ {time}.',
+    'Đã dùng hết {limit} yêu cầu Solar Free hôm nay. Bạn có thể dùng miễn phí lại từ {time}.',
   freeSolarStartTitle: 'Bắt đầu với Solar Free',
   freeSolarStartBody:
     'Không cần khóa, không cần đăng ký, miễn phí tới 100 yêu cầu mỗi ngày. Nội dung gửi cho AI được chuyển tới Upstage và không dùng để huấn luyện AI.',
@@ -266,4 +266,9 @@ export const vi = {
   freeSolarSectionBody:
     'Không cần gói đăng ký, bạn vẫn có thể kết nối AI miễn phí và dùng ngay. Có giới hạn mỗi ngày.',
   freeSolarProvidedBy: 'AI miễn phí do Upstage cung cấp',
+  freeSolarOfferTitle: 'Gửi ngay bằng Solar Free?',
+  freeSolarOfferBody:
+    'Miễn phí tối đa 100 lần mỗi ngày, không cần đăng nhập. Nội dung bạn gửi được chuyển đến Upstage và không dùng để huấn luyện AI.',
+  freeSolarOfferSend: 'Gửi bằng Solar Free',
+  freeSolarOfferOther: 'Kết nối AI khác',
 } satisfies Record<keyof typeof zh, string>

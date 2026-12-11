@@ -12,6 +12,7 @@ export const FREE_SOLAR_BRIDGE_KEY = 'ieumFreeSolar'
 /** The channels; `FREE_PARTNER_IPC_CHANNELS` of ai-provider, kept equal by a test */
 export const FREE_SOLAR_BRIDGE_CHANNELS = {
   status: 'ai:free-partner-status',
+  enable: 'ai:free-partner-enable',
   changed: 'ai:free-partner-changed',
   keyConnect: 'ai:upstage-key-connect',
   keyDisconnect: 'ai:upstage-key-disconnect',
@@ -22,6 +23,7 @@ export const FREE_SOLAR_BRIDGE_CHANNELS = {
 export interface RawFreeSolarBridge {
   status(refresh?: boolean): Promise<unknown>
   onChanged(listener: (status: unknown) => void): () => void
+  enable(): Promise<unknown>
   connectKey(apiKey: string): Promise<unknown>
   disconnectKey(): Promise<void>
   openKeyPage(): Promise<void>
@@ -40,6 +42,7 @@ export function freeSolarBridge(): RawFreeSolarBridge {
         ipcRenderer.removeListener(c.changed, handler)
       }
     },
+    enable: () => ipcRenderer.invoke(c.enable).catch(() => null),
     connectKey: (apiKey) =>
       ipcRenderer.invoke(c.keyConnect, { apiKey: String(apiKey) }).catch(() => null),
     disconnectKey: async () => {

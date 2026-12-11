@@ -256,4 +256,9 @@ export const ko = {
   freeSolarSectionBody:
     '구독이 없어도 무료 AI를 연결해 바로 쓸 수 있습니다. 하루에 쓸 수 있는 양에 한도가 있습니다.',
   freeSolarProvidedBy: 'Upstage가 제공하는 무료 AI',
+  freeSolarOfferTitle: 'Solar Free로 바로 보낼까요?',
+  freeSolarOfferBody:
+    '로그인 없이 하루 100번까지 무료입니다. 보낸 내용은 Upstage로 전송되며 AI 학습에 쓰이지 않습니다.',
+  freeSolarOfferSend: 'Solar Free로 보내기',
+  freeSolarOfferOther: '다른 AI 연결',
 } satisfies Record<keyof typeof zh, string>

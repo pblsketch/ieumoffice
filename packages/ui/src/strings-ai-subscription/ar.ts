@@ -246,7 +246,7 @@ export const ar = {
   freeSolarKeyNetwork: 'تعذّر التحقق من المفتاح. تحقّق من الاتصال بالإنترنت واضغط مرة أخرى.',
   freeSolarOtherAi: 'إعدادات ذكاء اصطناعي أخرى',
   freeSolarExhausted:
-    'انتهت طلبات Solar Free المجانية لليوم وعددها {limit}. يمكنك استخدامه مجانًا مجددًا من {time}.',
+    'انتهت طلبات Solar Free لليوم وعددها {limit}. يمكنك استخدامه مجانًا مجددًا من {time}.',
   freeSolarStartTitle: 'ابدأ مع Solar Free',
   freeSolarStartBody:
     'بلا مفتاح ولا تسجيل، حتى 100 طلب مجانًا يوميًا. ما ترسله إلى الذكاء الاصطناعي يُرسل إلى Upstage ولا يُستخدم لتدريب الذكاء الاصطناعي.',
@@ -256,4 +256,9 @@ export const ar = {
   freeSolarSectionBody:
     'حتى بلا اشتراك يمكنك ربط ذكاء اصطناعي مجاني واستخدامه فورًا. هناك حد يومي.',
   freeSolarProvidedBy: 'ذكاء اصطناعي مجاني تقدّمه Upstage',
+  freeSolarOfferTitle: 'هل تُرسله الآن عبر Solar Free؟',
+  freeSolarOfferBody:
+    'مجاني حتى 100 مرة يوميًا دون تسجيل دخول. ما ترسله يذهب إلى Upstage ولا يُستخدم لتدريب الذكاء الاصطناعي.',
+  freeSolarOfferSend: 'إرسال عبر Solar Free',
+  freeSolarOfferOther: 'ربط ذكاء اصطناعي آخر',
 } satisfies Record<keyof typeof zh, string>

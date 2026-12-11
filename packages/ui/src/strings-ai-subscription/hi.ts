@@ -252,7 +252,7 @@ export const hi = {
   freeSolarKeyNetwork: 'कुंजी जाँची नहीं जा सकी। इंटरनेट कनेक्शन जाँचकर फिर दबाएँ।',
   freeSolarOtherAi: 'दूसरी AI सेटिंग',
   freeSolarExhausted:
-    'आज के {limit} मुफ़्त Solar Free अनुरोध खत्म हो गए। {time} से फिर मुफ़्त इस्तेमाल कर सकते हैं।',
+    'आज के {limit} Solar Free अनुरोध खत्म हो गए। {time} से फिर मुफ़्त इस्तेमाल कर सकते हैं।',
   freeSolarStartTitle: 'Solar Free के साथ शुरू करें',
   freeSolarStartBody:
     'न कुंजी, न साइन-अप, रोज़ 100 अनुरोध तक मुफ़्त। AI को भेजी गई सामग्री Upstage को जाती है और AI प्रशिक्षण में इस्तेमाल नहीं होती।',
@@ -262,4 +262,9 @@ export const hi = {
   freeSolarSectionBody:
     'सदस्यता के बिना भी आप मुफ़्त AI जोड़कर तुरंत इस्तेमाल कर सकते हैं। रोज़ की एक सीमा है।',
   freeSolarProvidedBy: 'Upstage द्वारा दिया गया मुफ़्त AI',
+  freeSolarOfferTitle: 'क्या अभी Solar Free से भेजें?',
+  freeSolarOfferBody:
+    'बिना साइन इन के दिन में 100 बार तक मुफ़्त। भेजी गई सामग्री Upstage को जाती है और AI प्रशिक्षण में इस्तेमाल नहीं होती।',
+  freeSolarOfferSend: 'Solar Free से भेजें',
+  freeSolarOfferOther: 'दूसरा AI जोड़ें',
 } satisfies Record<keyof typeof zh, string>
