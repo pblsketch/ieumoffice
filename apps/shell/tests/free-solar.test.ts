@@ -237,6 +237,9 @@ describe('FreeSolarSection', () => {
     expect(box('personal').checked).toBe(false)
     await act(async () => card().querySelector<HTMLButtonElement>('[data-action="terms"]')!.click())
     expect(api.openFreeSolarTerms).toHaveBeenCalledOnce()
+    // the terms link sits in its own row, left-aligned, not stretched across the column
+    const terms = card().querySelector<HTMLButtonElement>('[data-action="terms"]')!
+    expect(terms.parentElement!.className).toBe('ai-sub-actions')
   })
 
   it('consent: the boxes start as the main process has them', async () => {

@@ -253,14 +253,17 @@ export function FreeSolarDataConsentPart({
         {box('personal', 'freeSolarDataPersonal', 'freeSolarDataPersonalDetail')}
         {box('use', 'freeSolarDataUse', 'freeSolarDataUseDetail')}
         <div className="set-field-desc">{t('freeSolarDataWithdraw')}</div>
-        <button
-          type="button"
-          className="ai-sub-link"
-          data-action="terms"
-          onClick={() => void window.aiOffice.openFreeSolarTerms?.()}
-        >
-          {t('freeSolarDataTerms')}
-        </button>
+        {/* a row of its own, so the link keeps its width at the left instead of stretching */}
+        <div className="ai-sub-actions">
+          <button
+            type="button"
+            className="ai-sub-link"
+            data-action="terms"
+            onClick={() => void window.aiOffice.openFreeSolarTerms?.()}
+          >
+            {t('freeSolarDataTerms')}
+          </button>
+        </div>
       </div>
     </details>
   )
