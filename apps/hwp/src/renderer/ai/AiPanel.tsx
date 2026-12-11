@@ -1083,6 +1083,8 @@ export function AiPanel({
         settingsRef.current ? localModelCapabilities(settingsRef.current).tools !== false : true,
       skill: composedSkill,
       systemSuffix: () => aiLangDirective(langRef.current),
+      // edits undoing each other (a look given, then the old one back) bring the document back to an earlier state
+      documentState: () => skillRef.current?.documentState(),
       events: {
         onText: (text) => patchLast({ text }),
         onToolStart: (call) => {

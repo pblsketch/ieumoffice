@@ -1339,6 +1339,9 @@ export interface AgentMissingFontLabels {
   hint: string
 }
 
+/** A 53-bit hash of bytes (cyrb53), as hex with the length: equal bytes give equal keys. */
+export declare function bytesDigest(bytes: Uint8Array): string
+
 /**
  * Whether a line break between the texts `left` and `right` of a cell splits a word, as
  * checkLayout counts the cells that wrap inside one.
@@ -2038,6 +2041,8 @@ export interface AgentPluginSurface {
   foreignChanges(): number
   /** moves with every edit of the document and every document swapped in */
   documentRevision(): number
+  /** a short key of what the document holds: equal while an edit left it as it was */
+  documentDigest(): string
   notifySavedAtRevision(
     fileName: string | undefined,
     expectedRevision: number,

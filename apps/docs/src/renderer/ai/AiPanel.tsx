@@ -1406,6 +1406,11 @@ function AiPanelInner({
         ...panelProjectSkill({ run: project.chat.run, lang: () => langRef.current }),
       ]),
       captureSnapshot: () => captureRollbackSnapshot(editorRef.current),
+      // edits undoing each other (insert then delete the same block) bring the document back to an earlier state
+      documentState: () => {
+        const ed = editorRef.current
+        return ed ? JSON.stringify(ed.state.doc.toJSON()) : undefined
+      },
       events: {
         onText: (text) => patchLastAssistant({ text }),
         onToolStart: (call) => {

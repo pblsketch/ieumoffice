@@ -1877,6 +1877,8 @@ export function AiPanel({
       systemSuffix: aiLangDirective,
       // a local model that reported no tool support answers in text only
       toolsAllowed: () => localModelCapabilities(settingsRef.current).tools !== false,
+      // edits undoing each other (insert then delete the same block) bring the document back to an earlier state
+      documentState: () => JSON.stringify(access.getSlides().map((s) => s.nodes)),
       skill: composeWithDrive('slides+files', '', () => loopRef.current?.messages ?? [], [
         createSlidesSkill(access),
         createFilesSkill(availableAttachments, (path) => readAttachmentPathsRef.current.add(path)),

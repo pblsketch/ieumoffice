@@ -1383,6 +1383,8 @@ export const AiPanel = memo(function AiPanel({
         ...panelProjectSkill({ run: projectChat.run, lang: () => langRef.current }),
       ]),
       captureSnapshot: () => depsRef.current.getSnapshot(),
+      // edits undoing each other (insert then delete the same block) bring the document back to an earlier state
+      documentState: () => depsRef.current.getSnapshot().text,
       systemSuffix: () => aiLangDirective(langRef.current),
       events: {
         onText: (text) => patchLast({ text }),

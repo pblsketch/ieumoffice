@@ -1970,9 +1970,9 @@ export interface PdfApi {
   listPageImages(path: string): Promise<PageImageRef[]>
   /** Read GenOffice static-fill metadata stored inside the PDF. */
   listStaticFormFills(path: string): Promise<StaticFormFillRecord[]>
-  /** System-OCR one rendered page image (PNG, base64); null when no engine is
-      available on this platform, [] when recognition failed for this image */
-  ocrPage(png: string): Promise<PdfOcrLine[] | null>
+  /** System-OCR one rendered page image (PNG bytes or base64 string);
+      null when no engine is available on this platform, [] when recognition failed */
+  ocrPage(image: string | Uint8Array): Promise<PdfOcrLine[] | null>
   /** Render one existing image object to PNG (base64) for move/resize ghost previews; null if it can't be matched */
   pageImagePng(request: {
     path: string

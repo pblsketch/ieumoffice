@@ -2272,10 +2272,17 @@ function registerPdfIpc(): void {
     return readStaticFormFills(await viewDocumentBytes(e.sender.id, path))
   })
 
-  ipcMain.handle(PDF_CHANNELS.ocrPage, async (_e, png: unknown) => {
+  ipcMain.handle(PDF_CHANNELS.ocrPage, async (_e, image: unknown) => {
     // bad payload = failed page ([]), never "no engine" (null) — null stops the caller's pass
-    if (typeof png !== 'string' || png.length === 0 || png.length > 64 * 1024 * 1024) return []
-    return ocrPagePng(png)
+    if (typeof image === 'string') {
+      if (image.length === 0 || image.length > 64 * 1024 * 1024) return []
+      return ocrPagePng(image)
+    }
+    if (image instanceof Uint8Array) {
+      if (image.byteLength === 0 || image.byteLength > 64 * 1024 * 1024) return []
+      return ocrPagePng(image)
+    }
+    return []
   })
 
   ipcMain.handle(
