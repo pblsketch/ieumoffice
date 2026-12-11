@@ -230,4 +230,4 @@
 | [0234](0234-basic-window-gosu-build-and-page-render.md)       | 일반 AI 창에서 앱이 한글 고수로 새 문서를 만들고(고정 명령), 쪽 그리기는 앱이 Node 모드로 맡는다                  | 2026-12-08 |
 | [0235](0235-mobile-received-documents-in-recent.md)           | 모바일에서 다른 앱이 넘긴 문서는 앱 안 사본으로 두고 최근 목록에 남긴다                                           | 2026-12-08 |
 | [0236](0236-worksheet-frames-quiz-layout.md)                  | 한글 고수 활동지에 생각 틀·사고 도식을 넣고, 형성평가지는 문제지 조판을 따른다                                    | 2026-12-09 |
-| [0237](0237-free-partner-provider.md)                         | 로그인 없는 Solar Free(Upstage 제공)를 사람이 켜야 쓰는 제공자로 더하고, 토큰은 뒷단에만 둔다                     | 2026-12-11 |
+| [0239](0239-free-partner-provider.md)                         | 로그인 없는 Solar Free(Upstage 제공)를 사람이 켜야 쓰는 제공자로 더하고, 토큰은 뒷단에만 둔다                     | 2026-12-11 |
