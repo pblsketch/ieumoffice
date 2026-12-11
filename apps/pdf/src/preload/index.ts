@@ -197,7 +197,7 @@ const api: PdfApi = {
     ipcRenderer.invoke(PDF_CHANNELS.canDrawText, text, font, bold, italic),
   listPageImages: (path) => ipcRenderer.invoke(PDF_CHANNELS.listPageImages, path),
   listStaticFormFills: (path) => ipcRenderer.invoke(PDF_CHANNELS.listStaticFormFills, path),
-  ocrPage: (png) => ipcRenderer.invoke(PDF_CHANNELS.ocrPage, png),
+  ocrPage: (image) => ipcRenderer.invoke(PDF_CHANNELS.ocrPage, image),
   pageImagePng: (request) => ipcRenderer.invoke(PDF_CHANNELS.pageImagePng, request),
   pagePreviewPng: (request) => ipcRenderer.invoke(PDF_CHANNELS.pagePreviewPng, request),
   extractPages: (request) => ipcRenderer.invoke(PDF_CHANNELS.extractPages, request),

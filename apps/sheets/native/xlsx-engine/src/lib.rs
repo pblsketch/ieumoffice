@@ -57,6 +57,7 @@ mod table_styles;
 #[cfg(test)]
 mod tests;
 mod types;
+mod valueless_cells;
 mod workbook;
 mod worksheet;
 mod xls_biff;

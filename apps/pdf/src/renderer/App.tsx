@@ -29,10 +29,14 @@ import {
 } from './annotation-catalog'
 import {
   OcrTextLayer,
+  collectOcrBakeInserts,
+  createOcrIdleGate,
+  hasOcrBakeInserts,
   renderPageForOcr,
   runAutoOcr,
   type AutoOcrResult,
   type AutoOcrStop,
+  type OcrBakeCache,
   type OcrPageData,
   type OcrWord,
 } from './ocr-layer'
@@ -1664,26 +1668,16 @@ export default function App() {
   pageGeomRef.current = pageGeom
   /** Paper patches over a scanned page's words, per page (see scan-edit.ts) */
   const scanPatches = useMemo(() => scanPatchRects(imageEdits), [imageEdits])
-  /** the auto-OCR's words as white text inserts: baked into every save while the
-      recognition data is in the session (the post-save reload finds a text layer,
-      so the pass never re-runs and the bake never doubles). It must stay below
-      pageGeomRef: the memo runs during render, and reading the ref before its
-      declaration threw as soon as the first scanned page was recognized. */
-  const ocrBakeInserts = useMemo(() => {
-    const out: LocalTextInsert[] = []
-    for (const [origIdx, data] of ocrPages) {
-      const geom = pageGeomRef.current(origIdx)
-      if (!geom) continue
-      // words the reader erased or moved (under a pending scan patch) are gone from
-      // the picture; baking them would leave the old text searchable
-      const covers = scanPatches.get(origIdx) ?? []
-      const words = data.words.filter((w) => !coveredByScanPatch(w.rect, covers))
-      for (const input of buildOcrBakeInserts(origIdx, words, geom)) {
-        out.push({ id: `ocr-bake-${origIdx}-${out.length}`, input })
-      }
-    }
-    return out
-  }, [ocrPages, scanPatches])
+  /** Per-page cache for invisible OCR text inserts, computed lazily on save
+      (never during render) so background OCR does not pay O(N^2) rebuilds. */
+  const ocrBakeCacheRef = useRef<OcrBakeCache>(new Map())
+  /** Visible pages currently mid-render for the active doc, and latest scroll time,
+      so background OCR yields while the viewport is drawing or scrolling. */
+  const activePageRendersRef = useRef<{ doc: PDFDocumentProxy | null; pages: Set<number> }>({
+    doc: null,
+    pages: new Set(),
+  })
+  const lastScrollAtRef = useRef(0)
   /** Current original page index, readable without rebinding the OCR pass on scroll */
   const currentOrigIdxRef = useRef(0)
   currentOrigIdxRef.current = visList[currentPage - 1] ?? 0
@@ -1726,6 +1720,18 @@ export default function App() {
   } | null>(null)
   const pageRenderState = useCallback(
     (renderedDoc: PDFDocumentProxy, pageNo: number, pending: boolean) => {
+      const active = activePageRendersRef.current
+      if (active.doc !== renderedDoc) {
+        if (pending) {
+          active.doc = renderedDoc
+          active.pages.clear()
+          active.pages.add(pageNo)
+        }
+      } else if (pending) {
+        active.pages.add(pageNo)
+      } else {
+        active.pages.delete(pageNo)
+      }
       const wait = postSaveRenderWaitRef.current
       if (!wait || wait.doc !== renderedDoc) return
       if (pending) {
@@ -3343,7 +3349,11 @@ export default function App() {
     if (!doc) return
     const controller = new AbortController()
     ocrAbortRef.current = controller
-    setOcrRun({ done: 0, total: 0, stop: null })
+    const waitUntilIdle = createOcrIdleGate({
+      pendingVisibleRenders: () =>
+        activePageRendersRef.current.doc === doc ? activePageRendersRef.current.pages.size : 0,
+      lastScrollAt: () => lastScrollAtRef.current,
+    })
     void (async () => {
       let result: AutoOcrResult | null = null
       try {
@@ -3354,7 +3364,8 @@ export default function App() {
           signal: controller.signal,
           geom: (origIdx) => pageGeomRef.current(origIdx),
           render: renderPageForOcr,
-          ocrPage: (png) => window.pdfApi.ocrPage(png),
+          ocrPage: (image) => window.pdfApi.ocrPage(image),
+          beforeStep: waitUntilIdle,
           onPage: (origIdx, data) => {
             setOcrPages((prev) => new Map(prev).set(origIdx, data))
             // blocks clustered before the words were recognized are empty: redo them
@@ -3365,7 +3376,12 @@ export default function App() {
               return next
             })
           },
-          onProgress: (done, total) => setOcrRun({ done, total, stop: null }),
+          onProgress: (done, total) =>
+            setOcrRun((prev) =>
+              prev && prev.stop === null && prev.done === done && prev.total === total
+                ? prev
+                : { done, total, stop: null },
+            ),
         })
       } catch {
         // the document is gone or unreadable: nothing left to recognize
@@ -3374,7 +3390,7 @@ export default function App() {
       // A finished pass and a platform without an OCR engine are not worth a
       // toast; a user cancel is, and it says how far the pass got
       setOcrRun(
-        result && result.stop === 'cancelled'
+        result && result.stop === 'cancelled' && result.total > 0
           ? {
               done: result.done,
               total: result.total,
@@ -3386,6 +3402,7 @@ export default function App() {
   }, [doc, searchIndexCache])
 
   useEffect(() => {
+    ocrBakeCacheRef.current.clear()
     setOcrPages(new Map())
     setOcrRun(null)
     if (!doc || sizes.length !== doc.numPages) return
@@ -3501,9 +3518,9 @@ export default function App() {
 
   useEffect(() => {
     if (!searchOpen || !searchQuery.trim()) {
-      setSearchMatches([])
-      setSearchAiPages([])
-      setSearchCur(0)
+      setSearchMatches((prev) => (prev.length === 0 ? prev : []))
+      setSearchAiPages((prev) => (prev.length === 0 ? prev : []))
+      setSearchCur((prev) => (prev === 0 ? prev : 0))
       return
     }
     let cancelled = false
@@ -6172,7 +6189,12 @@ export default function App() {
     textEdits: edits.map((e) => e.input),
     textInserts: [
       ...textInserts.map((insert) => insert.input),
-      ...ocrBakeInserts.map((insert) => insert.input),
+      ...collectOcrBakeInserts(
+        ocrPages,
+        scanPatches,
+        (i) => pageGeomRef.current(i),
+        ocrBakeCacheRef.current,
+      ),
     ],
     imageEdits: imageEdits.map((e) => e.input),
     staticFormFills,
@@ -6244,7 +6266,7 @@ export default function App() {
       edits !== textEdits ||
       noteFlush.drawings !== drawings ||
       noteFlush.noteEdits !== noteEdits ||
-      ocrBakeInserts.length > 0
+      hasOcrBakeInserts(ocrPages, scanPatches)
     if (!anythingToSave || !filePath) return Promise.resolve(!anythingToSave)
     // Writing a protection with no owner password would hand ownership to
     // anyone, so a protection change with both passwords empty is refused. An
@@ -12880,6 +12902,7 @@ export default function App() {
                 void runPageDrop(() => insertImagePages(anchor, files))
               }}
               onScroll={() => {
+                lastScrollAtRef.current = Date.now()
                 handleScroll()
                 setSelPopup(null)
                 setAskPop(null)
@@ -13955,20 +13978,19 @@ export default function App() {
                                   )}
                                 </div>
                               )}
-                              {(() => {
-                                const ocr = ocrPages.get(origIdx)
-                                if (!ocr) return null
-                                const covers = scanPatches.get(origIdx)
-                                const data = covers
-                                  ? {
-                                      ...ocr,
-                                      words: ocr.words.filter(
-                                        (w) => !coveredByScanPatch(w.rect, covers),
-                                      ),
-                                    }
-                                  : ocr
-                                return <OcrTextLayer data={data} geom={geom} scale={scale} />
-                              })()}
+                              {rowVisible &&
+                                (() => {
+                                  const ocr = ocrPages.get(origIdx)
+                                  if (!ocr) return null
+                                  return (
+                                    <OcrTextLayer
+                                      data={ocr}
+                                      geom={geom}
+                                      scale={scale}
+                                      covers={scanPatches.get(origIdx)}
+                                    />
+                                  )
+                                })()}
                               <MarkupOverlay
                                 markups={markups.filter((m) => m.pageIndex === origIdx)}
                                 geom={geom}

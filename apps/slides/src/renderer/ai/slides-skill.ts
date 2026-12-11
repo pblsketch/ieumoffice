@@ -1737,7 +1737,25 @@ async function executeTool(
             `[${availableIdList(slide, true)}]. Fix the script and resend it whole.${returnedStr}${logsStr}`,
         )
       }
+      // A script that leaves the page as it was is not progress. A lighter model
+      // told to fix layout issues re-sent one script that moved the wrong
+      // elements 64 times: every apply reported a mutation, so nothing in the
+      // loop could tell it was stuck. Say so, and report no mutation.
+      const unchanged = JSON.stringify(applied.slide.nodes) === JSON.stringify(slide.nodes)
       access.applySlide(idx, applied.slide)
+      if (unchanged) {
+        const issues = auditSlideLayout(applied.slide)
+        return {
+          output:
+            `The script left page ${idx + 1} exactly as it was (the elements it touched already had those values), so nothing changed. Do not send this script again.` +
+            (issues.length > 0
+              ? ` Setting the same values again will not fix the layout issues below; change different values or the elements the audit names, or if you cannot fix them, stop and tell the user.${formatAudit(issues, 'No further fix round for this script.')}`
+              : ' If the request is done, reply with a short summary instead of calling more tools.') +
+            `${returnedStr}${logsStr}`,
+          mutated: false,
+          summary: t('aiSumScriptNoop', { n: idx + 1 }),
+        }
+      }
       const counts = { text: 0, style: 0, fill: 0, stroke: 0 }
       for (const e of r.edits) counts[e.kind] += 1
       const parts: string[] = []

@@ -6236,6 +6236,20 @@ const PREVIEW_TEXT_CHARS = 1022
 /** The preview picture's height in pixels, as Hangul 2024 draws it (724 × 1024 for A4). */
 const PREVIEW_IMAGE_HEIGHT = 1024
 
+/** A 53-bit hash of bytes (cyrb53), as hex: equal bytes give equal keys. */
+export function bytesDigest(bytes) {
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i]
+    h1 = Math.imul(h1 ^ b, 2654435761)
+    h2 = Math.imul(h2 ^ b, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return `${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)}:${bytes.length}`
+}
+
 /** What `read` returns, or `fallback` when it throws. */
 function tryOr(read, fallback) {
   try {
@@ -9900,6 +9914,14 @@ export const agentPlugin = {
 
       /** Moves with every edit of the document and every document swapped in; reads nothing. */
       documentRevision: () => revision,
+      /**
+       * A short key of what the document holds, for the AI panel to tell an edit that left
+       * the document as it was (the same look given again) from one that changed it. Read
+       * from the bytes a save would write: the engine writes them from a copy, so the open
+       * document is not touched. Read afresh each time: a key kept by revision would call a
+       * change the editor did not announce "nothing changed".
+       */
+      documentDigest: guarded(() => host.read((doc) => bytesDigest(doc.exportHwp()))),
       notifySavedAtRevision: guarded((fileName, expectedRevision) => {
         if (revision !== expectedRevision) return
         return globalThis.rhwpStudio.notifySaved(fileName)
