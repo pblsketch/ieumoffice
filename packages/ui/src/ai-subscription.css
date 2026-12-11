@@ -603,7 +603,7 @@
 .ai-sub-start-terms {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .ai-sub-terms {
@@ -631,7 +631,7 @@
 
 .ai-sub-terms-list {
   margin: 0;
-  padding-inline-start: 18px;
+  padding-inline-start: 16px;
 }
 
 .ai-sub-terms-fold > summary {
@@ -676,6 +676,6 @@
 .ai-sub-guide-solar-start {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding: 4px 4px 8px;
 }
