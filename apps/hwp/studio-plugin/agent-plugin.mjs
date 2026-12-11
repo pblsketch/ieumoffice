@@ -4689,7 +4689,8 @@ function formatCellText(doc, table, grid, rect, format) {
 
 /** Styles one styleParagraphs call makes or changes at most, and rules it applies. */
 const MAX_BATCH_STYLES = 12
-const MAX_STYLE_RULES = 40
+// a rule a line: a notice of forty lines named one by one did not fit in forty (2026-12-10)
+const MAX_STYLE_RULES = 200
 /** Longest text a paragraph is told by: how it starts. */
 const MAX_STARTS_WITH = 40
 /** Paragraphs one styleParagraphs call styles at most. */
@@ -4741,7 +4742,7 @@ function styleBatchOf(spec) {
     if (spec.apply.length > MAX_STYLE_RULES) {
       throw fail(
         'BAD_ARGUMENT',
-        `apply takes up to ${MAX_STYLE_RULES} rules; send the rest in another call`,
+        `apply takes up to ${MAX_STYLE_RULES} rules; nothing was changed. Lines that start with the same mark (1., 가., ○) take one rule with startsWith, not a rule each by find; send what is left in another call`,
       )
     }
     for (const given of spec.apply) {
