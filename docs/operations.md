@@ -1,6 +1,6 @@
 # 운영
 
-배포하는 운영체제는 Windows이고, Mac용(Apple Silicon·Intel)은 Apple 개발자 서명 없는 베타로 낸다(결정 0031, 0065). Mac판은 GitHub Actions의 Mac 빌드 기계에서 두 가지를 함께 만들고, Mac 사용자들의 보고로 확인한다.
+배포하는 운영체제는 Windows, Mac(Apple Silicon·Intel), Linux(x64)다(결정 0031, 0065, 0167). Mac판은 Apple 개발자 서명 없이 GitHub Actions의 Mac 빌드 기계에서 두 가지를 함께 만들고, Mac·Linux판은 사용자들의 보고로 확인한다.
 
 ## 처음 한 번
 
@@ -12,7 +12,8 @@ cd ieumoffice
 export PATH="$HOME/.cargo/bin:$PATH"   # cargo가 PATH에 없을 때(Git Bash). 엑셀 처리 프로그램 빌드에 필요
 npm ci                                  # 잠금 파일 그대로 설치. 용량이 크다
 npm run fixtures                        # 테스트용 문서 만들기. 테스트보다 먼저
-npm run native:build -w @genoffice/sheets   # 엑셀 처리 프로그램(Rust) 빌드
+npm run native:build -w @genoffice/sheets      # 엑셀 처리 프로그램(Rust) 빌드
+npm run native:build -w @genoffice/file-parse  # 문서 텍스트 추출 사이드카(`ieum-parse-sidecar`, Rust) 빌드
 ```
 
 - `npm ci` 대신 `npm install`을 쓰면 잠금 파일이 바뀔 수 있다. 의존성을 실제로 바꿀 때만 쓴다.
@@ -39,6 +40,7 @@ npm run licenses
 npm run check:theme-colors
 npm run check:english-comments
 npm run check:help-langs
+npm run check:lang-count
 npm run check:skill-version
 npm run check:no-genspark
 ```
@@ -72,6 +74,17 @@ cd apps/shell && npx vitest run tests/<파일>.test.ts   # 파일 하나만
 | `GENOFFICE_MCP_COMPACT_SCHEMAS`                                 | MCP 도구 설명을 짧게 낸다                                                                                          | MCP                                                                                                               |
 | `GENOFFICE_GOOGLE_CLIENT_ID` / `GENOFFICE_GOOGLE_CLIENT_SECRET` | 껍데기 앱을 빌드할 때 넣는 Google OAuth 클라이언트(결정 0033). 없으면 드라이브 기능이 빠진다. 저장소에 적지 않는다 | 빌드(`npm run build -w @genoffice/shell`, `build:all`, 설치 파일 만들기)                                          |
 | `XLSX_SIDECAR_PATH`                                             | 엑셀 처리 프로그램의 위치를 바꾼다. 설치본과 엑셀 편집기 테스트에는 듣지 않는다                                    | 혼자 띄운 엑셀 편집기, 명령어                                                                                     |
+| `GENOFFICE_PARSE_SIDECAR`                                       | `0` 또는 `off`면 `ieum-parse-sidecar`(Rust)를 끄고 TypeScript 추출·탐색·토큰화로 내린다                            | `packages/file-parse`, `apps/shell` 파일 색인                                                                     |
+| `GENOFFICE_PARSE_SIDECAR_PATH`                                  | `ieum-parse-sidecar` 실행 파일의 경로를 직접 지정한다(시험·개발용)                                                 | `packages/file-parse`                                                                                             |
+| `GENOFFICE_PDF_PDFIUM`                                          | `0` 또는 `off`면 PDF 텍스트 추출의 PDFium WASM 기본 경로를 끄고 `pdfjs-dist`로 내린다                              | `packages/file-parse`                                                                                             |
+| `GENOFFICE_PDFIUM_WASM_PATH`                                    | PDF 텍스트 추출에 쓸 `pdfium.wasm` 파일의 경로를 직접 지정한다(시험·개발용)                                        | `packages/file-parse`                                                                                             |
+| `GENOFFICE_HWP5_WASM`                                           | `0` 또는 `off`면 `@genoffice/hwp5-wasm`을 끄고 JS `cfb` 경로로 내린다                                              | `apps/hwp` 메인, `packages/cli`(`hwp apply`)                                                                      |
+| `GENOFFICE_HWP5_WASM_PATH`                                      | `hwp5_bg.wasm` 파일의 경로를 직접 지정한다                                                                         | `apps/hwp` 메인, `packages/cli`                                                                                   |
+| `GENOFFICE_PRINT_LAYOUT_RUST`                                   | `0` 또는 `off`면 고급 인쇄 배치의 Rust WASM을 끄고 기존 JS(`pdf-lib`·`node:zlib`) 경로로 내린다                    | `packages/print-layout`                                                                                           |
+| `GENOFFICE_PRINT_LAYOUT_WASM_PATH`                              | `print_layout_bg.wasm` 파일의 경로를 직접 지정한다(시험·개발용)                                                    | `packages/print-layout`                                                                                           |
+| `GENOFFICE_WHITEBOARD_WASM_PATH`                                | `whiteboard_engine_bg.wasm` 파일의 경로를 직접 지정한다(시험·개발용)                                               | `packages/whiteboard-engine`                                                                                      |
+| `IEUM_BUNDLED_PYTHON_OFF`                                       | `1`이면 내장 Python을 "쓸 수 없음"으로 본다(결정 0232). 한글 고수가 빠지고 대체 스킬이 돌아온다. 시험용            | 앱                                                                                                                |
+| `IEUM_ALLOW_NO_PYTHON`                                          | `1`이면 Windows 설치본을 내장 Python 없이 만든다. 없으면 Python 준비가 실패할 때 패키징이 멈춘다                   | 빌드(`dist:win`)                                                                                                  |
 | `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`                      | 프록시                                                                                                             | 앱이 직접 보내는 요청, 명령어. 구독 프로그램에는 이 변수가 그대로 전달된다(프로그램이 따르는지는 확인하지 않았다) |
 
 이름에 `GENOFFICE_`가 남아 있는 것은 일부러다. 내부 이름은 원본과 같게 둔다.
@@ -103,21 +116,24 @@ cd apps/shell && npx vitest run tests/<파일>.test.ts   # 파일 하나만
 
 OpenRouter 무료 연결에서 고를 수 있는 모델은 `packages/ai-provider/src/free-ai.ts`의 `OPENROUTER_FREE_MODELS`다. 무료 모델은 예고 없이 생기고 사라지므로 두 단계로 살핀다.
 
-1. **목록 확인(매주, 자동).** `.github/workflows/free-models.yml`이 월요일 오전 9시에 OpenRouter의 공개 모델 목록과 비교한다. 키를 쓰지 않고 무료 요청도 쓰지 않는다. 앱이 보여 주는 모델이 사라졌거나 도구 호출 지원이 꺼졌으면, 또는 시험해 볼 새 무료 모델이 있으면 실행이 실패로 끝나고 실행 결과 요약에 보고서가 남는다. 실패한 예약 실행은 GitHub이 저장소 주인에게 메일로 알린다. 이 PC에서는 `npm run free-models:check`로 같은 보고서를 본다.
+1. **목록 확인(매주, 자동).** `.github/workflows/free-models.yml`이 월요일 오전 9시에 OpenRouter의 공개 모델 목록과 비교한다. 키를 쓰지 않고 무료 요청도 쓰지 않는다. 앱이 보여 주는 모델이 사라졌거나 도구 호출 지원이 꺼졌으면 실행이 실패로 끝나고 실행 결과 요약에 보고서가 남는다. 실패한 예약 실행은 GitHub이 저장소 주인에게 메일로 알린다. 시험해 볼 새 무료 모델은 같은 요약과 알림 줄에 남고 실행은 통과한다(결정 0138). 후보는 거의 매주 생겨서, 후보로도 실패하던 때에는 모델이 사라졌다는 실패가 그 사이에 묻혔다. 이 PC에서는 `npm run free-models:check`로 같은 보고서를 본다.
 2. **앱에서 시험(사람이).** `npm run build:all` 뒤 `npm run free-models:trial`. 후보마다 도구 하나짜리 짧은 요청을 보내고, 통과하면 빌드된 앱의 워드 편집기에서 두 요청(문단 넣기, 제목 바꾸고 요약 목록 넣기)을 시킨 뒤 결과를 표로 낸다. 모델 이름을 붙이면 그 모델만, `--listed`를 붙이면 앱이 지금 보여 주는 모델을 다시 시험한다.
 
-- 시험은 설치된 앱에 저장된 OpenRouter 키(`%APPDATA%/IeumOffice/ai-settings.json`)로 하고 그 키의 하루 무료 요청을 쓴다. 키는 화면에 찍히지 않는다. 모델 하나에 짧은 확인 1번, 앱 시험 약 12번이 든다. 남은 수가 모자라면 그 모델은 건너뛴다.
+- 시험은 설치된 앱에 저장된 OpenRouter 키(`%APPDATA%/IeumOffice/ai-settings.json`)로 하고 그 키의 하루 무료 요청을 쓴다. 키는 화면에 찍히지 않는다. 앱이 봉인한 키(결정 0063)는 이 저장소의 빌드(없으면 설치된 앱)를 `--reveal-ai-secrets`로 띄워 풀고, 그 프로세스와 앱 시험의 환경에만 둔다. 풀지 못하면 시험을 시작하지 않는다. 봉인된 글자를 키로 보내면 모든 후보가 401로 떨어진 것으로 적히기 때문이다. 모델 하나에 짧은 확인 1번, 앱 시험 약 12번이 든다. 남은 수가 모자라면 그 모델은 건너뛴다.
 - 통과한 모델은 실행기가 알려 주는 대로 `OPENROUTER_FREE_MODELS`에 더한다. 순서가 곧 새 연결의 기본 모델 순위이므로 맨 앞은 함부로 바꾸지 않는다.
 - 떨어진 모델은 실행기가 `tools/free-models-rejected.json`에 날짜·이유와 함께 적는다. 거기 있는 모델은 매주 확인에서 후보로 다시 나오지 않는다. 다시 시험하려면 그 줄을 지운다.
-- 앱이 보여 주는 모델이 사라졌다는 보고가 오면 목록에서 빼고 새 버전을 낸다. 새 버전이 나가기 전까지는 그 모델을 고른 사용자가 실패를 본다.
+- 앱의 선택기는 시험하지 않은 `:free` 모델도 시험된 모델 뒤에 보이고, 떨어진 모델만 뺀다(결정 0148). 앱은 떨어진 모델을 `packages/ai-provider/src/free-ai.ts`의 `OPENROUTER_REJECTED_FREE_MODELS`로 갖는다. JSON에 줄을 더하거나 지우면 그 상수도 같이 고친다. 다르면 `free-ai.test.ts`가 실패한다.
+- 앱이 보여 주는 모델이 사라졌다는 보고가 오면 목록에서 빼고 `RETIRED_MODELS`(`packages/ai-provider/src/providers.ts`)에 다음 모델로 가는 줄을 넣은 뒤 새 버전을 낸다. 그 전에도 앱은 OpenRouter 목록을 받으면 그 모델을 선택기에서 감추고, 그 모델로 연결된 사람을 남아 있는 첫 모델로 옮긴다(결정 0138). 이 동작이 없는 예전 판에서는 그 모델을 고른 사용자가 실패를 본다.
 
 ## Windows 설치 파일 만들기
 
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH"
 npm run native:build -w @genoffice/sheets
+npm run native:build -w @genoffice/file-parse
 # 만들어진 apps/sheets/native/xlsx-engine/target/release/xlsx-sidecar.exe 를
 #   apps/sheets/native/xlsx-engine/target/x86_64-pc-windows-gnu/release/ 로 복사한다
+# ieum-parse-sidecar.exe 는 target/release/ 경로를 그대로 읽으므로 복사하지 않아도 된다
 npm run dist:win -- -- --publish never
 ```
 
@@ -125,6 +141,7 @@ npm run dist:win -- -- --publish never
 - `--publish never`를 빼면 빌드 도구가 GitHub에 올리려 한다.
 - 스캔 문서 글자 인식 도우미(`win-ocr.exe`)가 이 과정에서 컴파일된다. Windows SDK가 없으면 여기서 멈춘다.
 - 설치 파일에는 서명이 없다. 설치할 때 Windows가 "알 수 없는 게시자" 경고를 띄운다.
+- 패키징이 내장 Python을 준비한다(아래 "내장 Python"). 대상마다 처음 한 번은 인터넷이 있어야 한다. 준비가 실패하면 Windows 패키징은 멈춘다.
 
 ## 성장 기록
 
@@ -160,9 +177,9 @@ npm run growth:report    # 전일 대비 증감과 7일 추이 보기
 1. GitHub 저장소의 Actions 탭 → **macOS build** → **Run workflow**. 가지는 릴리스 태그가 가리킬 커밋이 있는 가지를 고른다.
 2. 끝나면 실행 결과의 Artifacts에서 `ieumoffice-mac`을 내려받는다. 안에 `IeumOffice-<버전>-arm64.dmg`, `IeumOffice-<버전>-x64.dmg`, `IeumOffice-<버전>-arm64-mac.zip`, `IeumOffice-<버전>-mac.zip`(Intel), `latest-mac.yml`(베타 버전 번호면 `beta-mac.yml`)이 있다.
 
-- 빌드는 `GENOFFICE_MAC_X64=1`로 두 앱을 묶는다. 두 앱이 한 자리를 나눠 쓰는 엑셀 처리 프로그램과 글자 인식 도우미는 두 CPU를 담은 파일(`native:build:universal`, lipo)이어야 한다. 빌드는 두 앱 모두 ad hoc 서명이 되었는지, 들어 있는 프로그램이 그 앱의 CPU를 담는지 검사하고, 두 앱을 창 없이 띄워(Intel판은 Rosetta로) Markdown·CSV 파일을 PDF로 내보내 본다. 하나라도 실패하면 결과를 올리지 않는다.
+- 빌드는 `GENOFFICE_MAC_X64=1`로 두 앱을 묶는다. 두 앱이 한 자리를 나눠 쓰는 엑셀 처리 프로그램, 문서 추출 사이드카(`ieum-parse-sidecar`), 글자 인식 도우미는 두 CPU를 담은 파일(`native:build:universal`, lipo)이어야 한다. 빌드는 두 앱 모두 ad hoc 서명이 되었는지, 들어 있는 프로그램이 그 앱의 CPU를 담는지 검사하고, 두 앱을 창 없이 띄워(Intel판은 Rosetta로) Markdown·CSV 파일을 PDF로 내보내 본다. 하나라도 실패하면 결과를 올리지 않는다.
 - 비밀 값을 쓰지 않는다. **release_tag**를 적고 `main`에서 실행하면, 빌드가 통과한 뒤 그 태그의 이미 공개된 릴리스에 dmg, zip, `latest-mac.yml`을 붙인다(빌드한 버전과 태그가 같을 때만). 비워 두면 결과물만 남는다. 순서는 `docs/releasing.ko.md`의 "Mac 설치 파일"이다.
-- Mac에서 직접 만들 때: `npm ci`, `npm run build:all`, `npm run dist:mac -w @genoffice/shell -- --publish never`(Apple Silicon만). Intel용까지 묶으려면 그 전에 `npm run native:build:universal -w @genoffice/sheets`를 하고 `GENOFFICE_MAC_X64=1`을 켠다. 루트의 `npm run dist:mac`은 원본의 경로라 쓰지 않는다.
+- Mac에서 직접 만들 때: `npm ci`, `npm run build:all`, `npm run dist:mac -w @genoffice/shell -- --publish never`(Apple Silicon만). Intel용까지 묶으려면 그 전에 `npm run native:build:universal -w @genoffice/sheets`와 `npm run native:build:universal -w @genoffice/file-parse`를 하고 `GENOFFICE_MAC_X64=1`을 켠다. 루트의 `npm run dist:mac`은 원본의 경로라 쓰지 않는다.
 
 ## Linux 설치 파일 만들기
 
@@ -172,9 +189,26 @@ GitHub Actions에서 만든다.
 2. 끝나면 실행 결과의 Artifacts에서 `ieumoffice-linux-x64`를 내려받는다. 안에 `IeumOffice-<버전>.AppImage`, `ieumoffice_<버전>_amd64.deb`, `ieumoffice-<버전>.x86_64.rpm`, `latest-linux.yml`(베타 버전 번호면 `beta-linux.yml`)이 있다.
 
 - 빌드는 앱 실행 파일, 엑셀 처리 프로그램, 터미널 명령어가 실행 가능하게 들어갔는지 검사하고, deb의 의존성이 Ubuntu 24.04(64비트 time_t 전환으로 `t64` 이름이 쓰이는 곳)에서도 풀리는지 확인한 뒤, 만든 앱을 Xvfb 아래에서 창 없이 띄워 Markdown·CSV 파일을 PDF로 내보내 본다. 하나라도 실패하면 결과를 올리지 않는다.
-- 엑셀 처리 프로그램은 빌드 기계의 glibc가 아니라 glibc 2.28 기준으로 링크한다(`cargo zigbuild`, 기준 값은 워크플로의 `LINUX_GLIBC_FLOOR`). 빌드는 묶음 안의 실행 파일과 라이브러리가 모두 이 기준 안의 glibc만 요구하는지 보고, Ubuntu 20.04 컨테이너에 deb를 깔아 CSV를 내보내 본다.
+- 엑셀 처리 프로그램과 문서 추출 사이드카(`ieum-parse-sidecar`)는 빌드 기계의 glibc가 아니라 glibc 2.28 기준으로 링크한다(`cargo zigbuild`, 기준 값은 워크플로의 `LINUX_GLIBC_FLOOR`). 빌드는 묶음 안의 실행 파일과 라이브러리가 모두 이 기준 안의 glibc만 요구하는지 보고, Ubuntu 20.04 컨테이너에 deb를 깔아 CSV를 내보내 본다.
 - 비밀 값을 쓰지 않는다. **release_tag**를 적고 `main`에서 실행하면, 빌드가 통과한 뒤 그 태그의 이미 공개된 릴리스에 AppImage, deb, rpm, `latest-linux.yml`을 붙인다(빌드한 버전과 태그가 같을 때만). 비워 두면 결과물만 남는다. 순서는 `docs/releasing.ko.md`의 "Linux 설치 파일"이다.
 - Linux(x64)에서 직접 만들 때(`rpm` 패키지가 설치되어 있어야 한다): `npm ci`, `npm run build:all`, `npm run dist:linux -w @genoffice/shell -- --publish never`.
+
+## 내장 Python (결정 0232)
+
+설치본에 싣는 Python과 꾸러미는 `apps/shell/build/bundled-python.lock.json` 하나가 정한다. 런타임 묶음(python-build-standalone)의 주소와 SHA-256, 꾸러미마다 판과 해시, 자체 점검에서 import할 모듈(`selfCheck`)이 들어 있다. 기대는 꾸러미까지 모두 적는다. pip는 `--no-deps --require-hashes --only-binary`로 돈다.
+
+- **준비.** 패키징(`electron-builder`의 `beforePack`)이 대상마다 `node tools/prepare-bundled-python.mjs --platform <운영체제> --arch <CPU>`를 돌린다. 결과는 `apps/shell/python-runtime/<운영체제>-<CPU>`(git에 넣지 않음)이고, 설치본의 `resources/python`으로 복사된다. 손으로 미리 돌려 둘 수도 있다.
+- **처음 한 번은 인터넷이 필요하다.** 런타임 묶음과 꾸러미를 받는다. 받은 것은 `apps/shell/python-runtime/.cache`에 두고, 같은 고정 파일로 다시 돌리면 아무것도 받지 않는다. 다른 운영체제·CPU 판을 만들 때는 이 PC용 런타임을 먼저 받아 pip를 돌린다.
+- **실패하면.** Windows는 패키징이 멈춘다(`IEUM_ALLOW_NO_PYTHON=1`이면 Python 없이 만든다). macOS·Linux는 경고를 내고 Python 없이 만든다. 그 판은 대체 스킬로 돈다. 빌드 기록에서 `WARNING: the bundled Python runtime`을 찾아본다.
+- **macOS 서명.** 서명 뒤 검사가 Python의 모든 Mach-O 파일을 `codesign --verify --strict`로 본다. 배포판(`GENOFFICE_MAC_SIGN=1`)은 Developer ID와 강화 런타임까지 본다. Mac 빌드 워크플로는 Python의 CPU 종류도 확인한다.
+- **판 올리기.**
+  1. `bundled-python.lock.json`의 `python`·`release`와 런타임 주소·SHA-256, 꾸러미의 `version`을 고친다. 꾸러미를 더하면 그것이 기대는 꾸러미도 함께 적는다.
+  2. `node tools/prepare-bundled-python.mjs --lock`으로 꾸러미 해시를 PyPI에서 다시 받는다.
+  3. `node tools/prepare-bundled-python.mjs`로 이 PC용을 만들어 자체 점검이 통과하는지 본다.
+  4. `selfCheck`를 바꿨으면 `apps/shell/src/main/bundled-python/bundled-python.ts`의 `SELF_CHECK_MODULES`도 같게 고친다(시험이 둘을 맞춰 본다).
+  5. `NOTICE`의 "Bundled Python runtime"에 판과 라이선스를 고친다.
+  6. 설치본 크기 변화를 기록한다(지금 Windows 압축 약 34MB).
+- pypdfium2는 macOS 13 이상용 휠만 있어 macOS 판은 `macosx_13_0`을 기준으로 받는다. macOS 12에서는 그 꾸러미가 뜨지 않을 수 있다(`docs/tracking/status.md`).
 
 ## 새 버전 내기
 
@@ -203,11 +237,25 @@ npm run typecheck
 ```
 
 - 엔진 밖의 파일까지 고치는 커밋은 엔진 쪽 변경만 받는다. 화면 문구 파일, 껍데기 앱의 뒷단, AI 연결부에서 충돌이 나면 이 프로젝트의 것을 남긴다.
-- 원본이 화면 문구 키를 늘렸으면 21개 언어 모두에 들어왔는지 형 검사로 확인한다.
+- 원본이 화면 문구 키를 늘렸으면 22개 언어 모두에 들어왔는지 형 검사로 확인한다.
 - 옮긴 뒤 위의 검사 전체와, 건드린 엔진 패키지의 테스트를 돌린다.
 - `packages/pdf2docx`(결정 0058)에는 원본과 다른 동작이 있다. `packages/docx-engine`(결정 0092)은 지금 원본과 같지만, 다시 고치게 되면 같은 절에 적는다. 그 패키지의 `AGENTS.md` "원본과 다른 점"에 적힌 시험이 옮긴 뒤에도 통과하는지 본다. 충돌이 나면 그 목록의 동작을 남긴다. 원본이 같은 수정을 받아들였으면 그 항목을 지운다.
 - `packages/pptx-engine`·`packages/pptx-ops`에도 원본과 다른 동작이 있다(결정 0094: 강조 색·문자 간격 쓰기, 도형 숨기기·이름). 두 패키지의 `AGENTS.md` "원본과 다른 점"의 시험으로 같은 확인을 한다.
+- HTML·슬라이드 편집기의 옛 질문 도구 `ask_clarification`과 그 카드(`ClarifyCard`, 슬라이드 `question-card-adapter.ts`)는 이 프로젝트에서 없앴다(결정 0164). 원본에는 남아 있으니, 원본의 AI 쪽 변경이 그 도구를 다시 들고 오면 받지 않는다. 질문은 공용 `ask_questions`(A2UI v1.0 카드) 하나로 한다.
 - `packages/xlsx-gateway`에도 원본과 다른 동작이 있다(결정 0112: 한셀 `styles.xml`의 호환 블록 보존). 같은 방식으로 그 패키지 `AGENTS.md` "원본과 다른 점"의 시험을 돌린다.
+
+## 한글 고수 사본 다시 맞추기 (결정 0233)
+
+기본 스킬 `hangeul-gosu`(`apps/shell/resources/builtin-skills/hangeul-gosu`)는 원 저장소(`yoorrard/hangeul-gosu`) 3.7.0(커밋 `345ed29`)에 이음오피스의 변경을 얹은 사본이다. 처음 낸 PR 다섯(#1~#5)은 3.7.0에 들어갔다. 활동지 생각 틀·형성평가 조판(결정 0236)은 원 저장소 PR #8(사본 저장소 `pblsketch/hangeul-gosu`의 가지 `feat/worksheet-thinking-quiz`)로 냈고 사본에는 먼저 실었다.
+
+1. 원 저장소가 PR을 받으면 그 커밋을, 아니면 `ieum/combined`를 새 바탕에 다시 얹은 커밋을 고른다.
+2. 그 커밋의 저장소 파일을 줄바꿈 변환 없이 사본 폴더에 덮어쓴다. 다음은 빼고 둔다: `docs/images`, `tools/rhwp_www`, `install.*`, `tools/setup_renderer.sh`, `requirements.txt`, `.claude-plugin/`, `gemini-extension.json`, `.github/`, `.gitignore`, `samples/images`(다른 회사 AI 그림 서비스의 약관을 따르는 그림).
+3. 이음오피스 쪽 파일을 지킨다. `SKILL.md` 앞머리의 `metadata.ieum-editors: hwp`와 그 바로 뒤의 "이음오피스에서" 절, `ieumoffice-basic.md`다. 원 저장소가 받지 않은 변경이 있으면 그것도 남긴다.
+4. 꾸러미가 바뀌었으면(`requirements.txt`) 위 "내장 Python"의 판 올리기를 한다.
+5. `builtin-skills.json`의 `commit`과 `NOTICE`의 바탕 커밋·고친 내용을 고친다. 원 저장소가 모든 변경을 받아 이음오피스 쪽 파일만 다르면 `NOTICE`의 고친 내용을 그만큼 줄인다.
+6. `apps/shell/tests/user-skills-gosu-builtin.test.ts`, `apps/shell/tests/gosu-build.test.ts`, `e2e/hwp-build-document.spec.ts`를 돌린다.
+
+`.prettierignore`가 이 폴더의 서식 변경을 막는다.
 
 ## 한글 엔진(rhwp) 다시 빌드하기
 
@@ -223,6 +271,45 @@ npm run test -w @genoffice/hwp                      # 엔진 시험(engine-layou
 - 패치는 `vendor/rhwp-core/patches/`에 번호 순으로 두고 `package.json`의 `rhwp.patches`에 적는다. 만드는 방법은 같은 태그를 받은 rhwp 사본에서 커밋한 뒤 `git format-patch`로 뽑는 것이다.
 - 패치 묶음이 바뀌면 `package.json`의 버전(`0.8.7-ieum.N`)을 올리고 `package-lock.json`의 같은 항목도 고친다.
 - 빌드에는 10분 남짓 걸린다. 빌드 뒤 `rhwp.js`·`rhwp.d.ts`가 npm의 같은 버전과 같은지, WASM에 이 PC의 사용자 폴더 경로가 없는지 본다(스크립트가 경로를 검사한다).
+
+## HWP 5 컨테이너 WASM(`hwp5-wasm`) 다시 빌드하기
+
+HWP 5 OLE2 컨테이너 읽기·다시 쓰기·변경 추적 스트림 제거를 맡는 `packages/hwp5-wasm`은 미리 빌드해 `packages/hwp5-wasm/pkg/`에 커밋해 둔다(결정 0156). 일반 앱 빌드(`npm run build:all`)와 CI는 `wasm-pack`을 돌리지 않는다. `packages/hwp5-wasm/src/**/*.rs`, `Cargo.toml`, `Cargo.lock`을 고쳤을 때만 다시 빌드한다.
+
+```bash
+export PATH="$HOME/.cargo/bin:$PATH"
+cargo install wasm-pack --version 0.15.0 --locked   # 처음 한 번
+node tools/build-hwp5-wasm.mjs                      # wasm-pack --target web --release → 경로 치환·누출 검사 → pkg/manifest.json 갱신
+npm run test -w @genoffice/hwp5-wasm                # freshness(소스·WASM SHA-256)와 경로 누출·기능 시험
+```
+
+- `pkg/manifest.json`의 `sourceSha256`과 `wasmSha256`이 맞지 않으면 `packages/hwp5-wasm/tests/freshness.test.ts`가 실패한다. 소스를 고친 뒤 재빌드 없이 커밋하지 않는다.
+
+## 고급 인쇄 배치 WASM(`print-layout-wasm`) 다시 빌드하기
+
+고급 인쇄 배치의 PDF 쪽 재배치·가로 면 회전·회색조 PDF 생성·픽셀 변환·PNG 인코딩을 맡는 `packages/print-layout/wasm`은 미리 빌드해 `packages/print-layout/wasm/pkg/`에 커밋해 둔다(결정 0158). 일반 앱 빌드(`npm run build:all`)와 CI는 `wasm-pack`을 돌리지 않는다. `packages/print-layout/wasm/src/**/*.rs`, `Cargo.toml`, `Cargo.lock`을 고쳤을 때만 다시 빌드한다.
+
+```bash
+export PATH="$HOME/.cargo/bin:$PATH"
+cargo install wasm-pack --version 0.15.0 --locked   # 처음 한 번
+node tools/build-print-layout-wasm.mjs              # wasm-pack --target web --release → 경로 치환·누출 검사 → pkg/manifest.json 갱신
+npm run test -w @genoffice/print-layout             # freshness(소스·WASM SHA-256), 경로 누출, JS 차분·폴백 시험
+```
+
+- `wasm/pkg/manifest.json`의 `sourceSha256`과 `wasmSha256`이 맞지 않으면 `packages/print-layout/tests/wasm-freshness.test.ts`가 실패한다. 소스를 고친 뒤 재빌드 없이 커밋하지 않는다.
+
+## 화이트보드 엔진 WASM(`whiteboard-engine`) 다시 빌드하기
+
+`.whiteboard` ZIP 입출력·안전 관문·편집 계획·선언형 템플릿 배치·Excalidraw 가져오기를 맡는 `packages/whiteboard-engine/rust`는 미리 빌드해 `packages/whiteboard-engine/pkg/`에 커밋해 둔다. 일반 앱 빌드(`npm run build:all`)와 CI는 `wasm-pack`을 돌리지 않는다. `packages/whiteboard-engine/rust/src/**/*.rs`, `Cargo.toml`, `Cargo.lock`을 고쳤을 때만 다시 빌드한다.
+
+```bash
+export PATH="$HOME/.cargo/bin:$PATH"
+cargo install wasm-pack --version 0.15.0 --locked   # 처음 한 번
+node tools/build-whiteboard-engine.mjs              # wasm-pack --target web --release → 경로 치환·누출 검사 → pkg/manifest.json 갱신
+npm run test -w @genoffice/whiteboard-engine        # freshness(소스·WASM SHA-256), 경로 누출, 엔진 기능 시험
+```
+
+- `pkg/manifest.json`의 `sourceSha256`과 `wasmSha256`이 맞지 않으면 `packages/whiteboard-engine/tests/freshness.test.ts`가 실패한다. 소스를 고친 뒤 재빌드 없이 커밋하지 않는다.
 
 ## draw.io 판 올리기
 

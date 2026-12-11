@@ -1,6 +1,8 @@
 import type { zh } from './zh'
 
 export const es = {
+  appLegacyDocImported:
+    'El archivo .{ext} se abrió como una copia .docx convertida. El original no cambia; al guardar se escribe un nuevo archivo .docx.',
   appScTitle: 'Atajos de teclado',
   appScFilter: 'Buscar atajo',
   appScNone: 'No hay atajos coincidentes',
@@ -55,6 +57,7 @@ export const es = {
     'Este documento contiene texto vertical (se muestra horizontal por ahora; el guardado no se ve afectado)',
   appNewDocCreated:
     'Documento en blanco creado. Describa el contenido que desea generar en el panel de IA de la izquierda',
+  appNewDocCreatedNoAi: 'Documento en blanco creado.',
   appNewFailed: 'Error al crear el documento: {error}',
   appSaveFailed: 'Error al guardar: {error}',
   appAutoSavedAt: 'Guardado automáticamente ({time})',
@@ -97,6 +100,9 @@ export const es = {
   appPrintRangeAll: 'Todas las páginas',
   appPrintRangeCurrent: 'Página actual',
   appPrintRangeCustom: 'Intervalo personalizado',
+  appPrintRangeSelection: 'Selección',
+  appPrintSelectionPreparing: 'Paginando la selección…',
+  appPrintSelectionFailed: 'No se pudo paginar la selección: {error}',
   appPrintRangeHint: 'p. ej. 1,3,5-8',
   appPrintPageCount: '{n} páginas',
   appPrintNoPages: 'No hay páginas para imprimir',
@@ -239,8 +245,6 @@ export const es = {
   appEncConfirmLabel: 'Confirmar contraseña',
   appEncMismatch: 'Las contraseñas no coinciden',
   appRecentDocs: 'Documentos recientes',
-  appSplitPaneLabel: 'Panel dividido (vista previa de solo lectura, desplazamiento independiente)',
-  appRemoveSplit: 'Quitar división',
   appExitReadMode: 'Salir del modo de lectura (Esc)',
   appExpandAiPanel: 'Expandir el panel de edición de IA',
   appAiRail: 'AI',
@@ -314,6 +318,9 @@ export const es = {
   appRulerRightIndent: 'Sangría derecha',
   appRulerLeftMargin: 'Margen izquierdo',
   appRulerRightMargin: 'Margen derecho',
+  appRulerTopMargin: 'Margen superior',
+  appRulerBottomMargin: 'Margen inferior',
+  appRulerVertical: 'Regla vertical',
   appTabLeft: 'Izquierda',
   appTabCenter: 'Centrada',
   appTabRight: 'Derecha',
@@ -389,6 +396,7 @@ export const es = {
   appLangHindi: 'hindi',
   appLangTraditionalChinese: 'chino tradicional',
   appLangVietnamese: 'vietnamita',
+  appLangTurkish: 'turco',
   appWrapTextMenu: 'Ajustar texto',
   appViewImage: 'Ver imagen',
   appSaveImageAs: 'Guardar imagen como…',
@@ -482,6 +490,12 @@ export const es = {
   appLatexPlaceholder: 'p. ej., x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}',
   appLatexPreviewHint: 'Escriba LaTeX para ver una vista previa',
   appPreviewUnavailable: 'No se puede generar la vista previa',
+  appMathTypeConvertNote:
+    'Ecuación de MathType — al guardar se convertirá en una ecuación nativa de Word (OMML).',
+  appMathTypeConvertOnlyNote:
+    'Esta ecuación de MathType utiliza estructuras fuera del subconjunto de LaTeX. Puede convertirla directamente a una ecuación nativa de Word (OMML) conservando su diseño.',
+  appMathTypeConvertAction: 'Convertir y actualizar',
+  appMathTypeEditHint: 'Ecuación de MathType (doble clic para editar o convertir)',
   appInlineEquationToggle: 'Ecuación en línea (se inserta en el cursor y fluye con el texto)',
   appInsertNewEquation: 'π Insertar nueva ecuación (LaTeX)…',
   appEqCircleArea: 'Área del círculo',

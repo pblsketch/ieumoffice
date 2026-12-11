@@ -102,8 +102,29 @@ register({
     pageIndex(m.pageIndex, ctx, 'markup.pageIndex')
     if (!['highlight', 'underline', 'strikeout', 'squiggly'].includes(m.type))
       throw new GuidedError('markup.type must be highlight | underline | strikeout | squiggly')
-    if (!Array.isArray(m.quads) || m.quads.length === 0)
+    // save-pdf's validMarkup() refuses a malformed quad/color while building
+    // the appearance stream, but it only skipped the markup: the op reported
+    // success and the save silently dropped it. Fail in the plan instead.
+    const color = m.color
+    if (
+      !Array.isArray(color) ||
+      color.length !== 3 ||
+      !color.every((c) => typeof c === 'number' && Number.isFinite(c) && c >= 0 && c <= 1)
+    ) {
+      throw new GuidedError('markup.color must be three numbers in 0..1')
+    }
+    if (
+      !Array.isArray(m.quads) ||
+      m.quads.length === 0 ||
+      !m.quads.every(
+        (q) =>
+          Array.isArray(q) &&
+          q.length === 8 &&
+          q.every((v) => typeof v === 'number' && Number.isFinite(v)),
+      )
+    ) {
       throw new GuidedError('markup.quads must hold at least one 8-number quad')
+    }
   },
   apply(op, s) {
     const m = op.markup as MarkupInput
@@ -379,6 +400,7 @@ register({
       ...(op.baseInk ? { baseInk: op.baseInk as string } : {}),
       ...(op.baseFont ? { baseFont: op.baseFont as LocalTextEdit['baseFont'] } : {}),
       ...(op.paper ? { paper: op.paper as string } : {}),
+      ...(op.scanLayer === true ? { scanLayer: true as const } : {}),
     }
     const i = s.textEdits.findIndex((e) => e.id === edit.id)
     return {
@@ -434,9 +456,14 @@ register({
   apply(op, s) {
     const patch = op.input as Partial<TextInsertInput>
     return {
-      textInserts: s.textInserts.map((e) =>
-        e.id === op.id ? { ...e, input: { ...e.input, ...patch } } : e,
-      ),
+      textInserts: s.textInserts.map((e) => {
+        if (e.id !== op.id) return e
+        const input = { ...e.input, ...patch }
+        // selection styles index the old text: a retyped insert can't keep them
+        if (patch.text !== undefined && patch.text !== e.input.text && !patch.styleRuns)
+          delete input.styleRuns
+        return { ...e, input }
+      }),
     }
   },
 })
@@ -478,6 +505,7 @@ register({
       ...(typeof op.origAbove === 'boolean' ? { origAbove: op.origAbove } : {}),
       ...(op.staticFill ? { staticFill: op.staticFill as StaticFormFillRecord } : {}),
       ...(typeof op.opacityBase === 'string' ? { opacityBase: op.opacityBase } : {}),
+      ...(op.scanPatch === true ? { scanPatch: true as const } : {}),
     }
     return { imageEdits: [...s.imageEdits, added] }
   },

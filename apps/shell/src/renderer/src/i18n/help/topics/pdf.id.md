@@ -7,10 +7,11 @@ Editor PDF punya lima tab di pita: **Beranda / Anotasi / Edit / Halaman / Tampil
 - Bilah sisi kiri: **Gambar mini** (klik untuk melompat, rentang yang terlihat disorot) atau **Kerangka** (bookmark, jika ada).
 - Zoom: kendali rasio di kanan bawah; ctrl+roda mengubah tingkat zoom.
 - Zoom saat dibuka: **Saat dibuka** di tab Tampilan memilih tampilan awal PDF yang baru dibuka: sesuaikan lebar, sesuaikan halaman, atau zoom 50% sampai 200%. PDF yang zoomnya Anda ubah sendiri akan dibuka lagi dengan zoom itu.
-- Menggeser tampilan: aktifkan **Alat Tangan** (tab Beranda dan Tampilan) lalu seret untuk menggeser halaman ke segala arah. Selama aktif, menyeret tidak memilih teks dan klik biasa tetap membuka tautan. Menyeret sambil menahan tombol tengah (roda) menggeser tampilan tanpa alat ini. Esc atau memilih alat lain mematikannya.
+- Menggeser tampilan: aktifkan **Alat Tangan** (tab Beranda dan Tampilan) lalu seret untuk menggeser halaman ke segala arah. Selama aktif, menyeret tidak memilih teks dan klik biasa tetap membuka tautan. Menyeret sambil menahan tombol tengah (roda) menggeser tampilan tanpa alat ini. Esc atau memilih alat lain mematikannya. Saat tidak ada teks yang dipilih, tekan H untuk menyalakan atau mematikannya. Satu klik tombol tengah memulai gulir otomatis.
 - Rotasi: per halaman atau semua halaman dari menu Halaman; rotasi ditulis kembali saat menyimpan.
 - Cari: ctrl+F untuk mencari seluruh teks dengan semua hasil disorot.
 - PDF terenkripsi: akan muncul Kotak Dialog Kata Sandi (jendela kecil tersendiri) untuk membukanya; kata sandi hanya dipakai untuk sesi ini. Dokumen seperti ini dapat disunting dan disimpan; saat disimpan, kata sandinya tetap ada. **Anotasi → Lindungi** menetapkan, mengubah, atau menghapus kata sandi dan hal yang boleh dilakukan pembaca.
+- Di tab **Tampilan**, pilih **Presentasikan** atau tekan F5 untuk memulai dari halaman pertama dalam layar penuh. Ctrl+F5 memulai dari halaman saat ini. Tekan Page Up dan Page Down untuk mundur atau maju satu halaman, lalu tekan Esc untuk keluar.
 
 ## Memilih teks dan memberi markup (Anotasi)
 
@@ -32,10 +33,10 @@ Catatan:
 
 ## Alat gambar (Anotasi)
 
-Enam alat: **Gambar, Persegi, Elips, Panah, Catatan**, ditambah **Redaksi area** pada tab Anotasi.
+Alat gambar: **Gambar, Persegi, Elips, Garis lurus, Panah, Catatan**, ditambah **Redaksi area** pada tab Anotasi.
 
 - Tiap alat adalah sakelar: klik untuk mengaktifkan; **alatnya menonaktifkan diri sendiri begitu sebuah bentuk ditempatkan** (klik lagi alatnya untuk melanjutkan); mengklik alat yang aktif juga menonaktifkannya.
-- Ik mengikuti lebar goresan; persegi/elips/panah digambar dengan menyeret; warna diambil dari palet gambar.
+- Ik mengikuti lebar goresan; persegi/elips/garis lurus/panah digambar dengan menyeret; warna diambil dari palet gambar.
 - Bentuk yang ditempatkan dapat dipilih, dihapus, diseret, dan (persegi/elips) diubah ukurannya.
 - **Menutupi konten, alur lengkapnya** (menyembunyikan satu baris teks):
 
@@ -72,6 +73,8 @@ Enam alat: **Gambar, Persegi, Elips, Panah, Catatan**, ditambah **Redaksi area**
 
 - **Putar / Hapus halaman / Ubah urutan**: seret gambar mini untuk mengubah urutan; penghapusan meminta konfirmasi.
 - **Beberapa halaman sekaligus**: klik gambar mini sambil menahan Ctrl atau Shift untuk memilih beberapa halaman. Delete menghapusnya; Ctrl+C, Ctrl+X, dan Ctrl+V menyalin, memotong, dan menempelkannya. Halaman yang disalin juga dapat ditempel ke tab PDF lain, dan hasil tempel langsung disimpan ke file. Jika gambar mini ditutup, tombol di tepi kiri area halaman membukanya kembali.
+- **Gambar sebagai halaman**: seret file gambar (JPG, PNG, WebP, GIF, BMP) dari pengelola file. Dijatuhkan di antara gambar mini, gambar masuk di tempat itu; dijatuhkan pada halaman di tampilan utama, gambar masuk sebelum halaman itu dari separuh atas atau sesudahnya dari separuh bawah. Setiap gambar menjadi satu halaman seukuran halaman di sebelahnya, mendatar untuk gambar lebar. Hasilnya langsung disimpan ke file.
+- **PDF sebagai halaman**: seret file PDF dari pengelola file dan jatuhkan di antara gambar mini; semua halaman tiap PDF masuk di tempat itu dengan ukuran aslinya. Beberapa file sekaligus, PDF dan gambar bercampur sekalipun, masuk sesuai urutan dijatuhkan (PDF dengan semua halamannya, gambar sebagai satu halaman). PDF yang dilindungi kata sandi menanyakan kata sandinya; Batal hanya melewati file itu dan sisanya tetap masuk. Jika ada file yang tidak bisa ditambahkan, pemberitahuan menyebut jumlahnya. PDF yang dijatuhkan di tampilan utama terbuka di tab baru seperti sebelumnya; jika dijatuhkan bersama gambar, gambarnya menjadi halaman dan PDF-nya terbuka di tab baru. Jika dokumen yang terbuka hanya-baca atau dilindungi kata sandi, tidak ada yang ditambahkan dan pemberitahuan menjelaskan alasannya. Hasilnya langsung disimpan ke file, dan satu kali Urungkan (Ctrl+Z) menghapus semua yang ditambahkan oleh seretan itu.
 - **Impor halaman**: tarik halaman dari PDF lain ke dalam dokumen. **Sisipkan halaman kosong** menambahkan satu halaman kosong.
 - **Ganti halaman** menukar sebuah rentang dengan halaman dari tempat lain; **Pangkas halaman** memotong tepinya, dengan opsi menerapkannya ke semua halaman.
 - **Ukuran halaman** menskalakan ulang setiap halaman ke satu ukuran kertas; **Balik urutan** membalik dokumen dari ujung ke ujung.
@@ -85,7 +88,7 @@ Enam alat: **Gambar, Persegi, Elips, Panah, Catatan**, ditambah **Redaksi area**
 - **Ekspor sebagai Word… / PowerPoint… / Excel…** di menu File, atau ketiganya dari **Konversi PDF** pada pita — semuanya lokal, tanpa unggahan. .pptx keluar dengan satu slide per halaman dan .xlsx dengan satu lembar kerja per halaman. Masing-masing menanyakan tempat penyimpanan.
 - **PDF ke HWP** di **Konversi PDF** pada pita mengubah PDF menjadi dokumen HWP di tab HWP baru. Pilih **Impor** (가져오기) di jendela impor PDF yang muncul di tab; dokumen dibuat di tab itu, dan penyimpanan pertama menanyakan tempat untuk .hwp atau .hwpx. PDF aslinya tetap seperti semula, dan konversi berjalan di PC ini. Apakah teks masuk sebagai paragraf yang mengalir mengikuti halaman atau sebagai kotak teks tetap dipilih di opsi (환경 설정) tab HWP, bagian impor PDF.
 - Konversi yang sama juga dapat dimulai dari tab HWP. Pilih PDF dengan **File** ▸ **Impor PDF…**, lalu tab HWP baru terbuka dengan jendela impor PDF yang sama. Dokumen di tab tempat menu digunakan tetap seperti semula.
-- **Cetak**: urutan dan rotasi saat ini melalui dialog sistem; rentang halaman didukung.
+- **Cetak**: urutan dan rotasi saat ini melalui dialog sistem. Anda bisa mencetak rentang halaman atau halaman yang dipilih di gambar mini, dan memilih di **Tata letak halaman** beberapa halaman per lembar, buklet, skala abu-abu, dan lainnya.
 
 ## Menyimpan
 

@@ -46,12 +46,14 @@ export const es = {
     'Este inicio de sesión usa una clave de API o una cuenta de pago por consumo, o no se pudo confirmar su tipo. «Usar de todos modos» permite que la IA funcione con esta conexión, y cada solicitud se factura a esa cuenta.',
   connectTitle: 'Conecta una IA para empezar',
   connectBody:
-    'La IA funciona con la suscripción de Claude o ChatGPT que ya tienes. No hace falta ninguna clave de API.',
+    'La IA funciona con la suscripción de Claude, ChatGPT o Google Antigravity que ya tienes. No hace falta clave API.',
   connectProviderTitle: 'La conexión de {provider} no se puede usar ahora',
+  connectRequestHeld:
+    'Su solicitud se enviará cuando la conexión funcione. Si cambia el texto, no se enviará automáticamente.',
   connectKeyBody:
     'La configuración de {provider} no está terminada. Complétala en Ajustes o elige otra IA.',
   errNotConnected:
-    'No hay ninguna IA conectada. Conecta primero una suscripción de Claude o Codex, o una IA gratuita.',
+    'No hay ninguna IA conectada. Conecta primero una suscripción de Claude, ChatGPT, Codex o Antigravity, o una IA gratuita.',
   errNotInstalled: 'No se encontró el programa {provider} en este PC.',
   errSignedOut: 'La sesión de {provider} ha caducado. Vuelve a iniciar sesión para continuar.',
   errRateLimit: 'Se ha agotado el límite de la suscripción de {provider}.',
@@ -70,7 +72,7 @@ export const es = {
     'Se alcanzó el límite por hora de solicitudes automáticas. Volverán a ser posibles a las {time}.',
   connectFreeHint:
     '¿No tienes suscripción? Puedes conectar una IA gratuita en Ajustes en un minuto aproximadamente.',
-  actionConnectFree: 'Conectar una IA gratuita',
+  actionConnectFree: 'Conectar con una clave de API',
   errFreeLimit:
     'Se agotó el uso gratuito de hoy. Vuelve a intentarlo mañana o elige otra IA en Ajustes.',
   errFreeLimitReset: 'Se agotó el uso gratuito de hoy. Podrás volver a usarlo a las {time}.',
@@ -84,7 +86,7 @@ export const es = {
   usageWindowSevenDay: 'Límite de 7 días',
   noticeTitle: 'Antes de usar la IA con tu suscripción',
   noticeSend:
-    'El contenido del documento y tu conversación se envían a Anthropic u OpenAI con tu propia cuenta. Cada solicitud lleva además el nombre, el título y la descripción de cada habilidad configurada como «Decide la IA»; también se envían las habilidades que se usan y los archivos de habilidad que lee la IA.',
+    'El contenido del documento y tu conversación se envían a Anthropic, OpenAI o Google con tu propia cuenta. Cada solicitud lleva además el nombre, el título y la descripción de cada habilidad configurada como «Decide la IA»; también se envían las habilidades que se usan y los archivos de habilidad que lee la IA.',
   noticeTraining:
     'Que ese contenido se use para entrenar IA depende de los ajustes de tu propia cuenta en esa empresa.',
   noticeCodexHistory:
@@ -124,7 +126,7 @@ export const es = {
   stepLogin: 'Iniciar sesión',
   stepReady: 'Conectado',
   installReturnNote:
-    'Cuando termine la instalación en esa ventana, vuelve aquí. La aplicación vuelve a comprobarlo sola.',
+    'Mientras descarga, esa ventana puede no mostrar nada durante unos minutos. No la cierres. Cuando termine la instalación, vuelve aquí. La aplicación vuelve a comprobarlo sola.',
   loginHowNote:
     'Al pulsarlo se abre un navegador. Inicia sesión con tu cuenta de {vendor} y pulsa Permitir; la conexión se completa sola.',
   signingInStalledNote:
@@ -195,4 +197,11 @@ export const es = {
   errOffInApp:
     '{provider} está desactivado en esta aplicación, así que no se ejecutó nada. Puedes volver a usarlo en Configuración → IA.',
   guideBadgeOff: 'Desactivado',
+  guidePathAntigravityTitle: 'Uso Google Antigravity',
+  guidePathAntigravityBody:
+    'Inicia sesión en el programa Antigravity de Google con tu cuenta de Google para usar tu plan de Google AI.',
+  antigravityCardNote:
+    'Funciona en el panel de IA y en el modo Agente mediante el protocolo oficial ACP de Antigravity CLI. Según las condiciones de Google, sus empleados y contratistas pueden ver lo que se intercambia, y puede usarse para mejorar productos de Google, así que no envíes material confidencial. Si se usa para mejoras se decide en la configuración de Antigravity. Solo para mayores de 18 años. Al ejecutarse desde esta aplicación, no se gastan créditos de IA al superar el límite del plan.',
+  errChatOnly:
+    'La conexión de {provider} solo funciona en el chat de IA. Para esta tarea, elige otra IA en Configuración → IA.',
 } satisfies Record<keyof typeof zh, string>

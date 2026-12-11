@@ -576,6 +576,11 @@ export const ko = {
   appSavingEdits: '편집 {count}개를 저장하는 중…',
   appSaveCanceled: '저장을 취소했습니다.',
   appSaved: '저장했습니다.',
+  appEditWhileSaving: '저장하는 중입니다. 끝난 뒤 다시 해 주세요.',
+  appTypedWhileSaving: '저장하는 동안 입력한 칸은 아직 저장되지 않았습니다.',
+  appChangeWhileSavingLost: '저장하는 동안 한 변경을 남기지 못했습니다. 다시 해 주세요.',
+  appSaveOtherWorkbook: '이 저장은 더 이상 열려 있지 않은 통합 문서의 것이라 취소했습니다.',
+  appPictureSheetGone: '그림을 놓은 시트가 더 이상 없습니다.',
   appSaveFailed: '통합 문서를 저장할 수 없습니다.',
   appCfRuleUnsaveable:
     '이 조건부 서식 규칙은 xlsx로 저장할 수 없습니다. 다른 규칙 유형을 사용하세요.',
@@ -1343,6 +1348,8 @@ export const ko = {
   appBorderBottom: '아래쪽 테두리',
   appBorderLeft: '왼쪽 테두리',
   appBorderRight: '오른쪽 테두리',
+  appBorderDiagonalDown: '＼ 사선',
+  appBorderDiagonalUp: '／ 사선',
   appBorderNone: '테두리 없음',
   appBorderColor: '테두리 색',
   appGroupAlignment: '맞춤',
@@ -1592,4 +1599,11 @@ export const ko = {
   // ── ODS import ──
   appOdsImportNotice: 'ODS를 xlsx 사본으로 열었습니다. 저장하면 xlsx로 저장됩니다.',
   appOdsFormulasDropped: '수식 {count}개는 값만 남겼습니다.',
+  appWorkbookLoadFailedTitle: '새 통합 문서를 열지 못했습니다',
+  appWorkbookLoadFailedBody:
+    '임시 파일 생성이나 불러오기에 실패했습니다. 데이터 유실을 막기 위해 임시 편집으로 전환하지 않았습니다.',
+  appWorkbookLoadRetry: '다시 시도',
+  appChartFilterApplied: '필터 적용: {value}',
+  appChartFilterCleared: '필터 해제: {value}',
+  appChartFilterBroken: '연결된 필터 셀을 찾을 수 없어 클릭 필터를 해제했습니다.',
 } satisfies Record<keyof typeof zh, string>

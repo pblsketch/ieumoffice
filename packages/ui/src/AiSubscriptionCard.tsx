@@ -285,7 +285,7 @@ export function AiConnectPrompt({
   onOpenConnectHelp,
   ...actions
 }: AiSubscriptionCardActions & {
-  readonly choice: AiProviderChoice
+  readonly choice: AiProviderChoice & { readonly requestHeld?: boolean | undefined }
   readonly statuses: AiSubscriptionStatuses
   readonly lang: Lang
   readonly disabled?: boolean | undefined
@@ -315,14 +315,14 @@ export function AiConnectPrompt({
       className="ai-sub-prompt"
       data-reason={choice.connected ? undefined : choice.reason}
     >
-      <div className="ai-sub-prompt-head">
-        <span className="ai-sub-prompt-mark">
-          <AiMark size={18} />
-        </span>
-        <h3 className="ai-sub-prompt-title">{aiSubscriptionText(lang, view.titleKey, params)}</h3>
-      </div>
+      <h3 className="ai-sub-prompt-title">{aiSubscriptionText(lang, view.titleKey, params)}</h3>
       {view.bodyKey && (
         <p className="ai-sub-prompt-body">{aiSubscriptionText(lang, view.bodyKey, params)}</p>
+      )}
+      {choice.requestHeld && (
+        <p className="ai-sub-prompt-body" data-note="request-held" role="status">
+          {aiSubscriptionText(lang, 'connectRequestHeld')}
+        </p>
       )}
       {view.free && (
         // nothing is connected: ask which AI the user has, then walk that one path

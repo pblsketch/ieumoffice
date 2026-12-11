@@ -12,7 +12,12 @@
   justify-content: center;
   padding: 5vh 24px;
   background: var(--color-bg-overlay);
-  backdrop-filter: blur(4px);
+}
+
+/* asked for while the first-run welcome window (1000) is up: a dropped skill's
+   preview must be read above it; the first-connection notice (1100) still leads */
+.set-overlay.over-welcome {
+  z-index: 1050;
 }
 
 .set-dialog {
@@ -20,7 +25,7 @@
   flex-direction: column;
   width: min(960px, 100%);
   height: min(720px, 90vh);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   color: var(--text-primary);
   box-shadow: var(--shadow-modal-strong);
@@ -32,12 +37,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 22px;
+  padding: 16px 24px;
 }
 
 .set-title {
   margin: 0;
-  font-size: 20px;
+  /* the dialog name heads the section list; each section carries its own larger title */
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -46,8 +52,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border: none;
   border-radius: 8px;
   background: none;
@@ -69,7 +75,7 @@
 .set-nav {
   flex-shrink: 0;
   width: 232px;
-  padding: 8px 14px 16px;
+  padding: 8px 16px 16px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -78,7 +84,7 @@
 .set-nav-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   padding: 8px 12px;
   border: none;
@@ -102,12 +108,13 @@
 }
 
 .set-nav-item.active {
-  background: var(--bg-hover);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 
 .set-nav-item.active svg {
-  color: var(--text-primary);
+  color: var(--accent);
 }
 
 .set-nav-dot {
@@ -124,7 +131,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 28px 24px;
+  padding: 0 24px 24px;
   overflow-y: auto;
   /* height of the sticky title row, so focus/scroll-into-view lands below it */
   scroll-padding-top: 49px;
@@ -138,8 +145,8 @@
 }
 
 .set-pane-title {
-  margin: 8px 0 18px;
-  font-size: 18px;
+  margin: 8px 0 16px;
+  font-size: 22px;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.2;
@@ -154,8 +161,8 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  margin: 0 -28px 12px;
-  padding: 8px 28px 12px;
+  margin: 0 -24px 12px;
+  padding: 8px 24px 12px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--surface);
 }
@@ -181,9 +188,9 @@
 .set-field {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
   min-height: 52px;
-  padding: 10px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -197,7 +204,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
 }
 
 .set-field-label {
@@ -219,7 +226,7 @@
 .set-field-stack {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -227,6 +234,18 @@
   font-size: 12px;
   line-height: 1.45;
   color: var(--text-secondary);
+}
+
+/* About: the contact address is copied, so it reads as a value */
+.set-field-email {
+  color: var(--text-primary);
+  user-select: text;
+}
+
+/* About: the notices are one paragraph after another, not columns */
+.set-legal {
+  gap: 8px;
+  padding: 4px 0;
 }
 
 /* MCP service row: the label + description + status stack reads better with the
@@ -244,7 +263,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 3px;
+  margin-top: 2px;
 }
 
 .set-status-dot {
@@ -270,7 +289,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -278,7 +297,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
 }
 
 /* MCP pane: compact action group in a config/log head row */
@@ -292,7 +311,7 @@
 /* MCP pane: copyable config snippet */
 .set-code {
   margin: 0;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: 8px;
   background: var(--surface-subtle);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -322,7 +341,7 @@
   height: 22px;
   padding: 0;
   border: none;
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--bg-hover-strong);
   cursor: pointer;
   transition: background 0.15s ease;
@@ -342,7 +361,7 @@
 }
 
 .set-switch[aria-checked='true'] {
-  background: var(--color-btn-primary);
+  background: var(--accent);
 }
 
 .set-switch[aria-checked='true']::after {
@@ -458,7 +477,7 @@
   display: inline-flex;
   align-items: center;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: none;
   border-radius: 8px;
   background: var(--bg-hover);
@@ -495,7 +514,7 @@
 
 .set-pane-footer {
   margin-top: auto;
-  padding-top: 20px;
+  padding-top: 16px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -508,7 +527,7 @@
   flex-shrink: 0;
   width: 46%;
   min-width: 200px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
   font: inherit;
@@ -553,7 +572,7 @@
   gap: 6px;
   min-width: 0;
   margin-right: auto; /* status hugs the left edge, action buttons stay right */
-  padding: 4px 10px 4px 8px;
+  padding: 4px 12px 4px 8px;
   border: 1px solid var(--border-subtle);
   border-radius: 999px;
   font-size: 12px;
@@ -600,8 +619,8 @@
 }
 
 .set-pane-subtitle {
-  margin: 28px 0 4px;
-  font-size: 14px;
+  margin: 32px 0 4px;
+  font-size: 17px;
   font-weight: 600;
   color: var(--text);
 }
@@ -609,8 +628,8 @@
 .set-pane-subhead {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 28px 0 4px;
+  gap: 8px;
+  margin: 32px 0 4px;
 }
 
 .set-pane-subhead .set-pane-subtitle {
@@ -627,7 +646,7 @@
 
 .set-intg-hero {
   margin: 8px 0 4px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border-radius: 12px;
   background: var(--surface-subtle);
 }
@@ -736,7 +755,7 @@
 }
 
 .set-intg-details {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .set-intg-details > summary {
@@ -760,7 +779,7 @@
 }
 
 .set-intg-part + .set-intg-part {
-  margin-top: 28px;
+  margin-top: 32px;
   padding-top: 8px;
   border-top: 1px solid var(--border-subtle);
 }
@@ -769,7 +788,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 22px 0 2px;
+  margin: 24px 0 2px;
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
@@ -797,7 +816,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -822,7 +841,7 @@
   align-items: center;
   gap: 8px;
   margin-top: 4px;
-  padding: 6px 6px 6px 10px;
+  padding: 6px 6px 6px 12px;
   border-radius: 8px;
   background: var(--bg-hover);
 }
@@ -865,8 +884,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin: 0 0 10px;
-  padding: 10px 12px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
   border-radius: 8px;
   background: var(--bg-hover);
 }
@@ -876,7 +895,7 @@
 }
 
 .set-intg-notice {
-  padding: 0 0 10px;
+  padding: 0 0 8px;
 }
 
 .set-intg-path {
@@ -886,7 +905,7 @@
 /* Settings → About: the one-click update entry next to the version row */
 .set-update-btn {
   flex-shrink: 0;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border: none;
   border-radius: 6px;
   background: var(--accent-soft);
@@ -924,11 +943,6 @@
   margin-top: 0;
 }
 
-/* "Use for free" follows the subscription cards as a second group */
-.set-sub-title.free-ai-title {
-  margin-top: 20px;
-}
-
 /* the two connect cards (@genoffice/ui ai-sub-card) stacked, with room before the rows */
 .set-sub-cards {
   display: flex;
@@ -942,7 +956,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
+  gap: 4px 8px;
   font-size: 12px;
   line-height: 1.45;
   color: var(--danger);
@@ -1009,8 +1023,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin: 4px 0 10px;
-  padding: 10px 12px;
+  margin: 4px 0 8px;
+  padding: 8px 12px;
   border: 1px solid var(--danger-border);
   border-radius: 8px;
   background: var(--danger-bg);
@@ -1026,7 +1040,7 @@
 
 .set-adv-tab {
   margin-bottom: -1px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border: none;
   border-bottom: 2px solid transparent;
   background: none;
@@ -1049,11 +1063,11 @@
 /* ── Local AI card ── */
 
 .set-local-ai {
-  margin: 18px 0 4px;
+  margin: 16px 0 4px;
 }
 
 .set-local-empty {
-  padding: 8px 0 10px;
+  padding: 8px 0;
 }
 
 .set-local-unavailable {
@@ -1071,8 +1085,8 @@
 .set-local-server {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 8px 12px;
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   background: var(--surface-subtle);
@@ -1084,7 +1098,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 10px;
+  gap: 2px 8px;
   padding: 0;
   border: none;
   background: none;
@@ -1131,7 +1145,7 @@
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  padding: 1px 7px;
+  padding: 2px 8px;
   border: 1px solid var(--border-subtle);
   border-radius: 999px;
   background: var(--bg-hover);
@@ -1157,7 +1171,7 @@
 
 .set-local-form {
   margin-top: 12px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
   background: var(--surface);
@@ -1190,7 +1204,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px 8px;
   width: 100%;
   padding: 6px 8px;
   border: 1px solid transparent;
@@ -1295,14 +1309,14 @@
 /* Settings → General: which new-document entries home lists, and their order */
 .set-home-kinds-body {
   flex: 1;
-  gap: 10px;
+  gap: 8px;
 }
 
 .set-home-kinds-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
 }
 
 .set-home-kinds-list {
@@ -1318,7 +1332,7 @@
   align-items: center;
   gap: 6px;
   min-height: 40px;
-  padding: 4px 10px 4px 12px;
+  padding: 4px 12px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -1344,8 +1358,8 @@
 }
 
 .set-home-kind-move {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: 6px;
@@ -1390,7 +1404,7 @@
   align-items: flex-start;
   gap: 4px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
   background: var(--surface);
@@ -1434,7 +1448,7 @@
 }
 
 .set-slides-font-sample-title {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
 }
 
@@ -1463,4 +1477,11 @@
 .set-slides-fonts-picker-label {
   font-size: 13px;
   color: var(--text-secondary);
+}
+
+/* thin scrollbars without arrow buttons, as in the AI panel */
+.set-pane,
+.set-nav {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }

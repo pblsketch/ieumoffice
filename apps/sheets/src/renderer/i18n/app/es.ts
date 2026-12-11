@@ -612,6 +612,12 @@ export const es = {
   appSavingEdits: 'Guardando {count} edición(es)…',
   appSaveCanceled: 'Guardado cancelado.',
   appSaved: 'Guardado.',
+  appEditWhileSaving: 'Se está guardando. Inténtalo de nuevo cuando termine.',
+  appTypedWhileSaving: 'Las celdas escritas durante el guardado aún no están guardadas.',
+  appChangeWhileSavingLost: 'Un cambio hecho durante el guardado no se conservó. Vuelve a hacerlo.',
+  appSaveOtherWorkbook:
+    'Este guardado era para un libro que ya no está abierto, así que se canceló.',
+  appPictureSheetGone: 'La hoja donde se soltó la imagen ya no existe.',
   appSaveFailed: 'No se puede guardar el libro.',
   appCfRuleUnsaveable:
     'Esta regla de formato condicional no se puede guardar en xlsx — use otro tipo de regla.',
@@ -1369,6 +1375,8 @@ export const es = {
   appBorderBottom: 'Borde inferior',
   appBorderLeft: 'Borde izquierdo',
   appBorderRight: 'Borde derecho',
+  appBorderDiagonalDown: '＼ Diagonal descendente',
+  appBorderDiagonalUp: '／ Diagonal ascendente',
   appBorderNone: 'Sin borde',
   appBorderColor: 'Color de borde',
   appGroupAlignment: 'Alineación',
@@ -1626,4 +1634,11 @@ export const es = {
   appOdsImportNotice:
     'El ODS se abrió como una copia xlsx. Al guardar se escribirá un archivo xlsx.',
   appOdsFormulasDropped: 'En {count} fórmulas solo se conservaron los valores.',
+  appWorkbookLoadFailedTitle: 'No se pudo abrir el nuevo libro',
+  appWorkbookLoadFailedBody:
+    'Error al crear o cargar el archivo del libro. La edición está en pausa para evitar la pérdida de datos.',
+  appWorkbookLoadRetry: 'Reintentar',
+  appChartFilterApplied: 'Filtro aplicado: {value}',
+  appChartFilterCleared: 'Filtro borrado: {value}',
+  appChartFilterBroken: 'No se encontró la celda de filtro vinculada; se borró el filtro al clic.',
 } satisfies Record<keyof typeof zh, string>

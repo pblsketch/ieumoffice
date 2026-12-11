@@ -699,4 +699,13 @@ export const en = {
   dlgSizeMoveOnly: "Move but don't size with cells",
   dlgSizeFixed: "Don't move or size with cells",
   dlgSizeInvalid: 'Enter a valid size and rotation.',
+  dlgChartClickFilterTitle: 'Link click filter',
+  dlgChartClickFilterBind: 'Link click filter',
+  dlgChartClickFilterUnbind: 'Unlink click filter',
+  dlgChartClickFilterTarget: 'Filter cell (dropdown)',
+  dlgChartClickFilterAllValue: 'Clear value (All)',
+  dlgChartClickFilterBadge: 'Click filter',
+  dlgSlicerModePivot: 'Pivot table field',
+  dlgSlicerModeCell: 'Filter cell (dropdown)',
+  dlgSlicerCellEmpty: 'No cells with dropdown list validation found.',
 } satisfies Record<keyof typeof zh, string>

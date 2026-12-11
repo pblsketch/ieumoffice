@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import type {
   AgentCodexWebSearch,
+  AgentCommandEnv,
   AgentPermissionAnswer,
   AgentPermissionMode,
   AgentSession,
@@ -25,6 +26,7 @@ import type {
   AiSubscriptionStatus,
 } from '@genoffice/ai-provider'
 import { subscriptionConnection, subscriptionOffIn } from '@genoffice/ai-provider'
+import { registerAiJob } from '@genoffice/electron-utils/ai-activity'
 import {
   AGENT_RUN_ERROR_KINDS,
   type AgentPrepareStep,
@@ -69,6 +71,8 @@ export type AgentStartResult =
        * Absent when there are none
        */
       mcpKeepInside?: string[] | undefined
+      /** enabled external Obsidian vault names relayed into this session */
+      mcpExternalVaults?: string[] | undefined
       /**
        * the project notes (CLAUDE.md, AGENTS.md) the instructions carry only the start of, by
        * file name; the window says so as the AI window does. Absent when none was cut
@@ -93,6 +97,17 @@ class AgentPrepareError extends Error {
     this.name = 'AgentPrepareError'
     this.step = step
     this.thrown = thrown
+  }
+}
+
+async function agentCommandEnvSafely(
+  commandEnv: AgentManagerDeps['commandEnv'],
+): Promise<AgentCommandEnv | undefined> {
+  if (!commandEnv) return undefined
+  try {
+    return await commandEnv()
+  } catch {
+    return undefined
   }
 }
 
@@ -139,6 +154,12 @@ export interface AgentRunners {
     },
     onEvent: (event: AgentSessionEvent) => void,
   ) => Promise<AgentSession>
+  antigravity?: (
+    options: AgentSessionOptions & {
+      meteredAccepted: boolean
+    },
+    onEvent: (event: AgentSessionEvent) => void,
+  ) => Promise<AgentSession>
 }
 
 export interface AgentManagerDeps {
@@ -147,6 +168,8 @@ export interface AgentManagerDeps {
   aiSettings: () => AiSettings
   /** absolute paths of documents open in tabs */
   openDocuments: () => string[]
+  /** folders registered in the app's project list */
+  projectRoots?: (() => readonly string[]) | undefined
   /** the app's data folder; protected, and the skill copy lives under it */
   userData: string
   homeDir?: string | undefined
@@ -174,6 +197,11 @@ export interface AgentManagerDeps {
    */
   buildSkills?: ((projectRoot: string) => Promise<AgentSkillBundle | undefined>) | undefined
   emit: (ownerId: number, sessionId: string, event: AgentSessionEvent) => void
+  /**
+   * what the program's environment gets so its commands find the app's own runtime and page
+   * render (agent-command-env.ts); every session awaits it. Undefined adds nothing
+   */
+  commandEnv?: (() => Promise<AgentCommandEnv | undefined>) | undefined
   platform?: NodeJS.Platform | undefined
 }
 
@@ -188,6 +216,7 @@ export function agentProtectedPaths(homeDir: string, userData: string): string[]
   return [
     join(homeDir, '.claude'),
     join(homeDir, '.codex'),
+    join(homeDir, '.gemini'),
     join(homeDir, '.genoffice'),
     join(homeDir, '.ieumoffice'),
     userData,
@@ -210,6 +239,8 @@ export function projectFolderProblem(
   }
   if (!info.isDirectory()) return 'not-a-folder'
   const root = comparablePath(folder, folder, platform)
+  const pathParts = root.split(platform === 'win32' ? '\\' : '/')
+  if (pathParts.some((part) => part.toLowerCase() === '.ieumoffice')) return 'protected'
   if (parse(root).root === root || comparablePath(parse(root).root, root, platform) === root) {
     return 'drive-root'
   }
@@ -360,11 +391,13 @@ export async function agentInstructionsAndCuts(
   }
   // the same note every skill gets on its way to the model in the other AI windows (spec 8)
   lines.push(`When you follow a skill: ${SKILL_SKIPPED_STEPS_SENTENCE}`)
-  // Claude Code finds the skills in the plugin it is given; Codex is told about them
-  if (provider === 'codex') lines.push(...codexSkillInstructions(skills))
-  // Claude Code runs with no project settings, so it does not read these files itself; Codex
-  // reads AGENTS.md on its own, so only CLAUDE.md is added for it
-  const files = provider === 'claude-code' ? PROJECT_NOTE_FILES : ['CLAUDE.md']
+  // Claude Code finds the skills in the plugin it is given; Codex and Antigravity are told about them
+  if (provider === 'codex' || provider === 'antigravity') {
+    lines.push(...codexSkillInstructions(skills))
+  }
+  // Claude Code and isolated Antigravity run with no user project settings; Codex reads AGENTS.md on its own
+  const files =
+    provider === 'claude-code' || provider === 'antigravity' ? PROJECT_NOTE_FILES : ['CLAUDE.md']
   const notes: string[] = []
   const truncated: string[] = []
   for (const name of files) {
@@ -409,6 +442,8 @@ interface LiveSession {
   protectedDocuments: Set<string>
   /** documents warned about already, so one notice is not repeated every message */
   warnedDocuments: Set<string>
+  /** takes the session off the running AI jobs (editor choice spec 6.2) */
+  unregisterJob?: (() => void) | undefined
 }
 
 export interface AgentManager {
@@ -458,6 +493,7 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
 
   const cleanup = (entry: LiveSession): void => {
     if (!live.delete(entry.id)) return
+    entry.unregisterJob?.()
     release(entry)
   }
 
@@ -518,7 +554,6 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
       if (!connection) return { ok: false, failure: { reason: 'not-connected' } }
 
       const id = randomUUID()
-      const openAtStart = deps.openDocuments()
       const entry: LiveSession = {
         id,
         ownerId,
@@ -526,14 +561,21 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
         session: undefined,
         sessionDir: undefined,
         projectRoot,
-        protectedDocuments: new Set(
-          openAtStart.map((path) => comparablePath(path, path, platform)),
-        ),
+        protectedDocuments: new Set(),
         warnedDocuments: new Set(),
         relayAsks: new Map(),
       }
       // live while it is prepared: its window closing or the app quitting stops it here too
       live.set(id, entry)
+      // one running AI job from here until it ends; "stop all" (turning AI off) stops it the
+      // way the window's Stop does, its program and the program's children with it
+      entry.unregisterJob = registerAiJob({
+        kind: 'agent',
+        stop: () => {
+          entry.session?.stop()
+          cleanup(entry)
+        },
+      })
       /** stopped meanwhile: what came after the stop, a program the runner gave included, ends */
       const stopped = (): boolean => {
         if (live.has(id)) return false
@@ -541,6 +583,9 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
         release(entry)
         return true
       }
+      // asked first, awaited before the program starts: the bundled Python's verdict can still
+      // be coming (its check has its own time limit); a failure here only adds nothing
+      const commandEnvReady = agentCommandEnvSafely(deps.commandEnv)
       try {
         const sessionDir = await prepared('session-folder', () => makeAgentSessionFolder())
         entry.sessionDir = sessionDir
@@ -557,7 +602,12 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
           ? await prepared('user-mcp', () =>
               startRelays(
                 { ownerId, sessionId: id },
-                relayAskOf(entry, request.provider === 'claude-code' ? 'claude-code' : 'codex'),
+                relayAskOf(
+                  entry,
+                  request.provider === 'claude-code' || request.provider === 'antigravity'
+                    ? request.provider
+                    : 'codex',
+                ),
               ),
             )
           : undefined
@@ -582,6 +632,20 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
           ),
         )
         if (stopped()) return STOPPED_WHILE_STARTING
+        const openDocuments = deps.openDocuments()
+        entry.protectedDocuments = new Set(
+          openDocuments.map((path) => comparablePath(path, path, platform)),
+        )
+        const root = comparablePath(projectRoot, projectRoot, platform)
+        const metadata = new Map([[root, join(projectRoot, '.ieumoffice')]])
+        for (const folder of deps.projectRoots?.() ?? []) {
+          const key = comparablePath(folder, root, platform)
+          if (isInsidePath(key, root, platform) && !metadata.has(key)) {
+            metadata.set(key, join(folder, '.ieumoffice'))
+          }
+        }
+        const commandEnv = await commandEnvReady
+        if (stopped()) return STOPPED_WHILE_STARTING
         const options: AgentSessionOptions = {
           projectRoot,
           mode: request.mode,
@@ -589,12 +653,14 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
           effort: config?.effort,
           cliPath: config?.cliPath,
           instructions: instructions.text,
-          openDocuments: openAtStart,
-          protectedPaths,
+          openDocuments,
+          getOpenDocuments: deps.openDocuments,
+          protectedPaths: [...protectedPaths, ...metadata.values()],
           skillBundleDir: skills?.dir,
           appMcp: appMcp ? { url: appMcp.url, token: appMcp.token } : undefined,
           userMcpRelays: relayList.length > 0 ? relayList : undefined,
           sessionDir,
+          commandEnv,
         }
         const onEvent = (event: AgentSessionEvent): void => {
           deps.emit(ownerId, id, event)
@@ -606,22 +672,30 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
           cleanup(entry)
           return offInAppFailure()
         }
-        entry.session =
+        const session =
           request.provider === 'claude-code'
             ? await deps.runners.claude(options, onEvent)
-            : await deps.runners.codex(
-                {
-                  ...options,
-                  meteredAccepted: connection === 'metered',
-                  webSearch: request.codex?.webSearch ?? 'cached',
-                  network: request.codex?.network === true,
-                },
-                onEvent,
-              )
+            : request.provider === 'antigravity'
+              ? await (deps.runners.antigravity
+                  ? deps.runners.antigravity(
+                      { ...options, meteredAccepted: connection === 'metered' },
+                      onEvent,
+                    )
+                  : Promise.reject(new Error('Antigravity agent runner is not configured')))
+              : await deps.runners.codex(
+                  {
+                    ...options,
+                    meteredAccepted: connection === 'metered',
+                    webSearch: request.codex?.webSearch ?? 'cached',
+                    network: request.codex?.network === true,
+                  },
+                  onEvent,
+                )
+        entry.session = session
         if (stopped()) return STOPPED_WHILE_STARTING
         // turned off while the runner prepared its files and found the program: it ends now
         if (offInApp(request.provider)) {
-          entry.session.stop()
+          session.stop()
           cleanup(entry)
           return offInAppFailure()
         }
@@ -632,6 +706,9 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
           skills: skills ? await agentSessionSkillsOf(skills.skills) : [],
           ...(relays && relays.keepResultsInside.length > 0
             ? { mcpKeepInside: [...relays.keepResultsInside] }
+            : {}),
+          ...(relays && relays.externalVaults && relays.externalVaults.length > 0
+            ? { mcpExternalVaults: [...relays.externalVaults] }
             : {}),
           ...(instructions.truncated.length > 0
             ? { instructionsTruncated: instructions.truncated }
@@ -663,7 +740,6 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
       for (const path of current) {
         const key = comparablePath(path, path, platform)
         if (entry.protectedDocuments.has(key)) continue
-        entry.protectedDocuments.add(key)
         if (!entry.warnedDocuments.has(key)) {
           entry.warnedDocuments.add(key)
           added.push(path)
@@ -672,8 +748,6 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
       if (added.length > 0) {
         deps.emit(ownerId, sessionId, { type: 'documents-unprotected', paths: added })
       }
-      // tabs opened or closed since the last message count from here on
-      entry.session.setOpenDocuments(current)
       await entry.session.send(text)
     },
 

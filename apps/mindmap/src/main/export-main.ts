@@ -17,13 +17,16 @@
  * is exported or printed.
  *
  * PDF and print are one landscape A4 page: the renderer fits the map to it,
- * and this side asks for exactly that page size.
+ * and this side asks for exactly that page size. The advanced print layout
+ * (decision 0141, `print-layout.ts`) makes that same page into its print job
+ * PDF the way the PDF export does, and prints the arranged faces from a hidden
+ * window of the same session, which loads only the files of that print.
  */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { extname, join, resolve } from 'node:path'
+import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BrowserWindow, app, dialog, ipcMain, session } from 'electron'
+import { BrowserWindow, app, dialog, clipboard, ipcMain, nativeImage, session } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import {
   configuredDefaultSaveDir,
@@ -32,8 +35,15 @@ import {
   showSaveDialogWithMemory,
   type PrintDialogWindow,
 } from '@genoffice/electron-utils'
+import {
+  LABEL_SPEC_FILE_NAME,
+  ensurePrintLayoutIpc,
+  imageSaveDialogSpec,
+  type PrintLayoutWindow,
+} from '@genoffice/electron-utils/print-arranged'
 import { atomicWriteFile } from './atomic-write'
 import { tm } from './i18n-main'
+import { registerMindmapPrintLayout } from './print-layout'
 import { MINDMAP_CHANNELS } from '../shared/ipc'
 import type { ExportResult, PrintResult } from '../shared/ipc'
 
@@ -153,6 +163,20 @@ async function pickTarget(
 /** Paths Save As picked for an export, per view: that one path, once, for that one kind. */
 const saveAsGrants = new Map<number, { kind: ExportKind; path: string }>()
 
+/** Dialog-free PDF export targets for headless runs (`exportMindmapPdfHeadless`). */
+const headlessPdfTargets = new Map<
+  number,
+  { outPath: string; done: (result: { ok: boolean; error?: string }) => void }
+>()
+
+export function setMindmapHeadlessPdfTarget(
+  webContentsId: number,
+  target: { outPath: string; done: (result: { ok: boolean; error?: string }) => void } | null,
+): void {
+  if (target) headlessPdfTargets.set(webContentsId, target)
+  else headlessPdfTargets.delete(webContentsId)
+}
+
 /**
  * Save As › an export type: the dialog has run, so the export the renderer
  * sends next for this view may write `path` without asking again. Null drops it.
@@ -202,12 +226,30 @@ export function allowPageFile(path: string): () => void {
   return () => pageFiles.delete(key)
 }
 
-/** A `data:` address, or exactly a page file being loaded; no other file, share or host. */
+/** The temp folders of arranged prints loading right now: their page and its face pictures. */
+const pageFolders = new Set<string>()
+
+/**
+ * Lets the export session load the files directly inside the folder of this
+ * page file (the arranged print's page and the face pictures beside it, all
+ * written by the shared print layout), until the returned function is called.
+ */
+export function allowPageFolder(pagePath: string): () => void {
+  const key = pathKey(dirname(pagePath))
+  pageFolders.add(key)
+  return () => pageFolders.delete(key)
+}
+
+/**
+ * A `data:` address, exactly a page file being loaded, or a file directly
+ * inside the folder of an arranged print; no other file, share or host.
+ */
 export function exportRequestAllowed(url: string): boolean {
   if (/^data:/i.test(url)) return true
   if (!/^file:/i.test(url)) return false
   try {
-    return pageFiles.has(pathKey(fileURLToPath(url)))
+    const path = fileURLToPath(url)
+    return pageFiles.has(pathKey(path)) || pageFolders.has(pathKey(dirname(path)))
   } catch {
     return false
   }
@@ -272,6 +314,8 @@ export async function pageToPdf(html: string): Promise<Buffer> {
 function printWindow(): PrintDialogWindow {
   const win = pageWindow(true)
   let release = (): void => {}
+  // a window closed some other way still gives the folder back
+  win.once('closed', () => release())
   return {
     loadFile: (path) => {
       release()
@@ -297,12 +341,59 @@ function printWindow(): PrintDialogWindow {
   }
 }
 
+/**
+ * The window the advanced print layout prints its face pictures from: the
+ * print window's settings (hidden, sandboxed, scripts on for the readiness
+ * probe, the export session), allowed the folder of the page it loads.
+ */
+function arrangedPrintWindow(): PrintLayoutWindow {
+  const win = pageWindow(true)
+  let release = (): void => {}
+  return {
+    loadFile: (path) => {
+      release()
+      release = allowPageFolder(path)
+      return win.loadFile(path)
+    },
+    webContents: {
+      executeJavaScript: (script, userGesture) =>
+        win.webContents.executeJavaScript(script, userGesture),
+      print: (options, callback) => win.webContents.print(options, callback),
+    },
+    show: () => win.show(),
+    focus: () => win.focus(),
+    isDestroyed: () => win.isDestroyed(),
+    destroy: () => {
+      release()
+      win.destroy()
+    },
+  }
+}
+
 let registered = false
 
 /** Registers the export and print channels. Called with the editor's other channels. */
 export function registerMindmapExportIpc(options: ExportIpcOptions): void {
   if (registered) return
   registered = true
+
+  ipcMain.handle(MINDMAP_CHANNELS.copyImage, (_event, value: unknown): boolean => {
+    const bytes = bytesOf(value)
+    if (!bytes || bytes.byteLength < 24 || !(isPng(bytes) && bytes.byteLength <= MAX_PNG_BYTES))
+      return false
+    const buffer = Buffer.from(bytes)
+    const width = buffer.readUInt32BE(16)
+    const height = buffer.readUInt32BE(20)
+    if (!width || !height || width * height > 64_000_000) return false
+    try {
+      const image = nativeImage.createFromBuffer(buffer)
+      if (image.isEmpty()) return false
+      clipboard.writeImage(image)
+      return true
+    } catch {
+      return false
+    }
+  })
 
   ipcMain.handle(MINDMAP_CHANNELS.exportPng, async (e, request: unknown): Promise<ExportResult> => {
     const bytes = bytesOf(fieldOf(request, 'bytes'))
@@ -334,8 +425,25 @@ export function registerMindmapExportIpc(options: ExportIpcOptions): void {
 
   ipcMain.handle(MINDMAP_CHANNELS.exportPdf, async (e, request: unknown): Promise<ExportResult> => {
     const html = fieldOf(request, 'html')
+    const headless = headlessPdfTargets.get(e.sender.id)
     if (typeof html !== 'string' || html === '' || html.length > MAX_PAGE_CHARS) {
+      if (headless) {
+        headlessPdfTargets.delete(e.sender.id)
+        headless.done({ ok: false, error: 'mindmap: bad PDF export request' })
+      }
       return { ok: false, error: 'mindmap: bad PDF export request' }
+    }
+    if (headless) {
+      headlessPdfTargets.delete(e.sender.id)
+      try {
+        await atomicWriteFile(headless.outPath, await pageToPdf(html))
+        headless.done({ ok: true })
+        return { ok: true, path: headless.outPath }
+      } catch (err) {
+        const message = messageOf(err)
+        headless.done({ ok: false, error: message })
+        return { ok: false, error: message }
+      }
     }
     try {
       const target = await targetOf(e, 'pdf', request, options)
@@ -376,5 +484,34 @@ export function registerMindmapExportIpc(options: ExportIpcOptions): void {
       fileName: 'map.html',
       dirPrefix: 'genoffice-mindmap-print-',
     })
+  })
+
+  // advanced print layout: the page above as the PDF export's PDF, arranged and printed or saved
+  ensurePrintLayoutIpc({
+    ipcMain,
+    labelSpecPath: () => join(app.getPath('userData'), LABEL_SPEC_FILE_NAME),
+  })
+  registerMindmapPrintLayout({
+    ipcMain,
+    pageToPdf,
+    createPrintWindow: arrangedPrintWindow,
+    pickSavePath: (event, suggestedName) =>
+      pickTarget(event as IpcMainInvokeEvent, 'pdf', suggestedName, options),
+    pickImageSavePath: async (event, suggestedName, image) => {
+      const e = event as IpcMainInvokeEvent
+      const spec = imageSaveDialogSpec(exportFileBase(suggestedName), image)
+      const win =
+        BrowserWindow.fromWebContents(e.sender) ?? BrowserWindow.getFocusedWindow() ?? undefined
+      const picked = await showSaveDialogWithMemory(
+        dialog,
+        win,
+        {
+          defaultPath: saveAsSuggestion(options.filePathOf(e.sender.id), spec.defaultFileName),
+          filters: spec.filters,
+        },
+        configuredDefaultSaveDir(app),
+      )
+      return picked.canceled || !picked.filePath ? null : picked.filePath
+    },
   })
 }

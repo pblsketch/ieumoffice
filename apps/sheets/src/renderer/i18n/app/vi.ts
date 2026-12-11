@@ -564,6 +564,12 @@ export const vi = {
   appSavingEdits: 'Đang lưu {count} chỉnh sửa…',
   appSaveCanceled: 'Đã hủy lưu.',
   appSaved: 'Đã lưu.',
+  appEditWhileSaving: 'Đang lưu. Hãy thử lại khi xong.',
+  appTypedWhileSaving: 'Các ô nhập trong khi lưu vẫn chưa được lưu.',
+  appChangeWhileSavingLost:
+    'Một thay đổi trong khi lưu không được giữ lại. Vui lòng thực hiện lại.',
+  appSaveOtherWorkbook: 'Lần lưu này dành cho một sổ làm việc không còn mở nên đã bị hủy.',
+  appPictureSheetGone: 'Trang tính nơi thả ảnh không còn tồn tại.',
   appSaveFailed: 'Không thể lưu sổ làm việc.',
   appCfRuleUnsaveable:
     'Quy tắc định dạng có điều kiện này không thể lưu vào xlsx — hãy chuyển sang loại quy tắc khác.',
@@ -1316,6 +1322,8 @@ export const vi = {
   appBorderBottom: 'Viền dưới',
   appBorderLeft: 'Viền trái',
   appBorderRight: 'Viền phải',
+  appBorderDiagonalDown: '＼ Đường chéo xuống',
+  appBorderDiagonalUp: '／ Đường chéo lên',
   appBorderNone: 'Không viền',
   appBorderColor: 'Màu viền',
   appGroupAlignment: 'Căn chỉnh',
@@ -1566,4 +1574,11 @@ export const vi = {
   // ── ODS import ──
   appOdsImportNotice: 'Đã mở ODS dưới dạng bản sao xlsx. Khi lưu sẽ ghi tệp xlsx.',
   appOdsFormulasDropped: 'Chỉ giữ lại giá trị của {count} công thức.',
+  appWorkbookLoadFailedTitle: 'Không thể mở sổ làm việc mới',
+  appWorkbookLoadFailedBody:
+    'Không thể tạo hoặc tải tệp sổ làm việc. Đã tạm dừng chỉnh sửa để tránh mất dữ liệu.',
+  appWorkbookLoadRetry: 'Thử lại',
+  appChartFilterApplied: 'Đã áp dụng bộ lọc: {value}',
+  appChartFilterCleared: 'Đã xóa bộ lọc: {value}',
+  appChartFilterBroken: 'Không tìm thấy ô bộ lọc được liên kết; đã xóa bộ lọc khi nhấp.',
 } satisfies Record<keyof typeof zh, string>

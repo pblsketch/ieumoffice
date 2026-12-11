@@ -29,11 +29,23 @@ export const USER_SKILLS_CHANNELS = {
   importText: 'skills:import-text',
   /** the settings screen takes the next skill file dropped on any window, previewed */
   takeDropped: 'skills:take-dropped',
+  /** a previewed import's skill, opened to read before installing: its SKILL.md and text file list */
+  readImport: 'skills:read-import',
+  /** one text file of a previewed import's skill */
+  readImportFile: 'skills:read-import-file',
   cancelImport: 'skills:cancel-import',
   install: 'skills:install',
   checkUpdate: 'skills:check-update',
   applyUpdate: 'skills:apply-update',
   cancelUpdate: 'skills:cancel-update',
+  /** the earlier versions kept of an own skill, newest first */
+  versions: 'skills:versions',
+  /** what going back to a kept version would change */
+  compareVersion: 'skills:compare-version',
+  /** put a kept version back (the current one is kept first) */
+  restoreVersion: 'skills:restore-version',
+  /** take one kept version away for good */
+  removeVersion: 'skills:remove-version',
   exportInfo: 'skills:export-info',
   exportZip: 'skills:export-zip',
   /** several own skills as one zip, a folder per skill */
@@ -92,6 +104,12 @@ export interface UserSkillView {
   /** a builtin the person hid; it is off */
   hidden: boolean
   hasScripts: boolean
+  /**
+   * a builtin with its own body for the basic AI window (manifest `basicBody`):
+   * there the app's own tool does its scripts' work (decision 0234), so the
+   * "scripts only in the agent window" notices are not shown for it
+   */
+  basicReady?: boolean | undefined
   /** MCP servers the skill refers to (body and front matter `allowed-tools`, spec 8) */
   mcpServers: string[]
   /** the template path inside the skill folder (`assets/...`), when the skill names one */
@@ -101,6 +119,10 @@ export interface UserSkillView {
   agentOnly: boolean
   /** the editors the skill is used in (the person's choice, else its file); absent: every editor */
   editors?: string[] | undefined
+  /** validated shared craft quality fragment slugs (`metadata.ieum-craft`) */
+  craft?: readonly string[] | undefined
+  /** short 1-line example prompt (`metadata.ieum-example`) */
+  example?: string | undefined
   unreadable: UserSkillUnreadable | undefined
   files: number
   bytes: number
@@ -161,6 +183,12 @@ export type UserSkillsFailReason =
   | 'name-taken'
   /** copy to mine: the name is taken; ask, then call again with `overwrite` */
   | 'exists'
+  /**
+   * A save under a name an enabled skill of another source has; `problem` names
+   * the sources (`builtin`, `user`, `codex`, `plugin:<plugin>`, joined by `,`).
+   * Ask, then call again with `turnOffSameName`.
+   */
+  | 'same-name-on'
   /** a hidden builtin cannot be turned on before it is shown again */
   | 'hidden'
   /** the template is not a document the app's editors open, or cannot be read */
@@ -184,6 +212,8 @@ export type UserSkillsFailReason =
   | 'network'
   | 'unsafe'
   | 'no-skills'
+  /** pasted text whose front matter is opened and never closed */
+  | 'unclosed-frontmatter'
   | 'needs-choice'
   | 'not-installable'
   | 'invalid-source'
@@ -198,6 +228,7 @@ export type UserSkillsResult<T extends object = object> = ({ ok: true } & T) | U
 /** Settings editor: a new skill (no `id`) or an edit of one of the app's own skills */
 export interface UserSkillSaveInput {
   id?: string | undefined
+  /** `metadata.ieum-title`, in any language; empty takes the key out */
   title: string
   /** a new skill without one gets a name made from the title */
   name?: string | undefined
@@ -205,6 +236,8 @@ export interface UserSkillSaveInput {
   body: string
   /** written to `metadata.ieum-editors`; absent keeps what the file has */
   editors?: UserSkillEditorsValue | undefined
+  /** the person agreed: enabled skills of other sources with this name are turned off */
+  turnOffSameName?: boolean | undefined
 }
 
 /**
@@ -221,6 +254,7 @@ export interface UserSkillTemplateInput {
 
 /** A skill card's save (spec 5.6) */
 export interface UserSkillCardSaveInput {
+  /** `metadata.ieum-title`, in any language; empty takes the key out */
   title: string
   name: string
   description: string
@@ -233,6 +267,8 @@ export interface UserSkillCardSaveInput {
   overwrite?: boolean | undefined
   /** written to `metadata.ieum-editors`; absent keeps what the file has */
   editors?: UserSkillEditorsValue | undefined
+  /** the person agreed: enabled skills of other sources with this name are turned off */
+  turnOffSameName?: boolean | undefined
 }
 
 /**
@@ -269,6 +305,8 @@ export interface UserSkillImportCandidateView {
   warnings: UserSkillWarningView[]
   warningCount: number
   collision: boolean
+  /** its SKILL.md has nothing after the front matter (absent from an older main process) */
+  emptyBody?: boolean | undefined
   problem: UserSkillUnreadable | 'duplicate' | undefined
 }
 
@@ -285,7 +323,52 @@ export interface UserSkillImportPreview {
   rootLicense: string | undefined
 }
 
+/** Most characters of one file an import preview shows; past it the text is cut and the screen says so */
+export const USER_SKILL_PREVIEW_TEXT_MAX_CHARS = 20_000
+
+/** Text an import preview shows, cut at the display limit */
+export interface UserSkillImportText {
+  text: string
+  /** the file goes on past what is shown */
+  truncated: boolean
+}
+
+/** What an import preview shows when the person opens a found skill to read it */
+export interface UserSkillImportContent {
+  /** SKILL.md after the front matter */
+  body: UserSkillImportText
+  /** the folder's other text files the preview can open, `/` between parts */
+  files: Array<{ rel: string; size: number }>
+}
+
 export type UserSkillCollisionChoice = 'replace' | 'skip'
+
+/** Why an earlier version was kept: what was about to take its place */
+export type UserSkillVersionReason = 'edit' | 'replace' | 'update' | 'restore'
+
+/** One kept earlier version of an own skill */
+export interface UserSkillVersionView {
+  /** names the version in the calls about it */
+  id: string
+  /** when it was kept (ISO 8601, UTC) */
+  at: string
+  reason: UserSkillVersionReason
+  /** the size it takes on disk */
+  bytes: number
+}
+
+/** What going back to a kept version would change in the skill as it is now */
+export interface UserSkillVersionDiff {
+  /** the kept version holds exactly what the skill holds now */
+  same: boolean
+  /**
+   * SKILL.md line by line: `added` lines come back, `removed` lines go away,
+   * `gap` stands for unchanged lines left out (its text is how many)
+   */
+  skillMd: Array<{ kind: 'same' | 'added' | 'removed' | 'gap'; text: string }>
+  /** the other files that differ, as going back would change them */
+  files: Array<{ rel: string; change: 'added' | 'removed' | 'modified' }>
+}
 
 export interface UserSkillInstallRequest {
   token: string
@@ -321,6 +404,8 @@ export interface UserSkillAiRead {
   hasScripts: boolean
   /** MCP servers the skill refers to (body and front matter `allowed-tools`, spec 8) */
   mcpServers: string[]
+  /** resolved craft quality fragments declared in `metadata.ieum-craft` */
+  craftTexts?: readonly { slug: string; body: string }[] | undefined
 }
 
 /** Open a template skill's copy in a new tab and hand the request over (spec 5.7) */
@@ -436,7 +521,15 @@ export function saveInputOf(value: unknown): UserSkillSaveInput | undefined {
   if (value.name !== undefined && name === undefined) return undefined
   const editors = editorsValueOf(value.editors)
   if (editors === null) return undefined
-  return { id, title, name, description, body, ...(editors ? { editors } : {}) }
+  return {
+    id,
+    title,
+    name,
+    description,
+    body,
+    ...(editors ? { editors } : {}),
+    ...(value.turnOffSameName === true ? { turnOffSameName: true } : {}),
+  }
 }
 
 /** Largest template a card may hand over (the folder limit) */
@@ -479,6 +572,7 @@ export function cardSaveInputOf(value: unknown): UserSkillCardSaveInput | undefi
     targetId,
     overwrite: value.overwrite === true,
     ...(editors ? { editors } : {}),
+    ...(value.turnOffSameName === true ? { turnOffSameName: true } : {}),
   }
 }
 

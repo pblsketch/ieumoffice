@@ -26,9 +26,6 @@ export const cs = {
   aiWorkedSteps: 'Hotovo · {n} kroků',
   aiGroupWorking: 'Pracuje…',
   aiWorking: 'Pracuje…',
-  aiAutoApplied: 'Použito změn: {count}',
-  aiUndoTitle: 'Vzít zpět tuto změnu AI (stejné jako ⌘Z)',
-  aiUndo: 'Zpět',
   aiPreviewAria: 'Náhled změn',
   aiProposedChanges: 'Navržené změny',
   aiChangeStructure: 'Struktura',
@@ -69,7 +66,7 @@ export const cs = {
   aiToolSheetFeatures: 'Načtení stavu funkcí listu',
   aiToolReadCells: 'Načtení buněk',
   aiToolReadCellsCount: 'Načteno buněk: {count}',
-  aiToolPropose: 'Sestavení plánu změn',
+  aiToolPropose: 'Použít změny listu',
   aiToolCreateDocument: 'Vytvoření nového souboru',
   aiToolCreatedDocument: 'Vytvořeno: {name}',
   aiToolReadAttachment: 'Načtení přílohy',
@@ -99,4 +96,13 @@ export const cs = {
   aiScopeRangeTip:
     'AI chápe „tento sloupec / tyto řádky / vybranou část“ jako tuto oblast, která po odeslání zůstává pro celý běh pevná',
   aiScopeClearTitle: 'Zrušit omezení na oblast a pracovat s celým listem',
+  aiDeleteSheetConfirmTitle: 'Potvrdit odstranění listu',
+  aiDeleteSheetConfirmBody:
+    'AI chce odstranit neprázdné listy ({names}) obsahující {cells} buněk a {visuals} vizuálních objektů. Povolit odstranění?',
+  aiDeleteSheetConfirmApprove: 'Povolit odstranění',
+  aiDeleteSheetConfirmCancel: 'Zrušit',
+  aiToolBindChartFilter: 'Propojit klikací filtr grafu',
+  aiToolUnbindChartFilter: 'Odpojit klikací filtr grafu',
+  aiToolAddSlicer: 'Přidat průřez',
+  aiToolRemoveSlicer: 'Odebrat průřez',
 } satisfies Record<keyof typeof zh, string>

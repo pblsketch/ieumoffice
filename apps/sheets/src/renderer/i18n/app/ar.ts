@@ -546,6 +546,11 @@ export const ar = {
   appSavingEdits: 'جارٍ حفظ {count} من التعديلات…',
   appSaveCanceled: 'أُلغي الحفظ.',
   appSaved: 'تم الحفظ.',
+  appEditWhileSaving: 'الحفظ جارٍ. أعد المحاولة بعد انتهائه.',
+  appTypedWhileSaving: 'الخلايا المكتوبة أثناء الحفظ لم تُحفظ بعد.',
+  appChangeWhileSavingLost: 'لم يُحتفظ بتغيير أُجري أثناء الحفظ. يُرجى إجراؤه مجددًا.',
+  appSaveOtherWorkbook: 'كان هذا الحفظ لمصنف لم يعد مفتوحًا، لذا أُلغي.',
+  appPictureSheetGone: 'لم تعد الورقة التي أُفلتت عليها الصورة موجودة.',
   appSaveFailed: 'يتعذر حفظ المصنف.',
   appCfRuleUnsaveable: 'لا يمكن حفظ قاعدة التنسيق الشرطي هذه في xlsx — استخدم نوع قاعدة آخر.',
   appSaveErrMultiSelectList:
@@ -1289,6 +1294,8 @@ export const ar = {
   appBorderBottom: 'حد سفلي',
   appBorderLeft: 'حد أيسر',
   appBorderRight: 'حد أيمن',
+  appBorderDiagonalDown: '＼ قطري للأسفل',
+  appBorderDiagonalUp: '／ قطري للأعلى',
   appBorderNone: 'بلا حدود',
   appBorderColor: 'لون الحدود',
   appGroupAlignment: 'محاذاة',
@@ -1537,4 +1544,11 @@ export const ar = {
   // ── ODS import ──
   appOdsImportNotice: 'تم فتح ملف ODS كنسخة xlsx. سيؤدي الحفظ إلى حفظ ملف xlsx.',
   appOdsFormulasDropped: 'تم الاحتفاظ بقيم {count} من الصيغ فقط دون صيغها.',
+  appWorkbookLoadFailedTitle: 'تعذر فتح مصنف جديد',
+  appWorkbookLoadFailedBody:
+    'فشل إنشاء ملف المصنف أو تحميله. تم إيقاف التحرير مؤقتًا لمنع فقدان البيانات.',
+  appWorkbookLoadRetry: 'إعادة المحاولة',
+  appChartFilterApplied: 'تم تطبيق عامل التصفية: {value}',
+  appChartFilterCleared: 'تم مسح عامل التصفية: {value}',
+  appChartFilterBroken: 'لم يتم العثور على خلية التصفية المرتبطة؛ تم مسح عامل تصفية النقر.',
 } satisfies Record<keyof typeof zh, string>

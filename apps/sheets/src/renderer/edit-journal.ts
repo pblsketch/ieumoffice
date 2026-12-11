@@ -1666,9 +1666,39 @@ export function toSaveStructuralOps(journal: EditJournal): WorkbookStructuralOp[
   const ops: WorkbookStructuralOp[] = []
   for (const [sheetId, sheetOps] of journal.structuralOps) {
     if (isSheetRemoved(journal, sheetId)) continue
-    for (const op of sheetOps) ops.push({ sheetId, ...op })
+    for (const op of sheetOps) {
+      const previous = ops[ops.length - 1]
+      const joined = previous?.sheetId === sheetId ? joinedRowAttributeSpan(previous, op) : null
+      if (previous && joined) ops[ops.length - 1] = { ...previous, ...joined }
+      else ops.push({ sheetId, ...op })
+    }
   }
   return ops
+}
+
+/// An undo that restores row heights journals one op per line, often all
+/// with the same value: back-to-back row ops of one kind and value over
+/// touching or overlapping spans save as one op. Row attributes are written
+/// row by row, so the saved sheet is byte-for-byte the same; column ops are
+/// left alone because the save splits <col> spans per op.
+function joinedRowAttributeSpan(
+  previous: WorkbookStructuralOp,
+  op: StructuralJournalOp,
+): { start: number; end: number } | null {
+  if (previous.kind !== op.kind || !('start' in previous) || !('start' in op)) return null
+  const sameValue =
+    'size' in previous && 'size' in op
+      ? previous.kind === 'set-row-size' && previous.size === op.size
+      : 'hidden' in previous && 'hidden' in op
+        ? previous.kind === 'set-rows-hidden' && previous.hidden === op.hidden
+        : 'level' in previous && 'level' in op
+          ? previous.kind === 'set-rows-outline' &&
+            previous.level === op.level &&
+            previous.collapsed === op.collapsed
+          : false
+  if (!sameValue) return null
+  if (op.start > previous.end + 1 || previous.start > op.end + 1) return null
+  return { start: Math.min(previous.start, op.start), end: Math.max(previous.end, op.end) }
 }
 
 export interface BulkConstantFillRecord {
@@ -2109,11 +2139,14 @@ function extractRichRuns(text: string, textRuns: unknown): WorkbookRichRun[] | u
     if (start > cursor) runs.push(plain(text.slice(cursor, start)))
     const style = (typeof ts === 'object' && ts !== null ? ts : {}) as Record<string, unknown>
     const color = (style.cl as { rgb?: unknown } | undefined)?.rgb
+    const ul = style.ul as { s?: unknown; t?: unknown } | undefined
     const run: WorkbookRichRun = {
       text: text.slice(start, end),
       bold: style.bl === 1,
       italic: style.it === 1,
-      underline: (style.ul as { s?: unknown } | undefined)?.s === 1,
+      underline: ul?.s === 1,
+      // Univer TextDecoration.DOUBLE = 10; anything else saves as single.
+      ...(ul?.s === 1 && ul.t === 10 ? { underlineStyle: 'double' as const } : {}),
       strikethrough: (style.st as { s?: unknown } | undefined)?.s === 1,
       ...(typeof color === 'string' ? { color } : {}),
       ...(typeof style.fs === 'number' ? { size: style.fs } : {}),
@@ -2165,13 +2198,22 @@ const XLSX_BORDER_TO_UNIVER: Record<string, number> = Object.fromEntries(
   Object.entries(UNIVER_BORDER_TO_XLSX).map(([value, name]) => [name, Number(value)]),
 )
 const BORDER_EDGE_KEYS: readonly (readonly [
-  't' | 'b' | 'l' | 'r',
-  'borderTop' | 'borderBottom' | 'borderLeft' | 'borderRight',
+  't' | 'b' | 'l' | 'r' | 'tl_br' | 'bl_tr',
+  (
+    | 'borderTop'
+    | 'borderBottom'
+    | 'borderLeft'
+    | 'borderRight'
+    | 'borderDiagonalDown'
+    | 'borderDiagonalUp'
+  ),
 ])[] = [
   ['t', 'borderTop'],
   ['b', 'borderBottom'],
   ['l', 'borderLeft'],
   ['r', 'borderRight'],
+  ['tl_br', 'borderDiagonalDown'],
+  ['bl_tr', 'borderDiagonalUp'],
 ]
 
 type NeutralBorderEdge = NonNullable<WorkbookStyleEdit['borderTop']>
@@ -2436,18 +2478,89 @@ export function journalEntriesInRange(
   return matches
 }
 
+/// The smallest range around some cell entries.
+export function journalEntryBounds(entries: Iterable<JournalEntry>): CellRange {
+  let startRow = Infinity
+  let startColumn = Infinity
+  let endRow = 0
+  let endColumn = 0
+  for (const { row, column } of entries) {
+    startRow = Math.min(startRow, row)
+    endRow = Math.max(endRow, row)
+    startColumn = Math.min(startColumn, column)
+    endColumn = Math.max(endColumn, column)
+  }
+  return { startRow, endRow, startColumn, endColumn }
+}
+
 export interface JournalCellSnapshot {
   readonly cells: ReadonlyMap<string, ReadonlyMap<string, JournalEntry>>
-  readonly structuralOps: ReadonlyMap<string, number>
+  readonly structuralOps: ReadonlyMap<string, readonly StructuralJournalOp[]>
+  readonly chartEdits: ReadonlyMap<string, unknown>
+  /// Identities of everything else the journal holds (see journalLeaves).
+  readonly others: readonly unknown[]
 }
 
 export function snapshotJournalCells(journal: EditJournal): JournalCellSnapshot {
   return {
     cells: new Map([...journal.cells].map(([sheetId, entries]) => [sheetId, new Map(entries)])),
-    structuralOps: new Map(
-      [...journal.structuralOps].map(([sheetId, ops]) => [sheetId, ops.length]),
-    ),
+    structuralOps: new Map([...journal.structuralOps].map(([sheetId, ops]) => [sheetId, [...ops]])),
+    chartEdits: new Map(journal.chartEdits),
+    others: journalLeaves(journal),
   }
+}
+
+/// The journal's entries other than cells and chart caches, flattened. Records
+/// replace the entry objects they change, so identity is the change test (as
+/// in carryLateJournalCells). A session chart is replaced whenever its cache
+/// follows the cells it reads; only its presence counts.
+function journalLeaves(journal: EditJournal): unknown[] {
+  const leaves: unknown[] = []
+  const collect = (value: unknown, depth: number): void => {
+    if (value instanceof Map) {
+      for (const [key, entry] of value) {
+        leaves.push(key)
+        collect(entry, depth + 1)
+      }
+    } else if (value instanceof Set || Array.isArray(value)) {
+      for (const entry of value) leaves.push(entry)
+    } else if (depth === 0 && typeof value === 'object' && value !== null) {
+      for (const entry of Object.values(value)) collect(entry, 1)
+    } else {
+      leaves.push(value)
+    }
+  }
+  const { cells: _cells, chartEdits: _chartEdits, visualAdds, ...others } = journal
+  for (const value of Object.values(others)) collect(value, 0)
+  for (const visual of visualAdds) leaves.push(visual.id)
+  return leaves
+}
+
+/// Whether something a reopen cannot carry over was recorded after `snapshot`.
+export function hasUncarriedChanges(journal: EditJournal, snapshot: JournalCellSnapshot): boolean {
+  const now = journalLeaves(journal)
+  return (
+    now.length !== snapshot.others.length ||
+    now.some((leaf, at) => !Object.is(leaf, snapshot.others[at]))
+  )
+}
+
+/// Copies the chart caches recorded after `snapshot` for charts the reopened
+/// file has: they follow the cells, and no other edit reaches a chart meanwhile.
+export function carryLateChartEdits(
+  journal: EditJournal,
+  snapshot: JournalCellSnapshot,
+  into: EditJournal,
+  chartPaths: ReadonlySet<string>,
+): number {
+  let carried = 0
+  for (const [path, edit] of journal.chartEdits) {
+    if (!chartPaths.has(path) || snapshot.chartEdits.get(path) === edit) continue
+    if (into.chartEdits.get(path) === edit) continue
+    into.chartEdits.set(path, edit)
+    carried += 1
+  }
+  return carried
 }
 
 /// Copies into `into` every cell entry of `journal` that was recorded (or
@@ -2465,8 +2578,11 @@ export function carryLateJournalCells(
   let carried = 0
   for (const [sheetId, entries] of journal.cells) {
     if (journal.sheets.added.has(sheetId)) continue
-    const opsBefore = snapshot.structuralOps.get(sheetId) ?? 0
-    if ((journal.structuralOps.get(sheetId)?.length ?? 0) !== opsBefore) continue
+    const opsBefore = snapshot.structuralOps.get(sheetId) ?? []
+    const opsNow = journal.structuralOps.get(sheetId) ?? []
+    if (opsNow.length !== opsBefore.length || opsNow.some((op, at) => op !== opsBefore[at])) {
+      continue
+    }
     const before = snapshot.cells.get(sheetId)
     for (const [key, entry] of entries) {
       if (before?.get(key) === entry) continue
@@ -2475,6 +2591,7 @@ export function carryLateJournalCells(
         target = new Map()
         into.cells.set(sheetId, target)
       }
+      if (target.get(key) === entry) continue
       target.set(key, entry)
       carried += 1
     }

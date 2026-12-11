@@ -49,7 +49,7 @@ ieumoffice convert notes.md --to docx|html
 ieumoffice convert report.docx --to html               # the Word editor's standalone-HTML export
 ieumoffice convert page.html --to docx                 # html2docx, same as the HTML app's Export as Word
 ieumoffice convert report.docx --to md                 # GFM via the markdown editor's serializer; nested tables become cell text with a nested_tables_flattened warning
-ieumoffice convert book.xlsx --to csv [--sheet Data]   # one sheet, cell text as displayed, UTF-8 BOM, CRLF
+ieumoffice convert book.xlsx --to csv [--sheet Data] [--neutralize-formulas]   # one sheet, cell text as displayed, UTF-8 BOM, CRLF; --neutralize-formulas prefixes formula-like cells (=, @/+/- function calls, DDE) with an apostrophe — off by default so ordinary data keeps its bytes
 ieumoffice convert book.xlsx --to ods                  # a complete ODS package (also .xlsm→ods); detail.dropped and warnings list the features ODS cannot hold
 ieumoffice convert form.odt --to docx|pdf|md|html      # through the ODT bridge docx (pdf/html: a temporary docx the app exports, always deleted)
 ieumoffice convert letter.doc --to docx                # Word 97-2003 .doc/.dot through the in-process doc2docx importer
@@ -79,16 +79,24 @@ ieumoffice epub translate novel.epub --to ko --json            # estimate only: 
 ieumoffice epub translate novel.epub --to ko --chapters 1-5,8 --kind translated,bilingual --out out/novel --partial --restart --yes --allow-paid --force   # out/novel.epub + out/novel.bilingual.epub (default: novel.ko.epub, novel.ko.bilingual.epub beside the source); progress on stderr
 ieumoffice epub status novel.epub --json                       # translations the result store holds for the book, each with its job
 ieumoffice hwp read notice.hwp [--offset 20000] [--full] --json           # text of a Hangul (HWP / HWPX) document, tables as "a | b" rows (first 20000 characters by default); no app process
-ieumoffice hwp apply form.hwp --ops ops.json [--out filled.hwpx] [--dry-run] [--force] --json   # the in-app AI's tools as ops (replace_text, insert_paragraphs, fill_cells, fill_field ...; `guide hwp`); written back in its own format, the replaced file kept as form.hwp.bak
-ieumoffice create --type hwp --ops ops.json --out minutes.hwp             # a new Hangul document: the same ops on a blank A4 page (--type hwpx for .hwpx)
+ieumoffice hwp apply form.hwp --ops ops.json [--bibliography refs.json] [--out filled.hwpx] [--dry-run] [--force] --json   # the in-app AI's tools as ops (replace_text, insert_paragraphs, fill_cells, fill_field, insert_citation, insert_bibliography ...; `guide hwp`); written back in its own format, the replaced file kept as form.hwp.bak
+ieumoffice create --type hwp --ops ops.json [--bibliography refs.json] --out minutes.hwp             # a new Hangul document: the same ops on a blank A4 page (--type hwpx for .hwpx)
 ieumoffice guide hwp                                                    # the hwp apply ops, built from the in-app AI's tool definitions
 ieumoffice convert notice.hwp --to pdf                                  # .hwp/.hwpx → PDF: the Hangul editor's own PDF export in a hidden app, pages as the editor draws them, with a text layer
 ieumoffice convert letter.docx --to hwpx                               # .docx → .hwp/.hwpx with the Word editor's "Export as HWP Document" converter, no app process; warnings[] hwp_dropped / hwp_changed + detail.hwp_report; a .hwp that reads back with other pages is exit 3, detail.reason hwp-readback
+ieumoffice convert notes.md --to hwp                                    # .md → .hwp/.hwpx through the same converter: headings, lists and tables arrive as Hangul ones; tables run on to the next page with their header row and get column widths from their content
 ieumoffice diagram read flow.drawio [--page Two] --json               # shapes and edges of each page of a draw.io diagram (.drawio, .dio, .drawio.svg, .drawio.png); no app process
 ieumoffice diagram apply flow.drawio --ops '[{"op":"add_shape","label":"Check","x":40,"y":200}]' [--page Two] [--out flow.dio] [--force] --json   # the in-app AI's diagram ops (`guide diagram`); .drawio/.dio keep untouched pages byte for byte
 ieumoffice create --type drawio --mermaid flow.mmd [--ops @more.json] --out flow.drawio   # Mermaid drawn by draw.io (a hidden IeumOffice), then the ops; --out x.drawio.png writes that format
 ieumoffice convert flow.drawio --to png [--page Two] [--out pictures]  # one PNG per page (flow-p1.png ...) into the folder, or one file with --page; --to svg the same, --to pdf one file
 ieumoffice guide diagram                                                # the diagram ops, built from the same definitions as the in-app AI's tools
+ieumoffice map read plan.xmind --json                          # every topic of a mind map (.xmind) with the ids ops target; plain `map read` prints the outline, one `# ` heading per sheet
+ieumoffice map apply plan.xmind --ops '[{"op":"rename_topic","id":"<id>","title":"New"}]' --json   # the map ops (`guide map`: add_topic, rename_topic, move_topic, delete_topic, set_note, set_link); untouched parts of the file stay byte for byte, a delete that would take preserved elements is refused with the count
+ieumoffice map create --outline plan.md --out plan.xmind       # a new .xmind from a markdown outline (`# ` sheet heading, `- ` topic item); without --out the outline name gets .xmind
+ieumoffice guide map                                           # the map ops, built from the same definitions `map apply` checks against
+ieumoffice whiteboard read board.ieumboard --json              # inspect a whiteboard (.ieumboard) pages and objects
+ieumoffice create --type ieumboard --template blank --out board.ieumboard   # create a new whiteboard from a built-in template
+ieumoffice guide whiteboard                                    # the whiteboard ops (`whiteboard apply`)
 ieumoffice guide docs                                                   # op signatures + restricted-HTML rules (`guide <domain> --json` = the catalog with each op's schema and a fingerprint)
 ieumoffice selection report.docx --json   # what the user has selected in the editor showing the file
 ieumoffice skill list   # coding agents found on this machine and the skill version each has
@@ -193,6 +201,15 @@ agent; `mcp uninstall <agent|all>` removes the entry; `mcp list` shows every
 agent, detected or not, with its config path and state (`--json` for the
 structured rows).
 
+The stdio launcher and loopback HTTP endpoint accept both MCP `2026-07-28`
+(`server/discover`) and legacy revisions (`initialize`). Clients that implement
+the extension can discover `ieumoffice-hwpx` and `ieumoffice-pptx` with
+`skills/list` or `skills/get`. Fetch their `SKILL.md` with `resources/read`
+and check the advertised SHA-256 digest and UTF-8 byte count. Clients without
+the extension can use the installed `ieumoffice` skill and the same MCP tools.
+Check availability for your client version and transport. The VS Code GitHub
+Copilot extension and Copilot CLI have separate support. [MCP Skills](https://modelcontextprotocol.io/extensions/skills/overview) · [MCP client support matrix](https://modelcontextprotocol.io/extensions/client-matrix)
+
 The tool table is `src/mcp/tools.ts`: one tool per command verb
 (`docs_read`, `docs_apply`, `sheet_apply`, `slides_render`, `convert`, …),
 each parameter taken from the command's own option list, so the two surfaces
@@ -213,27 +230,45 @@ template id as a third positional, `guide("slides", "templates", "<id>")`.
 A new deck goes through `deck_start` (style sheet + outline, returns the
 design and spec guides), `deck_page` (one page per call, checked against its
 outline entry and the palette), `deck_build` and `deck_replace`
-(`src/mcp/deck.ts`). The deck directory is the state, laid out exactly as the
-command line's staged flow, so a deck started from either side can be finished
-from the other.
+(`src/mcp/deck.ts`).
+On stdio and legacy HTTP, `dir` is the deck directory, laid out like the
+command line's staged flow. On `2026-07-28` HTTP, pass a work label as
+`deck_start.dir` and use the returned `detail.deck` as `dir` on subsequent
+calls, including after reconnecting. Download the build's `output_url` or pass
+it to `slides_render`, `slides_audit` or `slides_read`.
 
 Behind a reverse proxy, set `GENOFFICE_TRUST_PROXY_HEADERS=1` so the download
 URLs the server hands out use the forwarded host and scheme; by default the
 `X-Forwarded-*` headers are ignored.
 
 `ieumoffice mcp --http <port> [--host <addr>] [--token <secret>]` serves the
-same tools over Streamable HTTP for clients on other machines (`src/mcp/http.ts`).
-Files travel with the calls: `PUT /files/<name>` uploads one and returns a URL,
-every path parameter also takes an http(s) URL (fetched into the session's
-scratch directory, `src/mcp/files.ts`), and a tool that writes a file returns
-`output_url` plus the bytes as an embedded resource when small or a
-`resource_link` otherwise (`src/mcp/remote.ts`). Each session has its own
-scratch directory, working directory and deck state; `open` and `selection`
-are not registered;
-with `GENOFFICE_ALLOWED_ROOTS` unset the tools are confined to the server's
-file store. A `--host` other than this machine (`127.0.0.1`,
-`localhost`, `::1`) is refused unless `--token` or `GENOFFICE_MCP_TOKEN` sets a
-token.
+tools over Streamable HTTP at `/mcp` (`src/mcp/http.ts`). On a loopback address
+(`127.0.0.1`, `localhost`, `::1`) the endpoint also accepts `2026-07-28`
+requests, which carry metadata on each request and use no MCP session ID.
+Legacy clients use an initialized session on the same endpoint. A bind to
+another address requires a token (`--token` or `GENOFFICE_MCP_TOKEN`) and
+uses the legacy revisions.
+
+`PUT /files/<name>` uploads a file and returns a URL. Path parameters accept
+HTTP(S) URLs the server can fetch. Tools that write files return `output_url`
+and attach the bytes as an embedded resource when small or a `resource_link`
+otherwise (`src/mcp/remote.ts`). Legacy sessions have separate scratch
+directories and deck state. Modern calls use per-call scratch space and
+staged deck handles. With `GENOFFICE_ALLOWED_ROOTS` unset, tools are confined
+to the server's file store. HTTP omits the local-app tools `open` and
+`selection`.
+
+On modern HTTP, `pdf_status` and `epub_status` can include
+`job.output_urls` entries shaped as `{ path, url }` for downloadable outputs
+of a job started on that server and queried with the same input.
+`job.outputs` still records the output paths.
+
+The Windows package smoke test runs directly against the packaged executable.
+Point it at a built `win-unpacked` directory from the repository root.
+
+```powershell
+node packages/cli/tests/mcp-bundled-protocol.smoke.mjs --app-dir F:/path/to/win-unpacked
+```
 
 ## Putting ieumoffice on the PATH
 
@@ -302,10 +337,15 @@ at a screen when it runs. That decides which route it may take.
   used only when it is the one selected in the app's settings and its key is
   there; Parallel, Tavily, Exa and Firecrawl provide web search only. Search
   never uses a subscription.
-- **Image generation** is key-based only in this version: it runs on an image
-  provider whose key is set up in the app, and answers "unavailable"
-  otherwise. `--model` is ignored (a successful result says so in
-  `detail.note`) and `--size` has no effect on the key-based providers.
+- **Image generation** runs on the image route chosen in the app: the ChatGPT
+  plan through the Codex program (a Codex subscription login, used only with
+  the automatic-call setting below), or an image provider whose key is set up
+  in the app; otherwise it answers "unavailable". `--ref` images go with the
+  request on either route. `--model` is used when the route in use offers it
+  (on the Codex route a `gpt-image` name leaves the image model to Codex, and
+  `detail.note` says so); any other name is refused before anything is sent,
+  with the model names that route can use. `--size` has no effect on the
+  key-based providers.
 - **Media analysis**: a picture is shown to the AI provider the chat runs on,
   or to the key-based analysis provider chosen in the app. Video and sound
   need a key-based provider that can analyse video.

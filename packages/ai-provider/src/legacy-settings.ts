@@ -156,5 +156,6 @@ export function normalizeAiSettings(
         ? resolved.pdfSendNoticeSeen
         : 0,
     ...(resolved.internetTools === false ? { internetTools: false } : {}),
+    ...(resolved.skipAddressCheck === true ? { skipAddressCheck: true } : {}),
   }
 }

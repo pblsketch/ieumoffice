@@ -692,4 +692,13 @@ export const th = {
   dlgSizeMoveOnly: 'ย้ายแต่ไม่ปรับขนาดตามเซลล์',
   dlgSizeFixed: 'ไม่ย้ายหรือปรับขนาดตามเซลล์',
   dlgSizeInvalid: 'ป้อนขนาดและการหมุนที่ถูกต้อง',
+  dlgChartClickFilterTitle: 'เชื่อมโยงตัวกรองเมื่อคลิก',
+  dlgChartClickFilterBind: 'เชื่อมโยงตัวกรองเมื่อคลิก',
+  dlgChartClickFilterUnbind: 'ยกเลิกการเชื่อมโยงตัวกรองเมื่อคลิก',
+  dlgChartClickFilterTarget: 'เซลล์ตัวกรอง (รายการแบบเลื่อนลง)',
+  dlgChartClickFilterAllValue: 'ค่าเมื่อล้างตัวกรอง (ทั้งหมด)',
+  dlgChartClickFilterBadge: 'ตัวกรองเมื่อคลิก',
+  dlgSlicerModePivot: 'เขตข้อมูล PivotTable',
+  dlgSlicerModeCell: 'เซลล์ตัวกรอง (รายการแบบเลื่อนลง)',
+  dlgSlicerCellEmpty: 'ไม่พบเซลล์ที่มีการตรวจสอบความถูกต้องแบบรายการเลื่อนลง',
 } satisfies Record<keyof typeof zh, string>

@@ -12,7 +12,7 @@ import {
 } from './ai-subscription'
 import { AiSubscriptionCard, type AiSubscriptionCardActions } from './AiSubscriptionCard'
 import { AiCodexNotice } from './AiSubscriptionNotices'
-import { IconCheck } from './icons'
+import { IconCheck, IconChevronRight } from './icons'
 import {
   AI_CONNECT_STEP_KEYS,
   aiConnectAlternatePath,
@@ -33,8 +33,8 @@ const COPIED_MS = 2500
  * The connect guide: while nothing is connected it asks which AI the user
  * already has, then lays open that one path. A subscription path shows where
  * the user stands on install → sign in → connected, above the card that acts
- * on it; the free path hands over to the host (the free cards in place, or
- * Settings). Below, a way to copy what a helper needs to know.
+ * on it. API keys are managed in Settings. Below, a way to copy what a helper
+ * needs to know.
  *
  * The choice lives in this component only: closing the view forgets it, and a
  * login under way or a working connection opens its path again by itself.
@@ -44,7 +44,6 @@ export function AiConnectGuide({
   lang,
   disabled,
   onChooseFree,
-  freeContent,
   freeConnected = false,
   codexNotice = false,
   renderAfterCard,
@@ -54,11 +53,9 @@ export function AiConnectGuide({
   readonly statuses: AiSubscriptionStatuses
   readonly lang: Lang
   readonly disabled?: boolean | undefined
-  /** the free path's button: where the free connections are (Settings › AI) */
+  /** opens Advanced model settings for an API key */
   readonly onChooseFree?: (() => void) | undefined
-  /** the free path drawn in place, instead of a button to elsewhere */
-  readonly freeContent?: React.ReactNode
-  /** a free connection is made (a host that reads the free settings knows) */
+  /** the host found a saved API key connection */
   readonly freeConnected?: boolean | undefined
   /** the line about Codex, wherever Codex can be picked: the question and its own path */
   readonly codexNotice?: boolean | undefined
@@ -86,44 +83,39 @@ export function AiConnectGuide({
         <>
           <p className="ai-sub-guide-question">{t('guideQuestion')}</p>
           <div className="ai-sub-guide-paths">
-            {view.options.map((option) => (
-              <button
-                key={option.path}
-                type="button"
-                className="ai-sub-guide-path"
-                data-path={option.path}
-                onClick={() => setChosen(option.path)}
-              >
-                <span className="ai-sub-guide-path-head">
-                  <span className="ai-sub-guide-path-title">{t(option.titleKey)}</span>
-                  {option.badgeKey && (
-                    <span className="ai-sub-guide-badge" data-badge={option.badgeKey}>
-                      {t(option.badgeKey)}
+            {view.options
+              .filter(({ path }) => path !== 'free')
+              .map((option) => (
+                <button
+                  key={option.path}
+                  type="button"
+                  className="ai-sub-guide-path"
+                  data-path={option.path}
+                  onClick={() => setChosen(option.path)}
+                >
+                  <span className="ai-sub-guide-path-text">
+                    <span className="ai-sub-guide-path-head">
+                      <span className="ai-sub-guide-path-title">{t(option.titleKey)}</span>
+                      {option.badgeKey && (
+                        <span className="ai-sub-guide-badge" data-badge={option.badgeKey}>
+                          {t(option.badgeKey)}
+                        </span>
+                      )}
                     </span>
-                  )}
-                </span>
-                <span className="ai-sub-guide-path-body">{t(option.bodyKey)}</span>
-              </button>
-            ))}
+                    <span className="ai-sub-guide-path-body">{t(option.bodyKey)}</span>
+                  </span>
+                  <span className="ai-sub-guide-path-chevron" aria-hidden="true">
+                    <IconChevronRight size={16} />
+                  </span>
+                </button>
+              ))}
           </div>
         </>
       ) : view.open === 'free' ? (
         <div className="ai-sub-guide-open" data-path="free">
-          {/* free cards drawn in place say all this themselves */}
-          {!freeContent && <p className="ai-sub-guide-need">{t('guidePathFreeBody')}</p>}
-          {freeContent ??
-            (onChooseFree && (
-              <div className="ai-sub-actions">
-                <button
-                  type="button"
-                  className="ai-sub-btn primary"
-                  data-action="connect-free"
-                  onClick={onChooseFree}
-                >
-                  {t('actionConnectFree')}
-                </button>
-              </div>
-            ))}
+          <span className="ai-sub-guide-badge" data-badge="guideBadgeReady">
+            {t('guideBadgeReady')}
+          </span>
         </div>
       ) : (
         <GuidePath
@@ -147,6 +139,17 @@ export function AiConnectGuide({
           onClick={() => setChosen('ask')}
         >
           {t('guideBack')}
+        </button>
+      )}
+      {onChooseFree && (
+        <button
+          type="button"
+          className="ai-sub-link"
+          data-action="connect-api-key"
+          disabled={disabled}
+          onClick={onChooseFree}
+        >
+          {t('actionConnectFree')}
         </button>
       )}
       {!connected && (
@@ -271,7 +274,6 @@ function CopyInfo({
           {aiSubscriptionText(lang, 'actionConnectHelp')}
         </button>
       )}
-      <p className="ai-sub-note">{aiSubscriptionText(lang, 'guideInfoHint')}</p>
       <button
         type="button"
         className="ai-sub-link"
@@ -281,6 +283,7 @@ function CopyInfo({
       >
         {aiSubscriptionText(lang, copied ? 'copyInfoDone' : 'actionCopyInfo')}
       </button>
+      <p className="ai-sub-note">{aiSubscriptionText(lang, 'guideInfoHint')}</p>
     </div>
   )
 }

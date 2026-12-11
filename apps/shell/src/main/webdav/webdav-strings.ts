@@ -325,6 +325,21 @@ export const WEBDAV_MAIN_STRINGS = defineStrings({
       'Không thể tải “{name}” lên máy chủ WebDAV. Thay đổi của bạn đã được lưu trên PC này và ứng dụng sẽ thử lại.',
     ok: 'OK',
   } satisfies Keys,
+  tr: {
+    dialogTitle: 'WebDAV',
+    askChanged: '“{name}”, siz açtıktan sonra WebDAV sunucusunda değiştirildi.',
+    askReadOnly: 'WebDAV sunucusunda “{name}” dosyasını düzenleme izniniz yok.',
+    askGone: '“{name}” artık WebDAV sunucusunda yok veya klasörü silinmiş.',
+    askDetail: 'Değişiklikleriniz bu bilgisayara kaydedildi. Sunucuda ne yapılsın?',
+    btnOverwrite: 'Sunucudaki dosyanın üzerine yaz',
+    btnCopy: 'Sunucuya bir kopya kaydet',
+    btnLocal: 'Yalnızca bu bilgisayarda tut',
+    copySuffix: 'kopya',
+    noticeCopy: 'Değişiklikleriniz WebDAV sunucusuna “{copyName}” olarak kaydedildi.',
+    noticeUploadFailed:
+      '“{name}” WebDAV sunucusuna yüklenemedi. Değişiklikleriniz bu bilgisayara kaydedildi ve uygulama yeniden deneyecek.',
+    ok: 'Tamam',
+  } satisfies Keys,
 })
 
 export const webdavText = createI18n(WEBDAV_MAIN_STRINGS)

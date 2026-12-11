@@ -12,10 +12,12 @@ Setiap editor punya pengikatan tombol sendiri, dan hanya sebagian yang berlaku d
 | Ciutkan / perluas pita — setiap editor                           | ⌥⌘R   | Ctrl+F1         |
 | Pita kompak — hanya Docs                                         | ⌥⌘K   | Ctrl+Alt+K      |
 | Buka lembar Pintasan Papan Ketik — hanya Word                    | ⌘/    | Ctrl+/          |
+| Buka Pengaturan — semua tab kecuali Word                         | ⌘,    | Ctrl+,          |
 
 - **F1 membuka manual ini**, bukan lembar pintasan. Tombol itu milik menu aplikasi, jadi ia berlaku dari Word, Sheets, Slides, PDF, maupun tab Beranda.
 - **Tombol pita adalah `Ctrl+F1`, atau `⌥⌘R` di macOS.** Menekan `F1` polos tidak melakukan apa pun — F1 adalah manualnya, dan tombol pita sengaja tidak berbagi kunci dengan F1. `Ctrl+F1` juga diterima di macOS, meski `⌥⌘R` adalah tombol yang dipakai Office for Mac.
 - **Lembar Pintasan Papan Ketik hanya milik Word** (`⌘/`). Isinya persis tabel Word di bawah ini. Tidak ada editor lain yang memilikinya.
+- **`⌘,` membuka Pengaturan** (`Ctrl+,` di Windows dan Linux), seperti di kebanyakan aplikasi Mac. Di tab Word kombinasi ini tetap subskrip, jadi buka Pengaturan dari menu aplikasi di Mac, atau dari Menu (☰) ▸ Pengaturan… di Windows dan Linux.
 
 ![Lembar Pintasan Papan Ketik milik Word sendiri: tindakan di sebelah kiri, kombinasi tombol di sebelah kanan, dikelompokkan menurut Berkas, Edit, Format Teks, Format Paragraf, Sisipkan, Tinjau & Alat, dan Tampilan](img/word-shortcuts.png)
 
@@ -450,12 +452,12 @@ Urungkan dan Ulangi melangkah melalui riwayat dokumen; ketika kursor berada di k
 
 ### Tampilan
 
-| Tindakan            | macOS            | Windows / Linux     |
-| ------------------- | ---------------- | ------------------- |
-| Perbesar            | ⌘=               | Ctrl+=              |
-| Perkecil            | ⌘-               | Ctrl+-              |
-| Sesuaikan lebar     | ⌘0               | Ctrl+0              |
-| Perbesar (bertahap) | ⌘ + roda tetikus | Ctrl + roda tetikus |
+| Tindakan          | macOS            | Windows / Linux     |
+| ----------------- | ---------------- | ------------------- |
+| Perbesar          | ⌘=               | Ctrl+=              |
+| Perkecil          | ⌘-               | Ctrl+-              |
+| Sesuaikan lebar   | ⌘0               | Ctrl+0              |
+| Perbesar (per 5%) | ⌘ + roda tetikus | Ctrl + roda tetikus |
 
 Perbesar juga menerima ⌘+ dan Ctrl++.
 
@@ -761,4 +763,4 @@ Hanya berlaku saat kursor berada di sel tabel yang kosong. Ada tombol terpisah u
 
 Tombol yang ditulis `Ctrl+N,T` berarti tekan Ctrl+N, lepaskan, lalu tekan T. `F5 → S` berarti pilih blok sel dengan F5 lalu tekan S. `Ctrl+1 … Ctrl+0` adalah gaya pertama hingga kesepuluh dokumen; `Ctrl+Alt+1 … Ctrl+Alt+0` menerapkan gaya yang sama. Saat blok sel dipilih, `Ctrl+Shift+S` (di macOS `⇧⌘S`) adalah jumlah blok; di luar itu tombol ini menyimpan sebagai.
 
-Dengan mouse, seperti di Hangul, klik dua kali memilih satu kata, klik tiga kali seluruh paragraf, dan klik dua kali lalu tahan dan seret memperluas pilihan kata demi kata. Ini juga berlaku saat mengedit header, footer, atau catatan kaki. Menyalin blok sel (`Ctrl+C`) menyalin teks sel sekaligus tabelnya, sehingga jika ditempel di badan teks, tabel yang sama dibuat lagi. Menempel dengan kursor saja di sel tabel lain membuka dialog Paste Cells: timpa mulai dari sel itu (sel yang keluar dari tabel dibuang) atau sisipkan sel di atas, di bawah, di kiri, atau di kanan.
+Dengan mouse, seperti di Hangul, klik dua kali memilih satu kata, klik tiga kali seluruh paragraf, dan klik dua kali lalu tahan dan seret memperluas pilihan kata demi kata. Ini juga berlaku saat mengedit header, footer, atau catatan kaki. Menyalin blok sel (`Ctrl+C`) menyalin teks sel sekaligus tabelnya, sehingga jika ditempel di badan teks, tabel yang sama dibuat lagi. Menempel dengan kursor saja di sel tabel lain membuka dialog Paste Cells: timpa mulai dari sel itu (sel yang keluar dari tabel dibuang) atau sisipkan sel di atas, di bawah, di kiri, atau di kanan. Menyeret gagang sudut gambar mempertahankan proporsinya; bentuk atau kotak teks mempertahankannya jika Anda menahan `Shift` saat menyeret sudut. Tekan `Shift` saat memindahkan objek agar hanya bergerak mendatar atau tegak, dan tekan `Esc` saat memindahkan atau mengubah ukuran untuk mengembalikan objek ke tempatnya. Saat sebuah objek dipilih, tombol panah memindahkannya 0,2 mm dan `Shift`+panah mengubah ukurannya 1 mm. `Tab` dan `Shift+Tab` memilih objek berikutnya dan sebelumnya di halaman, `Shift+PageUp` dan `Shift+PageDown` membawa objek ke paling depan atau paling belakang, dan `Shift+Home` serta `Shift+End` menaruh objek di depan atau di belakang teks. `G` dan `U` mengelompokkan dan memisahkan kelompok, `L` dan `C` membuka tab Garis dan Isian pada properti objek, dan `Ctrl+E` menghapus objek. Untuk memilih objek yang tertutup objek lain, tahan `Alt` lalu klik; setiap klik berikutnya memilih objek di bawahnya. Menyeret sudut gambar sambil menahan `Shift` memangkas gambar pada skalanya, dan menyeret objek sambil menahan `Ctrl` membiarkan objek di tempatnya dan menaruh salinannya di tempat Anda melepas.

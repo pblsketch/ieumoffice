@@ -7,10 +7,11 @@ L’éditeur PDF a cinq onglets de ruban : **Accueil / Annoter / Édition / Page
 - Barre latérale gauche : les **Vignettes** (cliquez pour sauter, la plage visible est mise en évidence) ou les **Signets** (le sommaire, lorsqu’il existe).
 - Zoom : le contrôle de ratio en bas à droite ; ctrl+molette règle le zoom par crans.
 - Zoom à l’ouverture : **À l’ouverture**, dans l’onglet Affichage, choisit la vue de départ d’un PDF que l’on ouvre : ajuster à la largeur, ajuster à la page, ou un zoom de 50 % à 200 %. Un PDF dont vous avez changé le zoom vous-même se rouvre à ce zoom.
-- Déplacer l'affichage : activez l'**Outil Main** (onglets Accueil et Affichage) et faites glisser pour déplacer la page dans tous les sens. Tant qu'il est actif, le glissement ne sélectionne pas de texte et un simple clic suit toujours un lien. Glisser avec le bouton du milieu (molette) enfoncé déplace l'affichage sans l'outil. Échap ou un autre outil le désactive.
+- Déplacer l'affichage : activez l'**Outil Main** (onglets Accueil et Affichage) et faites glisser pour déplacer la page dans tous les sens. Tant qu'il est actif, le glissement ne sélectionne pas de texte et un simple clic suit toujours un lien. Glisser avec le bouton du milieu (molette) enfoncé déplace l'affichage sans l'outil. Échap ou un autre outil le désactive. Sans texte sélectionné, H l'active ou le désactive. Un simple clic du bouton central lance le défilement automatique.
 - Rotation : page par page ou pour toutes les pages depuis le menu Pages ; les rotations sont réécrites à l’enregistrement.
 - Recherche : ctrl+F en texte intégral, toutes les occurrences sont mises en évidence.
 - PDF chiffrés : une demande de mot de passe (dans sa propre petite fenêtre) permet de les ouvrir ; le mot de passe ne sert que pour cette session. Vous pouvez modifier et enregistrer un tel document ; l’enregistrement conserve son mot de passe. **Annoter → Protéger** définit, change ou retire le mot de passe et ce que les lecteurs peuvent faire.
+- Dans l’onglet **Affichage**, choisissez **Présenter** ou appuyez sur F5 pour commencer en plein écran à la première page. Ctrl+F5 démarre à la page actuelle. Utilisez Page précédente (Page Up) et Page suivante (Page Down) pour changer de page. Appuyez sur Esc pour quitter.
 
 ## Sélection de texte et marquage (Annoter)
 
@@ -32,10 +33,10 @@ Référence :
 
 ## Outils de dessin (Annoter)
 
-Six outils : **Dessin, Rectangle, Ellipse, Flèche, Note**, plus le **Caviarder une zone** sur l’onglet Annoter.
+Outils de dessin : **Dessin, Rectangle, Ellipse, Ligne, Flèche, Note**, plus le **Caviarder une zone** sur l’onglet Annoter.
 
 - Chaque outil est un interrupteur : cliquez pour l’armer ; **il se désarme dès qu’une forme est placée** (cliquez de nouveau sur l’outil pour continuer) ; cliquer sur l’outil armé le désarme aussi.
-- Le dessin suit l’épaisseur du trait ; rectangle/ellipse/flèche se tracent au glissement ; les couleurs viennent de la palette de dessin.
+- Le dessin suit l’épaisseur du trait ; rectangle/ellipse/ligne/flèche se tracent au glissement ; les couleurs viennent de la palette de dessin.
 - Les formes placées peuvent être sélectionnées, supprimées, déplacées et (rectangle/ellipse) redimensionnées.
 - **Le caviardage, procédure complète** (pour masquer une ligne de texte) :
 
@@ -72,6 +73,8 @@ Six outils : **Dessin, Rectangle, Ellipse, Flèche, Note**, plus le **Caviarder 
 
 - **Rotation / suppression / réorganisation** : faites glisser les vignettes pour réorganiser ; la suppression demande confirmation.
 - **Plusieurs pages à la fois** : cliquez sur les vignettes en maintenant Ctrl ou Maj pour sélectionner plusieurs pages. Suppr les supprime ; Ctrl+C, Ctrl+X et Ctrl+V les copient, les coupent et les collent. Les pages copiées se collent aussi dans un autre onglet PDF, et un collage est enregistré aussitôt dans le fichier. Si les vignettes sont fermées, le bouton sur le bord gauche de la zone des pages les rouvre.
+- **Images en pages** : faites glisser des fichiers image (JPG, PNG, WebP, GIF, BMP) depuis votre gestionnaire de fichiers. Déposées entre les vignettes, elles s’insèrent à cet endroit ; déposées sur une page de la vue principale, elles vont avant elle depuis la moitié haute ou après elle depuis la moitié basse. Chaque image devient une page de la taille de la page voisine, en paysage pour une image large. Le résultat est enregistré aussitôt dans le fichier.
+- **PDF en pages** : faites glisser des fichiers PDF depuis votre gestionnaire de fichiers et déposez-les entre les vignettes ; toutes les pages de chaque PDF s’insèrent à cet endroit, à leur taille d’origine. Plusieurs fichiers à la fois, PDF et images mélangés, s’insèrent dans l’ordre du dépôt (un PDF avec toutes ses pages, une image en une page). Un PDF protégé par mot de passe le demande ; Annuler saute seulement ce fichier et les autres s’insèrent quand même. Si des fichiers n’ont pas pu être ajoutés, un message en indique le nombre. Un PDF déposé sur la vue principale s’ouvre comme avant dans un nouvel onglet ; déposé avec des images, les images deviennent des pages et les PDF s’ouvrent dans de nouveaux onglets. Si le document ouvert est en lecture seule ou protégé par mot de passe, rien n’est ajouté et un message explique pourquoi. Le résultat est enregistré aussitôt dans le fichier, et une seule annulation (Ctrl+Z) retire tout ce que ce dépôt a ajouté.
 - **Importer des pages** : faites venir des pages depuis un autre PDF. **Insérer une page vierge** ajoute une page vide.
 - **Remplacer les pages** échange une plage contre des pages venant d’ailleurs ; **Rogner les pages** rogne les bords, avec une option pour l’appliquer à toutes les pages.
 - **Taille de page** redimensionne toutes les pages à un même format de papier ; **Inverser l’ordre** retourne le document de bout en bout.
@@ -85,7 +88,7 @@ Six outils : **Dessin, Rectangle, Ellipse, Flèche, Note**, plus le **Caviarder 
 - **Exporter en Word… / PowerPoint… / Excel…** dans le menu Fichier, ou les trois mêmes depuis **Convertir le PDF** dans le ruban — tout est local, sans téléversement. Le .pptx donne une diapositive par page et le .xlsx une feuille de calcul par page. Chacun demande où l’enregistrer.
 - **PDF en HWP**, dans **Convertir le PDF** du ruban, transforme le PDF en document HWP dans un nouvel onglet HWP. Choisissez **Importer** (가져오기) dans la fenêtre d'importation PDF que l'onglet affiche ; le document est créé dans cet onglet, et le premier enregistrement demande où placer le .hwp ou le .hwpx. Le PDF lui-même reste tel quel, et la conversion se fait sur ce PC. Le choix entre un texte en paragraphes qui suivent les pages ou en zones de texte fixes se fait dans les options (환경 설정) de l'onglet HWP, rubrique importation PDF.
 - La même conversion se lance aussi depuis un onglet HWP. Choisissez un PDF avec **Fichier** ▸ **Importer un PDF…** : un nouvel onglet HWP s'ouvre avec la même fenêtre d'importation PDF. Le document de l'onglet où le menu a été utilisé reste tel quel.
-- **Imprimer** : l’ordre et les rotations courants via la boîte de dialogue du système ; plages de pages prises en charge.
+- **Imprimer** : l’ordre et les rotations courants via la boîte de dialogue du système. Vous pouvez imprimer une plage de pages ou les pages choisies dans les miniatures, et choisir dans **Mise en page** plusieurs pages par feuille, livret, niveaux de gris, etc.
 
 ## Enregistrement
 

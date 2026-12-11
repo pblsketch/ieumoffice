@@ -698,4 +698,13 @@ export const cs = {
   dlgSizeMoveOnly: 'Přesouvat, ale neměnit velikost s buňkami',
   dlgSizeFixed: 'Nepřesouvat ani neměnit velikost s buňkami',
   dlgSizeInvalid: 'Zadejte platnou velikost a otočení.',
+  dlgChartClickFilterTitle: 'Propojit klikací filtr',
+  dlgChartClickFilterBind: 'Propojit klikací filtr',
+  dlgChartClickFilterUnbind: 'Odpojit klikací filtr',
+  dlgChartClickFilterTarget: 'Buňka filtru (rozbalovací seznam)',
+  dlgChartClickFilterAllValue: 'Hodnota pro vymazání (Vše)',
+  dlgChartClickFilterBadge: 'Klikací filtr',
+  dlgSlicerModePivot: 'Pole kontingenční tabulky',
+  dlgSlicerModeCell: 'Buňka filtru (rozbalovací seznam)',
+  dlgSlicerCellEmpty: 'Nebyly nalezeny žádné buňky s ověřením dat pomocí rozbalovacího seznamu.',
 } satisfies Record<keyof typeof zh, string>

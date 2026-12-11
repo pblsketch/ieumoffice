@@ -192,6 +192,8 @@ describe('checkLayout', () => {
       tables: 1,
       from: { table: 1, row: 1 },
       cells: [],
+      wrapped: [],
+      past: [],
       measured: 4,
     })
   })
@@ -294,10 +296,10 @@ describe('checkLayout', () => {
   })
 
   it('does not count the half of a line that stays inside the cell', () => {
-    // the line already ends 1.9 px past the border: up to a fifth of its 13.3 px it reads
+    // the line ends 1.9 px above the border: up to a fifth of its 13.3 px past it it reads
     // whole, half of it does not
-    expect(open(TABLE, { 0: 0.5 }).plugin.checkLayout().cells).toEqual([])
-    expect(open(TABLE, { 0: 4.5 }).plugin.checkLayout().cells).toMatchObject([
+    expect(open(TABLE, { 0: 4.3 }).plugin.checkLayout().cells).toEqual([])
+    expect(open(TABLE, { 0: 8.3 }).plugin.checkLayout().cells).toMatchObject([
       { table: 1, row: 1, col: 1 },
     ])
   })
@@ -333,6 +335,9 @@ describe('checkLayout', () => {
     expect(calls).toBeGreaterThan(2)
     expect(measured).toBe(whole.measured)
     expect(found).toEqual(whole.cells)
+    expect(plugin.cutCells()).toEqual(
+      whole.cells.map(({ table, row, col }) => ({ table, row, col })),
+    )
   })
 
   it('measures a 900-cell table in one call with one layout read per page and per table', () => {

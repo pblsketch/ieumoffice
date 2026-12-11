@@ -10,6 +10,7 @@
  * calls them.
  */
 import type { AiPanelPrefs } from '@genoffice/ui'
+import type { PrintLayoutBridge } from '@genoffice/electron-utils/print-layout-bridge'
 import type { Lang } from '@genoffice/i18n'
 import type { AiSettings, AiStreamChunk, AiStreamRequest } from '@genoffice/ai-provider'
 import type { AiToolCapabilities } from '@genoffice/ai-search'
@@ -54,6 +55,7 @@ export const MINDMAP_CHANNELS = {
   exportRequest: 'mindmap:export-request',
   /** invoke(`ExportPngRequest`) → `ExportResult`. T10 */
   exportPng: 'mindmap:export-png',
+  copyImage: 'mindmap:copy-image',
   /** invoke(`ExportSvgRequest`) → `ExportResult` */
   exportSvg: 'mindmap:export-svg',
   /** invoke(`ExportPdfRequest`) → `ExportResult`. T10 */
@@ -78,7 +80,7 @@ export const MINDMAP_CHANNELS = {
   filesReadImage: 'mindmap:files-read-image',
   /** renderer → main(title): name an untitled map's tab from the first AI request. T12 */
   provisionalTitle: 'mindmap:provisional-title',
-  /** invoke({prompt, aspectRatio}) → `{url?, error?, errorCode?}`: one AI picture */
+  /** invoke({prompt, aspectRatio, model}) → `{url?, error?, errorCode?}`: one AI picture */
   aiGenerateImage: 'mindmap:ai-generate-image',
   /** invoke(url) → `{base64, mime} | null`: a web image or a file of the generated-image store */
   fetchImage: 'mindmap:fetch-image',
@@ -142,6 +144,7 @@ export const AI_CHANNELS = {
   stream: 'ai:stream',
   streamChunk: 'ai:stream-chunk',
   streamCancel: 'ai:stream-cancel',
+  toolCancel: 'ai:tool-cancel',
   webSearch: 'ai:web-search',
   readUrl: 'ai:read-url',
   imageSearch: 'ai:image-search',
@@ -179,7 +182,7 @@ export type MindmapOpenStatus = 'ok' | 'legacy-format' | 'encrypted' | 'unreadab
  */
 export type OpenFileResult =
   | { status: 'ok'; bytes: Uint8Array; restored?: 'file' | 'untitled' }
-  | { status: 'import'; importer: 'freemind'; bytes: Uint8Array; title: string }
+  | { status: 'import'; importer: 'freemind' | 'thinkwise'; bytes: Uint8Array; title: string }
   | { status: Exclude<MindmapOpenStatus, 'ok'> }
 
 // ---- save ----
@@ -297,6 +300,21 @@ export interface PrintMindmapRequest {
 
 /** A cancelled job is the user closing the system dialog: an outcome, not a failure. */
 export type PrintResult = { ok: true } | { ok: true; canceled: true } | { ok: false; error: string }
+
+/**
+ * The advanced print layout's channels (decision 0141) are
+ * `mindmap:print-layout-preview|print|save|cancel` and the progress event
+ * `mindmap:print-layout-progress`, named by the shared print layout from this prefix.
+ */
+export const MINDMAP_PRINT_LAYOUT_PREFIX = 'mindmap'
+
+/** What a print layout request carries as its `editor` part: the page Print would print. */
+export interface MindmapPrintJob {
+  /** the same self-contained print HTML `print` is given (`snapshotPage`) */
+  html: string
+  /** file name (no extension) the save dialog of the arranged PDF suggests */
+  suggestedName: string
+}
 
 // ---- chat attachments (T12; same shapes as the other editors) ----
 
@@ -457,10 +475,17 @@ export interface MindmapExportApi {
   onExportRequest(handler: (format: ExportFormat) => void): () => void
   onPrintRequest(handler: () => void): () => void
   exportPng(request: ExportPngRequest): Promise<ExportResult>
+  copyImage(bytes: Uint8Array): Promise<boolean>
   exportSvg(request: ExportSvgRequest): Promise<ExportResult>
   exportPdf(request: ExportPdfRequest): Promise<ExportResult>
   exportMarkdown(request: ExportMarkdownRequest): Promise<ExportResult>
   print(request: PrintMindmapRequest): Promise<PrintResult>
+  /**
+   * The advanced print layout: the page `print` would print, made into a
+   * landscape A4 PDF the way the PDF export makes it, then arranged and
+   * previewed, printed or saved by the shared print layout
+   */
+  printLayout: PrintLayoutBridge<MindmapPrintJob>
 }
 
 /** The AI panel's bridge. The panel and the attachment handlers are T12's. */
@@ -487,15 +512,19 @@ export interface MindmapAiApi {
   aiStream(request: AiStreamRequest): Promise<void>
   aiStreamCancel(requestId: string): Promise<void>
   onAiStream(handler: (chunk: AiStreamChunk) => void): () => void
-  webSearch(query: string, maxResults?: number): Promise<WebSearchResult>
+  webSearch(query: string, maxResults?: number, callId?: string): Promise<WebSearchResult>
   /** Read one web page as text (the shared ai:read-url handler), paged by character offset */
-  readUrl(url: string, offset?: number): Promise<ReadUrlResult>
+  readUrl(url: string, offset?: number, callId?: string): Promise<ReadUrlResult>
+  /** Cancel a single in-flight read_url / web_search call without aborting the AI stream */
+  cancelToolCall?(callId: string): Promise<void>
   imageSearch(query: string, maxResults?: number): Promise<ImageSearchResult>
   /** AI image generation (mindmap-owned channel; the main process picks the backend) */
-  generateImage(op: { prompt: string; aspectRatio?: string }): Promise<{
+  generateImage(op: { prompt: string; aspectRatio?: string; model?: string }): Promise<{
     url?: string
     error?: string
     errorCode?: string
+    /** the shared tool's remark for the model (e.g. Codex picked the image model) */
+    note?: string
   }>
   /** Download an image URL (or a file of the generated-image store) in the main process */
   fetchImage(url: string): Promise<{ base64: string; mime: string } | null>

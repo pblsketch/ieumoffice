@@ -7,10 +7,11 @@ Der PDF-Editor hat fünf Tabs im Menüband: **Start / Anmerken / Bearbeiten / Se
 - Linke Seitenleiste: **Miniaturen** (anklicken zum Springen, der sichtbare Bereich ist hervorgehoben) oder **Gliederung** (Lesezeichen, sofern vorhanden).
 - Zoom: die Verhältnissteuerung unten rechts; Strg+Radrad zoomt stufenweise.
 - Zoom beim Öffnen: **Beim Öffnen** auf der Registerkarte Ansicht legt fest, wie eine neu geöffnete PDF startet: an Breite anpassen, an Seite anpassen oder ein Zoom von 50 % bis 200 %. Eine PDF, deren Zoom Sie selbst geändert haben, öffnet sich wieder mit diesem Zoom.
-- Ansicht verschieben: Mit dem **Hand-Werkzeug** (Registerkarten Start und Ansicht) verschieben Sie die Seite durch Ziehen in alle Richtungen. Solange es aktiv ist, wird beim Ziehen kein Text markiert, und ein einfacher Klick folgt weiterhin einem Link. Ziehen mit gedrückter mittlerer Taste (Mausrad) verschiebt die Ansicht auch ohne das Werkzeug. Esc oder ein anderes Werkzeug schaltet es aus.
+- Ansicht verschieben: Mit dem **Hand-Werkzeug** (Registerkarten Start und Ansicht) verschieben Sie die Seite durch Ziehen in alle Richtungen. Solange es aktiv ist, wird beim Ziehen kein Text markiert, und ein einfacher Klick folgt weiterhin einem Link. Ziehen mit gedrückter mittlerer Taste (Mausrad) verschiebt die Ansicht auch ohne das Werkzeug. Esc oder ein anderes Werkzeug schaltet es aus. Ist kein Text markiert, schaltet H es ein und aus. Ein einzelner Klick mit der mittleren Taste startet den automatischen Bildlauf.
 - Drehung: einzelne oder alle Seiten über das Menü „Seiten“; Drehungen werden beim Speichern zurückgeschrieben.
 - Suche: Strg+F als Volltextsuche, alle Treffer werden hervorgehoben.
 - Verschlüsselte PDFs: Eine Passwortabfrage (in einem eigenen kleinen Fenster) öffnet sie; das Passwort gilt nur für diese Sitzung. Sie können ein solches Dokument bearbeiten und speichern; beim Speichern bleibt das Kennwort erhalten. **Anmerken → Schützen** legt das Kennwort und die erlaubten Aktionen für Leser fest, ändert oder entfernt sie.
+- Wählen Sie unter **Ansicht** die Schaltfläche **Präsentieren** oder drücken Sie F5, um ab der ersten Seite im Vollbild zu beginnen. Ctrl+F5 beginnt auf der aktuellen Seite. Mit Bild auf (Page Up) und Bild ab (Page Down) blättern Sie zurück und weiter, mit Esc beenden Sie die Präsentation.
 
 ## Textauswahl und Markierungen (Anmerken)
 
@@ -32,10 +33,10 @@ Referenz:
 
 ## Zeichnungswerkzeuge (Anmerken)
 
-Sechs Werkzeuge: **Freihand, Rechteck, Ellipse, Pfeil, Notiz** sowie **Bereich schwärzen** auf dem Tab „Anmerken“.
+Zeichenwerkzeuge: **Freihand, Rechteck, Ellipse, Linie, Pfeil, Notiz** sowie **Bereich schwärzen** auf dem Tab „Anmerken“.
 
 - Jedes Werkzeug ist ein Umschalter: Klicken Sie, um es zu aktivieren; **es deaktiviert sich, sobald eine Form platziert ist** (für weitere Formen erneut anklicken); ein Klick auf das aktive Werkzeug deaktiviert es ebenfalls.
-- Freihand folgt der Strichstärke; Rechteck/Ellipse/Pfeil werden durch Ziehen aufgezogen; die Farben kommen aus der Zeichnungspalette.
+- Freihand folgt der Strichstärke; Rechteck/Ellipse/Linie/Pfeil werden durch Ziehen aufgezogen; die Farben kommen aus der Zeichnungspalette.
 - Platzierte Formen lassen sich auswählen, löschen, verschieben und (Rechteck/Ellipse) in der Größe ändern.
 - **Schwärzen, der vollständige Ablauf** (um eine Textzeile zu verbergen):
 
@@ -72,6 +73,8 @@ Sechs Werkzeuge: **Freihand, Rechteck, Ellipse, Pfeil, Notiz** sowie **Bereich s
 
 - **Drehen / löschen / neu anordnen**: Ziehen Sie Miniaturen zum Umsortieren; beim Löschen wird nachgefragt.
 - **Mehrere Seiten auf einmal**: Klicken Sie mit gedrückter Strg- oder Umschalttaste auf Miniaturen, um mehrere Seiten auszuwählen. Entf löscht sie; Strg+C, Strg+X und Strg+V kopieren sie, schneiden sie aus und fügen sie ein. Kopierte Seiten lassen sich auch in einen anderen PDF-Tab einfügen, und das Einfügen wird sofort in der Datei gespeichert. Sind die Miniaturen geschlossen, öffnet die Schaltfläche am linken Rand des Seitenbereichs sie wieder.
+- **Bilder als Seiten**: Ziehen Sie Bilddateien (JPG, PNG, WebP, GIF, BMP) aus dem Dateimanager. Zwischen Miniaturen abgelegt, kommen sie an diese Stelle; auf einer Seite der Hauptansicht abgelegt, kommen sie über die obere Hälfte davor und über die untere Hälfte dahinter. Jedes Bild wird eine Seite in der Größe der Nachbarseite, bei breiten Bildern im Querformat. Das Ergebnis wird sofort in der Datei gespeichert.
+- **PDFs als Seiten**: Ziehen Sie PDF-Dateien aus dem Dateimanager und legen Sie sie zwischen Miniaturen ab; alle Seiten jeder PDF kommen in Originalgröße an diese Stelle. Mehrere Dateien auf einmal, auch PDFs und Bilder gemischt, kommen in der Reihenfolge, in der sie abgelegt wurden (eine PDF mit allen Seiten, ein Bild als eine Seite). Eine passwortgeschützte PDF fragt nach dem Passwort; Abbrechen überspringt nur diese Datei, die übrigen kommen trotzdem hinein. Konnten Dateien nicht eingefügt werden, nennt ein Hinweis die Anzahl. Eine auf der Hauptansicht abgelegte PDF öffnet sich wie bisher in einem neuen Tab; zusammen mit Bildern abgelegt, werden die Bilder zu Seiten und die PDFs öffnen sich in neuen Tabs. Ist das geöffnete Dokument schreibgeschützt oder passwortgeschützt, wird nichts eingefügt und ein Hinweis nennt den Grund. Das Ergebnis wird sofort in der Datei gespeichert, und ein einziges Rückgängig (Strg+Z) nimmt alles zurück, was dieses Ablegen eingefügt hat.
 - **Seiten importieren**: ziehen Sie Seiten aus einem anderen PDF herein. **Leere Seite einfügen** fügt eine leere Seite hinzu.
 - **Seiten ersetzen** tauscht einen Bereich gegen Seiten aus einer anderen Datei; **Seiten zuschneiden** beschneidet, mit der Option, das auf alle Seiten anzuwenden.
 - **Seitengröße** skaliert alle Seiten auf ein einziges Papierformat; **Reihenfolge umkehren** dreht das Dokument von hinten nach vorne.
@@ -85,7 +88,7 @@ Sechs Werkzeuge: **Freihand, Rechteck, Ellipse, Pfeil, Notiz** sowie **Bereich s
 - **Als Word exportieren… / PowerPoint… / Excel…** im Menü Datei, oder dieselben drei über **PDF umwandeln** im Menüband — alles lokal, kein Upload. Die .pptx kommt mit einem Foliensatz pro Seite heraus, die .xlsx mit einem Arbeitsblatt pro Seite. Jede fragt nach dem Speicherort.
 - **PDF in HWP** unter **PDF umwandeln** im Menüband macht aus dem PDF ein HWP-Dokument in einem neuen HWP-Tab. Wählen Sie im PDF-Importfenster des Tabs **Importieren** (가져오기); das Dokument entsteht in diesem Tab, und beim ersten Speichern wird nach dem Ort für die .hwp- oder .hwpx-Datei gefragt. Das PDF selbst bleibt unverändert, und die Umwandlung läuft auf diesem PC. Ob der Text als Absätze, die über die Seiten fließen, oder als feste Textfelder übernommen wird, legen Sie in den Optionen (환경 설정) des HWP-Tabs unter PDF-Import fest.
 - Dieselbe Umwandlung lässt sich auch von einem HWP-Tab aus starten. Wählen Sie mit **Datei** ▸ **PDF importieren…** ein PDF; ein neuer HWP-Tab öffnet sich mit demselben PDF-Importfenster. Das Dokument des Tabs, in dem das Menü benutzt wurde, bleibt unverändert.
-- **Druck**: aktuelle Reihenfolge und Drehungen über den Systemdialog; Seitenbereiche werden unterstützt.
+- **Druck**: aktuelle Reihenfolge und Drehungen über den Systemdialog. Sie können einen Seitenbereich oder die in den Miniaturansichten ausgewählten Seiten drucken und unter **Seitenanordnung** mehrere Seiten pro Blatt, Broschüre, Graustufen und mehr wählen.
 
 ## Speichern
 

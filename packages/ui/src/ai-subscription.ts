@@ -29,18 +29,21 @@ import {
 import { htmlLang, type Lang } from '@genoffice/i18n'
 import { aiSubscriptionText, type AiSubscriptionStringKey } from './strings-ai-subscription'
 import { aiContextText } from './strings-ai-context'
+import { aiDiagnosticsText } from './strings-ai-diagnostics'
 
 /** Subscription providers are named in plain text only: no vendor mark, no CLI product name */
 const SUBSCRIPTION_NAMES: Record<AiSubscriptionProviderId, string> = {
   'claude-code': 'Claude',
   codex: 'Codex',
   chatgpt: 'ChatGPT',
+  antigravity: 'Antigravity',
 }
 
 const SUBSCRIPTION_VENDORS: Record<AiSubscriptionProviderId, string> = {
   'claude-code': 'Anthropic',
   codex: 'OpenAI',
   chatgpt: 'OpenAI',
+  antigravity: 'Google',
 }
 
 /**
@@ -52,6 +55,7 @@ export const AI_SUBSCRIPTION_INSTALL_HELP_URLS: Record<AiSubscriptionProviderId,
   'claude-code': 'https://code.claude.com/docs/en/setup',
   codex: 'https://developers.openai.com/codex/cli',
   chatgpt: SUBSCRIPTION_CHATGPT_USAGE_URL,
+  antigravity: 'https://antigravity.google/docs/install?tab=cli',
 }
 
 /** Usage at or above this share of a window is shown; below it the panel stays quiet */
@@ -254,12 +258,19 @@ function cliCardView(
 ): AiSubscriptionCardView {
   const terminalWindows = options.terminalWindows !== false
   if (status.signingIn) return signingInCardView(status, terminalWindows, options)
-  const view = connectionCardView(status, terminalWindows)
+  const baseView = connectionCardView(status, terminalWindows)
+  const isSettingsCard = Boolean(options.account || options.accountActions || options.offSwitch)
+  const view: AiSubscriptionCardView =
+    status.provider === 'antigravity' &&
+    isSettingsCard &&
+    (status.state === 'ready' || status.state === 'signed-out' || status.state === 'not-installed')
+      ? { ...baseView, noteKeys: [...baseView.noteKeys, 'antigravityCardNote'] }
+      : baseView
   if (status.state === 'not-installed' && !terminalWindows) {
     return {
       ...view,
       noteKeys: desktopAppNoteOf(status.provider),
-      actions: ['install-help'],
+      actions: ['install-help', 'recheck'],
       links: ['install-help'],
     }
   }
@@ -468,7 +479,8 @@ function connectionCardParts(
         tone: 'neutral',
         statusKey: 'cardNotInstalled',
         noteKeys: [...desktopAppNoteOf(status.provider), 'installNote', 'installReturnNote'],
-        actions: ['install', 'install-help'],
+        // installed some other way (the vendor's guide, a terminal): the user can ask again
+        actions: ['install', 'recheck', 'install-help'],
       }
     case 'signed-out': {
       // the browser hands back a code, not the sign-in, when it cannot reach the
@@ -760,8 +772,18 @@ export function aiRunErrorText(
       return aiSubscriptionText(lang, 'errFreeTierModel')
     case 'off-in-app':
       return aiSubscriptionText(lang, 'errOffInApp', { provider })
+    case 'chat-only':
+      return aiSubscriptionText(lang, 'errChatOnly', { provider })
     case 'context-limit':
       return aiContextText(lang, 'errContextLimit')
+    case 'proxy-error':
+      return aiDiagnosticsText(lang, 'errProxyError')
+    case 'cert-error':
+      return aiDiagnosticsText(lang, 'errCertError')
+    case 'network-unreachable':
+      return aiDiagnosticsText(lang, 'errNetworkUnreachable')
+    case 'timeout':
+      return aiDiagnosticsText(lang, 'errTimeout')
     default:
       return undefined
   }

@@ -22,6 +22,7 @@
 
 - 이 프로젝트는 원본의 수정을 병합할 때만 이 크레이트의 동작을 바꾼다. 예외는 사람이 정해 아래 "원본과 다른 점"에 적은 수정뿐이다(결정 0111). 그 밖에는 같은 파일에서 나오는 결과가 원본이 내는 것과 같아야 한다. 이름(`xlsx-sidecar`, 명령과 필드 이름, 기본 로캘 `"zh"`, 임시 폴더 접두사)을 고치지 않고, 파일을 옮기거나 다시 포맷하지 않는다. 그래야 원본의 수정이 충돌 없이 들어온다.
 - 예외: calamine은 원본보다 먼저 0.38로 올렸다(결정 0126). 0.37까지는 Excel 5.0/95 `.xls`의 2바이트 코드페이지(949·932·936·950) 글자를 모두 `�`로 읽었다. 원본을 받아오다 calamine 줄이 충돌하면 더 높은 판을 남기고, `convert.rs`의 `a_biff5_workbook_in_a_double_byte_code_page_keeps_its_text`가 통과하는지 본다.
+- Calamine 0.39.0은 BIFF8 공유 수식, 시트 간 참조와 비교 연산을 고친 원본 릴리스다. 새 판이 반환하는 배열 수식은 결과 범위 없이 보통 수식으로 쓸 수 없으므로, 비공유 `PtgExp` 셀은 종전처럼 저장된 결과를 옮긴다. `convert.rs`의 `preserves_shared_formulas_and_cached_array_results_from_xls`가 두 동작을 함께 확인한다. [Calamine 0.39.0](https://github.com/tafia/calamine/releases/tag/v0.39.0)
 - 요청과 응답은 한 줄에 JSON 하나다. 요청은 `version`, `requestId`, `command`(snake_case 값)와 그 명령의 필드(camelCase)를 한 객체에 평평하게 담는다. 응답은 `version`, `requestId`, `ok`와 `result` 또는 `error: { code, message }` 중 하나다. 이 모양과 이름을 바꾸지 않는다.
 - `PROTOCOL_VERSION`(지금 1)은 `src/main.rs`와 `xlsx-sidecar-client.ts`에 따로 있다. 한쪽만 올리지 않는다. 클라이언트는 버전이 다른 줄을 잡음으로 버리므로, 어긋나면 오류가 아니라 모든 요청의 시간 초과로 나타난다. 깨진 JSON 요청도 같다. `invalid_json` 응답은 `requestId`가 비어 있어 짝이 맞지 않는다.
 - stdout에는 `write_response`로만 쓴다. `println!` 같은 출력을 넣지 않는다. 응답은 요청 루프, `xlsx-reader`, `xlsx-recalc` 세 스레드가 한 잠금 아래에서 쓰므로 요청 순서와 다르게 나올 수 있고, 짝은 `requestId`로만 맞춘다.
@@ -75,6 +76,7 @@
 
 - **`.xls`의 인쇄 설정.** `xls_print.rs`가 시트의 `WSBOOL`, `SETUP`, 여백, 가운데, 눈금선·머리글, `HEADER`·`FOOTER`, 쪽 나누기 기록과 전역의 Print_Area·Print_Titles `NAME` 기록을 읽는다. `convert.rs`가 그것을 `sheetPr/pageSetUpPr`, `printOptions`부터 `colBreaks`까지(`mergeCells` 뒤, `drawing` 앞), `definedNames`로 쓴다. `xls_biff.rs`에서는 전역의 `0x0018`과 시트 기록의 나머지 갈래(`print.take_record`)만 이 모듈로 넘긴다. 시험 `xls_print::tests` 전체, `convert::tests`의 `carries_print_settings_from_a_legacy_workbook`, `print_area_and_titles_become_defined_names`.
 - **`.xls`의 글꼴에 맞춘 줄 높이.** 원본은 손으로 정한 줄 높이(`ROW`의 0x40)만 쓴다. 여기서는 시트 기본 높이(`DEFAULTROWHEIGHT`, `default_row_twips`)와 다른 높이도 `customHeight` 없이 `ht`로 쓴다. 시험 `carries_print_settings_from_a_legacy_workbook`의 1행.
+- **Excel 365 `_xlpm.` 매개변수 표지 벗기기.** `worksheet.rs`의 `strip_future_function_markers`가 `_xlfn.`·`_xlws.`뿐 아니라 `LET`/`LAMBDA` 매개변수 앞의 `_xlpm.` 표지도 따옴표·구조적 참조 바깥에서 벗겨 렌더러와 수식 엔진이 일반 변수 이름으로 계산할 수 있게 한다(`packages/xlsx-gateway/src/gateway/future-functions.ts`가 저장 시 다시 붙인다). 시험 `tests::strips_xlpm_parameter_markers_outside_strings_and_brackets`.
 - 원본 2026-11-04 묶음 커밋의 `.xls` 셀 서식(`xls_styles.rs` 등)은 원본 코드를 미리 받아온 것이다. 다음 원본 받아오기에서 같은 내용이 들어오면 충돌은 원본 쪽으로 푼다.
 - **ODS 불러오기.** ODF 스프레드시트를 옮길 때 `convert.rs`가 원본(calamine이 주는 값만 쓰는 변환)과 다르게 하는 것들이다(결정 [0119](../../../../docs/tracking/decisions/0119-ods-open-and-export.md)). `.xls`·XML 스프레드시트의 결과는 그대로다.
   - `odf_formula.rs`가 `table:formula`의 OpenFormula(`of:=` 접두사, `[.B1:.B2]` 참조, `;` 인수 구분)를 엑셀 문법으로 번역한다. 함수 이름은 `odf_functions.rs`의 표로 바꾼다. 표는 ODF를 읽는 다른 프로그램에 엑셀 함수를 하나씩 넣어 보고 받아 적은 것이다. 이름이 같아도 뜻이 다른 것이 있어서다. OpenFormula의 `FDIST`는 엑셀의 `F.DIST`(왼쪽 꼬리)이고 엑셀의 `FDIST`는 `LEGACY.FDIST`다. 2007년 뒤에 생긴 함수에는 엑셀이 파일에 붙이는 `_xlfn.`(`FILTER`·`SORT`는 `_xlfn._xlws.`)을 붙인다. 빼먹으면 엑셀이 `#NAME?`으로 읽는다.

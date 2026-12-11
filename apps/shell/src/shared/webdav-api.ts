@@ -69,6 +69,7 @@ export type WebDavEntryType =
   | 'hwp'
   | 'epub'
   | 'diagram'
+  | 'whiteboard'
   | 'other'
 
 export interface WebDavEntry {

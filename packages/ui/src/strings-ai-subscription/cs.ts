@@ -44,12 +44,15 @@ export const cs = {
   meteredMeaning:
     'Toto přihlášení používá klíč API nebo účet s platbou podle spotřeby, případně se jeho typ nepodařilo zjistit. Volbou „Přesto použít“ poběží AI přes toto připojení a každý požadavek se naúčtuje tomuto účtu.',
   connectTitle: 'Začněte připojením AI',
-  connectBody: 'AI běží na předplatném Claude nebo ChatGPT, které už máte. Klíč API není potřeba.',
+  connectBody:
+    'AI běží na předplatném Claude, ChatGPT nebo Google Antigravity, které už máte. Klíč API není potřeba.',
   connectProviderTitle: 'Připojení {provider} teď nelze použít',
+  connectRequestHeld:
+    'Požadavek se odešle, jakmile bude připojení fungovat. Pokud text změníte, automaticky se neodešle.',
   connectKeyBody:
     'Nastavení poskytovatele {provider} není dokončeno. Dokončete ho v Nastavení, nebo zvolte jinou AI.',
   errNotConnected:
-    'Není připojena žádná AI. Nejprve připojte předplatné Claude nebo Codex, nebo bezplatnou AI.',
+    'Není připojena žádná AI. Nejprve připojte předplatné Claude, ChatGPT, Codex nebo Antigravity, případně bezplatnou AI.',
   errNotInstalled: 'Program {provider} nebyl na tomto počítači nalezen.',
   errSignedOut: 'Přihlášení k {provider} vypršelo. Přihlaste se znovu a pokračujte.',
   errRateLimit: 'Limit předplatného {provider} je vyčerpán.',
@@ -66,7 +69,7 @@ export const cs = {
   errHeadlessLimitReset:
     'Byl dosažen hodinový limit automatických požadavků. Znovu budou možné v {time}.',
   connectFreeHint: 'Nemáte předplatné? V Nastavení můžete bezplatnou AI připojit zhruba za minutu.',
-  actionConnectFree: 'Připojit bezplatnou AI',
+  actionConnectFree: 'Připojit pomocí klíče API',
   errFreeLimit:
     'Dnešní bezplatný limit je vyčerpán. Zkuste to zítra, nebo v Nastavení zvolte jinou AI.',
   errFreeLimitReset: 'Dnešní bezplatný limit je vyčerpán. Znovu ho můžete použít v {time}.',
@@ -80,7 +83,7 @@ export const cs = {
   usageWindowSevenDay: '7denní limit',
   noticeTitle: 'Než začnete AI používat s předplatným',
   noticeSend:
-    'Obsah dokumentu a konverzace se odesílají společnosti Anthropic nebo OpenAI pod vaším vlastním účtem. Každý požadavek nese také název, nadpis a popis každé dovednosti s nastavením „Rozhoduje AI“; odesílají se také použité dovednosti a soubory dovedností, které AI přečte.',
+    'Obsah dokumentu a konverzace se odesílají společnosti Anthropic, OpenAI nebo Google pod vaším vlastním účtem. Každý požadavek nese také název, nadpis a popis každé dovednosti s nastavením „Rozhoduje AI“; odesílají se také použité dovednosti a soubory dovedností, které AI přečte.',
   noticeTraining:
     'Zda se tento obsah použije k trénování AI, určuje nastavení vašeho účtu u dané společnosti.',
   noticeCodexHistory:
@@ -118,7 +121,7 @@ export const cs = {
   stepLogin: 'Přihlášení',
   stepReady: 'Připojeno',
   installReturnNote:
-    'Až instalace v tom okně skončí, vraťte se sem. Aplikace to sama zkontroluje znovu.',
+    'Během stahování může okno několik minut nic nezobrazovat. Nechte ho otevřené. Až instalace skončí, vraťte se sem. Aplikace to sama zkontroluje znovu.',
   loginHowNote:
     'Po kliknutí se otevře prohlížeč. Přihlaste se účtem {vendor} a klikněte na Povolit; připojení se dokončí samo.',
   signingInStalledNote:
@@ -189,4 +192,11 @@ export const cs = {
   errOffInApp:
     '{provider} je v této aplikaci vypnutý, proto se nic nespustilo. Znovu ho můžete zapnout v Nastavení → AI.',
   guideBadgeOff: 'Vypnuto',
+  guidePathAntigravityTitle: 'Používám Google Antigravity',
+  guidePathAntigravityBody:
+    'Přihlaste se účtem Google do programu Antigravity od Googlu a využívejte svůj tarif Google AI.',
+  antigravityCardNote:
+    'Běží v panelu AI a v režimu Agenta přes oficiální protokol ACP nástroje Antigravity CLI. Podle podmínek Google mohou zaměstnanci a dodavatelé Google vidět vyměňovaný obsah a ten může sloužit ke zlepšování produktů Google, proto neposílejte důvěrné materiály. Zda se použije ke zlepšování, určíte v nastavení Antigravity. Jen pro osoby od 18 let. Při spuštění z této aplikace se po vyčerpání limitu tarifu nečerpají AI kredity.',
+  errChatOnly:
+    'Připojení {provider} funguje jen v chatu s AI. Pro tento úkol zvolte jinou AI v Nastavení → AI.',
 } satisfies Record<keyof typeof zh, string>

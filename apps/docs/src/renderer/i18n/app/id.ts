@@ -1,6 +1,8 @@
 import type { zh } from './zh'
 
 export const id = {
+  appLegacyDocImported:
+    'File .{ext} dibuka sebagai salinan .docx hasil konversi. File asli tetap seperti semula; menyimpan akan menulis file .docx baru.',
   appScTitle: 'Pintasan Papan Ketik',
   appScFilter: 'Cari pintasan',
   appScNone: 'Tidak ada pintasan yang cocok',
@@ -55,6 +57,7 @@ export const id = {
     'Dokumen ini berisi teks vertikal (sementara ditampilkan horizontal; penyimpanan tidak terpengaruh)',
   appNewDocCreated:
     'Dokumen kosong telah dibuat. Jelaskan konten yang ingin dibuat di panel AI sebelah kiri',
+  appNewDocCreatedNoAi: 'Dokumen kosong dibuat.',
   appNewFailed: 'Gagal membuat dokumen: {error}',
   appSaveFailed: 'Gagal menyimpan: {error}',
   appAutoSavedAt: 'Disimpan otomatis ({time})',
@@ -96,6 +99,9 @@ export const id = {
   appPrintRangeAll: 'Semua halaman',
   appPrintRangeCurrent: 'Halaman saat ini',
   appPrintRangeCustom: 'Rentang kustom',
+  appPrintRangeSelection: 'Pilihan',
+  appPrintSelectionPreparing: 'Menata halaman pilihan…',
+  appPrintSelectionFailed: 'Pilihan tidak dapat ditata ke halaman: {error}',
   appPrintRangeHint: 'mis. 1,3,5-8',
   appPrintPageCount: '{n} halaman',
   appPrintNoPages: 'Tidak ada halaman untuk dicetak',
@@ -235,8 +241,6 @@ export const id = {
   appEncConfirmLabel: 'Konfirmasi kata sandi',
   appEncMismatch: 'Kata sandi tidak cocok',
   appRecentDocs: 'Dokumen Terbaru',
-  appSplitPaneLabel: 'Panel terpisah (pratinjau baca-saja, dapat digulir secara independen)',
-  appRemoveSplit: 'Hapus Pemisahan',
   appExitReadMode: 'Keluar dari Mode Baca (Esc)',
   appExpandAiPanel: 'Perluas panel pengeditan AI',
   appAiRail: 'AI',
@@ -310,6 +314,9 @@ export const id = {
   appRulerRightIndent: 'Indentasi kanan',
   appRulerLeftMargin: 'Margin kiri',
   appRulerRightMargin: 'Margin kanan',
+  appRulerTopMargin: 'Margin atas',
+  appRulerBottomMargin: 'Margin bawah',
+  appRulerVertical: 'Penggaris vertikal',
   appTabLeft: 'Kiri',
   appTabCenter: 'Tengah',
   appTabRight: 'Kanan',
@@ -385,6 +392,7 @@ export const id = {
   appLangHindi: 'Hindi',
   appLangTraditionalChinese: 'Tionghoa Tradisional',
   appLangVietnamese: 'Vietnam',
+  appLangTurkish: 'Turki',
   appWrapTextMenu: 'Bungkus Teks',
   appViewImage: 'Lihat Gambar',
   appSaveImageAs: 'Simpan Gambar Sebagai…',
@@ -478,6 +486,12 @@ export const id = {
   appLatexPlaceholder: 'mis. x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}',
   appLatexPreviewHint: 'Ketik LaTeX untuk melihat pratinjau',
   appPreviewUnavailable: 'Tidak dapat membuat pratinjau',
+  appMathTypeConvertNote:
+    'Persamaan MathType — menyimpan akan mengonversinya menjadi persamaan Word asli (OMML).',
+  appMathTypeConvertOnlyNote:
+    'Persamaan MathType ini menggunakan struktur di luar subset LaTeX. Anda dapat mengonversinya langsung menjadi persamaan Word asli (OMML) dengan tetap menjaga tata letaknya.',
+  appMathTypeConvertAction: 'Konversi & Perbarui',
+  appMathTypeEditHint: 'Persamaan MathType (klik dua kali untuk mengedit atau mengonversi)',
   appInlineEquationToggle: 'Persamaan sebaris (disisipkan di kursor, mengalir dengan teks)',
   appInsertNewEquation: 'π Sisipkan Persamaan Baru (LaTeX)…',
   appEqCircleArea: 'Luas Lingkaran',

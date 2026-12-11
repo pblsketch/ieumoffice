@@ -1,17 +1,17 @@
 # Instalar o GenOffice
 
-Todas as versões são publicadas na [página de lançamentos](https://github.com/pblsketch/ieumoffice/releases/latest) do projeto no GitHub. A versão para Windows é publicada juntamente com versões para Mac e Linux, lançadas como beta. O programador não consegue testar diretamente as versões para Mac e Linux; são confirmadas através dos relatos dos utilizadores.
+Todas as versões são publicadas na [página de lançamentos](https://github.com/pblsketch/ieumoffice/releases/latest) do projeto no GitHub. As versões para Windows, Mac e Linux são publicadas em conjunto. O programador não consegue testar diretamente as versões para Mac e Linux; são confirmadas através dos relatos dos utilizadores.
 
 ## Escolher o ficheiro para a sua máquina
 
-| Plataforma                              | Requisitos                                     | Ficheiro                          |
-| --------------------------------------- | ---------------------------------------------- | --------------------------------- |
-| **Windows**                             | Windows 10 ou posterior, Intel/AMD de 64 bits  | `GenOffice-Setup-<version>.exe`   |
-| **Mac (beta)**, Apple Silicon           | macOS 12 ou posterior, chip M1 ou mais recente | `GenOffice-<version>-arm64.dmg`   |
-| **Mac (beta)**, Intel                   | macOS 12 ou posterior, processador Intel       | `GenOffice-<version>-x64.dmg`     |
-| **Linux (beta)**, qualquer distribuição | 64 bits (x86_64)                               | `GenOffice-<version>.AppImage`    |
-| **Linux (beta)**, família Ubuntu/Debian | 64 bits (x86_64)                               | `ieumoffice_<version>_amd64.deb`  |
-| **Linux (beta)**, Fedora/RHEL/openSUSE  | 64 bits (x86_64)                               | `ieumoffice-<version>.x86_64.rpm` |
+| Plataforma                       | Requisitos                                     | Ficheiro                          |
+| -------------------------------- | ---------------------------------------------- | --------------------------------- |
+| **Windows**                      | Windows 10 ou posterior, Intel/AMD de 64 bits  | `GenOffice-Setup-<version>.exe`   |
+| **Mac**, Apple Silicon           | macOS 12 ou posterior, chip M1 ou mais recente | `GenOffice-<version>-arm64.dmg`   |
+| **Mac**, Intel                   | macOS 12 ou posterior, processador Intel       | `GenOffice-<version>-x64.dmg`     |
+| **Linux**, qualquer distribuição | 64 bits (x86_64)                               | `GenOffice-<version>.AppImage`    |
+| **Linux**, família Ubuntu/Debian | 64 bits (x86_64)                               | `ieumoffice_<version>_amd64.deb`  |
+| **Linux**, Fedora/RHEL/openSUSE  | 64 bits (x86_64)                               | `ieumoffice-<version>.x86_64.rpm` |
 
 Para ver que Mac tem, abra o menu Apple ▸ **Acerca deste Mac**. Se em «Chip» aparecer Apple M…, escolha o ficheiro que termina em `-arm64.dmg`; se em «Processador» aparecer Intel …, escolha o que termina em `-x64.dmg`. Os outros ficheiros da página de lançamentos (`.zip`, `.yml`, `.blockmap`) são os que a própria aplicação usa para se atualizar; não precisa de os transferir. As versões mais antigas permanecem na página de lançamentos.
 
@@ -50,22 +50,14 @@ O Microsoft Defender SmartScreen mostra esta janela na primeira vez que vê um i
 
 Quando o Controle Inteligente de Aplicativos do Windows 11 está ativado, impede os instaladores sem assinatura e não oferece o caminho de **Mais informações**. A Microsoft indica que não há forma de permitir uma única aplicação: a única opção é desativar o Controle Inteligente de Aplicativos, em **Segurança do Windows ▸ Controle de aplicativos e navegador ▸ Configurações do Controle Inteligente de Aplicativos**. Isso retira esta proteção também a todas as outras aplicações. Com as atualizações recentes do Windows, é possível voltar a ativá-lo sem reinstalar o Windows.
 
-## Num Mac (beta)
+## Num Mac
 
-Precisa do macOS 12 (Monterey) ou posterior. A versão para Mac não tem assinatura de programador da Apple, por isso, na primeira vez que a abre, o macOS diz que não consegue verificar se a aplicação está livre de software malicioso e não a abre. Permita-a uma só vez, como abaixo.
+Precisa do macOS 12 (Monterey) ou posterior. A partir da 0.13.5, a versão para Mac está assinada com um Apple Developer ID e notarizada pela Apple, por isso abre sem o aviso «não é possível verificar».
 
 1. Abra o dmg e arraste `GenOffice.app` para a pasta **Aplicações**.
-2. Abra o GenOffice a partir da pasta Aplicações. Quando aparecer o aviso, clique em **Concluído**.
-3. Abra **Definições do Sistema ▸ Privacidade e segurança**. Perto do fim, junto à linha que diz que o GenOffice foi bloqueado, clique em **Abrir mesmo assim** e introduza a palavra-passe do Mac. O botão aparece durante cerca de uma hora depois de ter tentado abrir a aplicação.
-4. Na janela que aparece de novo, clique em **Abrir**. A partir daí abre sem aviso.
+2. Abra o GenOffice a partir da pasta Aplicações. Se o macOS perguntar uma vez se quer abrir uma aplicação transferida da internet, clique em **Abrir**.
 
-No macOS 12 o local é **Preferências do Sistema ▸ Segurança e privacidade ▸ Geral**, e o botão aí é **Abrir mesmo assim**.
-
-Se o macOS disser que a aplicação «está danificada e não pode ser aberta», não a mova para o Lixo. Execute a linha abaixo no Terminal, abra a aplicação de novo e permita-a como acima. Ela remove a marca que o macOS associa aos ficheiros transferidos da internet.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+As versões para Mac até à 0.13.4 não estão assinadas. Se instalar uma delas à mão, o macOS mostra um aviso na primeira vez que a abre, e permite-a com **Abrir mesmo assim** em **Definições do Sistema ▸ Privacidade e segurança**. Uma aplicação já instalada recebe a nova versão pela sua atualização, como de costume.
 
 Se o macOS disser que a aplicação não é suportada neste Mac, verifique duas coisas:
 
@@ -77,7 +69,7 @@ Ainda num Mac:
 - Os cartões de ligação da IA não têm botão de instalação. Siga a ligação para o guia oficial de instalação no cartão para instalar o Claude Code ou o Codex. O aplicativo de desktop do Claude não é o Claude Code, então é preciso instalar o Claude Code mesmo que o aplicativo de desktop já esteja instalado.
 - O início de sessão termina no navegador. Se o navegador pedir para colar um código, execute você mesmo `claude auth login` ou `codex login` no Terminal. Consulte [Conexão por assinatura](help://subscription).
 
-## No Linux (beta)
+## No Linux
 
 - **AppImage**: torne-o executável (`chmod +x GenOffice-<version>.AppImage`) e execute o ficheiro. Não há passo de instalação.
 - **deb**: instale com `sudo apt install ./ieumoffice_<version>_amd64.deb`.
@@ -89,7 +81,7 @@ Os pacotes deb e rpm instalam-se em `/opt/GenOffice` e ligam o comando de termin
 
 - O GenOffice procura uma versão mais recente na mesma página de lançamentos do GitHub. Quando é publicada uma, **Configurações ▸ Sobre** propõe-na: clique em **Atualizar para …**, aguarde a transferência e depois clique em **Reiniciar e instalar**. No Windows, uma janela mostra o progresso da instalação; ao terminar, o GenOffice abre de novo com os documentos que estavam abertos. No Mac, o aplicativo fecha, é substituído pela nova versão e abre de novo com os documentos que estavam abertos. Isso vale para um aplicativo na pasta Aplicativos; um aplicativo aberto direto da imagem de disco indica a página de download. A atualização só é instalada quando você pressiona esse botão, nunca ao simplesmente fechar o aplicativo.
 - No Linux só o AppImage se atualiza sozinho. Com uma instalação deb ou rpm, a aplicação avisa-o da nova versão e abre a página de transferência; instale o novo ficheiro da mesma forma.
-- **Menu (☰) ▸ Procurar atualizações…** verifica sempre que o pedir. Num Mac, é **Ajuda ▸ Procurar atualizações…**.
+- **Menu (☰) ▸ Procurar atualizações…** verifica sempre que o pedir. Num Mac, é **Ajuda ▸ Procurar atualizações…**. Num Mac também está no menu da aplicação, logo abaixo de «Sobre o GenOffice».
 - Quando a verificação falha — sem rede, ou ainda nada publicado —, não acontece nada e a aplicação continua a funcionar como antes.
 - **Canal de atualização**, também em Configurações ▸ Sobre, é Estável ou Beta. Alterá-lo tem efeito imediato e verifica se existe uma atualização; não reverte uma instalação Beta para Estável.
 - As atualizações também não têm assinatura digital. Antes de instalar uma, a aplicação compara o ficheiro transferido com a soma de verificação publicada com essa versão.

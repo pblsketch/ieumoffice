@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  csvToXlsxBufferForOpen,
   decodeCsvBuffer,
   isNumericCell,
   MAX_CSV_COLS,
@@ -48,6 +49,17 @@ describe('parseCsv with explicit delimiters', () => {
 
   it('unescapes doubled quotes', () => {
     expect(parseCsv('"a""b",c', ',')).toEqual([['a"b', 'c']])
+  })
+
+  it('keeps an explicitly quoted empty field as one empty cell', async () => {
+    // `""` is a real A1 in Excel; a bare blank line is still a dropped row
+    expect(parseCsv('""', ',')).toEqual([['']])
+    expect(parseCsv('""\n', ',')).toEqual([['']])
+    expect(parseCsv('a\r\n\r\n""\r\n\r\n', ',')).toEqual([['a'], [''], ['']])
+    expect(parseCsv('\n', ',')).toEqual([])
+    expect(parseCsv('"",x', ',')).toEqual([['', 'x']])
+    expect((await csvToXlsxBufferForOpen('""')).empty).toBe(false)
+    expect((await csvToXlsxBufferForOpen('\n')).empty).toBe(true)
   })
 
   it('keeps line breaks inside quoted fields', () => {

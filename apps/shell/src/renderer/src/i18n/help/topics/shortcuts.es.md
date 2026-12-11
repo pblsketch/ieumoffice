@@ -12,10 +12,12 @@ Cada editor tiene sus propias combinaciones de teclas, y solo unas cuantas funci
 | Plegar / desplegar la cinta — todos los editores           | ⌥⌘R   | Ctrl+F1         |
 | Cinta compacta — solo Docs                                 | ⌥⌘K   | Ctrl+Alt+K      |
 | Abrir la hoja de atajos de teclado — solo Word             | ⌘/    | Ctrl+/          |
+| Abrir la configuración — todas las pestañas salvo Word     | ⌘,    | Ctrl+,          |
 
 - **F1 abre este manual**, no la hoja de atajos. La tecla pertenece al menú de la aplicación, así que funciona igual desde Word, Sheets, Slides, PDF o la pestaña Home.
 - **El conmutador de la cinta es `Ctrl+F1`, o `⌥⌘R` en macOS.** Pulsar `F1` a secas no hace nada — F1 es el manual, y la tecla de la cinta deliberadamente no la comparte. `Ctrl+F1` también se acepta en macOS, aunque `⌥⌘R` es la tecla que usa Office para Mac.
 - **La hoja de atajos de teclado es solo de Word** (`⌘/`). Contiene exactamente la tabla de Word de abajo. Ningún otro editor tiene una.
+- **`⌘,` abre la configuración** (`Ctrl+,` en Windows y Linux), como en la mayoría de las apps de Mac. En una pestaña de Word la combinación sigue siendo subíndice; ábrala allí desde el menú de la aplicación en un Mac, o desde Menú (☰) ▸ Configuración… en Windows y Linux.
 
 ![La hoja de atajos de teclado propia de Word: la acción a la izquierda, el atajo a la derecha, agrupados por Archivo, Edición, Formato de texto, Formato de párrafo, Insertar, Revisión y herramientas, Vista](img/word-shortcuts.png)
 
@@ -450,12 +452,12 @@ Deshacer y Rehacer avanzan por el historial del documento; cuando el cursor est�
 
 ### Vista
 
-| Acción           | macOS               | Windows / Linux        |
-| ---------------- | ------------------- | ---------------------- |
-| Acercar          | ⌘=                  | Ctrl+=                 |
-| Alejar           | ⌘-                  | Ctrl+-                 |
-| Ajustar al ancho | ⌘0                  | Ctrl+0                 |
-| Zoom (continuo)  | ⌘ + rueda del ratón | Ctrl + rueda del ratón |
+| Acción               | macOS               | Windows / Linux        |
+| -------------------- | ------------------- | ---------------------- |
+| Acercar              | ⌘=                  | Ctrl+=                 |
+| Alejar               | ⌘-                  | Ctrl+-                 |
+| Ajustar al ancho     | ⌘0                  | Ctrl+0                 |
+| Zoom (de 5 % en 5 %) | ⌘ + rueda del ratón | Ctrl + rueda del ratón |
 
 Acercar también responde a `⌘+` y Ctrl++.
 
@@ -761,4 +763,4 @@ Solo funcionan cuando el cursor está en una celda vacía de una tabla. Hay tecl
 
 Una tecla escrita como `Ctrl+N,T` significa pulsar Ctrl+N, soltar y luego pulsar T. `F5 → S` significa seleccionar un bloque de celdas con F5 y luego pulsar S. `Ctrl+1 … Ctrl+0` corresponden a los estilos primero a décimo del documento; `Ctrl+Alt+1 … Ctrl+Alt+0` aplican los mismos estilos. Con un bloque de celdas seleccionado, `Ctrl+Shift+S` (en macOS `⇧⌘S`) es la suma del bloque; fuera de él, esa tecla guarda como.
 
-Con el ratón, como en Hangul, un doble clic selecciona una palabra, un triple clic el párrafo entero, y un doble clic mantenido y arrastrado amplía la selección palabra por palabra. También funciona al editar un encabezado, un pie de página o una nota al pie. Copiar un bloque de celdas (`Ctrl+C`) copia el texto de las celdas y la propia tabla, así que al pegarlo en el cuerpo se crea de nuevo la misma tabla. Pegar con solo el cursor en una celda de otra tabla abre el cuadro Paste Cells: sobrescribir desde esa celda (las celdas que quedan fuera de la tabla se descartan) o insertar las celdas arriba, abajo, a la izquierda o a la derecha.
+Con el ratón, como en Hangul, un doble clic selecciona una palabra, un triple clic el párrafo entero, y un doble clic mantenido y arrastrado amplía la selección palabra por palabra. También funciona al editar un encabezado, un pie de página o una nota al pie. Copiar un bloque de celdas (`Ctrl+C`) copia el texto de las celdas y la propia tabla, así que al pegarlo en el cuerpo se crea de nuevo la misma tabla. Pegar con solo el cursor en una celda de otra tabla abre el cuadro Paste Cells: sobrescribir desde esa celda (las celdas que quedan fuera de la tabla se descartan) o insertar las celdas arriba, abajo, a la izquierda o a la derecha. Al arrastrar el tirador de una esquina de una imagen se conservan sus proporciones; una forma o un cuadro de texto las conserva si mantiene pulsado `Shift` mientras arrastra una esquina. Pulse `Shift` mientras mueve un objeto para desplazarlo solo en horizontal o en vertical, y `Esc` durante un movimiento o un cambio de tamaño para devolverlo a donde estaba. Con un objeto seleccionado, las flechas lo mueven 0,2 mm y `Shift`+flechas cambian su tamaño 1 mm. `Tab` y `Shift+Tab` seleccionan el objeto siguiente y el anterior de la página, `Shift+PageUp` y `Shift+PageDown` llevan el objeto al frente o al fondo, y `Shift+Home` y `Shift+End` ponen el objeto delante o detrás del texto. `G` y `U` agrupan y desagrupan, `L` y `C` abren las pestañas Línea y Relleno de las propiedades del objeto, y `Ctrl+E` elimina el objeto. Para seleccionar un objeto que queda debajo de otro, mantenga pulsado `Alt` y haga clic; cada clic siguiente selecciona el que está debajo. Arrastrar una esquina de una imagen con `Shift` pulsado la recorta a su escala, y arrastrar un objeto con `Ctrl` pulsado lo deja en su sitio y coloca una copia donde lo suelta.

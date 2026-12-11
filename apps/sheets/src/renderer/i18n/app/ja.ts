@@ -606,6 +606,11 @@ export const ja = {
   appSavingEdits: '{count} 件の編集を保存中…',
   appSaveCanceled: '保存をキャンセルしました。',
   appSaved: '保存しました。',
+  appEditWhileSaving: '保存中です。終わってからもう一度お試しください。',
+  appTypedWhileSaving: '保存中に入力したセルはまだ保存されていません。',
+  appChangeWhileSavingLost: '保存中に行った変更を残せませんでした。もう一度行ってください。',
+  appSaveOtherWorkbook: 'この保存はもう開いていないブックのものなので、取り消しました。',
+  appPictureSheetGone: '画像をドロップしたシートはもうありません。',
   appSaveFailed: 'ブックを保存できません。',
   appCfRuleUnsaveable:
     'この条件付き書式ルールは xlsx に保存できません — 別のルールの種類をお使いください。',
@@ -1376,6 +1381,8 @@ export const ja = {
   appBorderBottom: '下罫線',
   appBorderLeft: '左罫線',
   appBorderRight: '右罫線',
+  appBorderDiagonalDown: '＼ 斜線(右下がり)',
+  appBorderDiagonalUp: '／ 斜線(右上がり)',
   appBorderNone: '枠なし',
   appBorderColor: '線の色',
   appGroupAlignment: '配置',
@@ -1627,4 +1634,12 @@ export const ja = {
   // ── ODS import ──
   appOdsImportNotice: 'ODS を xlsx のコピーとして開きました。保存すると xlsx ファイルになります。',
   appOdsFormulasDropped: '数式 {count} 個は値のみ残しました。',
+  appWorkbookLoadFailedTitle: '新しいブックを開けませんでした',
+  appWorkbookLoadFailedBody:
+    'ブックファイルの作成または読み込みに失敗しました。データ消失を防ぐため編集を一時停止しています。',
+  appWorkbookLoadRetry: '再試行',
+  appChartFilterApplied: 'フィルターを適用: {value}',
+  appChartFilterCleared: 'フィルターを解除: {value}',
+  appChartFilterBroken:
+    'リンク先のフィルターセルが見つからないため、クリックフィルターを解除しました。',
 } satisfies Record<keyof typeof zh, string>

@@ -23,7 +23,9 @@ export const GENERATION_STOP_KINDS: readonly string[] = [
   'credits',
   'headless-limit',
   'free-limit',
+  'context-limit',
   'off-in-app',
+  'chat-only',
 ]
 
 export function isGenerationStopKind(kind: unknown): kind is string {

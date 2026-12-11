@@ -8,8 +8,24 @@ import type {
 } from '@genoffice/pptx-render'
 import type { AgentToolCall, AgentToolDef, ReadUrlResult, SlideComment } from '../../shared/ipc'
 import { OP_GROUPS, opGuide, opGuideCatalog, opSignatureIndex } from '@genoffice/pptx-ops/op-docs'
-import { auditSlideLayout, formatAudit } from '@genoffice/pipelines/slides/layout-audit'
-import { findSlideTemplate, listSlideTemplates } from '@genoffice/pipelines/slides/templates'
+import {
+  auditSlideLayout,
+  auditTypeScale,
+  formatAudit,
+} from '@genoffice/pipelines/slides/layout-audit'
+import {
+  findSlideTemplate,
+  formatDeckStructurePromptNote,
+  listSlideTemplates,
+  type SlideDeckStructure,
+  type SlideTemplateEffect,
+} from '@genoffice/pipelines/slides/templates'
+import {
+  REPLY_COMMENT_TOOL,
+  executeReplyCommentTool,
+  type ReplyCommentDeps,
+} from './comment-reply-tool'
+import { speakerNotesPromptAddition } from './speaker-notes-option'
 import { runLayoutScript, type LayoutScriptElement } from './layout-script'
 import {
   extractLayoutSkeleton,
@@ -35,7 +51,17 @@ import { placeholderInstruction } from './redact'
 import { textForModel, redactLabelsOf } from './redact-view'
 import { redactGuardFor } from './redact-guard'
 import { isGenerationStopKind } from './generation-stop'
-import { deckTakesDefaultFonts } from './default-fonts'
+import { deckTakesDefaultFonts, defaultFontsPageNote, defaultFontsStyleNote } from './default-fonts'
+import {
+  DECK_WRITER_NOTE,
+  DECK_WRITER_TOOLS,
+  PIPELINE_TOOLS,
+  WRITE_SLIDES_MAX,
+  specJsonOf,
+  specText,
+} from './deck-writer'
+import { buildPageSystemPrompt } from './page-system-prompt'
+import { STYLE_SKILL_STRUCTURE } from './style-skill-prompt'
 import type { SlidesAiFontRoles } from '@genoffice/ui/slides-ai-fonts'
 
 /**
@@ -135,14 +161,26 @@ export interface DeckAccess {
     error?: string
     fallbackReason?: string
     imageFailures?: { page: number; url: string }[]
+    /** the landed page as it renders now (the first one of the call) */
+    slide?: RenderSlide
   }>
   /** Redo one slide in place: land the marker's page as a replacement for slide slideIndex (other slides untouched; undoable with ⌘Z). */
   regenerateSlide?(
     slideIndex: number,
     marker: string,
-  ): Promise<{ ok: boolean; error?: string; imageFailures?: { page: number; url: string }[] }>
-  /** Survey: shows a card with options and waits for the user's choices, returning an answer summary. */
-  askClarification?(questions: ClarifyQuestion[]): Promise<{ answers: string; cancelled?: boolean }>
+  ): Promise<{
+    ok: boolean
+    error?: string
+    imageFailures?: { page: number; url: string }[]
+    /** the redone page as it renders now */
+    slide?: RenderSlide
+  }>
+  /** Optional PowerPoint-compatible comment reply handler (T10) */
+  replyComment?: ReplyCommentDeps
+  /** Optional speaker-notes separation toggle (default OFF) (T11) */
+  speakerNotesSeparate?(): boolean
+  /** Optional purpose-specific deck structure preset (T11) */
+  deckStructure?(): SlideDeckStructure | undefined
   /**
    * In-tool image search (embedded in the tool):
    * given English keywords, returns an array of real image URLs (at most N).
@@ -177,6 +215,7 @@ export interface DeckAccess {
     skeleton?: string
     /** The style is a built-in design template, or a style saved from one: its devices override the ban rules they collide with */
     templateDevices?: boolean
+    templateEffects?: readonly SlideTemplateEffect[]
     /** Settings › General fonts, present only when they apply to this deck (default-fonts.ts) */
     defaultFonts?: SlidesAiFontRoles
     signal?: AbortSignal
@@ -294,6 +333,18 @@ export interface DeckAccess {
   ): Promise<{ ok: true; base64: string; ext: string } | { ok: false; error: string }>
   /** exact names of the image files in this chat, for the prompt */
   imageAttachmentNames?(): string[]
+  /**
+   * The connection takes no one-off text request (Antigravity, decision 0192),
+   * so the generation pipeline cannot run: its tools are replaced by
+   * design_deck and write_slides (deck-writer.ts), and the model writes the
+   * pages itself.
+   */
+  modelWritesSlides?(): boolean
+  /** Build one page spec into a one-slide pptx; the marker goes into landGeneratedPages / regenerateSlide */
+  buildPageSpec?(args: {
+    specJson: string
+    defaultFonts?: SlidesAiFontRoles
+  }): Promise<{ ok: boolean; marker?: string; error?: string; imageFailures?: string[] }>
 }
 
 /** `attachment://<file name>` → decoded file name, or null when not an attachment reference. */
@@ -305,17 +356,6 @@ export function attachmentRefName(url: string): string | null {
   } catch {
     return raw
   }
-}
-
-/** Single survey question structure (with options). */
-export interface ClarifyQuestion {
-  id: string
-  label: string
-  description?: string
-  /** Option text array (≤5 per question); the frontend automatically appends "Other (fill in)" */
-  options: string[]
-  /** Multi-select (single-select by default) */
-  multi?: boolean
 }
 
 const TOOLS: AgentToolDef[] = [
@@ -337,6 +377,7 @@ const TOOLS: AgentToolDef[] = [
       'List the deck\'s review comments in page order: page number, hidden flag, id "authorId:idx", author, ISO time and text. The ids are what apply_ops deleteComment takes — delete a comment only when the user asks.',
     inputSchema: { type: 'object', properties: {}, required: [] },
   },
+  REPLY_COMMENT_TOOL,
   {
     name: 'execute_slide_script',
     description:
@@ -452,6 +493,11 @@ const TOOLS: AgentToolDef[] = [
           description:
             'Set true when the result must have a real transparent background (icons, logos, cutouts placed over slide content). The app strips the background automatically after generation; never rely on the prompt for transparency.',
         },
+        model: {
+          type: 'string',
+          description:
+            'Image model name, only when the user named a model; the app uses it if the current image route offers it, otherwise it answers with the models it can use',
+        },
       },
       required: ['prompt'],
     },
@@ -512,37 +558,6 @@ const TOOLS: AgentToolDef[] = [
         keepCrop: { type: 'boolean', description: 'Keep the existing crop window (default false)' },
       },
       required: ['slideIndex', 'sourceId', 'url'],
-    },
-  },
-  {
-    name: 'ask_clarification',
-    description:
-      "[Call before creating a whole new deck] Shows a questionnaire card with options, letting the user make key choices for this deck (audience/scenario/tone/focus etc.); the user's choices directly determine the deck's Core Hook and style. Questions must target the specific topic, each being a real trade-off (options represent different directions). Ask 2–4 questions, ≤5 options each. After calling, wait for the user to finish choosing in the card and generate once you have the answers. Don't repeat the questions in your reply text.",
-    inputSchema: {
-      type: 'object',
-      properties: {
-        questions: {
-          type: 'array',
-          description: 'Question list (2–4 questions)',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string', description: 'Unique question id (short English/pinyin)' },
-              label: { type: 'string', description: 'Question text' },
-              description: { type: 'string', description: 'Optional one-line note' },
-              options: {
-                type: 'array',
-                items: { type: 'string' },
-                description:
-                  'Options (≤5); the frontend automatically appends "Decide for me" and "Other"',
-              },
-              multi: { type: 'boolean', description: 'Multi-select (single-select by default)' },
-            },
-            required: ['id', 'label', 'options'],
-          },
-        },
-      },
-      required: ['questions'],
     },
   },
   {
@@ -699,7 +714,7 @@ const TOOLS: AgentToolDef[] = [
         style_template: {
           type: 'string',
           description:
-            "Optional: a built-in design template's id or name, or the name of a saved style (both from list_style_templates); when passed, Step 0 is skipped and that template's style is used directly, no style regeneration, and it becomes the document's selected template. A style saved from a finished deck also carries its layout skeleton, which pins the title/brand-image geometry on every page for a consistent look",
+            "Optional: a built-in design template's id or name, or the name of a saved style (both from list_style_templates); when passed, style generation is skipped and that template's style is used directly, no style regeneration, and it becomes the document's selected template. A style saved from a finished deck also carries its layout skeleton, which pins the title/brand-image geometry on every page for a consistent look",
         },
         dataSource: {
           type: 'string',
@@ -1131,10 +1146,15 @@ function hiddenMediaTools(access: DeckAccess): Set<string> {
   return hidden
 }
 
+/** told whenever generate_image is hidden, so the model can point a ChatGPT plan user at the one path that draws */
+export const IMAGE_GEN_CHATGPT_NOTE =
+  'If the user uses a ChatGPT plan: making images needs the Codex program signed in with the same ChatGPT account (Settings > AI > Codex); the direct ChatGPT connection in the app cannot make images because OpenAI does not allow it. Tell the user this when they ask for an image.'
+
 function mediaToolsOffNote(hidden: Set<string>): string {
   if (hidden.size === 0) return ''
   const plural = hidden.size > 1
-  return `\n\nNote: ${[...hidden].join(' and ')} ${plural ? 'are' : 'is'} currently unavailable (no image/media provider is connected or set up in Settings). Do not call or promise ${plural ? 'them' : 'it'}; for imagery use image_search + insert_web_image instead.`
+  const chatgpt = hidden.has('generate_image') ? ` ${IMAGE_GEN_CHATGPT_NOTE}` : ''
+  return `\n\nNote: ${[...hidden].join(' and ')} ${plural ? 'are' : 'is'} currently unavailable (no image/media provider is connected or set up in Settings). Do not call or promise ${plural ? 'them' : 'it'}; for imagery use image_search + insert_web_image instead.${chatgpt}`
 }
 
 export function createSlidesSkill(access: DeckAccess): AgentSkill {
@@ -1168,17 +1188,26 @@ export function createSlidesSkill(access: DeckAccess): AgentSkill {
         access.imageAttachmentNames?.() ?? [],
         'pass url=attachment://<name> to insert_web_image',
       )
+      const speakerNote = speakerNotesPromptAddition(access.speakerNotesSeparate?.())
+      const structureNote = formatDeckStructurePromptNote(access.deckStructure?.())
       return (
         brandText(systemPrompt, 'en') +
+        (access.modelWritesSlides?.() ? DECK_WRITER_NOTE : '') +
         mediaToolsOffNote(hiddenMediaTools(access)) +
         attached +
-        redact
+        redact +
+        speakerNote +
+        (structureNote ? `\n\n${structureNote}` : '')
       )
     },
     // live view: the predicates are re-read before every model request
     get tools() {
       const hidden = hiddenMediaTools(access)
-      return hidden.size ? TOOLS.filter((t) => !hidden.has(t.name)) : TOOLS
+      if (!access.replyComment) hidden.add(REPLY_COMMENT_TOOL.name)
+      const writes = access.modelWritesSlides?.() === true
+      if (writes) for (const name of PIPELINE_TOOLS) hidden.add(name)
+      const tools = hidden.size ? TOOLS.filter((t) => !hidden.has(t.name)) : TOOLS
+      return writes ? [...tools, ...DECK_WRITER_TOOLS] : tools
     },
     buildContext: () => {
       const outline = `<deck outline>\n${buildDeckOutline(access.getSlides(), access.getCurrent(), access.getSelectedIds())}\n</deck outline>`
@@ -1188,12 +1217,17 @@ export function createSlidesSkill(access: DeckAccess): AgentSkill {
       const comments = buildCommentHint(access)
       return [outline, progress, template, comments].filter(Boolean).join('\n')
     },
-    executeTool: (call, signal) => executeTool(access, call, state, signal),
+    executeTool: (call, signal) => {
+      state.modelWritesSlides = access.modelWritesSlides?.() === true
+      return executeTool(access, call, state, signal)
+    },
   }
 }
 
 interface SkillState {
   htmlGenerated: boolean
+  /** the generation pipeline cannot run on this connection (DeckAccess.modelWritesSlides) */
+  modelWritesSlides?: boolean
   /** A web_search or a successful read_url ran in this conversation — unlocks dataSource:'search' in the figure gate */
   webSearched?: boolean
   /** Number of pages most recently planned by plan_deck, used by the progress checklist to remind the AI to finish */
@@ -1208,6 +1242,10 @@ interface SkillState {
   lastTopic?: string
   /** Id of the built-in design template lastStyleSkill came from, when it did: its devices stay exempt from the ban rules */
   lastStyleBasedOn?: string
+  /** design_deck ran: write_slides has a sheet to follow */
+  designed?: boolean
+  /** write_slides replaced the deck since the last design_deck: a second "replace" would wipe its own pages */
+  deckStarted?: boolean
 }
 
 // ── The chosen design template ────────────────────────────────
@@ -1291,10 +1329,19 @@ function buildTemplateNote(access: DeckAccess): string {
   const requests = selection.adjustments.length
     ? `\nRequests the user already added (applied automatically; do not pass them again):\n${selection.adjustments.map((r, i) => `${i + 1}. ${r}`).join('\n')}`
     : ''
+  if (access.modelWritesSlides?.())
+    return (
+      `<design-template>\n` +
+      `The user chose a design template for this document: ${what}. design_deck returns it; this overrides any instruction to define a style.\n` +
+      `- Do not ask the user about style (colors, fonts, tone, look). Questions about content are still fine.\n` +
+      `- Leave design_deck's style_template empty unless the user names another template or saved style, and its style empty unless the user explicitly asks for a look that differs from the template; then pass just that request in the user's own terms.` +
+      requests +
+      `\n</design-template>`
+    )
   return (
     `<design-template>\n` +
     `The user chose a design template for this document: ${what}. generate_deck and regenerate_slide apply it automatically; this overrides any instruction to define or pass a style.\n` +
-    `- The deck's visual style is settled. Do not ask the user about style (colors, fonts, tone, look), neither in ask_clarification nor in text. Questions about content (audience, scenario, focus) are still fine.\n` +
+    `- The deck's visual style is settled. Do not ask the user about style (colors, fonts, tone, look), neither in ask_questions nor in text. Questions about content (audience, scenario, focus) are still fine.\n` +
     `- Leave generate_deck's style_template empty unless the user names another template or saved style in this conversation and asks to use it; naming one switches the document to it.\n` +
     `- Leave generate_deck's style empty, also when you pass pages, add pages with insert_mode:"append", or follow a plan_deck plan. Never describe or invent a style yourself. Pass style only when the user explicitly asks for a look that differs from the template (e.g. "make it mostly blue"), and then pass just that request in the user's own terms. It is kept with the document as a request added on top of the template.` +
     requests +
@@ -1316,6 +1363,7 @@ function blockScratchBuild(
   slides: RenderSlide[],
   state?: SkillState,
 ): { output: string; isError: true; mutated: false; summary: string } | null {
+  if (state?.modelWritesSlides) return null // No pipeline to steer toward
   if (state?.htmlGenerated) return null // Went through the HTML pipeline; subsequent native edits are legitimate
   let contentEls = 0
   for (const slide of slides) {
@@ -1367,6 +1415,14 @@ function buildProgressNote(state?: SkillState): string {
     `Immediately fill in the unfinished pages above with generate_deck(pages: briefs for the missing pages, insert_mode:"append"); do not stop and do not substitute native tools.\n` +
     `</generation-progress>`
   )
+}
+
+const safeJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
 }
 
 const fail = (summary: string, output: string) => ({
@@ -1633,6 +1689,13 @@ async function executeTool(
       }
     }
 
+    case 'reply_comment': {
+      if (!access.replyComment) {
+        return fail('reply_comment unavailable', 'reply_comment is not configured in this view')
+      }
+      return executeReplyCommentTool(call.input, access.replyComment)
+    }
+
     case 'execute_layout_script':
     case 'execute_slide_script': {
       const idx = Number(call.input.slideIndex)
@@ -1694,7 +1757,24 @@ async function executeTool(
     case 'web_search': {
       const query = String(call.input.query ?? '').trim()
       if (!query) return fail(t('aiFailWebSearch'), 'query must not be empty')
-      const r = await window.slidesApi.webSearch(query, Number(call.input.maxResults) || 6)
+      if (signal?.aborted) return fail(t('aiFailWebSearch'), 'The search was cancelled.')
+      const maxResults = Number(call.input.maxResults) || 6
+      const callId = signal
+        ? call.id.trim() || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+        : undefined
+      const onAbort = () => {
+        if (callId) void Promise.resolve(window.slidesApi.cancelToolCall?.(callId)).catch(() => {})
+      }
+      signal?.addEventListener('abort', onAbort, { once: true })
+      let r: Awaited<ReturnType<typeof window.slidesApi.webSearch>>
+      try {
+        r =
+          callId !== undefined
+            ? await window.slidesApi.webSearch(query, maxResults, callId)
+            : await window.slidesApi.webSearch(query, maxResults)
+      } finally {
+        signal?.removeEventListener('abort', onAbort)
+      }
       // a backend failure must not read as "no results" — the model would fabricate conclusions
       if (r.method === 'error') {
         return fail(
@@ -1726,12 +1806,29 @@ async function executeTool(
     }
 
     case 'read_url': {
+      if (signal?.aborted) return fail(t('aiFailReadUrl'), 'The read was cancelled.')
       const rawOffset = call.input.offset
       const offset =
         typeof rawOffset === 'number' && Number.isFinite(rawOffset)
           ? Math.max(0, Math.floor(rawOffset))
           : 0
-      const r = await window.slidesApi.readUrl(String(call.input.url ?? ''), offset)
+      const url = String(call.input.url ?? '')
+      const callId = signal
+        ? call.id.trim() || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+        : undefined
+      const onAbort = () => {
+        if (callId) void Promise.resolve(window.slidesApi.cancelToolCall?.(callId)).catch(() => {})
+      }
+      signal?.addEventListener('abort', onAbort, { once: true })
+      let r: Awaited<ReturnType<typeof window.slidesApi.readUrl>>
+      try {
+        r =
+          callId !== undefined
+            ? await window.slidesApi.readUrl(url, offset, callId)
+            : await window.slidesApi.readUrl(url, offset)
+      } finally {
+        signal?.removeEventListener('abort', onAbort)
+      }
       // the page's own English failure sentence goes to the model; the summary line is the label
       if (!r.ok) return fail(t('aiFailReadUrl'), r.error)
       // a page read is source material: the figure gate accepts dataSource:'search' after it
@@ -1793,7 +1890,8 @@ async function executeTool(
       return {
         output:
           `Image generated, URL: ${r.url}\n` +
-          'New imagery: insert it with insert_web_image. If this edits an existing slide picture (e.g. background removal), swap it in place with replace_image instead.',
+          'New imagery: insert it with insert_web_image. If this edits an existing slide picture (e.g. background removal), swap it in place with replace_image instead.' +
+          (r.note ? `\nNote: ${r.note}` : ''),
         mutated: false,
         summary: t('aiSumGenImage', {
           prompt: `${prompt.slice(0, 20)}${prompt.length > 20 ? '…' : ''}`,
@@ -1910,45 +2008,6 @@ async function executeTool(
       }
     }
 
-    case 'ask_clarification': {
-      if (!access.askClarification)
-        return fail(
-          t('aiFailClarify'),
-          'The current environment does not support questionnaire cards',
-        )
-      const raw = Array.isArray(call.input.questions) ? call.input.questions : []
-      const questions: ClarifyQuestion[] = raw
-        .map((q: Record<string, unknown>, i: number) => ({
-          id: String(q.id ?? `q${i + 1}`),
-          label: String(q.label ?? ''),
-          description: q.description ? String(q.description) : undefined,
-          options: Array.isArray(q.options)
-            ? q.options.map((o: unknown) => String(o)).slice(0, 5)
-            : [],
-          multi: !!q.multi,
-        }))
-        .filter((q) => q.label && q.options.length > 0)
-      if (questions.length === 0)
-        return fail(
-          t('aiFailClarify'),
-          'questions must be non-empty and every question needs options',
-        )
-      const r = await access.askClarification(questions)
-      if (r.cancelled) {
-        return {
-          output:
-            'The user skipped the questionnaire. Decide the Core Hook and style yourself based on professional judgment and generate directly.',
-          mutated: false,
-          summary: t('aiSumClarifySkipped'),
-        }
-      }
-      return {
-        output: `User questionnaire answers:\n${r.answers}\nDecide the Core Hook and style accordingly, then generate with generate_deck.`,
-        mutated: false,
-        summary: t('aiSumClarifyDone'),
-      }
-    }
-
     case 'plan_deck': {
       const coreHook = String(call.input.core_hook ?? '').trim()
       const style = String(call.input.style ?? '').trim()
@@ -2020,6 +2079,9 @@ async function executeTool(
       // otherwise the last style this window generated with.
       const selected = await selectedTemplateOf(access)
       const regenBasedOn = selected ? selected.basedOn : state?.lastStyleBasedOn
+      const regenEffects = selected?.basedOn
+        ? builtinTemplateById(selected.basedOn)?.effects
+        : undefined
       // Settings › General fonts as in generate_deck, judged on the pages the redo keeps
       const regenSettingFonts =
         !selected && access.getAiDefaultFonts
@@ -2047,6 +2109,7 @@ async function executeTool(
         canvasW: 1280,
         canvasH: 720,
         ...(regenBasedOn ? { templateDevices: true } : {}),
+        ...(regenEffects?.length ? { templateEffects: regenEffects } : {}),
         ...(regenFonts ? { defaultFonts: regenFonts } : {}),
         // the run's signal: Stop ends the redo, and its two attempts share one context check
         ...(signal ? { signal } : {}),
@@ -2587,6 +2650,9 @@ async function executeTool(
           ? formatSkeletonForPrompt(templateSkeleton, skeletonRole(pageIndex - 1, total)) ||
             undefined
           : undefined
+        const effects = template?.basedOn
+          ? builtinTemplateById(template.basedOn)?.effects
+          : undefined
         const pageArgs = {
           pageIndex,
           totalPages: total,
@@ -2602,6 +2668,7 @@ async function executeTool(
           canvasH,
           ...(skeleton ? { skeleton } : {}),
           ...(template?.basedOn ? { templateDevices: true } : {}),
+          ...(effects?.length ? { templateEffects: effects } : {}),
           ...(defaultFonts ? { defaultFonts } : {}),
           ...(signal ? { signal } : {}),
         }
@@ -2851,6 +2918,208 @@ async function executeTool(
           progressTail,
         mutated: true,
         summary: t('aiSumDeckGenerated', { done: landedPages, total }),
+      }
+    }
+
+    case 'design_deck': {
+      if (!access.modelWritesSlides?.())
+        return fail(t('aiFailGenDeck'), 'design_deck is not available here')
+      const unread = access.unreadTextAttachments?.() ?? []
+      if (unread.length > 0)
+        return fail(
+          t('aiFailGenDeck'),
+          `Text attachment(s) not read yet: ${unread.join(', ')}. Read each one with read_attachment first (paginate long files); the pages must come from the attachments, not generic filler.`,
+        )
+      const topic = String(call.input.topic ?? '').trim()
+      const style = String(call.input.style ?? '').trim()
+      const named = String(call.input.style_template ?? '').trim()
+      // the same template rules as generate_deck: the selection applies, a named one becomes it
+      let template = await selectedTemplateOf(access)
+      let styleIsRequest = template !== null
+      let note = ''
+      if (named) {
+        const found = await findNamedTemplate(access, named)
+        if (found) {
+          const before = template
+          await access.templateSelection?.select(found.kind, found.key)
+          template = { ...found, requests: selectedRequestsOf(access, found) ?? [] }
+          styleIsRequest = before !== null && before.kind === found.kind && before.key === found.key
+        } else note = await unknownTemplateNote(access, named, template)
+      }
+      const request = template && styleIsRequest ? normalizeRequestText(style) : ''
+      if (template && request && access.templateSelection) {
+        if (selectedRequestsOf(access, template)) await access.templateSelection.addRequest(request)
+        template = { ...template, requests: withAddedRequest(template.requests, request) }
+      }
+      const settingFonts =
+        !template && access.getAiDefaultFonts
+          ? await access.getAiDefaultFonts().catch(() => null)
+          : null
+      if (!template && !style)
+        return {
+          output: `No design template applies. Write the style of this deck in exactly this structure and call design_deck again with it in style:\n\n${STYLE_SKILL_STRUCTURE}${settingFonts ? defaultFontsStyleNote(settingFonts) : ''}${note}`,
+          mutated: false,
+          summary: t('aiStageStyle'),
+        }
+      const deckStyle = template ? styleWithRequests(template.styleText, template.requests) : style
+      const effects = template?.basedOn ? builtinTemplateById(template.basedOn)?.effects : undefined
+      const skeleton = template?.layout
+      const skeletons = skeleton
+        ? (['cover', 'content', 'closing'] as const)
+            .map((role) => formatSkeletonForPrompt(skeleton, role))
+            .filter(Boolean)
+        : []
+      if (state) {
+        state.designed = true
+        state.deckStarted = false
+        state.lastStyleSkill = deckStyle
+        state.lastTopic = topic
+        state.lastStyleBasedOn = template?.basedOn
+      }
+      return {
+        output: [
+          '# Design sheet',
+          'Every page you pass to write_slides follows this sheet. Where it says to output one JSON object, pass that object as the page spec instead of writing it in your reply. "Available images" are the URLs image_search returned.',
+          `## Deck style (the same on every page)\n${deckStyle}${settingFonts ? defaultFontsPageNote(settingFonts) : ''}`,
+          ...skeletons,
+          `## Page spec\n${buildPageSystemPrompt({ canvasW: 1280, canvasH: 720, templateDevices: template?.basedOn !== undefined, templateEffects: effects })}`,
+          'Content pages of one deck do not repeat a layout. Use only real names, figures and facts from the conversation, the attachments and your searches.' +
+            note,
+        ].join('\n\n'),
+        mutated: false,
+        summary: t('aiStageStyleDone'),
+      }
+    }
+
+    case 'write_slides': {
+      if (!access.modelWritesSlides?.() || !access.buildPageSpec || !access.landGeneratedPages)
+        return fail(t('aiFailGenDeck'), 'write_slides is not available here')
+      if (!state?.designed)
+        return fail(
+          t('aiFailGenDeck'),
+          'Call design_deck first; its sheet holds the style and the page spec format.',
+        )
+      const pages = (Array.isArray(call.input.pages) ? call.input.pages : []) as Array<
+        Record<string, unknown>
+      >
+      if (pages.length === 0 || pages.length > WRITE_SLIDES_MAX)
+        return fail(t('aiFailGenDeck'), `pages must hold 1 to ${WRITE_SLIDES_MAX} pages per call`)
+      const redo = call.input.replace_slide_index
+      const redoIndex = redo === undefined || redo === null ? null : Number(redo)
+      if (redoIndex !== null) {
+        if (pages.length !== 1)
+          return fail(t('aiFailRegen'), 'replace_slide_index takes exactly one page')
+        if (!slides[redoIndex])
+          return fail(t('aiFailRegen'), `replace_slide_index out of range (0-${slides.length - 1})`)
+        if (!access.regenerateSlide)
+          return fail(t('aiFailRegen'), 'Redoing a page is not available here')
+      }
+      const texts = pages.map((p) => {
+        const spec =
+          typeof p.spec === 'string' ? safeJson(p.spec) : (p.spec as Record<string, unknown>)
+        return specText(spec)
+      })
+      if (countSpecificFigures(texts.join('\n')) >= 2) {
+        const gateErr = dataSourceGateError(call, state)
+        if (gateErr) return fail(t('aiFailGenDeck'), gateErr)
+      }
+      const fonts =
+        !(await selectedTemplateOf(access)) && access.getAiDefaultFonts
+          ? await access.getAiDefaultFonts().catch(() => null)
+          : null
+      const replaceDeck = call.input.insert_mode === 'replace' && !state.deckStarted
+      const others = redoIndex === null ? slides : slides.filter((_, i) => i !== redoIndex)
+      const defaultFonts =
+        fonts && ((redoIndex === null && replaceDeck) || deckTakesDefaultFonts(others, fonts))
+          ? fonts
+          : undefined
+      const deckName = String(pages[0]?.title ?? '').trim() || state.lastTopic || ''
+      const lines: string[] = []
+      const imageFails: { page: number; url: string }[] = []
+      let landed = 0
+      let failed = 0
+      for (const [i, page] of pages.entries()) {
+        if (signal?.aborted) break
+        const title = String(page.title ?? '').trim() || t('aiPageN', { n: i + 1 })
+        let error: string | undefined
+        let slide: RenderSlide | undefined
+        let at = -1
+        try {
+          const built = await access.buildPageSpec({
+            specJson: specJsonOf(page.spec),
+            ...(defaultFonts ? { defaultFonts } : {}),
+          })
+          if (signal?.aborted) break
+          if (!built.ok || !built.marker) error = built.error ?? t('aiErrUnknown')
+          else if (redoIndex !== null) {
+            const r = await access.regenerateSlide!(redoIndex, built.marker)
+            if (r.ok) {
+              at = redoIndex
+              slide = r.slide
+            } else error = r.error ?? t('aiErrUnknown')
+          } else {
+            const mode = replaceDeck && !state.deckStarted ? 'replace' : 'append'
+            const r = await access.landGeneratedPages([built.marker], mode, deckName)
+            if (r.ok) {
+              if (mode === 'replace') state.deckStarted = true
+              at = r.appendedFrom ?? 0
+              slide = r.slide
+              if (r.fallbackReason) error = `landed as plain text only (${r.fallbackReason})`
+            } else error = r.error ?? t('aiErrUnknown')
+          }
+          if (at >= 0 && built.imageFailures)
+            imageFails.push(...built.imageFailures.map((url) => ({ page: at + 1, url })))
+        } catch (err) {
+          error = err instanceof Error ? err.message : String(err)
+        }
+        if (at >= 0) landed++
+        else {
+          failed++
+          lines.push(`"${title}" did not build: ${error}. Fix its spec and send it again.`)
+          // the pages after it must not land in front of it
+          if (i + 1 < pages.length)
+            lines.push(
+              `Not processed, so the order is kept: ${pages
+                .slice(i + 1)
+                .map((p) => `"${String(p.title ?? '')}"`)
+                .join(', ')}. Send them after it.`,
+            )
+          break
+        }
+        // the type check only here: these are the pages the model wrote, for a projected deck
+        const issues = slide ? [...auditSlideLayout(slide), ...auditTypeScale(slide)] : []
+        lines.push(
+          `"${title}" is page ${at + 1} (slideIndex ${at})${error ? `, ${error}` : ''}.` +
+            (issues.length > 0 ? ` Layout audit: ${issues.join('; ')}` : ''),
+        )
+      }
+      if (landed > 0) {
+        state.htmlGenerated = true
+        if (access.saveSidecar && state.lastStyleSkill)
+          await access
+            .saveSidecar({
+              topic: state.lastTopic ?? '',
+              styleSkill: state.lastStyleSkill,
+              createdAt: new Date().toISOString(),
+            })
+            .catch(() => undefined)
+      }
+      const stoppedNote = signal?.aborted ? ' The user stopped; do not continue.' : ''
+      const sample = call.input.dataSource === 'sample' ? SAMPLE_DATA_NOTE : ''
+      return {
+        output:
+          lines.join('\n') +
+          imageFailNote(imageFails.length ? imageFails : undefined) +
+          sample +
+          stoppedNote,
+        ...(landed === 0 ? { isError: true } : {}),
+        mutated: landed > 0,
+        summary:
+          landed === 0
+            ? t('aiFailGenDeck')
+            : redoIndex !== null
+              ? t('aiSumRegen', { n: redoIndex + 1 })
+              : t('aiSumDeckGenerated', { done: landed, total: landed + failed }),
       }
     }
 

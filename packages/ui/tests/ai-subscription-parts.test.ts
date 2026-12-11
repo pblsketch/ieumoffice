@@ -85,9 +85,13 @@ describe('AiSubscriptionCard', () => {
       "OpenAI's official install command runs in a new terminal window.",
       en.installReturnNote,
     ])
-    expect(actionsShown()).toEqual(['install', 'install-help'])
+    expect(actionsShown()).toEqual(['install', 'recheck', 'install-help'])
     click('[data-action="install"]')
     expect(actions.onInstall).toHaveBeenCalledExactlyOnceWith('codex')
+    // installed outside the app (the vendor's guide, a terminal): the card can look again
+    expect(host.querySelector('[data-action="recheck"]')!.className).toBe('ai-sub-btn')
+    click('[data-action="recheck"]')
+    expect(actions.onRecheck).toHaveBeenCalledExactlyOnceWith('codex')
     click('[data-action="install-help"]')
     expect(actions.onOpenInstallHelp).toHaveBeenCalledExactlyOnceWith('codex')
   })
@@ -579,7 +583,7 @@ describe('AiConnectPrompt', () => {
     expect(paths()).toEqual([
       ['claude-code', en.guideBadgeInstalled],
       ['chatgpt', null],
-      ['free', null],
+      ['antigravity', null],
     ])
     expect(host.textContent).toContain(en.guidePathCodexTitle)
     expect(cards()).toEqual([])
@@ -652,7 +656,7 @@ describe('AiConnectPrompt', () => {
     expect(paths()[1]).toEqual(['chatgpt', en.cardSigningIn])
   })
 
-  it('the free path points to the free connections in Settings', () => {
+  it('the secondary API key link opens Settings directly', () => {
     const onOpenSettings = vi.fn()
     render(
       defaultAiSettings(),
@@ -662,10 +666,9 @@ describe('AiConnectPrompt', () => {
       },
       { onOpenSettings },
     )
-    click('[data-path="free"]')
-    expect(host.querySelector('.ai-sub-guide-need')!.textContent).toBe(en.guidePathFreeBody)
+    expect(host.querySelector('[data-path="free"]')).toBeNull()
     expect(cards()).toEqual([])
-    click('[data-action="connect-free"]')
+    click('[data-action="connect-api-key"]')
     expect(onOpenSettings).toHaveBeenCalledOnce()
   })
 
@@ -719,9 +722,9 @@ describe('AiConnectPrompt', () => {
       { codex: status('codex', 'signed-out') },
       { onOpenSettings: vi.fn() },
     )
-    expect(host.querySelector('[data-action="connect-free"]')).toBeNull()
+    expect(host.querySelector('[data-action="connect-api-key"]')).toBeNull()
     render(defaultAiSettings(), { codex: status('codex', 'signed-out') })
-    expect(host.querySelector('[data-action="connect-free"]')).toBeNull()
+    expect(host.querySelector('[data-action="connect-api-key"]')).toBeNull()
   })
 
   it('shows a provider that has not reported yet as checking', () => {
@@ -729,7 +732,7 @@ describe('AiConnectPrompt', () => {
     expect(paths()).toEqual([
       ['claude-code', null],
       ['chatgpt', null],
-      ['free', null],
+      ['antigravity', null],
     ])
     click('[data-path="claude-code"]')
     expect(cards()).toEqual([['claude-code', 'checking']])

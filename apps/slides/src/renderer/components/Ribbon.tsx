@@ -17,11 +17,13 @@ import {
   useDismissablePopover,
   useRibbonCollapse,
   Dropdown,
+  QuickPrintButton,
   THEME_COLORS,
   THEME_COLOR_SHADES,
   STANDARD_COLORS,
   canPickScreenColor,
   pickScreenColor,
+  documentPasswordText,
 } from '@genoffice/ui'
 import { getRecentColors, pushRecentColor } from '../recent-colors'
 import { ICON_COLORS } from '../insert-presets'
@@ -55,6 +57,7 @@ import {
   IconRedo,
   IconRehearse,
   IconSave,
+  IconLock,
   IconSetupShow,
   IconSparkle,
   IconAnimPainter,
@@ -1133,8 +1136,14 @@ export function Ribbon({
   onUndo,
   onRedo,
   onSaveAs,
+  onOpenPassword,
   onExportPdf,
   onPrint,
+  onQuickPrint,
+  listPrinters,
+  quickPrintPrefStore,
+  getPrintPageCount,
+  onQuickPrintNotice,
   onExportImages,
   onExportImagesJpg,
   onFormat,
@@ -1142,6 +1151,7 @@ export function Ribbon({
   onZoom,
   showThumbs,
   onToggleThumbs,
+  aiOn,
   aiOpen,
   onToggleAi,
   onAiPreset,
@@ -1277,6 +1287,7 @@ export function Ribbon({
   onEditTableStyle,
   tableStyleFlags,
   tableActiveCell,
+  tableActiveCells,
   onEditChart,
   onOpenChartDataDialog,
   onArrange,
@@ -1291,7 +1302,7 @@ export function Ribbon({
   selectionPaneOpen,
   onToggleSelectionPane,
 }: Props) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const contextTab = contextTabForElement(contextElementType ?? null)
   const autoContextTab = autoContextTabForElement(contextElementType ?? null)
 
@@ -1667,6 +1678,7 @@ export function Ribbon({
   }
 
   const tabCtx: RibbonTabCtx = {
+    aiOn,
     aiOpen,
     brushMode,
     canDistribute,
@@ -1924,6 +1936,18 @@ export function Ribbon({
         >
           <IconRedo size={16} />
         </button>
+        {onQuickPrint && (
+          <QuickPrintButton
+            lang={lang}
+            disabled={!hasDoc}
+            listPrinters={listPrinters}
+            prefStore={quickPrintPrefStore}
+            getPageCount={getPrintPageCount}
+            onOpenDialog={onPrint}
+            onQuickPrint={onQuickPrint}
+            onNoPrinter={onQuickPrintNotice}
+          />
+        )}
         <label
           className={`autosave-toggle ${autoSave ? 'on' : ''}`}
           data-tip={t('ribbonAutoSaveTip')}
@@ -2652,61 +2676,75 @@ export function Ribbon({
           </>
         ) : tab === 'review' ? (
           <>
-            <Group label={t('ribbonGroupProofing')}>
-              <button
-                className="rb-big"
-                disabled={!hasDoc}
-                data-tip={`${t('ribbonSpellCheckTip')} — ${t('ribbonAiCreditNote')}`}
-                onClick={() => {
-                  if (confirmAiRewrite()) onAiPreset(t('ribbonSpellCheckPrompt'))
-                }}
-              >
+            <Group label={documentPasswordText(lang).title}>
+              <button className="rb-big" disabled={!hasDoc} onClick={onOpenPassword}>
                 <span className="rb-big-icon">
-                  <span className="ai-feature-icon" aria-hidden="true">
-                    <img src={iconSpelling} width={22} height={22} alt="" />
-                  </span>
+                  <IconLock size={BIG} />
                 </span>
-                <span>{t('ribbonSpellCheck')}</span>
+                <span>{documentPasswordText(lang).title}</span>
               </button>
-              <div className="rb-drop-wrap">
-                <button
-                  className={`rb-big ${translateOpen ? 'active' : ''}`}
-                  disabled={!hasDoc}
-                  data-tip={`${t('ribbonTranslateTip')} — ${t('ribbonAiCreditNote')}`}
-                  onMouseDown={(e) => {
-                    e.stopPropagation()
-                    closeSiblingPanels(e, closePanels, 'translate')
-                  }}
-                  onClick={() => setTranslateOpen((v) => !v)}
-                >
-                  <span className="rb-big-icon">
-                    <span className="ai-feature-icon" aria-hidden="true">
-                      <img src={iconTranslate} width={22} height={22} alt="" />
-                    </span>
-                    <RbCaret />
-                  </span>
-                  <span>{t('ribbonTranslate')}</span>
-                </button>
-                {translateOpen && (
-                  <div className="rb-drop rb-menu" onMouseDown={(e) => e.stopPropagation()}>
-                    {TRANSLATE_TARGETS.map((lang) => (
-                      <button
-                        key={lang}
-                        onClick={() => {
-                          setTranslateOpen(false)
-                          if (confirmAiRewrite()) {
-                            onAiPreset(t('ribbonTranslatePrompt', { lang: t(lang) }))
-                          }
-                        }}
-                      >
-                        {t(lang)}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
             </Group>
             <div className="ribbon-sep" />
+            {/* both proofing tools are AI runs: gone while AI is turned off */}
+            {aiOn && (
+              <>
+                <Group label={t('ribbonGroupProofing')}>
+                  <button
+                    className="rb-big"
+                    disabled={!hasDoc}
+                    data-tip={`${t('ribbonSpellCheckTip')} — ${t('ribbonAiCreditNote')}`}
+                    onClick={() => {
+                      if (confirmAiRewrite()) onAiPreset(t('ribbonSpellCheckPrompt'))
+                    }}
+                  >
+                    <span className="rb-big-icon">
+                      <span className="ai-feature-icon" aria-hidden="true">
+                        <img src={iconSpelling} width={22} height={22} alt="" />
+                      </span>
+                    </span>
+                    <span>{t('ribbonSpellCheck')}</span>
+                  </button>
+                  <div className="rb-drop-wrap">
+                    <button
+                      className={`rb-big ${translateOpen ? 'active' : ''}`}
+                      disabled={!hasDoc}
+                      data-tip={`${t('ribbonTranslateTip')} — ${t('ribbonAiCreditNote')}`}
+                      onMouseDown={(e) => {
+                        e.stopPropagation()
+                        closeSiblingPanels(e, closePanels, 'translate')
+                      }}
+                      onClick={() => setTranslateOpen((v) => !v)}
+                    >
+                      <span className="rb-big-icon">
+                        <span className="ai-feature-icon" aria-hidden="true">
+                          <img src={iconTranslate} width={22} height={22} alt="" />
+                        </span>
+                        <RbCaret />
+                      </span>
+                      <span>{t('ribbonTranslate')}</span>
+                    </button>
+                    {translateOpen && (
+                      <div className="rb-drop rb-menu" onMouseDown={(e) => e.stopPropagation()}>
+                        {TRANSLATE_TARGETS.map((lang) => (
+                          <button
+                            key={lang}
+                            onClick={() => {
+                              setTranslateOpen(false)
+                              if (confirmAiRewrite()) {
+                                onAiPreset(t('ribbonTranslatePrompt', { lang: t(lang) }))
+                              }
+                            }}
+                          >
+                            {t(lang)}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </Group>
+                <div className="ribbon-sep" />
+              </>
+            )}
             <Group label={t('ribbonGroupComments')}>
               <button
                 className="rb-big"
@@ -2900,88 +2938,108 @@ export function Ribbon({
               />
             </Group>
             <div className="ribbon-sep" />
-            <Group label={tableActiveCell ? t('ribbonGroupShadingCell') : t('ribbonGroupShading')}>
-              <div className="rb-table-shading">
-                {TABLE_SHADING_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    className="rb-color-swatch"
-                    style={{ background: c }}
-                    data-tip={c}
-                    aria-label={c}
-                    disabled={!onEditTableStyle}
-                    // preventDefault keeps a cell text-edit session alive so shading targets that cell
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() =>
-                      onEditTableStyle?.({
-                        shadingColor: c,
-                        ...(tableActiveCell ? { cells: [tableActiveCell] } : {}),
-                      })
-                    }
-                  />
-                ))}
-                <button
-                  className="rb-color-swatch rb-color-none"
-                  data-tip={t('ribbonNoShading')}
-                  aria-label={t('ribbonNoShading')}
-                  disabled={!onEditTableStyle}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() =>
-                    onEditTableStyle?.({
-                      shadingColor: 'none',
-                      ...(tableActiveCell ? { cells: [tableActiveCell] } : {}),
-                    })
-                  }
-                >
-                  <IconNoneX size={12} />
-                </button>
-              </div>
-            </Group>
-            <div className="ribbon-sep" />
-            <Group label={t('ribbonGroupBorders')}>
-              <div className="rb-table-border-row">
-                <button
-                  className="rb-icon"
-                  data-tip={t('ribbonAllBordersTip')}
-                  aria-label={t('ribbonAllBordersTip')}
-                  disabled={!onEditTableStyle}
-                  onClick={() =>
-                    onEditTableStyle?.({
-                      borderPreset: 'all',
-                      borderColor: '#000000',
-                      borderWidthPt: 1,
-                    })
-                  }
-                >
-                  ⊞
-                </button>
-                <button
-                  className="rb-icon"
-                  data-tip={t('ribbonClearBordersTip')}
-                  aria-label={t('ribbonClearBordersTip')}
-                  disabled={!onEditTableStyle}
-                  onClick={() => onEditTableStyle?.({ borderPreset: 'none' })}
-                >
-                  ⊟
-                </button>
-              </div>
-              <div className="rb-table-border-row">
-                <span className="rb-label">{t('ribbonBorderColorLabel')}</span>
-                <input
-                  type="color"
-                  defaultValue="#000000"
-                  className="rb-color-input"
-                  data-tip={t('ribbonBorderColorTip')}
-                  onPointerDown={(e) => armColorInput(e.currentTarget)}
-                  onChange={(e) => onEditTableStyle?.({ borderColor: e.target.value })}
-                />
-                <span className="rb-label">{t('ribbonBorderWeightLabel')}</span>
-                <BorderWeightDropdown
-                  tip={t('ribbonBorderWeightTip')}
-                  onPick={(pt) => onEditTableStyle?.({ borderWidthPt: pt })}
-                />
-              </div>
-            </Group>
+            {(() => {
+              const targetCells =
+                tableActiveCells && tableActiveCells.length > 0
+                  ? tableActiveCells
+                  : tableActiveCell
+                    ? [tableActiveCell]
+                    : null
+              const cellScope = targetCells ? { cells: targetCells } : {}
+              return (
+                <>
+                  <Group
+                    label={targetCells ? t('ribbonGroupShadingCell') : t('ribbonGroupShading')}
+                  >
+                    <div className="rb-table-shading">
+                      {TABLE_SHADING_COLORS.map((c) => (
+                        <button
+                          key={c}
+                          className="rb-color-swatch"
+                          style={{ background: c }}
+                          data-tip={c}
+                          aria-label={c}
+                          disabled={!onEditTableStyle}
+                          // preventDefault keeps a cell text-edit session alive so shading targets that cell
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() =>
+                            onEditTableStyle?.({
+                              shadingColor: c,
+                              ...cellScope,
+                            })
+                          }
+                        />
+                      ))}
+                      <button
+                        className="rb-color-swatch rb-color-none"
+                        data-tip={t('ribbonNoShading')}
+                        aria-label={t('ribbonNoShading')}
+                        disabled={!onEditTableStyle}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() =>
+                          onEditTableStyle?.({
+                            shadingColor: 'none',
+                            ...cellScope,
+                          })
+                        }
+                      >
+                        <IconNoneX size={12} />
+                      </button>
+                    </div>
+                  </Group>
+                  <div className="ribbon-sep" />
+                  <Group label={t('ribbonGroupBorders')}>
+                    <div className="rb-table-border-row">
+                      <button
+                        className="rb-icon"
+                        data-tip={t('ribbonAllBordersTip')}
+                        aria-label={t('ribbonAllBordersTip')}
+                        disabled={!onEditTableStyle}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() =>
+                          onEditTableStyle?.({
+                            borderPreset: 'all',
+                            borderColor: '#000000',
+                            borderWidthPt: 1,
+                            ...cellScope,
+                          })
+                        }
+                      >
+                        ⊞
+                      </button>
+                      <button
+                        className="rb-icon"
+                        data-tip={t('ribbonClearBordersTip')}
+                        aria-label={t('ribbonClearBordersTip')}
+                        disabled={!onEditTableStyle}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => onEditTableStyle?.({ borderPreset: 'none', ...cellScope })}
+                      >
+                        ⊟
+                      </button>
+                    </div>
+                    <div className="rb-table-border-row">
+                      <span className="rb-label">{t('ribbonBorderColorLabel')}</span>
+                      <input
+                        type="color"
+                        defaultValue="#000000"
+                        className="rb-color-input"
+                        data-tip={t('ribbonBorderColorTip')}
+                        onPointerDown={(e) => armColorInput(e.currentTarget)}
+                        onChange={(e) =>
+                          onEditTableStyle?.({ borderColor: e.target.value, ...cellScope })
+                        }
+                      />
+                      <span className="rb-label">{t('ribbonBorderWeightLabel')}</span>
+                      <BorderWeightDropdown
+                        tip={t('ribbonBorderWeightTip')}
+                        onPick={(pt) => onEditTableStyle?.({ borderWidthPt: pt, ...cellScope })}
+                      />
+                    </div>
+                  </Group>
+                </>
+              )
+            })()}
           </>
         ) : tab === 'chartDesign' ? (
           <>

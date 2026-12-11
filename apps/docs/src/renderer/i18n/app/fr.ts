@@ -1,6 +1,8 @@
 import type { zh } from './zh'
 
 export const fr = {
+  appLegacyDocImported:
+    'Le fichier .{ext} a été ouvert comme copie .docx convertie. L’original reste inchangé ; l’enregistrement crée un nouveau fichier .docx.',
   appScTitle: 'Raccourcis clavier',
   appScFilter: 'Rechercher un raccourci',
   appScNone: 'Aucun raccourci correspondant',
@@ -54,6 +56,7 @@ export const fr = {
   appVerticalTextNotice:
     "Ce document contient du texte vertical (affiché horizontalement pour l'instant ; l'enregistrement n'est pas affecté)",
   appNewDocCreated: 'Document vierge créé. Décrivez le contenu à générer dans le volet IA à gauche',
+  appNewDocCreatedNoAi: 'Document vierge créé.',
   appNewFailed: 'Échec de la création du document : {error}',
   appSaveFailed: "Échec de l'enregistrement : {error}",
   appAutoSavedAt: 'Enregistrement automatique ({time})',
@@ -97,6 +100,9 @@ export const fr = {
   appPrintRangeAll: 'Toutes les pages',
   appPrintRangeCurrent: 'Page actuelle',
   appPrintRangeCustom: 'Plage personnalisée',
+  appPrintRangeSelection: 'Sélection',
+  appPrintSelectionPreparing: 'Mise en page de la sélection…',
+  appPrintSelectionFailed: 'Impossible de mettre en page la sélection : {error}',
   appPrintRangeHint: 'ex. 1,3,5-8',
   appPrintPageCount: '{n} pages',
   appPrintNoPages: 'Aucune page à imprimer',
@@ -243,8 +249,6 @@ export const fr = {
   appEncConfirmLabel: 'Confirmer le mot de passe',
   appEncMismatch: 'Les mots de passe ne correspondent pas',
   appRecentDocs: 'Documents récents',
-  appSplitPaneLabel: 'Volet fractionné (aperçu en lecture seule, défilement indépendant)',
-  appRemoveSplit: 'Annuler le fractionnement',
   appExitReadMode: 'Quitter le mode Lecture (Échap)',
   appExpandAiPanel: "Développer le volet d'édition IA",
   appAiRail: 'AI',
@@ -318,6 +322,9 @@ export const fr = {
   appRulerRightIndent: 'Retrait droit',
   appRulerLeftMargin: 'Marge gauche',
   appRulerRightMargin: 'Marge droite',
+  appRulerTopMargin: 'Marge supérieure',
+  appRulerBottomMargin: 'Marge inférieure',
+  appRulerVertical: 'Règle verticale',
   appTabLeft: 'Gauche',
   appTabCenter: 'Centré',
   appTabRight: 'Droite',
@@ -393,6 +400,7 @@ export const fr = {
   appLangHindi: 'hindi',
   appLangTraditionalChinese: 'chinois traditionnel',
   appLangVietnamese: 'vietnamien',
+  appLangTurkish: 'turc',
   appWrapTextMenu: 'Habillage du texte',
   appViewImage: "Afficher l'image",
   appSaveImageAs: "Enregistrer l'image sous…",
@@ -486,6 +494,12 @@ export const fr = {
   appLatexPlaceholder: 'p. ex. x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}',
   appLatexPreviewHint: 'Saisissez du LaTeX pour afficher un aperçu',
   appPreviewUnavailable: 'Impossible de générer un aperçu',
+  appMathTypeConvertNote:
+    'Équation MathType — l’enregistrement la convertit en équation Word native (OMML).',
+  appMathTypeConvertOnlyNote:
+    'Cette équation MathType utilise des structures hors du sous-ensemble LaTeX. Vous pouvez la convertir directement en équation Word native (OMML) tout en conservant sa mise en forme.',
+  appMathTypeConvertAction: 'Convertir et mettre à jour',
+  appMathTypeEditHint: 'Équation MathType (double-cliquez pour modifier ou convertir)',
   appInlineEquationToggle: 'Équation incorporée (insérée au curseur, suit le texte)',
   appInsertNewEquation: 'π Insérer une nouvelle équation (LaTeX)…',
   appEqCircleArea: 'Aire du cercle',

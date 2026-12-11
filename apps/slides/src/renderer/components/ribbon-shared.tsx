@@ -305,9 +305,15 @@ export interface Props {
   onUndo: () => void
   onRedo: () => void
   onSaveAs: () => void
+  onOpenPassword: () => void
   /** Export as PDF (hidden slides skipped) */
   onExportPdf: () => void
-  onPrint: () => void
+  onPrint: (initialDestination?: string) => void
+  onQuickPrint?: (printerLabel: string) => void | Promise<void>
+  listPrinters?: () => Promise<readonly import('@genoffice/ui').PrintPrinterInfo[]>
+  quickPrintPrefStore?: import('@genoffice/ui').QuickPrintPrefStore
+  getPrintPageCount?: () => number | null | Promise<number | null>
+  onQuickPrintNotice?: (message: string) => void
   /** Export as images (one PNG per page, hidden slides skipped) */
   onExportImages: () => void
   /** Export as images (one JPG per page, hidden slides skipped) */
@@ -317,6 +323,8 @@ export interface Props {
   onZoom: (z: number | ((current: number) => number)) => void
   showThumbs: boolean
   onToggleThumbs: () => void
+  /** AI is turned on in Settings; off, the AI buttons are not drawn */
+  aiOn: boolean
   aiOpen: boolean
   onToggleAi: () => void
   /** Push a preset instruction to the AI panel and expand it (autoRun executes immediately) */
@@ -582,6 +590,8 @@ export interface Props {
   tableStyleFlags?: { firstRow: boolean; bandRow: boolean; rtl?: boolean } | null
   /** Cell being edited in the selected table; shading applies to just this cell */
   tableActiveCell?: { row: number; col: number } | null
+  /** One or more targeted table cells (active edited cell or multi-cell selection) */
+  tableActiveCells?: Array<{ row: number; col: number }> | null
   /** Execute a chart edit operation */
   onEditChart?: (op: Omit<EditChartOp, 'slideIndex' | 'sourceId'>) => void
   /** Open the chart data edit dialog */
@@ -615,6 +625,7 @@ export interface Props {
 /** Ribbon locals + props handed to the extracted tab components; rebuilt every render. */
 export interface RibbonTabCtx extends Pick<
   Props,
+  | 'aiOn'
   | 'aiOpen'
   | 'brushMode'
   | 'canDistribute'

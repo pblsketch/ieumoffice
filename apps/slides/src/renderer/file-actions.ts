@@ -49,6 +49,10 @@ export function adoptSavedSlides(ctx: ActionCtx, next: RenderSlide[]): void {
     const id = c && remap(c.sourceId)
     return id && c ? { ...c, sourceId: id } : null
   })
+  ctx.setTableSelection?.((sel) => {
+    const id = sel && remap(sel.sourceId)
+    return id && sel ? { ...sel, sourceId: id } : null
+  })
   ctx.setSlides(next)
 }
 
@@ -98,7 +102,7 @@ export async function save(getCtx: () => ActionCtx, auto = false): Promise<boole
     if (r.ok) {
       if (r.slides) adoptSavedSlides(ctx, r.slides)
       if (r.path) ctx.setPath(r.path)
-      ctx.setDirty(false)
+      ctx.setDirty(r.passwordPending === true)
       const saved = t('appStatusSaved')
       ctx.setStatus(saved)
       if (!auto) showToast(saved)
@@ -162,7 +166,7 @@ export async function saveAs(getCtx: () => ActionCtx): Promise<void> {
     if (r.ok) {
       if (r.slides) adoptSavedSlides(ctx, r.slides)
       ctx.setPath(r.path ?? ctx.path)
-      ctx.setDirty(false)
+      ctx.setDirty(r.passwordPending === true)
       const saved = t('appStatusSavedAs')
       ctx.setStatus(saved)
       showToast(saved)

@@ -36,23 +36,26 @@ const INLINE_RE = new RegExp(
 )
 const LINK_RE = new RegExp(`^\\[([^\\]]+)\\]\\((${HREF})\\)$`)
 const IMG_RE = new RegExp(`^!\\[([^\\]]*)\\]\\((${HREF})\\)$`)
+const DOCUMENT_INLINE_RE = new RegExp(/~~[^~\n]+?~~/.source + '|' + INLINE_RE.source, 'g')
 /** a whole line that is nothing but an image, the manual's figure syntax */
 const IMG_LINE_RE = new RegExp(`^\\s*!\\[([^\\]]*)\\]\\((${HREF})\\)$`)
 
 function renderInline(
   text: string,
   navs: readonly MarkdownNav[],
-  images?: MarkdownImage,
+  images: MarkdownImage | undefined,
+  documentMode: boolean,
 ): ReactNode[] {
   const out: ReactNode[] = []
   let last = 0
   let key = 0
-  for (const m of text.matchAll(INLINE_RE)) {
+  for (const m of text.matchAll(documentMode ? DOCUMENT_INLINE_RE : INLINE_RE)) {
     const i = m.index ?? 0
     if (i > last) out.push(text.slice(last, i))
     const tok = m[0] ?? ''
     if (tok.startsWith('`')) out.push(<code key={key++}>{tok.slice(1, -1)}</code>)
     else if (tok.startsWith('**')) out.push(<strong key={key++}>{tok.slice(2, -2)}</strong>)
+    else if (tok.startsWith('~~')) out.push(<del key={key++}>{tok.slice(2, -2)}</del>)
     else if (tok.startsWith('![')) {
       // An image sharing a line with prose, a list step or a table cell — not
       // just a line of its own. parseBlocks only ever made a *whole* line an
@@ -71,7 +74,13 @@ function renderInline(
       const link = LINK_RE.exec(tok)
       const href = link?.[2] ?? ''
       const hit = link ? matchNav(navs, href) : undefined
-      if (link && hit) {
+      if (link && documentMode) {
+        out.push(
+          <span key={key++} className="ai-md-document-link">
+            {renderInline(link[1] ?? '', [], images, true)}
+          </span>,
+        )
+      } else if (link && hit) {
         out.push(
           <a
             key={key++}
@@ -105,9 +114,14 @@ type MdBlock =
   | { kind: 'table'; align: CellAlign[]; head: string[]; rows: string[][] }
   | { kind: 'code'; lines: string[] }
   | { kind: 'img'; alt: string; href: string }
+  | { kind: 'quote'; blocks: MdBlock[] }
+  | { kind: 'rule' }
 
 const FENCE_RE = /^\s*(`{3,}|~{3,})/
 const DELIM_CELL_RE = /^\s*:?-+:?\s*$/
+const QUOTE_RE = /^ {0,3}>[ \t]?/
+const RULE_RE = /^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/
+const TASK_RE = /^\[([ xX])\](?:[ \t]+(.*))?$/
 
 /** Splits a table row on pipes that are neither escaped nor inside inline code. */
 function splitCells(line: string): string[] {
@@ -147,7 +161,7 @@ function parseDelimiterRow(line: string): CellAlign[] | null {
   })
 }
 
-function parseBlocks(text: string): MdBlock[] {
+function parseBlocks(text: string, documentMode: boolean, quoteDepth = 0): MdBlock[] {
   const blocks: MdBlock[] = []
   let cur: MdBlock | null = null
   const flush = (): void => {
@@ -182,6 +196,24 @@ function parseBlocks(text: string): MdBlock[] {
     if (FENCE_RE.test(line)) {
       flush()
       cur = { kind: 'code', lines: [] }
+      continue
+    }
+    if (documentMode && quoteDepth < 2 && QUOTE_RE.test(line)) {
+      flush()
+      const quoted = [raw.replace(QUOTE_RE, '')]
+      while (QUOTE_RE.test(lines[idx + 1] ?? '')) {
+        idx++
+        quoted.push(lines[idx]!.replace(QUOTE_RE, ''))
+      }
+      blocks.push({
+        kind: 'quote',
+        blocks: parseBlocks(quoted.join('\n'), documentMode, quoteDepth + 1),
+      })
+      continue
+    }
+    if (documentMode && RULE_RE.test(line)) {
+      flush()
+      blocks.push({ kind: 'rule' })
       continue
     }
     if (cur?.kind === 'table') {
@@ -245,91 +277,108 @@ function MarkdownView({
   nav,
   navs,
   images,
+  mode = 'chat',
 }: {
   text: string
   nav?: MarkdownNav
   navs?: readonly MarkdownNav[]
   images?: MarkdownImage
+  mode?: 'chat' | 'document'
 }): React.JSX.Element {
   // the legacy single nav rides along with the newer list; first scheme
   // match wins, and hosts never pass overlapping schemes anyway
   const navList: readonly MarkdownNav[] = nav ? [nav, ...(navs ?? [])] : (navs ?? [])
   // a chat re-renders its whole transcript; each reply is parsed once per text
-  const blocks = useMemo(() => parseBlocks(text), [text])
-  return (
-    <div className="ai-md">
-      {blocks.map((b, i) => {
-        if (b.kind === 'h') {
-          // level class lets hosts scale heading sizes (chat keeps them equal;
-          // the manual styles h2/h3 distinctly)
-          return (
-            <p key={i} className={`ai-md-h ai-md-h${b.level}`}>
-              {renderInline(b.text, navList, images)}
-            </p>
-          )
-        }
-        if (b.kind === 'img') {
-          const src = images?.resolve?.(b.href)
-          // No resolver, or one that misses: render the line as written. Six of
-          // the AI panels pass no resolver at all, and swallowing a line
-          // because a host cannot draw it loses whatever the model actually
-          // said there.
-          if (!src) return <p key={i}>{`![${b.alt}](${b.href})`}</p>
-          return <img key={i} className="ai-md-img" src={src} alt={b.alt} loading="lazy" />
-        }
-        if (b.kind === 'ul' || b.kind === 'ol') {
-          const items = b.items.map((it, j) => <li key={j}>{renderInline(it, navList, images)}</li>)
-          return b.kind === 'ul' ? <ul key={i}>{items}</ul> : <ol key={i}>{items}</ol>
-        }
-        if (b.kind === 'code') {
-          return (
-            <pre key={i} className="ai-md-pre">
-              <code>{b.lines.join('\n')}</code>
-            </pre>
-          )
-        }
-        if (b.kind === 'table') {
-          const cellStyle = (j: number): React.CSSProperties | undefined =>
-            b.align[j] ? { textAlign: b.align[j] } : undefined
-          return (
-            <div key={i} className="ai-md-table-wrap">
-              <table className="ai-md-table">
-                <thead>
-                  <tr>
-                    {b.head.map((c, j) => (
-                      <th key={j} style={cellStyle(j)}>
-                        {renderInline(c, navList, images)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {b.rows.map((row, r) => (
-                    <tr key={r}>
-                      {row.map((c, j) => (
-                        <td key={j} style={cellStyle(j)}>
-                          {renderInline(c, navList, images)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
-        }
+  const documentMode = mode === 'document'
+  const blocks = useMemo(() => parseBlocks(text, documentMode), [text, documentMode])
+  const inline = (value: string) => renderInline(value, navList, images, documentMode)
+  const renderBlocks = (items: MdBlock[]): ReactNode[] =>
+    items.map((b, i) => {
+      if (b.kind === 'quote') return <blockquote key={i}>{renderBlocks(b.blocks)}</blockquote>
+      if (b.kind === 'rule') return <hr key={i} />
+      if (b.kind === 'h') {
+        // level class lets hosts scale heading sizes (chat keeps them equal;
+        // the manual styles h2/h3 distinctly)
         return (
-          <p key={i}>
-            {b.lines.map((ln, j) => (
-              <Fragment key={j}>
-                {j > 0 && <br />}
-                {renderInline(ln, navList, images)}
-              </Fragment>
-            ))}
+          <p key={i} className={`ai-md-h ai-md-h${b.level}`}>
+            {inline(b.text)}
           </p>
         )
-      })}
-    </div>
+      }
+      if (b.kind === 'img') {
+        const src = images?.resolve?.(b.href)
+        // No resolver, or one that misses: render the line as written. Six of
+        // the AI panels pass no resolver at all, and swallowing a line
+        // because a host cannot draw it loses whatever the model actually
+        // said there.
+        if (!src) return <p key={i}>{`![${b.alt}](${b.href})`}</p>
+        return <img key={i} className="ai-md-img" src={src} alt={b.alt} loading="lazy" />
+      }
+      if (b.kind === 'ul' || b.kind === 'ol') {
+        const items = b.items.map((it, j) => {
+          const task = documentMode ? TASK_RE.exec(it) : null
+          if (!task) return <li key={j}>{inline(it)}</li>
+          return (
+            <li key={j} className="ai-md-document-task">
+              <label>
+                <input type="checkbox" checked={task[1] !== ' '} disabled />
+                <span>{inline(task[2] ?? '')}</span>
+              </label>
+            </li>
+          )
+        })
+        return b.kind === 'ul' ? <ul key={i}>{items}</ul> : <ol key={i}>{items}</ol>
+      }
+      if (b.kind === 'code') {
+        return (
+          <pre key={i} className="ai-md-pre">
+            <code>{b.lines.join('\n')}</code>
+          </pre>
+        )
+      }
+      if (b.kind === 'table') {
+        const cellStyle = (j: number): React.CSSProperties | undefined =>
+          b.align[j] ? { textAlign: b.align[j] } : undefined
+        return (
+          <div key={i} className="ai-md-table-wrap">
+            <table className="ai-md-table">
+              <thead>
+                <tr>
+                  {b.head.map((c, j) => (
+                    <th key={j} style={cellStyle(j)}>
+                      {inline(c)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {b.rows.map((row, r) => (
+                  <tr key={r}>
+                    {row.map((c, j) => (
+                      <td key={j} style={cellStyle(j)}>
+                        {inline(c)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      }
+      return (
+        <p key={i}>
+          {b.lines.map((ln, j) => (
+            <Fragment key={j}>
+              {j > 0 && <br />}
+              {inline(ln)}
+            </Fragment>
+          ))}
+        </p>
+      )
+    })
+  return (
+    <div className={documentMode ? 'ai-md ai-md-document' : 'ai-md'}>{renderBlocks(blocks)}</div>
   )
 }
 

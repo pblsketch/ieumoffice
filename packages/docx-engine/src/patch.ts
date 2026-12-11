@@ -1,4 +1,5 @@
 import JSZip from 'jszip'
+import { bindUnboundPrefixes, rootNamespaces } from './xml-namespaces'
 import {
   applyRevisionResolutions,
   cleanMoveRangeMarkers,
@@ -31,9 +32,14 @@ import {
   stripInkRuns,
 } from './ink'
 import { resolveRelationshipTargetPath } from './parse-package'
-import { applyRemoveParts, planRemoveParts, type RemovePartsOptions } from './remove-parts'
+import {
+  applyRemoveParts,
+  planRemoveParts,
+  removePartsRefusalMessageFor,
+  type RemovePartsOptions,
+} from './remove-parts'
 import { assertZipWithinLimits, resolveMainDocumentPath, type ParseExtras } from './parse'
-import { cleanupDocxOwnedResources } from './resource-cleanup'
+import { cleanupDocxOwnedResources, referencedRelationshipIds } from './resource-cleanup'
 import { loadDocxZip } from './zip-load'
 import {
   BLANK_NUMBERING_XML,
@@ -122,6 +128,7 @@ import {
 } from './zotero-doc-props'
 import { applyPropertyChanges, type PropertyChanges } from './doc-properties'
 import { patchHfPicturesXml } from './run-picture'
+import { restoreLostInlineControls } from './inline-sdt-restore'
 
 /**
  * Relationship attributes are read quote-agnostically and with any spacing
@@ -610,7 +617,7 @@ function replaceAbstractNumLevel(
   )
   let body = abs[0]
   const existing = lvlRe.exec(body)?.[0]
-  if (existing) body = body.replace(existing, mergeLevelXml(existing, level, ilvl))
+  if (existing) body = body.replace(existing, () => mergeLevelXml(existing, level, ilvl))
   else {
     const lvlXml = customLevelXml(level, ilvl)
     const later = new RegExp(`<w:lvl [^>]*w:ilvl="(\\d)"`, 'g')
@@ -623,7 +630,7 @@ function replaceAbstractNumLevel(
     }
     body = body.slice(0, insertAt) + lvlXml + body.slice(insertAt)
   }
-  return xml.replace(abs[0], body)
+  return xml.replace(abs[0], () => body)
 }
 
 const IMAGE_EXT: Record<NewImage['mime'], string> = {
@@ -751,6 +758,7 @@ export async function saveDocx(
   const { documentXml, originalBytes, bodyContentStart, bodyContentEnd } = parsed.internal
   const { elements, opaqueRegions } = parsed.extras
   const scrubPersonalInfo = options.removePersonalInfo ?? parsed.removePersonalInfo ?? false
+  const scrubDates = parsed.removeDateAndTime ?? false
 
   const visibleOriginalOrder = parsed.blocks.filter((b) => !b.hidden).map((b) => b.docxIndex)
   const isUnchanged =
@@ -795,16 +803,26 @@ export async function saveDocx(
     options.themeFonts === undefined &&
     options.themeColors === undefined &&
     options.properties === undefined &&
-    options.removeParts === undefined &&
     options.contentControls === undefined &&
     (options.partXml === undefined || Object.keys(options.partXml).length === 0) &&
     (options.partBinary === undefined || Object.keys(options.partBinary).length === 0)
-  if (isUnchanged && !scrubPersonalInfo) {
+  if (isUnchanged && !scrubPersonalInfo && !scrubDates) {
     // remove_parts may be the only requested change: when nothing matches, the
     // package is already scrubbed and the original bytes are the right answer
-    if (options.removeParts === undefined) return originalBytes
-    const plan = await planRemoveParts(originalBytes, options.removeParts)
-    if (plan.removedPaths.length === 0) return originalBytes
+    if (options.removeParts === undefined) {
+      // the final save drops orphan move-range markers (cleanStoryMoveRanges);
+      // a document that only carries them must not take the no-op shortcut, or
+      // an accept / reject would report success yet save the junk back
+      // (genoffice#2554: the markers ride in the body, so the body is the check)
+      if (cleanMoveRangeMarkers(documentXml).removed === 0) return originalBytes
+    } else {
+      const plan = await planRemoveParts(originalBytes, options.removeParts)
+      // an op-level check already refuses these; this is the engine invariant:
+      // a save never applies a remove_parts set that names a structural part
+      if (plan.refusedPaths.length > 0)
+        throw new Error(removePartsRefusalMessageFor(plan.refusedPaths))
+      if (plan.removedPaths.length === 0) return originalBytes
+    }
   }
 
   const zip = await loadDocxZip(originalBytes)
@@ -871,11 +889,18 @@ export async function saveDocx(
   }
   const styleUpserts = [...(options.styleUpserts ?? []), ...headingUpserts]
 
+  // Pre-rendered xml blocks (a rebuilt table's model xml) carry bookmark ids an
+  // editor-side allocator minted above the original document's: seed past those
+  // too, or a generated paragraph's bookmark would collide with one of them.
+  const preRenderedXml = finalBlocks
+    .filter((b) => b.kind === 'xml')
+    .map((b) => b.xml)
+    .join('')
   const genCtx = {
     headingStyleIds,
     listParagraphStyleId: parsed.listParagraphStyleId,
     allocateHyperlinkRel,
-    allocateBookmarkId: nextBookmarkIdAllocator(documentXml),
+    allocateBookmarkId: nextBookmarkIdAllocator(documentXml + preRenderedXml),
     allocateRevisionId: nextRevisionIdAllocator(
       [documentXml, ...(await storyPartsXml(zip))],
       options.revisionIdFloor,
@@ -1170,12 +1195,13 @@ export async function saveDocx(
   const resolveHfNewPictures = async (partPath: string, xml: string, hf: HeaderFooter) => {
     const pictures = hf.newPictures
     if (!pictures || !xml.includes(NEW_PICTURE_TOKEN_PREFIX)) return xml
-    const relsPath = partPath.replace(/^word\/([^/]+)$/, 'word/_rels/$1.rels')
+    const relsPath = partPath.replace(/([^/]+)$/, '_rels/$1.rels')
     let relsXml =
       hfRelsOut.get(relsPath) ??
       (await zip.file(relsPath)?.async('string')) ??
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'
+    relsXml = relsXml.replace(/<Relationships\b([^>]*)\/>/, '<Relationships$1></Relationships>')
     const rIds = new Map<string, string>()
     const docPrIds = new Map<string, number>()
     const out = xml.replace(
@@ -1884,6 +1910,13 @@ export async function saveDocx(
     }
     parts.push(xml)
   }
+  if (documentXml.includes('<w:sdt')) {
+    const placed = finalBlocks.map((block, index) => ({
+      part: detachedOpaque.length + index,
+      docxIndex: saveBlockDocxIndex(block),
+    }))
+    restoreLostInlineControls(parts, placed, elements, documentXml)
+  }
   // Trailing hidden elements (w:sectPr) always keep their original bytes and position,
   // unless the editor changed the page setup.
   for (const block of parsed.blocks) {
@@ -2090,6 +2123,7 @@ export async function saveDocx(
     newDocumentXml = applyPageColor(newDocumentXml, options.pageColor)
   }
   newDocumentXml = fillRevisionIds(newDocumentXml, genCtx.allocateRevisionId)
+  newDocumentXml = bindUnboundPrefixes(newDocumentXml)
 
   const settingsPath = 'word/settings.xml'
   let settingsXml: string | null = null
@@ -2164,7 +2198,7 @@ export async function saveDocx(
           `<Relationship Id="${escapeXmlAttr(r.rId)}" Type="${r.type}" Target="${escapeXmlAttr(r.target)}"${r.external ? ' TargetMode="External"' : ''}/>`,
       )
       .join('')
-    relsXml = relsXml.replace('</Relationships>', `${inserts}</Relationships>`)
+    relsXml = relsXml.replace('</Relationships>', () => `${inserts}</Relationships>`)
     relsChanged = true
   }
 
@@ -2257,12 +2291,21 @@ export async function saveDocx(
     ? patchCoreProps(await coreEntry.async('string'), options.savedAt)
     : null
 
+  const bodyNamespaces = rootNamespaces(documentXml)
+  const bind = (xml: string) => bindUnboundPrefixes(xml, bodyNamespaces)
+  for (const part of hfParts) part.xml = bind(part.xml)
+  for (const part of notesParts) part.xml = bind(part.xml)
+  if (commentsXml !== null) commentsXml = bind(commentsXml)
+  if (numberingXmlOut !== null) numberingXmlOut = bind(numberingXmlOut)
+  if (stylesXmlOut !== null) stylesXmlOut = bind(stylesXmlOut)
+
   const out = new JSZip()
   for (const [name, entry] of Object.entries(zip.files)) {
-    if (entry.dir) {
-      out.folder(name)
-      continue
-    }
+    // source folder entries are not copied over: Word does not write them and
+    // they carry no content (genoffice#2554). JSZip still auto-creates folder
+    // entries for every nested out.file() below — those are stripped right
+    // before the generate at the end.
+    if (entry.dir) continue
     const hfPart = hfParts.find((p) => p.path === name)
     if (name === docPath) {
       out.file(name, newDocumentXml, { date: entry.date })
@@ -2371,14 +2414,29 @@ export async function saveDocx(
   if (customPropertiesIsNew && customPropertiesXml !== null) {
     out.file(CUSTOM_PROPERTIES_PATH, customPropertiesXml)
   }
-  await cleanupDocxOwnedResources(out, docPath)
+  // The resource sweep prunes only what this save broke: a relationship the
+  // source document already did not reference is a pre-existing orphan, and
+  // Word keeps those (so do the byte-identity round trips).
+  const sourceDocumentFile = zip.file(docPath)
+  await cleanupDocxOwnedResources(
+    out,
+    docPath,
+    sourceDocumentFile
+      ? referencedRelationshipIds(await sourceDocumentFile.async('string'))
+      : undefined,
+  )
   await cleanStoryMoveRanges(out, docPath)
   if (scrubPersonalInfo) await scrubPersonalMetadata(out)
+  if (scrubDates) await scrubCommentAndRevisionDates(out)
   // metadata scrubs come after every generated/copied part is in place, so a
   // customXml store the save itself created (bibliography sources) is covered too
   if (options.removeParts) await applyRemoveParts(out, options.removeParts)
   // the property write comes last: what the caller asked for wins over the scrub
   if (options.properties) await applyPropertyChanges(out, options.properties)
+  // Word does not write folder entries and they carry no content: JSZip
+  // auto-creates one per nested part, so drop them from the flat files map
+  // before the single generate pass (genoffice#2554)
+  for (const [name, entry] of Object.entries(out.files)) if (entry.dir) delete out.files[name]
   return out.generateAsync({
     type: 'uint8array',
     compression: 'DEFLATE',
@@ -3126,6 +3184,38 @@ async function scrubPersonalMetadata(zip: JSZip): Promise<void> {
   }
 }
 
+const COMMENTS_EXTENSIBLE_NAMESPACE = 'http://schemas.microsoft.com/office/word/2018/wordml/cex'
+
+/** drop the qualified attributes of these namespaces' prefixes (elements stay) */
+function removeQualifiedAttributes(
+  xml: string,
+  namespaces: readonly string[],
+  localNames: readonly string[],
+): string {
+  const prefixes = namespacePrefixes(xml, namespaces).filter(Boolean)
+  if (prefixes.length === 0) return xml
+  const attribute = new RegExp(
+    `\\s(?:${prefixes.map(regexEscape).join('|')}):(?:${localNames.map(regexEscape).join('|')})\\s*=\\s*(["'])[\\s\\S]*?\\1`,
+    'g',
+  )
+  return mapXmlStartTags(xml, (tag) => tag.replace(attribute, ''))
+}
+
+/**
+ * settings.xml removeDateAndTime: Word saves comments and tracked changes with no
+ * w:date (none of the user files carrying the flag has one) and no comment
+ * dateUtc. Only the attributes go; a content control's <w:date> element stays.
+ */
+async function scrubCommentAndRevisionDates(zip: JSZip): Promise<void> {
+  for (const [name, entry] of Object.entries(zip.files)) {
+    if (entry.dir || !/^word\/.*\.xml$/i.test(name)) continue
+    const original = await entry.async('string')
+    let scrubbed = removeQualifiedAttributes(original, WORDPROCESSINGML_NAMESPACES, ['date'])
+    scrubbed = removeQualifiedAttributes(scrubbed, [COMMENTS_EXTENSIBLE_NAMESPACE], ['dateUtc'])
+    if (scrubbed !== original) zip.file(name, scrubbed, { date: entry.date })
+  }
+}
+
 /** set or remove <w:titlePg/> ("different first page"), before w:docGrid per schema order */
 /** drop a sectPr's header/footer reference of one variant (default also covers Word's odd and untyped) */
 export function removeHfReference(
@@ -3218,7 +3308,7 @@ function maxDocPrId(documentXml: string): number {
  * bookmark that reused an id already in use made Word pair the two bookmarks
  * wrongly and land a cross-reference on the wrong target.
  */
-function nextBookmarkIdAllocator(documentXml: string): (name: string) => number {
+export function nextBookmarkIdAllocator(documentXml: string): (name: string) => number {
   let next = maxBookmarkId(documentXml) + 1
   return () => next++
 }

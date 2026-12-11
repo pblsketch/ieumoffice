@@ -2,11 +2,13 @@
 
 ## 한 프로그램으로 배포되는 여러 조각
 
-설치되는 것은 Electron 프로그램 하나다. 그 안에 껍데기 앱 하나와 편집기들(워드, 엑셀, 파워포인트, PDF, 마크다운, HTML, 마인드맵, 한글, 전자책, 다이어그램)이 들어 있고, 편집기들은 화면과 무관한 공용 패키지(문서 엔진, AI 연결부)를 가져다 쓴다.
+설치되는 것은 Electron 프로그램 하나다. 그 안에 껍데기 앱 하나와 편집기들(워드, 엑셀, 파워포인트, PDF, 마크다운, HTML, 마인드맵, 한글, 전자책, 다이어그램, 화이트보드)이 들어 있고, 편집기들은 화면과 무관한 공용 패키지(문서 엔진, AI 연결부)를 가져다 쓴다.
 
 ```
 apps/shell      껍데기 앱. 창, 탭, 홈 화면, 설정, 첫 실행 안내, 자동 업데이트, 파일 색인과 지식 자료 검색,
-                앱 안 MCP 서버, 명령어가 실행 중인 앱에 말을 거는 제어 창구, 만들기 창, AI 없이 바꾸기, 출처 기록,
+                전역 빠른 전환기(Ctrl+Shift+P/⌘⇧P 팝업 BrowserWindow), 버전 타임라인 IPC와 용량 관리,
+                미리보기 포함 진단 파일(.zip) 내보내기, 공용 품질 조각(resources/builtin-craft),
+                앱 안 MCP 서버, 명령어가 실행 중인 앱에 말을 거는 제어 창구, 만들기 창(편집기 전용 브리지 포함), AI 없이 바꾸기, 출처 기록,
                 AI 창의 "이음오피스 문서에서 첨부"가 쓰는 문서 고르기 창, 프로젝트 폴더의 길잡이(목록·믿음·폴더 읽고 쓰기),
                 사용자 MCP 서버의 허브(연결·실행·로그인·실행 환경 받기, 결정 0100)
 apps/docs       워드(.docx) 편집기. 뒷단이 공용 AI 창구(`ai:*`)를 등록한다. 설치본에서는 모든 편집기의
@@ -25,14 +27,17 @@ apps/epub       전자책(.epub) 편집기. 책은 뒷단에 보기마다 한 �
                 packages/epub-engine의 범위 바꾸기로 한다. 책 번역은 pdf-structure의 작업 엔진과 보관소를 쓴다
 apps/diagram    다이어그램(.drawio) 편집기. 빌드 때 받은 draw.io 본체를 탭 전용 세션의 틀에 띄우고 바깥 요청을 막는다.
                 파일 형식·읽기 표·연산은 packages/drawio-model이 맡는다(결정 0103)
+apps/whiteboard 화이트보드(.whiteboard) 편집기. React/SVG 캔버스, Excalidraw 가져오기, PDF 쪽 배경, 발표 모드, AI 패널.
+                문서 모델·ZIP 저장·편집 계획·선언형 템플릿·Excalidraw 변환은 packages/whiteboard-engine(Rust WASM)이 맡는다
 packages/ai-provider   제공자 목록, 제공자 선택 규칙, 구독 프로그램 실행부, 키 방식 제공자 연결
 packages/ai-search     검색·이미지 생성·미디어 분석 도구, 자동 호출 경로의 구독 요청 차례
-packages/agent-core    AI 실행 반복(모델 → 도구 → 모델), 화면↔뒷단 전송 통로, 가리기
-packages/ui            편집기들이 함께 쓰는 AI 화면 부품과 그 문구(21개 언어)
+packages/agent-core    AI 실행 반복(모델 → 도구 → 모델), 화면↔뒷단 전송 통로, 가리기, 공용 앱 도구 `ask_questions`(입력은 A2UI v1.0 질문 카드, 결정 0164), 정적 품질 점검 코어
+packages/ui            편집기들이 함께 쓰는 AI 화면 부품(A2UI 질문 카드 `AiQuestionCard`·`AiQuestionReceipt`, `AiNextSteps`, `ReviewMemoPicker`, `AiQualityBadge`, `VersionTimelineDrawer`, `Tweaks` 스타일)과 그 문구(22개 언어), 5단계 텍스트·알파 채움·그림자 토큰
 packages/i18n          화면 언어 목록, 제품 이름 한 곳 정의
 packages/cli           터미널 명령어 `ieumoffice`, MCP 도구, 에이전트 스킬 설치
 packages/electron-utils 편집기 뒷단 공용 도구(메뉴, 저장소 주소, 원격 이미지 받기 등), 저장하지 않은 파일 확인,
-                       생성 요청을 새 탭에 맡겨 두는 곳(`generate-handoff.ts`)
+                       생성 요청을 새 탭에 맡겨 두는 곳(`generate-handoff.ts`), 편집기 전용 만들기 창 브리지(`generate-editor-bridge.ts`),
+                       영구 버전 타임라인 저장소와 프리로드 브리지(`version-timeline-store.ts`, `version-timeline-bridge.ts`)
 packages/odt-engine    ODT 열기(다리 docx로 바꾸기), 고친 부분만 원본 ODT에 되돌려 쓰기, docx → 새 ODT
 packages/pdf-structure PDF의 문서 나무(다시 흐르는 글), Markdown·EPUB 쓰기, 그림 원본 꺼내기, AI 페이지 읽기,
                        번역, 번역 PDF 써 넣기, 문서 작업 엔진, 결과 보관소. pdf2docx의 IR을 읽기만 한다
@@ -42,15 +47,24 @@ packages/epub-engine   EPUB 엔진(열기와 거절, 블록 지도, 블록 글 �
                        단위·열쇠·지시문과 번역본·대역본). 이 프로젝트가 만든 것이고, 화면과 Node 양쪽에서 돈다
 packages/drawio-model  다이어그램 파일 모델(형식 판정·원본 꺼내기, 읽기 표, 연산 검사와 기본 변경, XML 쓰기). 이 프로젝트가
                        만든 것이고, 편집기 화면·셸·터미널 명령어·file-parse가 같은 코드를 쓴다
+packages/whiteboard-engine
+                       화이트보드 핵심 엔진(Rust WebAssembly, 미리 빌드해 `pkg/`에 둠). `.whiteboard` ZIP 안전 관문·
+                       미지 필드/항목 보존 저장·일괄 편집 계획·선언형 템플릿 배치·마크다운 개요 추출·Excalidraw 가져오기를 맡는다
+packages/hwp5-wasm     HWP 5 OLE2 복합 문서 컨테이너 읽기·다시 쓰기·변경 추적 스트림 제거(Rust WebAssembly, 미리 빌드해 `pkg/`에 둠).
+                       한글 편집기 저장 보정과 터미널 명령어(`hwp apply`)가 JS `cfb` 대신 기본으로 쓴다(결정 0156)
+packages/file-parse/native/parse-sidecar
+                       첨부·파일 색인용 문서 텍스트 추출·폴더 탐색·색인 토큰화를 맡는 별도 프로그램(`ieum-parse-sidecar`, Rust).
+                       원본의 `xlsx-sidecar`와 완전히 분리된 표준 입출력 JSON-RPC 프로세스다(결정 0156)
 packages/docx-engine, pptx-engine, pptx-ops, pptx-render, xlsx-gateway,
          pdf2docx, html2docx, file-parse, zip-gate, font-metrics, pipelines, project-store
                        문서 엔진과 그 주변. 원본(GenOffice)에서 온 그대로 두는 영역. `file-parse`에는 이 프로젝트가
-                       `.xmind`·`.epub`·다이어그램 읽기, 다른 파일로 읽을 때의 가리기, 첨부할 수 있는 형식 목록(`attachable.ts`)을 새 파일로 더했다
+                       `.xmind`·`.epub`·다이어그램 읽기, 다른 파일로 읽을 때의 가리기, 첨부할 수 있는 형식 목록(`attachable.ts`),
+                       그리고 `ieum-parse-sidecar` 클라이언트(`sidecar-client.ts`)를 새 파일로 더했다
 apps/sheets/native/xlsx-engine   엑셀 계산·입출력을 맡는 별도 프로그램(Rust). 표준 입출력으로 대화한다
 ```
 
-- 의존 방향은 한쪽이다. `apps/*` → `packages/*`. 패키지끼리는 `ai-provider` → `agent-core`·`i18n`(그래서 `agent-core`는 `ai-provider`를 가져올 수 없다), `ai-search` → `ai-provider`·`electron-utils`, `ui` → `ai-provider`·`agent-core`·`i18n`·`pptx-render`, `odt-engine` → `docx-engine`·`zip-gate`, `cli` → 엔진 패키지·`pdf-structure`·`ai-search`·`ai-provider`·`i18n`, `electron-utils` → `i18n`, `file-parse` → `agent-core`(가리기 이름표)·`xmind-engine`·`epub-engine`·`drawio-model`·`docx-engine`, `xmind-engine` → `zip-gate`·`i18n`, `epub-engine` → `zip-gate`·`pdf-structure`(이름으로. 번역 작업 엔진, 보관소 열쇠의 형, 묶기·답 읽기 도우미). `pdf-structure`는 `pdf2docx`·`i18n`·`ai-provider`(그림 입력 판정)·`agent-core`(형)·`font-metrics`의 소스를 상대 경로로 가져오고, `apps/pdf`·`apps/shell`·`cli`도 `pdf-structure`를 상대 경로로 가져온다. `pdf-structure`는 다른 작업 공간 패키지를 이름으로 가져오지 않고 Electron에 기대지 않는다. `i18n`과 `agent-core`는 다른 작업 공간 패키지에 기대지 않는다.
-- `ai-provider`는 진입점이 나뉘어 있다. 화면(renderer)과 preload가 **값**으로 가져오는 것은 `@genoffice/ai-provider/browser`뿐이다. 대표 진입점에서는 형(`import type`)만 가져온다. 프로그램을 실행하는 코드(`/subscription`, `/claude-code-cli`, `/codex-app-server`)는 뒷단에서만 가져온다.
+- 의존 방향은 한쪽이다. `apps/*` → `packages/*`. 패키지끼리는 `ai-provider` → `agent-core`·`i18n`(그래서 `agent-core`는 `ai-provider`를 가져올 수 없다), `ai-search` → `ai-provider`·`electron-utils`, `ui` → `ai-provider`·`agent-core`·`i18n`·`pptx-render`, `odt-engine` → `docx-engine`·`zip-gate`, `cli` → 엔진 패키지·`pdf-structure`·`ai-search`·`ai-provider`·`i18n`·`hwp5-wasm`, `electron-utils` → `i18n`, `file-parse` → `agent-core`(가리기 이름표)·`xmind-engine`·`epub-engine`·`drawio-model`·`docx-engine`, `xmind-engine` → `zip-gate`·`i18n`, `epub-engine` → `zip-gate`·`pdf-structure`(이름으로. 번역 작업 엔진, 보관소 열쇠의 형, 묶기·답 읽기 도우미). `pdf-structure`는 `pdf2docx`·`i18n`·`ai-provider`(그림 입력 판정)·`agent-core`(형)·`font-metrics`의 소스를 상대 경로로 가져오고, `apps/pdf`·`apps/shell`·`cli`도 `pdf-structure`를 상대 경로로 가져온다. `pdf-structure`는 다른 작업 공간 패키지를 이름으로 가져오지 않고 Electron에 기대지 않는다. `i18n`, `agent-core`, `hwp5-wasm`은 다른 작업 공간 패키지에 기대지 않는다.
+- `ai-provider`는 진입점이 나뉘어 있다. 화면(renderer)과 preload가 **값**으로 가져오는 것은 `@genoffice/ai-provider/browser`뿐이다. 대표 진입점에서는 형(`import type`)만 가져온다. 프로그램을 실행하는 코드(`/subscription`, `/claude-code-cli`, `/codex-app-server`, `/antigravity-acp`, `/antigravity-panel`)는 뒷단에서만 가져온다.
 - 편집기들의 뒷단 코드는 따로 실행되지 않는다. 껍데기 앱을 빌드할 때 함께 묶여, 껍데기 앱의 한 프로세스 안에서 돈다. 그래서 창구 이름(IPC 채널)은 프로세스 전체에서 하나뿐이어야 한다.
 - 편집기 화면은 껍데기 창 위에 얹히는 별도 화면(WebContentsView)이다. 홈 탭만 껍데기 앱 자신의 화면이다.
 
@@ -155,7 +169,7 @@ EPUB 편집기 화면 ── epub:read-chapter·apply-edits·save 등 ──→ 
 ```
 설정 → 스킬(화면) ─┐                         ┌─ @genoffice/ai-provider user-skills
 편집기 AI 창·홈 AI 질문 ─ aiOfficeUserSkills ─┼→ 껍데기 앱 뒷단 user-skills/ ─┤  출처 읽기·판정, 가져오기·업데이트·내보내기
-에이전트 창(일부) ──────┘   (preload 다리)     │  (쓰기는 ~/.ieumoffice/skills 하나) └─ 깃허브 세 주소
+에이전트 창(일부) ──────┘   (preload 다리)     │  (쓰기는 ~/.ieumoffice/skills와 skill-history) └─ 깃허브 세 주소
                                               └→ app-settings.json의 skills 값
 ```
 
@@ -164,18 +178,19 @@ EPUB 편집기 화면 ── epub:read-chapter·apply-edits·save 등 ──→ 
 - 양식: 양식 스킬을 부르면 뒷단(`templateTabs`)이 양식 사본을 그 형식 편집기의 제목 없는 새 탭으로 열고, 넘겨주기(`queueSkillHandoffFor`/`takeSkillHandoff`)로 요청과 칩을 그 탭의 AI 창에 넘긴다. 받는 창은 보내기 전 문지기를 거쳐 실행한다. 내용이 있는 문서에서는 먼저 어디에서 할지 묻고, 새 문서를 고르면 저장된 지금 문서의 경로가 넘겨주기의 `attach`로 가서 받는 창의 첨부가 된다(결정 0118).
 - 에이전트 창: 세션을 시작할 때 켜진 스킬이 묶음으로 복사된다(위 "에이전트 모드의 흐름"). 세션 MCP 서버의 `propose_skill`·`propose_skill_install`은 창에 카드와 미리보기를 띄우기만 한다.
 
-## 사용자 MCP 서버가 지나는 길 (결정 0100)
+## 사용자 MCP 서버와 통합 커넥터가 지나는 길 (결정 0100, 0161)
 
 ```
-설정 → 연동 카드(메인 창) ─ mcp-servers:* ─────┐
-편집기 AI 창 9곳·홈 AI 질문 ─ aiOfficeMcpTools ──┼→ 껍데기 앱 뒷단 mcp-client/ 허브 ─┬→ 주소 서버(Streamable HTTP, 예전 SSE)
-                              (mcp-tools:*)       │   mcp-servers.json(비밀값 봉인)    │    + 브라우저 로그인(127.0.0.1 루프백)
-에이전트 창의 프로그램 ─ 세션 중계 서버(루프백, 토큰) ┘   mcp-runtimes/(받은 실행 환경)  └→ 내 PC 서버(셸 없는 하위 프로세스, 빈 작업 폴더)
+설정 → 연동 카드(메인 창) ─ mcp-servers:* ──────┐
+편집기 AI 창 10곳·홈 AI 질문 ─ aiOfficeMcpTools ─┼→ 껍데기 앱 뒷단 mcp-client/ 허브 ─┬→ 주소 서버(Streamable HTTP, 예전 SSE / Notion·Canva 프리셋)
+                               (mcp-tools:*)      │   mcp-servers.json(비밀값 봉인)   ├→ 내 PC 서버(셸 없는 하위 프로세스 / Korean Law·kordoc 프리셋)
+첨부 가능 편집기 8곳 ─ aiOfficeConnectorAttach ───┼→ connector-picker/ 선택 창        └→ 내장 Obsidian 볼트(obsidian-vault.ts, 로컬 .md 직접 처리)
+에이전트 창의 프로그램 ─ 세션 중계 서버(루프백, 토큰) ┘   mcp-runtimes/(받은 실행 환경)
 ```
 
-- 서버와 맺는 연결은 허브(`apps/shell/src/main/mcp-client/hub.ts`) 하나가 서버마다 하나씩 쥐고, 모든 창이 함께 쓴다. 보관(`store.ts`, `secrets.ts`), 주소 판정(`address.ts`), 주소 서버와 로그인(`remote.ts`, `oauth.ts`, `oauth-loopback.ts`), 내 PC 서버(`local.ts`, `local-launch.ts`), 실행 환경 받기(`runtimes.ts`, `runtime-pins.ts`, `runtime-archive.ts`), 지문(`fingerprint.ts`), 도구 목록 맞추기(`listing.ts`), 붙여넣기 읽기(`paste.ts`, `toml.ts`)가 그 아래에 있다. 창구는 `hub-ipc.ts`가, 앱에 묶는 일은 `hub-app.ts`가 한다.
-- 편집기 창과 홈 창의 preload는 공용 다리(`@genoffice/electron-utils/mcp-tools-bridge`, `window.aiOfficeMcpTools`)로 도구 목록을 받고 호출한다. 화면이 받는 것은 서버 이름, 상태, 승인된 도구 정의와 안내뿐이다. 주소, 열쇠, 명령은 받지 않는다. 설정 창구(`mcp-servers:*`)는 껍데기 앱의 메인 창만 부를 수 있다.
-- AI 창 쪽 판단은 `packages/agent-core`에 있다. `createUserMcpSkill`(`user-mcp-skill.ts`)이 다리에서 받은 서버 목록으로 도구(`mcp__〈서버〉__〈도구〉`)와 지시문 덩어리를 만들고, `ask` 도구는 화면의 허락 카드(`packages/ui`의 `McpPermissionCard`)에 묻고, 다리로 호출하고, 결과를 `shapeMcpResult`로 거른다. 받은 내용 지키기(`guardReceivedContent`, `user-mcp/keep-inside.ts`)는 드라이브 차단과 주소 확인(`guardOutbound`) 안쪽에 씌워진다. 입력칸 옆의 서버 단추는 `packages/ui`의 `McpServerButton`이다.
+- 서버와 맺는 연결은 허브(`apps/shell/src/main/mcp-client/hub.ts`) 하나가 서버마다 하나씩 쥐고, 모든 창이 함께 쓴다. 보관(`store.ts`, `secrets.ts`), 추천 프리셋(`presets.ts`), 내장 Obsidian 볼트(`obsidian-vault.ts`, `obsidian-tools.ts`), 주소 판정(`address.ts`), 주소 서버와 로그인(`remote.ts`, `oauth.ts`, `oauth-loopback.ts`), 내 PC 서버(`local.ts`, `local-launch.ts`), 실행 환경 받기(`runtimes.ts`, `runtime-pins.ts`, `runtime-archive.ts`), 지문(`fingerprint.ts`), 도구 목록 맞추기(`listing.ts`), 붙여넣기 읽기(`paste.ts`, `toml.ts`)가 그 아래에 있다. 창구는 `hub-ipc.ts`가, 앱에 묶는 일은 `hub-app.ts`가 한다.
+- 편집기 창과 홈 창의 preload는 공용 다리(`@genoffice/electron-utils/mcp-tools-bridge`, `window.aiOfficeMcpTools`)로 도구 목록을 받고 호출한다. 첨부 가능 편집기 8곳의 preload는 추가로 `window.aiOfficeConnectorAttach`(`@genoffice/electron-utils/connector-attach-bridge`)를 열어 Obsidian 노트·Notion 페이지 직접 첨부 창(`apps/shell/src/main/connector-picker/`)을 띄운다. 화면이 받는 것은 서버 이름, 상태, 볼트 이름·켜짐 여부, 승인된 도구 정의와 안내뿐이다. 주소, 열쇠, 명령은 받지 않는다. 설정 창구(`mcp-servers:*`)는 껍데기 앱의 메인 창만 부를 수 있다.
+- AI 창 쪽 판단은 `packages/agent-core`에 있다. `createUserMcpSkill`(`user-mcp-skill.ts`)이 다리에서 받은 서버 목록으로 도구(`mcp__〈서버〉__〈도구〉`)와 지시문 덩어리를 만들고, `ask` 도구는 화면의 허락 카드(`packages/ui`의 `McpPermissionCard`)에 묻고, 다리로 호출하고, 결과를 `shapeMcpResult`로 거른다. 로컬 전용(`localOnly: true`, 내장 Obsidian 볼트)은 인터넷 도구 꺼짐·드라이브 읽기 뒤에도 유지되지만 `keepResultsInside`는 그대로 바깥 도구를 막는다. `windowDriveState`가 편집기 대화별 Google 드라이브 켜기/끄기를 관리하며 `McpWindowState.newConversation()`과 동기화된다. 입력칸 옆의 통합 첨부 메뉴는 `AiAttachMenu`, 연결 단추는 `McpServerButton`(`packages/ui`)이다.
 - 한 번의 호출: 모델이 `mcp__…` 도구를 요청 → 화면의 도구 반복이 문지기(인터넷 스위치, 주소 확인, 드라이브, 받은 내용 지키기)와 허락 카드를 거침 → 다리 → 허브가 서버 상태를 보고 연결을 맺거나(처음이면) 내 PC 서버를 띄움 → 서버 → 결과를 화면으로 → 반복이 대화에 붙임. 구독 프로그램은 여전히 한 차례의 답만 내고, 도구는 앱이 실행한다.
 - 에이전트 창: 세션을 시작할 때 `agent/agent-mcp-relay.ts`가 켜진 서버마다 같은 이름의 중계 MCP 서버(루프백, 빈 포트, 세션 토큰)를 열고, 실행부(`packages/ai-provider/src/agent-session/`)가 세션 MCP 설정에 넣는다. 중계는 받은 호출을 같은 허브로 넘기고, `ask` 도구는 에이전트 창의 카드로 묻는다. 서버의 열쇠와 환경 변수는 프로그램에 가지 않는다.
 - 내 PC 서버의 프로세스는 구독 프로그램과 같은 자식 등록부에 올라, 앱이 끝나거나 강제로 꺼진 뒤 다음에 켤 때 정리된다.
@@ -276,14 +291,15 @@ PDF 편집기 화면 ── pdfApi.structure.* ──→ 셸 메인(pdf-structur
 
 ## 프로세스 경계를 넘는 것과 넘지 않는 것
 
-| 경계                    | 넘어가는 것                                                                                                                                                                                                                                                            | 넘어가지 않는 것                                                                           |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| 앱 → 구독 프로그램      | 시스템 지시문, 대화, 앱 도구 목록, 첨부 이미지(표준 입력으로). 문서 작업이면 PDF 페이지 그림, 번역할 글 블록(도구 목록 없이)                                                                                                                                           | 사용자 글이 든 명령줄 인자, 요금 경로를 바꾸는 환경변수, 사용자 PC의 개인 설정·훅·MCP 연결 |
-| 구독 프로그램 → 앱      | 글 조각, 구조화된 도구 호출 요청, 사용량, 오류, 계정 이메일(설정 화면 표시용. 저장하지 않는다), 모델 목록                                                                                                                                                              | 로그인 정보, 조직 이름(읽은 즉시 버린다)                                                   |
-| 앱 → 인터넷(직접)       | 키 방식 제공자 요청, 검색어, 검색된 이미지 받기, 주소로 문서 읽기(`read_url`·`read-url`: 입력한 주소가 그 사이트로, GitHub 읽기 토큰은 `api.github.com`에만), 업데이트 확인. 사용자가 켠 경우에만: 파일 검색 재정렬(찾은 문서의 발췌), 마크다운 편집기의 이미지 올리기 | 사용 통계(보내지 않는다)                                                                   |
-| 앱 → 사용자 MCP 서버    | AI가 정한 도구 입력(열린 문서와 첨부의 내용이 들어갈 수 있다), 사람이 넣은 열쇠·헤더(그 서버의 출처로만), 로그인 토큰. 내 PC 서버에는 최소 환경과 등록한 환경 변수                                                                                                     | 앱의 비밀값, 구독 프로그램 관련 변수, `GENOFFICE_*`, 가린 범위의 원문                      |
-| 화면 ↔ 뒷단             | 설정(정리된 사본), 연결 상태, 스트림 조각. PDF 편집기는 문서 나무, 보관소 읽기·쓰기(뒷단이 계산한 문서 해시로만)                                                                                                                                                       | 프로그램 실행 권한(뒷단에만 있다)                                                          |
-| 셸 메인 ↔ 구조 프로세스 | 작업 하나의 요청(파일 경로, 암호, 페이지 범위, 출력 경로), 진행, 결과                                                                                                                                                                                                  | 다른 작업. 프로세스는 작업 하나가 끝나면 끝난다                                            |
+| 경계                                  | 넘어가는 것                                                                                                                                                                                                                                                            | 넘어가지 않는 것                                                                                                                            |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 앱 → 구독 프로그램                    | 시스템 지시문, 대화, 앱 도구 목록, 첨부 이미지(표준 입력으로). 문서 작업이면 PDF 페이지 그림, 번역할 글 블록(도구 목록 없이)                                                                                                                                           | 사용자 글이 든 명령줄 인자, 요금 경로를 바꾸는 환경변수, 사용자 PC의 개인 설정·훅·MCP 연결                                                  |
+| 구독 프로그램 → 앱                    | 글 조각, 구조화된 도구 호출 요청, 사용량, 오류, 계정 이메일(설정 화면 표시용. 저장하지 않는다), 모델 목록                                                                                                                                                              | 로그인 정보, 조직 이름(읽은 즉시 버린다)                                                                                                    |
+| 앱 → 인터넷(직접)                     | 키 방식 제공자 요청, 검색어, 검색된 이미지 받기, 주소로 문서 읽기(`read_url`·`read-url`: 입력한 주소가 그 사이트로, GitHub 읽기 토큰은 `api.github.com`에만), 업데이트 확인. 사용자가 켠 경우에만: 파일 검색 재정렬(찾은 문서의 발췌), 마크다운 편집기의 이미지 올리기 | 사용 통계(보내지 않는다)                                                                                                                    |
+| 앱 → 사용자 MCP 서버                  | AI가 정한 도구 입력(열린 문서와 첨부의 내용이 들어갈 수 있다), 사람이 넣은 열쇠·헤더(그 서버의 출처로만), 로그인 토큰. 내 PC 서버에는 최소 환경과 등록한 환경 변수                                                                                                     | 앱의 비밀값, 구독 프로그램 관련 변수, `GENOFFICE_*`, 가린 범위의 원문                                                                       |
+| 화면 ↔ 뒷단                           | 설정(정리된 사본), 연결 상태, 스트림 조각. PDF 편집기는 문서 나무, 보관소 읽기·쓰기(뒷단이 계산한 문서 해시로만)                                                                                                                                                       | 프로그램 실행 권한(뒷단에만 있다)                                                                                                           |
+| 셸 메인 ↔ 구조 프로세스               | 작업 하나의 요청(파일 경로, 암호, 페이지 범위, 출력 경로), 진행, 결과                                                                                                                                                                                                  | 다른 작업. 프로세스는 작업 하나가 끝나면 끝난다                                                                                             |
+| 셸·편집기 메인 ↔ `ieum-parse-sidecar` | 표준 입출력 JSON-RPC 요청(파일 경로·확장자·크기·토큰화 여부·PPT 가리기 이름공간)과 추출 글자·토큰·폴더 목록·거절 사유                                                                                                                                                  | 네트워크 호출(크레이트 자체가 오프라인 전용), PPTX 가리기 표식이 보일 때의 원문(즉시 `redaction_present` 위임, 본문 미반환), AI 설정·비밀값 |
 
 ## 바깥 의존
 

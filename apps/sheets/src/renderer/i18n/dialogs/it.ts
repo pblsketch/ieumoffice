@@ -704,4 +704,13 @@ export const it = {
   dlgSizeMoveOnly: 'Sposta ma non ridimensionare con le celle',
   dlgSizeFixed: 'Non spostare né ridimensionare con le celle',
   dlgSizeInvalid: 'Inserisci dimensioni e rotazione valide.',
+  dlgChartClickFilterTitle: 'Collega filtro al clic',
+  dlgChartClickFilterBind: 'Collega filtro al clic',
+  dlgChartClickFilterUnbind: 'Scollega filtro al clic',
+  dlgChartClickFilterTarget: 'Cella filtro (elenco a discesa)',
+  dlgChartClickFilterAllValue: 'Valore di ripristino (Tutti)',
+  dlgChartClickFilterBadge: 'Filtro al clic',
+  dlgSlicerModePivot: 'Campo tabella pivot',
+  dlgSlicerModeCell: 'Cella filtro (elenco a discesa)',
+  dlgSlicerCellEmpty: 'Nessuna cella con convalida a elenco a discesa trovata.',
 } satisfies Record<keyof typeof zh, string>

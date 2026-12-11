@@ -10,3 +10,4 @@ export * from './stage-check'
 // The templates folder is also its own renderer-safe subpath; the validator below is Node only.
 export * from './templates/index'
 export * from './template-check'
+export * from './template-samples/index'

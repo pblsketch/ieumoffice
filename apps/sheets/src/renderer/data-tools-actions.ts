@@ -27,6 +27,7 @@ import { isSheetRemoved, journalSize, recordStructuralOp } from './edit-journal'
 import { clearOutline, toggleOutlineGroup, type OutlineAxis } from './outline-actions'
 import { groupLevelOps, outlineGroups } from './outline-model'
 import { resolveGoToRef, type GoToNameEntry } from './goto'
+import { isInternalBindingDefinedName } from './interactive-bindings'
 import { getLang, t } from './i18n/locale'
 import { appendSymbol } from './SymbolDialog'
 import { inferContinuousRegion } from './table-actions'
@@ -196,10 +197,12 @@ export function goToReference(ctx: DataToolsContext, ref: string): string | null
 /// All defined names of the active workbook, feeding both the Go To
 /// dialog's list and Name Box resolution.
 export function listDefinedNames(ctx: DataToolsContext): GoToNameEntry[] {
-  return univerDefinedNames(ctx.univerRef.current).map((defined) => ({
-    name: defined.getName(),
-    ref: defined.getFormulaOrRefString(),
-  }))
+  return univerDefinedNames(ctx.univerRef.current)
+    .filter((defined) => !isInternalBindingDefinedName(defined.getName()))
+    .map((defined) => ({
+      name: defined.getName(),
+      ref: defined.getFormulaOrRefString(),
+    }))
 }
 
 export function handleApplyFormula(ctx: DataToolsContext, formula: string): string | null {

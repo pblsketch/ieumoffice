@@ -680,4 +680,13 @@ export const zh = {
   dlgSizeMoveOnly: '大小固定，位置随单元格而变',
   dlgSizeFixed: '大小、位置均固定',
   dlgSizeInvalid: '请输入有效的大小和旋转角度。',
+  dlgChartClickFilterTitle: '绑定点击筛选',
+  dlgChartClickFilterBind: '绑定点击筛选',
+  dlgChartClickFilterUnbind: '解除点击筛选',
+  dlgChartClickFilterTarget: '筛选单元格（下拉列表）',
+  dlgChartClickFilterAllValue: '清除值（全部）',
+  dlgChartClickFilterBadge: '点击筛选',
+  dlgSlicerModePivot: '数据透视表字段',
+  dlgSlicerModeCell: '筛选单元格（下拉列表）',
+  dlgSlicerCellEmpty: '未找到带有下拉列表数据验证的单元格。',
 }

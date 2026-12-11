@@ -12,10 +12,12 @@ Chaque éditeur a ses propres combinaisons de touches, et seules quelques-unes f
 | Réduire / agrandir le ruban — tous les éditeurs                          | ⌥⌘R   | Ctrl+F1         |
 | Ruban compact — Docs seulement                                           | ⌥⌘K   | Ctrl+Alt+K      |
 | Ouvrir la feuille des raccourcis clavier — Word uniquement               | ⌘/    | Ctrl+/          |
+| Ouvrir les paramètres — tous les onglets sauf Word                       | ⌘,    | Ctrl+,          |
 
 - **F1 ouvre ce manuel**, pas la feuille des raccourcis. Cette touche appartient au menu de l’application : elle fonctionne donc aussi bien depuis Word, Sheets, Slides, PDF ou l’onglet Home.
 - **Le bouton du ruban est `Ctrl+F1`, ou `⌥⌘R` sur macOS.** Appuyer sur `F1` seul ne fait rien — F1 est le manuel, et la touche du ruban ne partage volontairement pas ce code. `Ctrl+F1` est acceptée sur macOS également, mais `⌥⌘R` est la touche qu’utilise Office pour Mac.
 - **La feuille des raccourcis clavier appartient au seul Word** (`⌘/`). Elle reprend exactement la table Word ci-dessous. Aucun autre éditeur n’en possède.
+- **`⌘,` ouvre les paramètres** (`Ctrl+,` sous Windows et Linux), comme dans la plupart des apps Mac. Dans un onglet Word, ce raccourci reste l’indice : ouvrez alors les paramètres depuis le menu de l’application sur un Mac, ou depuis Menu (☰) ▸ Paramètres… sous Windows et Linux.
 
 ![La feuille des raccourcis clavier propre à Word : l’action à gauche, le raccourci à droite, regroupés par Fichier, Édition, Mise en forme du texte, Mise en forme du paragraphe, Insertion, Révision et outils, Affichage](img/word-shortcuts.png)
 
@@ -450,12 +452,12 @@ Annuler et Rétablir font avancer l’historique du document ; lorsque le curseu
 
 ### Affichage
 
-| Action               | macOS       | Windows / Linux |
-| -------------------- | ----------- | --------------- |
-| Zoom avant           | ⌘=          | Ctrl+=          |
-| Zoom arrière         | ⌘-          | Ctrl+-          |
-| Ajuster à la largeur | ⌘0          | Ctrl+0          |
-| Zoom (continu)       | ⌘ + molette | Ctrl + molette  |
+| Action                | macOS       | Windows / Linux |
+| --------------------- | ----------- | --------------- |
+| Zoom avant            | ⌘=          | Ctrl+=          |
+| Zoom arrière          | ⌘-          | Ctrl+-          |
+| Ajuster à la largeur  | ⌘0          | Ctrl+0          |
+| Zoom (par pas de 5 %) | ⌘ + molette | Ctrl + molette  |
 
 Le zoom avant répond aussi à `⌘+` et Ctrl++.
 
@@ -761,4 +763,4 @@ Elles ne s’appliquent que lorsque le curseur se trouve dans une cellule vide d
 
 Une touche écrite `Ctrl+N,T` signifie appuyer sur Ctrl+N, relâcher, puis appuyer sur T. `F5 → S` signifie sélectionner un bloc de cellules avec F5, puis appuyer sur S. `Ctrl+1 … Ctrl+0` désignent les styles un à dix du document ; `Ctrl+Alt+1 … Ctrl+Alt+0` appliquent les mêmes styles. Lorsqu’un bloc de cellules est sélectionné, `Ctrl+Shift+S` (sous macOS `⇧⌘S`) calcule la somme du bloc ; ailleurs, cette touche enregistre sous un nouveau nom.
 
-À la souris, comme dans Hangul, un double-clic sélectionne un mot, un triple-clic le paragraphe entier, et un double-clic maintenu puis glissé étend la sélection mot par mot. Cela fonctionne aussi pendant la modification d’un en-tête, d’un pied de page ou d’une note de bas de page. Copier un bloc de cellules (`Ctrl+C`) copie le texte des cellules et le tableau lui-même : collé dans le corps du texte, il recrée le même tableau. Coller avec le seul curseur dans une cellule d’un autre tableau ouvre la boîte de dialogue Paste Cells : écraser à partir de cette cellule (les cellules qui dépassent du tableau sont abandonnées) ou insérer les cellules au-dessus, en dessous, à gauche ou à droite.
+À la souris, comme dans Hangul, un double-clic sélectionne un mot, un triple-clic le paragraphe entier, et un double-clic maintenu puis glissé étend la sélection mot par mot. Cela fonctionne aussi pendant la modification d’un en-tête, d’un pied de page ou d’une note de bas de page. Copier un bloc de cellules (`Ctrl+C`) copie le texte des cellules et le tableau lui-même : collé dans le corps du texte, il recrée le même tableau. Coller avec le seul curseur dans une cellule d’un autre tableau ouvre la boîte de dialogue Paste Cells : écraser à partir de cette cellule (les cellules qui dépassent du tableau sont abandonnées) ou insérer les cellules au-dessus, en dessous, à gauche ou à droite. Faire glisser la poignée d'angle d'une image conserve ses proportions ; une forme ou une zone de texte les conserve si vous maintenez `Shift` en faisant glisser un angle. Appuyez sur `Shift` pendant le déplacement d'un objet pour le garder sur une ligne horizontale ou verticale, et sur `Esc` pendant un déplacement ou un redimensionnement pour le remettre à sa place. Avec un objet sélectionné, les flèches le déplacent de 0,2 mm et `Shift`+flèches le redimensionnent de 1 mm. `Tab` et `Shift+Tab` sélectionnent l'objet suivant ou précédent de la page, `Shift+PageUp` et `Shift+PageDown` mettent l'objet au premier ou à l'arrière-plan, et `Shift+Home` et `Shift+End` placent l'objet devant ou derrière le texte. `G` et `U` groupent et dissocient, `L` et `C` ouvrent les onglets Trait et Remplissage des propriétés de l'objet, et `Ctrl+E` supprime l'objet. Pour sélectionner un objet placé sous un autre, maintenez `Alt` et cliquez ; chaque nouveau clic sélectionne le suivant en dessous. Faire glisser un angle d'une image en maintenant `Shift` la rogne à son échelle, et faire glisser un objet en maintenant `Ctrl` le laisse en place et dépose une copie là où vous relâchez.

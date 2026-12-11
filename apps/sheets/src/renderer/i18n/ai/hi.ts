@@ -26,9 +26,6 @@ export const hi = {
   aiWorkedSteps: 'पूर्ण · {n} चरण',
   aiGroupWorking: 'कार्य जारी…',
   aiWorking: 'कार्य जारी है…',
-  aiAutoApplied: '{count} बदलाव लागू किए गए',
-  aiUndoTitle: 'यह AI बदलाव पूर्ववत करें (⌘Z के समान)',
-  aiUndo: 'पूर्ववत करें',
   aiPreviewAria: 'बदलाव पूर्वावलोकन',
   aiProposedChanges: 'प्रस्तावित बदलाव',
   aiChangeStructure: 'संरचना',
@@ -69,7 +66,7 @@ export const hi = {
   aiToolSheetFeatures: 'शीट सुविधाओं की स्थिति पढ़ें',
   aiToolReadCells: 'सेल पढ़ें',
   aiToolReadCellsCount: '{count} सेल पढ़ें',
-  aiToolPropose: 'बदलाव पूर्वावलोकन बनाएं',
+  aiToolPropose: 'शीट परिवर्तन लागू करें',
   aiToolCreateDocument: 'नई फ़ाइल बनाएँ',
   aiToolCreatedDocument: '{name} बनाई गई',
   aiToolReadAttachment: 'अनुलग्नक पढ़ें',
@@ -99,4 +96,13 @@ export const hi = {
   aiScopeRangeTip:
     'AI "इस कॉलम / इन पंक्तियों / चयनित भाग" को इसी श्रेणी के रूप में समझता है; भेजने पर यह पूरे रन के लिए तय हो जाता है',
   aiScopeClearTitle: 'श्रेणी दायरा हटाएँ और पूरी शीट पर काम करें',
+  aiDeleteSheetConfirmTitle: 'शीट हटाने की पुष्टि करें',
+  aiDeleteSheetConfirmBody:
+    'AI डेटा वाले शीट ({names}) को हटाना चाहता है जिनमें {cells} सेल और {visuals} विज़ुअल ऑब्जेक्ट हैं। क्या हटाने की अनुमति दें?',
+  aiDeleteSheetConfirmApprove: 'हटाने की अनुमति दें',
+  aiDeleteSheetConfirmCancel: 'रद्द करें',
+  aiToolBindChartFilter: 'चार्ट क्लिक फ़िल्टर लिंक करें',
+  aiToolUnbindChartFilter: 'चार्ट क्लिक फ़िल्टर अनलिंक करें',
+  aiToolAddSlicer: 'स्लाइसर जोड़ें',
+  aiToolRemoveSlicer: 'स्लाइसर हटाएँ',
 } satisfies Record<keyof typeof zh, string>

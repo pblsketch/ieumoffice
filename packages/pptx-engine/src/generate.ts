@@ -445,15 +445,6 @@ function patchRunProps(runXml: string, run: TextRun): string {
     }
     runXml = patchRunHlink(runXml, run)
     if (run.highlightEdited) runXml = patchRunHighlight(runXml, run.highlight)
-    // "Withheld from the model" is not one of the attributes patched above, so an
-    // existing mark would be left alone here — which is right for an untouched
-    // run. Apply or clear it when the model disagrees, otherwise clearing a mark
-    // in the editor would silently keep withholding the words on disk.
-    if (run.redact) {
-      runXml = syncRedactExt(runXml, 'a:rPr', run.redact)
-    } else if (hasRedactExtIn(runXml)) {
-      runXml = syncRedactExt(runXml, 'a:rPr')
-    }
   } else {
     // No rPr: inject a minimal rPr after <a:r> (no font slots injected when the font is untouched,
     // so inheritance applies)
@@ -474,6 +465,9 @@ function patchRunProps(runXml: string, run: TextRun): string {
     const inner = color + highlight + font + hlinkXml(run)
     const rpr = inner ? `<a:rPr${attrs}>${inner}</a:rPr>` : `<a:rPr${attrs}/>`
     runXml = runXml.replace(/(<a:r(?:\s[^>]*)?>)/, `$1${rpr}`)
+  }
+  if (run.redact || (hasRPr && hasRedactExtIn(runXml))) {
+    runXml = syncRedactExt(runXml, 'a:rPr', run.redact)
   }
   return runXml
 }
@@ -959,11 +953,16 @@ function generateRunXml(r: TextRun): string {
   // Color purely inherited (rPr has no solidFill) → don't write; the inheritance chain still resolves in PowerPoint.
   // A non-plain-srgb original (schemeClr/prstClr/srgbClr+mods) restores its captured node verbatim
   // so theme linkage and modifiers survive the rebuild; only a truly changed color bakes an srgbClr.
-  const color = r.colorNodeXml
-    ? `<a:solidFill>${r.colorNodeXml}</a:solidFill>`
-    : r.color && !r.colorInherited
-      ? `<a:solidFill><a:srgbClr val="${hex6(r.color)}"/></a:solidFill>`
-      : ''
+  // The parsed gradient's display color is marked inherited. An explicit solid
+  // recolor clears that marker and must replace the original gradient.
+  const gradient = r.gradient && (r.colorInherited || !r.color) ? r.gradient : undefined
+  const color = gradient
+    ? `<a:gradFill>${gsLstXml(gradient.stops)}<a:lin ang="${Math.round(gradient.angle ?? 0)}" scaled="${gradient.scaled ? 1 : 0}"/></a:gradFill>`
+    : r.colorNodeXml
+      ? `<a:solidFill>${r.colorNodeXml}</a:solidFill>`
+      : r.color && !r.colorInherited
+        ? `<a:solidFill><a:srgbClr val="${hex6(r.color)}"/></a:solidFill>`
+        : ''
   // Text highlight (CT_TextCharacterProperties order: after the fill group, before the font slots)
   const highlight = r.highlight
     ? `<a:highlight><a:srgbClr val="${hex6(r.highlight)}"/></a:highlight>`
@@ -1013,7 +1012,7 @@ function fieldGuid(): string {
 }
 
 /** Normalize to 6-digit uppercase hex (dropping # and alpha). */
-function hex6(color: string): string {
+export function hex6(color: string): string {
   let c = color.replace(/^#/, '').toUpperCase()
   if (c.length === 3 || c.length === 4) c = [...c.slice(0, 3)].map((ch) => ch + ch).join('')
   if (c.length >= 6) c = c.slice(0, 6)

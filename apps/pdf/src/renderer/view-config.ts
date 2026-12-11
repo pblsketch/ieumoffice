@@ -211,3 +211,21 @@ export const saveSidebarOpen = (open: boolean, storage: FlagStorage = localStora
     // storage unavailable: closing still works for this session
   }
 }
+
+export const SEPARATE_COVER_KEY = 'genoffice-pdf-separate-cover'
+
+export const loadSeparateCover = (storage: FlagStorage = localStorage): boolean => {
+  try {
+    return storage.getItem(SEPARATE_COVER_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export const saveSeparateCover = (on: boolean, storage: FlagStorage = localStorage): void => {
+  try {
+    storage.setItem(SEPARATE_COVER_KEY, on ? '1' : '0')
+  } catch {
+    // storage unavailable: the toggle still works for this session
+  }
+}

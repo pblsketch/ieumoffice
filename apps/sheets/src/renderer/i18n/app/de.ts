@@ -620,6 +620,13 @@ export const de = {
   appSavingEdits: '{count} Bearbeitung(en) werden gespeichert…',
   appSaveCanceled: 'Speichern abgebrochen.',
   appSaved: 'Gespeichert.',
+  appEditWhileSaving: 'Es wird gerade gespeichert. Versuchen Sie es danach erneut.',
+  appTypedWhileSaving: 'Während des Speicherns eingegebene Zellen sind noch nicht gespeichert.',
+  appChangeWhileSavingLost:
+    'Eine Änderung während des Speicherns wurde nicht übernommen. Bitte nehmen Sie sie erneut vor.',
+  appSaveOtherWorkbook:
+    'Dieses Speichern galt einer Arbeitsmappe, die nicht mehr geöffnet ist, und wurde abgebrochen.',
+  appPictureSheetGone: 'Das Blatt, auf das das Bild gezogen wurde, existiert nicht mehr.',
   appSaveFailed: 'Die Arbeitsmappe kann nicht gespeichert werden.',
   appCfRuleUnsaveable:
     'Diese Regel für bedingte Formatierung kann nicht in xlsx gespeichert werden — verwenden Sie einen anderen Regeltyp.',
@@ -1380,6 +1387,8 @@ export const de = {
   appBorderBottom: 'Rahmenlinie unten',
   appBorderLeft: 'Rahmenlinie links',
   appBorderRight: 'Rahmenlinie rechts',
+  appBorderDiagonalDown: '＼ Diagonale abwärts',
+  appBorderDiagonalUp: '／ Diagonale aufwärts',
   appBorderNone: 'Kein Rahmen',
   appBorderColor: 'Rahmenfarbe',
   appGroupAlignment: 'Ausrichtung',
@@ -1640,4 +1649,11 @@ export const de = {
   appOdsImportNotice:
     'Die ODS-Datei wurde als xlsx-Kopie geöffnet. Beim Speichern wird eine xlsx-Datei geschrieben.',
   appOdsFormulasDropped: 'Bei {count} Formeln blieben nur die Werte erhalten.',
+  appWorkbookLoadFailedTitle: 'Neue Arbeitsmappe konnte nicht geöffnet werden',
+  appWorkbookLoadFailedBody:
+    'Das Erstellen oder Laden der Arbeitsmappendatei ist fehlgeschlagen. Die Bearbeitung wurde pausiert, um Datenverlust zu verhindern.',
+  appWorkbookLoadRetry: 'Erneut versuchen',
+  appChartFilterApplied: 'Filter angewendet: {value}',
+  appChartFilterCleared: 'Filter aufgehoben: {value}',
+  appChartFilterBroken: 'Verknüpfte Filterzelle nicht gefunden; der Klickfilter wurde entfernt.',
 } satisfies Record<keyof typeof zh, string>

@@ -1,7 +1,9 @@
 import { MCP_SERVER_NAME, mcpLaunch, SKILL_NAME, type McpLaunch } from '@genoffice/cli/mcp-launch'
 import { PRODUCT_REPO_SLUG } from '@genoffice/i18n'
 import { useCallback, useEffect, useState } from 'react'
-import type { TFunc } from './locale'
+import { useI18n, type TFunc } from './locale'
+import { buildCodingAgentGuide } from './agent-guide-text'
+import { diagnosticsUiText } from './i18n/strings-diagnostics'
 import { McpServerSection } from './McpServerSection'
 import { DriveSettingsCard } from './DriveSettingsCard'
 import { WebDavSettingsCard } from './WebDavSettingsCard'
@@ -35,9 +37,7 @@ interface Pending {
 
 export const NPX_INSTALL_COMMAND = `npx skills add ${PRODUCT_REPO_SLUG}`
 
-/** some detected assistant holds an older copy of the skill than the bundled one */
-export const skillUpdateDue = (s: IntegrationsStatus): boolean =>
-  s.agents.some((a) => a.state.older === true)
+export { skillUpdateDue } from './integrations-helpers'
 
 const EXAMPLE_KEYS = ['intgExample1', 'intgExample2', 'intgExample3'] as const
 
@@ -62,10 +62,14 @@ const api = () => window.aiOfficeIntegrations
 export function IntegrationsPane({
   t,
   onStatus,
+  mcpServers = true,
 }: {
   t: TFunc
   onStatus?: (s: IntegrationsStatus) => void
+  /** the person's own MCP servers (an AI feature): left out while AI is off */
+  mcpServers?: boolean
 }) {
+  const { lang } = useI18n()
   const [status, setStatus] = useState<IntegrationsStatus | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   const [busy, setBusy] = useState(false)
@@ -208,11 +212,11 @@ export function IntegrationsPane({
     <>
       <h3 className="set-pane-title">{t('setSecIntegrations')}</h3>
 
-      <DriveSettingsCard />
+      <DriveSettingsCard aiOn={mcpServers} />
 
       <WebDavSettingsCard />
 
-      <McpServersCard />
+      {mcpServers && <McpServersCard />}
 
       <section className="set-intg-hero">
         <div className="set-intg-hero-title">{t('intgHeroTitle')}</div>
@@ -467,6 +471,20 @@ export function IntegrationsPane({
 
         <h5 className="set-intg-sub">{t('intgStep2Title')}</h5>
         <div className="set-field-desc set-intg-lead">{t('intgStep2Desc')}</div>
+        <div className="set-field" data-testid="copy-agent-guide-row">
+          <div className="set-field-text">
+            <div className="set-field-label">{diagnosticsUiText(lang, 'copyAgentGuide')}</div>
+          </div>
+          <button
+            type="button"
+            className="set-btn"
+            onClick={() => copy(buildCodingAgentGuide(lang), 'agent-guide')}
+          >
+            {copied === 'agent-guide'
+              ? diagnosticsUiText(lang, 'copiedAgentGuide')
+              : diagnosticsUiText(lang, 'copyAgentGuide')}
+          </button>
+        </div>
         {examples}
         <div className="set-field-desc set-intg-lead">{t('intgMcpTryNote')}</div>
       </section>

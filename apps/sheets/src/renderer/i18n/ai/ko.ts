@@ -25,9 +25,6 @@ export const ko = {
   aiWorkedSteps: '완료 · {n}단계',
   aiGroupWorking: '작업 중…',
   aiWorking: '실행 중…',
-  aiAutoApplied: '변경 {count}건 적용됨',
-  aiUndoTitle: '이 AI 변경 실행 취소(⌘Z와 동일)',
-  aiUndo: '실행 취소',
   aiPreviewAria: '변경 미리 보기',
   aiProposedChanges: '변경 제안',
   aiChangeStructure: '구조',
@@ -67,7 +64,7 @@ export const ko = {
   aiToolSheetFeatures: '시트 기능 상태 읽기',
   aiToolReadCells: '셀 읽기',
   aiToolReadCellsCount: '셀 {count}개 읽기',
-  aiToolPropose: '변경 미리 보기 생성',
+  aiToolPropose: '시트 변경 적용',
   aiToolCreateDocument: '새 파일 만들기',
   aiToolCreatedDocument: '{name} 생성됨',
   aiToolReadAttachment: '첨부 파일 읽기',
@@ -97,4 +94,13 @@ export const ko = {
   aiScopeRangeTip:
     'AI는 "이 열 / 이 행들 / 선택한 부분"을 이 범위로 해석하며, 전송하면 이번 실행 동안 고정됩니다',
   aiScopeClearTitle: '범위 지정을 해제하고 시트 전체를 대상으로 하기',
+  aiDeleteSheetConfirmTitle: '시트 삭제 확인',
+  aiDeleteSheetConfirmBody:
+    '데이터가 들어 있는 시트({names})를 삭제하려고 합니다(셀 {cells}개, 개체 {visuals}개). 정말 삭제할까요?',
+  aiDeleteSheetConfirmApprove: '삭제 허용',
+  aiDeleteSheetConfirmCancel: '취소',
+  aiToolBindChartFilter: '차트 클릭 필터 연결',
+  aiToolUnbindChartFilter: '차트 클릭 필터 해제',
+  aiToolAddSlicer: '슬라이서 추가',
+  aiToolRemoveSlicer: '슬라이서 제거',
 } satisfies Record<keyof typeof zh, string>

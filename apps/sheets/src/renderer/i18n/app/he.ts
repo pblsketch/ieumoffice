@@ -525,6 +525,11 @@ export const he = {
   appSavingEdits: 'שומר {count} עריכות…',
   appSaveCanceled: 'השמירה בוטלה.',
   appSaved: 'נשמר.',
+  appEditWhileSaving: 'השמירה מתבצעת. נסו שוב כשתסתיים.',
+  appTypedWhileSaving: 'תאים שהוקלדו בזמן השמירה עדיין לא נשמרו.',
+  appChangeWhileSavingLost: 'שינוי שבוצע בזמן השמירה לא נשמר. נא לבצע אותו שוב.',
+  appSaveOtherWorkbook: 'השמירה הזו הייתה לחוברת עבודה שכבר אינה פתוחה, ולכן בוטלה.',
+  appPictureSheetGone: 'הגיליון שעליו שוחררה התמונה כבר לא קיים.',
   appSaveFailed: 'לא ניתן לשמור את חוברת העבודה.',
   appCfRuleUnsaveable: 'לא ניתן לשמור כלל עיצוב מותנה זה בקובץ xlsx — השתמשו בסוג כלל אחר.',
   appSaveErrMultiSelectList:
@@ -1265,6 +1270,8 @@ export const he = {
   appBorderBottom: 'גבול תחתון',
   appBorderLeft: 'גבול שמאלי',
   appBorderRight: 'גבול ימני',
+  appBorderDiagonalDown: '＼ אלכסון יורד',
+  appBorderDiagonalUp: '／ אלכסון עולה',
   appBorderNone: 'ללא גבול',
   appBorderColor: 'צבע גבול',
   appGroupAlignment: 'יישור',
@@ -1513,4 +1520,11 @@ export const he = {
   // ── ODS import ──
   appOdsImportNotice: 'קובץ ה-ODS נפתח כעותק xlsx. השמירה תכתוב קובץ xlsx.',
   appOdsFormulasDropped: 'ב-{count} נוסחאות נשמרו הערכים בלבד.',
+  appWorkbookLoadFailedTitle: 'לא ניתן לפתוח חוברת עבודה חדשה',
+  appWorkbookLoadFailedBody:
+    'יצירת או טעינת קובץ חוברת העבודה נכשלה. העריכה הושהתה כדי למנוע אובדן נתונים.',
+  appWorkbookLoadRetry: 'נסה שוב',
+  appChartFilterApplied: 'המסנן הוחל: {value}',
+  appChartFilterCleared: 'המסנן נוקה: {value}',
+  appChartFilterBroken: 'תא המסנן המקושר לא נמצא; המסנן בלחיצה נוקה.',
 } satisfies Record<keyof typeof zh, string>

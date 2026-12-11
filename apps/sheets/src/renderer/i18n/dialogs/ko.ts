@@ -691,4 +691,13 @@ export const ko = {
   dlgSizeMoveOnly: '셀에 맞춰 위치만 변경',
   dlgSizeFixed: '위치와 크기 변경 안 함',
   dlgSizeInvalid: '유효한 크기와 회전 각도를 입력하세요.',
+  dlgChartClickFilterTitle: '클릭 필터 연결',
+  dlgChartClickFilterBind: '클릭 필터 연결',
+  dlgChartClickFilterUnbind: '클릭 필터 해제',
+  dlgChartClickFilterTarget: '필터 셀 (드롭다운)',
+  dlgChartClickFilterAllValue: '해제 값 (전체)',
+  dlgChartClickFilterBadge: '클릭 필터',
+  dlgSlicerModePivot: '피벗 테이블 필드',
+  dlgSlicerModeCell: '필터 셀 (드롭다운)',
+  dlgSlicerCellEmpty: '드롭다운 유효성 목록이 있는 셀이 없습니다.',
 } satisfies Record<keyof typeof zh, string>

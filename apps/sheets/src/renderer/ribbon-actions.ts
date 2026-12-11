@@ -8,6 +8,7 @@ import {
   BaselineOffset,
   BooleanNumber,
   BorderStyleTypes,
+  BorderType,
   EDITOR_ACTIVATED,
   FOCUSING_EDITOR_INPUT_FORMULA,
   FOCUSING_EDITOR_STANDALONE,
@@ -18,6 +19,7 @@ import {
   WrapStrategy,
   type DocumentDataModel,
   type ICellData,
+  type IObjectMatrixPrimitiveType,
   type IStyleData,
 } from '@univerjs/core'
 import { DocSelectionManagerService } from '@univerjs/docs'
@@ -50,6 +52,7 @@ import {
 } from '@genoffice/xlsx-gateway/domain/chart-visual'
 import {
   applyFlashFillTemplate,
+  flashFillFirstSource,
   inferFlashFillTemplate,
 } from '@genoffice/xlsx-gateway/domain/flash-fill'
 import type {
@@ -205,7 +208,8 @@ function selectionStyle(
 /// edit session itself; the FOCUSING_* bits follow DOM focus, which the
 /// clicked ribbon button holds at this point.
 function cellEditorHoldsText(runtime: UniverRuntime): boolean {
-  const context = runtime.univer.__getInjector().get(IContextService)
+  const context = runtime.univer?.__getInjector()?.get(IContextService)
+  if (!context) return false
   return (
     context.getContextValue(EDITOR_ACTIVATED) &&
     !context.getContextValue(FOCUSING_EDITOR_INPUT_FORMULA) &&
@@ -1441,8 +1445,18 @@ export function handleRibbonCommand(ctx: RibbonCommandContext, command: string):
     void handleInsertPivotChart(ctx.visualContext(), command.slice('insert-pivot-chart:'.length))
     return
   }
-  if (command === 'slicer-open') {
-    handleOpenSlicerPicker(ctx.pivotContext())
+  if (
+    command === 'slicer-open' ||
+    command === 'slicer-open:pivot' ||
+    command === 'slicer-open:cell'
+  ) {
+    const mode =
+      command === 'slicer-open:pivot'
+        ? 'pivot'
+        : command === 'slicer-open:cell'
+          ? 'cell'
+          : undefined
+    handleOpenSlicerPicker(ctx.pivotContext(), mode)
     return
   }
   if (command === 'timeline-open') {
@@ -1986,10 +2000,13 @@ export function handleRibbonCommand(ctx: RibbonCommandContext, command: string):
       case 'merge-workbooks': {
         const runtime = ctx.univerRef.current
         if (!runtime) return
+        // a save waits for the merge (see VisualActionContext.runEdit)
+        const edits = ctx.visualContext()
         void mergeWorkbooksIntoCurrent({
           runtime,
           lazyWorkbookRef: ctx.lazyWorkbookRef,
           setMessage: ctx.setMessage,
+          ...(edits.runEdit ? { runEdit: edits.runEdit } : {}),
         })
         return
       }
@@ -2180,7 +2197,13 @@ export function handleRibbonCommand(ctx: RibbonCommandContext, command: string):
           ctx.setMessage(t('appFlashFillNeedsRows'))
           return
         }
-        const firstSource = Math.max(0, targetColumn - 6)
+        const firstSource = flashFillFirstSource(targetColumn, (column) =>
+          (
+            worksheet.getRange(startRow, column, rowCount, 1).getValues() as (
+              string | number | boolean | null | undefined
+            )[][]
+          ).some(([value]) => String(value ?? '').trim() !== ''),
+        )
         const grid = worksheet
           .getRange(startRow, firstSource, rowCount, targetColumn - firstSource + 1)
           .getValues() as (string | number | boolean | null | undefined)[][]
@@ -2318,11 +2341,33 @@ export function handleRibbonCommand(ctx: RibbonCommandContext, command: string):
         const borderStyle =
           BORDER_LINE_STYLE_TYPES[stylePart] ??
           (argument === 'thick-outer' ? BorderStyleTypes.MEDIUM : BorderStyleTypes.THIN)
-        range.setBorder(
-          type,
-          borderStyle,
-          /^#[0-9a-fA-F]{6}$/.test(colorPart) ? colorPart : '#000000',
-        )
+        const color = /^#[0-9a-fA-F]{6}$/.test(colorPart) ? colorPart : '#000000'
+        if (type === BorderType.TLBR || type === BorderType.BLTR) {
+          if (!worksheet) return
+          const sheet = worksheet.getSheet()
+          const { startRow, endRow, startColumn, endColumn } = range.getRange()
+          const key = type === BorderType.TLBR ? 'tl_br' : 'bl_tr'
+          const opposite = key === 'tl_br' ? 'bl_tr' : 'tl_br'
+          const stroke = { s: borderStyle, cl: { rgb: color } }
+          const values: IObjectMatrixPrimitiveType<ICellData> = {}
+          // XLSX uses one stroke for both directions; match that on the grid.
+          for (let row = startRow; row <= endRow; row += 1) {
+            for (let column = startColumn; column <= endColumn; column += 1) {
+              const merge = sheet.getMergedCell(row, column)
+              if (merge && (row !== merge.startRow || column !== merge.startColumn)) continue
+              const existing = sheet.getComposedCellStyle(row, column).bd?.[opposite]
+              const bd = {
+                [key]: stroke,
+                ...(existing && existing.s !== BorderStyleTypes.NONE ? { [opposite]: stroke } : {}),
+              }
+              const rowValues = (values[row] ??= {})
+              rowValues[column] = { s: { bd } }
+            }
+          }
+          range.setValues(values)
+        } else {
+          range.setBorder(type, borderStyle, color)
+        }
         break
       }
       default:

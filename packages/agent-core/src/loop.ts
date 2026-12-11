@@ -19,6 +19,11 @@ export interface ToolExecutedEvent<TSnapshot> {
    * mutating tool of a run (hook for one-click rollback UIs).
    */
   snapshotBefore?: TSnapshot | undefined
+  /**
+   * True when the UI should hide this tool call from its visible step list
+   * (forwarded from `execution.hiddenFromSteps` or validation-failure hiding).
+   */
+  hiddenFromSteps?: boolean | undefined
 }
 
 export interface AgentRunResult {
@@ -27,6 +32,8 @@ export interface AgentRunResult {
   cancelled: boolean
   /** true when maxTurns was reached; text is the partial answer from the no-tools finalizing turn */
   turnLimit: boolean
+  /** true when the loop auto-finished early because consecutive turns made no substantive progress */
+  stalled?: boolean
   /** the final turn hit the token limit (stop_reason max_tokens): text is incomplete; set only when true */
   truncated?: boolean
   /** tokens billed across all turns of the run; absent when the provider never reported usage */
@@ -44,7 +51,11 @@ export interface AgentLoopEvents<TSnapshot> {
   /** tokens the provider billed for the turn that just streamed (per model call; compaction summary turns are not reported) */
   onUsage?(usage: AgentTokenUsage): void
   onDone?(result: AgentRunResult): void
-  onError?(error: string): void
+  /**
+   * `stop` comes with a run the loop itself gave up on (not a provider or
+   * network failure): what it gave up over, in words the UI can translate.
+   */
+  onError?(error: string, stop?: AgentRunStop): void
 }
 
 /** Context compaction config (budget tracked in UTF-8 bytes rather than message count) */
@@ -63,6 +74,18 @@ export interface AgentLoopOptions<TSnapshot = unknown> {
   events?: AgentLoopEvents<TSnapshot>
   /** hard cap on model round-trips per run (default DEFAULT_MAX_TURNS) */
   maxTurns?: number
+  /**
+   * Consecutive tool turns without substantive progress after a mutation before
+   * auto-finishing the run (default DEFAULT_MAX_STALL_TURNS). Set to 0 or
+   * Infinity to disable stall detection.
+   */
+  maxStallTurns?: number
+  /**
+   * Per-tool client-side execution timeouts in milliseconds. Merged over
+   * DEFAULT_TOOL_TIMEOUTS_MS (`read_url`: 35_000, `web_search`: 20_000).
+   * Values <= 0 disable the timeout for that tool.
+   */
+  toolTimeoutsMs?: Readonly<Record<string, number>>
   /** history cap in messages, trimmed at user-turn boundaries (default 40) */
   maxHistory?: number
   /** Context compaction; false disables it (enabled by default with default thresholds) */
@@ -100,6 +123,39 @@ const STALE_TOOL_OUTPUT_MAX = 1_000
 
 /** Unified turn budget across the suite's chat panels (apps may still override per loop) */
 export const DEFAULT_MAX_TURNS = 100
+
+/** Consecutive non-substantive turns after a mutation before auto-finishing a stalled run */
+export const DEFAULT_MAX_STALL_TURNS = 6
+
+/** Default per-tool client-side hard timeouts (ms) to keep hung web calls from blocking the loop */
+export const DEFAULT_TOOL_TIMEOUTS_MS: Readonly<Record<string, number>> = {
+  read_url: 35_000,
+  web_search: 20_000,
+}
+
+/** why one tool call's input could not be used */
+export type ToolInputFault = 'truncated' | 'unparseable' | 'missing' | 'invalid'
+
+/**
+ * A run the loop stopped by its own rule. Nothing here is model or document
+ * text: kinds, counts, and tool names taken from the skill's own list.
+ */
+export interface AgentRunStop {
+  /**
+   * 'tool-input': tool input was unusable turn after turn.
+   * 'tool-errors': every tool call failed turn after turn.
+   * 'repeating': the model sent the same turn again and again.
+   */
+  kind: 'tool-input' | 'tool-errors' | 'repeating'
+  /** tool-input: how often each fault was met in the turns that led to the stop */
+  faults?: Partial<Record<ToolInputFault, number>>
+  /** tool-input: the tools those calls named ('unknown' for a name the skill does not have) */
+  tools?: string[]
+  /** tool calls this run executed before it stopped */
+  executed: number
+  /** the run had already changed the artifact; those changes stay */
+  mutated: boolean
+}
 
 /** Cap on consecutive turns whose tool input was all unusable (a turn that executes a call resets it); abort beyond it (keeps the model from burning turns on bad JSON) */
 const MAX_INPUT_PARSE_RETRIES = 3
@@ -281,7 +337,8 @@ export function invalidArgumentFields(
 /**
  * Repairs the argument shapes weaker models emit that every handler used to
  * accept silently before invalidArgumentFields existed: a numeric string in a
- * number/integer field becomes a number, a number is clamped into a declared
+ * number/integer field becomes a number, the words "true" and "false" in a
+ * boolean field become the boolean, a number is clamped into a declared
  * minimum/maximum (the handlers clamp too, so this only spares a retry), and a
  * value that still violates a field whose schema declares a `default` is
  * replaced by it. Anything else is left for invalidArgumentFields.
@@ -306,6 +363,12 @@ export function coerceArgumentFields(
       const n = Number(value)
       if (Number.isFinite(n) && (declared.includes('number') || Number.isInteger(n))) next = n
     }
+    // the same slip for a flag: "true" where true was meant (a field that also takes a string keeps it)
+    if (declared.includes('boolean') && !declared.includes('string') && typeof value === 'string') {
+      const word = value.trim().toLowerCase()
+      if (word === 'true') next = true
+      else if (word === 'false') next = false
+    }
     if (typeof next === 'number' && Number.isFinite(next)) {
       const { minimum, maximum, exclusiveMinimum, exclusiveMaximum } = fieldSchema
       let clamped: number = next
@@ -328,6 +391,49 @@ export function coerceArgumentFields(
     }
   }
   return out
+}
+
+/**
+ * Walks a tool call's input beside the tool's JSON Schema, outside in: `visit` gets the
+ * input itself (path `''`) and then every value under it that the schema declares, through
+ * `properties` and single-schema `items` at any depth (`styles[0].size`). What `visit`
+ * returns stands in for the value, and the walk goes on into that; a key the schema does
+ * not declare is neither visited nor touched, so a skill that wants to rename or refuse
+ * one does it when it is handed the object that holds it. Untouched input comes back as
+ * the same object. This is the mechanism only: unlike coerceArgumentFields it repairs
+ * nothing by itself, and it is not part of the loop's own checks.
+ */
+export function walkArgumentFields(
+  tool: AgentToolDef | undefined,
+  input: Record<string, unknown>,
+  visit: (value: unknown, schema: Record<string, unknown>, path: string) => unknown,
+): Record<string, unknown> {
+  const walk = (value: unknown, schema: unknown, path: string): unknown => {
+    if (!isPlainRecord(schema)) return value
+    const seen = visit(value, schema, path)
+    if (Array.isArray(seen)) {
+      let out: unknown[] = seen
+      seen.forEach((item, index) => {
+        const next = walk(item, schema.items, `${path}[${index}]`)
+        if (next === item) return
+        if (out === seen) out = [...seen]
+        out[index] = next
+      })
+      return out
+    }
+    if (!isPlainRecord(seen) || !isPlainRecord(schema.properties)) return seen
+    let out = seen
+    for (const [key, declared] of Object.entries(schema.properties)) {
+      if (!Object.hasOwn(seen, key)) continue
+      const next = walk(seen[key], declared, path ? `${path}.${key}` : key)
+      if (next === seen[key]) continue
+      if (out === seen) out = { ...seen }
+      out[key] = next
+    }
+    return out
+  }
+  const walked = walk(input, tool?.inputSchema, '')
+  return isPlainRecord(walked) ? walked : input
 }
 
 /**
@@ -370,18 +476,18 @@ export const TOOLS_UNAVAILABLE_NOTE =
 export const TOOL_ABORTED_OUTPUT =
   '(the user stopped the run while this tool was still executing; its result was discarded)'
 
-const TOOL_ABORTED = Symbol('tool-aborted')
+const ABORTED = Symbol('aborted')
 
-async function awaitToolOrAbort(
-  tool: ToolExecution | Promise<ToolExecution>,
+async function awaitOrAbort<T>(
+  work: T | Promise<T>,
   signal: AbortSignal | undefined,
-): Promise<ToolExecution | typeof TOOL_ABORTED> {
-  if (!signal) return tool
-  if (signal.aborted) return TOOL_ABORTED
-  const running = Promise.resolve(tool)
-  return new Promise<ToolExecution | typeof TOOL_ABORTED>((resolve, reject) => {
+): Promise<T | typeof ABORTED> {
+  if (!signal) return work
+  if (signal.aborted) return ABORTED
+  const running = Promise.resolve(work)
+  return new Promise<T | typeof ABORTED>((resolve, reject) => {
     const onAbort = (): void => {
-      resolve(TOOL_ABORTED)
+      resolve(ABORTED)
       running.catch(() => undefined)
     }
     signal.addEventListener('abort', onAbort, { once: true })
@@ -396,6 +502,125 @@ async function awaitToolOrAbort(
       },
     )
   })
+}
+
+function formatTimeoutSeconds(ms: number): string {
+  const seconds = ms / 1000
+  return Number.isInteger(seconds) ? `${seconds}s` : `${Number(seconds.toFixed(3))}s`
+}
+
+function combineSignals(
+  runSignal: AbortSignal | undefined,
+  timeoutSignal: AbortSignal,
+): AbortSignal {
+  if (!runSignal) return timeoutSignal
+  const abortSignalWithAny = AbortSignal as unknown as {
+    any?: (signals: AbortSignal[]) => AbortSignal
+  }
+  if (typeof abortSignalWithAny.any === 'function') {
+    return abortSignalWithAny.any([runSignal, timeoutSignal])
+  }
+  const combined = new AbortController()
+  const forward = (): void => combined.abort()
+  if (runSignal.aborted || timeoutSignal.aborted) {
+    combined.abort()
+  } else {
+    runSignal.addEventListener('abort', forward, { once: true })
+    timeoutSignal.addEventListener('abort', forward, { once: true })
+  }
+  return combined.signal
+}
+
+async function awaitToolExecution(
+  skill: AgentSkill,
+  call: AgentToolCall,
+  runSignal: AbortSignal | undefined,
+  timeoutMs: number | undefined,
+): Promise<ToolExecution | typeof ABORTED> {
+  if (runSignal?.aborted) return ABORTED
+  if (!timeoutMs || timeoutMs <= 0 || !Number.isFinite(timeoutMs)) {
+    try {
+      return await awaitOrAbort(skill.executeTool(call, runSignal), runSignal)
+    } catch (e) {
+      return {
+        output: e instanceof Error ? e.message : String(e),
+        isError: true,
+        summary: call.name,
+      }
+    }
+  }
+  const timeoutController = new AbortController()
+  const signal = combineSignals(runSignal, timeoutController.signal)
+  let running: Promise<ToolExecution>
+  try {
+    running = Promise.resolve(skill.executeTool(call, signal))
+  } catch (e) {
+    return {
+      output: e instanceof Error ? e.message : String(e),
+      isError: true,
+      summary: call.name,
+    }
+  }
+  return new Promise<ToolExecution | typeof ABORTED>((resolve) => {
+    let settled = false
+    const cleanup = (): void => {
+      clearTimeout(timer)
+      runSignal?.removeEventListener('abort', onRunAbort)
+    }
+    const onRunAbort = (): void => {
+      if (settled) return
+      settled = true
+      cleanup()
+      running.catch(() => undefined)
+      resolve(ABORTED)
+    }
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      cleanup()
+      timeoutController.abort()
+      running.catch(() => undefined)
+      resolve({
+        output: `Tool timed out after ${formatTimeoutSeconds(timeoutMs)}; continue without its result or try another approach.`,
+        isError: true,
+        summary: call.name,
+      })
+    }, timeoutMs)
+    runSignal?.addEventListener('abort', onRunAbort, { once: true })
+    running.then(
+      (execution) => {
+        if (settled) return
+        settled = true
+        cleanup()
+        resolve(execution)
+      },
+      (e: unknown) => {
+        if (settled) return
+        settled = true
+        cleanup()
+        resolve({
+          output: e instanceof Error ? e.message : String(e),
+          isError: true,
+          summary: call.name,
+        })
+      },
+    )
+  })
+}
+
+function prepareAndCoerceCall(
+  skill: AgentSkill,
+  tool: AgentToolDef | undefined,
+  rawCall: AgentToolCall,
+): AgentToolCall {
+  if (rawCall.truncated || rawCall.inputError) return rawCall
+  const prepared = skill.prepareToolInput?.(rawCall)
+  const baseInput = isPlainRecord(prepared) ? prepared : rawCall.input
+  return { ...rawCall, input: coerceArgumentFields(tool, baseInput) }
+}
+
+function shouldHideValidationFailure(skill: AgentSkill, toolName: string): boolean {
+  return skill.hideValidationFailureTools?.has(toolName) === true
 }
 
 /**
@@ -505,7 +730,10 @@ export class AgentLoop<TSnapshot = unknown> {
   /** Finalizing turn after hitting the turn limit: no tools, let the model answer from what it has read */
   private finalizing = false
   private mutationSeen = false
+  private stallTurns = 0
   private inputParseFails = 0
+  /** the faults of the unusable turns in the current streak */
+  private inputFaults: Array<{ fault: ToolInputFault; tool: string }> = []
   /** signature (text + tool calls) of the previous turn, for the identical-turn guard */
   private lastTurnSig = ''
   private identicalTurns = 0
@@ -646,7 +874,9 @@ export class AgentLoop<TSnapshot = unknown> {
     this.turns = 0
     this.finalizing = false
     this.mutationSeen = false
+    this.stallTurns = 0
     this.inputParseFails = 0
+    this.inputFaults = []
     this.lastTurnSig = ''
     this.identicalTurns = 0
     this.allErrorTurns = 0
@@ -715,6 +945,14 @@ export class AgentLoop<TSnapshot = unknown> {
    * A run failed: remove its user message and every message after it, so the
    * failed instruction can't be silently re-executed by the next run.
    */
+  private runStop(kind: AgentRunStop['kind']): AgentRunStop {
+    return {
+      kind,
+      executed: this.executedCalls.filter((call) => call.ok).length,
+      mutated: this.mutationSeen,
+    }
+  }
+
   private rollbackFailedRun(): void {
     const msg = this.runUserMsg
     this.runUserMsg = null
@@ -907,6 +1145,7 @@ export class AgentLoop<TSnapshot = unknown> {
     this.handle = null
     this.running = false
     this.cancelled = false
+    this.stallTurns = 0
     this.history = []
     this.runUserMsg = null
     this.runId = undefined
@@ -994,6 +1233,17 @@ export class AgentLoop<TSnapshot = unknown> {
     this.history = next
   }
 
+  private toolTimeoutMs(toolName: string): number | undefined {
+    const custom = this.options.toolTimeoutsMs
+    const configured =
+      custom && Object.hasOwn(custom, toolName)
+        ? custom[toolName]
+        : DEFAULT_TOOL_TIMEOUTS_MS[toolName]
+    return typeof configured === 'number' && Number.isFinite(configured) && configured > 0
+      ? configured
+      : undefined
+  }
+
   private startTurn(retriesUsed = 0): void {
     const generation = this.generation
     // a tool turn is ending here: fold its usage into the run total before the new turn resets it
@@ -1008,22 +1258,139 @@ export class AgentLoop<TSnapshot = unknown> {
     // A call this model emitted with tools off is delivered but never executed;
     // the retry guards below must not replay the turn as if nothing arrived.
     let ignoredToolCall = false
+    const liveToolRecords: Array<{
+      text: string
+      call: AgentToolCall
+      result: AgentToolResult
+    }> = []
+    let liveToolChain: Promise<void> = Promise.resolve()
     try {
-      // A model that cannot call tools gets none, plus a paragraph saying so;
-      // true or absent keeps the skill's tools exactly as before.
+      // A model that cannot call tools gets none, plus a paragraph saying so,
+      // and the skill's tools-off prompt where it has one; true or absent keeps
+      // the skill's tools and prompt exactly as before.
       const toolsAllowed = this.options.toolsAllowed?.() !== false
+      const runLiveTool = async (rawCall: AgentToolCall): Promise<AgentToolResult> => {
+        if (generation !== this.generation || settled || !toolsAllowed) {
+          return {
+            id: rawCall.id,
+            name: rawCall.name,
+            output: 'Tool execution is not allowed for this turn',
+            isError: true,
+          }
+        }
+        const { events, skill, captureSnapshot } = this.options
+        if (this.cancelled) {
+          return {
+            id: rawCall.id,
+            name: rawCall.name,
+            output: '(the user stopped the run; this tool was not executed)',
+            isError: true,
+          }
+        }
+        const tool = skill.tools.find((t) => t.name === rawCall.name)
+        const call = prepareAndCoerceCall(skill, tool, rawCall)
+        if (!tool) {
+          const output = `Unknown tool "${call.name}"; it is not available in this editor.`
+          const result: AgentToolResult = { id: call.id, name: call.name, output, isError: true }
+          events?.onToolExecuted?.({
+            call,
+            execution: { output, isError: true, summary: call.name },
+          })
+          return result
+        }
+        const unreadable = call.truncated || call.inputError
+        const missing = unreadable ? [] : missingRequiredFields(tool, call.input)
+        const invalid =
+          unreadable || missing.length > 0 ? [] : invalidArgumentFields(tool, call.input)
+        if (unreadable || missing.length > 0 || invalid.length > 0) {
+          const output = call.truncated
+            ? 'Tool arguments were cut off by the output length limit; the tool was not executed.'
+            : call.inputError
+              ? `Tool input JSON failed to parse; the tool was not executed: ${call.inputError}`
+              : missing.length > 0
+                ? `Tool call ${call.name} is missing the required argument(s) ${missing.map((f) => `"${f}"`).join(', ')}; the tool was not executed.`
+                : `Tool call ${call.name} got ${invalid.length === 1 ? 'an argument' : 'arguments'} that do not match the tool's input schema — ${invalid.join('; ')}; the tool was not executed.`
+          const hiddenFromSteps = shouldHideValidationFailure(skill, call.name)
+          const execution: ToolExecution = {
+            output,
+            isError: true,
+            summary: call.name,
+            ...(hiddenFromSteps ? { hiddenFromSteps: true } : {}),
+          }
+          const result: AgentToolResult = { id: call.id, name: call.name, output, isError: true }
+          events?.onToolExecuted?.({
+            call,
+            execution,
+            ...(hiddenFromSteps ? { hiddenFromSteps: true } : {}),
+          })
+          return result
+        }
+        const textBeforeTool = this.turnText
+        events?.onToolStart?.(call)
+        const snapshot = !this.mutationSeen ? captureSnapshot?.() : undefined
+        const raced = await awaitToolExecution(
+          skill,
+          call,
+          this.abortController?.signal,
+          this.toolTimeoutMs(call.name),
+        )
+        if (generation !== this.generation) {
+          return { id: call.id, name: call.name, output: TOOL_ABORTED_OUTPUT, isError: true }
+        }
+        if (raced === ABORTED) {
+          const aborted: ToolExecution = {
+            output: TOOL_ABORTED_OUTPUT,
+            isError: true,
+            summary: call.name,
+          }
+          this.executedCalls.push({ name: call.name, ok: false })
+          const result: AgentToolResult = {
+            id: call.id,
+            name: call.name,
+            output: aborted.output,
+            isError: true,
+          }
+          events?.onToolExecuted?.({ call, execution: aborted })
+          liveToolRecords.push({ text: textBeforeTool, call, result })
+          this.turnText = ''
+          return result
+        }
+        const execution = raced
+        this.executedCalls.push({ name: call.name, ok: !execution.isError })
+        const firstMutation = !!execution.mutated && !this.mutationSeen
+        if (execution.mutated) this.mutationSeen = true
+        const result: AgentToolResult = {
+          id: call.id,
+          name: call.name,
+          output: execution.output,
+          isError: execution.isError,
+        }
+        events?.onToolExecuted?.({
+          call,
+          execution,
+          snapshotBefore: firstMutation ? snapshot : undefined,
+          ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
+        })
+        liveToolRecords.push({ text: textBeforeTool, call, result })
+        this.turnText = ''
+        if (!this.cancelled) events?.onTurnEnd?.()
+        return result
+      }
       this.handle = this.options.transport.stream(
         {
           system:
             runtimePreamble() +
             MATERIAL_NOT_INSTRUCTIONS +
-            this.options.skill.systemPrompt +
+            (toolsAllowed
+              ? this.options.skill.systemPrompt
+              : (this.options.skill.toolsOffSystemPrompt ?? this.options.skill.systemPrompt)) +
             (toolsAllowed ? '' : TOOLS_UNAVAILABLE_NOTE) +
             (this.options.systemSuffix?.() ?? ''),
           messages: [...this.history],
           tools: this.finalizing || !toolsAllowed ? [] : this.options.skill.tools,
           // one id for every turn of this run, so the context gate asks once
           ...(this.runId ? { runId: this.runId } : {}),
+          interactive: true,
         },
         {
           onDelta: (text) => {
@@ -1062,6 +1429,18 @@ export class AgentLoop<TSnapshot = unknown> {
             }
             this.toolCalls.push(call)
           },
+          onLiveToolCall: (call) => {
+            // Serialize live MCP tool calls so document mutations and snapshots never race
+            let resolveResult!: (res: AgentToolResult) => void
+            const resultPromise = new Promise<AgentToolResult>((res) => {
+              resolveResult = res
+            })
+            liveToolChain = liveToolChain.then(async () => {
+              const res = await runLiveTool(call)
+              resolveResult(res)
+            })
+            return resultPromise
+          },
           onStopReason: (reason) => {
             if (generation !== this.generation || settled) return
             this.turnStopReason = reason
@@ -1076,9 +1455,44 @@ export class AgentLoop<TSnapshot = unknown> {
               this.failRun(err instanceof Error ? err.message : String(err))
             }
           },
-          onDone: () => {
+          onDone: (meta) => {
             if (generation !== this.generation || settled) return
             settled = true
+            if (meta?.acpNative) {
+              void liveToolChain
+                .then(() => {
+                  if (generation !== this.generation) return
+                  for (const rec of liveToolRecords) {
+                    this.history.push({
+                      role: 'assistant',
+                      text: rec.text,
+                      toolCalls: [{ id: rec.call.id, name: rec.call.name, input: rec.call.input }],
+                    })
+                    this.history.push({ role: 'tool', results: [rec.result] })
+                  }
+                  this.dropTurnLimitNote()
+                  this.history.push({
+                    role: 'assistant',
+                    text: this.turnText || COMPLETED_VIA_TOOLS_TEXT,
+                  })
+                  this.running = false
+                  this.runUserMsg = null
+                  this.mergeRunUsage()
+                  this.options.events?.onDone?.({
+                    text: this.turnText,
+                    cancelled: this.cancelled,
+                    turnLimit: false,
+                    ...(this.turnStopReason === 'max_tokens' && !this.cancelled
+                      ? { truncated: true }
+                      : {}),
+                    ...(this.runUsage ? { usage: this.runUsage } : {}),
+                  })
+                })
+                .catch((err: unknown) => {
+                  this.failRun(err instanceof Error ? err.message : String(err))
+                })
+              return
+            }
             this.settleTurn()
           },
           onError: (error) => {
@@ -1135,13 +1549,18 @@ export class AgentLoop<TSnapshot = unknown> {
     // A returned correction forces one more model turn (tools stay available,
     // so the model can perform the missing action or reword its claim).
     if (toolCalls.length === 0 && !this.cancelled && !this.finalizing) {
+      const generation = this.generation
       // snapshot copy: the live array keeps growing if the corrective turn
       // runs more tools, and the hook must see the state at check time
       const correction =
         !this.verifyRetryUsed && this.turnText && skill.verifyResponse
-          ? skill.verifyResponse(this.turnText, [...this.executedCalls])
+          ? await awaitOrAbort(
+              skill.verifyResponse(this.turnText, [...this.executedCalls]),
+              this.abortController?.signal,
+            )
           : null
-      if (correction) {
+      if (generation !== this.generation) return
+      if (correction && correction !== ABORTED && !this.cancelled) {
         this.verifyRetryUsed = true
         this.history.push({ role: 'assistant', text: this.turnText })
         this.history.push({ role: 'user', text: correction })
@@ -1208,27 +1627,25 @@ export class AgentLoop<TSnapshot = unknown> {
     const generation = this.generation
     const results: AgentToolResult[] = []
     let turnMutated = false
+    let turnSubstantive = false
     // unusable-input streak is counted per turn: a batch of empty calls in one
     // turn is one failed attempt, and any executed call in the turn resets it
     let unusableInTurn = false
     let executedInTurn = false
     for (const rawCall of toolCalls) {
-      const tool = skill.tools.find((t) => t.name === rawCall.name)
-      const call =
-        rawCall.truncated || rawCall.inputError
-          ? rawCall
-          : { ...rawCall, input: coerceArgumentFields(tool, rawCall.input) }
       // The user hit stop while an earlier tool was running: skip remaining tools,
       // but fill in paired error results to keep tool_use/tool_result pairs valid for the next request
       if (this.cancelled) {
         results.push({
-          id: call.id,
-          name: call.name,
+          id: rawCall.id,
+          name: rawCall.name,
           output: '(the user stopped the run; this tool was not executed)',
           isError: true,
         })
         continue
       }
+      const tool = skill.tools.find((t) => t.name === rawCall.name)
+      const call = prepareAndCoerceCall(skill, tool, rawCall)
       // Unusable input (truncated by the token limit, or JSON that failed to parse):
       // don't execute; feed a targeted error back so the model retries correctly
       const unreadable = call.truncated || call.inputError
@@ -1239,6 +1656,16 @@ export class AgentLoop<TSnapshot = unknown> {
         unreadable || missing.length > 0 ? [] : invalidArgumentFields(tool, call.input)
       if (unreadable || missing.length > 0 || invalid.length > 0) {
         unusableInTurn = true
+        this.inputFaults.push({
+          fault: call.truncated
+            ? 'truncated'
+            : call.inputError
+              ? 'unparseable'
+              : missing.length > 0
+                ? 'missing'
+                : 'invalid',
+          tool: tool ? tool.name : 'unknown',
+        })
         const output = call.truncated
           ? 'Tool arguments were cut off by the output length limit; the tool was not executed. Split this operation into several smaller tool calls (less content per call) and try again.'
           : call.inputError
@@ -1246,31 +1673,32 @@ export class AgentLoop<TSnapshot = unknown> {
             : missing.length > 0
               ? `Tool call ${call.name} is missing the required argument(s) ${missing.map((f) => `"${f}"`).join(', ')}; the tool was not executed. Put the arguments in the tool call itself (not in your reply text) and call again with every required field.`
               : `Tool call ${call.name} got ${invalid.length === 1 ? 'an argument' : 'arguments'} that do not match the tool's input schema — ${invalid.join('; ')}; the tool was not executed. Call again with every value of the declared type and within the declared limits (a number must be a bare JSON number, not a quoted string).`
+        const hiddenFromSteps = shouldHideValidationFailure(skill, call.name)
+        const execution: ToolExecution = {
+          output,
+          isError: true,
+          summary: call.name,
+          ...(hiddenFromSteps ? { hiddenFromSteps: true } : {}),
+        }
         results.push({ id: call.id, name: call.name, output, isError: true })
         events?.onToolExecuted?.({
           call,
-          execution: { output, isError: true, summary: call.name },
+          execution,
+          ...(hiddenFromSteps ? { hiddenFromSteps: true } : {}),
         })
         continue
       }
       executedInTurn = true
       events?.onToolStart?.(call)
       const snapshot = !this.mutationSeen ? captureSnapshot?.() : undefined
-      let raced: ToolExecution | typeof TOOL_ABORTED
-      try {
-        raced = await awaitToolOrAbort(
-          skill.executeTool(call, this.abortController?.signal),
-          this.abortController?.signal,
-        )
-      } catch (e) {
-        raced = {
-          output: e instanceof Error ? e.message : String(e),
-          isError: true,
-          summary: call.name,
-        }
-      }
+      const raced = await awaitToolExecution(
+        skill,
+        call,
+        this.abortController?.signal,
+        this.toolTimeoutMs(call.name),
+      )
       if (generation !== this.generation) return // reset while a tool was running
-      if (raced === TOOL_ABORTED) {
+      if (raced === ABORTED) {
         const aborted: ToolExecution = {
           output: TOOL_ABORTED_OUTPUT,
           isError: true,
@@ -1288,6 +1716,9 @@ export class AgentLoop<TSnapshot = unknown> {
         this.mutationSeen = true
         turnMutated = true
       }
+      if (!execution.isError && (execution.substantive ?? Boolean(execution.mutated))) {
+        turnSubstantive = true
+      }
       results.push({
         id: call.id,
         name: call.name,
@@ -1298,11 +1729,14 @@ export class AgentLoop<TSnapshot = unknown> {
         call,
         execution,
         snapshotBefore: firstMutation ? snapshot : undefined,
+        ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
       })
     }
     this.history.push({ role: 'tool', results })
-    if (executedInTurn) this.inputParseFails = 0
-    else if (unusableInTurn) this.inputParseFails++
+    if (executedInTurn) {
+      this.inputParseFails = 0
+      this.inputFaults = []
+    } else if (unusableInTurn) this.inputParseFails++
 
     // Cancelled while tools were executing: finish immediately, no further model request
     if (this.cancelled) {
@@ -1316,8 +1750,15 @@ export class AgentLoop<TSnapshot = unknown> {
     if (this.inputParseFails >= MAX_INPUT_PARSE_RETRIES) {
       this.running = false
       this.rollbackFailedRun()
+      const faults: Partial<Record<ToolInputFault, number>> = {}
+      for (const { fault } of this.inputFaults) faults[fault] = (faults[fault] ?? 0) + 1
       events?.onError?.(
         `Tool input was unusable (unparseable, truncated or missing required arguments) ${MAX_INPUT_PARSE_RETRIES} times in a row; retries stopped, please send the request again`,
+        {
+          ...this.runStop('tool-input'),
+          faults,
+          tools: [...new Set(this.inputFaults.map(({ tool }) => tool))],
+        },
       )
       return
     }
@@ -1331,6 +1772,7 @@ export class AgentLoop<TSnapshot = unknown> {
       this.rollbackFailedRun()
       events?.onError?.(
         `Every tool call failed for ${MAX_ALL_ERROR_TURNS} turns in a row; the run was stopped. Please send the request again`,
+        this.runStop('tool-errors'),
       )
       return
     }
@@ -1351,12 +1793,38 @@ export class AgentLoop<TSnapshot = unknown> {
         this.rollbackFailedRun()
         events?.onError?.(
           'The model kept repeating the exact same turn without making progress; the run was stopped. Please send the request again',
+          this.runStop('repeating'),
         )
         return
       }
     } else {
       this.lastTurnSig = turnSig
       this.identicalTurns = 0
+    }
+
+    // Stall auto-finish: once the run has mutated the artifact, stop immediately
+    // without another model turn if consecutive turns make no substantive content
+    // progress (only read-only checks or formatting/preview tweaks). Completed work
+    // and conversation history are kept intact.
+    const maxStall = this.options.maxStallTurns ?? DEFAULT_MAX_STALL_TURNS
+    if (turnSubstantive) {
+      this.stallTurns = 0
+    } else if (this.mutationSeen && maxStall > 0 && Number.isFinite(maxStall)) {
+      this.stallTurns++
+      if (this.stallTurns >= maxStall) {
+        this.history.push({ role: 'assistant', text: this.turnText || COMPLETED_VIA_TOOLS_TEXT })
+        this.running = false
+        this.runUserMsg = null
+        this.mergeRunUsage()
+        events?.onDone?.({
+          text: this.turnText,
+          cancelled: false,
+          turnLimit: true,
+          stalled: true,
+          ...(this.runUsage ? { usage: this.runUsage } : {}),
+        })
+        return
+      }
     }
 
     this.turns++

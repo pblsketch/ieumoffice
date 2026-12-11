@@ -7,10 +7,11 @@ The PDF editor has five ribbon tabs: **Home / Annotate / Edit / Page / View**. I
 - Left sidebar: **thumbnails** (click to jump, visible range highlighted) or **outline** (bookmarks, when present).
 - Zoom: the ratio control bottom-right; ctrl+wheel steps the zoom.
 - Opening zoom: **On open** on the View tab sets the view a newly opened PDF starts in: fit width, fit page, or a zoom from 50% to 200%. A PDF whose zoom you changed yourself reopens at that zoom.
-- Moving the view: turn on the **Hand tool** (Home and View tabs) and drag to move the page up, down and sideways. While it is on, dragging selects no text and a plain click still follows a link. Dragging with the middle button (wheel) held down moves the view without the tool. Esc or picking another tool turns it off.
+- Moving the view: turn on the **Hand tool** (Home and View tabs) and drag to move the page up, down and sideways. While it is on, dragging selects no text and a plain click still follows a link. Dragging with the middle button (wheel) held down moves the view without the tool. Esc or picking another tool turns it off. With no text selected, press H to turn it on or off. A single middle click starts autoscroll.
 - Rotation: per-page or all pages from the Page menu; rotations are written back on save.
 - Search: ctrl+F full-text with all hits highlighted.
 - Encrypted PDFs: a password prompt (its own small window) opens them; the password is used for this session only. You can edit and save such a document; the save keeps its password. **Annotate → Protect** sets, changes or removes the password and what readers may do.
+- On the **View** tab, select **Present** or press F5 to start fullscreen from the first page. Ctrl+F5 starts from the current page. Use Page Up and Page Down to go to the previous or next page. Press Esc to exit.
 
 ## Text selection and markup (Annotate)
 
@@ -32,10 +33,10 @@ Reference:
 
 ## Drawing tools (Annotate)
 
-Six tools: **ink, rectangle, ellipse, arrow, note**, plus the **redaction box** on the Annotate tab.
+Drawing tools include **ink, rectangle, ellipse, line, arrow, note**, plus the **redaction box** on the Annotate tab.
 
 - Each tool is a toggle: click to arm; **it disarms itself once a shape lands** (click the tool again to keep going); clicking the armed tool also disarms.
-- Ink follows the stroke width; rectangle/ellipse/arrow are dragged out; colors come from the drawing palette.
+- Ink follows the stroke width; drag to draw a rectangle, ellipse, line, or arrow; colors come from the drawing palette.
 - Placed shapes can be selected, deleted, dragged, and (rect/ellipse) resized.
 - **Redaction, the full workflow** (hiding a line of text):
 
@@ -72,6 +73,8 @@ Six tools: **ink, rectangle, ellipse, arrow, note**, plus the **redaction box** 
 
 - **Rotate / delete / reorder**: drag thumbnails to reorder; deletion confirms.
 - **Several pages at once**: Ctrl-click or Shift-click thumbnails to pick several pages. Delete removes them; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste them. Copied pages can be pasted into another PDF tab too, and a paste is saved to the file right away. If the thumbnails are closed, the button on the left edge of the page area brings them back.
+- **Pictures as pages**: drag picture files (JPG, PNG, WebP, GIF, BMP) from your file manager. Dropped between thumbnails they go in at that spot; dropped on a page in the main view they go before it from the upper half or after it from the lower half. Each picture becomes one page the size of the page next to it, turned landscape for a wide picture. The result is saved to the file right away.
+- **PDFs as pages**: drag PDF files from your file manager and drop them between thumbnails, and every page of each PDF goes in at that spot at its original size. Several files at once, PDFs and pictures mixed, go in the order they were dropped (a PDF brings all its pages, a picture one page). A password-protected PDF asks for its password; Cancel skips only that file and the rest still go in. If any file could not be added, a notice says how many. A PDF dropped on the main view opens in a new tab as before; dropped together with pictures, the pictures become pages and the PDFs open in new tabs. If the open document is read-only or password-protected, nothing is added and a notice says why. The result is saved to the file right away, and one Undo (Ctrl+Z) takes back everything that drop added.
 - **Import pages**: pull pages in from another PDF. **Insert blank page** adds an empty one.
 - **Replace pages** swaps a range for pages from elsewhere; **Crop pages** trims, with an option to apply to all.
 - **Page size** rescales every page to one paper size; **Reverse order** flips the document end to end.
@@ -85,7 +88,7 @@ Six tools: **ink, rectangle, ellipse, arrow, note**, plus the **redaction box** 
 - **Export as Word… / PowerPoint… / Excel…** in the File menu, or the same three from **PDF Converter** on the ribbon — all local, no upload. The .pptx comes out one slide per page and the .xlsx one worksheet per page. Each asks where to save it.
 - **PDF to HWP** under **PDF Converter** on the ribbon turns the PDF into a Hangul document in a new Hangul tab. Choose **Import** (가져오기) in the PDF import window the tab shows; the document is made in that tab, and its first save asks where to put the .hwp or .hwpx. The PDF itself is left as it was, and the conversion runs on this PC. Whether body text comes in as paragraphs that flow over the pages or as fixed text boxes is set in the Hangul tab's options (환경 설정) under PDF import.
 - The same conversion starts from a Hangul tab too. Pick a PDF with **File** ▸ **Import PDF…**, and a new Hangul tab opens with the same PDF import window. The document of the tab the menu was used in is left as it was.
-- **Print**: current order and rotations through the system dialog; page ranges supported.
+- **Print**: current order and rotations through the system dialog. Print a page range or the pages picked in the thumbnails, and use **Page layout** for several pages per sheet, booklets, grayscale and more.
 
 ## Saving
 

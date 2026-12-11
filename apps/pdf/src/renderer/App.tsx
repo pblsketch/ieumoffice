@@ -9,7 +9,11 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { handlePdfControl, type ControlRequest } from './control'
-import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
+import type {
+  CSSProperties,
+  DragEvent as ReactDragEvent,
+  MouseEvent as ReactMouseEvent,
+} from 'react'
 // legacy build: the modern build relies on new APIs like Math.sumPrecise that the current
 // Electron V8 lacks, making embedded font parsing fail and whole pages render as garbled raw char codes
 import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -17,19 +21,24 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { AiPanel } from './ai/AiPanel'
 import { AiAskPopover, type AskAnchorRect } from './AiAskPopover'
+import { useAiOn } from './ai-choice'
 import {
   createSavedAnnotCountsLoader,
   loadSavedAnnots,
   type SavedAnnotCounts,
 } from './annotation-catalog'
 import {
-  AUTO_OCR_PAGE_CAP,
   OcrTextLayer,
+  collectOcrBakeInserts,
+  createOcrIdleGate,
+  hasOcrBakeInserts,
   renderPageForOcr,
   runAutoOcr,
   type AutoOcrResult,
   type AutoOcrStop,
+  type OcrBakeCache,
   type OcrPageData,
+  type OcrWord,
 } from './ocr-layer'
 import type { CropRect, FileOpCanceled, FileOpResult, PdfAppDeps, RotateDelta } from './ai/tools'
 import {
@@ -64,7 +73,14 @@ import {
 import type { DrawTool, LocalDrawing, SavedNotePin } from './DrawLayer'
 import { NoteMarginColumn } from './NoteMargin'
 import type { NoteMarginDraft, NoteMarginThread } from './NoteMargin'
-import { flattenThread, pendingNoteKey, threadSubtree, visibleNoteThreads } from './note-threads'
+import {
+  findThreadRoot,
+  flattenThread,
+  pendingNoteKey,
+  savedNoteKey,
+  threadSubtree,
+  visibleNoteThreads,
+} from './note-threads'
 import type { NoteInput, NoteThreadItem, SavedNoteAnnot } from './note-threads'
 import { FormLayer } from './FormLayer'
 import {
@@ -132,7 +148,7 @@ import { CropDialog, CutoutDialog, cropImagePng } from './ImageDialogs'
 import { cropRect, flipPixels, multiplyAlpha } from './image-bake'
 import type { CropFractions, ImageBakeOp } from './image-bake'
 import { removeBackground, type PixelImage } from './cutout'
-import { navAction, shouldHandleDocumentUndo } from './keyNav'
+import { isHandToolKey, navAction, shouldHandleDocumentUndo } from './keyNav'
 import {
   EMPTY_PAGE_SELECTION,
   clickPageSelection,
@@ -144,13 +160,15 @@ import {
 } from './page-selection'
 import type { PageSelection } from './page-selection'
 import {
+  coverRowSpacing,
+  coverSpreadWidths,
   rowOfVisIdx,
   spreadAnchorScrollTop,
   spreadRows,
   spreadSwitchAnchor,
   stepPage,
 } from './spread'
-import type { SpreadAnchor, SpreadSwitch } from './spread'
+import type { SpreadAnchor, SpreadLayout, SpreadSwitch } from './spread'
 import {
   captureViewState,
   captureZoomAnchor,
@@ -172,6 +190,15 @@ import {
   remapOutlineTree,
 } from './heading-outline'
 import { printPdf } from './print'
+import { PrintDialog } from './PrintDialog'
+import {
+  jobPageSizes,
+  pickedVisiblePages,
+  printPasswordErrorKey,
+  routePrint,
+  shouldClosePrintDialog,
+} from './print-route'
+import { readFileBytes } from './file-bytes'
 import { mayChangeProtection } from './protection-gate'
 import { PasswordDialog } from './PasswordDialog'
 import { PropertiesDialog } from './PropertiesDialog'
@@ -201,6 +228,17 @@ import {
   useQuoteFlash,
 } from './ai/QuoteFlash'
 import type { PdfNavTarget } from './ai/pdf-nav'
+import {
+  remapMarks,
+  revertedStacks,
+  runChangeLines,
+  runMarks,
+  runRevertVerdict,
+  withAiEditScope,
+  type PdfAiMark,
+  type PdfAiRun,
+} from './ai/ai-run-changes'
+import type { PdfAiChanges } from './ai/AiPanel'
 import { PassageReading, type PassageReadingHandle } from './reading/PassageReading'
 import { IconPassageMarks, PassageUnderlines } from './reading/PassageUnderlines'
 import { createSaveConfirmations } from './reading/save-confirmations'
@@ -256,7 +294,7 @@ import type { HeaderFooterConfig, WatermarkConfig } from './stamps'
 import { aiReadOnlyPages, createSearchIndexCache, searchInIndex } from './search'
 import type { SearchIndex, SearchMatch } from './search'
 import { mapDocFont, type DocFontStyle } from './doc-font'
-import { groupPageBlocks, reflowOverflows, type TextBlock } from './text-block'
+import { groupPageBlocks, reflowOverflows, splitBlockLines, type TextBlock } from './text-block'
 import {
   joinBlockLines,
   mapLineRangeToBlock,
@@ -278,6 +316,14 @@ import {
 } from './color-runs'
 import type { CharStyle } from './color-runs'
 import { platformShortcuts } from '@genoffice/i18n'
+import { SplitDialog } from './SplitDialog'
+import { splitText } from './i18n/strings-split'
+import {
+  formatPartPages,
+  type SplitBookmarkEntry,
+  type SplitOutputOptions,
+  type SplitPlanRequest,
+} from '../shared/split-plan'
 import {
   AiMark,
   Dropdown,
@@ -287,6 +333,10 @@ import {
   onAiRailClick,
   rememberAiPanelOpen,
   presentationKeyOf,
+  printLayoutIssueText,
+  printLayoutText,
+  QuickPrintButton,
+  shortcutLetterOf,
   useAutoSavePref,
   useDismissablePopover,
   useRibbonCollapse,
@@ -294,8 +344,20 @@ import {
   useSplitPaneFocusPing,
   useSplitPaneRole,
   templateDocumentOf,
+  createZoomWheelClassifier,
+  wheelZoomStep,
+  type OverlayBundle,
+  type PrintLabelSpecStore,
+  type PrintLayoutPreviewRequest,
+  type PrintLayoutProgress,
   type TemplateDocument,
 } from '@genoffice/ui'
+import {
+  createDefaultOptions,
+  type ImageExportOptions,
+  type PrintLayoutErrorCode,
+  type PrintLayoutOptions,
+} from '@genoffice/print-layout/plan'
 import { useI18n } from './i18n/locale'
 import { useAutosave } from './useAutosave'
 import { useRecoveryCopies } from './recovery/useRecoveryCopies'
@@ -326,10 +388,14 @@ import type {
   StampInput,
   TextEditFailure,
   TextEditInput,
+  TextEditValidation,
   TextInsertFailure,
   TextInsertInput,
   PdfToolsHandoffTool,
+  PdfPrintLayoutEditor,
+  PrintJobOptions,
 } from '../shared/ipc'
+import { PDF_PRINT_SAVE_RESTRICTED } from '../shared/ipc'
 import {
   ZOOM_STEPS,
   MIN_SCALE,
@@ -356,6 +422,8 @@ import {
   saveDefaultView,
   openingView,
   clampScale,
+  loadSeparateCover,
+  saveSeparateCover,
 } from './view-config'
 import type { PageSize, FitMode, DefaultView } from './view-config'
 import { useVisibleSet, PdfPage, MarkupOverlay } from './PdfPage'
@@ -363,6 +431,14 @@ import { probePageGeometry } from './page-probe'
 import { loadPdfForView } from './open-document'
 import { PdfThumb, ThumbPendingOverlay } from './PdfThumb'
 import type { ThumbMenu } from './PdfThumb'
+import {
+  dragCarriesPictures,
+  dropSlotAt,
+  droppedFiles,
+  isPictureFile,
+  pageImageBytes,
+} from './image-drop'
+import { dragCarriesPdfs, sortDroppedFiles } from './pdf-drop'
 import { SignDropOverlay, signPlaceK, imagePlaceK, staticFormFillPlaceK } from './SignDropOverlay'
 import { SIGN_COLOR_KEY, parseSignColor } from './signature-colors'
 import {
@@ -382,7 +458,8 @@ import {
   editCarriesBlock,
   isBlockEditOf,
   patchPendingEdits,
-  resolveTextEdit,
+  planAiTextEdit,
+  visibleInk,
   shiftPendingEdit,
   shiftRect,
   unionCover,
@@ -391,17 +468,33 @@ import {
   textEditPreviewParts,
   textEditPreviewContent,
   seedDraftColors,
+  draftOwnedEditIds,
+  previewsTextEdit,
   paperCss,
   textEraseKey,
   textEraseProbe,
+  textInsertPreviewContent,
 } from './text-edit-preview'
 import { samplePaperColor } from './paper-sample'
+import {
+  coveredByScanPatch,
+  growToRenderedInk,
+  renderScanPieces,
+  scanCoverRect,
+  scanDraftUntouched,
+  type ScanRun,
+  scanInsertFromDraft,
+  scanInsertFromEdit,
+  scanPatchInput,
+  scanPatchRects,
+} from './scan-edit'
 import type { LocalTextEdit, LocalTextInsert, TextDraft } from './text-edit-preview'
 import { buildOcrBakeInserts } from './ocr-bake'
 import { planEditOps, reduceBucket } from './edit-ops'
 import type { Bucket, Op, OpContext, PlanResult } from './edit-ops'
 import { rectsNear } from './edit-state'
 import { usePanDrag } from './pan-drag'
+import { useRibbonScroll } from './ribbon-scroll'
 import { useDragEdgeScroll } from './thumb-drag-scroll'
 import type {
   StampConfig,
@@ -425,6 +518,7 @@ import {
   IconRect,
   IconEllipse,
   IconArrow,
+  IconLine,
   IconNote,
   IconCaret,
   IconPolygon,
@@ -456,6 +550,7 @@ import {
   IconLink,
   IconNight,
   IconSpread,
+  IconSpreadCover,
   IconSinglePage,
   IconWatermark,
   IconProps,
@@ -510,6 +605,7 @@ const DRAW_TOOLS = [
   { tool: 'measure' as const, icon: IconMeasure, key: 'drawMeasure' as const },
   { tool: 'rect' as const, icon: IconRect, key: 'drawRect' as const },
   { tool: 'ellipse' as const, icon: IconEllipse, key: 'drawEllipse' as const },
+  { tool: 'line' as const, icon: IconLine, key: 'drawLine' as const },
   { tool: 'arrow' as const, icon: IconArrow, key: 'drawArrow' as const },
   { tool: 'polygon' as const, icon: IconPolygon, key: 'drawPolygon' as const },
   { tool: 'caret' as const, icon: IconCaret, key: 'drawCaret' as const },
@@ -517,17 +613,25 @@ const DRAW_TOOLS = [
 ]
 
 /** Pages tab ▸ PDF tools: the window's tasks that take this file, named as the window names them */
-const PDF_TOOLS_MENU = [
+const PDF_TOOLS_MENU: readonly (readonly [PdfToolsHandoffTool, string] | 'sep')[] = [
+  ['organize', 'pdfToolsOrganize'],
+  ['interleave', 'pdfToolsInterleave'],
   ['blankPages', 'pdfToolsBlankPages'],
+  'sep',
   ['duplex', 'pdfToolsDuplex'],
   ['overlay', 'pdfToolsOverlay'],
   ['stripAnnots', 'pdfToolsStripAnnots'],
+  'sep',
+  ['ocr', 'pdfToolsOcr'],
+  ['pdfToImages', 'pdfToolsPdfToImages'],
+  ['convertFromPdf', 'pdfToolsConvertFromPdf'],
   ['toText', 'pdfToolsToText'],
+  'sep',
   ['compress', 'pdfToolsCompress'],
   ['encrypt', 'pdfToolsEncrypt'],
   ['decrypt', 'pdfToolsDecrypt'],
   ['repair', 'pdfToolsRepair'],
-] as const satisfies readonly (readonly [PdfToolsHandoffTool, string])[]
+]
 
 // ── ribbon tabs (docs-style tab strip over a fixed 80px band) ──
 const RIBBON_TABS = [
@@ -551,6 +655,30 @@ type MarkupMenu =
       y: number
     }
   | { kind: 'saved'; annot: SavedMarkupAnnot; x: number; y: number }
+/** The file's bytes before and after a change written to it at once */
+interface WrittenStep {
+  before: ArrayBuffer
+  after: ArrayBuffer
+}
+interface WrittenSteps {
+  undo: WrittenStep[]
+  redo: WrittenStep[]
+}
+/** Each step holds the whole file twice: a long history of them would hold that much memory */
+const MAX_WRITTEN_STEPS = 10
+
+/** An arranged print or save from the print dialog: its progress, or why it failed. */
+interface PrintJobState {
+  progress: PrintLayoutProgress | null
+  error: string | null
+}
+const PRINT_JOB_IDLE: PrintJobState = { progress: null, error: null }
+/** selection-bar actions that ask the AI (explain, translate, ask): none while AI is off */
+const AI_SELECTION_ACTIONS: ReadonlySet<SelectionBarAction> = new Set([
+  'explain',
+  'translate',
+  'ask',
+])
 
 export default function App() {
   const { lang, t } = useI18n()
@@ -671,6 +799,9 @@ export default function App() {
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
   }
+  // AI features on (Settings): while off, every AI entrance below is gone, and
+  // turning AI on brings them back without reopening the tab
+  const aiOn = useAiOn()
   // Persisted so a closed AI panel stays closed on next launch (docs/slides parity)
   const [aiCollapsed, setAiCollapsed] = useState(
     () => !aiPanelInitiallyOpen('genoffice-pdf-show-ai'),
@@ -688,9 +819,21 @@ export default function App() {
   /** One-shot prompt pushed by the ribbon AI buttons; the panel auto-runs it (docs preset pattern) */
   const [aiPreset, setAiPreset] = useState<{ text: string; nonce: number } | null>(null)
   const [ribbonTab, setRibbonTab] = useState<RibbonTab>('home')
+  const ribbonBodyRef = useRef<HTMLDivElement | null>(null)
+  const ribbonScroll = useRibbonScroll(
+    ribbonBodyRef,
+    ribbonTab,
+    `${lang}:${collapse.density}:${aiOn ? 1 : 0}`,
+  )
   const [spread, setSpread] = useState<1 | 2>(1)
+  const [separateCover, setSeparateCover] = useState(loadSeparateCover)
+  const layout: SpreadLayout = spread === 2 && separateCover ? 'cover' : spread
   // side-by-side translation view; the revision rebuilds its tree after a save
   const [bilingualOn, setBilingualOn] = useState(false)
+  // the side-by-side translation view is an AI view: it closes when AI is turned off
+  useEffect(() => {
+    if (!aiOn) setBilingualOn(false)
+  }, [aiOn])
   const [bilingualRev, setBilingualRev] = useState(0)
   /** bumped when the open file was rewritten in place (a page operation, not a save) */
   const [docReloadRev, setDocReloadRev] = useState(0)
@@ -730,10 +873,11 @@ export default function App() {
   const [savedNotes, setSavedNotes] = useState<Map<number, SavedNoteAnnot[]>>(new Map())
   /** Active comment thread: its margin card is expanded and linked to its pin */
   const [activeNote, setActiveNote] = useState<{ origIdx: number; rootKey: string } | null>(null)
-  /** OS account name; the default author of new note comments */
+  /** Settings → General user name; the default author of new note comments */
   const [noteAuthor, setNoteAuthor] = useState('')
   useEffect(() => {
     window.pdfApi.getUsername().then(setNoteAuthor, () => {})
+    return window.pdfApi.onUsernameChanged(setNoteAuthor)
   }, [])
   /** the selection bar's three highlighter pens (user-editable, remembered) */
   const [highlightPens, setHighlightPens] = useState<Rgb[]>(() =>
@@ -751,7 +895,11 @@ export default function App() {
   /** the Markdown / EPUB conversion dialog that is open; `outPath` = a Save As target */
   const [convertDialog, setConvertDialog] = useState<PdfConvertDialogRequest | null>(null)
   /** AI page reading: this tab's document jobs, the window's handle, the ribbon menu */
-  const jobSession = useMemo(() => new DocumentJobSession(), [])
+  // each job is also one entry on the shell's list of running AI work (Settings stops it)
+  const jobSession = useMemo(
+    () => new DocumentJobSession(undefined, window.pdfApi?.aiJob ?? null),
+    [],
+  )
   const aiReadApi = useMemo(() => {
     const api = window.pdfApi
     if (!api?.structure || !api.store) return null
@@ -1323,8 +1471,9 @@ export default function App() {
   // the first AI turn should already know whether the file carries review
   // feedback, so an open panel starts the scan before the user sends anything
   useEffect(() => {
-    if (!aiCollapsed) startAiAnnotCountScan()
-  }, [aiCollapsed, startAiAnnotCountScan])
+    // the scan feeds the AI window, which is gone while AI is off
+    if (aiOn && !aiCollapsed) startAiAnnotCountScan()
+  }, [aiOn, aiCollapsed, startAiAnnotCountScan])
   const [selected, setSelected] = useState<AnnotSelection | null>(null)
   /** Markup context menu opened by a right click on a pending or saved annotation */
   const [markupMenu, setMarkupMenu] = useState<MarkupMenu | null>(null)
@@ -1352,14 +1501,28 @@ export default function App() {
   const [printing, setPrinting] = useState(false)
   const [undoStack, setUndoStack] = useState<EditSnapshot[]>([])
   const [redoStack, setRedoStack] = useState<EditSnapshot[]>([])
+  /** The file around each change written to it at once (Replace pages, Page size, Crop, Insert
+      PDF): Undo with no pending edit left writes it back as it was, Redo as the change left it */
+  const writtenRef = useRef<WrittenSteps>({ undo: [], redo: [] })
+  /** Their counts, for the Undo and Redo buttons */
+  const [written, setWrittenCounts] = useState({ undo: 0, redo: 0 })
+  const setWritten = (steps: WrittenSteps) => {
+    writtenRef.current = steps
+    setWrittenCounts({ undo: steps.undo.length, redo: steps.redo.length })
+  }
+  const writtenStepBusyRef = useRef(false)
   const [pwInput, setPwInput] = useState('')
   const [pwWrong, setPwWrong] = useState(false)
   const [extractDlg, setExtractDlg] = useState(false)
   const [extractInput, setExtractInput] = useState('')
   const [extractInvalid, setExtractInvalid] = useState(false)
   const [splitDlg, setSplitDlg] = useState(false)
-  const [splitInput, setSplitInput] = useState('1')
-  const [splitInvalid, setSplitInvalid] = useState(false)
+  const [splitInitialCuts, setSplitInitialCuts] = useState<number[] | undefined>(undefined)
+  const [splitBookmarks, setSplitBookmarks] = useState<SplitBookmarkEntry[]>([])
+  const [splitBookmarksLoading, setSplitBookmarksLoading] = useState(false)
+  const [splitBusy, setSplitBusy] = useState(false)
+  const [splitProgress, setSplitProgress] = useState<{ done: number; total: number } | null>(null)
+  const pendingSplitRequestRef = useRef(false)
   const [mergePagesDlg, setMergePagesDlg] = useState(false)
   const [mergeCount, setMergeCount] = useState('2')
   const [mergeCountInvalid, setMergeCountInvalid] = useState(false)
@@ -1371,9 +1534,9 @@ export default function App() {
   const [pageSizeDlg, setPageSizeDlg] = useState(false)
   const [splitPagesDlg, setSplitPagesDlg] = useState(false)
   const [printDlg, setPrintDlg] = useState(false)
-  const [printMode, setPrintMode] = useState<'all' | 'current' | 'custom'>('all')
-  const [printInput, setPrintInput] = useState('')
-  const [printInvalid, setPrintInvalid] = useState(false)
+  const [printDlgInitialDest, setPrintDlgInitialDest] = useState<string | undefined>(undefined)
+  /** an arranged print or save (advanced print route) in progress, or why it failed */
+  const [printJob, setPrintJob] = useState<PrintJobState>(PRINT_JOB_IDLE)
   const [printAnnots, setPrintAnnots] = useState(true)
   /** Save As flow: the shell picked the target, the reader still chooses what happens to annotations */
   const [saveCopyDlg, setSaveCopyDlg] = useState<{ targetPath: string } | null>(null)
@@ -1412,6 +1575,21 @@ export default function App() {
   useEffect(() => {
     if (otherToolArmed) setHandTool(false)
   }, [otherToolArmed])
+  /** The ribbon button and H: turning it on disarms every other tool */
+  const toggleHandTool = () => {
+    if (!handTool) {
+      setDrawTool(null)
+      setEditTextMode(false)
+      setEditImageMode(false)
+      setPendingSign(null)
+      setImagePick(null)
+      setPendingTextInsert(null)
+      setTextDraft(null)
+      setPendingStaticFill(null)
+      setFormDesignTool(null)
+    }
+    setHandTool((v) => !v)
+  }
   const thumbsRef = useRef<HTMLDivElement>(null)
   const thumbDragScroll = useDragEdgeScroll(thumbsRef, '.pdf-thumbs-header')
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -1427,15 +1605,12 @@ export default function App() {
   const [searchIndexCache] = useState(createSearchIndexCache)
   /** In-flight auto-OCR pass, so its toast can stop it */
   const ocrAbortRef = useRef<AbortController | null>(null)
-  /** Auto-OCR progress: `stop: null` while the pass runs (the toast offers Stop),
-      then the reason it ended, for the cap and a user cancel alike. `pending` is
-      the queue a capped pass can be continued over. */
+  /** Auto-OCR progress: `stop: null` while the pass runs (the toast offers Cancel),
+      then `'cancelled'` when the user stops it. */
   const [ocrRun, setOcrRun] = useState<{
     done: number
     total: number
-    stop: Extract<AutoOcrStop, 'cap' | 'cancelled'> | null
-    /** The pages the pass left, which its Continue button hands to the next pass */
-    pending?: number[] | null
+    stop: Extract<AutoOcrStop, 'cancelled'> | null
   } | null>(null)
   const warnedXfaPathRef = useRef('')
   const searchJumpRef = useRef<{ matches: SearchMatch[]; cur: number } | null>(null)
@@ -1460,10 +1635,10 @@ export default function App() {
   const visListOf = (ord: number[] | null) =>
     (ord ?? allSizes.map((_, i) => i)).filter((i) => !deletedRef.current.has(i))
 
-  const rows = useMemo(() => spreadRows(visList, spread), [visList, spread])
+  const rows = useMemo(() => spreadRows(visList, layout), [visList, layout])
 
   /** Visible position → row index */
-  const rowOfVis = useCallback((visIdx: number) => rowOfVisIdx(visIdx, spread), [spread])
+  const rowOfVis = useCallback((visIdx: number) => rowOfVisIdx(visIdx, layout), [layout])
   const fileName = filePath.split(/[\\/]/).pop() ?? filePath
 
   const rotDelta = useCallback(
@@ -1491,22 +1666,18 @@ export default function App() {
   /** Latest geometry for async pipelines that must not rebind on rotation (OCR) */
   const pageGeomRef = useRef(pageGeom)
   pageGeomRef.current = pageGeom
-  /** the auto-OCR's words as white text inserts: baked into every save while the
-      recognition data is in the session (the post-save reload finds a text layer,
-      so the pass never re-runs and the bake never doubles). It must stay below
-      pageGeomRef: the memo runs during render, and reading the ref before its
-      declaration threw as soon as the first scanned page was recognized. */
-  const ocrBakeInserts = useMemo(() => {
-    const out: LocalTextInsert[] = []
-    for (const [origIdx, data] of ocrPages) {
-      const geom = pageGeomRef.current(origIdx)
-      if (!geom) continue
-      for (const input of buildOcrBakeInserts(origIdx, data.words, geom)) {
-        out.push({ id: `ocr-bake-${origIdx}-${out.length}`, input })
-      }
-    }
-    return out
-  }, [ocrPages])
+  /** Paper patches over a scanned page's words, per page (see scan-edit.ts) */
+  const scanPatches = useMemo(() => scanPatchRects(imageEdits), [imageEdits])
+  /** Per-page cache for invisible OCR text inserts, computed lazily on save
+      (never during render) so background OCR does not pay O(N^2) rebuilds. */
+  const ocrBakeCacheRef = useRef<OcrBakeCache>(new Map())
+  /** Visible pages currently mid-render for the active doc, and latest scroll time,
+      so background OCR yields while the viewport is drawing or scrolling. */
+  const activePageRendersRef = useRef<{ doc: PDFDocumentProxy | null; pages: Set<number> }>({
+    doc: null,
+    pages: new Set(),
+  })
+  const lastScrollAtRef = useRef(0)
   /** Current original page index, readable without rebinding the OCR pass on scroll */
   const currentOrigIdxRef = useRef(0)
   currentOrigIdxRef.current = visList[currentPage - 1] ?? 0
@@ -1549,6 +1720,18 @@ export default function App() {
   } | null>(null)
   const pageRenderState = useCallback(
     (renderedDoc: PDFDocumentProxy, pageNo: number, pending: boolean) => {
+      const active = activePageRendersRef.current
+      if (active.doc !== renderedDoc) {
+        if (pending) {
+          active.doc = renderedDoc
+          active.pages.clear()
+          active.pages.add(pageNo)
+        }
+      } else if (pending) {
+        active.pages.add(pageNo)
+      } else {
+        active.pages.delete(pageNo)
+      }
       const wait = postSaveRenderWaitRef.current
       if (!wait || wait.doc !== renderedDoc) return
       if (pending) {
@@ -1577,11 +1760,10 @@ export default function App() {
       saved?: SavedSnapshot,
       waitForPageNos: number[] = [],
     ) => {
-      const data = await window.pdfApi.readFile(path)
-      const bytes = new Uint8Array(data)
-      // getDocument transfers the buffer to its worker, leaving `data` and `bytes`
-      // empty here: take what is needed from them first
-      const byteLength = data.byteLength
+      const bytes = await readFileBytes(window.pdfApi, path)
+      // getDocument transfers the buffer to its worker, leaving `bytes`
+      // empty here: take what is needed from it first
+      const byteLength = bytes.byteLength
       const xfaMarker = hasXfaMarker(bytes)
       setFormHasXfa(xfaMarker)
       if (!saved) {
@@ -1848,6 +2030,8 @@ export default function App() {
               : [ni === mark.pageIndex ? mark : { ...mark, pageIndex: ni }]
           }),
         )
+        // the AI marks stay over what the save wrote, on the pages as the file has them now
+        setAiMarks((prev) => (prev ? { ...prev, marks: remapMarks(prev.marks, remap) } : prev))
         setMarkups((prev) =>
           prev.flatMap((mk) => {
             if (saved.markupIds.has(mk.id)) return []
@@ -2006,6 +2190,7 @@ export default function App() {
       setDeleteToast(false)
       setUndoStack([])
       setRedoStack([])
+      setWritten({ undo: [], redo: [] })
       outlineDocRef.current = loaded
       // A save-reload keeps the current tree (page indices already remapped
       // above) visible while headings rescan
@@ -2013,6 +2198,8 @@ export default function App() {
         setOutline(null)
         setOutlineGenerated(false)
         setPendingOutline(null)
+        // another document: the marks named this one's pages
+        setAiMarks(null)
       }
       void loaded
         .getOutline()
@@ -2067,7 +2254,7 @@ export default function App() {
           // reports it like a password failure, and the answer has to name the
           // real reason instead of looping the prompt
           try {
-            const raw = new Uint8Array(await window.pdfApi.readFile(path))
+            const raw = await readFileBytes(window.pdfApi, path)
             const probe = await window.pdfApi.decryptPdf(raw, '')
             if (!probe.ok && probe.reason === 'certificate-encryption') {
               showNotice(t('pwCertEncrypted'))
@@ -2140,6 +2327,13 @@ export default function App() {
     revision: docReloadRev,
   })
   const quoteFlash = useQuoteFlash()
+  /** marks over the places the last AI run changed (a screen layer, never part of the PDF) */
+  const [aiMarks, setAiMarks] = useState<{ run: number; marks: PdfAiMark[] } | null>(null)
+  /** the AI run in flight: the undo snapshots its edit batches pushed and their op count */
+  const aiRunRef = useRef<{ id: number; snaps: EditSnapshot[]; ops: number } | null>(null)
+  const aiRunSeqRef = useRef(0)
+  /** > 0 while a call of the AI's capability surface runs (its batches are the run's) */
+  const aiEditDepthRef = useRef(0)
   const [passageMarks, setPassageMarks] = useState(loadPassageMarks)
   useEffect(() => savePassageMarks(passageMarks), [passageMarks])
   // ── AI highlights: the start window's handle and the preview switch (screen only) ──
@@ -2153,7 +2347,8 @@ export default function App() {
     () => saveHighlightPreview(highlightPreviewSwitch.saved),
     [highlightPreviewSwitch.saved],
   )
-  const highlightPreview = previewShown(highlightPreviewSwitch)
+  // the AI highlight suggestions (preview, panel items) are not shown while AI is off
+  const highlightPreview = aiOn && previewShown(highlightPreviewSwitch)
 
   useEffect(() => {
     if (
@@ -2177,11 +2372,24 @@ export default function App() {
     [dispSize],
   )
 
+  const coverWidthsFor = useCallback(
+    (forRows: number[][]) => coverSpreadWidths(forRows, (i) => dispSize(i).width),
+    [dispSize],
+  )
+  const coverWidths = useMemo(
+    () => (layout === 'cover' ? coverWidthsFor(rows) : null),
+    [layout, rows, coverWidthsFor],
+  )
+  const coverSlots: [number, number] | null = coverWidths && [
+    Math.floor(coverWidths[0] * scale),
+    Math.floor(coverWidths[1] * scale),
+  ]
+
   /** Cumulative row-top offset (with gaps), shared by scroll positioning and current-page calc */
   const rowTop = useCallback(
     (rowIdx: number) => {
       let y = PAGE_GAP
-      for (let i = 0; i < rowIdx; i++) y += rowSize(rows[i]!).height * scale + PAGE_GAP
+      for (let i = 0; i < rowIdx; i++) y += Math.floor(rowSize(rows[i]!).height * scale) + PAGE_GAP
       return y
     },
     [rows, rowSize, scale],
@@ -2314,7 +2522,7 @@ export default function App() {
 
   /** Scale the current fit mode gives `forRows`, or null with no fit mode */
   const fitScaleFor = useCallback(
-    (forRows: number[][]): number | null => {
+    (forRows: number[][], forLayout: SpreadLayout): number | null => {
       const mode = fitModeRef.current
       const el = scrollRef.current
       if (!mode || !el || forRows.length === 0) return null
@@ -2326,23 +2534,25 @@ export default function App() {
         SCROLL_PAD * 2 -
         (noteMarginOn ? NOTE_MARGIN_W + PAGE_GAP : 0) -
         bilingual.extraWidth
+      const cover = forLayout === 'cover' ? coverWidthsFor(forRows) : null
+      const widthScale = cover ? (availW - PAGE_GAP) / (cover[0] + cover[1]) : availW / maxW
       return mode === 'width'
-        ? clampScale(availW / maxW)
+        ? clampScale(widthScale)
         : clampScale(
             Math.min(
-              availW / maxW,
+              widthScale,
               (el.clientHeight - PAGE_GAP * 2) / Math.max(...dims.map((s) => s.height)),
             ),
           )
     },
-    [rowSize, noteMarginOn, bilingual.extraWidth],
+    [rowSize, noteMarginOn, bilingual.extraWidth, coverWidthsFor],
   )
   const recomputeFit = useCallback(() => {
-    const next = fitScaleFor(rows)
+    const next = fitScaleFor(rows, layout)
     if (next === null) return
     anchorZoomScroll(next)
     setScale(next)
-  }, [rows, fitScaleFor, anchorZoomScroll])
+  }, [rows, layout, fitScaleFor, anchorZoomScroll])
 
   useEffect(() => {
     if (status !== 'ready') return
@@ -2460,28 +2670,34 @@ export default function App() {
     )
   /** Where the last switch left the view, so switching straight back returns to
    *  the same page rather than to the first page of its pair */
-  const lastSpreadSwitchRef = useRef<SpreadSwitch | null>(null)
+  const lastSpreadSwitchRef = useRef<(SpreadSwitch & { pages: number[] }) | null>(null)
   /** Every view-mode button goes through here: the same scrollTop means a different
    *  page once the rows are re-paired, so the spot is carried as a page instead. */
-  const applyViewMode = (next: { spread: 1 | 2; bilingual: boolean }) => {
+  const applyViewMode = (next: { spread: 1 | 2; bilingual: boolean }, cover = separateCover) => {
+    const nextLayout = next.spread === 2 && cover ? 'cover' : next.spread
     const el = scrollRef.current
-    if (next.spread !== spread && el) {
+    if (nextLayout !== layout && el) {
+      const last = lastSpreadSwitchRef.current
       spreadAnchorRef.current = spreadSwitchAnchor({
-        last: lastSpreadSwitchRef.current,
+        last: last?.pages === visList ? last : null,
         scrollTop: el.scrollTop,
         rowHeights: renderedRowHeights(el),
         gap: PAGE_GAP,
-        spread,
+        spread: layout,
         pageCount,
       })
       // Fit to the new rows in the same commit: the fit recompute would otherwise
       // move the spot through the zoom anchor, which works on unfloored sizes and
       // drifts tens of px by page ~250
-      const fit = fitScaleFor(spreadRows(visList, next.spread))
+      const fit = fitScaleFor(spreadRows(visList, nextLayout), nextLayout)
       if (fit !== null) setScale(fit)
     }
     setSpread(next.spread)
     setBilingualOn(next.bilingual)
+    if (cover !== separateCover) {
+      setSeparateCover(cover)
+      saveSeparateCover(cover)
+    }
   }
   // A layout effect, so the spot is back before the first paint of the new rows
   useLayoutEffect(() => {
@@ -2490,10 +2706,15 @@ export default function App() {
     spreadAnchorRef.current = null
     const el = scrollRef.current
     if (!el || rows.length === 0) return
-    el.scrollTop = spreadAnchorScrollTop(anchor, renderedRowHeights(el), PAGE_GAP, spread)
+    el.scrollTop = spreadAnchorScrollTop(anchor, renderedRowHeights(el), PAGE_GAP, layout)
     // read back: the document end may have clamped the write
-    lastSpreadSwitchRef.current = { anchor, spread, scrollTop: el.scrollTop }
-  }, [spread, rows])
+    lastSpreadSwitchRef.current = {
+      anchor,
+      spread: layout,
+      scrollTop: el.scrollTop,
+      pages: visList,
+    }
+  }, [layout, rows, visList])
 
   // ---- presentation (F5 / Ctrl+F5): the viewer alone in fullscreen ----
 
@@ -2535,6 +2756,22 @@ export default function App() {
     const onKey = (event: KeyboardEvent): void => {
       if (status !== 'ready') return
       const action = presentationKeyOf(event, presenting)
+      if (
+        presenting &&
+        (event.key === 'PageUp' || event.key === 'PageDown') &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey
+      ) {
+        const el = scrollRef.current
+        if (!el || rows.length === 0) return
+        event.preventDefault()
+        event.stopPropagation()
+        const row = rowOfVis(currentPage - 1) + (event.key === 'PageDown' ? 1 : -1)
+        el.scrollTop = rowTop(Math.min(Math.max(0, row), rows.length - 1)) - PAGE_GAP / 2
+        return
+      }
       if (!action) return
       event.preventDefault()
       if (action === 'exit') {
@@ -2546,7 +2783,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [status, presenting, enterPresent, exitPresent])
+  }, [status, presenting, enterPresent, exitPresent, currentPage, rowOfVis, rowTop, rows.length])
 
   useEffect(() => {
     if (!presenting) return
@@ -2853,12 +3090,14 @@ export default function App() {
     metadata: metadataRef.current,
   })
 
-  const pushUndo = (coalesceKey?: string) => {
-    if (coalesceKey && coalesceKeyRef.current === coalesceKey) return
+  const pushUndo = (coalesceKey?: string): EditSnapshot | null => {
+    if (coalesceKey && coalesceKeyRef.current === coalesceKey) return null
     coalesceKeyRef.current = coalesceKey ?? null
     const snap = snapshot()
     setUndoStack((prev) => [...prev.slice(-49), snap])
     setRedoStack([])
+    if (writtenRef.current.redo.length > 0) setWritten({ ...writtenRef.current, redo: [] })
+    return snap
   }
 
   const newId = () => `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
@@ -2910,7 +3149,13 @@ export default function App() {
     }
     const plan = planEditOps(ops, editOpContext(), newId)
     if (plan.failures.length > 0 || plan.ops.length === 0) return plan
-    pushUndo(opts?.coalesceKey)
+    const pushed = pushUndo(opts?.coalesceKey)
+    // a batch the AI applied belongs to its run's changes card
+    const aiRun = aiRunRef.current
+    if (aiRun && aiEditDepthRef.current > 0) {
+      if (pushed) aiRun.snaps.push(pushed)
+      aiRun.ops += plan.ops.length
+    }
     const base = snapshot()
     const { ops: planned, touched } = plan
     const reduce = <K extends Bucket>(bucket: K, prev: EditSnapshot[K]) =>
@@ -3044,7 +3289,9 @@ export default function App() {
 
   const undo = () => {
     const top = undoStack[undoStack.length - 1]
-    if (!top) return
+    if (!top) return void stepWritten('undo')
+    // the marked places may be the ones this takes back
+    setAiMarks(null)
     // Taken before applySnapshot rewrites the refs; the updater may run after it
     const cur = snapshot()
     setRedoStack((r) => [...r, cur])
@@ -3055,7 +3302,8 @@ export default function App() {
 
   const redo = () => {
     const top = redoStack[redoStack.length - 1]
-    if (!top) return
+    if (!top) return void stepWritten('redo')
+    setAiMarks(null)
     const cur = snapshot()
     setUndoStack((u) => [...u, cur])
     setRedoStack((r) => r.slice(0, -1))
@@ -3095,73 +3343,70 @@ export default function App() {
   // reproject. The pass runs renderer-side, one page at a time, so the user's
   // Stop only has to abort this signal.
 
-  /** Start a pass over the document's scanned pages. `pending` continues a
-      capped pass over the pages it left; `null` starts at the current page.
-      `doneBefore` is what the passes already recognized, so a continued
-      pass keeps reporting the count for the whole document and not just for
-      itself. A cap is a pause and not a cancel, so a continuation reuses the
-      finished pass's signal while that signal is still live, which is also what
-      keeps the toast's Stop working on the resumed pass. A signal torn down in
-      between (the document or its page count changed) is already aborted and
-      would cancel the pass on its first check, so a fresh one replaces it. */
-  const startOcrPass = useCallback(
-    (pending: number[] | null, doneBefore = 0) => {
-      if (!doc) return
-      const live = ocrAbortRef.current
-      const controller = live && !live.signal.aborted ? live : new AbortController()
-      ocrAbortRef.current = controller
-      setOcrRun((prev) => ({
-        done: doneBefore,
-        total: prev?.total ?? 0,
-        stop: null,
-        pending: null,
-      }))
-      void (async () => {
-        let result: AutoOcrResult | null = null
-        try {
-          result = await runAutoOcr({
-            doc,
-            cache: searchIndexCache,
-            fromPage: () => currentOrigIdxRef.current,
-            ...(pending === null ? {} : { pending }),
-            signal: controller.signal,
-            geom: (origIdx) => pageGeomRef.current(origIdx),
-            render: renderPageForOcr,
-            ocrPage: (png) => window.pdfApi.ocrPage(png),
-            onPage: (origIdx, data) => setOcrPages((prev) => new Map(prev).set(origIdx, data)),
-            onProgress: (done, total) =>
-              setOcrRun({ done: doneBefore + done, total, stop: null, pending: null }),
-          })
-        } catch {
-          // the document is gone or unreadable: nothing left to recognize
-        }
-        if (ocrAbortRef.current !== controller) return // a newer pass took over
-        // A finished pass and a platform without an OCR engine are not worth a
-        // toast; a cap or a user cancel is, and it says how far the pass got
-        setOcrRun(
-          result && (result.stop === 'cap' || result.stop === 'cancelled')
-            ? {
-                done: doneBefore + result.done,
-                total: result.total,
-                stop: result.stop,
-                pending: result.pending,
-              }
-            : null,
-        )
-      })()
-    },
-    [doc, searchIndexCache],
-  )
-
-  /** The pages the toast's Continue resumes over: only a capped pass has any,
-      and a scan that ran out has nothing left to resume. */
-  const ocrPending = ocrRun?.stop === 'cap' ? (ocrRun.pending ?? null) : null
+  /** Start a background OCR pass over every scanned page in the document
+      (decision 0171: no page cap; checks the current page before each step). */
+  const startOcrPass = useCallback(() => {
+    if (!doc) return
+    const controller = new AbortController()
+    ocrAbortRef.current = controller
+    const waitUntilIdle = createOcrIdleGate({
+      pendingVisibleRenders: () =>
+        activePageRendersRef.current.doc === doc ? activePageRendersRef.current.pages.size : 0,
+      lastScrollAt: () => lastScrollAtRef.current,
+    })
+    void (async () => {
+      let result: AutoOcrResult | null = null
+      try {
+        result = await runAutoOcr({
+          doc,
+          cache: searchIndexCache,
+          fromPage: () => currentOrigIdxRef.current,
+          signal: controller.signal,
+          geom: (origIdx) => pageGeomRef.current(origIdx),
+          render: renderPageForOcr,
+          ocrPage: (image) => window.pdfApi.ocrPage(image),
+          beforeStep: waitUntilIdle,
+          onPage: (origIdx, data) => {
+            setOcrPages((prev) => new Map(prev).set(origIdx, data))
+            // blocks clustered before the words were recognized are empty: redo them
+            setPageBlocks((prev) => {
+              if (!prev.has(origIdx)) return prev
+              const next = new Map(prev)
+              next.delete(origIdx)
+              return next
+            })
+          },
+          onProgress: (done, total) =>
+            setOcrRun((prev) =>
+              prev && prev.stop === null && prev.done === done && prev.total === total
+                ? prev
+                : { done, total, stop: null },
+            ),
+        })
+      } catch {
+        // the document is gone or unreadable: nothing left to recognize
+      }
+      if (ocrAbortRef.current !== controller) return // a newer pass took over
+      // A finished pass and a platform without an OCR engine are not worth a
+      // toast; a user cancel is, and it says how far the pass got
+      setOcrRun(
+        result && result.stop === 'cancelled' && result.total > 0
+          ? {
+              done: result.done,
+              total: result.total,
+              stop: result.stop,
+            }
+          : null,
+      )
+    })()
+  }, [doc, searchIndexCache])
 
   useEffect(() => {
+    ocrBakeCacheRef.current.clear()
     setOcrPages(new Map())
     setOcrRun(null)
     if (!doc || sizes.length !== doc.numPages) return
-    startOcrPass(null)
+    startOcrPass()
     return () => {
       // tears down the pass this effect started, so its teardown still cancels
       ocrAbortRef.current?.abort()
@@ -3196,7 +3441,9 @@ export default function App() {
       const grouped = new Map<number, TextBlock[]>()
       for (const i of missing) {
         const entry = entries[i]
-        grouped.set(i, entry ? groupPageBlocks(entry) : [])
+        // a recognized scan is edited line by line (see splitBlockLines)
+        const blocks = entry ? groupPageBlocks(entry) : []
+        grouped.set(i, ocrPages.has(i) ? splitBlockLines(blocks) : blocks)
       }
       setPageBlocks((prev) => {
         const next = new Map(prev)
@@ -3211,7 +3458,7 @@ export default function App() {
     return () => {
       stale = true
     }
-  }, [editTextMode, readOnly, doc, visibleRows, rows, pageBlocks, getSearchIndex])
+  }, [editTextMode, readOnly, doc, visibleRows, rows, pageBlocks, getSearchIndex, ocrPages])
 
   /** Saved markup/note annotations are keyed to the loaded doc; drop them on save-reload */
   useEffect(() => {
@@ -3271,9 +3518,9 @@ export default function App() {
 
   useEffect(() => {
     if (!searchOpen || !searchQuery.trim()) {
-      setSearchMatches([])
-      setSearchAiPages([])
-      setSearchCur(0)
+      setSearchMatches((prev) => (prev.length === 0 ? prev : []))
+      setSearchAiPages((prev) => (prev.length === 0 ? prev : []))
+      setSearchCur((prev) => (prev === 0 ? prev : 0))
       return
     }
     let cancelled = false
@@ -3476,7 +3723,12 @@ export default function App() {
         })
       }
       // Read-only documents still get the bar for its Ask-AI entry (Q&A works);
-      // the markup buttons themselves are hidden in that state
+      // the markup buttons themselves are hidden in that state. With AI off such a
+      // bar would be empty, so none shows.
+      if (readOnly && !aiOn) {
+        setSelPopup(null)
+        return
+      }
       const anchor = { left: box.left, top: box.top, right: box.right, bottom: box.bottom }
       setSelColorRow(null)
       setPenEdit(null)
@@ -3698,6 +3950,7 @@ export default function App() {
       anchor now (the bar's mousedown preventDefault kept the selection alive up
       to this click; the popover input will collapse it) */
   const openAskPopover = () => {
+    if (!aiOn) return
     const sel = window.getSelection()
     const box =
       sel && !sel.isCollapsed && sel.rangeCount > 0
@@ -3740,6 +3993,8 @@ export default function App() {
   /** One selection-bar shortcut (reading-assist 4.1): the same as pressing its button */
   const runSelectionBarAction = (action: SelectionBarAction) => {
     if (!selPopup) return
+    // E, T and Enter ask the AI: no such key while AI is off
+    if (!aiOn && AI_SELECTION_ACTIONS.has(action)) return
     switch (action) {
       case 'highlight':
         applyMarkup(action)
@@ -3780,6 +4035,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const verdict = selectionBarKey(e, { visible: selPopup !== null, readOnly })
       if (!verdict) return
+      if (!aiOn && 'action' in verdict && AI_SELECTION_ACTIONS.has(verdict.action)) return
       e.preventDefault()
       if ('blocked' in verdict) {
         // the same reason the hidden markup buttons stand for
@@ -3908,14 +4164,21 @@ export default function App() {
       const m = onPage[i]!
       if (hitQuads(m.quads)) return select({ kind: 'markup', id: m.id, ...at })
     }
-    if (readOnly) return
     // Markup annotations already saved in the file (skipping ones pending deletion)
     const pendingDeleted = new Set(annotDeletes.map((d) => d.annot.objNum))
     const saved = savedMarkups.get(origIdx) ?? []
     for (let i = saved.length - 1; i >= 0; i--) {
       const a = saved[i]!
       if (pendingDeleted.has(a.objNum) || !hitQuads(a.quads)) continue
-      return select({ kind: 'savedMarkup', annot: a, ...at })
+      const root = findThreadRoot(noteThreadsOn(origIdx), savedNoteKey(a.objNum))
+      if (root) {
+        e.stopPropagation()
+        setSelected(null)
+        setNoteDraft(null)
+        setActiveNote({ origIdx, rootKey: root.key })
+        return
+      }
+      if (!readOnly) return select({ kind: 'savedMarkup', annot: a, ...at })
     }
   }
 
@@ -4087,9 +4350,6 @@ export default function App() {
     }
   }
 
-  /** Seed the draft with the document's own face: the font id covering the most
-      characters inside the draft rect names it. Async like the ink probe; rect
-      identity pins the draft. */
   /** Page color behind a run, read off its rendered canvas (see LocalTextEdit.paper) */
   const samplePaper = (origIdx: number, rect: readonly [number, number, number, number]) =>
     samplePaperColor(
@@ -4097,29 +4357,38 @@ export default function App() {
       pdfRectToCss(pageGeom(origIdx), rect, scale),
     ) ?? undefined
 
-  const seedDraftFont = (origIdx: number, rect: [number, number, number, number]) => {
+  /** The document's own face inside a rect: the font id covering the most characters
+      there names it (null when the index or the font is not available) */
+  const docFontIn = async (
+    origIdx: number,
+    rect: readonly [number, number, number, number],
+  ): Promise<DocFontStyle | null> => {
     const index = getSearchIndex()
-    if (!index) return
-    void index.then(async (entries) => {
-      const items = entries[origIdx]?.items
-      if (!items) return
-      const weight = new Map<string, number>()
-      for (const it of items) {
-        if (!it.font) continue
-        const cx = it.x + it.w / 2
-        const cy = it.y + it.h / 2
-        if (cx < rect[0] || cx > rect[2] || cy < rect[1] || cy > rect[3]) continue
-        weight.set(it.font, (weight.get(it.font) ?? 0) + (it.end - it.start))
+    if (!index) return null
+    const items = (await index)[origIdx]?.items
+    if (!items) return null
+    const weight = new Map<string, number>()
+    for (const it of items) {
+      if (!it.font) continue
+      const cx = it.x + it.w / 2
+      const cy = it.y + it.h / 2
+      if (cx < rect[0] || cx > rect[2] || cy < rect[1] || cy > rect[3]) continue
+      weight.set(it.font, (weight.get(it.font) ?? 0) + (it.end - it.start))
+    }
+    let best: string | undefined
+    let bestN = 0
+    for (const [f, n] of weight)
+      if (n > bestN) {
+        bestN = n
+        best = f
       }
-      let best: string | undefined
-      let bestN = 0
-      for (const [f, n] of weight)
-        if (n > bestN) {
-          bestN = n
-          best = f
-        }
-      if (!best) return
-      const style = await resolveDocFont(origIdx, best)
+    return best ? resolveDocFont(origIdx, best) : null
+  }
+
+  /** Seed the draft with the document's own face. Async like the ink probe; rect
+      identity pins the draft. */
+  const seedDraftFont = (origIdx: number, rect: [number, number, number, number]) => {
+    void docFontIn(origIdx, rect).then((style) => {
       if (!style) return
       setTextDraft((d) =>
         d && d.origIdx === origIdx && d.rect === rect && !d.seedFont
@@ -4183,6 +4452,37 @@ export default function App() {
     }
   }
 
+  /** Area a scan edit patches: the words' box grown to the ink drawn around it on
+      the rendered page (handwriting overflows its recognized box, and an invisible
+      layer's font-metric box after a save rarely matches the strokes at all) */
+  const scanCover = (
+    origIdx: number,
+    rect: readonly [number, number, number, number],
+    paper: string | undefined = samplePaper(origIdx, rect),
+  ): [number, number, number, number] => {
+    const geom = pageGeom(origIdx)
+    const box = growToRenderedInk(
+      document.querySelector(`.pdf-page[data-page="${origIdx}"]`),
+      pdfRectToCss(geom, rect, scale),
+      paper,
+    )
+    const [ax, ay] = viewToPdf(geom, box.left / scale, box.top / scale)
+    const [bx, by] = viewToPdf(geom, (box.left + box.width) / scale, (box.top + box.height) / scale)
+    return scanCoverRect([Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)])
+  }
+
+  /** Turn an open draft over invisible OCR text into a scan draft: the cover grows
+      to hide the picture's ink, and the commit patches instead of rewriting. A run
+      the engine matched is deleted with the commit (scanRun). */
+  const asScanDraft = (d: TextDraft, v: TextEditValidation): TextDraft => ({
+    ...d,
+    cover: scanCover(d.origIdx, v.bounds ? unionCover(d.rect, v.bounds) : d.rect, d.paper),
+    scan: true,
+    ...(v.reason === null
+      ? { scanRun: { rect: d.rect, oldText: d.oldText, fontSize: d.fontSize } }
+      : {}),
+  })
+
   /** Open the paragraph-sized editor over a clustered block: the whole block is the
       edit unit and the commit reflows the text within the block width. Pending plain
       line edits inside the block fold into the draft (the commit then replaces them).
@@ -4210,6 +4510,31 @@ export default function App() {
     const oldText = joinBlockLines(block.lines.map((l) => l.text))
     if (!oldText.trim()) return
     const rect: [number, number, number, number] = [...block.rect]
+    if (ocrPages.has(origIdx)) {
+      // Recognized words of a page picture: nothing in the file to probe or fold
+      setSelected(null)
+      draftSelectedRef.current = false
+      draftPreselectRef.current = preselect ?? null
+      setTextDraft({
+        origIdx,
+        rect,
+        oldText,
+        fontSize: block.fontSize,
+        value: oldText,
+        paper: samplePaper(origIdx, rect),
+        cover: scanCover(origIdx, rect),
+        block: {
+          leftPt: block.rect[0],
+          firstBaseline: block.lines[0]!.y,
+          widthPt: block.rect[2] - block.rect[0],
+          lineHeight: block.lineHeight,
+          align: block.align,
+          bottomPt: block.rect[1],
+        },
+        scan: true,
+      })
+      return
+    }
     const fold = foldBlockValue(origIdx, block, oldText)
     setSelected(null)
     draftSelectedRef.current = false
@@ -4249,6 +4574,13 @@ export default function App() {
         .validateTextEdits({ path: filePath, edits: [probe] })
         .then(([v]) => {
           if (!v) return
+          if (v.invisible) {
+            // An OCR layer over a page picture: edit the picture instead
+            setTextDraft((d) =>
+              d && d.origIdx === origIdx && d.rect === rect ? asScanDraft(d, v) : d,
+            )
+            return
+          }
           if (v.reason) {
             // Only swap editors while the draft is untouched — yanking typed text
             // would be worse than the commit-time notice. rect identity pins the
@@ -4374,12 +4706,23 @@ export default function App() {
           (e.clientX - pageBox.left) / scale,
           (e.clientY - pageBox.top) / scale,
         )
+        const covers = scanPatches.get(origIdx) ?? []
         const block = blocks.find(
-          (b) => px >= b.rect[0] && px <= b.rect[2] && py >= b.rect[1] && py <= b.rect[3],
+          (b) =>
+            px >= b.rect[0] &&
+            px <= b.rect[2] &&
+            py >= b.rect[1] &&
+            py <= b.rect[3] &&
+            !coveredByScanPatch(b.rect, covers),
         )
         // Single-line blocks stay on the line path unless a pending block-level
-        // edit/move already owns them (startBlockEdit then reopens that edit)
-        if (block && (block.lines.length > 1 || pendingEditFor(origIdx, block))) {
+        // edit/move already owns them (startBlockEdit then reopens that edit).
+        // Words of a recognized scan have no text-layer span for the line path:
+        // every block there opens the block editor.
+        if (
+          block &&
+          (block.lines.length > 1 || pendingEditFor(origIdx, block) || ocrPages.has(origIdx))
+        ) {
           e.stopPropagation()
           const pre = caret
             ? (mapLineRangeToBlock(
@@ -4459,6 +4802,12 @@ export default function App() {
         .validateTextEdits({ path: filePath, edits: [probe] })
         .then(([v]) => {
           if (!v) return
+          if (v.invisible) {
+            setTextDraft((d) =>
+              d && !d.editId && d.origIdx === origIdx && d.rect === rect ? asScanDraft(d, v) : d,
+            )
+            return
+          }
           if (v.reason) {
             // The engine cannot locate this line: close the untouched draft with the
             // notice now instead of letting the user edit and fail at commit time.
@@ -4736,6 +5085,57 @@ export default function App() {
         ]
   }
 
+  /** Deletes a scan's own OCR run from the file along with a scan edit, so the old
+      words stop turning up in search. No preview: the run was never visible. */
+  const dropScanRunOp = (pageIndex: number, run: ScanRun) => ({
+    op: 'putTextEdit' as const,
+    input: {
+      pageIndex,
+      rect: run.rect,
+      oldText: run.oldText,
+      newText: '',
+      fontSize: run.fontSize,
+    },
+    scanLayer: true,
+  })
+
+  /** Replace words of a page picture: a patch over `cover`, the new text (none =
+      erase), and the file's own OCR run gone. The patch lands at once as plain
+      paper; the rule-keeping version (scan-edit.ts) replaces its pixels when
+      rendered — the same edit, so undo still removes it in one step. */
+  const commitScanEdit = (
+    origIdx: number,
+    cover: [number, number, number, number],
+    paper: string | undefined,
+    insert: TextInsertInput | null,
+    run: ScanRun | undefined,
+  ) => {
+    const rotate = ((pageGeom(origIdx).rot % 360) + 360) % 360
+    const patchId = newId()
+    applyEditOpsRef.current([
+      {
+        op: 'addImageEdit',
+        id: patchId,
+        input: scanPatchInput(origIdx, cover, paper, rotate),
+        scanPatch: true,
+      },
+      ...(insert ? [{ op: 'addTextInsert' as const, input: insert }] : []),
+      ...(run ? [dropScanRunOp(origIdx, run)] : []),
+    ])
+    const source = doc
+    if (!source) return
+    void renderScanPieces(source, origIdx, pageGeom(origIdx), cover, paper).then((pieces) => {
+      if (!pieces || outlineDocRef.current !== source) return
+      updateImageEdits((prev) =>
+        prev.map((e) =>
+          e.id === patchId && e.input.kind === 'insertImage'
+            ? { ...e, input: { ...e.input, image: pieces.patch } }
+            : e,
+        ),
+      )
+    })
+  }
+
   /** Background dry-run of a just-committed edit against the file. A span that doesn't
       line up with the underlying text objects would otherwise surface only at save time;
       dropping it immediately with a notice beats a save that silently skips it later. */
@@ -4746,6 +5146,33 @@ export default function App() {
       .then(([v]) => {
         // Stale result: the edit may have been saved or deleted while validation ran
         if (!v || !textEditsRef.current.some((e) => e.id === edit.id)) return
+        if (v.invisible) {
+          // The run is an OCR layer over a page picture: the edit as committed would
+          // change nothing visible, so it becomes a patch over the picture
+          applyTextEdits((prev) => prev.filter((e) => e.id !== edit.id))
+          const { input } = edit
+          const run: ScanRun | undefined =
+            v.reason === null
+              ? { rect: input.rect, oldText: input.oldText, fontSize: input.fontSize }
+              : undefined
+          if (input.translate) {
+            commitScanMove(input.pageIndex, input.rect, input.translate, run)
+            return
+          }
+          const rotate = ((pageGeom(input.pageIndex).rot % 360) + 360) % 360
+          commitScanEdit(
+            input.pageIndex,
+            scanCover(
+              input.pageIndex,
+              v.bounds ? unionCover(input.rect, v.bounds) : input.rect,
+              edit.paper,
+            ),
+            edit.paper,
+            scanInsertFromEdit(input, rotate),
+            run,
+          )
+          return
+        }
         if (v.reason) {
           applyTextEdits((prev) => prev.filter((e) => e.id !== edit.id))
           showNotice(t(edit.input.translate ? 'textBlockMoveNoMatch' : 'textEditNoMatch'))
@@ -4766,6 +5193,24 @@ export default function App() {
   const commitTextDraft = (): LocalTextEdit[] => {
     const d = textDraft
     if (!d) return textEdits
+    if (d.scan) {
+      // blur and the click that caused it both commit within one render: the
+      // second call still sees the closed draft and would patch a second time
+      if (textDraftRef.current !== d) return textEdits
+      textDraftRef.current = null
+      setTextDraft(null)
+      if (!scanDraftUntouched(d)) {
+        const rotate = ((pageGeom(d.origIdx).rot % 360) + 360) % 360
+        commitScanEdit(
+          d.origIdx,
+          d.cover ?? scanCoverRect(d.rect),
+          d.paper,
+          scanInsertFromDraft(d, rotate),
+          d.scanRun,
+        )
+      }
+      return textEdits
+    }
     const merged = mergeTextDraft(textEdits, d)
     if (merged === 'overflow') {
       // Keep the editor open so the user can shorten the text (or Escape out)
@@ -4865,6 +5310,55 @@ export default function App() {
     return { te, remove: none, kind: 'move' }
   }
 
+  /** Move a block of a page picture: copy its pixels to the new spot and cover the
+      old spot with paper (scan-edit.ts). The copy renders asynchronously, so the
+      result lands a moment after the drop. */
+  const commitScanMove = (
+    origIdx: number,
+    rect: readonly [number, number, number, number],
+    d: readonly [number, number],
+    run?: ScanRun,
+  ) => {
+    const geom = pageGeom(origIdx)
+    const rotate = ((geom.rot % 360) + 360) % 360
+    const paper = samplePaper(origIdx, rect)
+    const cover = scanCover(origIdx, rect, paper)
+    const delta: [number, number] = [d[0], d[1]]
+    // The words travel with their ink: a search layer at the new spot (the file's
+    // own run, or the recognized words under the cover)
+    const words: OcrWord[] = run
+      ? [{ text: run.oldText, rect: shiftRect(run.rect, delta), spaceAfter: false }]
+      : (ocrPages.get(origIdx)?.words ?? [])
+          .filter((w) => coveredByScanPatch(w.rect, [cover]))
+          .map((w) => ({ ...w, rect: shiftRect(w.rect, delta) }))
+    const source = doc
+    if (!source) return
+    void renderScanPieces(source, origIdx, geom, cover, paper).then((pieces) => {
+      if (outlineDocRef.current !== source) return // the document reloaded meanwhile
+      if (!pieces) {
+        showNotice(t('textBlockMoveNoMatch'))
+        return
+      }
+      applyEditOpsRef.current([
+        {
+          op: 'addImageEdit',
+          input: scanPatchInput(origIdx, cover, paper, rotate, pieces.patch),
+          scanPatch: true,
+        },
+        {
+          // the ink alone: the new spot keeps its own paper and lines
+          op: 'addImageEdit',
+          input: scanPatchInput(origIdx, shiftRect(cover, delta), paper, rotate, pieces.cutout),
+        },
+        ...buildOcrBakeInserts(origIdx, words, geom).map((input) => ({
+          op: 'addTextInsert' as const,
+          input,
+        })),
+        ...(run ? [dropScanRunOp(origIdx, run)] : []),
+      ])
+    })
+  }
+
   /** Commit a border-drag of a clustered block as a pending move (WPS-style); see
       planBlockMove. Returns the edit now carrying the block, null when nothing was
       committed. */
@@ -4874,6 +5368,10 @@ export default function App() {
     d: [number, number],
     edits: LocalTextEdit[] = textEdits,
   ): LocalTextEdit | null => {
+    if (ocrPages.has(origIdx)) {
+      commitScanMove(origIdx, block.rect, d)
+      return null
+    }
     const plan = planBlockMove(origIdx, block, d, edits)
     if (plan === 'overflow') {
       showNotice(t('textBlockOverflow'))
@@ -5607,6 +6105,8 @@ export default function App() {
   const friendlySaveError = (error: string): string => {
     const verify = /save-verify-failed pages=([\d,]+)/.exec(error)
     if (verify) return t('saveVerifyFailed', { pages: verify[1]!.split(',').join(', ') })
+    const locked = /save-target-locked code=(\w+)/.exec(error)
+    if (locked) return `${t('saveTargetLocked')} (${locked[1]})`
     return error
   }
 
@@ -5665,17 +6165,22 @@ export default function App() {
     fields: LocalFormField[] = savableFormFields,
   ) => ({
     markups: markups.map(({ id: _id, ...rest }) => rest),
+    ...(noteAuthor ? { annotationAuthor: noteAuthor } : {}),
     annotDeletes: annotDeletes.map((d): AnnotDeleteInput => ({
       pageIndex: d.annot.pageIndex,
       objNum: d.annot.objNum,
       subtype: d.annot.type,
       rect: d.annot.rect,
       // A note thread's comments all share the root's rect; contents disambiguates
-      ...(d.annot.type === 'note' ? { contents: d.annot.contents } : {}),
+      ...('contents' in d.annot
+        ? { contents: d.annot.contents, quadPoints: d.annot.quadPoints }
+        : {}),
     })),
     noteEdits: (noteFlush?.noteEdits ?? noteEdits).map((e): NoteEditInput => ({
       pageIndex: e.annot.pageIndex,
       objNum: e.annot.objNum,
+      subtype: e.annot.type,
+      quadPoints: e.annot.quadPoints,
       rect: e.annot.rect,
       oldContents: e.annot.contents,
       contents: e.contents,
@@ -5684,7 +6189,12 @@ export default function App() {
     textEdits: edits.map((e) => e.input),
     textInserts: [
       ...textInserts.map((insert) => insert.input),
-      ...ocrBakeInserts.map((insert) => insert.input),
+      ...collectOcrBakeInserts(
+        ocrPages,
+        scanPatches,
+        (i) => pageGeomRef.current(i),
+        ocrBakeCacheRef.current,
+      ),
     ],
     imageEdits: imageEdits.map((e) => e.input),
     staticFormFills,
@@ -5756,7 +6266,7 @@ export default function App() {
       edits !== textEdits ||
       noteFlush.drawings !== drawings ||
       noteFlush.noteEdits !== noteEdits ||
-      ocrBakeInserts.length > 0
+      hasOcrBakeInserts(ocrPages, scanPatches)
     if (!anythingToSave || !filePath) return Promise.resolve(!anythingToSave)
     // Writing a protection with no owner password would hand ownership to
     // anyone, so a protection change with both passwords empty is refused. An
@@ -5970,6 +6480,8 @@ export default function App() {
               {
                 pageIndex: ni,
                 objNum: e.annot.objNum,
+                subtype: e.annot.type,
+                quadPoints: e.annot.quadPoints,
                 rect: e.annot.rect,
                 oldContents: inFlightWrites.get(e.annot.objNum) ?? e.annot.contents,
                 contents: e.contents,
@@ -7293,7 +7805,7 @@ export default function App() {
   /** Pending edits the open draft stands in for (reopened / folded): the draft's probe
       erases their run, so they take the draft's erased state */
   const draftOwnedIds = useMemo(
-    () => new Set(textDraft ? [textDraft.editId, ...(textDraft.foldedIds ?? [])] : []),
+    () => draftOwnedEditIds(textDraft),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- same: identity fields only
     [textDraft?.editId, textDraft?.foldedIds],
   )
@@ -7402,7 +7914,7 @@ export default function App() {
         objNum: a.objNum,
         subtype: a.type,
         rect: a.rect,
-        ...(a.type === 'note' ? { contents: a.contents } : {}),
+        ...('contents' in a ? { contents: a.contents, quadPoints: a.quadPoints } : {}),
       }))
       const annotKey = excludedAnnots
         .map((a) => `${a.objNum}:${a.subtype}:${imageRectKey(a.rect)}`)
@@ -7590,6 +8102,8 @@ export default function App() {
             ? {
                 replyToSaved: {
                   objNum: root.saved.objNum,
+                  subtype: root.saved.type,
+                  quadPoints: root.saved.quadPoints,
                   rect: root.saved.rect,
                   contents: root.saved.contents,
                 },
@@ -7683,14 +8197,60 @@ export default function App() {
     else if ('canceled' in result) return { ok: true, canceled: true, flushed }
     return result as Exclude<R, { canceled: true }>
   }
+  /** Reloads the file a change just wrote, and keeps the file from *before* it as an Undo step */
+  const reloadWritten = async (before: ArrayBuffer): Promise<number> => {
+    const kept = writtenRef.current.undo
+    const pageCount = await loadDoc(filePath, doc)
+    const after = await window.pdfApi.readFile(filePath)
+    setWritten({ undo: [...kept.slice(-(MAX_WRITTEN_STEPS - 1)), { before, after }], redo: [] })
+    return pageCount
+  }
+
+  /** Undo or Redo of a change written at once, once no pending edit is left; false when there is none */
+  const stepWritten = (direction: 'undo' | 'redo'): boolean => {
+    const { undo: undoable, redo: redoable } = writtenRef.current
+    const steps = direction === 'undo' ? undoable : redoable
+    const step = steps[steps.length - 1]
+    if (!step || dirty || writtenStepBusyRef.current) return false
+    writtenStepBusyRef.current = true
+    void (async () => {
+      try {
+        const bytes = direction === 'undo' ? step.before : step.after
+        const result = await window.pdfApi.restoreFile({ path: filePath, bytes })
+        if (!result.ok) {
+          opFailed(result.error)
+          return
+        }
+        // the stored AI results follow the file put back, as after the change itself
+        await aiReadRef.current?.afterPageOperation().catch(() => null)
+        await loadDoc(filePath, doc)
+        setWritten(
+          direction === 'undo'
+            ? { undo: undoable.slice(0, -1), redo: [...redoable, step] }
+            : { undo: [...undoable, step], redo: redoable.slice(0, -1) },
+        )
+      } finally {
+        writtenStepBusyRef.current = false
+      }
+    })()
+    return true
+  }
+
   const rewriteInPlace = async (
     run: () => Promise<{ ok: true } | { ok: true; canceled: true } | { ok: false; error: string }>,
   ): Promise<FileOpResult> => {
-    const result = await runFileOp(run)
+    const held: { before?: ArrayBuffer } = {}
+    const result = await runFileOp(async () => {
+      held.before = await window.pdfApi.readFile(filePath)
+      return run()
+    })
     if (!result.ok || 'canceled' in result) return result
     // the stored AI results of the kept pages follow the rewritten file before it is read again
     await aiReadRef.current?.afterPageOperation().catch(() => null)
-    return { ok: true, pageCount: await loadDoc(filePath, doc) }
+    return {
+      ok: true,
+      pageCount: held.before ? await reloadWritten(held.before) : await loadDoc(filePath, doc),
+    }
   }
   const baseName = () => fileName.replace(/\.pdf$/i, '')
 
@@ -7775,6 +8335,7 @@ export default function App() {
     // the flush bakes the visible order into the file, so the anchor becomes its visible position
     const afterPageIndex = visListOf(orderRef.current).indexOf(afterOrigIdx)
     return flushThen(async () => {
+      const before = await window.pdfApi.readFile(filePath)
       const result = await window.pdfApi.insertPdf({ path: filePath, afterPageIndex })
       if (!result.ok) {
         opFailed(result.error)
@@ -7782,7 +8343,7 @@ export default function App() {
       }
       if ('canceled' in result) return
       await aiReadRef.current?.afterPageOperation().catch(() => null)
-      await loadDoc(filePath, doc)
+      await reloadWritten(before)
     })
   }
 
@@ -7877,6 +8438,218 @@ export default function App() {
     })
   }
 
+  // ── Pictures dropped from the OS as new pages ──
+  /** Thumbnail slot an image drag would land in: the visible index the pages go before */
+  const [imageDropSlot, setImageDropSlot] = useState<number | null>(null)
+  /** Page in the main view an image drag is over, and which side of it the pages go */
+  const [imageDropPage, setImageDropPage] = useState<{ origIdx: number; after: boolean } | null>(
+    null,
+  )
+  /** The page under the pointer in the main view, and whether it is over its lower half */
+  const pageDropAt = (e: ReactDragEvent): { origIdx: number; after: boolean } | null => {
+    const page = (e.target as HTMLElement | null)?.closest<HTMLElement>('.pdf-page[data-page]')
+    if (!page) return null
+    const r = page.getBoundingClientRect()
+    return { origIdx: Number(page.dataset.page), after: e.clientY >= (r.top + r.bottom) / 2 }
+  }
+  const imageDropAllowed = (e: ReactDragEvent): boolean =>
+    !readOnly &&
+    !!filePath &&
+    !!window.pdfApi.insertImagePages &&
+    dragCarriesPictures(e.dataTransfer)
+
+  /** Thumbnail slot under the pointer: before the thumb whose upper half it is over */
+  const thumbSlotAt = (container: HTMLElement, y: number): number =>
+    dropSlotAt(
+      Array.from(container.querySelectorAll<HTMLElement>('.pdf-thumb')).map((el) =>
+        el.getBoundingClientRect(),
+      ),
+      y,
+    )
+
+  /** Insert the dropped pictures, one page each, after a page (original index); -1 = front */
+  /** A page drop still reading, asking or writing: another drop would race its read-then-write */
+  const pageDropBusyRef = useRef(false)
+  const runPageDrop = async (work: () => Promise<void>): Promise<void> => {
+    if (pageDropBusyRef.current) return
+    pageDropBusyRef.current = true
+    try {
+      await work()
+    } finally {
+      pageDropBusyRef.current = false
+    }
+  }
+
+  const insertImagePages = async (afterOrigIdx: number, files: File[]): Promise<void> => {
+    const insert = window.pdfApi.insertImagePages
+    if (!filePath || !insert) return
+    if (readOnly) {
+      showNotice(readOnlyReason)
+      return
+    }
+    if (documentEncrypted || encryption !== null) {
+      showNotice(t('pageClipProtected'))
+      return
+    }
+    const pictures = files.filter(isPictureFile)
+    if (pictures.length === 0) {
+      showNotice(t('imagePagesNone'))
+      return
+    }
+    const read = await Promise.all(pictures.map(pageImageBytes))
+    const images = read.filter((b): b is Uint8Array => b !== null)
+    const skipped = read.length - images.length
+    if (images.length === 0) {
+      showNotice(t('imagePagesNone'))
+      return
+    }
+    // the new pages take the size of the page they follow (the first page for the front)
+    const order = visListOf(orderRef.current)
+    const neighbor = afterOrigIdx >= 0 ? afterOrigIdx : order[0]
+    const size =
+      neighbor !== undefined && (allSizes[neighbor] ?? blankSizeNow(neighbor))
+        ? geomDispSize(pageGeomRef.current(neighbor))
+        : { width: 595.28, height: 841.89 }
+    // the flush bakes the visible order into the file, so the anchor becomes its visible position
+    const afterPageIndex = afterOrigIdx >= 0 ? order.indexOf(afterOrigIdx) : -1
+    await flushThen(async () => {
+      const before = await window.pdfApi.readFile(filePath)
+      const result = await insert({
+        path: filePath,
+        afterPageIndex,
+        images,
+        paper: { w: size.width, h: size.height },
+      })
+      if (!result.ok) {
+        if (result.protected) showNotice(t('pageClipProtected'))
+        else opFailed(result.error)
+        return
+      }
+      await aiReadRef.current?.afterPageOperation().catch(() => null)
+      await reloadWritten(before)
+      // the reloaded file is in visible order: the new pages follow the anchor
+      const first = afterPageIndex + 1
+      setPageSel({
+        pages: Array.from({ length: result.insertedCount }, (_, i) => first + i),
+        anchor: first,
+      })
+      setPasteLanding(first)
+      const added = t('imagePagesAdded', { n: result.insertedCount })
+      showNotice(skipped > 0 ? `${added} · ${t('imagePagesSkipped', { n: skipped })}` : added)
+    })
+  }
+
+  // ── PDFs (and pictures) dropped on the thumbnails as new pages ──
+  /** The password prompt for a dropped PDF; its answer resolves `dropPwResolveRef` */
+  const [dropPw, setDropPw] = useState<{ name: string; value: string; wrong: boolean } | null>(null)
+  const dropPwResolveRef = useRef<((password: string | null) => void) | null>(null)
+  /** Ask for a dropped PDF's password; null = the person cancelled */
+  const askDropPassword = (name: string, wrong: boolean): Promise<string | null> =>
+    new Promise((resolve) => {
+      // a prompt left open must not wait forever behind a new one
+      dropPwResolveRef.current?.(null)
+      dropPwResolveRef.current = resolve
+      setDropPw({ name, value: '', wrong })
+    })
+  const answerDropPassword = (password: string | null) => {
+    const resolve = dropPwResolveRef.current
+    dropPwResolveRef.current = null
+    setDropPw(null)
+    resolve?.(password)
+  }
+  const pdfDropAllowed = (e: ReactDragEvent): boolean =>
+    !!filePath && !!window.pdfApi.insertDroppedPages && dragCarriesPdfs(e.dataTransfer)
+
+  /** Plain bytes of a dropped PDF, asking for its password when it has one; null = leave it out */
+  const unlockDroppedPdf = async (file: File): Promise<Uint8Array | null> => {
+    let bytes: Uint8Array
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer())
+    } catch {
+      return null
+    }
+    // an empty password also opens a file that only carries the author's limits
+    let outcome = await window.pdfApi.decryptPdf(bytes, '').catch(() => null)
+    let wrong = false
+    while (outcome && !outcome.ok && outcome.reason === 'wrong-password') {
+      const password = await askDropPassword(file.name, wrong)
+      if (password === null) return null
+      outcome = await window.pdfApi.decryptPdf(bytes, password).catch(() => null)
+      wrong = true
+    }
+    return outcome?.ok ? outcome.bytes : null
+  }
+
+  /** Insert dropped PDFs and pictures in drop order after a page (original index); -1 = front */
+  const insertDroppedFiles = async (afterOrigIdx: number, files: File[]): Promise<void> => {
+    const insert = window.pdfApi.insertDroppedPages
+    if (!filePath || !insert) return
+    if (readOnly) {
+      showNotice(readOnlyReason)
+      return
+    }
+    if (documentEncrypted || encryption !== null) {
+      showNotice(t('pageClipProtected'))
+      return
+    }
+    const items: Array<{ kind: 'pdf' | 'image'; bytes: Uint8Array }> = []
+    let skipped = 0
+    for (const { file, kind } of sortDroppedFiles(files)) {
+      const bytes =
+        kind === 'pdf'
+          ? await unlockDroppedPdf(file)
+          : kind === 'image'
+            ? await pageImageBytes(file)
+            : null
+      if (bytes && kind !== 'other') items.push({ kind, bytes })
+      else skipped++
+    }
+    if (items.length === 0) {
+      showNotice(t('pdfDropNone'))
+      return
+    }
+    // pictures take the size of the page they follow (the first page for the front)
+    const order = visListOf(orderRef.current)
+    const neighbor = afterOrigIdx >= 0 ? afterOrigIdx : order[0]
+    const size =
+      neighbor !== undefined && (allSizes[neighbor] ?? blankSizeNow(neighbor))
+        ? geomDispSize(pageGeomRef.current(neighbor))
+        : { width: 595.28, height: 841.89 }
+    // the flush bakes the visible order into the file, so the anchor becomes its visible position
+    const afterPageIndex = afterOrigIdx >= 0 ? order.indexOf(afterOrigIdx) : -1
+    await flushThen(async () => {
+      const before = await window.pdfApi.readFile(filePath)
+      const result = await insert({
+        path: filePath,
+        afterPageIndex,
+        items,
+        paper: { w: size.width, h: size.height },
+      })
+      if (!result.ok) {
+        if (result.protected) showNotice(t('pageClipProtected'))
+        else opFailed(result.error)
+        return
+      }
+      // nothing was written: no reload, and no Undo step that would do nothing
+      if (result.insertedCount === 0) {
+        showNotice(t('pdfDropNone'))
+        return
+      }
+      await aiReadRef.current?.afterPageOperation().catch(() => null)
+      await reloadWritten(before)
+      // the reloaded file is in visible order: the new pages follow the anchor
+      const first = afterPageIndex + 1
+      setPageSel({
+        pages: Array.from({ length: result.insertedCount }, (_, i) => first + i),
+        anchor: first,
+      })
+      setPasteLanding(first)
+      const added = t('pdfDropPagesAdded', { n: result.insertedCount })
+      const left = skipped + result.skippedCount
+      showNotice(left > 0 ? `${added} · ${t('pdfDropSkipped', { n: left })}` : added)
+    })
+  }
+
   /** Pending edit like a new slide in Slides: shows up at once, drags, undoes, lands in the file on save. -1 / null = first page */
   const insertBlankPage = (
     afterOrigIdx: number | null,
@@ -7900,21 +8673,100 @@ export default function App() {
     return { ok: true, pageIndex }
   }
 
-  const openSplitDlg = () => {
-    setSplitInput('1')
-    setSplitInvalid(false)
+  const openSplitDlg = (initialCuts?: number[]) => {
+    setSplitInitialCuts(initialCuts)
+    setSplitProgress(null)
+    setSplitBusy(false)
     setSplitDlg(true)
-  }
-
-  /** Split dialog confirm: every N pages becomes its own file (at least two output files) */
-  const confirmSplit = () => {
-    const n = Number(splitInput.trim())
-    if (!Number.isInteger(n) || n < 1 || n >= pageCount) {
-      setSplitInvalid(true)
+    // Resolve bookmarks from edited pendingOutline or embedded PDF outline
+    if (pendingOutline?.tree) {
+      const flat: SplitBookmarkEntry[] = []
+      const walkPending = (nodes: readonly OutlineEntryInput[], level: number) => {
+        if (level > 2) return
+        for (const node of nodes) {
+          const vis = visList.indexOf(node.pageIndex)
+          if (vis >= 0) flat.push({ title: node.title, level, page: vis + 1 })
+          if (node.children?.length) walkPending(node.children, level + 1)
+        }
+      }
+      walkPending(pendingOutline.tree, 1)
+      setSplitBookmarks(flat)
+      setSplitBookmarksLoading(false)
       return
     }
-    setSplitDlg(false)
-    void splitPdfToFolder(n)
+    if (!doc || !outline || outlineGenerated) {
+      setSplitBookmarks([])
+      setSplitBookmarksLoading(false)
+      return
+    }
+    setSplitBookmarksLoading(true)
+    const activeDoc = doc
+    const curVis = visList
+    void (async () => {
+      const flat: SplitBookmarkEntry[] = []
+      const walkOutline = async (nodes: readonly OutlineNode[], level: number) => {
+        if (level > 2) return
+        for (const node of nodes) {
+          let dest = node.dest
+          try {
+            if (typeof dest === 'string') dest = await activeDoc.getDestination(dest)
+            if (Array.isArray(dest) && dest[0] != null) {
+              const orig =
+                typeof dest[0] === 'number'
+                  ? dest[0]
+                  : await activeDoc.getPageIndex(
+                      dest[0] as Parameters<typeof activeDoc.getPageIndex>[0],
+                    )
+              const vis = curVis.indexOf(orig)
+              if (vis >= 0) flat.push({ title: node.title, level, page: vis + 1 })
+            }
+          } catch {
+            // Skip unresolvable destinations without failing the rest of the outline
+          }
+          if (node.items?.length) await walkOutline(node.items, level + 1)
+        }
+      }
+      await walkOutline(outline, 1)
+      if (outlineDocRef.current === activeDoc) {
+        setSplitBookmarks(flat)
+        setSplitBookmarksLoading(false)
+      }
+    })()
+  }
+
+  /** Split dialog confirm: flush unsaved edits, run plan in main, report completion */
+  const runSplitPlan = (plan: SplitPlanRequest, output: SplitOutputOptions) => {
+    void flushThen(async () => {
+      setSplitBusy(true)
+      setSplitProgress(null)
+      const stopProgress = window.pdfApi.onSplitPdfProgress?.((p) => setSplitProgress(p))
+      try {
+        const result = await window.pdfApi.splitPdf({
+          path: filePath,
+          plan,
+          baseName: baseName(),
+          output,
+        })
+        if (!result.ok) {
+          opFailed(result.error)
+          return
+        }
+        if ('canceled' in result) return
+        setSplitDlg(false)
+        const baseMsg =
+          result.count === 1
+            ? splitText(lang, 'splitDoneOne')
+            : splitText(lang, 'splitDone', { n: result.count })
+        const oversized = result.oversizedPages?.length
+          ? ` ${splitText(lang, 'splitOversizedWarn', { pages: formatPartPages(result.oversizedPages) })}`
+          : ''
+        showNotice(`${baseMsg}${oversized}`)
+      } finally {
+        stopProgress?.()
+        setSplitBusy(false)
+        setSplitProgress(null)
+      }
+    })
   }
 
   const mergePdf = () =>
@@ -8012,17 +8864,28 @@ export default function App() {
 
   // currentPage only tracks scroll, so it can outlive a page deletion
   const printCurrentPage = Math.max(1, Math.min(currentPage, pageCount))
-  const openPrintDlg = () => {
-    setPrintMode('all')
-    setPrintInput(String(printCurrentPage))
-    setPrintInvalid(false)
+  // The dialog mounts per open, so its range and layout options start fresh
+  const openPrintDlg = (initialDestination?: string) => {
+    setPrintJob(PRINT_JOB_IDLE)
+    setPrintDlgInitialDest(typeof initialDestination === 'string' ? initialDestination : undefined)
     setPrintDlg(true)
+  }
+
+  const runQuickPrintPdf = async (printerLabel: string) => {
+    if (!filePath || pageCount <= 0) return
+    showNotice(printLayoutText(lang, 'quickPrintSending', { printer: printerLabel }))
+    await runArrangedJob('print', createDefaultOptions(), null, {
+      job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+    })
   }
 
   /** Print: save first (markups/forms/page ops all into the file), then reload from the file to render, avoiding a destroyed old doc */
   // Synchronous re-entry guard: the menu accelerator and the renderer's own ⌘P can both
   // fire, and the `printing` state only updates after the async flush has started
   const printBusyRef = useRef(false)
+  // Page preparation of the current print path, shown in a toast with a cancel
+  const [printProgress, setPrintProgress] = useState<{ done: number; total: number } | null>(null)
+  const printAbortRef = useRef<AbortController | null>(null)
   // `pages` are 1-based file pages; the flush compacts the file to the visible
   // order first, so visible page v prints as file page v.
   const printDoc = async (pages?: number[], includeAnnotations = printAnnots) => {
@@ -8031,17 +8894,31 @@ export default function App() {
     try {
       await flushThen(async () => {
         setPrinting(true)
+        const controller = new AbortController()
+        printAbortRef.current = controller
         try {
-          const data = await window.pdfApi.readFile(filePath)
-          const pdoc = await getDocument({ data: new Uint8Array(data), ...DOC_OPTS }).promise
+          const data = await readFileBytes(window.pdfApi, filePath)
+          const task = getDocument({ data, password: passwordRef.current, ...DOC_OPTS })
           try {
-            await printPdf(pdoc, pages, { includeAnnotations })
+            const pdoc = await task.promise
+            await printPdf(pdoc, pages, {
+              includeAnnotations,
+              signal: controller.signal,
+              onProgress: (done, total) => setPrintProgress({ done, total }),
+            })
           } finally {
-            void pdoc.loadingTask.destroy()
+            void task.destroy()
           }
         } catch (err) {
-          opFailed(err instanceof Error ? err.message : String(err))
+          // A cancelled preparation prints nothing and is not an error
+          if (!controller.signal.aborted) {
+            const key = printPasswordErrorKey(err)
+            if (key) showNotice(t(key))
+            else opFailed(err instanceof Error ? err.message : String(err))
+          }
         } finally {
+          printAbortRef.current = null
+          setPrintProgress(null)
           setPrinting(false)
         }
       })
@@ -8050,25 +8927,194 @@ export default function App() {
     }
   }
 
-  /** Print dialog confirm: visible page numbers → 1-based file pages */
-  const confirmPrint = () => {
-    if (printMode === 'all') {
-      setPrintDlg(false)
-      void printDoc()
-      return
+  /** Picked thumbnails as 1-based visible pages, for the dialog's "picked pages" range */
+  const printPickedPages = useMemo(
+    () => pickedVisiblePages(pickedPages, visList),
+    [pickedPages, visList],
+  )
+
+  /** The print job's page sizes for the layout diagram; the flush saves the visible order */
+  const printPageSizes = (pages: number[] | undefined) =>
+    jobPageSizes(pages, pageCount, (visiblePage) => {
+      const origIdx = visList[visiblePage - 1]
+      if (origIdx === undefined || !(allSizes[origIdx] ?? blankSizeNow(origIdx))) return null
+      const g = pageGeom(origIdx)
+      return { width: g.pw, height: g.ph, rotate: g.rot, userUnit: g.userUnit ?? 1 }
+    })
+
+  const printLayoutEditor = (pages: number[] | null): PdfPrintLayoutEditor => ({
+    path: filePath,
+    pages,
+    includeAnnotations: printAnnots,
+    password: passwordRef.current,
+  })
+
+  const printLayoutFailureText = (failure: { error: string; code?: PrintLayoutErrorCode }) => {
+    const key = printPasswordErrorKey(failure.error)
+    if (key) return t(key)
+    if (failure.code)
+      return printLayoutIssueText(lang, { code: failure.code, message: failure.error })
+    return failure.error === PDF_PRINT_SAVE_RESTRICTED ? t('printSaveRestricted') : failure.error
+  }
+
+  /**
+   * Arranged print or save (any layout option on): pending edits are saved
+   * first, as for the current print, then the main process builds the job
+   * from the file. The dialog stays open with progress and closes on success.
+   */
+  const runArrangedJob = async (
+    kind: 'print' | 'save' | 'save-images',
+    options: PrintLayoutOptions,
+    pages: number[] | null,
+    opts?: {
+      job?: PrintJobOptions
+      image?: ImageExportOptions
+      overlays?: OverlayBundle
+    },
+  ) => {
+    if (printBusyRef.current) return
+    printBusyRef.current = true
+    const bridge = window.pdfApi.printLayout
+    setPrintJob({ progress: { done: 0, total: 0 }, error: null })
+    const stopProgress = bridge.onProgress((progress) => setPrintJob({ progress, error: null }))
+    try {
+      const result = await flushThen(async () => {
+        setPrinting(true)
+        try {
+          const base = {
+            options,
+            editor: printLayoutEditor(pages),
+            ...(opts?.overlays ? { overlays: opts.overlays } : {}),
+          }
+          if (kind === 'print') {
+            return await bridge.print({ ...base, ...(opts?.job ? { job: opts.job } : {}) })
+          }
+          if (kind === 'save') return await bridge.savePdf(base)
+          return await bridge.saveImages!({ ...base, image: opts!.image! })
+        } finally {
+          setPrinting(false)
+        }
+      })
+      if (result && !result.ok && !('aborted' in result)) {
+        const error = printLayoutFailureText(result)
+        if (printDlg) setPrintJob({ progress: null, error })
+        else {
+          setPrintJob(PRINT_JOB_IDLE)
+          showNotice(error)
+        }
+        return
+      }
+      setPrintJob(PRINT_JOB_IDLE)
+      if (shouldClosePrintDialog(result)) setPrintDlg(false)
+    } catch (err) {
+      setPrintJob({ progress: null, error: err instanceof Error ? err.message : String(err) })
+    } finally {
+      stopProgress()
+      printBusyRef.current = false
     }
-    if (printMode === 'current') {
-      setPrintDlg(false)
-      void printDoc([printCurrentPage])
-      return
+  }
+
+  /** Print pressed: system dialog with default options keeps the current path */
+  const confirmPrint = (
+    pages: number[] | undefined,
+    options: PrintLayoutOptions,
+    job: PrintJobOptions,
+    overlays?: OverlayBundle,
+  ) => {
+    routePrint(
+      options,
+      pages,
+      {
+        current: (...args) => {
+          setPrintDlg(false)
+          void printDoc(...args)
+        },
+        arranged: (jobPages) => void runArrangedJob('print', options, jobPages, { job, overlays }),
+      },
+      job,
+    )
+  }
+
+  const previewArranged = async (
+    pages: number[] | undefined,
+    ...[options, { signal, onProgress }]: Parameters<PrintLayoutPreviewRequest>
+  ): Promise<Uint8Array[]> => {
+    const bridge = window.pdfApi.printLayout
+    const stopProgress = bridge.onProgress(onProgress)
+    const onAbort = () => void bridge.cancel()
+    signal.addEventListener('abort', onAbort, { once: true })
+    try {
+      const result = await flushThen(() =>
+        bridge.preview({ options, editor: printLayoutEditor(pages ?? null) }),
+      )
+      if (!result) throw new Error('saving the pending edits failed')
+      if (!result.ok) {
+        if ('aborted' in result) throw new Error('canceled')
+        const error = printLayoutFailureText(result)
+        if (!signal.aborted && printPasswordErrorKey(result.error)) showNotice(error)
+        throw new Error(error)
+      }
+      return result.faces.map((face) => face.png)
+    } finally {
+      signal.removeEventListener('abort', onAbort)
+      stopProgress()
     }
-    const pages = parsePageRanges(printInput, pageCount)
-    if (!pages || pages.length === 0) {
-      setPrintInvalid(true)
-      return
+  }
+
+  const previewPdfFaces = async (
+    pages: number[] | undefined,
+    options: PrintLayoutOptions,
+    faceIndices: number[],
+    longSidePx: number,
+    overlays: OverlayBundle | undefined,
+    signal: AbortSignal,
+  ) => {
+    signal.throwIfAborted()
+    const bridge = window.pdfApi.printLayout
+    const editorKey = `${filePath}|${pages?.join(',') ?? 'all'}|ann:${printAnnots ? 1 : 0}`
+    const optionsKey = `${JSON.stringify(options)}:${overlays ? overlays.stamps.length : 0}`
+    const result = await bridge.previewFaces!({
+      options,
+      editor: printLayoutEditor(pages ?? null),
+      editorKey,
+      optionsKey,
+      faceIndices,
+      longSidePx,
+      ...(overlays ? { overlays } : {}),
+    })
+    signal.throwIfAborted()
+    if (!result.ok) {
+      if ('aborted' in result) throw new Error('canceled')
+      const error = printLayoutFailureText(result)
+      if (printPasswordErrorKey(result.error)) showNotice(error)
+      throw new Error(error)
     }
+    return { totalFaces: result.totalFaces, faceSizes: result.faceSizes, faces: result.faces }
+  }
+
+  const closePdfPreview = useCallback(() => {
+    void window.pdfApi.printLayout.closePreview?.()
+  }, [])
+
+  const listPdfPrinters = useCallback(
+    () => window.pdfApi?.printLayout?.listPrinters?.() ?? Promise.resolve([]),
+    [],
+  )
+
+  const printLabelSpecStore = useMemo<PrintLabelSpecStore>(
+    () => ({
+      load: () => window.pdfApi.printLayout.getLabelSpec(),
+      save: async (spec) => {
+        const result = await window.pdfApi.printLayout.setLabelSpec(spec)
+        if (!result.ok) throw new Error(result.error)
+      },
+    }),
+    [],
+  )
+
+  const closePrintDlg = () => {
+    if (printJob.progress) void window.pdfApi.printLayout.cancel()
     setPrintDlg(false)
-    void printDoc(pages)
   }
 
   /** Capability surface for AI tools; rebuilt each render (AiPanel mirrors it via refs to get the latest) */
@@ -8115,9 +9161,8 @@ export default function App() {
     let deletedMarkups = 0
     for (const d of annotDeletes) {
       if (deleted.has(d.annot.pageIndex)) continue // its whole page is already excluded
-      if (d.annot.type === 'note') {
-        if (d.annot.inReplyTo === null) deletedThreads++
-      } else deletedMarkups++
+      if ('inReplyTo' in d.annot && d.annot.inReplyTo === null) deletedThreads++
+      if (d.annot.type !== 'note') deletedMarkups++
     }
     // scan still running: "unknown" must not read as "none" — a run started right
     // after open would otherwise never hear the file carries review feedback
@@ -8268,23 +9313,34 @@ export default function App() {
       ])
     },
     editText: async (raw) => {
-      const resolved = resolveTextEdit(textEditsRef.current, raw)
-      if ('reason' in resolved) return resolved.reason
-      const { input, replaces, moveBy } = resolved
-      let cover: [number, number, number, number] | undefined
-      if (filePath) {
-        try {
-          const [v] = await window.pdfApi.validateTextEdits({ path: filePath, edits: [input] })
-          if (v?.reason) return v.reason
-          cover = v?.bounds
-        } catch {
-          /* best-effort: the save path skips-and-reports unmatched edits anyway */
-        }
-      }
-      const te: LocalTextEdit = { id: newId(), input, cover, moveBy }
-      const gone = new Set(replaces.map((e) => e.id))
+      const planned = await planAiTextEdit(
+        () => textEditsRef.current,
+        raw,
+        filePath
+          ? async (e) => (await window.pdfApi.validateTextEdits({ path: filePath, edits: [e] }))[0]
+          : null,
+      )
+      if ('reason' in planned) return planned.reason
+      const { input, cover, baseColor, owner, gone, moveBy } = planned
+      // Display-only look of the run (what the user's own editor seeds): the page
+      // color behind it, its ink and a look-alike of its face
+      const paper = owner?.paper ?? samplePaper(input.pageIndex, input.rect)
+      const baseInk = owner?.baseInk ?? (baseColor ? visibleInk(baseColor, paper) : undefined)
+      const baseFont =
+        owner?.baseFont ??
+        (planned.lineEdit
+          ? ((await docFontIn(input.pageIndex, input.rect)) ?? undefined)
+          : undefined)
+      const te: LocalTextEdit = owner
+        ? { ...owner, input, cover: cover ?? owner.cover }
+        : { id: newId(), input, cover, moveBy, paper, baseInk, baseFont }
       const prev = textEditsRef.current
-      const plan = applyEditOpsRef.current(textEditListOps(prev, patchPendingEdits(prev, te, gone)))
+      if (owner && !prev.some((e) => e.id === owner.id)) {
+        return 'the pending edits changed while the edit was validated; retry'
+      }
+      const plan = applyEditOpsRef.current(
+        textEditListOps(prev, patchPendingEdits(prev, te, gone, owner ? 'replace' : 'upsert')),
+      )
       return plan.failures[0]?.error ?? null
     },
     moveTextBlock: async (origIdx, block, d) => {
@@ -8415,6 +9471,54 @@ export default function App() {
     splitPdf: splitPdfToFolder,
     splitPages: splitPagesToFile,
     mergePages: mergePagesToFile,
+  }
+  /** the AI panel's surface: the edit batches its calls apply count as the run's */
+  const aiPanelApi = withAiEditScope(aiApi, aiEditDepthRef)
+
+  /** A pending text insert's line width in PDF pt, in the face its preview uses */
+  const measureInsertLine = (line: string, fontSize: number, insert: LocalTextInsert): number => {
+    const family =
+      (insert.input.font ? EDIT_FONT_BY_ID.get(insert.input.font)?.css : undefined) ??
+      getComputedStyle(document.body).fontFamily
+    // synthetic bold (no explicit face) is a stroke that keeps the regular advances
+    const weight = boldToken(insert.input.bold, !!insert.input.font)
+    const style = `${insert.input.italic ? 'italic ' : ''}${weight ? `${weight} ` : ''}`
+    // the preview draws at 0.92 of the size (textInsertPreviewStyle)
+    return measureTextWidth(line, `${style}${fontSize * 0.92}px ${family}`)
+  }
+  /** a page's current geometry for the marks, or null before its size is known */
+  const markGeom = (origIdx: number): PageGeom | null =>
+    (allSizes[origIdx] ?? blankSizeNow(origIdx)) ? pageGeom(origIdx) : null
+
+  /** The changes card of an AI run: what it applied, taking it back, its marks. */
+  const aiChanges: PdfAiChanges = {
+    begin: () => {
+      setAiMarks(null)
+      aiRunRef.current = { id: ++aiRunSeqRef.current, snaps: [], ops: 0 }
+    },
+    end: () => {
+      const run = aiRunRef.current
+      aiRunRef.current = null
+      if (!run || run.snaps.length === 0) return null
+      const current = snapshot()
+      const marks = runMarks(run.snaps[0]!, current, measureInsertLine, markGeom)
+      const lines = runChangeLines(run.snaps[0]!, current)
+      setAiMarks(marks.length > 0 ? { run: run.id, marks } : null)
+      return { id: run.id, snaps: run.snaps, ops: run.ops, ...(lines.length > 0 ? { lines } : {}) }
+    },
+    revert: (run: PdfAiRun) => {
+      const verdict = runRevertVerdict(run.snaps, undoStack)
+      if (verdict !== 'ok') return verdict
+      const next = revertedStacks(run.snaps, undoStack, redoStack, snapshot())
+      setUndoStack(next.undo)
+      setRedoStack(next.redo)
+      applySnapshot(next.restore)
+      coalesceKeyRef.current = null
+      setAiMarks((prev) => (prev?.run === run.id ? null : prev))
+      return 'reverted'
+    },
+    clearMarks: () => setAiMarks(null),
+    markedRun: aiMarks?.run ?? null,
   }
 
   /**
@@ -8865,6 +9969,32 @@ export default function App() {
   // dialog (Save As carries the target it already picked)
   useEffect(() => window.pdfApi.onConvertDialogRequest((request) => setConvertDialog(request)), [])
 
+  // PDF Tools window → "Cut visually in editor" opens this tab and asks for the Split dialog
+  const openSplitDlgRef = useRef(openSplitDlg)
+  openSplitDlgRef.current = openSplitDlg
+  const splitReadyRef = useRef(false)
+  splitReadyRef.current = status === 'ready' && pageCount > 1 && !readOnly
+  useEffect(() => {
+    void window.pdfApi.takeSplitDialogRequest?.().then((waiting) => {
+      if (!waiting) return
+      if (splitReadyRef.current) openSplitDlgRef.current()
+      else pendingSplitRequestRef.current = true
+    })
+  }, [])
+  useEffect(() => {
+    return window.pdfApi.onSplitDialogRequest?.(() => {
+      void window.pdfApi.takeSplitDialogRequest?.()
+      if (splitReadyRef.current) openSplitDlgRef.current()
+      else pendingSplitRequestRef.current = true
+    })
+  }, [])
+  useEffect(() => {
+    if (pendingSplitRequestRef.current && status === 'ready' && pageCount > 1 && !readOnly) {
+      pendingSplitRequestRef.current = false
+      openSplitDlgRef.current()
+    }
+  }, [status, pageCount, readOnly])
+
   // Shortcuts: ⌘S/⌘F/⌘P/⌘±/⌘0 + page navigation (only ⌘ combos kept while an input control is focused)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -8876,9 +10006,9 @@ export default function App() {
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable)
-      if (!shouldHandleDocumentUndo(e.target, e.key, e.metaKey || e.ctrlKey)) return
+      if (!shouldHandleDocumentUndo(e.target, e.key, e.metaKey || e.ctrlKey, e.code)) return
       if (e.metaKey || e.ctrlKey) {
-        const k = e.key.toLowerCase()
+        const k = shortcutLetterOf(e) ?? e.key.toLowerCase()
         if (ribbonTab === 'formDesign' && !formDesignPreview && !inEditable) {
           if (k === 'c' && selectedFormFieldIds.length > 0) {
             e.preventDefault()
@@ -8978,6 +10108,12 @@ export default function App() {
         return
       }
       if (inEditable) return
+      // with the selection bar up, H is its highlight shortcut
+      if (!selPopup && isHandToolKey(e)) {
+        e.preventDefault()
+        toggleHandTool()
+        return
+      }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedFormFieldIds.length > 0) {
         e.preventDefault()
         deleteSelectedFormFields()
@@ -9046,7 +10182,7 @@ export default function App() {
           el.scrollTop += action.delta
           break
         case 'stepPage': {
-          const target = stepPage(visList, spread, currentPage, action.dir)
+          const target = stepPage(visList, layout, currentPage, action.dir)
           scrollToPage(target)
           if (inThumbs) {
             const thumbEl = thumbsRef.current?.querySelector<HTMLElement>(
@@ -9063,8 +10199,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  // Ctrl/⌘ + wheel zoom (native listener: React's wheel is passive and can't preventDefault)
+  // Ctrl/⌘ + wheel zoom (native listener: React's wheel is passive and can't preventDefault).
+  // Five percentage points per notch whatever the OS scroll setting; a pinch moves in the
+  // same steps. The classifier lives in a ref: the listener below is re-attached per render.
   const queuedScaleRef = useRef<number | null>(null)
+  const zoomWheelRef = useRef<ReturnType<typeof createZoomWheelClassifier> | null>(null)
   useLayoutEffect(() => {
     queuedScaleRef.current = null
   }, [scale])
@@ -9150,11 +10289,13 @@ export default function App() {
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return
       e.preventDefault()
-      if (e.deltaY === 0) return
-      // Accumulate against the queued scale so a fast pinch loses no ticks between renders
+      zoomWheelRef.current ??= createZoomWheelClassifier()
+      const intent = zoomWheelRef.current.feed(e, e.timeStamp)
+      if (!intent) return
+      // Step from the queued scale so a fast pinch loses no ticks between renders
       const committed = layoutRef.current.scale
       const current = queuedScaleRef.current ?? committed
-      const next = clampScale(current - e.deltaY * 0.006)
+      const next = wheelZoomStep(current, intent === 'zoom-in' ? 1 : -1, MIN_SCALE, MAX_SCALE)
       if (next === current) return
       if (next === committed) {
         // nets out to no change: the queue must still be overridden, else an intermediate
@@ -9275,8 +10416,16 @@ export default function App() {
     }
   }
 
-  /** Converter dropdown › Markdown / EPUB → the conversion dialog */
-  const openConvertDialog = (format: PdfReflowFormat): void => {
+  /**
+   * Converter dropdown › Markdown / EPUB → the conversion dialog. A Markdown
+   * result opens in the Markdown editor: while that is off the shell asks first
+   * (editor choice spec 7.3); an EPUB is only shown in its folder.
+   */
+  const openConvertDialog = async (format: PdfReflowFormat): Promise<void> => {
+    if (format === 'md' && filePath && window.pdfApi?.askBeforeConvert) {
+      const answer = await window.pdfApi.askBeforeConvert({ source: filePath, format })
+      if (answer === 'cancel') return
+    }
     setConvertDialog({ format })
   }
 
@@ -9368,39 +10517,41 @@ export default function App() {
             />
           )}
         </div>
-        <button
-          className="rb-big"
-          disabled={readOnly}
-          data-tip={t('underline')}
-          onClick={() => applyMarkup('underline')}
-        >
-          <span className="rb-big-icon">
-            <IconUnderline />
-          </span>
-          <span>{t('underline')}</span>
-        </button>
-        <button
-          className="rb-big"
-          disabled={readOnly}
-          data-tip={t('squiggly')}
-          onClick={() => applyMarkup('squiggly')}
-        >
-          <span className="rb-big-icon">
-            <IconSquiggly />
-          </span>
-          <span>{t('squiggly')}</span>
-        </button>
-        <button
-          className="rb-big"
-          disabled={readOnly}
-          data-tip={t('strikeout')}
-          onClick={() => applyMarkup('strikeout')}
-        >
-          <span className="rb-big-icon">
-            <IconStrike />
-          </span>
-          <span>{t('strikeout')}</span>
-        </button>
+        <div className="rb-col rb-col-3">
+          <button
+            className="rb-small"
+            disabled={readOnly}
+            data-tip={t('underline')}
+            onClick={() => applyMarkup('underline')}
+          >
+            <span className="rb-small-icon">
+              <IconUnderline />
+            </span>
+            <span>{t('underline')}</span>
+          </button>
+          <button
+            className="rb-small"
+            disabled={readOnly}
+            data-tip={t('squiggly')}
+            onClick={() => applyMarkup('squiggly')}
+          >
+            <span className="rb-small-icon">
+              <IconSquiggly />
+            </span>
+            <span>{t('squiggly')}</span>
+          </button>
+          <button
+            className="rb-small"
+            disabled={readOnly}
+            data-tip={t('strikeout')}
+            onClick={() => applyMarkup('strikeout')}
+          >
+            <span className="rb-small-icon">
+              <IconStrike />
+            </span>
+            <span>{t('strikeout')}</span>
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -9462,20 +10613,7 @@ export default function App() {
           className={`rb-big${handTool ? ' active' : ''}`}
           data-tip={t('handToolTip')}
           aria-pressed={handTool}
-          onClick={() => {
-            if (!handTool) {
-              setDrawTool(null)
-              setEditTextMode(false)
-              setEditImageMode(false)
-              setPendingSign(null)
-              setImagePick(null)
-              setPendingTextInsert(null)
-              setTextDraft(null)
-              setPendingStaticFill(null)
-              setFormDesignTool(null)
-            }
-            setHandTool((v) => !v)
-          }}
+          onClick={toggleHandTool}
         >
           <span className="rb-big-icon">
             <IconHand />
@@ -9755,17 +10893,33 @@ export default function App() {
           <span className="rb-big-icon">{spread === 2 ? <IconSinglePage /> : <IconSpread />}</span>
           <span>{spread === 2 ? t('singlePage') : t('twoPage')}</span>
         </button>
-        <button
-          className={`rb-big${bilingualOn ? ' active' : ''}`}
-          data-tip={t('blToggleTip')}
-          aria-pressed={bilingualOn}
-          onClick={() => applyViewMode(toggleBilingual(!bilingualOn, spread))}
-        >
-          <span className="rb-big-icon">
-            <IconAiTranslate />
-          </span>
-          <span>{t('blToggle')}</span>
-        </button>
+        {spread === 2 && (
+          <button
+            className={`rb-big${separateCover ? ' active' : ''}`}
+            data-tip={t('separateCover')}
+            aria-label={t('separateCover')}
+            aria-pressed={separateCover}
+            onClick={() => applyViewMode({ spread, bilingual: bilingualOn }, !separateCover)}
+          >
+            <span className="rb-big-icon">
+              <IconSpreadCover />
+            </span>
+            <span>{t('separateCover')}</span>
+          </button>
+        )}
+        {aiOn && (
+          <button
+            className={`rb-big${bilingualOn ? ' active' : ''}`}
+            data-tip={t('blToggleTip')}
+            aria-pressed={bilingualOn}
+            onClick={() => applyViewMode(toggleBilingual(!bilingualOn, spread))}
+          >
+            <span className="rb-big-icon">
+              <IconAiTranslate />
+            </span>
+            <span>{t('blToggle')}</span>
+          </button>
+        )}
         <button
           className={`rb-big${nightMode ? ' active' : ''}`}
           data-tip={t('nightMode')}
@@ -9776,29 +10930,33 @@ export default function App() {
           </span>
           <span>{t('nightMode')}</span>
         </button>
-        <button
-          className={`rb-big${passageMarks ? ' active' : ''}`}
-          data-tip={t('rdUnderlinesTip')}
-          aria-pressed={passageMarks}
-          onClick={() => setPassageMarks((v) => !v)}
-        >
-          <span className="rb-big-icon">
-            <IconPassageMarks />
-          </span>
-          <span>{t('rdUnderlines')}</span>
-        </button>
-        <button
-          className={`rb-big${highlightPreview ? ' active' : ''}`}
-          data-tip={t('hlPreviewTip')}
-          data-action="highlight-preview"
-          aria-pressed={highlightPreview}
-          onClick={() => setHighlightPreviewSwitch(togglePreview)}
-        >
-          <span className="rb-big-icon">
-            <IconHighlightPreview />
-          </span>
-          <span>{t('hlPreview')}</span>
-        </button>
+        {aiOn && (
+          <>
+            <button
+              className={`rb-big${passageMarks ? ' active' : ''}`}
+              data-tip={t('rdUnderlinesTip')}
+              aria-pressed={passageMarks}
+              onClick={() => setPassageMarks((v) => !v)}
+            >
+              <span className="rb-big-icon">
+                <IconPassageMarks />
+              </span>
+              <span>{t('rdUnderlines')}</span>
+            </button>
+            <button
+              className={`rb-big${highlightPreview ? ' active' : ''}`}
+              data-tip={t('hlPreviewTip')}
+              data-action="highlight-preview"
+              aria-pressed={highlightPreview}
+              onClick={() => setHighlightPreviewSwitch(togglePreview)}
+            >
+              <span className="rb-big-icon">
+                <IconHighlightPreview />
+              </span>
+              <span>{t('hlPreview')}</span>
+            </button>
+          </>
+        )}
       </div>
     </div>
   )
@@ -9824,7 +10982,7 @@ export default function App() {
             className="qa-btn"
             data-tip={`${t('undo')} (${platformShortcuts('⌘Z')})`}
             aria-label={`${t('undo')} (${platformShortcuts('⌘Z')})`}
-            disabled={undoStack.length === 0}
+            disabled={undoStack.length === 0 && written.undo === 0}
             onClick={undo}
           >
             <IconUndo />
@@ -9833,11 +10991,23 @@ export default function App() {
             className="qa-btn"
             data-tip={`${t('redo')} (${platformShortcuts('⇧⌘Z')})`}
             aria-label={`${t('redo')} (${platformShortcuts('⇧⌘Z')})`}
-            disabled={redoStack.length === 0}
+            disabled={redoStack.length === 0 && written.redo === 0}
             onClick={redo}
           >
             <IconRedo />
           </button>
+          <QuickPrintButton
+            lang={lang}
+            disabled={!filePath || pageCount <= 0}
+            busy={printing || !!printJob.progress}
+            saveRestricted={documentEncrypted || encryption !== null}
+            listPrinters={listPdfPrinters}
+            prefStore={window.pdfApi?.printLayout}
+            getPageCount={() => pageCount}
+            onOpenDialog={(dest) => openPrintDlg(dest)}
+            onQuickPrint={runQuickPrintPdf}
+            onNoPrinter={(msg) => showNotice(msg)}
+          />
           <span className="qa-sep" />
           <label className={`autosave-toggle${autoSave ? ' on' : ''}`} data-tip={t('autoSaveTip')}>
             <span className="autosave-knob" />
@@ -9907,965 +11077,1117 @@ export default function App() {
             </span>
           )}
         </div>
-        <div className="ribbon-body" data-ribbon-body="">
-          {ribbonTab === 'home' && (
-            <>
-              {/* ---- AI (first slot: entry + one-click AI actions, docs parity) ---- */}
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  <button
-                    className={`rb-big ai-entry${aiCollapsed ? '' : ' active'}`}
-                    data-tip={t('aiOpenAssistant')}
-                    onClick={() => setAiCollapsed((v) => !v)}
-                  >
-                    <span className="rb-big-icon">
-                      <AiMark size={26} />
-                    </span>
-                    <span>{aiSubscriptionText(lang, 'aiAssistant')}</span>
-                  </button>
-                  <button
-                    className="rb-big ai-entry"
-                    data-tip={t('aiSummarizeBtn')}
-                    onClick={() =>
-                      runAiPreset(
-                        t(aiSelection ? 'aiQuickSummarySelPrompt' : 'aiQuickSummaryPrompt'),
-                      )
-                    }
-                  >
-                    <span className="rb-big-icon">
-                      <span className="ai-feature-icon" aria-hidden="true">
-                        <IconAiSummarize />
-                      </span>
-                    </span>
-                    <span>{t('aiSummarizeBtn')}</span>
-                  </button>
-                  <button
-                    className="rb-big ai-entry"
-                    data-tip={t('aiKeyPointsBtn')}
-                    onClick={() =>
-                      runAiPreset(
-                        t(aiSelection ? 'aiQuickKeyPointsSelPrompt' : 'aiQuickKeyPointsPrompt'),
-                      )
-                    }
-                  >
-                    <span className="rb-big-icon">
-                      <span className="ai-feature-icon" aria-hidden="true">
-                        <IconAiKeyPoints />
-                      </span>
-                    </span>
-                    <span>{t('aiKeyPointsBtn')}</span>
-                  </button>
-                  <div className="rb-drop-wrap" ref={aiReadWrapRef}>
-                    <button
-                      className={`rb-big ai-entry${aiReadMenuOpen ? ' active' : ''}`}
-                      data-tip={t('arButtonTip')}
-                      data-action="ai-read-menu"
-                      onClick={() => setAiReadMenuOpen((v) => !v)}
-                    >
-                      <span className="rb-big-icon">
-                        <span className="ai-feature-icon" aria-hidden="true">
-                          <IconAiReadPages />
-                        </span>
-                        <RbCaret />
-                      </span>
-                      <span>{t('arButton')}</span>
-                    </button>
-                    {aiReadMenuOpen && (
-                      <div className="rb-drop rb-menu">
+        <div className="ribbon-band" data-ribbon-body="">
+          <div className="ribbon-body" ref={ribbonBodyRef}>
+            {ribbonTab === 'home' && (
+              <>
+                {/* ---- AI (first slot: entry + one-click AI actions, docs parity) ---- */}
+                {aiOn && (
+                  <>
+                    <div className="ribbon-group">
+                      <div className="ribbon-group-items">
                         <button
-                          data-action="ai-read-open"
+                          className={`rb-big ai-entry${aiCollapsed ? '' : ' active'}`}
+                          data-tip={t('aiOpenAssistant')}
+                          onClick={() => setAiCollapsed((v) => !v)}
+                        >
+                          <span className="rb-big-icon">
+                            <AiMark size={26} />
+                          </span>
+                          <span>{aiSubscriptionText(lang, 'aiAssistant')}</span>
+                        </button>
+                        <button
+                          className="rb-big ai-entry"
+                          data-tip={t('aiSummarizeBtn')}
+                          onClick={() =>
+                            runAiPreset(
+                              t(aiSelection ? 'aiQuickSummarySelPrompt' : 'aiQuickSummaryPrompt'),
+                            )
+                          }
+                        >
+                          <span className="rb-big-icon">
+                            <span className="ai-feature-icon" aria-hidden="true">
+                              <IconAiSummarize />
+                            </span>
+                          </span>
+                          <span>{t('aiSummarizeBtn')}</span>
+                        </button>
+                        <button
+                          className="rb-big ai-entry"
+                          data-tip={t('aiKeyPointsBtn')}
+                          onClick={() =>
+                            runAiPreset(
+                              t(
+                                aiSelection
+                                  ? 'aiQuickKeyPointsSelPrompt'
+                                  : 'aiQuickKeyPointsPrompt',
+                              ),
+                            )
+                          }
+                        >
+                          <span className="rb-big-icon">
+                            <span className="ai-feature-icon" aria-hidden="true">
+                              <IconAiKeyPoints />
+                            </span>
+                          </span>
+                          <span>{t('aiKeyPointsBtn')}</span>
+                        </button>
+                        <div className="rb-drop-wrap" ref={aiReadWrapRef}>
+                          <button
+                            className={`rb-big ai-entry${aiReadMenuOpen ? ' active' : ''}`}
+                            data-tip={t('arButtonTip')}
+                            data-action="ai-read-menu"
+                            onClick={() => setAiReadMenuOpen((v) => !v)}
+                          >
+                            <span className="rb-big-icon">
+                              <span className="ai-feature-icon" aria-hidden="true">
+                                <IconAiReadPages />
+                              </span>
+                              <RbCaret />
+                            </span>
+                            <span>{t('arButton')}</span>
+                          </button>
+                          {aiReadMenuOpen && (
+                            <div className="rb-drop rb-menu">
+                              <button
+                                data-action="ai-read-open"
+                                onClick={() => {
+                                  setAiReadMenuOpen(false)
+                                  const answer = aiReadRef.current?.requestOpen(null)
+                                  if (answer && 'running' in answer)
+                                    showNotice(t('arBusy', answer.running))
+                                  else if (!answer || 'unavailable' in answer)
+                                    showNotice(t('arUnavailable'))
+                                }}
+                              >
+                                {t('arMenuRead')}
+                              </button>
+                              <button
+                                data-action="ai-read-delete"
+                                onClick={() => {
+                                  setAiReadMenuOpen(false)
+                                  void aiReadRef.current?.deleteStored()
+                                }}
+                              >
+                                {t('arMenuDelete')}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          className="rb-big ai-entry"
+                          data-tip={t('trButtonTip')}
+                          data-action="translate-open"
                           onClick={() => {
-                            setAiReadMenuOpen(false)
-                            const answer = aiReadRef.current?.requestOpen(null)
+                            const answer = translateRef.current?.requestOpen({
+                              lang: null,
+                              pages: null,
+                            })
                             if (answer && 'running' in answer)
                               showNotice(t('arBusy', answer.running))
                             else if (!answer || 'unavailable' in answer)
-                              showNotice(t('arUnavailable'))
+                              showNotice(t('trUnavailable'))
                           }}
                         >
-                          {t('arMenuRead')}
+                          <span className="rb-big-icon">
+                            <span className="ai-feature-icon" aria-hidden="true">
+                              <IconAiTranslate />
+                            </span>
+                          </span>
+                          <span>{t('trButton')}</span>
                         </button>
                         <button
-                          data-action="ai-read-delete"
+                          className="rb-big ai-entry"
+                          data-tip={readOnly ? t('hlReadOnly') : t('hlButtonTip')}
+                          data-action="highlight-open"
                           onClick={() => {
-                            setAiReadMenuOpen(false)
-                            void aiReadRef.current?.deleteStored()
+                            // opens the start window only; a read-only document shows why it cannot start
+                            const answer = highlightRef.current?.requestOpen()
+                            if (answer && 'running' in answer)
+                              showNotice(t('arBusy', answer.running))
+                            else if (!answer || 'unavailable' in answer)
+                              showNotice(t('hlUnavailable'))
                           }}
                         >
-                          {t('arMenuDelete')}
+                          <span className="rb-big-icon">
+                            <span className="ai-feature-icon" aria-hidden="true">
+                              <IconHighlightPreview />
+                            </span>
+                          </span>
+                          <span>{t('hlButton')}</span>
                         </button>
                       </div>
-                    )}
+                    </div>
+                    <div className="ribbon-sep" />
+                  </>
+                )}
+                {markupGroup}
+                <div className="ribbon-sep" />
+                {/* Edit entries lead; Search moved after page/zoom (⌘F is the common path) */}
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    {editTextBtn}
+                    {insertTextBtn}
                   </div>
-                  <button
-                    className="rb-big ai-entry"
-                    data-tip={t('trButtonTip')}
-                    data-action="translate-open"
-                    onClick={() => {
-                      const answer = translateRef.current?.requestOpen({ lang: null, pages: null })
-                      if (answer && 'running' in answer) showNotice(t('arBusy', answer.running))
-                      else if (!answer || 'unavailable' in answer) showNotice(t('trUnavailable'))
-                    }}
-                  >
-                    <span className="rb-big-icon">
-                      <span className="ai-feature-icon" aria-hidden="true">
-                        <IconAiTranslate />
-                      </span>
-                    </span>
-                    <span>{t('trButton')}</span>
-                  </button>
-                  <button
-                    className="rb-big ai-entry"
-                    data-tip={readOnly ? t('hlReadOnly') : t('hlButtonTip')}
-                    data-action="highlight-open"
-                    onClick={() => {
-                      // opens the start window only; a read-only document shows why it cannot start
-                      const answer = highlightRef.current?.requestOpen()
-                      if (answer && 'running' in answer) showNotice(t('arBusy', answer.running))
-                      else if (!answer || 'unavailable' in answer) showNotice(t('hlUnavailable'))
-                    }}
-                  >
-                    <span className="rb-big-icon">
-                      <span className="ai-feature-icon" aria-hidden="true">
-                        <IconHighlightPreview />
-                      </span>
-                    </span>
-                    <span>{t('hlButton')}</span>
-                  </button>
                 </div>
-              </div>
-              <div className="ribbon-sep" />
-              {markupGroup}
-              <div className="ribbon-sep" />
-              {/* Edit entries lead; Search moved after page/zoom (⌘F is the common path) */}
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  {editTextBtn}
-                  {insertTextBtn}
+                <div className="ribbon-sep" />
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    <ConvertMenu
+                      t={t}
+                      busy={convertBusy || exporting !== null}
+                      label={
+                        exporting
+                          ? imagesProgress && imagesProgress.total > 0
+                            ? t('imgExportProgress', imagesProgress)
+                            : t('exporting')
+                          : t('convertPdf')
+                      }
+                      onConvert={(format) => void convertTo(format)}
+                      onReflow={(format) => void openConvertDialog(format)}
+                      onPageImages={(allPages, format) => void exportImages(allPages, format)}
+                      onEmbedded={exportPagePictures}
+                    />
+                  </div>
                 </div>
-              </div>
-              <div className="ribbon-sep" />
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  <ConvertMenu
-                    t={t}
-                    busy={convertBusy || exporting !== null}
-                    label={
-                      exporting
-                        ? imagesProgress && imagesProgress.total > 0
-                          ? t('imgExportProgress', imagesProgress)
-                          : t('exporting')
-                        : t('convertPdf')
-                    }
-                    onConvert={(format) => void convertTo(format)}
-                    onReflow={openConvertDialog}
-                    onPageImages={(allPages, format) => void exportImages(allPages, format)}
-                    onEmbedded={exportPagePictures}
-                  />
-                </div>
-              </div>
-              <div className="ribbon-sep" />
-              {pageZoomGroup()}
-              <div className="ribbon-sep" />
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  {searchBtn}
-                  <button
-                    className="rb-big"
-                    data-tip={`${t('print')} (${platformShortcuts('⌘P')})`}
-                    disabled={printing}
-                    onClick={openPrintDlg}
-                  >
-                    <span className="rb-big-icon">
-                      <IconPrint />
-                    </span>
-                    <span>{printing ? t('printPreparing') : t('print')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    data-tip={t('propsTitle')}
-                    onClick={() => setPropsDlg(true)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconProps />
-                    </span>
-                    <span>{t('props')}</span>
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
-          {ribbonTab === 'annotate' && (
-            <>
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  <button
-                    className="rb-big ai-entry"
-                    data-tip={t('aiReviewSummaryBtn')}
-                    onClick={() => runAiPreset(t('aiReviewSummaryPrompt'))}
-                  >
-                    <span className="rb-big-icon">
-                      <span className="ai-feature-icon" aria-hidden="true">
-                        <IconAiSummarize />
-                      </span>
-                    </span>
-                    <span>{t('aiReviewSummaryBtn')}</span>
-                  </button>
-                  <button
-                    className="rb-big ai-entry"
-                    disabled={readOnly}
-                    data-tip={t('aiProcessNotesBtn')}
-                    onClick={() => runAiPreset(t('aiProcessNotesPrompt'))}
-                  >
-                    <span className="rb-big-icon">
-                      <span className="ai-feature-icon" aria-hidden="true">
-                        <AiMark size={20} />
-                      </span>
-                    </span>
-                    <span>{t('aiProcessNotesBtn')}</span>
-                  </button>
-                </div>
-              </div>
-              <div className="ribbon-sep" />
-              {markupGroup}
-              <div className="ribbon-sep" />
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  {DRAW_TOOLS.map(({ tool, icon: DrawIcon, key }) => (
+                <div className="ribbon-sep" />
+                {pageZoomGroup()}
+                <div className="ribbon-sep" />
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    {searchBtn}
                     <button
-                      key={tool}
-                      className={`rb-big${drawTool === tool ? ' active' : ''}`}
+                      className="rb-big"
+                      data-tip={`${t('print')} (${platformShortcuts('⌘P')})`}
+                      disabled={printing}
+                      onClick={() => openPrintDlg()}
+                    >
+                      <span className="rb-big-icon">
+                        <IconPrint />
+                      </span>
+                      <span>{printing ? t('printPreparing') : t('print')}</span>
+                    </button>
+                    <button
+                      className="rb-big"
+                      data-tip={t('propsTitle')}
+                      onClick={() => setPropsDlg(true)}
+                    >
+                      <span className="rb-big-icon">
+                        <IconProps />
+                      </span>
+                      <span>{t('props')}</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+            {ribbonTab === 'annotate' && (
+              <>
+                {aiOn && (
+                  <>
+                    <div className="ribbon-group">
+                      <div className="ribbon-group-items">
+                        <button
+                          className="rb-big ai-entry"
+                          data-tip={t('aiReviewSummaryBtn')}
+                          onClick={() => runAiPreset(t('aiReviewSummaryPrompt'))}
+                        >
+                          <span className="rb-big-icon">
+                            <span className="ai-feature-icon" aria-hidden="true">
+                              <IconAiSummarize />
+                            </span>
+                          </span>
+                          <span>{t('aiReviewSummaryBtn')}</span>
+                        </button>
+                        <button
+                          className="rb-big ai-entry"
+                          disabled={readOnly}
+                          data-tip={t('aiProcessNotesBtn')}
+                          onClick={() => runAiPreset(t('aiProcessNotesPrompt'))}
+                        >
+                          <span className="rb-big-icon">
+                            <span className="ai-feature-icon" aria-hidden="true">
+                              <AiMark size={20} />
+                            </span>
+                          </span>
+                          <span>{t('aiProcessNotesBtn')}</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div className="ribbon-sep" />
+                  </>
+                )}
+                {markupGroup}
+                <div className="ribbon-sep" />
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    {DRAW_TOOLS.map(({ tool, icon: DrawIcon, key }) => (
+                      <button
+                        key={tool}
+                        className={`rb-big${drawTool === tool ? ' active' : ''}`}
+                        disabled={readOnly}
+                        data-tip={t(key)}
+                        onClick={() => {
+                          setEditTextMode(false)
+                          setTextDraft(null)
+                          setPendingTextInsert(null)
+                          setImagePick(null)
+                          setEditImageMode(false)
+                          if (tool === 'measure' && drawTool === 'measure') {
+                            // a second click disarms the tool like every other
+                            // one and asks the next measure line to re-open the
+                            // scale dialog, so a wrong first entry is never
+                            // stuck for the session
+                            measureRecalibrateRef.current = true
+                            keepMeasureRecalibrateRef.current = true
+                          }
+                          setDrawTool((v) => (v === tool ? null : tool))
+                        }}
+                      >
+                        <span className="rb-big-icon">
+                          <DrawIcon />
+                        </span>
+                        <span>{t(key)}</span>
+                      </button>
+                    ))}
+                    <button
+                      className={`rb-big${drawTool === 'redact' ? ' active' : ''}`}
                       disabled={readOnly}
-                      data-tip={t(key)}
+                      data-tip={t('redactHint')}
+                      onClick={() => {
+                        setEditTextMode(false)
+                        setTextDraft(null)
+                        setEditImageMode(false)
+                        setDrawTool((tool) => (tool === 'redact' ? null : 'redact'))
+                      }}
+                    >
+                      <span className="rb-big-icon">
+                        <IconRect />
+                      </span>
+                      <span>{t('redact')}</span>
+                    </button>
+                    {redactions.length > 0 && (
+                      <>
+                        <button
+                          className="rb-big"
+                          data-tip={t('redactClear')}
+                          onClick={() => setRedactions([])}
+                        >
+                          {t('redactClear')}
+                        </button>
+                        <button
+                          className="rb-big"
+                          data-tip={t('redactApply')}
+                          onClick={requestRedactionSaveAs}
+                        >
+                          {t('redactApply')}
+                        </button>
+                      </>
+                    )}
+                    <button
+                      className={`rb-big${pendingSign ? ' active' : ''}`}
+                      disabled={readOnly}
+                      data-tip={t('signTitle')}
+                      onClick={() => {
+                        if (pendingSign) setPendingSign(null)
+                        else openSignatureDialog(null)
+                      }}
+                    >
+                      <span className="rb-big-icon">
+                        <IconSign />
+                      </span>
+                      <span>{t('sign')}</span>
+                    </button>
+                    <button
+                      className="rb-big"
+                      disabled={readOnly || status !== 'ready'}
+                      data-tip={t('certSignHint')}
+                      onClick={openCertSignDialog}
+                    >
+                      <span className="rb-big-icon">
+                        <IconCertSign />
+                      </span>
+                      <span>{t('certSign')}</span>
+                    </button>
+                    <button
+                      className="rb-big"
+                      disabled={!protectionEditable || status !== 'ready'}
+                      data-tip={t('protectHint')}
+                      onClick={() => setProtectionDlg(true)}
+                    >
+                      <span className="rb-big-icon">
+                        <IconProtect />
+                      </span>
+                      <span>{t('protect')}</span>
+                    </button>
+                    {digitalSignatures.length > 0 && (
+                      <button
+                        className="rb-big"
+                        data-tip={t('sigPanelHint')}
+                        onClick={() => setSignaturesDlg(true)}
+                      >
+                        <span className="rb-big-icon">
+                          <IconSignatures />
+                        </span>
+                        <span>{t('sigPanel')}</span>
+                      </button>
+                    )}
+                    <div ref={drawColorWrapRef} className="rb-drop-wrap">
+                      <button
+                        className={`rb-big${colorOpen ? ' active' : ''}`}
+                        disabled={readOnly}
+                        data-tip={t('drawColor')}
+                        onClick={() => setColorOpen((v) => !v)}
+                      >
+                        <span className="rb-big-icon">
+                          <span className="rb-big-icon-colored">
+                            <IconDrawColor />
+                            <span
+                              className="rb-color-bar"
+                              style={{ background: cssRgb(drawColor) }}
+                            />
+                          </span>
+                          <RbCaret />
+                        </span>
+                        <span>{t('drawColor')}</span>
+                      </button>
+                      {colorOpen && (
+                        <ColorPickerPopover
+                          className="rb-drop"
+                          value={rgbToHex(drawColor)}
+                          onPick={(hex) => setDrawColor(hexToRgb(hex))}
+                          onClose={() => setColorOpen(false)}
+                        />
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+            {ribbonTab === 'edit' && (
+              <>
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    {editTextBtn}
+                    {insertTextBtn}
+                    <button
+                      className={`rb-big${imagePick && !pendingStaticFill ? ' active' : ''}`}
+                      disabled={readOnly}
+                      data-tip={t('insertImageHint')}
+                      onClick={() => (imagePick ? setImagePick(null) : pickInsertImage())}
+                    >
+                      <span className="rb-big-icon">
+                        <IconInsertImage />
+                      </span>
+                      <span>{t('insertImage')}</span>
+                    </button>
+                    <button
+                      className={`rb-big${editImageMode ? ' active' : ''}`}
+                      disabled={readOnly}
+                      data-tip={t('editImageHint')}
+                      onClick={() => {
+                        setEditTextMode(false)
+                        setTextDraft(null)
+                        setDrawTool(null)
+                        setPendingSign(null)
+                        setImagePick(null)
+                        setPendingTextInsert(null)
+                        setEditImageMode((v) => !v)
+                      }}
+                    >
+                      <span className="rb-big-icon">
+                        <IconEditImage />
+                      </span>
+                      <span>{t('editImage')}</span>
+                    </button>
+                    <button
+                      className={`rb-big${drawTool === 'link' ? ' active' : ''}`}
+                      disabled={readOnly}
+                      data-tip={t('editLinkHint')}
                       onClick={() => {
                         setEditTextMode(false)
                         setTextDraft(null)
                         setPendingTextInsert(null)
+                        setPendingSign(null)
                         setImagePick(null)
                         setEditImageMode(false)
-                        if (tool === 'measure' && drawTool === 'measure') {
-                          // a second click disarms the tool like every other
-                          // one and asks the next measure line to re-open the
-                          // scale dialog, so a wrong first entry is never
-                          // stuck for the session
-                          measureRecalibrateRef.current = true
-                          keepMeasureRecalibrateRef.current = true
-                        }
-                        setDrawTool((v) => (v === tool ? null : tool))
+                        setDrawTool((tool) => (tool === 'link' ? null : 'link'))
                       }}
                     >
                       <span className="rb-big-icon">
-                        <DrawIcon />
+                        <IconLink />
                       </span>
-                      <span>{t(key)}</span>
+                      <span>{t('editLink')}</span>
                     </button>
-                  ))}
-                  <button
-                    className={`rb-big${drawTool === 'redact' ? ' active' : ''}`}
-                    disabled={readOnly}
-                    data-tip={t('redactHint')}
-                    onClick={() => {
-                      setEditTextMode(false)
-                      setTextDraft(null)
-                      setEditImageMode(false)
-                      setDrawTool((tool) => (tool === 'redact' ? null : 'redact'))
-                    }}
-                  >
-                    <span className="rb-big-icon">
-                      <IconRect />
-                    </span>
-                    <span>{t('redact')}</span>
-                  </button>
-                  {redactions.length > 0 && (
-                    <>
-                      <button
-                        className="rb-big"
-                        data-tip={t('redactClear')}
-                        onClick={() => setRedactions([])}
-                      >
-                        {t('redactClear')}
-                      </button>
-                      <button
-                        className="rb-big"
-                        data-tip={t('redactApply')}
-                        onClick={requestRedactionSaveAs}
-                      >
-                        {t('redactApply')}
-                      </button>
-                    </>
-                  )}
-                  <button
-                    className={`rb-big${pendingSign ? ' active' : ''}`}
-                    disabled={readOnly}
-                    data-tip={t('signTitle')}
-                    onClick={() => {
-                      if (pendingSign) setPendingSign(null)
-                      else openSignatureDialog(null)
-                    }}
-                  >
-                    <span className="rb-big-icon">
-                      <IconSign />
-                    </span>
-                    <span>{t('sign')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={readOnly || status !== 'ready'}
-                    data-tip={t('certSignHint')}
-                    onClick={openCertSignDialog}
-                  >
-                    <span className="rb-big-icon">
-                      <IconCertSign />
-                    </span>
-                    <span>{t('certSign')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={!protectionEditable || status !== 'ready'}
-                    data-tip={t('protectHint')}
-                    onClick={() => setProtectionDlg(true)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconProtect />
-                    </span>
-                    <span>{t('protect')}</span>
-                  </button>
-                  {digitalSignatures.length > 0 && (
+                  </div>
+                </div>
+                <div className="ribbon-sep" />
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
                     <button
                       className="rb-big"
-                      data-tip={t('sigPanelHint')}
-                      onClick={() => setSignaturesDlg(true)}
-                    >
-                      <span className="rb-big-icon">
-                        <IconSignatures />
-                      </span>
-                      <span>{t('sigPanel')}</span>
-                    </button>
-                  )}
-                  <div ref={drawColorWrapRef} className="rb-drop-wrap">
-                    <button
-                      className={`rb-big${colorOpen ? ' active' : ''}`}
                       disabled={readOnly}
-                      data-tip={t('drawColor')}
-                      onClick={() => setColorOpen((v) => !v)}
+                      data-tip={t('stampTitle')}
+                      onClick={() => setStampDlg(true)}
                     >
                       <span className="rb-big-icon">
-                        <span className="rb-big-icon-colored">
-                          <IconDrawColor />
-                          <span
-                            className="rb-color-bar"
-                            style={{ background: cssRgb(drawColor) }}
-                          />
-                        </span>
-                        <RbCaret />
+                        <IconWatermark />
                       </span>
-                      <span>{t('drawColor')}</span>
+                      <span>{t('watermark')}</span>
                     </button>
-                    {colorOpen && (
-                      <ColorPickerPopover
-                        className="rb-drop"
-                        value={rgbToHex(drawColor)}
-                        onPick={(hex) => setDrawColor(hexToRgb(hex))}
-                        onClose={() => setColorOpen(false)}
-                      />
-                    )}
                   </div>
                 </div>
-              </div>
-            </>
-          )}
-          {ribbonTab === 'edit' && (
-            <>
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  {editTextBtn}
-                  {insertTextBtn}
-                  <button
-                    className={`rb-big${imagePick && !pendingStaticFill ? ' active' : ''}`}
-                    disabled={readOnly}
-                    data-tip={t('insertImageHint')}
-                    onClick={() => (imagePick ? setImagePick(null) : pickInsertImage())}
-                  >
-                    <span className="rb-big-icon">
-                      <IconInsertImage />
-                    </span>
-                    <span>{t('insertImage')}</span>
-                  </button>
-                  <button
-                    className={`rb-big${editImageMode ? ' active' : ''}`}
-                    disabled={readOnly}
-                    data-tip={t('editImageHint')}
-                    onClick={() => {
-                      setEditTextMode(false)
-                      setTextDraft(null)
-                      setDrawTool(null)
-                      setPendingSign(null)
-                      setImagePick(null)
-                      setPendingTextInsert(null)
-                      setEditImageMode((v) => !v)
-                    }}
-                  >
-                    <span className="rb-big-icon">
-                      <IconEditImage />
-                    </span>
-                    <span>{t('editImage')}</span>
-                  </button>
-                  <button
-                    className={`rb-big${drawTool === 'link' ? ' active' : ''}`}
-                    disabled={readOnly}
-                    data-tip={t('editLinkHint')}
-                    onClick={() => {
-                      setEditTextMode(false)
-                      setTextDraft(null)
-                      setPendingTextInsert(null)
-                      setPendingSign(null)
-                      setImagePick(null)
-                      setEditImageMode(false)
-                      setDrawTool((tool) => (tool === 'link' ? null : 'link'))
-                    }}
-                  >
-                    <span className="rb-big-icon">
-                      <IconLink />
-                    </span>
-                    <span>{t('editLink')}</span>
-                  </button>
-                </div>
-              </div>
-              <div className="ribbon-sep" />
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  <button
-                    className="rb-big"
-                    disabled={readOnly}
-                    data-tip={t('stampTitle')}
-                    onClick={() => setStampDlg(true)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconWatermark />
-                    </span>
-                    <span>{t('watermark')}</span>
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
-          {ribbonTab === 'fillForm' && (
-            <>
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  <button
-                    className="rb-big ai-entry"
-                    disabled={readOnly}
-                    data-tip={t('aiFillFormBtn')}
-                    onClick={() => runAiPreset(t('aiFillFormPrompt'))}
-                  >
-                    <span className="rb-big-icon">
-                      <IconFormAiFill />
-                    </span>
-                    <span>{t('aiFillFormBtn')}</span>
-                  </button>
-                  <button
-                    className={`rb-big${pendingStaticFill === 'text' ? ' active' : ''}`}
-                    disabled={readOnly}
-                    data-tip={t('formAddTextHint')}
-                    onClick={() => {
-                      setImagePick(null)
-                      setPendingTextInsert(null)
-                      setStaticTextEditTarget(null)
-                      setStaticTextPurpose('form')
-                      setStaticText('')
-                      setStaticTextDialog(true)
-                    }}
-                  >
-                    <span className="rb-big-icon">
-                      <IconFormText />
-                    </span>
-                    <span>{t('formAddText')}</span>
-                  </button>
-                  <button
-                    className={`rb-big${pendingStaticFill === 'check' ? ' active' : ''}`}
-                    disabled={readOnly}
-                    data-tip={t('formAddCheckHint')}
-                    onClick={() => startStaticFormMark('check')}
-                  >
-                    <span className="rb-big-icon">
-                      <IconFormCheck />
-                    </span>
-                    <span>{t('formAddCheck')}</span>
-                  </button>
-                  <button
-                    className={`rb-big${pendingStaticFill === 'cross' ? ' active' : ''}`}
-                    disabled={readOnly}
-                    data-tip={t('formAddCrossHint')}
-                    onClick={() => startStaticFormMark('cross')}
-                  >
-                    <span className="rb-big-icon">
-                      <IconFormCross />
-                    </span>
-                    <span>{t('formAddCross')}</span>
-                  </button>
-                </div>
-              </div>
-              <div className="ribbon-sep" />
-              {hasFillableForm && (
-                <>
-                  <div className="ribbon-group">
-                    <div className="ribbon-group-items">
+              </>
+            )}
+            {ribbonTab === 'fillForm' && (
+              <>
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    {aiOn && (
                       <button
-                        className="rb-big"
-                        data-tip={t('formPreviousField')}
-                        onClick={() => stepFormWidget(-1)}
+                        className="rb-big ai-entry"
+                        disabled={readOnly}
+                        data-tip={t('aiFillFormBtn')}
+                        onClick={() => runAiPreset(t('aiFillFormPrompt'))}
                       >
                         <span className="rb-big-icon">
-                          <IconPreviousField />
+                          <IconFormAiFill />
                         </span>
-                        <span>{t('formPreviousField')}</span>
+                        <span>{t('aiFillFormBtn')}</span>
                       </button>
-                      <button
-                        className="rb-big"
-                        data-tip={t('formNextField')}
-                        onClick={() => stepFormWidget(1)}
-                      >
-                        <span className="rb-big-icon">
-                          <IconNextField />
-                        </span>
-                        <span>{t('formNextField')}</span>
-                      </button>
-                      <span className="form-ribbon-progress">
-                        {t('formFieldProgress', {
-                          current: activeFormIndex >= 0 ? activeFormIndex + 1 : 0,
-                          total: formWidgets.length,
-                        })}
+                    )}
+                    <button
+                      className={`rb-big${pendingStaticFill === 'text' ? ' active' : ''}`}
+                      disabled={readOnly}
+                      data-tip={t('formAddTextHint')}
+                      onClick={() => {
+                        setImagePick(null)
+                        setPendingTextInsert(null)
+                        setStaticTextEditTarget(null)
+                        setStaticTextPurpose('form')
+                        setStaticText('')
+                        setStaticTextDialog(true)
+                      }}
+                    >
+                      <span className="rb-big-icon">
+                        <IconFormText />
                       </span>
+                      <span>{t('formAddText')}</span>
+                    </button>
+                    <button
+                      className={`rb-big${pendingStaticFill === 'check' ? ' active' : ''}`}
+                      disabled={readOnly}
+                      data-tip={t('formAddCheckHint')}
+                      onClick={() => startStaticFormMark('check')}
+                    >
+                      <span className="rb-big-icon">
+                        <IconFormCheck />
+                      </span>
+                      <span>{t('formAddCheck')}</span>
+                    </button>
+                    <button
+                      className={`rb-big${pendingStaticFill === 'cross' ? ' active' : ''}`}
+                      disabled={readOnly}
+                      data-tip={t('formAddCrossHint')}
+                      onClick={() => startStaticFormMark('cross')}
+                    >
+                      <span className="rb-big-icon">
+                        <IconFormCross />
+                      </span>
+                      <span>{t('formAddCross')}</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="ribbon-sep" />
+                {hasFillableForm && (
+                  <>
+                    <div className="ribbon-group">
+                      <div className="ribbon-group-items">
+                        <button
+                          className="rb-big"
+                          data-tip={t('formPreviousField')}
+                          onClick={() => stepFormWidget(-1)}
+                        >
+                          <span className="rb-big-icon">
+                            <IconPreviousField />
+                          </span>
+                          <span>{t('formPreviousField')}</span>
+                        </button>
+                        <button
+                          className="rb-big"
+                          data-tip={t('formNextField')}
+                          onClick={() => stepFormWidget(1)}
+                        >
+                          <span className="rb-big-icon">
+                            <IconNextField />
+                          </span>
+                          <span>{t('formNextField')}</span>
+                        </button>
+                        <span className="form-ribbon-progress">
+                          {t('formFieldProgress', {
+                            current: activeFormIndex >= 0 ? activeFormIndex + 1 : 0,
+                            total: formWidgets.length,
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="ribbon-sep" />
+                  </>
+                )}
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    <button
+                      className="rb-big"
+                      disabled={readOnly}
+                      data-tip={t('signTitle')}
+                      onClick={() =>
+                        openSignatureDialog(
+                          activeFormWidget?.kind === 'signature' &&
+                            !formWidgetSigned(activeFormWidget)
+                            ? activeFormWidget
+                            : firstSignatureWidget,
+                        )
+                      }
+                    >
+                      <span className="rb-big-icon">
+                        <IconSign />
+                      </span>
+                      <span>{t('sign')}</span>
+                    </button>
+                    <button
+                      className={`rb-big${imagePick && !pendingStaticFill ? ' active' : ''}`}
+                      disabled={readOnly}
+                      data-tip={t('insertImageHint')}
+                      onClick={() => (imagePick ? setImagePick(null) : pickInsertImage())}
+                    >
+                      <span className="rb-big-icon">
+                        <IconInsertImage />
+                      </span>
+                      <span>{t('insertImage')}</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="ribbon-sep" />
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    <button className="rb-big" onClick={completeForm}>
+                      <span className="rb-big-icon">
+                        <IconCompleteForm />
+                      </span>
+                      <span>{t('formComplete')}</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+            {ribbonTab === 'formDesign' && (
+              <>
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    {(
+                      [
+                        ['text', IconFieldText, 'formDesignText', 'formDesignTextHint'],
+                        ['date', IconFieldDate, 'formDesignDate', 'formDesignDateHint'],
+                        [
+                          'checkbox',
+                          IconFieldCheckbox,
+                          'formDesignCheckbox',
+                          'formDesignCheckboxHint',
+                        ],
+                        ['radio', IconFieldRadio, 'formDesignRadio', 'formDesignRadioHint'],
+                        ['choice', IconFieldChoice, 'formDesignChoice', 'formDesignChoiceHint'],
+                        [
+                          'signature',
+                          IconFieldSignature,
+                          'formDesignSignature',
+                          'formDesignSignatureHint',
+                        ],
+                      ] as const
+                    ).map(([kind, FieldIcon, labelKey, hintKey]) => (
+                      <button
+                        key={kind}
+                        className={`rb-big${formDesignTool === kind ? ' active' : ''}`}
+                        disabled={readOnly}
+                        data-tip={t(hintKey)}
+                        aria-pressed={formDesignTool === kind}
+                        onClick={() => startFormDesignTool(kind)}
+                      >
+                        <span className="rb-big-icon">
+                          <FieldIcon />
+                        </span>
+                        <span>{t(labelKey)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="ribbon-sep" />
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    <button
+                      className={`rb-big${formDesignKeepTool ? ' active' : ''}`}
+                      disabled={readOnly}
+                      data-tip={t('formDesignKeepToolHint')}
+                      aria-pressed={formDesignKeepTool}
+                      onClick={() => setFormDesignKeepTool((v) => !v)}
+                    >
+                      <span className="rb-big-icon">
+                        <IconFieldKeep />
+                      </span>
+                      <span>{t('formDesignKeepTool')}</span>
+                    </button>
+                    <button
+                      className={`rb-big${formDesignPreview ? ' active' : ''}`}
+                      disabled={readOnly}
+                      data-tip={t('formDesignPreviewHint')}
+                      aria-pressed={formDesignPreview}
+                      onClick={() => {
+                        setFormDesignTool(null)
+                        setSelectedFormFieldId(null)
+                        setFreshFormFieldId(null)
+                        setFormDesignPreview((v) => !v)
+                      }}
+                    >
+                      <span className="rb-big-icon">
+                        <IconFieldPreview />
+                      </span>
+                      <span>{t('formDesignPreview')}</span>
+                    </button>
+                    <button
+                      className="rb-big"
+                      disabled={readOnly || detectingFields || !doc}
+                      data-tip={t('formDesignDetectHint')}
+                      onClick={() => void detectFields()}
+                    >
+                      <span className="rb-big-icon">
+                        <IconFieldDetect />
+                      </span>
+                      <span>
+                        {detectingFields ? t('formDesignDetecting') : t('formDesignDetect')}
+                      </span>
+                    </button>
+                    <div className="rb-drop-wrap" ref={arrangeWrapRef}>
+                      <button
+                        className={`rb-big${arrangeOpen ? ' active' : ''}`}
+                        disabled={selectedFormFieldIds.length < 2}
+                        data-tip={t('formDesignArrangeHint')}
+                        onClick={() => setArrangeOpen((v) => !v)}
+                      >
+                        <span className="rb-big-icon">
+                          <IconFieldArrange />
+                          <RbCaret />
+                        </span>
+                        <span>{t('formDesignArrange')}</span>
+                      </button>
+                      {arrangeOpen && (
+                        <div className="rb-drop rb-menu">
+                          {arrangeItems.map(([how, label, min]) => (
+                            <button
+                              key={how}
+                              disabled={selectedFormFieldIds.length < min}
+                              onClick={() => {
+                                setArrangeOpen(false)
+                                arrangeSelected(how)
+                              }}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      className="rb-big"
+                      disabled={selectedFormFieldIds.length === 0}
+                      data-tip={t('formDesignDelete')}
+                      onClick={deleteSelectedFormFields}
+                    >
+                      <span className="rb-big-icon">
+                        <IconTrash />
+                      </span>
+                      <span>{t('formDesignDelete')}</span>
+                    </button>
+                    <span className="form-ribbon-progress">
+                      {formDesignPreview
+                        ? t('formDesignPreviewOn')
+                        : formDesignTool
+                          ? t('formDesignPlaceHint')
+                          : formFields.length + formWidgetEdits.size > 0
+                            ? t('formDesignPending', {
+                                count: formFields.length + formWidgetEdits.size,
+                              })
+                            : t('formDesignEmptyHint')}
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
+            {ribbonTab === 'page' && (
+              <>
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    <div className="rb-col rb-col-3">
+                      <button
+                        className="rb-small"
+                        disabled={curOrigIdx < 0 || readOnly}
+                        data-tip={t('rotateLeft')}
+                        onClick={() => rotatePages(ribbonPages, -90)}
+                      >
+                        <span className="rb-small-icon">
+                          <IconRotateL />
+                        </span>
+                        <span>{t('rotateLeft')}</span>
+                      </button>
+                      <button
+                        className="rb-small"
+                        disabled={curOrigIdx < 0 || readOnly}
+                        data-tip={t('rotateRight')}
+                        onClick={() => rotatePages(ribbonPages, 90)}
+                      >
+                        <span className="rb-small-icon">
+                          <IconRotateR />
+                        </span>
+                        <span>{t('rotateRight')}</span>
+                      </button>
+                      <button
+                        className="rb-small"
+                        disabled={pageCount === 0 || readOnly}
+                        data-tip={t('rotateAllPages')}
+                        onClick={() => rotateAllPages(90)}
+                      >
+                        <span className="rb-small-icon">
+                          <IconRotateAll />
+                        </span>
+                        <span>{t('rotateAllPages')}</span>
+                      </button>
                     </div>
                   </div>
-                  <div className="ribbon-sep" />
-                </>
-              )}
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  <button
-                    className="rb-big"
-                    disabled={readOnly}
-                    data-tip={t('signTitle')}
-                    onClick={() =>
-                      openSignatureDialog(
-                        activeFormWidget?.kind === 'signature' &&
-                          !formWidgetSigned(activeFormWidget)
-                          ? activeFormWidget
-                          : firstSignatureWidget,
-                      )
-                    }
-                  >
-                    <span className="rb-big-icon">
-                      <IconSign />
-                    </span>
-                    <span>{t('sign')}</span>
-                  </button>
-                  <button
-                    className={`rb-big${imagePick && !pendingStaticFill ? ' active' : ''}`}
-                    disabled={readOnly}
-                    data-tip={t('insertImageHint')}
-                    onClick={() => (imagePick ? setImagePick(null) : pickInsertImage())}
-                  >
-                    <span className="rb-big-icon">
-                      <IconInsertImage />
-                    </span>
-                    <span>{t('insertImage')}</span>
-                  </button>
                 </div>
-              </div>
-              <div className="ribbon-sep" />
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  <button className="rb-big" onClick={completeForm}>
-                    <span className="rb-big-icon">
-                      <IconCompleteForm />
-                    </span>
-                    <span>{t('formComplete')}</span>
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
-          {ribbonTab === 'formDesign' && (
-            <>
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  {(
-                    [
-                      ['text', IconFieldText, 'formDesignText', 'formDesignTextHint'],
-                      ['date', IconFieldDate, 'formDesignDate', 'formDesignDateHint'],
-                      [
-                        'checkbox',
-                        IconFieldCheckbox,
-                        'formDesignCheckbox',
-                        'formDesignCheckboxHint',
-                      ],
-                      ['radio', IconFieldRadio, 'formDesignRadio', 'formDesignRadioHint'],
-                      ['choice', IconFieldChoice, 'formDesignChoice', 'formDesignChoiceHint'],
-                      [
-                        'signature',
-                        IconFieldSignature,
-                        'formDesignSignature',
-                        'formDesignSignatureHint',
-                      ],
-                    ] as const
-                  ).map(([kind, FieldIcon, labelKey, hintKey]) => (
+                <div className="ribbon-sep" />
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
                     <button
-                      key={kind}
-                      className={`rb-big${formDesignTool === kind ? ' active' : ''}`}
-                      disabled={readOnly}
-                      data-tip={t(hintKey)}
-                      aria-pressed={formDesignTool === kind}
-                      onClick={() => startFormDesignTool(kind)}
+                      className="rb-big"
+                      disabled={curOrigIdx < 0 || ribbonPages.length >= pageCount || readOnly}
+                      data-tip={
+                        ribbonPages.length > 1
+                          ? t('pageSelDelete', { n: ribbonPages.length })
+                          : t('deletePage')
+                      }
+                      onClick={() => deletePages(ribbonPages)}
                     >
                       <span className="rb-big-icon">
-                        <FieldIcon />
+                        <IconDeletePage />
                       </span>
-                      <span>{t(labelKey)}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="ribbon-sep" />
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  <button
-                    className={`rb-big${formDesignKeepTool ? ' active' : ''}`}
-                    disabled={readOnly}
-                    data-tip={t('formDesignKeepToolHint')}
-                    aria-pressed={formDesignKeepTool}
-                    onClick={() => setFormDesignKeepTool((v) => !v)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconFieldKeep />
-                    </span>
-                    <span>{t('formDesignKeepTool')}</span>
-                  </button>
-                  <button
-                    className={`rb-big${formDesignPreview ? ' active' : ''}`}
-                    disabled={readOnly}
-                    data-tip={t('formDesignPreviewHint')}
-                    aria-pressed={formDesignPreview}
-                    onClick={() => {
-                      setFormDesignTool(null)
-                      setSelectedFormFieldId(null)
-                      setFreshFormFieldId(null)
-                      setFormDesignPreview((v) => !v)
-                    }}
-                  >
-                    <span className="rb-big-icon">
-                      <IconFieldPreview />
-                    </span>
-                    <span>{t('formDesignPreview')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={readOnly || detectingFields || !doc}
-                    data-tip={t('formDesignDetectHint')}
-                    onClick={() => void detectFields()}
-                  >
-                    <span className="rb-big-icon">
-                      <IconFieldDetect />
-                    </span>
-                    <span>
-                      {detectingFields ? t('formDesignDetecting') : t('formDesignDetect')}
-                    </span>
-                  </button>
-                  <div className="rb-drop-wrap" ref={arrangeWrapRef}>
-                    <button
-                      className={`rb-big${arrangeOpen ? ' active' : ''}`}
-                      disabled={selectedFormFieldIds.length < 2}
-                      data-tip={t('formDesignArrangeHint')}
-                      onClick={() => setArrangeOpen((v) => !v)}
-                    >
-                      <span className="rb-big-icon">
-                        <IconFieldArrange />
-                        <RbCaret />
+                      <span>
+                        {ribbonPages.length > 1
+                          ? t('pageSelDelete', { n: ribbonPages.length })
+                          : t('deletePage')}
                       </span>
-                      <span>{t('formDesignArrange')}</span>
                     </button>
-                    {arrangeOpen && (
-                      <div className="rb-drop rb-menu">
-                        {arrangeItems.map(([how, label, min]) => (
-                          <button
-                            key={how}
-                            disabled={selectedFormFieldIds.length < min}
-                            onClick={() => {
-                              setArrangeOpen(false)
-                              arrangeSelected(how)
-                            }}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <button
-                    className="rb-big"
-                    disabled={selectedFormFieldIds.length === 0}
-                    data-tip={t('formDesignDelete')}
-                    onClick={deleteSelectedFormFields}
-                  >
-                    <span className="rb-big-icon">
-                      <IconTrash />
-                    </span>
-                    <span>{t('formDesignDelete')}</span>
-                  </button>
-                  <span className="form-ribbon-progress">
-                    {formDesignPreview
-                      ? t('formDesignPreviewOn')
-                      : formDesignTool
-                        ? t('formDesignPlaceHint')
-                        : formFields.length + formWidgetEdits.size > 0
-                          ? t('formDesignPending', {
-                              count: formFields.length + formWidgetEdits.size,
-                            })
-                          : t('formDesignEmptyHint')}
-                  </span>
-                </div>
-              </div>
-            </>
-          )}
-          {ribbonTab === 'page' && (
-            <>
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  <button
-                    className="rb-big"
-                    disabled={curOrigIdx < 0 || readOnly}
-                    onClick={() => rotatePages(ribbonPages, -90)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconRotateL />
-                    </span>
-                    <span>{t('rotateLeft')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={curOrigIdx < 0 || readOnly}
-                    onClick={() => rotatePages(ribbonPages, 90)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconRotateR />
-                    </span>
-                    <span>{t('rotateRight')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={pageCount === 0 || readOnly}
-                    onClick={() => rotateAllPages(90)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconRotateAll />
-                    </span>
-                    <span>{t('rotateAllPages')}</span>
-                  </button>
-                </div>
-              </div>
-              <div className="ribbon-sep" />
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  <button
-                    className="rb-big"
-                    disabled={curOrigIdx < 0 || ribbonPages.length >= pageCount || readOnly}
-                    onClick={() => deletePages(ribbonPages)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconDeletePage />
-                    </span>
-                    <span>
-                      {ribbonPages.length > 1
-                        ? t('pageSelDelete', { n: ribbonPages.length })
-                        : t('deletePage')}
-                    </span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={curOrigIdx < 0 || readOnly}
-                    onClick={openExtractDlg}
-                  >
-                    <span className="rb-big-icon">
-                      <IconExtract />
-                    </span>
-                    <span>{t('extractPage')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={readOnly}
-                    onClick={() => void insertPdf(curOrigIdx)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconInsertPdf />
-                    </span>
-                    <span>{t('insertPdf')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={status !== 'ready' || readOnly}
-                    data-tip={t('reduceHint')}
-                    onClick={() => void reduceFileSize()}
-                  >
-                    <span className="rb-big-icon">
-                      <svg
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
+                    <div className="rb-col rb-col-3">
+                      <button
+                        className="rb-small"
+                        disabled={readOnly}
+                        data-tip={t('insertBlankPage')}
+                        onClick={() => insertBlankPage(curOrigIdx)}
                       >
-                        <path d="M15.5 4.5 A 8.5 8.5 0 1 0 19.5 11" />
-                        <path d="M15.5 2.5 L15.5 7.5 L10.5 7.5" />
-                      </svg>
-                    </span>
-                    <span>{t('reduce')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={readOnly}
-                    onClick={() => insertBlankPage(curOrigIdx)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconInsertBlank />
-                    </span>
-                    <span>{t('insertBlankPage')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={readOnly || pageCount === 0}
-                    data-tip={t('batesHint')}
-                    onClick={() => setBatesDlg(true)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconBates />
-                    </span>
-                    <span>{t('bates')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={curOrigIdx < 0 || readOnly}
-                    onClick={openReplaceDlg}
-                  >
-                    <span className="rb-big-icon">
-                      <IconReplacePages />
-                    </span>
-                    <span>{t('replacePages')}</span>
-                  </button>
-                </div>
-              </div>
-              <div className="ribbon-sep" />
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  <button
-                    className="rb-big"
-                    disabled={curOrigIdx < 0 || readOnly}
-                    onClick={() => void openPageCrop(curOrigIdx)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconCropPages />
-                    </span>
-                    <span>{t('cropPages')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={pageCount === 0 || readOnly}
-                    onClick={() => setPageSizeDlg(true)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconPageSize />
-                    </span>
-                    <span>{t('pageSize')}</span>
-                  </button>
-                </div>
-              </div>
-              <div className="ribbon-sep" />
-              <div className="ribbon-group">
-                <div className="ribbon-group-items">
-                  <button
-                    className="rb-big"
-                    disabled={pageCount <= 1 || readOnly}
-                    onClick={reversePages}
-                  >
-                    <span className="rb-big-icon">
-                      <IconReverse />
-                    </span>
-                    <span>{t('reversePages')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={pageCount <= 1 || readOnly}
-                    onClick={openSplitDlg}
-                  >
-                    <span className="rb-big-icon">
-                      <IconSplitPdf />
-                    </span>
-                    <span>{t('splitPdf')}</span>
-                  </button>
-                  <button className="rb-big" disabled={readOnly} onClick={() => void mergePdf()}>
-                    <span className="rb-big-icon">
-                      <IconMergePdf />
-                    </span>
-                    <span>{t('mergePdf')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={pageCount <= 1 || readOnly}
-                    onClick={openMergePagesDlg}
-                  >
-                    <span className="rb-big-icon">
-                      <IconMergePages />
-                    </span>
-                    <span>{t('mergePages')}</span>
-                  </button>
-                  <button
-                    className="rb-big"
-                    disabled={pageCount === 0 || readOnly}
-                    onClick={() => setSplitPagesDlg(true)}
-                  >
-                    <span className="rb-big-icon">
-                      <IconSplitPages />
-                    </span>
-                    <span>{t('splitPages')}</span>
-                  </button>
-                  <div className="rb-drop-wrap" ref={pdfToolsWrapRef}>
-                    <button
-                      className={`rb-big${pdfToolsOpen ? ' active' : ''}`}
-                      disabled={pageCount === 0 || readOnly || !filePath}
-                      data-tip={t('pdfToolsMenuHint')}
-                      onClick={() => setPdfToolsOpen((v) => !v)}
-                    >
-                      <span className="rb-big-icon">
-                        <IconPdfTools />
-                        <RbCaret />
-                      </span>
-                      <span>{t('pdfToolsMenu')}</span>
-                    </button>
-                    {pdfToolsOpen && (
-                      <div className="rb-drop rb-menu">
-                        {PDF_TOOLS_MENU.map(([tool, label]) => (
-                          <button key={tool} onClick={() => void openInPdfTools(tool)}>
-                            {t(label)}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                        <span className="rb-small-icon">
+                          <IconInsertBlank />
+                        </span>
+                        <span>{t('insertBlankPage')}</span>
+                      </button>
+                      <button
+                        className="rb-small"
+                        disabled={readOnly}
+                        data-tip={t('insertPdf')}
+                        onClick={() => void insertPdf(curOrigIdx)}
+                      >
+                        <span className="rb-small-icon">
+                          <IconInsertPdf />
+                        </span>
+                        <span>{t('insertPdf')}</span>
+                      </button>
+                      <button
+                        className="rb-small"
+                        disabled={curOrigIdx < 0 || readOnly}
+                        data-tip={t('replacePages')}
+                        onClick={openReplaceDlg}
+                      >
+                        <span className="rb-small-icon">
+                          <IconReplacePages />
+                        </span>
+                        <span>{t('replacePages')}</span>
+                      </button>
+                    </div>
+                    <div className="rb-col">
+                      <button
+                        className="rb-small"
+                        disabled={curOrigIdx < 0 || readOnly}
+                        data-tip={t('extractPage')}
+                        onClick={openExtractDlg}
+                      >
+                        <span className="rb-small-icon">
+                          <IconExtract />
+                        </span>
+                        <span>{t('extractPage')}</span>
+                      </button>
+                      <button
+                        className="rb-small"
+                        disabled={pageCount <= 1 || readOnly}
+                        data-tip={t('reversePages')}
+                        onClick={reversePages}
+                      >
+                        <span className="rb-small-icon">
+                          <IconReverse />
+                        </span>
+                        <span>{t('reversePages')}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </>
+                <div className="ribbon-sep" />
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    <div className="rb-col">
+                      <button
+                        className="rb-small"
+                        disabled={curOrigIdx < 0 || readOnly}
+                        data-tip={t('cropPages')}
+                        onClick={() => void openPageCrop(curOrigIdx)}
+                      >
+                        <span className="rb-small-icon">
+                          <IconCropPages />
+                        </span>
+                        <span>{t('cropPages')}</span>
+                      </button>
+                      <button
+                        className="rb-small"
+                        disabled={pageCount === 0 || readOnly}
+                        data-tip={t('pageSize')}
+                        onClick={() => setPageSizeDlg(true)}
+                      >
+                        <span className="rb-small-icon">
+                          <IconPageSize />
+                        </span>
+                        <span>{t('pageSize')}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div className="ribbon-sep" />
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    <div className="rb-col">
+                      <button
+                        className="rb-small"
+                        disabled={pageCount <= 1 || readOnly}
+                        data-tip={t('splitPdf')}
+                        onClick={() => openSplitDlg()}
+                      >
+                        <span className="rb-small-icon">
+                          <IconSplitPdf />
+                        </span>
+                        <span>{t('splitPdf')}</span>
+                      </button>
+                      <button
+                        className="rb-small"
+                        disabled={readOnly}
+                        data-tip={t('mergePdf')}
+                        onClick={() => void mergePdf()}
+                      >
+                        <span className="rb-small-icon">
+                          <IconMergePdf />
+                        </span>
+                        <span>{t('mergePdf')}</span>
+                      </button>
+                    </div>
+                    <div className="rb-col">
+                      <button
+                        className="rb-small"
+                        disabled={pageCount <= 1 || readOnly}
+                        data-tip={t('mergePages')}
+                        onClick={openMergePagesDlg}
+                      >
+                        <span className="rb-small-icon">
+                          <IconMergePages />
+                        </span>
+                        <span>{t('mergePages')}</span>
+                      </button>
+                      <button
+                        className="rb-small"
+                        disabled={pageCount === 0 || readOnly}
+                        data-tip={t('splitPages')}
+                        onClick={() => setSplitPagesDlg(true)}
+                      >
+                        <span className="rb-small-icon">
+                          <IconSplitPages />
+                        </span>
+                        <span>{t('splitPages')}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div className="ribbon-sep" />
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    <div className="rb-col">
+                      <button
+                        className="rb-small"
+                        disabled={status !== 'ready' || readOnly}
+                        data-tip={t('reduceHint')}
+                        onClick={() => void reduceFileSize()}
+                      >
+                        <span className="rb-small-icon">
+                          <svg
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M15.5 4.5 A 8.5 8.5 0 1 0 19.5 11" />
+                            <path d="M15.5 2.5 L15.5 7.5 L10.5 7.5" />
+                          </svg>
+                        </span>
+                        <span>{t('reduce')}</span>
+                      </button>
+                      <button
+                        className="rb-small"
+                        disabled={readOnly || pageCount === 0}
+                        data-tip={t('batesHint')}
+                        onClick={() => setBatesDlg(true)}
+                      >
+                        <span className="rb-small-icon">
+                          <IconBates />
+                        </span>
+                        <span>{t('bates')}</span>
+                      </button>
+                    </div>
+                    <div className="rb-drop-wrap" ref={pdfToolsWrapRef}>
+                      <button
+                        className={`rb-big${pdfToolsOpen ? ' active' : ''}`}
+                        disabled={pageCount === 0 || readOnly || !filePath}
+                        data-tip={t('pdfToolsMenuHint')}
+                        onClick={() => setPdfToolsOpen((v) => !v)}
+                      >
+                        <span className="rb-big-icon">
+                          <IconPdfTools />
+                          <RbCaret />
+                        </span>
+                        <span>{t('pdfToolsMenu')}</span>
+                      </button>
+                      {pdfToolsOpen && (
+                        <div className="rb-drop rb-menu">
+                          {PDF_TOOLS_MENU.map((entry, idx) =>
+                            entry === 'sep' ? (
+                              <div
+                                key={`sep-${idx}`}
+                                role="separator"
+                                style={{
+                                  height: 1,
+                                  background: 'var(--border-subtle)',
+                                  margin: '4px 6px',
+                                }}
+                              />
+                            ) : (
+                              <button key={entry[0]} onClick={() => void openInPdfTools(entry[0])}>
+                                {t(entry[1] as Parameters<typeof t>[0])}
+                              </button>
+                            ),
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+            {ribbonTab === 'view' && (
+              <>
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    <button
+                      type="button"
+                      className="rb-big"
+                      disabled={status !== 'ready'}
+                      data-tip={t('presentTip')}
+                      aria-keyshortcuts="F5"
+                      onClick={() => enterPresent(false)}
+                    >
+                      <span className="rb-big-icon">
+                        <svg
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect x="3" y="4" width="18" height="13" rx="1" />
+                          <path d="M10 8v5l5-2.5L10 8ZM12 17v3m-4 0h8" />
+                        </svg>
+                      </span>
+                      <span>{t('present')}</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="ribbon-sep" />
+                {viewNavGroup}
+                <div className="ribbon-sep" />
+                {pageZoomGroup(true)}
+              </>
+            )}
+          </div>
+          {ribbonScroll.canLeft && (
+            <button
+              type="button"
+              className="ribbon-scroll-btn ribbon-scroll-left"
+              aria-label={t('ribbonScrollLeft')}
+              data-tip={t('ribbonScrollLeft')}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => ribbonScroll.scrollByDir(-1)}
+            >
+              <span className="ribbon-scroll-icon" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                  <path
+                    d="M10 3.5 5.5 8 10 12.5"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            </button>
           )}
-          {ribbonTab === 'view' && (
-            <>
-              {viewNavGroup}
-              <div className="ribbon-sep" />
-              {pageZoomGroup(true)}
-            </>
+          {ribbonScroll.canRight && (
+            <button
+              type="button"
+              className="ribbon-scroll-btn ribbon-scroll-right"
+              aria-label={t('ribbonScrollRight')}
+              data-tip={t('ribbonScrollRight')}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => ribbonScroll.scrollByDir(1)}
+            >
+              <span className="ribbon-scroll-icon" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                  <path
+                    d="M6 3.5 10.5 8 6 12.5"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            </button>
           )}
         </div>
       </div>
@@ -10883,54 +12205,62 @@ export default function App() {
       <div className="app-main">
         {/* dock wrapper animates the width between panel and rail (docs-style 180ms ease);
             the panel stays mounted while collapsed so the chat history survives */}
-        <div
-          className={`ai-dock${aiPanelOpen ? '' : ' collapsed'}${
-            !aiSidebarEnabled && !aiPanelOpen ? ' ai-dock-off' : ''
-          }`}
-        >
-          {!aiPanelOpen && aiSidebarEnabled && (
-            <button
-              className="ai-rail"
-              data-tip={t('aiOpenAssistant')}
-              aria-label={t('aiOpenAssistant')}
-              onClick={() =>
-                onAiRailClick(paneRole, !aiCollapsed, (open) => setAiCollapsed(!open), requestFocus)
-              }
-            >
-              <AiMark size={22} />
-            </button>
-          )}
-          <AiPanel
-            api={aiApi}
-            filePath={filePath}
-            preset={aiPreset}
-            onCollapse={() => setAiCollapsed(true)}
-            onRunDone={() => void autoSaveAfterAiRun()}
-            onClearSelection={() => setAiSelection(null)}
-            onCitation={openCitation}
-            templateDocument={templateDocument}
-            onSkillHandoff={() => setAiCollapsed(false)}
-            overview={
-              <InsightsCard
-                insights={documentInsights}
-                session={jobSession}
-                lang={lang}
-                t={t}
-                onSearchTerm={searchFor}
-                onGotoPage={(page) => void aiApi.gotoPage(page)}
-                onNotice={showNotice}
-                sectionActions={(section) =>
-                  noteInsertAction(
-                    noteActions,
-                    overviewNoteRequest(section, t('airOverview')),
-                    t,
-                    'ai-overview-link',
+        {aiOn && (
+          <div
+            className={`ai-dock${aiPanelOpen ? '' : ' collapsed'}${
+              !aiSidebarEnabled && !aiPanelOpen ? ' ai-dock-off' : ''
+            }`}
+          >
+            {!aiPanelOpen && aiSidebarEnabled && (
+              <button
+                className="ai-rail"
+                data-tip={t('aiOpenAssistant')}
+                aria-label={t('aiOpenAssistant')}
+                onClick={() =>
+                  onAiRailClick(
+                    paneRole,
+                    !aiCollapsed,
+                    (open) => setAiCollapsed(!open),
+                    requestFocus,
                   )
                 }
-              />
-            }
-          />
-        </div>
+              >
+                <AiMark size={22} />
+              </button>
+            )}
+            <AiPanel
+              api={aiPanelApi}
+              aiChanges={aiChanges}
+              filePath={filePath}
+              preset={aiPreset}
+              onCollapse={() => setAiCollapsed(true)}
+              onRunDone={() => void autoSaveAfterAiRun()}
+              onClearSelection={() => setAiSelection(null)}
+              onCitation={openCitation}
+              templateDocument={templateDocument}
+              onSkillHandoff={() => setAiCollapsed(false)}
+              overview={
+                <InsightsCard
+                  insights={documentInsights}
+                  session={jobSession}
+                  lang={lang}
+                  t={t}
+                  onSearchTerm={searchFor}
+                  onGotoPage={(page) => void aiApi.gotoPage(page)}
+                  onNotice={showNotice}
+                  sectionActions={(section) =>
+                    noteInsertAction(
+                      noteActions,
+                      overviewNoteRequest(section, t('airOverview')),
+                      t,
+                      'ai-overview-link',
+                    )
+                  }
+                />
+              }
+            />
+          </div>
+        )}
         <div className="app-content">
           {diskChange !== null && status === 'ready' && (
             <div className="pdf-disk-change-bar" role="alert">
@@ -10975,6 +12305,7 @@ export default function App() {
           )}
           <AiPageReading
             ref={aiReadRef}
+            hidden={!aiOn}
             filePath={filePath || null}
             revision={docReloadRev}
             password={passwordRef.current}
@@ -11005,6 +12336,7 @@ export default function App() {
           />
           <PassageReading
             ref={readingRef}
+            hidden={!aiOn}
             cards={passageCards}
             confirmations={saveConfirmations}
             lang={lang}
@@ -11039,6 +12371,7 @@ export default function App() {
           />
           <DocumentTranslation
             ref={translateRef}
+            hidden={!aiOn}
             filePath={filePath || null}
             fileName={fileName}
             password={passwordRef.current}
@@ -11058,6 +12391,7 @@ export default function App() {
           />
           <AiHighlights
             ref={highlightRef}
+            hidden={!aiOn}
             filePath={filePath || null}
             password={passwordRef.current}
             pageCount={sizes.length}
@@ -11153,8 +12487,8 @@ export default function App() {
                 geomOf={pageGeom}
                 languageName={(code) => languageName(code, lang)}
                 createDocument={
-                  window.pdfApi?.createDocument
-                    ? (request) => window.pdfApi.createDocument(request)
+                  window.pdfApi?.openAnnotDocument
+                    ? (request) => window.pdfApi.openAnnotDocument(request)
                     : undefined
                 }
                 onActivate={activateAnnot}
@@ -11259,10 +12593,54 @@ export default function App() {
                   if (dragFrom !== null) thumbDragScroll.track(e.clientY)
                 }}
                 onDragOver={(e) => {
-                  if (dragFrom !== null) thumbDragScroll.track(e.clientY)
+                  if (dragFrom !== null) {
+                    thumbDragScroll.track(e.clientY)
+                    return
+                  }
+                  // pictures and PDFs dragged in from the OS land between the thumbnails as new pages
+                  if (!imageDropAllowed(e) && !pdfDropAllowed(e)) return
+                  e.preventDefault()
+                  e.dataTransfer.dropEffect = 'copy'
+                  thumbDragScroll.track(e.clientY)
+                  setImageDropSlot(thumbSlotAt(e.currentTarget, e.clientY))
                 }}
-                onDragLeave={(e) => thumbDragScroll.leave(e.clientX, e.clientY)}
-                onDrop={thumbDragScroll.stop}
+                onDragLeave={(e) => {
+                  thumbDragScroll.leave(e.clientX, e.clientY)
+                  const r = e.currentTarget.getBoundingClientRect()
+                  if (
+                    e.clientX <= r.left ||
+                    e.clientX >= r.right ||
+                    e.clientY <= r.top ||
+                    e.clientY >= r.bottom
+                  )
+                    setImageDropSlot(null)
+                }}
+                onDrop={(e) => {
+                  thumbDragScroll.stop()
+                  const sorted = sortDroppedFiles(droppedFiles(e.dataTransfer))
+                  // a drop holding a PDF takes the PDF path, even on a read-only document:
+                  // it says why nothing went in instead of opening the file
+                  const kinds = sorted.map((f) => f.kind)
+                  const withPdf = pdfDropAllowed(e) && kinds.includes('pdf')
+                  // nothing here becomes a page (a document with no type): the bridge opens it
+                  const withPicture = imageDropAllowed(e) && kinds.includes('image')
+                  if (dragFrom !== null || (!withPdf && !withPicture)) {
+                    setImageDropSlot(null)
+                    return
+                  }
+                  // claimed here, so the open-dropped-files bridge stays out of it
+                  e.preventDefault()
+                  const slot = thumbSlotAt(e.currentTarget, e.clientY)
+                  setImageDropSlot(null)
+                  const anchor = slot > 0 ? (visList[slot - 1] ?? -1) : -1
+                  // other documents dropped along with the pages open in tabs, as they would alone
+                  const docs = sorted.filter((f) => f.kind === 'other').map((f) => f.file)
+                  if (docs.length > 0) window.pdfApi.openDroppedDocuments?.(docs)
+                  const files = sorted.filter((f) => f.kind !== 'other').map((f) => f.file)
+                  void runPageDrop(() =>
+                    withPdf ? insertDroppedFiles(anchor, files) : insertImagePages(anchor, files),
+                  )
+                }}
                 onDragEnd={thumbDragScroll.stop}
                 onContextMenu={(e) => {
                   // .pdf-thumb's own padding-bottom is the inter-page gap; its handler lets that bubble up
@@ -11326,6 +12704,10 @@ export default function App() {
                         dragFrom !== null &&
                         !pageTargets(pickedPages, visList[dragFrom]!).includes(origIdx)
                           ? ' pdf-thumb-dropbefore'
+                          : ''
+                      }${imageDropSlot === v ? ' pdf-thumb-dropbefore' : ''}${
+                        imageDropSlot === visList.length && v === visList.length - 1
+                          ? ' pdf-thumb-dropafter'
                           : ''
                       }`}
                       draggable={!readOnly}
@@ -11478,7 +12860,49 @@ export default function App() {
             <div
               ref={scrollRef}
               className={`pdf-scroll${drawTool ? ' pdf-drawing' : ''}${handTool ? ' pdf-hand' : ''}${nightMode ? ' pdf-night' : ''}`}
+              // pictures dragged in from the OS land before or after the page they are over
+              onDragOver={(e) => {
+                if (!imageDropAllowed(e)) return
+                const at = pageDropAt(e)
+                if (!at) {
+                  setImageDropPage(null)
+                  return
+                }
+                e.preventDefault()
+                e.dataTransfer.dropEffect = 'copy'
+                setImageDropPage((o) =>
+                  o && o.origIdx === at.origIdx && o.after === at.after ? o : at,
+                )
+              }}
+              onDragLeave={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                if (
+                  e.clientX <= r.left ||
+                  e.clientX >= r.right ||
+                  e.clientY <= r.top ||
+                  e.clientY >= r.bottom
+                )
+                  setImageDropPage(null)
+              }}
+              onDrop={(e) => {
+                setImageDropPage(null)
+                if (!imageDropAllowed(e)) return
+                const at = pageDropAt(e)
+                if (!at) return
+                const files = droppedFiles(e.dataTransfer)
+                // no picture after all (a document with no type): the bridge opens it
+                if (!files.some(isPictureFile)) return
+                // claimed here, so the open-dropped-files bridge stays out of it
+                e.preventDefault()
+                const v = visList.indexOf(at.origIdx)
+                const anchor = at.after ? at.origIdx : v > 0 ? (visList[v - 1] ?? -1) : -1
+                // documents dropped along with the pictures open in tabs, as they would alone
+                const docs = files.filter((f) => !isPictureFile(f))
+                if (docs.length > 0) window.pdfApi.openDroppedDocuments?.(docs)
+                void runPageDrop(() => insertImagePages(anchor, files))
+              }}
               onScroll={() => {
+                lastScrollAtRef.current = Date.now()
                 handleScroll()
                 setSelPopup(null)
                 setAskPop(null)
@@ -11511,9 +12935,16 @@ export default function App() {
                 // Comments margin geometry: pin anchors relative to the margin column,
                 // which sits one flex gap right of the row's pages
                 const rowWidths = row.map((i) => Math.floor(dispSize(i).width * scale))
-                const rowW = rowWidths.reduce((a, b) => a + b, 0) + PAGE_GAP * (row.length - 1)
+                const [startSpace, endSpace] = coverSlots
+                  ? coverRowSpacing(rowWidths, r, coverSlots, PAGE_GAP)
+                  : [0, 0]
+                const rowW =
+                  startSpace +
+                  rowWidths.reduce((a, b) => a + b, 0) +
+                  PAGE_GAP * (row.length - 1) +
+                  endSpace
                 const pageOffset = (i: number) =>
-                  rowWidths.slice(0, i).reduce((a, b) => a + b, 0) + PAGE_GAP * i
+                  startSpace + rowWidths.slice(0, i).reduce((a, b) => a + b, 0) + PAGE_GAP * i
                 const pinAnchor = (
                   pageIdxInRow: number,
                   geom: PageGeom,
@@ -11559,7 +12990,7 @@ export default function App() {
                     : null
                 return (
                   <div key={r} ref={setRowRef(r)} data-idx={r} className="pdf-row">
-                    {row.map((origIdx) => {
+                    {row.map((origIdx, i) => {
                       const size = dispSize(origIdx)
                       const geom = pageGeom(origIdx)
                       return (
@@ -11568,11 +12999,20 @@ export default function App() {
                           data-page={origIdx}
                           className={`pdf-page${editTextMode && !readOnly ? ' pdf-editing-text' : ''}${
                             pendingTextInsert ? ' pdf-inserting-text' : ''
+                          }${
+                            imageDropPage?.origIdx === origIdx
+                              ? imageDropPage.after
+                                ? ' pdf-page-dropafter'
+                                : ' pdf-page-dropbefore'
+                              : ''
                           }`}
                           style={
                             {
                               width: Math.floor(size.width * scale),
                               height: Math.floor(size.height * scale),
+                              marginInlineStart: i === 0 && startSpace ? startSpace : undefined,
+                              marginInlineEnd:
+                                i === row.length - 1 && endSpace ? endSpace : undefined,
                               '--scale-factor': scale,
                             } as CSSProperties
                           }
@@ -11683,6 +13123,9 @@ export default function App() {
                             !readOnly &&
                             rowVisible &&
                             (pageBlocks.get(origIdx) ?? []).map((b, i) => {
+                              // erased or moved words of a scan: the patch owns that spot
+                              if (coveredByScanPatch(b.rect, scanPatches.get(origIdx) ?? []))
+                                return null
                               const drawRect = blockDrawRect(origIdx, b)
                               const box = pdfRectToCss(geom, drawRect, scale)
                               const hovered =
@@ -11835,7 +13278,11 @@ export default function App() {
                                 </div>
                               )}
                               {textInserts
-                                .filter((insert) => insert.input.pageIndex === origIdx)
+                                // invisible inserts are a scan's search layer: nothing to see
+                                .filter(
+                                  (insert) =>
+                                    insert.input.pageIndex === origIdx && !insert.input.invisible,
+                                )
                                 .map((insert) => {
                                   const style = textInsertPreviewStyle(insert, geom, scale)
                                   if (insertDrag?.id === insert.id) {
@@ -11922,13 +13369,13 @@ export default function App() {
                                         setStaticTextDialog(true)
                                       }}
                                     >
-                                      {insert.input.text}
+                                      {textInsertPreviewContent(insert, scale)}
                                     </div>
                                   )
                                 })}
                               {/* Pending text edits: cover the original run and preview the replacement */}
                               {textEdits
-                                .filter((te) => te.input.pageIndex === origIdx)
+                                .filter((te) => previewsTextEdit(te, origIdx, draftOwnedIds))
                                 .map((te) => {
                                   const { style, coverStyle } = textEditPreviewParts(
                                     te,
@@ -12086,7 +13533,9 @@ export default function App() {
                                     ? EDIT_FONT_BY_ID.get(textDraft.font)?.css
                                     : seedF?.css
                                   const bodyFamily = getComputedStyle(document.body).fontFamily
-                                  const blk = textDraft.block
+                                  // A scan draft keeps the reader's own line breaks (no
+                                  // reflow into the handwriting's box): line editor look
+                                  const blk = textDraft.scan ? undefined : textDraft.block
                                   const sizePt = textDraft.size ?? textDraft.fontSize
                                   const draftStyle = `${
                                     textDraft.italic || seedF?.italic ? 'italic ' : ''
@@ -12514,19 +13963,41 @@ export default function App() {
                                 geom={geom}
                                 scale={scale}
                               />
-                              {(() => {
-                                const ocr = ocrPages.get(origIdx)
-                                return ocr ? (
-                                  <OcrTextLayer data={ocr} geom={geom} scale={scale} />
-                                ) : null
-                              })()}
+                              {aiMarks?.marks.some((mark) => mark.pageIndex === origIdx) && (
+                                // what the last AI run changed: a screen layer, never saved,
+                                // printed or exported (those draw from the document)
+                                <div className="pdf-ai-marks-layer" aria-hidden="true">
+                                  {aiMarks.marks.map((mark, mi) =>
+                                    mark.pageIndex === origIdx ? (
+                                      <div
+                                        key={mi}
+                                        className="pdf-ai-mark ai-changed-mark"
+                                        style={pdfRectToCss(geom, mark.rect, scale)}
+                                      />
+                                    ) : null,
+                                  )}
+                                </div>
+                              )}
+                              {rowVisible &&
+                                (() => {
+                                  const ocr = ocrPages.get(origIdx)
+                                  if (!ocr) return null
+                                  return (
+                                    <OcrTextLayer
+                                      data={ocr}
+                                      geom={geom}
+                                      scale={scale}
+                                      covers={scanPatches.get(origIdx)}
+                                    />
+                                  )
+                                })()}
                               <MarkupOverlay
                                 markups={markups.filter((m) => m.pageIndex === origIdx)}
                                 geom={geom}
                                 scale={scale}
                                 selectedId={selected?.kind === 'markup' ? selected.id : null}
                               />
-                              {passageMarks && (
+                              {aiOn && passageMarks && (
                                 <PassageUnderlines
                                   cards={passageCards}
                                   origIdx={origIdx}
@@ -13044,24 +14515,26 @@ export default function App() {
                         </svg>
                         {t('drawNote')}
                       </button>
-                      <span className="pdf-sel-popup-sep" aria-hidden />
+                      {aiOn && <span className="pdf-sel-popup-sep" aria-hidden />}
                     </>
                   )}
-                  <button
-                    type="button"
-                    className="pdf-sel-ask"
-                    data-tip={labelWithKey(t, t('aiAskTitle'), 'ask')}
-                    aria-label={labelWithKey(t, t('aiAskBtn'), 'ask')}
-                    onClick={openAskPopover}
-                  >
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden>
-                      <path
-                        d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7L12 3zM19 15l.85 2.3L22 18.15l-2.15.85L19 21.3l-.85-2.3-2.15-.85 2.15-.85L19 15z"
-                        fill="currentColor"
-                      />
-                    </svg>
-                    {t('aiAskBtn')}
-                  </button>
+                  {aiOn && (
+                    <button
+                      type="button"
+                      className="pdf-sel-ask"
+                      data-tip={labelWithKey(t, t('aiAskTitle'), 'ask')}
+                      aria-label={labelWithKey(t, t('aiAskBtn'), 'ask')}
+                      onClick={openAskPopover}
+                    >
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden>
+                        <path
+                          d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7L12 3zM19 15l.85 2.3L22 18.15l-2.15.85L19 21.3l-.85-2.3-2.15-.85 2.15-.85L19 15z"
+                          fill="currentColor"
+                        />
+                      </svg>
+                      {t('aiAskBtn')}
+                    </button>
+                  )}
                 </div>
                 {!readOnly &&
                   selColorRow &&
@@ -13103,7 +14576,7 @@ export default function App() {
                 />
               </div>
             )}
-            {askPop && (
+            {aiOn && askPop && (
               <AiAskPopover
                 rect={askPop.rect}
                 excerpt={askPop.excerpt}
@@ -13269,37 +14742,29 @@ export default function App() {
                 </button>
               </div>
             )}
+            {printProgress && printProgress.done < printProgress.total && (
+              <div className="pdf-toast pdf-toast-notice" role="status">
+                <span>{t('printPreparingPages', printProgress)}</span>
+                <button type="button" onClick={() => printAbortRef.current?.abort()}>
+                  {t('cancel')}
+                </button>
+              </div>
+            )}
             {ocrRun && (
               <div className="pdf-toast pdf-toast-notice" role="status">
                 <span>
                   {ocrRun.stop === null
                     ? t('ocrRunning', { done: ocrRun.done, total: ocrRun.total })
-                    : ocrRun.stop === 'cap'
-                      ? t('ocrPageCap', {
-                          done: ocrRun.done,
-                          total: ocrRun.total,
-                          limit: AUTO_OCR_PAGE_CAP,
-                        })
-                      : t('ocrStopped', { done: ocrRun.done, total: ocrRun.total })}
+                    : t('ocrStopped', { done: ocrRun.done, total: ocrRun.total })}
                 </span>
                 {ocrRun.stop === null ? (
                   <button type="button" onClick={() => ocrAbortRef.current?.abort()}>
                     {t('cancel')}
                   </button>
                 ) : (
-                  <>
-                    {ocrPending !== null && (
-                      <button
-                        type="button"
-                        onClick={() => startOcrPass(ocrPending, ocrRun?.done ?? 0)}
-                      >
-                        {t('ocrContinue')}
-                      </button>
-                    )}
-                    <button type="button" onClick={() => setOcrRun(null)}>
-                      {t('ok')}
-                    </button>
-                  </>
+                  <button type="button" onClick={() => setOcrRun(null)}>
+                    {t('ok')}
+                  </button>
                 )}
               </div>
             )}
@@ -13396,6 +14861,17 @@ export default function App() {
                         ? t('pageSelExtract', { n: menuPages.length })
                         : t('extractPage')}
                     </button>
+                    {pageCount > 1 && !readOnly && visList.indexOf(menuPages[0]!) > 0 && (
+                      <button
+                        onClick={() => {
+                          const cutAt = visList.indexOf(menuPages[0]!)
+                          setThumbMenu(null)
+                          if (cutAt > 0) openSplitDlg([cutAt])
+                        }}
+                      >
+                        {splitText(lang, 'thumbSplitBefore')}
+                      </button>
+                    )}
                     <div className="thumb-menu-sep" />
                     <button
                       disabled={readOnly || menuPages.length >= pageCount}
@@ -13833,102 +15309,77 @@ export default function App() {
                 </div>
               </div>
             )}
+            {dropPw && (
+              <PasswordDialog
+                fileName={dropPw.name}
+                value={dropPw.value}
+                wrong={dropPw.wrong}
+                body={t('pdfDropPwBody', { name: dropPw.name })}
+                submitLabel={t('pdfDropPwSubmit')}
+                onChange={(value) => setDropPw((o) => (o ? { ...o, value, wrong: false } : o))}
+                onSubmit={() => answerDropPassword(dropPw.value)}
+                onCancel={() => answerDropPassword(null)}
+              />
+            )}
             {splitDlg && (
-              <div className="pdf-modal-mask" onClick={() => setSplitDlg(false)}>
-                <div className="pdf-modal" onClick={(e) => e.stopPropagation()}>
-                  <div className="pdf-modal-title">{t('splitDlgTitle')}</div>
-                  <input
-                    className={`pdf-modal-input${splitInvalid ? ' invalid' : ''}`}
-                    value={splitInput}
-                    placeholder={t('splitDlgHint', { total: pageCount })}
-                    autoFocus
-                    onChange={(e) => {
-                      setSplitInput(e.target.value)
-                      setSplitInvalid(false)
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') confirmSplit()
-                      else if (e.key === 'Escape') setSplitDlg(false)
-                    }}
-                  />
-                  <div className="pdf-modal-actions">
-                    <button className="pdf-modal-btn" onClick={() => setSplitDlg(false)}>
-                      {t('cancel')}
-                    </button>
-                    <button className="pdf-modal-btn primary" onClick={confirmSplit}>
-                      {t('ok')}
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <SplitDialog
+                lang={lang}
+                doc={doc}
+                visList={visList}
+                rotations={rotations}
+                pageCount={pageCount}
+                baseName={baseName()}
+                bookmarks={splitBookmarks}
+                bookmarksLoading={splitBookmarksLoading}
+                initialCutAfter={splitInitialCuts}
+                busy={splitBusy}
+                progress={splitProgress}
+                onSplit={runSplitPlan}
+                onCancelSplit={() => void window.pdfApi.cancelSplitPdf?.()}
+                onClose={() => setSplitDlg(false)}
+              />
             )}
             {printDlg && (
-              <div className="pdf-modal-mask" onClick={() => setPrintDlg(false)}>
-                <div className="pdf-modal" onClick={(e) => e.stopPropagation()}>
-                  <div className="pdf-modal-title">{t('print')}</div>
-                  <label className="pdf-modal-row">
-                    <input
-                      type="radio"
-                      name="print-range"
-                      checked={printMode === 'all'}
-                      onChange={() => setPrintMode('all')}
-                    />
-                    <span>{t('printRangeAll')}</span>
-                  </label>
-                  <label className="pdf-modal-row">
-                    <input
-                      type="radio"
-                      name="print-range"
-                      checked={printMode === 'current'}
-                      onChange={() => setPrintMode('current')}
-                    />
-                    <span>
-                      {t('printRangeCurrent')} ({printCurrentPage})
-                    </span>
-                  </label>
-                  <label className="pdf-modal-row">
-                    <input
-                      type="radio"
-                      name="print-range"
-                      checked={printMode === 'custom'}
-                      onChange={() => setPrintMode('custom')}
-                    />
-                    <span>{t('printRangeCustom')}</span>
-                  </label>
-                  {printMode === 'custom' && (
-                    <input
-                      className={`pdf-modal-input${printInvalid ? ' invalid' : ''}`}
-                      value={printInput}
-                      placeholder={t('printRangeHint')}
-                      autoFocus
-                      onChange={(e) => {
-                        setPrintInput(e.target.value)
-                        setPrintInvalid(false)
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') confirmPrint()
-                        else if (e.key === 'Escape') setPrintDlg(false)
-                      }}
-                    />
-                  )}
-                  <label className="pdf-modal-row">
-                    <input
-                      type="checkbox"
-                      checked={printAnnots}
-                      onChange={(e) => setPrintAnnots(e.target.checked)}
-                    />
-                    <span>{t('printIncludeAnnots')}</span>
-                  </label>
-                  <div className="pdf-modal-actions">
-                    <button className="pdf-modal-btn" onClick={() => setPrintDlg(false)}>
-                      {t('cancel')}
-                    </button>
-                    <button className="pdf-modal-btn primary" onClick={confirmPrint}>
-                      {t('print')}
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <PrintDialog
+                lang={lang}
+                t={t}
+                pageCount={pageCount}
+                currentPage={printCurrentPage}
+                pickedPages={printPickedPages}
+                includeAnnotations={printAnnots}
+                onIncludeAnnotationsChange={setPrintAnnots}
+                documentTitle={
+                  filePath
+                    .split(/[\\/]/)
+                    .pop()
+                    ?.replace(/\.pdf$/i, '') ?? ''
+                }
+                initialDestination={printDlgInitialDest}
+                listPrinters={listPdfPrinters}
+                pageSizes={printPageSizes}
+                onPrint={confirmPrint}
+                onSavePdf={(pages, options, overlays) =>
+                  void runArrangedJob('save', options, pages ?? null, { overlays })
+                }
+                onSaveImages={(pages, options, image, overlays) =>
+                  void runArrangedJob('save-images', options, pages ?? null, { image, overlays })
+                }
+                saveRestricted={documentEncrypted || encryption !== null}
+                onPreviewFaces={
+                  filePath && window.pdfApi.printLayout.previewFaces ? previewPdfFaces : undefined
+                }
+                onClosePreview={
+                  window.pdfApi.printLayout.closePreview ? closePdfPreview : undefined
+                }
+                onPreviewRequest={previewArranged}
+                onCancel={closePrintDlg}
+                job={{
+                  progress: printJob.progress,
+                  error: printJob.error,
+                  onCancel: () => void window.pdfApi.printLayout.cancel(),
+                }}
+                labelSpecStore={printLabelSpecStore}
+              />
             )}
             {saveCopyDlg && (
               <div className="pdf-modal-mask" onClick={cancelSaveCopy}>

@@ -2,6 +2,8 @@
 
 Slides je editor prezentací: otevírá a ukládá soubory .pptx.
 
+**Revize → Heslo k otevření** (`.pptx`). Změny se projeví po uložení. Dříve uložené kopie si ponechají původní heslo.
+
 ## Rozhraní
 
 - **Pásek**: karta Domů obsahuje vkládání a formátování (textové pole/tvar/obrázek/tabulka/graf), písmo a odstavec, zarovnání a uspořádání (vrstvy, zarovnání, rozložení).
@@ -51,10 +53,12 @@ Nabídka závisí na místě, kde jste klikli pravým tlačítkem:
 
 ## Generování pomocí AI
 
-- Karta AI Slides na domovské stránce: zadejte téma nebo osnovu a AI sestaví prezentaci.
-- Bez klíče poskytovatele obrázků AI obrázky generovat nemůže a prezentace místo toho použije obrázky nalezené vyhledáváním obrázků; viz [Modely AI a nastavení](help://ai-models).
+- Dlaždice **Slides** na domovské stránce: zadejte téma nebo osnovu a AI sestaví prezentaci.
+- Když není čím obrázky vytvořit (ani tarif ChatGPT přes program Codex, ani klíč poskytovatele obrázků), AI obrázky generovat nemůže a prezentace místo toho použije obrázky nalezené vyhledáváním obrázků; viz [Modely AI a nastavení](help://ai-models).
 - Dál můžete upravovat panelem AI.
 - Pravý klik na výběr textu nebo prvek obrázek/video/audio ▸ **Skrýt výběr před AI** ho schová před očima modelu (detaily v kapitole o AI panelu); snímek se skrytým obsahem přeskočí automatickou kontrolu snímkem.
+
+- V pomocníkovi AI otevřete **Šablona** a vyhledejte podle názvu nebo filtrujte podle účelu. Prohlédněte si titulní snímek, obsah a tabulku nebo diagram a pak zvolte **Použít tento styl** pro další snímky vytvořené pomocníkem.
 
 ## Prezentace a export
 

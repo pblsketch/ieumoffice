@@ -18,6 +18,7 @@ import type {
   FreeAiQuota,
 } from '@genoffice/ai-provider'
 import type { UpdateChannel, UpdateUiState } from './update-api'
+import type { RecentFileSettings } from './recent-file-settings'
 import type { KbFileInfo, KbReadPage, KbSearchHit } from '@genoffice/agent-core'
 import type { AiPanelPrefs } from '@genoffice/ui/ai-panel-prefs'
 import type { SlidesAiFonts } from '@genoffice/ui/slides-ai-fonts'
@@ -47,6 +48,7 @@ export type UiLanguage =
   | 'hi'
   | 'zh-TW'
   | 'vi'
+  | 'tr'
 
 /** UI theme preference */
 export type UiTheme = 'light' | 'dark' | 'system'
@@ -209,6 +211,11 @@ export interface DefaultAppStatus {
   manualOnly: boolean
 }
 
+/** The part of the tool report (`AiToolCapabilities`) Settings reads */
+export interface HomeToolCapabilities {
+  imageGeneration: { available: boolean }
+}
+
 export interface HomeApi {
   /** unified recents across document types, newest first (paged) */
   recents(query?: RecentQuery): Promise<RecentPage>
@@ -277,12 +284,17 @@ export interface HomeApi {
   newMindmap(opts?: NewFileOpts): Promise<void>
   /** open a new, untitled one-page diagram tab; its first save proposes .drawio */
   newDiagram(opts?: NewFileOpts): Promise<void>
+  newWhiteboard(opts?: NewFileOpts): Promise<void>
   /** open a blank HWP editor tab; the file is named at its first save */
   newHwp(opts?: NewFileOpts): Promise<void>
   /** create a blank single-page PDF in the default save folder and open it */
   newPdf(opts?: NewFileOpts): Promise<void>
   /** drop entries from the recent list (does not touch the files) */
   removeRecent(paths: string[]): Promise<void>
+  recentFileSettings(): Promise<RecentFileSettings>
+  setRecentFileSetting(key: keyof RecentFileSettings, enabled: boolean): Promise<RecentFileSettings>
+  clearRecentFiles(): Promise<void>
+  onRecentFilesChanged(handler: (settings: RecentFileSettings) => void): () => void
   /** unstar files in bulk (Starred view selection bar); the recents list and the files are untouched */
   unstarPaths(paths: string[]): Promise<void>
   /** reveal the file in Finder / Explorer */
@@ -376,6 +388,12 @@ export interface HomeApi {
   getAiPanelPrefs(): Promise<AiPanelPrefs>
   /** merge + persist; broadcasts 'app:ai-panel-prefs-changed' to all web contents */
   setAiPanelPrefs(patch: Partial<AiPanelPrefs>): Promise<AiPanelPrefs>
+  /** zoom (percent) every editor starts a document at; persisted as `docDefaultZoom` */
+  getDocDefaultZoom(): Promise<number>
+  setDocDefaultZoom(percent: number): Promise<number>
+  /** interface scale (1 = 100%), the same value as View → Interface Zoom */
+  getUiScale(): Promise<number>
+  setUiScale(scale: number): Promise<number>
   /** effective default save folder for new/untitled files (configured in userData/app-settings.json, falls back to <Documents>/GenOffice) */
   getDefaultSaveDir(): Promise<string>
   /** directory picker to change the default save folder; resolves to the new folder, or null when canceled or the pick was unusable */
@@ -447,6 +465,12 @@ export interface HomeApi {
   cancelLocalTest(testId: string): Promise<boolean>
   /** one-shot round trip against the given (possibly unsaved) settings — the settings-UI connection test */
   testAiSettings(settings: AiSettings): Promise<AiChatResponse>
+  /**
+   * What the tool report (`ai:tool-capabilities`, answered by the docs main)
+   * says about image generation on the screen path right now; null when it
+   * gave no answer. Only the part Settings reads is passed on.
+   */
+  aiToolCapabilities(): Promise<HomeToolCapabilities | null>
   /** image generation / media analysis provider catalog */
   getAiMediaProviders(): AiMediaProviderMeta[]
   /** credential check for a (possibly unsaved) media provider */
@@ -461,13 +485,14 @@ export interface HomeApi {
     provider: AiSearchProviderId
     apiKey: string
   }): Promise<{ ok: boolean; error?: string }>
+  openAiModelSettings(): Promise<void>
   /**
    * Make a free connection: OpenRouter through its browser sign-in (resolves
    * once the browser came back, failed or was cancelled), Gemini by checking a
-   * pasted key. On success the main process has stored it as the AI in use.
+   * pasted key. Advanced settings pass activate: false to save without selecting it.
    */
   connectFreeAi(
-    input: { provider: 'openrouter' } | { provider: 'gemini'; apiKey: string },
+    input: { provider: 'openrouter'; activate?: false } | { provider: 'gemini'; apiKey: string },
   ): Promise<FreeAiConnectResult>
   /** stop an OpenRouter browser sign-in that is still waiting */
   cancelFreeAiConnect(): Promise<void>
@@ -575,9 +600,14 @@ export const HOME_CHANNELS = {
   newHtml: 'home:new-html',
   newMindmap: 'home:new-mindmap',
   newDiagram: 'home:new-diagram',
+  newWhiteboard: 'home:new-whiteboard',
   newHwp: 'home:new-hwp',
   newPdf: 'home:new-pdf',
   removeRecent: 'home:remove-recent',
+  recentFileSettings: 'home:recent-file-settings',
+  setRecentFileSetting: 'home:set-recent-file-setting',
+  clearRecentFiles: 'home:clear-recent-files',
+  recentFilesChanged: 'home:recent-files-changed',
   revealPath: 'home:reveal-path',
   renameFile: 'home:rename-file',
   duplicateFile: 'home:duplicate-file',
@@ -618,6 +648,10 @@ export const HOME_CHANNELS = {
   setAuthorName: 'home:set-author-name',
   getAiPanelPrefs: 'home:get-ai-panel-prefs',
   setAiPanelPrefs: 'home:set-ai-panel-prefs',
+  getDocDefaultZoom: 'home:get-doc-default-zoom',
+  setDocDefaultZoom: 'home:set-doc-default-zoom',
+  getUiScale: 'home:get-ui-scale',
+  setUiScale: 'home:set-ui-scale',
   getDefaultSaveDir: 'home:get-default-save-dir',
   getDefaultAppStatus: 'home:get-default-app-status',
   setDefaultApp: 'home:set-default-app',

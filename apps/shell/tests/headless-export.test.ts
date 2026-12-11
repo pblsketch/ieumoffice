@@ -45,6 +45,9 @@ function stubExporters(): { exporters: HeadlessExporters; calls: string[] } {
       html: make('html'),
       hwp: make('hwp'),
       diagram: make('diagram'),
+      whiteboard: make('whiteboard'),
+      mindmap: make('mindmap'),
+      epub: make('epub'),
     },
   }
 }

@@ -19,7 +19,7 @@ Karty: **Domů / Vložení / Kreslení / Rozložení / Návrh / Odkazy / Revize 
 - **Revize**: **Editor** prověří celý dokument — pravopis, gramatiku i interpunkci; **Přeložit**; kontrolu pravopisu; komentáře (**Vyřešit komentáře pomocí AI** zpracuje ty otevřené); sledování změn se zobrazeními Všechny značky / Jednoduché značky, přijetí/odmítnutí a **Souhrn revizí od AI**; počítání slov; **Porovnat** s jiným souborem; **Zamknout dokument**.
 - **Zobrazení**: pět způsobů, jak se na soubor podívat — **Rozložení při tisku**, **Rozložení webové stránky**, **Osnova**, **Režim čtení** a **Náhled stránky**; oddálit/přiblížit/100 %/šířka stránky/jedna stránka; **Panel AI**; **Tmavý režim**; pravítko, mřížka a navigační podokno; **Nová karta**, **Rozdělit** a **Přepnout karty**; prohledávatelný dialog **klávesových zkratek**.
   - **Tmavý režim** ztmaví stránku a plátno kolem ní, nikoli ale pás — je to Wordovo rozdělení mezi tmavou plochu úprav a tmavé okno. Volba se pamatuje a v každém případě má přednost před motivem aplikace.
-  - **Rozdělit** otevře pod ním druhé podokno, které se posouvá nezávisle a zrcadlí první; zavřete ho křížkem × na jeho okraji.
+  - **Rozdělit** zobrazí jeden dokument ve dvou panelech nad sebou. Každý panel se posouvá samostatně a úprava v jednom se hned ukáže v druhém. Klepnutím na druhý panel v něm pokračujete v úpravách. Zavřete ho dalším stisknutím **Rozdělit** nebo dotažením čáry mezi panely k okraji.
 
 ## Podokno procházení
 
@@ -76,7 +76,7 @@ Klikněte pravým tlačítkem kamkoli do textu — nabídka se přizpůsobí tom
 ## AI
 
 - Tlačítko AI na pásku a postranní panel: přeformulovat, rozšířit, přeložit, shrnout, vložit předvolenou tabulku a libovolné vlastní pokyny.
-- Každý krok AI nejprve vytvoří snímek stavu; můžete se vrátit k libovolnému ze seznamu verzí a samotný návrat lze zase vrátit zpět.
+- Místa, která AI změnila, jsou označená žlutě. **Vrátit tyto změny** na kartě pod odpovědí vezme zpět celý tento krok (vrátí se i kroky po něm) a samotný návrat lze zase vrátit zpět.
 
 ## Ukládání a export
 
@@ -86,4 +86,4 @@ Klikněte pravým tlačítkem kamkoli do textu — nabídka se přizpůsobí tom
 
 ## Tisk
 
-ctrl+P přes systémový dialog, stránky WYSIWYG.
+ctrl+P otevře okno tisku. Zvolte tiskárnu, počet kopií, oboustranný tisk a rozsah (i výběr); v oddílu **Rozložení stránek** pak více stránek na list, brožuru, plakát, štítky, liché či sudé strany a odstíny šedi (viz [Práce se soubory](help://file-ops)).

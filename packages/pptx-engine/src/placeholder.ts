@@ -19,7 +19,13 @@ import { XMLParser } from 'fast-xml-parser'
 import type { Transform, TextAlign } from './types'
 import { type EaScript, type Theme, eaScriptOfLang, resolveFontRef } from './theme'
 import { resolveColorNode } from './color'
-import { asXmlNode, decodeNumericCharRefs, xmlArray, type XmlNode } from './xml-utils'
+import {
+  asXmlNode,
+  decodeNumericCharRefs,
+  percentPoints,
+  xmlArray,
+  type XmlNode,
+} from './xml-utils'
 
 /** Spec (and PowerPoint UI) ceiling for <a:buAutoNum startAt>. */
 export const MAX_AUTO_NUM_START = 32767
@@ -279,10 +285,9 @@ const ALIGN_MAP: Record<string, TextAlign> = {
   just: 'justify',
 }
 
-/** <a:spcPct val="150000"/> → 150 (%). */
+/** <a:spcPct val="150000"/> or val="150%" → 150 (%). */
 function spcPctVal(node: unknown): number | undefined {
-  const v = asXmlNode(asXmlNode(node)['a:spcPct'])['@_val']
-  return v != null ? parseInt(String(v), 10) / 1000 : undefined
+  return percentPoints(asXmlNode(asXmlNode(node)['a:spcPct'])['@_val'])
 }
 
 /** <a:spcPts val="2400"/> → 24 (pt). */
@@ -386,7 +391,11 @@ export function parseDefRPrStyle(
   if (!defRPrRaw || typeof defRPrRaw !== 'object') return undefined
   const defRPr = asXmlNode(defRPrRaw)
   const out: LevelTextStyle = {}
-  if (defRPr['@_sz']) out.fontSize = parseInt(String(defRPr['@_sz']), 10) / 100
+  // sz is integer hundredths of a point; a malformed value (sz="auto", garbage) stays
+  // undefined so the chain keeps looking — a NaN here is != null in mergeTextStyleChain,
+  // blocks every lower layer's real size, and lands on the 1pt save floor (invisible text)
+  const sz = parseInt(String(defRPr['@_sz']), 10)
+  if (Number.isFinite(sz)) out.fontSize = sz / 100
   if (defRPr['@_b'] != null) out.bold = defRPr['@_b'] === '1' || defRPr['@_b'] === 'true'
   if (defRPr['@_i'] != null) out.italic = defRPr['@_i'] === '1' || defRPr['@_i'] === 'true'
   if (defRPr['@_cap'] != null) out.cap = String(defRPr['@_cap'])

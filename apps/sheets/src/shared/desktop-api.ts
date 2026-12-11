@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { DocumentPasswordStatus } from '@genoffice/electron-utils/document-password'
 
 import {
   HEADER_FOOTER_PICTURE_POSITION,
@@ -8,10 +9,12 @@ import {
   MAX_PDF_TEMPLATE_CHARS,
   MAX_SAVE_EDITS,
   MAX_SAVE_EDITS_TOTAL,
+  MAX_SAVE_STRUCTURAL_OPS,
   SAVE_EDITS_CHUNK_JSON_MAX,
   SAVE_EDITS_CHUNK_MAX,
 } from './ipc-channels'
 import { ADDABLE_SHAPE_TYPES } from '@genoffice/xlsx-gateway/shared/shape-types'
+import type { PrintLayoutBridge } from '@genoffice/electron-utils/print-layout-bridge'
 import {
   PIVOT_AGGREGATIONS,
   PIVOT_SHOW_DATA_AS,
@@ -90,6 +93,58 @@ export const sheetThreadSchema = z
 export type SheetThread = z.infer<typeof sheetThreadSchema>
 export type SheetThreadReply = z.infer<typeof sheetThreadReplySchema>
 
+const sheetProtectionAllowSchema = z
+  .object({
+    selectLockedCells: z.boolean(),
+    selectUnlockedCells: z.boolean(),
+    formatCells: z.boolean(),
+    formatColumns: z.boolean(),
+    formatRows: z.boolean(),
+    insertColumns: z.boolean(),
+    insertRows: z.boolean(),
+    insertHyperlinks: z.boolean(),
+    deleteColumns: z.boolean(),
+    deleteRows: z.boolean(),
+    sort: z.boolean(),
+    autoFilter: z.boolean(),
+    pivotTables: z.boolean(),
+    objects: z.boolean(),
+    scenarios: z.boolean(),
+  })
+  .strict()
+const sheetPasswordHashSchema = z.union([
+  z.object({ legacy: z.string().min(1).max(8) }).strict(),
+  z
+    .object({
+      algorithmName: z.string().min(1).max(32),
+      hashValue: z.string().max(1024),
+      saltValue: z.string().max(1024),
+      spinCount: z.number().int().nonnegative(),
+    })
+    .strict(),
+])
+const sheetProtectionSchema = z
+  .object({
+    protected: z.boolean(),
+    hasPassword: z.boolean(),
+    /// Absent from stale sidecar binaries.
+    allow: sheetProtectionAllowSchema.optional(),
+    password: sheetPasswordHashSchema.optional(),
+  })
+  .strict()
+  .nullable()
+const protectedRangesSchema = z
+  .array(
+    z
+      .object({
+        name: z.string().min(1),
+        sqref: z.string().min(1),
+        hasPassword: z.boolean(),
+      })
+      .strict(),
+  )
+  .max(1_024)
+
 const worksheetMetadataSchema = z
   .object({
     id: z.string().min(1),
@@ -99,6 +154,11 @@ const worksheetMetadataSchema = z
     /// Uncompressed worksheet XML size reported by the sidecar. Optional for
     /// compatibility with an older sidecar binary.
     sourceXmlBytes: z.number().int().nonnegative().optional(),
+    /// Worksheet protection from the metadata pass. Absent for old sidecars.
+    protection: z
+      .object({ sheetProtection: sheetProtectionSchema, protectedRanges: protectedRangesSchema })
+      .strict()
+      .optional(),
     /// Cells with a value, formula or style (rowCount x columnCount is only
     /// the bounding box). Optional for compatibility with an older sidecar.
     storedCellCount: z.number().int().nonnegative().optional(),
@@ -399,6 +459,8 @@ const cellStyleSchema = z
     bold: z.boolean(),
     italic: z.boolean(),
     underline: z.boolean(),
+    /// font <u val> beyond single; absent for single (a bare <u/> is single).
+    underlineStyle: z.enum(['double', 'singleAccounting', 'doubleAccounting']).optional(),
     strikethrough: z.boolean(),
     /// font <vertAlign val>; absent for baseline.
     vertAlign: z.enum(['superscript', 'subscript']).optional(),
@@ -435,36 +497,6 @@ const cellStyleSchema = z
     hidden: z.boolean().optional(),
   })
   .strict()
-const sheetProtectionAllowSchema = z
-  .object({
-    selectLockedCells: z.boolean(),
-    selectUnlockedCells: z.boolean(),
-    formatCells: z.boolean(),
-    formatColumns: z.boolean(),
-    formatRows: z.boolean(),
-    insertColumns: z.boolean(),
-    insertRows: z.boolean(),
-    insertHyperlinks: z.boolean(),
-    deleteColumns: z.boolean(),
-    deleteRows: z.boolean(),
-    sort: z.boolean(),
-    autoFilter: z.boolean(),
-    pivotTables: z.boolean(),
-    objects: z.boolean(),
-    scenarios: z.boolean(),
-  })
-  .strict()
-const sheetPasswordHashSchema = z.union([
-  z.object({ legacy: z.string().min(1).max(8) }).strict(),
-  z
-    .object({
-      algorithmName: z.string().min(1).max(32),
-      hashValue: z.string().max(1024),
-      saltValue: z.string().max(1024),
-      spinCount: z.number().int().nonnegative(),
-    })
-    .strict(),
-])
 /// c:txPr//a:defRPr shorthand shared by the chart title and data labels.
 const chartTextStyleSchema = z
   .object({
@@ -765,6 +797,8 @@ const visualObjectSchema = z
                   bold: z.boolean().optional(),
                   italic: z.boolean().optional(),
                   underline: z.boolean().optional(),
+                  /// a:rPr/@u beyond single ("dbl" et al.); display-only.
+                  underlineStyle: z.string().max(32).optional(),
                   size: z.number().finite().optional(),
                   /// a:rPr cap — all | small (display-only; `text` keeps its casing).
                   caps: z.enum(['all', 'small']).optional(),
@@ -887,6 +921,10 @@ export const workbookRangeRequestSchema = z
   .object({
     sessionId: z.string().uuid(),
     sheetId: z.string().min(1),
+    // Interactive reads never wait in the sidecar command queue. Status
+    // requests return only progress when the visible cells are already loaded.
+    mode: z.enum(['viewport', 'status']).optional(),
+    rows: z.array(z.number().int().nonnegative()).min(1).max(512).optional(),
     range: z
       .object({
         startRow: z.number().int().nonnegative(),
@@ -903,12 +941,123 @@ export const workbookRangeRequestSchema = z
       context.addIssue({ code: 'custom', message: 'Range boundaries are reversed.' })
       return
     }
-    const rows = range.endRow - range.startRow + 1
+    if (
+      request.rows?.some(
+        (row, i, rows) =>
+          row < range.startRow || row > range.endRow || (i > 0 && row <= rows[i - 1]!),
+      )
+    ) {
+      context.addIssue({ code: 'custom', message: 'Invalid sparse row selection.' })
+    }
+    const rows = request.rows?.length ?? range.endRow - range.startRow + 1
     const columns = range.endColumn - range.startColumn + 1
     if (rows * columns > MAX_RANGE_CELLS) {
       context.addIssue({ code: 'custom', message: `Range exceeds ${MAX_RANGE_CELLS} cells.` })
     }
   })
+
+const filterRow = z.number().int().min(0).max(1_048_575)
+const filterColumn = z
+  .object({
+    fileColumn: z.number().int().min(0).max(16_383).nullable(),
+    overrides: z
+      .array(
+        z
+          .object({
+            startRow: filterRow,
+            endRow: filterRow,
+            value: cellScalarSchema,
+          })
+          .strict(),
+      )
+      .max(1_048_576),
+    predicate: z
+      .discriminatedUnion('kind', [
+        z
+          .object({
+            kind: z.literal('values'),
+            values: z.array(z.string()).max(1_048_576),
+            blank: z.boolean(),
+          })
+          .strict(),
+        z
+          .object({
+            kind: z.literal('conditions'),
+            and: z.boolean(),
+            conditions: z
+              .array(
+                z
+                  .object({
+                    value: z.union([z.string(), z.number()]),
+                    operator: z
+                      .enum([
+                        'equal',
+                        'notEqual',
+                        'greaterThan',
+                        'greaterThanOrEqual',
+                        'lessThan',
+                        'lessThanOrEqual',
+                      ])
+                      .optional(),
+                  })
+                  .strict(),
+              )
+              .max(2),
+          })
+          .strict(),
+      ])
+      .optional(),
+  })
+  .strict()
+
+export const workbookFilterRequestSchema = z
+  .object({
+    sessionId: z.string().uuid(),
+    sheetId: z.string().min(1),
+    startRow: filterRow,
+    endRow: filterRow,
+    spans: z
+      .array(z.object({ startRow: filterRow, endRow: filterRow, fileStartRow: filterRow }).strict())
+      .max(1_048_576),
+    criteria: z.array(filterColumn).max(16_384),
+    page: z
+      .object({
+        column: filterColumn,
+        query: z.string().max(32_767),
+        offset: z.number().int().min(0).max(1_048_576),
+        limit: z.number().int().min(1).max(200),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+
+export const workbookFilterResultSchema = z
+  .object({
+    ready: z.boolean(),
+    hidden: z.string().max(174_764).optional(),
+    page: z
+      .object({
+        total: z.number().int().min(0).max(1_048_576),
+        values: z
+          .array(
+            z
+              .object({
+                text: z.string(),
+                count: z.number().int().min(1).max(1_048_576),
+                styleIndex: z.number().int().nonnegative().optional(),
+              })
+              .strict(),
+          )
+          .max(200),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+
+export type WorkbookFilterRequest = z.infer<typeof workbookFilterRequestSchema>
+export type WorkbookFilterResult = z.infer<typeof workbookFilterResultSchema>
 
 const workbookCellRecordSchema = z
   .object({
@@ -1029,16 +1178,7 @@ export const workbookRangeResultSchema = z
       .max(MAX_RANGE_CELLS),
     /// Sheet-wide, delivered complete-only (like autoFilter). null = no
     /// <sheetProtection> element in the worksheet.
-    sheetProtection: z
-      .object({
-        protected: z.boolean(),
-        hasPassword: z.boolean(),
-        /// Absent from stale sidecar binaries.
-        allow: sheetProtectionAllowSchema.optional(),
-        password: sheetPasswordHashSchema.optional(),
-      })
-      .strict()
-      .nullable(),
+    sheetProtection: sheetProtectionSchema,
     /// Manual page breaks (0-based index of the row/column after the break);
     /// sheet-wide, complete-only.
     rowBreaks: z.array(z.number().int().nonnegative()).max(1_024),
@@ -1103,17 +1243,7 @@ export const workbookRangeResultSchema = z
       .nullish()
       .default(null),
     /// Allow-edit ranges (<protectedRanges>); sheet-wide, complete-only.
-    protectedRanges: z
-      .array(
-        z
-          .object({
-            name: z.string().min(1),
-            sqref: z.string().min(1),
-            hasPassword: z.boolean(),
-          })
-          .strict(),
-      )
-      .max(1_024),
+    protectedRanges: protectedRangesSchema,
     indexedThroughRow: z.number().int().nonnegative().nullable(),
     indexingComplete: z.boolean(),
   })
@@ -2051,6 +2181,7 @@ export const workbookSaveRequestSchema = z
     /// change is the workbook bytes themselves, so the request is valid with
     /// an otherwise empty payload (like an explicit Save As).
     restoreWriteBack: z.boolean().optional(),
+    applyOpenPassword: z.literal(true).optional(),
     /// Background save (AutoSave, AI-run autosave): an unsaved new workbook
     /// then writes its backing file in place instead of asking where to save.
     quiet: z.boolean().optional(),
@@ -2064,7 +2195,7 @@ export const workbookSaveRequestSchema = z
     /// splices the accumulated chunks back in before applying.
     editsTransferId: z.string().uuid().optional(),
     bulkConstantFills: z.array(workbookBulkConstantFillSchema).max(1_000).optional(),
-    structuralOps: z.array(workbookStructuralOpSchema).max(1_000),
+    structuralOps: z.array(workbookStructuralOpSchema).max(MAX_SAVE_STRUCTURAL_OPS),
     chartEdits: z.array(workbookChartEditSchema).max(100),
     visualEdits: z.array(workbookVisualEditSchema).max(100),
     visualAdditions: z.array(workbookVisualAddSchema).max(50),
@@ -2243,6 +2374,7 @@ export const workbookSaveRequestSchema = z
       // with nothing to apply: they write the unchanged workbook to a path.
       request.mode === 'save-as' ||
       request.restoreWriteBack === true ||
+      request.applyOpenPassword === true ||
       request.editsTransferId !== undefined ||
       request.edits.length > 0 ||
       (request.bulkConstantFills?.length ?? 0) > 0 ||
@@ -2314,6 +2446,7 @@ export const workbookSaveResultSchema = z.union([
       canceled: z.literal(false),
       file: workbookFileSchema,
       touchedEntries: z.array(z.string()).max(MAX_SAVE_EDITS),
+      passwordPending: z.boolean().optional(),
     })
     .strict(),
 ])
@@ -2742,7 +2875,11 @@ export const aiSettingsInputSchema = z
     meteredAccepted: z.record(z.string(), z.boolean()).optional(),
     // decision 0114: only a vendor CLI, and only a literal true, turns one off
     subscriptionOff: z
-      .object({ 'claude-code': z.literal(true).optional(), codex: z.literal(true).optional() })
+      .object({
+        'claude-code': z.literal(true).optional(),
+        codex: z.literal(true).optional(),
+        antigravity: z.literal(true).optional(),
+      })
       .strict()
       .optional(),
     headlessSubscriptionEnabled: z.boolean().optional(),
@@ -2752,6 +2889,7 @@ export const aiSettingsInputSchema = z
     pdfSendNoticeSeen: z.number().int().nonnegative().optional(),
     readUrl: z.object({ githubToken: z.string().optional() }).strict().optional(),
     internetTools: z.boolean().optional(),
+    skipAddressCheck: z.boolean().optional(),
   })
   .strict()
 
@@ -2829,6 +2967,7 @@ export const aiStreamRequestSchema = z
     messages: z.array(agentMessageSchema).max(MAX_AI_MESSAGES),
     tools: z.array(agentToolDefSchema).max(MAX_AI_TOOLS).optional(),
     maxTokens: z.number().int().positive().optional(),
+    interactive: z.literal(true).optional(),
   })
   .strict()
 
@@ -2892,6 +3031,7 @@ export const workbookExportPdfRequestSchema = z
     deviceName: z.string().max(255).optional(),
     copies: z.number().int().min(1).max(999).optional(),
     collate: z.boolean().optional(),
+    duplex: z.enum(['simplex', 'longEdge', 'shortEdge']).optional(),
   })
   .strict()
 
@@ -3156,6 +3296,7 @@ export interface DesktopApi {
   onSidecarCrashed(callback: () => void): () => void
   readWorkbookRange(request: WorkbookRangeRequest): Promise<WorkbookRangeResult>
   readWorkbookFormulas(request: WorkbookFormulaCellsRequest): Promise<WorkbookFormulaCellsResult>
+  filterWorkbookRows(request: WorkbookFilterRequest): Promise<WorkbookFilterResult>
   findWorkbookCells(request: WorkbookFindCellsRequest): Promise<WorkbookFindCellsResult>
   readWorkbookRowOutline(request: WorkbookFormulaCellsRequest): Promise<WorkbookRowOutlineResult>
   recalcWorkbook(request: WorkbookRecalcRequest): Promise<WorkbookRecalcResult>
@@ -3168,6 +3309,11 @@ export interface DesktopApi {
   /// null when the source vanished between listing and capture.
   captureScreenSource(request: ScreenCaptureRequest): Promise<ScreenCaptureResult | null>
   saveWorkbookEdits(request: WorkbookSaveRequest): Promise<WorkbookSaveResult>
+  openPasswordStatus(sessionId: string): Promise<DocumentPasswordStatus | null>
+  requestOpenPassword(
+    sessionId: string,
+    value: string | null,
+  ): Promise<DocumentPasswordStatus | null>
   /// Chunked upload of a large save's cell edits (above MAX_SAVE_EDITS):
   /// begin a transfer, send ordered slices, then reference the transfer via
   /// editsTransferId in the following save/recovery request.
@@ -3191,6 +3337,10 @@ export interface DesktopApi {
   ): Promise<{ renamed: boolean; name?: string }>
   exportPdf(request: WorkbookExportPdfRequest): Promise<WorkbookExportPdfResult>
   printWorkbook(request: WorkbookExportPdfRequest): Promise<WorkbookPrintResult>
+  /// The Print dialog's shared layout panel (`sheets:print-layout-*`); the
+  /// editor part of each request is the request `printWorkbook` would get,
+  /// without the printer fields.
+  printLayout: PrintLayoutBridge<WorkbookExportPdfRequest>
   listPrinters(): Promise<PrinterInfo[]>
   exportCsv(request: WorkbookExportCsvRequest): Promise<WorkbookExportCsvResult>
   /// Export the whole workbook as an ODS copy; the session stays .xlsx.
@@ -3221,6 +3371,12 @@ export interface DesktopApi {
   /// Returns true once when this tab was opened via "New Spreadsheet" from the
   /// shell home.
   consumeNewBlankWorkbook(): Promise<boolean>
+  /// Main -> renderer notification when creating or loading a new file-backed workbook fails.
+  onWorkbookLoadFailed?(callback: (payload: { reason: string }) => void): () => void
+  /// Pulls a pending workbook load error emitted before the renderer mounted.
+  consumeWorkbookLoadError?(): Promise<{ reason: string } | null>
+  /// Retries creating/loading the file-backed new workbook for this tab.
+  retryWorkbookLoad?(): Promise<{ ok: boolean }>
   /// MCP visible-grid bridge (see renderer/mcp-bridge.ts): the shell pushes one
   /// command at a time; the renderer executes it and reports the correlated
   /// result. onMcpCommand returns unsubscribe.
@@ -3254,13 +3410,19 @@ export interface DesktopApi {
   /// What the image and search tools can do right now (sheets-owned channel)
   aiToolCapabilities(): Promise<AiToolCapabilities>
   /// Web search (main-process Serper/DuckDuckGo, shared with docs/slides)
-  webSearch(query: string, maxResults?: number): Promise<WebSearchResult>
+  webSearch(query: string, maxResults?: number, callId?: string): Promise<WebSearchResult>
   /// Read one web page as text (shared ai:read-url handler), paged by character offset
-  readUrl(url: string, offset?: number): Promise<ReadUrlResult>
+  readUrl(url: string, offset?: number, callId?: string): Promise<ReadUrlResult>
+  /// Cancel a single in-flight read_url / web_search call without aborting the AI stream
+  cancelToolCall?(callId: string): Promise<void>
   /// Image search (same shared main-process channel as docs/slides)
   imageSearch(query: string, maxResults?: number): Promise<ImageSearchResponse>
   /// AI image generation (sheets-owned channel)
-  generateImage(op: { prompt: string; aspectRatio?: string }): Promise<GenerateImageResult>
+  generateImage(op: {
+    prompt: string
+    aspectRatio?: string
+    model?: string
+  }): Promise<GenerateImageResult>
   /// Downloads an image URL in the main process (SSRF-guarded); null on failure
   fetchImage(url: string): Promise<{ base64: string; mime: string } | null>
   onAiStream(handler: (chunk: AiStreamChunk) => void): () => void
@@ -3332,4 +3494,6 @@ export type ReadUrlResult =
 export interface GenerateImageResult {
   url?: string
   error?: string
+  /** the shared tool's remark for the model (e.g. Codex picked the image model) */
+  note?: string
 }

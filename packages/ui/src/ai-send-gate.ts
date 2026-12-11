@@ -10,6 +10,10 @@
  * - no provider can run → nothing is sent, the composer keeps its text, the
  *   connect prompt is shown. Nothing starts later on its own: a sign-in can
  *   take minutes, and a run must be asked for again after it;
+ * - the status check itself failed (no answer, not "signed out") → the prompt is
+ *   shown, and a chat panel keeps the request for a short while: it starts when
+ *   the connection answers after all, unless the composer was changed since or
+ *   another connection was chosen;
  * - a subscription is about to be used for the first time → the first-connection
  *   notice comes first and the request is held until it is acknowledged.
  */
@@ -19,6 +23,7 @@ import {
   isSubscriptionProvider,
   selectAiProvider,
   subscriptionStateOf,
+  subscriptionStatusErrorKind,
   type AiProviderChoice,
   type AiSettings,
   type AiSubscriptionProviderId,
@@ -28,6 +33,11 @@ import { withAiProviderSelection } from './ai-model-picker-options'
 
 type ConnectedChoice = Extract<AiProviderChoice, { connected: true }>
 type NotConnectedChoice = Extract<AiProviderChoice, { connected: false }>
+
+/** The choice the connect prompt shows; `requestHeld` when a request starts once it connects */
+export type AiConnectPromptChoice = NotConnectedChoice & {
+  readonly requestHeld?: boolean | undefined
+}
 
 /** The part of the settings the gate reads */
 export type AiSendGateSettings = Pick<
@@ -68,8 +78,38 @@ function connectionStillChecking(
   statuses: AiSubscriptionStatuses,
 ): boolean {
   if (choice.reason === 'checking') return true
+  // the first check failed and the second is under way: what is shown is the failure
+  if (choice.reason === 'error' && choice.provider) {
+    return isSubscriptionProvider(choice.provider) && statuses[choice.provider]?.rechecking === true
+  }
   if (choice.reason !== 'no-subscription') return false
-  return AI_SUBSCRIPTION_PROVIDERS.some((id) => subscriptionStateOf(statuses, id) === 'checking')
+  return AI_SUBSCRIPTION_PROVIDERS.some(
+    (id) => subscriptionStateOf(statuses, id) === 'checking' || statuses[id]?.rechecking === true,
+  )
+}
+
+/**
+ * The subscriptions whose status check got no answer, when that is why nothing
+ * can run: a later check may well get one. Empty for every other "not
+ * connected", which needs the user to do something first.
+ */
+export function aiFailedCheckProviders(
+  gate: AiSendGate,
+  statuses: AiSubscriptionStatuses | null | undefined,
+): AiSubscriptionProviderId[] {
+  if (gate.kind !== 'connect') return []
+  const { provider, reason } = gate.choice
+  const asked =
+    reason === 'error' && provider && isSubscriptionProvider(provider)
+      ? [provider]
+      : reason === 'no-subscription'
+        ? AI_SUBSCRIPTION_PROVIDERS
+        : []
+  return asked.filter((id) => {
+    const status = statuses?.[id]
+    const kind = status ? subscriptionStatusErrorKind(status) : null
+    return kind !== null && kind !== 'needs-update'
+  })
 }
 
 /** The current wording of the first-connection notice: version 2 added the PDF sentence */
@@ -167,8 +207,10 @@ export function aiHeldRequestStep(held: AiHeldReason, gate: AiSendGate): AiHeldR
 export function aiConnectPromptChoice(
   gate: AiSendGate,
   requestHeld: boolean,
-): NotConnectedChoice | null {
-  if (gate.kind === 'connect') return gate.choice
+): AiConnectPromptChoice | null {
+  if (gate.kind === 'connect') {
+    return requestHeld ? { ...gate.choice, requestHeld: true } : gate.choice
+  }
   if (gate.kind === 'checking' && requestHeld) return gate.choice ?? null
   return null
 }

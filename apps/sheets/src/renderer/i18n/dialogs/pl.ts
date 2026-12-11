@@ -701,4 +701,13 @@ export const pl = {
   dlgSizeMoveOnly: 'Przenoś, ale nie zmieniaj rozmiaru wraz z komórkami',
   dlgSizeFixed: 'Nie przenoś ani nie zmieniaj rozmiaru wraz z komórkami',
   dlgSizeInvalid: 'Wprowadź prawidłowy rozmiar i obrót.',
+  dlgChartClickFilterTitle: 'Powiąż filtr kliknięcia',
+  dlgChartClickFilterBind: 'Powiąż filtr kliknięcia',
+  dlgChartClickFilterUnbind: 'Odłącz filtr kliknięcia',
+  dlgChartClickFilterTarget: 'Komórka filtra (lista rozwijana)',
+  dlgChartClickFilterAllValue: 'Wartość czyszczenia (Wszystkie)',
+  dlgChartClickFilterBadge: 'Filtr kliknięcia',
+  dlgSlicerModePivot: 'Pole tabeli przestawnej',
+  dlgSlicerModeCell: 'Komórka filtra (lista rozwijana)',
+  dlgSlicerCellEmpty: 'Nie znaleziono komórek z poprawnością danych w formie listy rozwijanej.',
 } satisfies Record<keyof typeof zh, string>

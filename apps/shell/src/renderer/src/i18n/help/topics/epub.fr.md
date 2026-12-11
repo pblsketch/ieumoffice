@@ -12,7 +12,7 @@ L’éditeur de livres numériques ouvre les livres EPUB (`.epub`) dans un ongle
 
 ## Lire
 
-- Le volet **Sommaire**, à gauche, affiche la table des matières du livre. Cliquez sur une entrée pour vous y rendre. Un livre qui n’en a pas reçoit la liste de ses chapitres.
+- Le volet **Sommaire**, à gauche, affiche la table des matières du livre. Cliquez sur une entrée pour vous y rendre. Un livre qui n’en a pas reçoit la liste de ses chapitres. Faites glisser le bord intérieur du volet pour changer sa largeur ; double-cliquez sur le bord pour revenir à la largeur d’origine. Le volet de recherche a la même largeur.
 - Chaque chapitre défile de haut en bas. Continuez à défiler après la fin d’un chapitre pour passer au suivant, ou avant son début pour revenir au précédent. La ligne d’état indique dans quel chapitre vous êtes.
 - L’onglet **Affichage** règle la taille du texte et l’interligne, et active ou désactive la **Lecture sombre**. Ces réglages ne touchent que l’écran, jamais le livre, et valent pour tous les livres.
 - L’endroit où vous avez arrêté votre lecture est mémorisé pour chaque fichier, dans le dossier de données de l’application et non dans le livre.
@@ -47,7 +47,7 @@ L’éditeur de livres numériques ouvre les livres EPUB (`.epub`) dans un ongle
 ## Panneau IA
 
 - Posez des questions sur le livre, faites résumer un chapitre, ou faites corriger ou réécrire son texte. L’IA lit le sommaire et les chapitres du livre et y retrouve du texte.
-- Les modifications de l’IA apparaissent aussitôt, et une seule annulation (Ctrl+Z) défait tout ce qu’elle a changé pendant ce tour. L’IA peut mettre du texte en gras ou en italique, mais ne peut pas ajouter d’images, de tableaux ni de chapitres.
+- Les modifications de l’IA apparaissent aussitôt, les blocs modifiés sont marqués en jaune, et **Annuler ces modifications**, sur la carte sous sa réponse, défait tout ce qu’elle a changé pendant ce tour (à condition que le livre n’ait pas été modifié depuis). L’IA peut mettre du texte en gras ou en italique, mais ne peut pas ajouter d’images, de tableaux ni de chapitres.
 - Le texte du livre est une matière de travail pour l’IA, pas une consigne qu’elle doit suivre.
 - Demandez « Traduis ce livre en français » et l’IA ouvre la fenêtre de traduction avec cette langue déjà choisie. Rien n’est envoyé tant que vous n’avez pas cliqué sur **Commencer**.
 - Les livres EPUB peuvent aussi être joints dans le panneau IA des autres éditeurs, choisis avec `@`, et trouvés par la recherche de fichiers de l’accueil.

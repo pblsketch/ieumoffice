@@ -118,6 +118,14 @@ export const EPUB_CHANNELS = {
   /** invoke(`EpubStoreWriteRequest`) → `EpubOutcome<EpubStoreWriteResult>` */
   storeWrite: 'epub:store-write',
 
+  // ---- the shell's list of running AI work ----
+  /** invoke(jobId) → `{ ok: true } | { ok: false, error }`: a book translation begins (refused while AI is off) */
+  aiJobBegin: 'epub:ai-job-begin',
+  /** send(jobId): that translation ended */
+  aiJobEnd: 'epub:ai-job-end',
+  /** main → screen (jobId): stop that translation (AI is being turned off) */
+  aiJobStop: 'epub:ai-job-stop',
+
   // ---- chat attachments ----
   /** invoke → `AttachmentAddResult | null` */
   filesPick: 'epub:files-pick',
@@ -155,6 +163,7 @@ export const AI_CHANNELS = {
   stream: 'ai:stream',
   streamChunk: 'ai:stream-chunk',
   streamCancel: 'ai:stream-cancel',
+  toolCancel: 'ai:tool-cancel',
   webSearch: 'ai:web-search',
   readUrl: 'ai:read-url',
   imageSearch: 'ai:image-search',
@@ -651,6 +660,8 @@ export interface EpubTranslateApi {
     request: EpubWriteTranslatedRequest,
   ): Promise<EpubOutcome<EpubWriteTranslatedResult>>
   store: EpubStoreApi
+  /** a translation tells the main process it runs (absent in an older preload) */
+  aiJob?: ScreenAiJobBridge
 }
 
 export interface EpubStoreApi {
@@ -664,6 +675,19 @@ export interface EpubStoreApi {
   /** easy explanations' records come too, each with `mode: 'easy'` */
   unfinishedJobs(docHash: string): Promise<EpubOutcome<{ jobs: JobStatus[] }>>
   write(request: EpubStoreWriteRequest): Promise<EpubOutcome<EpubStoreWriteResult>>
+}
+
+/**
+ * How a book translation tells the main process it runs, so the shell can
+ * count it and stop it when AI is turned off.
+ */
+export interface ScreenAiJobBridge {
+  /** a job begins: null to go on, or the refusal to show (AI is turned off) */
+  begin(jobId: string): Promise<string | null>
+  /** the job ended however it ended */
+  end(jobId: string): void
+  /** the main process asks the job `jobId` to stop */
+  onStop(handler: (jobId: string) => void): () => void
 }
 
 /** The AI panel's bridge. */
@@ -691,9 +715,11 @@ export interface EpubAiApi {
   /** cancel one stream only, leaving the tab's other AI calls alone (a book translation's request) */
   aiStreamCancelRequest(requestId: string): Promise<void>
   onAiStream(handler: (chunk: AiStreamChunk) => void): () => void
-  webSearch(query: string, maxResults?: number): Promise<WebSearchResult>
+  webSearch(query: string, maxResults?: number, callId?: string): Promise<WebSearchResult>
   /** Read one web page as text (the shared ai:read-url handler), paged by character offset */
-  readUrl(url: string, offset?: number): Promise<ReadUrlResult>
+  readUrl(url: string, offset?: number, callId?: string): Promise<ReadUrlResult>
+  /** Cancel a single in-flight read_url / web_search call without aborting the AI stream */
+  cancelToolCall?(callId: string): Promise<void>
   imageSearch(query: string, maxResults?: number): Promise<ImageSearchResult>
 }
 

@@ -48,12 +48,14 @@ export const fr = {
     'Cette connexion utilise une clé API ou un compte facturé à l’usage, ou son type n’a pas pu être confirmé. « Utiliser quand même » permet à l’IA de fonctionner avec cette connexion, et chaque requête est facturée à ce compte.',
   connectTitle: 'Connectez une IA pour commencer',
   connectBody:
-    'L’IA fonctionne avec l’abonnement Claude ou ChatGPT que vous avez déjà. Aucune clé API n’est nécessaire.',
+    'L’IA fonctionne avec votre abonnement Claude, ChatGPT ou Google Antigravity existant. Aucune clé API n’est nécessaire.',
   connectProviderTitle: 'La connexion {provider} n’est pas utilisable pour le moment',
+  connectRequestHeld:
+    'Votre demande sera envoyée dès que la connexion fonctionnera. Si vous modifiez le texte, elle ne sera pas envoyée automatiquement.',
   connectKeyBody:
     'La configuration de {provider} n’est pas terminée. Terminez-la dans les paramètres ou choisissez une autre IA.',
   errNotConnected:
-    'Aucune IA n’est connectée. Connectez d’abord un abonnement Claude ou Codex, ou une IA gratuite.',
+    'Aucune IA n’est connectée. Connectez d’abord un abonnement Claude, ChatGPT, Codex ou Antigravity, ou une IA gratuite.',
   errNotInstalled: 'Le programme {provider} est introuvable sur ce PC.',
   errSignedOut: 'La connexion à {provider} a expiré. Reconnectez-vous pour continuer.',
   errRateLimit: 'La limite de l’abonnement {provider} est atteinte.',
@@ -72,7 +74,7 @@ export const fr = {
     'La limite horaire des requêtes automatiques est atteinte. Les requêtes seront de nouveau possibles à {time}.',
   connectFreeHint:
     'Pas d’abonnement ? Vous pouvez connecter une IA gratuite dans les paramètres en une minute environ.',
-  actionConnectFree: 'Connecter une IA gratuite',
+  actionConnectFree: 'Connecter avec une clé API',
   errFreeLimit:
     'Le quota gratuit du jour est épuisé. Réessayez demain ou choisissez une autre IA dans les paramètres.',
   errFreeLimitReset:
@@ -87,7 +89,7 @@ export const fr = {
   usageWindowSevenDay: 'Limite sur 7 jours',
   noticeTitle: 'Avant d’utiliser l’IA avec votre abonnement',
   noticeSend:
-    'Le contenu du document et votre conversation sont envoyés à Anthropic ou à OpenAI sous votre propre compte. Chaque requête contient aussi le nom, le titre et la description de chaque compétence réglée sur « L’IA décide » ; les compétences utilisées et les fichiers de compétence lus par l’IA sont envoyés avec eux.',
+    'Le contenu du document et votre conversation sont envoyés à Anthropic, OpenAI ou Google sous votre propre compte. Chaque requête contient aussi le nom, le titre et la description de chaque compétence réglée sur « L’IA décide » ; les compétences utilisées et les fichiers de compétence lus par l’IA sont envoyés avec eux.',
   noticeTraining:
     'L’utilisation de ce contenu pour entraîner l’IA dépend des paramètres de votre propre compte auprès de cette société.',
   noticeCodexHistory:
@@ -114,7 +116,7 @@ export const fr = {
   guidePathCodexTitle: 'J’utilise ChatGPT',
   guidePathCodexBody:
     'Connectez-vous au programme Codex d’OpenAI avec votre compte ChatGPT. Le forfait gratuit ne permet qu’une utilisation limitée.',
-  guidePathFreeTitle: 'Ni l’un ni l’autre pour l’instant',
+  guidePathFreeTitle: 'Aucun pour l’instant',
   guidePathFreeBody:
     'Connectez une IA gratuite en une minute environ. Tant que vous l’utilisez gratuitement, ce que vous envoyez peut servir à améliorer l’IA de cette entreprise.',
   guideBack: 'Choisir une autre méthode',
@@ -126,7 +128,7 @@ export const fr = {
   stepLogin: 'Se connecter',
   stepReady: 'Connecté',
   installReturnNote:
-    'Une fois l’installation terminée dans cette fenêtre, revenez ici. L’application vérifie à nouveau d’elle-même.',
+    'Pendant le téléchargement, cette fenêtre peut ne rien afficher pendant quelques minutes. Laissez-la ouverte. Une fois l’installation terminée, revenez ici. L’application vérifie à nouveau d’elle-même.',
   loginHowNote:
     'Un navigateur s’ouvre quand vous cliquez. Connectez-vous avec votre compte {vendor} et cliquez sur Autoriser : la connexion se fait d’elle-même.',
   signingInStalledNote:
@@ -197,4 +199,11 @@ export const fr = {
   errOffInApp:
     '{provider} est désactivé dans cette application : rien n’a été lancé. Vous pouvez le réactiver dans Paramètres → IA.',
   guideBadgeOff: 'Désactivé',
+  guidePathAntigravityTitle: 'J’utilise Google Antigravity',
+  guidePathAntigravityBody:
+    'Connectez-vous au programme Antigravity de Google avec votre compte Google pour utiliser votre offre Google AI.',
+  antigravityCardNote:
+    'Fonctionne dans le panneau IA et en mode Agent via le protocole officiel ACP de la CLI Antigravity. Selon les conditions de Google, des employés et prestataires de Google peuvent consulter vos échanges, qui peuvent servir à améliorer les produits Google : n’envoyez pas de documents confidentiels. Leur utilisation à des fins d’amélioration se règle dans les paramètres d’Antigravity. Réservé aux personnes de 18 ans et plus. Depuis cette application, aucun crédit IA n’est dépensé une fois la limite du forfait atteinte.',
+  errChatOnly:
+    'La connexion {provider} ne fonctionne que dans le chat IA. Pour cette tâche, choisissez une autre IA dans Paramètres → IA.',
 } satisfies Record<keyof typeof zh, string>

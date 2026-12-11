@@ -49,6 +49,8 @@ import { redactPdf } from './redaction'
 
 const num = (v: number) => Math.round(v * 100) / 100
 const STATIC_FORM_FILLS_KEY = PDFName.of('GenOfficeStaticFormFills')
+/** /T of a new annotation when the request names no author */
+const DEFAULT_ANNOT_AUTHOR = 'GenOffice'
 
 const rectsIntersect = (a: readonly number[], b: readonly number[]): boolean =>
   Math.min(a[0]!, a[2]!) < Math.max(b[0]!, b[2]!) &&
@@ -219,7 +221,7 @@ function validMarkup(m: MarkupInput): boolean {
   )
 }
 
-function addMarkup(pdfDoc: PDFDocument, page: PDFPage, m: MarkupInput): void {
+function addMarkup(pdfDoc: PDFDocument, page: PDFPage, m: MarkupInput, author: string): void {
   const xs = m.quads.flatMap((q) => [q[0]!, q[2]!, q[4]!, q[6]!])
   const ys = m.quads.flatMap((q) => [q[1]!, q[3]!, q[5]!, q[7]!])
   const rect = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
@@ -232,7 +234,7 @@ function addMarkup(pdfDoc: PDFDocument, page: PDFPage, m: MarkupInput): void {
     QuadPoints: m.quads.flat(),
     C: m.color,
     F: 4, // print
-    T: 'GenOffice',
+    T: PDFHexString.fromText(author),
     P: page.ref,
     AP: { N: apRef },
   })
@@ -329,6 +331,7 @@ async function addImageStamp(
   pdfDoc: PDFDocument,
   page: PDFPage,
   d: Extract<DrawingInput, { kind: 'image' }>,
+  author: string,
 ): Promise<void> {
   const png = await pdfDoc.embedPng(d.image)
   const [x1, y1, x2, y2] = d.rect
@@ -358,7 +361,7 @@ async function addImageStamp(
     P: page.ref,
     AP: { N: pdfDoc.context.register(ap) },
   })
-  annot.set(PDFName.of('T'), PDFHexString.fromText('GenOffice'))
+  annot.set(PDFName.of('T'), PDFHexString.fromText(author))
   setVisualSignatureMetadata(annot, d.formFieldName)
   appendAnnot(pdfDoc, page, pdfDoc.context.register(annot))
 }
@@ -528,7 +531,7 @@ const noteRectsClose = (a: readonly number[], b: readonly number[]): boolean =>
   Math.abs(Math.min(a[0]!, a[2]!) - Math.min(b[0]!, b[2]!)) <= NOTE_RECT_TOL &&
   Math.abs(Math.max(a[1]!, a[3]!) - Math.max(b[1]!, b[3]!)) <= NOTE_RECT_TOL
 
-/** Locate the saved Text annotation a reply points at (/IRT target). Earlier pdfium
+/** Locate the saved comment annotation a reply points at (/IRT target). Earlier pdfium
     stages may have renumbered objects, so candidates match by rect + contents; the
     object-number hint only breaks ties between identical-looking notes. */
 function findNoteAnnotRef(
@@ -543,7 +546,14 @@ function findNoteAnnotRef(
     const ref = annots.get(i)
     if (!(ref instanceof PDFRef)) continue
     const dict = pdfDoc.context.lookupMaybe(ref, PDFDict)
-    if (!dict || dict.lookupMaybe(PDFName.of('Subtype'), PDFName) !== PDFName.of('Text')) continue
+    const subtype = {
+      note: 'Text',
+      highlight: 'Highlight',
+      underline: 'Underline',
+      squiggly: 'Squiggly',
+      strikeout: 'StrikeOut',
+    }[target.subtype ?? 'note']
+    if (!dict || dict.lookupMaybe(PDFName.of('Subtype'), PDFName) !== PDFName.of(subtype)) continue
     const rectArr = dict.lookupMaybe(PDFName.of('Rect'), PDFArray)
     if (!rectArr || rectArr.size() !== 4) continue
     const rect: number[] = []
@@ -551,7 +561,24 @@ function findNoteAnnotRef(
       const v = rectArr.lookupMaybe(j, PDFNumber)
       if (v) rect.push(v.asNumber())
     }
-    if (rect.length !== 4 || !noteRectsClose(rect, target.rect)) continue
+    if (rect.length !== 4) continue
+    const sameRect =
+      !target.subtype || target.subtype === 'note'
+        ? noteRectsClose(rect, target.rect)
+        : rect.every((value, index) => Math.abs(value - target.rect[index]!) <= NOTE_RECT_TOL)
+    if (target.quadPoints?.length) {
+      if (target.quadPoints.some((value) => !Number.isFinite(value))) continue
+      const quads = dict.lookupMaybe(PDFName.of('QuadPoints'), PDFArray)
+      if (
+        !quads ||
+        quads.size() !== target.quadPoints.length ||
+        target.quadPoints.some((value, index) => {
+          const point = quads.lookupMaybe(index, PDFNumber)
+          return !point || Math.abs(point.asNumber() - value) > NOTE_RECT_TOL
+        })
+      )
+        continue
+    } else if (!sameRect) continue
     const contents = dict.lookup(PDFName.of('Contents'))
     const text =
       contents instanceof PDFString || contents instanceof PDFHexString ? contents.decodeText() : ''
@@ -645,6 +672,7 @@ function addDrawing(
   noteRefs?: Map<string, PDFRef>,
   /** the label font's ref for measure drawings (their appearance names /F1) */
   measureFontRef?: PDFRef,
+  author = DEFAULT_ANNOT_AUTHOR,
 ): void {
   if (d.kind === 'image') return // handled by addImageStamp (needs async embed)
   if (d.kind === 'link') return // handled by addLinkAnnot (needs the page list)
@@ -664,7 +692,7 @@ function addDrawing(
       AP: { N: pdfDoc.context.register(noteAppearance(pdfDoc, rect, d.color)) },
     })
     annot.set(PDFName.of('Contents'), PDFHexString.fromText(d.contents))
-    annot.set(PDFName.of('T'), PDFHexString.fromText(d.author || 'GenOffice'))
+    annot.set(PDFName.of('T'), PDFHexString.fromText(d.author || author))
     const when = pdfDateString(d.createdMs ?? Date.now())
     annot.set(PDFName.of('CreationDate'), PDFString.of(when))
     annot.set(PDFName.of('M'), PDFString.of(when))
@@ -709,7 +737,7 @@ function addDrawing(
       C: d.color,
       AP: { N: pdfDoc.context.register(ap) },
     })
-    annot.set(PDFName.of('T'), PDFHexString.fromText('GenOffice'))
+    annot.set(PDFName.of('T'), PDFHexString.fromText(author))
     appendAnnot(pdfDoc, page, pdfDoc.context.register(annot))
     return
   }
@@ -741,7 +769,7 @@ function addDrawing(
       BS: { W: d.width },
       AP: { N: pdfDoc.context.register(ap) },
     })
-    annot.set(PDFName.of('T'), PDFHexString.fromText('GenOffice'))
+    annot.set(PDFName.of('T'), PDFHexString.fromText(author))
     appendAnnot(pdfDoc, page, pdfDoc.context.register(annot))
     return
   }
@@ -847,7 +875,7 @@ function addDrawing(
     annot.set(PDFName.of('L'), pdfDoc.context.obj([...d.from, ...d.to]))
     annot.set(PDFName.of('Contents'), PDFHexString.fromText(d.label))
   }
-  annot.set(PDFName.of('T'), PDFHexString.fromText('GenOffice'))
+  annot.set(PDFName.of('T'), PDFHexString.fromText(author))
   if (d.kind === 'ink') setVisualSignatureMetadata(annot, d.formFieldName)
   appendAnnot(pdfDoc, page, pdfDoc.context.register(annot))
 }
@@ -1084,7 +1112,9 @@ export function applyFormWidgetEdits(pdfDoc: PDFDocument, edits: FormWidgetEditI
 export async function extractPagesBytes(bytes: Uint8Array, pages: number[]): Promise<Uint8Array> {
   const src = await PDFDocument.load(bytes, { updateMetadata: false })
   const out = await PDFDocument.create()
-  const valid = pages.filter((p) => p >= 0 && p < src.getPageCount())
+  // A repeated index is one page, not two: replacePagesBytes already dedupes,
+  // and copying the same source page twice would duplicate its content stream.
+  const valid = [...new Set(pages.filter((p) => p >= 0 && p < src.getPageCount()))]
   const copied = await out.copyPages(src, valid)
   for (const p of copied) out.addPage(p)
   return out.save({ useObjectStreams: false })
@@ -1102,6 +1132,37 @@ export async function insertPdfBytes(
   let at = Math.min(Math.max(afterPageIndex + 1, 0), dst.getPageCount())
   for (const p of copied) dst.insertPage(at++, p)
   return { merged: await dst.save({ useObjectStreams: false }), count: copied.length }
+}
+
+/**
+ * Insert every page of several PDFs, in order, after afterPageIndex (-1 = front).
+ * A source that does not load (damaged, or still encrypted) is left out and its
+ * index reported in `skipped`; the others still go in. `merged` is null when no
+ * source could be read, so the caller writes nothing.
+ */
+export async function insertPdfSourcesBytes(
+  bytes: Uint8Array,
+  sources: Uint8Array[],
+  afterPageIndex: number,
+): Promise<{ merged: Uint8Array | null; count: number; skipped: number[] }> {
+  const dst = await PDFDocument.load(bytes, { updateMetadata: false })
+  let at = Math.min(Math.max(afterPageIndex + 1, 0), dst.getPageCount())
+  let count = 0
+  const skipped: number[] = []
+  for (let i = 0; i < sources.length; i++) {
+    let copied: PDFPage[]
+    try {
+      const src = await PDFDocument.load(sources[i]!, { updateMetadata: false })
+      copied = await dst.copyPages(src, src.getPageIndices())
+    } catch {
+      skipped.push(i)
+      continue
+    }
+    for (const p of copied) dst.insertPage(at++, p)
+    count += copied.length
+  }
+  if (count === 0) return { merged: null, count: 0, skipped }
+  return { merged: await dst.save({ useObjectStreams: false }), count, skipped }
 }
 
 /** Insert a blank page after afterPageIndex (-1 = front), sized like the neighboring page */
@@ -1453,7 +1514,7 @@ function finalPageIndex(request: SavePdfRequest, p: number): number | null {
     const i = request.pageOrder.indexOf(p)
     return i >= 0 ? i : null
   }
-  const del = request.deletedPages ?? []
+  const del = [...new Set(request.deletedPages ?? [])]
   if (del.includes(p)) return null
   return p - del.filter((d) => d < p).length
 }
@@ -1770,9 +1831,10 @@ export async function applySaveRequest(
   if (request.formFields && request.formFields.length > 0) {
     applyFormFields(pdfDoc, request.formFields)
   }
+  const author = request.annotationAuthor || DEFAULT_ANNOT_AUTHOR
   for (const m of request.markups) {
     const page = pages[m.pageIndex]
-    if (page && validMarkup(m)) addMarkup(pdfDoc, page, m)
+    if (page && validMarkup(m)) addMarkup(pdfDoc, page, m, author)
   }
   const noteRefs = new Map<string, PDFRef>()
   // the measure label's font: standard-14 Helvetica, no bytes to embed — but
@@ -1785,9 +1847,9 @@ export async function applySaveRequest(
   for (const d of drawings) {
     const page = pages[d.pageIndex]
     if (!page) continue
-    if (d.kind === 'image') await addImageStamp(pdfDoc, page, d)
+    if (d.kind === 'image') await addImageStamp(pdfDoc, page, d, author)
     else if (d.kind === 'link') addLinkAnnot(pdfDoc, pages, page, d)
-    else addDrawing(pdfDoc, page, d, noteRefs, measureFontRef)
+    else addDrawing(pdfDoc, page, d, noteRefs, measureFontRef, author)
   }
   // Note content edits go after the drawings: replies added above locate their /IRT
   // parent by its old contents, which an earlier in-place rewrite would break. An
@@ -1797,6 +1859,8 @@ export async function applySaveRequest(
     if (!page) continue
     const ref = findNoteAnnotRef(pdfDoc, page, {
       objNum: e.objNum,
+      subtype: e.subtype,
+      quadPoints: e.quadPoints,
       rect: e.rect,
       contents: e.oldContents,
     })
@@ -1834,7 +1898,7 @@ export async function applySaveRequest(
     page.node.delete(PDFName.of('PieceInfo'))
   }
   // Deletions go last, in descending order; earlier ops all address original page indices
-  for (const idx of [...(request.deletedPages ?? [])].sort((a, b) => b - a)) {
+  for (const idx of [...new Set(request.deletedPages ?? [])].sort((a, b) => b - a)) {
     if (idx >= 0 && idx < pdfDoc.getPageCount() && pdfDoc.getPageCount() > 1) pdfDoc.removePage(idx)
   }
   // Reorder last: pageOrder gives the new order of remaining-after-delete pages by original index.
@@ -1843,11 +1907,22 @@ export async function applySaveRequest(
   const order = request.pageOrder
   if (order && order.length > 0) {
     const deletedSet = new Set(request.deletedPages ?? [])
-    const target = order
-      .filter((o) => !deletedSet.has(o))
-      .map((o) => pages[o])
-      .filter((p) => p !== undefined)
-    if (target.length === pdfDoc.getPageCount()) {
+    const surviving = order.filter((o) => !deletedSet.has(o))
+    if (surviving.length > 0) {
+      // a non-empty order must be a permutation of the pages that survive the
+      // deletion: with only the length checked, a duplicate index passed the
+      // guard and the rebuild replaced an omitted page with a copy of another
+      // one — real content gone, no failure indicated. The request fails
+      // instead of writing. An empty surviving list stays the guarded
+      // last-page skip (deleting every page keeps one no order can address).
+      const inRange = surviving.every((o) => Number.isInteger(o) && o >= 0 && o < pages.length)
+      const unique = new Set(surviving).size === surviving.length
+      if (!inRange || !unique || surviving.length !== pdfDoc.getPageCount()) {
+        throw new Error(
+          `pageOrder must be a permutation of the surviving pages (${pdfDoc.getPageCount()} of ${pages.length}); got [${order.join(', ')}]`,
+        )
+      }
+      const target = surviving.map((o) => pages[o]!)
       while (pdfDoc.getPageCount() > 0) pdfDoc.removePage(0)
       for (const p of target) pdfDoc.addPage(p)
     }

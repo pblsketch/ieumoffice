@@ -2,6 +2,8 @@
 
 Slides adalah editor presentasi: membuka dan menyimpan file .pptx.
 
+**Tinjau → Kata sandi untuk membuka** (`.pptx`). Perubahan berlaku saat disimpan. Salinan yang sudah disimpan memakai kata sandi yang sama.
+
 ## Antarmuka
 
 - **Pita**: tab Beranda memuat sisip & format (kotak teks/bentuk/gambar/tabel/bagan), font & paragraf, serta rata & atur (urutan-z, perataan, sebar).
@@ -51,10 +53,12 @@ Menu menyesuaikan tempat Anda klik:
 
 ## Pembuatan dengan AI
 
-- Kartu AI Slides di Beranda: berikan topik atau kerangka, lalu AI menyusun seluruh dek.
-- Tanpa kunci penyedia gambar, AI tidak dapat membuat gambar, dan dek memakai gambar hasil pencarian gambar sebagai gantinya; lihat [Model AI dan pengaturan](help://ai-models).
+- Ubin **Slides** di Beranda: berikan topik atau kerangka, lalu AI menyusun seluruh dek.
+- Jika tidak ada cara membuat gambar (baik paket ChatGPT melalui program Codex maupun kunci penyedia gambar), AI tidak dapat membuat gambar, dan dek memakai gambar hasil pencarian gambar sebagai gantinya; lihat [Model AI dan pengaturan](help://ai-models).
 - Terus sesuaikan dengan panel AI setelahnya.
 - Klik kanan pada seleksi teks atau elemen gambar/video/audio ▸ **Sembunyikan seleksi dari AI** menjauhkannya dari mata model (rincian di bab panel AI); slide dengan konten tersembunyi melewatkan pemeriksaan tangkapan layar otomatis.
+
+- Buka **Templat** di asisten AI untuk mencari berdasarkan nama atau menyaring menurut tujuan. Pratinjau sampul, isi, dan tabel atau diagram, lalu pilih **Gunakan gaya ini** untuk slide yang dibuat AI berikutnya.
 
 ## Presentasi dan ekspor
 

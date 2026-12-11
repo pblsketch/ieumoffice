@@ -440,7 +440,7 @@ test.describe('HWP H/W on part of a table', () => {
     })
     const { app, page } = launched
     try {
-      await page.locator('.quick-card', { hasText: 'AI HWP' }).click()
+      await page.locator('.quick-card', { hasText: 'HWP' }).click()
       const hwp = await hwpPage(app)
       const frame = await studioFrame(hwp)
       await tableWithLabels(hwp, frame)
@@ -508,7 +508,7 @@ test.describe('HWP H/W on part of a table', () => {
     })
     const { app, page } = launched
     try {
-      await page.locator('.quick-card', { hasText: 'AI HWP' }).click()
+      await page.locator('.quick-card', { hasText: 'HWP' }).click()
       const hwp = await hwpPage(app)
       const frame = await studioFrame(hwp)
       await tableWithLabels(hwp, frame)
@@ -567,7 +567,7 @@ test.describe('HWP H/W on part of a table', () => {
     })
     const { app, page } = launched
     try {
-      await page.locator('.quick-card', { hasText: 'AI HWP' }).click()
+      await page.locator('.quick-card', { hasText: 'HWP' }).click()
       const hwp = await hwpPage(app)
       const frame = await studioFrame(hwp)
       await tableWithLabels(hwp, frame)

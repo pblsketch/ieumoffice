@@ -6,19 +6,26 @@
  * the drawing is draw.io's.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useAutoSavePref, useSplitPaneFocusPing } from '@genoffice/ui'
+import {
+  aiVisible,
+  printLayoutText,
+  QuickPrintButton,
+  useAppChoice,
+  useAutoSavePref,
+  useSplitPaneFocusPing,
+} from '@genoffice/ui'
+import { createDefaultOptions } from '@genoffice/print-layout/plan'
 import { createDiagramFile, type DiagramFormat } from '@genoffice/drawio-model'
 import type { Lang } from '@genoffice/i18n'
 import type { BridgeEvent, DrawioMenuAction, EmbedEvent } from '../shared/bridge-protocol'
 import { drawioStartUrl } from '../shared/drawio-start'
-import { isHelpKey } from '../bridge/shortcuts'
+import { isAppShortcut, isHelpKey } from '../bridge/shortcuts'
 import { diagramBaseName, exportKindOf } from '../shared/formats'
 import type {
   DiagramImportKind,
   DiagramMenuCommand,
   ExportFormat,
   ExportScope,
-  PrintPage,
   SaveRequestMode,
   UiTheme,
 } from '../shared/ipc'
@@ -30,6 +37,8 @@ import { settleOpenFailure } from './document/open-failure'
 import { applyLiveOps, liveDiagramRead, liveDiagramText } from './document/live-ops'
 import { DiagramCopier, RECOVERY_COPY_TIMING } from './document/recovery-copies'
 import { pagePictureBytes } from './document/page-pictures'
+import { pagesInScope, printPagesIn } from './document/print-pages'
+import { DiagramPrintDialog } from './PrintDialog'
 import { t as translate, useI18n, type StringKey } from './i18n/locale'
 import { useDarkView } from './theme'
 import { DiagramAiDock, useDiagramAi } from './ai/AiDock'
@@ -66,6 +75,10 @@ export default function App({ initialTheme }: { initialTheme: UiTheme }) {
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const [notices, setNotices] = useState<DiagramNotices | null>(null)
   const [exportFormat, setExportFormat] = useState<ExportFormat | null>(null)
+  /** the print dialog, open with the diagram's name */
+  const [printing, setPrinting] = useState<{ title: string; initialDestination?: string } | null>(
+    null,
+  )
   const [toast, setToast] = useState<string | null>(null)
   const [frameLang, setFrameLang] = useState<Lang>(lang)
   const [frameKey, setFrameKey] = useState(0)
@@ -94,11 +107,19 @@ export default function App({ initialTheme }: { initialTheme: UiTheme }) {
 
   useSplitPaneFocusPing()
 
+  // AI turned off in Settings takes the AI panel and its rail away; turned on, they come back
+  const aiOn = aiVisible(useAppChoice(window.aiOfficeEditorChoice))
+
   // the AI panel reads and changes the diagram through the frame, once draw.io is up
   const ai = useDiagramAi({
     client: () => clientRef.current,
     ready: () => statusRef.current === 'ready',
   })
+
+  // draw.io up again after a language change: the last AI run's marks come back
+  useEffect(() => {
+    if (status === 'ready') ai.host.frameReady()
+  }, [status, ai.host])
 
   const say = useCallback((text: string) => setToast(text), [])
   useEffect(() => {
@@ -330,49 +351,36 @@ export default function App({ initialTheme }: { initialTheme: UiTheme }) {
 
   // ---- export and print: the app's own, never draw.io's dialogs ----
 
-  const pagesFor = useCallback(async (scope: ExportScope) => {
+  const editorClient = useCallback((): DrawioFrame => {
     const client = clientRef.current
     if (!client) throw new Error('no editor')
-    const info = await client.request('pageInfo', {})
-    const all = info.pages.map((page, index) => ({ ...page, number: index + 1 }))
-    const chosen = scope === 'all' ? all : all.filter((page) => page.id === info.currentPage)
-    return { client, chosen }
+    return client
   }, [])
+
+  // the print dialog asks whichever frame is up when it asks (the frame restarts on a language change)
+  const printClient = useMemo<Pick<DrawioFrame, 'request'>>(
+    () => ({
+      request: (op, args) => editorClient().request(op, args),
+    }),
+    [editorClient],
+  )
 
   const suggestedName = (): string =>
     diagramBaseName(pathRef.current) || titleRef.current || translate('untitled')
-
-  const printPages = useCallback(
-    async (scope: ExportScope): Promise<PrintPage[]> => {
-      const { client, chosen } = await pagesFor(scope)
-      const pages: PrintPage[] = []
-      for (const page of chosen) {
-        const svg = await client.request('pageSvg', { pageId: page.id, theme: 'light' })
-        pages.push({
-          svg: svg.svg,
-          width: svg.width,
-          height: svg.height,
-          pageWidth: page.pageWidth,
-          pageHeight: page.pageHeight,
-        })
-      }
-      return pages
-    },
-    [pagesFor],
-  )
 
   const runExport = useCallback(
     async (format: ExportFormat, scope: ExportScope) => {
       try {
         if (format === 'pdf') {
           const result = await window.diagramApi.exportPdf({
-            pages: await printPages(scope),
+            pages: await printPagesIn(editorClient(), scope),
             suggestedName: suggestedName(),
           })
           if (!result.ok) say(translate('exportFailed', { error: result.error }))
           return
         }
-        const { client, chosen } = await pagesFor(scope)
+        const client = editorClient()
+        const chosen = await pagesInScope(client, scope)
         const pages: { number: number; bytes: Uint8Array }[] = []
         for (const page of chosen) {
           pages.push({
@@ -391,21 +399,48 @@ export default function App({ initialTheme }: { initialTheme: UiTheme }) {
         say(translate('exportFailed', { error: err instanceof Error ? err.message : String(err) }))
       }
     },
-    [pagesFor, printPages, say],
+    [editorClient, say],
   )
 
-  const runPrint = useCallback(async () => {
-    if (statusRef.current !== 'ready') return
+  /** Print (Ctrl+P, the menus): the print dialog, which prints as before unless a layout option is on. */
+  const runPrint = useCallback((initialDestination?: string) => {
+    if (statusRef.current !== 'ready' || !clientRef.current) return
+    const title = suggestedName()
+    setPrinting((open) => open ?? { title, initialDestination })
+  }, [])
+
+  const runQuickPrint = useCallback(
+    async (printerLabel: string) => {
+      if (statusRef.current !== 'ready' || !clientRef.current) return
+      say(printLayoutText(lang, 'quickPrintSending', { printer: printerLabel }))
+      try {
+        const pages = await printPagesIn(editorClient(), 'all')
+        const result = await window.diagramApi.printLayout.print({
+          options: createDefaultOptions(),
+          editor: { pages, title: suggestedName() },
+          job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+        })
+        if (result.ok) {
+          say(printLayoutText(lang, 'quickPrintSent', { printer: printerLabel }))
+        } else if (!('aborted' in result)) {
+          say(translate('printFailed', { error: result.error }))
+        }
+      } catch (err) {
+        say(translate('printFailed', { error: err instanceof Error ? err.message : String(err) }))
+      }
+    },
+    [editorClient, lang, say],
+  )
+
+  const getPrintPageCount = useCallback(async () => {
+    if (statusRef.current !== 'ready' || !clientRef.current) return null
     try {
-      const result = await window.diagramApi.print({
-        pages: await printPages('all'),
-        title: suggestedName(),
-      })
-      if (!result.ok) say(translate('printFailed', { error: result.error }))
-    } catch (err) {
-      say(translate('printFailed', { error: err instanceof Error ? err.message : String(err) }))
+      const list = await pagesInScope(editorClient(), 'all')
+      return list.length
+    } catch {
+      return null
     }
-  }, [printPages, say])
+  }, [editorClient])
 
   const askExport = useCallback((format: ExportFormat) => {
     if (statusRef.current === 'ready') setExportFormat(format)
@@ -423,7 +458,7 @@ export default function App({ initialTheme }: { initialTheme: UiTheme }) {
           revisionRef.current = event.revision
           return
         case 'shortcut':
-          if (event.key === 'print') void runPrint()
+          if (event.key === 'print') runPrint()
           else void doSave(event.key)
           return
         case 'command':
@@ -432,7 +467,7 @@ export default function App({ initialTheme }: { initialTheme: UiTheme }) {
               window.diagramApi.openHelp()
               return
             case 'print':
-              void runPrint()
+              runPrint()
               return
             case 'save':
               void doSave('save')
@@ -557,7 +592,7 @@ export default function App({ initialTheme }: { initialTheme: UiTheme }) {
       }
     })
     const offExport = api.onExportRequest((format) => askExport(format))
-    const offPrint = api.onPrintRequest(() => void runPrint())
+    const offPrint = api.onPrintRequest(() => runPrint())
     // questions from the in-app MCP server; silence while loading keeps the asker retrying
     const offRead = api.onReadRequest((query) => {
       const client = clientRef.current
@@ -640,14 +675,13 @@ export default function App({ initialTheme }: { initialTheme: UiTheme }) {
         window.diagramApi.openHelp()
         return
       }
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return
-      const key = event.key.toLowerCase()
-      if (key === 's') {
+      const shortcut = isAppShortcut(event)
+      if (shortcut === 'save' || shortcut === 'saveAs') {
         event.preventDefault()
-        void doSave(event.shiftKey ? 'saveAs' : 'save')
-      } else if (key === 'p' && !event.shiftKey) {
+        void doSave(shortcut)
+      } else if (shortcut === 'print') {
         event.preventDefault()
-        void runPrint()
+        runPrint()
       }
     }
     window.addEventListener('keydown', onKeyDown, true)
@@ -682,6 +716,20 @@ export default function App({ initialTheme }: { initialTheme: UiTheme }) {
       {notices && <NoticeBar notices={notices} onClose={() => setNotices(null)} />}
       <div className="dg-body">
         <div className="dg-stage">
+          {status === 'ready' && (
+            <div className="dg-quick-print">
+              <QuickPrintButton
+                lang={lang}
+                align="right"
+                listPrinters={window.diagramApi?.printLayout?.listPrinters}
+                prefStore={window.diagramApi?.printLayout}
+                getPageCount={getPrintPageCount}
+                onOpenDialog={(dest) => runPrint(dest)}
+                onQuickPrint={runQuickPrint}
+                onNoPrinter={say}
+              />
+            </div>
+          )}
           <iframe
             key={frameKey}
             ref={frameRef}
@@ -697,7 +745,7 @@ export default function App({ initialTheme }: { initialTheme: UiTheme }) {
             </div>
           )}
         </div>
-        <DiagramAiDock ai={ai} filePath={path} />
+        {aiOn && <DiagramAiDock ai={ai} filePath={path} />}
       </div>
       <div className="dg-foot">
         <span className="dg-status" aria-live="polite">
@@ -712,6 +760,16 @@ export default function App({ initialTheme }: { initialTheme: UiTheme }) {
           {t('autoSave')}
         </label>
       </div>
+      {printing && (
+        <DiagramPrintDialog
+          client={printClient}
+          api={window.diagramApi}
+          title={printing.title}
+          initialDestination={printing.initialDestination}
+          onClose={() => setPrinting(null)}
+          onMessage={say}
+        />
+      )}
       {exportFormat && (
         <ExportDialog
           format={exportFormat}

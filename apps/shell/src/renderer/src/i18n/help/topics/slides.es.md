@@ -2,6 +2,8 @@
 
 Slides es el editor de presentaciones: abre y guarda archivos .pptx.
 
+**Revisar → Contraseña de apertura** (`.pptx`). Los cambios se aplican al guardar. Las copias ya guardadas conservan su contraseña.
+
 ## La interfaz
 
 - **Cinta de opciones**: la pestaña Inicio reúne insertar y dar formato (cuadro de texto/forma/imagen/tabla/gráfico), fuente y párrafo, alinear y organizar (orden de superposición, alinear, distribuir).
@@ -51,10 +53,12 @@ El menú depende de dónde haga clic derecho:
 
 ## Generación con IA
 
-- La tarjeta AI Slides de la pantalla de inicio: dé un tema o un esquema y la IA construye la presentación.
-- Sin la clave de un proveedor de imágenes, la IA no puede generar imágenes, y la presentación usa en su lugar imágenes encontradas mediante la búsqueda de imágenes; vea [Modelos de IA y ajustes](help://ai-models).
+- El mosaico **Slides** de la pantalla de inicio: dé un tema o un esquema y la IA construye la presentación.
+- Si no hay forma de crear imágenes (ni su plan de ChatGPT a través del programa Codex ni la clave de un proveedor de imágenes), la IA no puede generar imágenes, y la presentación usa en su lugar imágenes encontradas mediante la búsqueda de imágenes; vea [Modelos de IA y ajustes](help://ai-models).
 - Sigua ajustando después con el panel de IA.
 - Clic derecho sobre una selección de texto o un elemento imagen/vídeo/audio ▸ **Ocultar la selección a la IA** lo saca de la vista del modelo (detalles en el capítulo del panel de IA); una diapositiva con contenido oculto se salta la revisión automática por captura.
+
+- Abre **Plantilla** en el asistente de IA y busca por nombre o filtra por finalidad. Revisa la portada, el contenido y la tabla o el diagrama, y pulsa **Usar este estilo** para las próximas diapositivas que genere la IA.
 
 ## Presentar y exportar
 

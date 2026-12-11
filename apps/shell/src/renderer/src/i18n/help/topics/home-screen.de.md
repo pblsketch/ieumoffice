@@ -1,10 +1,10 @@
 # Der Startbildschirm: wo Ihre Dateien liegen
 
-Die Startseite ist GenOffices Startseite: eine Navigationsleiste links, Dateilisten und Schnellerstellungskarten rechts.
+Die Startseite ist GenOffices Startseite: eine Navigationsleiste links; rechts die Kacheln für neue Dokumente, die Schaltfläche **Datei öffnen** und Ihre Dateiliste.
 
 ## Navigation in der Seitenleiste
 
-- **Zuletzt verwendet**: die zuletzt geöffneten Dateien. Jede Zeile trägt ihren Zeitpunkt — heute, gestern oder das Datum.
+- **Zuletzt verwendet**: die zuletzt geöffneten Dateien. Jede Zeile trägt ihren Zeitpunkt — heute, gestern oder das Datum. Unter Einstellungen → Allgemein können Sie die Liste auf der Startseite ausblenden oder die Erfassung deaktivieren. Sie können die Liste auch hier löschen.
 - **Favoriten**: die von Ihnen mit einem Stern versehenen Dateien. Fahren Sie über eine Dateizeile und klicken Sie auf den Stern, um sie hinzuzufügen oder zu entfernen. **In Gruppe verschieben** im ⋯-Menü sortiert markierte Dateien in benannte Gruppen; die Markierungs-Ansicht filtert danach.
 - **Benutzerhandbuch**: öffnet dieses Handbuch.
 - **Ask AI**: das Wissensbasis-Panel — stellen Sie Fragen und erhalten Sie Antworten mit Quellen aus Ihren markierten Dateien (siehe unten).
@@ -16,7 +16,7 @@ Hier gibt es keinen Eintrag für den Papierkorb. Gelöschte Dateien landen im Pa
 
 ## Die Dateiliste
 
-Jede Zeile zeigt ein Symbol, den Dateinamen, die Änderungszeit und mehr. Das **⋯-Menü** der Zeile bietet:
+Die Überschrift der Liste, die Typfilter (**Alle**, …) und das Suchfeld stehen in einer Zeile, darunter steht die Liste in einem umrandeten Kasten. Jede Zeile zeigt ein Symbol, den Dateinamen, die Änderungszeit und mehr. Das **⋯-Menü** der Zeile bietet:
 
 - **Öffnen** und **Im Ordner anzeigen**, um die Datei im Dateimanager zu finden.
 - **Pfad kopieren**.
@@ -33,28 +33,29 @@ Haken Sie das Kontrollkästchen einer Zeile an oder klicken Sie mit ⌘/Strg, um
 
 ## Suche
 
-Das Suchfeld oben erfasst gleichzeitig zwei Dinge:
+Das Suchfeld in der Zeile über der Dateiliste erfasst gleichzeitig zwei Dinge:
 
 - **Dateinamen**: schnelles Filtern nach Namen.
 - **Dateinhalte**: GenOffice indexiert Ihre Dateien im Hintergrund (Text in docx/odt/xlsx/pptx/pdf/md/html), sodass die Volltextsuche auch Dateien findet. Umfang und Schalter stehen in den Sucheinstellungen.
 
-## Schnellstart-Karten
+## Neu erstellen
 
-Die Karten über den Listen erzeugen in einem Schritt ein neues Dokument. Ein Klick auf eine Karte erzeugt eine Datei dieses Typs und öffnet den passenden Editor — Sie legen sofort los oder lassen die KI einen Entwurf schreiben (jeder Editor hat eine **KI-Schaltfläche** im Menüband und **KI fragen** im Kontextmenü der Auswahl).
+Die kleinen Kacheln unter **Neu erstellen** erzeugen in einem Schritt ein neues Dokument. Jede Kachel zeigt Symbol und Namen des Formats; wenn Sie mit dem Mauszeiger darauf zeigen, sehen Sie die Dateiendung. Ein Klick auf eine Kachel erzeugt eine Datei dieses Typs und öffnet den passenden Editor — Sie legen sofort los oder lassen die KI einen Entwurf schreiben (jeder Editor hat eine **KI-Schaltfläche** im Menüband und **KI fragen** im Kontextmenü der Auswahl).
 
 Die neue Datei landet im aktuell in der Seitenleiste ausgewählten Ordner; ohne Auswahl geht sie in den Standardordner.
 
-Um Karten auszublenden oder ihre Reihenfolge zu ändern, nutzen Sie **Neue Dokumente auf der Startseite** unter Einstellungen → Allgemein. Ein ausgeschalteter Typ verschwindet nur aus den Karten und den Menüs „Neu“; Dateien dieses Typs lassen sich weiterhin öffnen. Auf der Startseite erstellt ⌘N/Ctrl+N den ersten noch angezeigten Typ.
+Um Kacheln auszublenden oder ihre Reihenfolge zu ändern, nutzen Sie **Neue Dokumente auf der Startseite** unter Einstellungen → Allgemein. Ein ausgeschalteter Typ verschwindet nur aus den Kacheln und den Menüs „Neu“; Dateien dieses Typs lassen sich weiterhin öffnen. Auf der Startseite erstellt ⌘N/Ctrl+N den ersten noch angezeigten Typ. Einen Editor unter Einstellungen → Editoren und KI auszuschalten ist etwas anderes: Seine Kacheln und Menüeinträge verschwinden ebenfalls, und beim Öffnen seiner Dateien wird zuerst gefragt.
 
-Was die einzelnen Karten tun:
+Was einige der Kacheln tun:
 
-- **AI Docs** (.docx): ein leeres Textdokument im Docs-Editor. Die Datei wird erst beim **ersten Speichern** auf den Datenträger geschrieben; neue Dokumente öffnen mit ausgeklapptem KI-Bereich (abschaltbar unter Einstellungen → „KI-Panel in neuen Dokumenten öffnen“).
-- **AI Sheets** (.xlsx): eine leere Tabelle im Sheets-Editor. Bis zum Speichern existiert keine Datei auf dem Datenträger — der Name ist für das erste Speichern reserviert; nach der ersten KI-Generierung kann die Datei außerdem automatisch aus ihrem Inhalt benannt werden.
-- **AI Slides** (.pptx): eine leere Präsentation im Slides-Editor.
-- **AI Markdown** (.md): ein leeres Markdown-Dokument im Markdown-Editor.
-- **AI HTML** (.html): eine leere Webseite im HTML-Editor.
-- **AI PDF** (.pdf): anders als die übrigen — es erzeugt **sofort** eine echte leere einseitige PDF im Zielordner und öffnet sie als gewöhnliche Datei (der PDF-Editor arbeitet mit echten Dateien). Praktisch zum Kommentieren, Schwärzen oder Hinzufügen von Text; die Datei kann beim ersten Speichern automatisch aus ihrem Inhalt benannt werden.
-- **Lokale Datei öffnen**: eine Systemdateiauswahl für Word (.docx/.doc/.odt), Excel (.xlsx/.xlsm/.xls/.csv/.tsv), PowerPoint (.pptx/.ppt), PDF, Markdown (.md/.markdown) und Webseiten (.html/.htm). Mehrfachauswahl ist möglich; jede Datei bekommt ihren eigenen Tab. Textdateien (.txt, .json) lassen sich hier ebenfalls öffnen — sie landen in der Quelltextansicht des Markdown-Editors.
+- **Docs** (.docx): ein leeres Textdokument im Docs-Editor. Die Datei wird erst beim **ersten Speichern** auf den Datenträger geschrieben; neue Dokumente öffnen mit ausgeklapptem KI-Bereich (abschaltbar unter Einstellungen → „KI-Panel in neuen Dokumenten öffnen“).
+- **Sheets** (.xlsx): eine leere Tabelle im Sheets-Editor. Bis zum Speichern existiert keine Datei auf dem Datenträger — der Name ist für das erste Speichern reserviert; nach der ersten KI-Generierung kann die Datei außerdem automatisch aus ihrem Inhalt benannt werden.
+- **Slides** (.pptx): eine leere Präsentation im Slides-Editor.
+- **Markdown** (.md): ein leeres Markdown-Dokument im Markdown-Editor.
+- **HTML** (.html): eine leere Webseite im HTML-Editor.
+- **PDF** (.pdf): anders als die übrigen — es erzeugt **sofort** eine echte leere einseitige PDF im Zielordner und öffnet sie als gewöhnliche Datei (der PDF-Editor arbeitet mit echten Dateien). Praktisch zum Kommentieren, Schwärzen oder Hinzufügen von Text; die Datei kann beim ersten Speichern automatisch aus ihrem Inhalt benannt werden.
+
+Unter den Kacheln öffnet die Schaltfläche **Datei öffnen** eine Systemdateiauswahl für Word (.docx/.doc/.odt), Excel (.xlsx/.xlsm/.xls/.csv/.tsv), PowerPoint (.pptx/.ppt), PDF, Markdown (.md/.markdown) und Webseiten (.html/.htm). Mehrfachauswahl ist möglich; jede Datei bekommt ihren eigenen Tab. Textdateien (.txt, .json) lassen sich hier ebenfalls öffnen — sie landen in der Quelltextansicht des Markdown-Editors. **PDF-Werkzeuge ›** daneben öffnet das Fenster [PDF-Werkzeuge](help://pdf-tools).
 
 > Tipp: Datei ▸ Neu in der Menüleiste erzeugt dieselben Dokumenttypen (⌘N/Ctrl+N erzeugt standardmäßig ein Textdokument); eine ins Fenster gezogene Datei wird direkt geöffnet.
 

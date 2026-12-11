@@ -3,9 +3,10 @@
  * lookup, and the guarantee that this entry never loads Node-only code.
  */
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
+import { DESIGN_DIVERSITY_SOURCES } from '../src/slides/templates/design-diversity-sources'
 import {
   findSlideTemplate,
   listSlideTemplates,
@@ -45,10 +46,29 @@ const ROSTER = [
 ] as const
 
 describe('listSlideTemplates', () => {
-  it('lists exactly the fixed templates in display order, each with its fixed name and scheme', () => {
+  it('preserves the original roster and adds all pinned Design Diversity styles in source order', () => {
     const list = listSlideTemplates()
-    expect(list.map((t) => [t.id, t.name, t.scheme])).toEqual(ROSTER.map((row) => [...row]))
+    expect(list).toHaveLength(62)
+    expect(list.slice(0, ROSTER.length).map((t) => [t.id, t.name, t.scheme])).toEqual(
+      ROSTER.map((row) => [...row]),
+    )
+    expect(list.slice(ROSTER.length).map(({ id, name, source }) => ({ id, name, source }))).toEqual(
+      DESIGN_DIVERSITY_SOURCES.map(({ id, name, source }) => ({ id, name, source })),
+    )
     expect(new Set(list.map((t) => t.id)).size).toBe(list.length)
+    expect(new Set(list.map((t) => t.name.toLowerCase())).size).toBe(list.length)
+    for (const template of list.slice(0, ROSTER.length)) {
+      expect(template.useCases?.length).toBeGreaterThan(0)
+      expect(Object.keys(template.sampleCover ?? {})).toEqual(['ko', 'en'])
+      expect(Object.keys(template.sampleBody ?? {})).toEqual(['ko', 'en'])
+      expect(Object.keys(template.sampleAnalysis?.samples ?? {})).toEqual(['ko', 'en'])
+    }
+    // The pack styles keep their pages out of the renderer bundle (decision 0199).
+    for (const template of list.slice(ROSTER.length)) {
+      expect(template.useCases?.length).toBeGreaterThan(0)
+      expect(template.sampleCover).toBeUndefined()
+      expect(['table', 'diagram']).toContain(template.analysisKind)
+    }
   })
 
   it('returns the same list every time', () => {
@@ -110,7 +130,7 @@ describe('coral', () => {
     expect(translucent[0]).toMatch(/^- Divider: .* rect at 15% opacity/)
     expect(translucent[0]).toMatch(/text is always a solid color/)
     expect(coral.styleSheet).toMatch(/- Wallpaper numeral: .* numeral in solid #D44A4A /)
-    for (const spec of Object.values(coral.sampleCover)) {
+    for (const spec of Object.values(coral.sampleCover ?? {})) {
       for (const el of spec.elements) {
         if (el.type === 'image') continue
         for (const p of el.paragraphs ?? [])
@@ -154,9 +174,16 @@ describe('the renderer-safe templates entry', () => {
       }
     }
     expect(packages).toEqual([])
-    expect([...seen].filter((file) => dirname(file) !== folder)).toEqual([])
+    const outside = [...seen].filter((file) => {
+      const path = relative(folder, file)
+      return path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path)
+    })
+    expect(outside).toEqual([])
     // the walk really followed the catalog down to a template file
     expect([...seen].some((file) => file.endsWith('coral.ts'))).toBe(true)
+    expect(seen.has(resolve(folder, 'design-diversity', 'styles.ts'))).toBe(true)
+    // and never into the pack pages, which only the main process loads
+    expect([...seen].some((file) => file.includes(`${sep}template-samples${sep}`))).toBe(false)
   })
 
   it('loads without pptx-engine or pptx-render, which the slides entry does pull in', async () => {

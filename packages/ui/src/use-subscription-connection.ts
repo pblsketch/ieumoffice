@@ -114,6 +114,12 @@ export interface UseSubscriptionConnectionOptions {
   /** read `codexImageAvailable` once on mount (shell) */
   readonly readCodexImageAvailable?: boolean
   /**
+   * Optional delay before the initial status / recheck / codex-image IPC calls
+   * start on mount, so the host can finish first paint before spawning CLIs.
+   * Live `onChanged` updates still arrive immediately.
+   */
+  readonly initialDelayMs?: number
+  /**
    * How a browser page is opened when the bridge has no handler: `window`
    * opens it here (the editors), `api` asks the main process (shell, pdf).
    * `auto` uses the bridge's handler when it has one and falls back to `window`.
@@ -149,7 +155,8 @@ async function attempt<T>(
  * Live connection state for as long as the calling component is mounted: the
  * statuses are read when it mounts, follow the main process's change events,
  * and are checked again each time the window regains focus after a login or an
- * install was started, since both happen in another window.
+ * install was started, since both happen in another window. A program that was
+ * not found is looked for again on every return, however it was installed.
  */
 export function useSubscriptionConnection(
   options: UseSubscriptionConnectionOptions,
@@ -209,29 +216,61 @@ export function useSubscriptionConnection(
 
   useEffect(() => {
     alive.current = true
-    void attempt(optionsRef.current.api, (api) => api.statuses()).then(apply)
-    if (optionsRef.current.checkOnMount) void check()
-    if (optionsRef.current.readCodexImageAvailable) {
-      void attempt(optionsRef.current.api, (api) =>
-        api.codexImageAvailable ? api.codexImageAvailable() : Promise.resolve(false),
-      ).then((available) => {
-        if (alive.current) setCodexImageAvailable(available === true)
+    let liveChangeSeq = 0
+    const applyLive = (next: SubscriptionStatusMap) => {
+      liveChangeSeq += 1
+      apply(next)
+    }
+    const readStatuses = () => {
+      const seenBefore = liveChangeSeq
+      void attempt(optionsRef.current.api, (api) => api.statuses()).then((next) => {
+        // Ignore a stale snapshot if a newer live onChanged event arrived while it was in flight.
+        if (liveChangeSeq === seenBefore) apply(next)
       })
     }
     let off: (() => void) | undefined
     try {
-      off = safeApi(optionsRef.current.api)?.onChanged(apply)
+      off = safeApi(optionsRef.current.api)?.onChanged(applyLive)
     } catch {
       // no event source: the statuses still follow the checks
     }
+    const runInitial = () => {
+      if (!alive.current) return
+      readStatuses()
+      if (optionsRef.current.checkOnMount) void check()
+      if (optionsRef.current.readCodexImageAvailable) {
+        void attempt(optionsRef.current.api, (api) =>
+          api.codexImageAvailable ? api.codexImageAvailable() : Promise.resolve(false),
+        ).then((available) => {
+          if (alive.current) setCodexImageAvailable(available === true)
+        })
+      }
+    }
+    const delayMs = optionsRef.current.initialDelayMs ?? 0
+    let initialTimer: ReturnType<typeof setTimeout> | null = null
+    if (delayMs > 0) {
+      initialTimer = setTimeout(() => {
+        initialTimer = null
+        runInitial()
+      }, delayMs)
+    } else {
+      runInitial()
+    }
     const onFocus = () => {
-      if (launched.current.size === 0) {
+      // A program not found may have been installed outside the app (the vendor's
+      // guide, a terminal) while the user was away. Looking again runs nothing
+      // until a program is found, so it is asked on every return.
+      const missing = (Object.keys(statusesRef.current) as AiSubscriptionProviderId[]).filter(
+        (provider) => statusesRef.current[provider]?.state === 'not-installed',
+      )
+      const wanted = new Set([...launched.current.keys(), ...missing])
+      if (wanted.size === 0) {
         if (optionsRef.current.refreshOnFocus) {
-          void attempt(optionsRef.current.api, (api) => api.statuses()).then(apply)
+          readStatuses()
         }
         return
       }
-      void check([...launched.current.keys()])
+      void check([...wanted])
       for (const [provider, state] of launched.current) {
         if (state === null) launched.current.delete(provider)
       }
@@ -239,6 +278,7 @@ export function useSubscriptionConnection(
     window.addEventListener('focus', onFocus)
     return () => {
       alive.current = false
+      if (initialTimer !== null) clearTimeout(initialTimer)
       window.removeEventListener('focus', onFocus)
       off?.()
     }

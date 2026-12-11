@@ -2,6 +2,8 @@
 
 Slides to edytor prezentacji: otwiera i zapisuje pliki .pptx.
 
+**Recenzja → Hasło otwarcia** (`.pptx`). Zmiany zostaną zastosowane po zapisaniu. Zapisane wcześniej kopie zachowają dotychczasowe hasła.
+
 ## Interfejs
 
 - **Wstążka**: karta Narzędzia główne mieści wstawianie i formatowanie (ramka tekstowa/kształt/obraz/tabela/wykres), czcionkę i akapit, wyrównanie i rozmieszczenie (kolejność, wyrównanie, rozkład).
@@ -51,10 +53,12 @@ Menu zależy od miejsca, w którym klikniesz prawym przyciskiem:
 
 ## Generowanie przez AI
 
-- Karta AI Slides na stronie głównej: podaj temat lub konspekt, a AI zbuduje prezentację.
-- Bez klucza dostawcy obrazów AI nie może generować obrazów, a prezentacja korzysta zamiast tego z obrazów znalezionych przez wyszukiwanie obrazów; zobacz [Modele AI i ustawienia](help://ai-models).
+- Kafelek **Slides** na stronie głównej: podaj temat lub konspekt, a AI zbuduje prezentację.
+- Gdy nie ma czym tworzyć obrazów (ani planu ChatGPT przez program Codex, ani klucza dostawcy obrazów), AI nie może generować obrazów, a prezentacja korzysta zamiast tego z obrazów znalezionych przez wyszukiwanie obrazów; zobacz [Modele AI i ustawienia](help://ai-models).
 - Dalej możesz dopracowywać materiał panelem AI.
 - Prawy przycisk na zaznaczeniu tekstu lub elemencie obraz/wideo/audio ▸ **Ukryj zaznaczenie przed AI** chowa go przed oczami modelu (szczegóły w rozdziale o panelu AI); slajd z ukrytą treścią pomija automatyczne sprawdzanie zrzutem.
+
+- Otwórz **Szablon** w asystencie AI i wyszukaj według nazwy lub filtruj według celu. Obejrzyj slajd tytułowy, treść i tabelę lub diagram, a następnie wybierz **Użyj tego stylu** dla kolejnych slajdów generowanych przez AI.
 
 ## Pokaz i eksport
 

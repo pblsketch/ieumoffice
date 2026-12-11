@@ -2,6 +2,8 @@
 
 Slides ist der Präsentations-Editor: Er öffnet und speichert .pptx-Dateien.
 
+**Überprüfen → Kennwort zum Öffnen** (`.pptx`). Änderungen gelten beim Speichern. Bereits gespeicherte Kopien behalten ihr Passwort.
+
 ## Die Oberfläche
 
 - **Menüband**: Der Tab „Start“ bündelt Einfügen und Formatieren (Textfeld/Form/Bild/Tabelle/Diagramm), Schriftart und Absatz, Ausrichten und Anordnen (Z-Reihenfolge, Ausrichten, Verteilen).
@@ -51,10 +53,12 @@ Das Menü richtet sich danach, wo Sie rechtsklicken:
 
 ## KI-Generierung
 
-- Die Karte „AI Slides“ auf der Startseite: Nennen Sie ein Thema oder eine Gliederung, und die KI baut das Deck.
-- Ohne den Schlüssel eines Bildanbieters kann die KI keine Bilder erzeugen, und ein Deck verwendet stattdessen Bilder aus der Bildsuche; siehe [KI-Modelle und Einstellungen](help://ai-models).
+- Die Kachel **Slides** auf der Startseite: Nennen Sie ein Thema oder eine Gliederung, und die KI baut das Deck.
+- Gibt es keinen Weg, Bilder zu erzeugen (weder Ihren ChatGPT-Tarif über das Codex-Programm noch den Schlüssel eines Bildanbieters), kann die KI keine Bilder erzeugen, und ein Deck verwendet stattdessen Bilder aus der Bildsuche; siehe [KI-Modelle und Einstellungen](help://ai-models).
 - Passen Sie anschließend weiter mit dem KI-Bereich an.
 - Rechtsklick auf eine Textauswahl oder ein Bild-/Video-/Audio-Element ▸ **Auswahl vor der KI verbergen** hält sie aus dem Blick des Modells (Details im KI-Panel-Kapitel); eine Folie mit verborgenem Inhalt überspringt die automatische Screenshot-Prüfung.
+
+- Öffnen Sie **Vorlage** im KI-Assistenten und suchen Sie nach Namen oder filtern Sie nach Zweck. Sehen Sie sich Titel, Inhalt sowie Tabelle oder Diagramm an und wählen Sie **Diesen Stil verwenden** für die nächsten von der KI erstellten Folien.
 
 ## Präsentieren und exportieren
 

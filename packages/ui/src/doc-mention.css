@@ -35,7 +35,7 @@
 }
 
 .ai-doc-mention-picker .ai-doc-mention-group-label {
-  padding: 6px 10px 2px;
+  padding: 6px 12px 2px;
   font-weight: 600;
   color: var(--text-tertiary);
 }
@@ -47,7 +47,7 @@
   min-width: 0;
   min-height: var(--ai-doc-mention-row-height);
   box-sizing: border-box;
-  padding: 6px 10px;
+  padding: 6px 12px;
   cursor: pointer;
 }
 

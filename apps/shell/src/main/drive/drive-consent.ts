@@ -1,4 +1,6 @@
 import { isOpenRouterFreeModel, type AiSettings } from '@genoffice/ai-provider'
+import type { AiRunGuard } from '@genoffice/electron-utils/ai-run-guard'
+import type { HandoffWebContents } from '@genoffice/electron-utils/generate-handoff'
 
 /**
  * Whether a provider and model are a free connection (decision 0085). Free
@@ -18,4 +20,38 @@ export function freeAiInUse(settings: Pick<AiSettings, 'provider' | 'providers'>
   const provider = settings.provider
   if (provider !== 'gemini' && provider !== 'openrouter') return false
   return isFreeAi(provider, settings.providers[provider]?.model)
+}
+
+export function createDriveRunGuard(deps: {
+  documentOf(senderId: number): string | null
+  isDrivePath(path: string): boolean
+  refusal(): string
+}): {
+  check: AiRunGuard
+  trackMaterials(contents: HandoffWebContents, paths: readonly string[]): void
+} {
+  // The handoff is consumed before the first send, and its contents can remain
+  // in the draft, conversation, or document when the provider changes later.
+  const tabsWithDriveMaterial = new Set<number>()
+  return {
+    check({ senderId, provider, model }) {
+      if (!isFreeAi(provider, model)) return null
+      const path = deps.documentOf(senderId)
+      return tabsWithDriveMaterial.has(senderId) || (path && deps.isDrivePath(path))
+        ? deps.refusal()
+        : null
+    },
+    trackMaterials(contents, paths) {
+      const id = contents.id
+      if (
+        contents.isDestroyed() ||
+        tabsWithDriveMaterial.has(id) ||
+        !paths.some(deps.isDrivePath)
+      ) {
+        return
+      }
+      tabsWithDriveMaterial.add(id)
+      contents.once('destroyed', () => tabsWithDriveMaterial.delete(id))
+    },
+  }
 }

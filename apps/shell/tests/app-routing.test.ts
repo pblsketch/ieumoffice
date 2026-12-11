@@ -73,6 +73,9 @@ describe('appForPath', () => {
     expect(appForPath('/x/plan.xmind')).toBe('mindmap')
     expect(appForPath('C:/x/PLAN.MM')).toBe('mindmap')
     expect(appForPath('/x/plan.mmap')).toBeUndefined()
+    expect(appForPath('/x/plan.TWD')).toBe('mindmap')
+    expect(renameStaysInApp('/x/plan.twd', 'plan2.twd')).toBe(true)
+    expect(renameStaysInApp('/x/plan.twd', 'plan.xmind')).toBe(false)
     expect(renameStaysInApp('/x/plan.mm', 'plan2.mm')).toBe(true)
     // a .mm is XML and an .xmind a zip: a rename between them leaves a file that does not open
     expect(renameStaysInApp('/x/plan.mm', 'plan.xmind')).toBe(false)

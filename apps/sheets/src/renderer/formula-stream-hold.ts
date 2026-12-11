@@ -21,6 +21,8 @@ const NOTIFICATION_MUTATION = 'formula.mutation.set-formula-calculation-notifica
 
 /** Chunks arrive tens of milliseconds apart; a scroll burst ends within this, so the merged cycle lands in the pause after it. */
 export const FORMULA_STREAM_HOLD_MS = 1000
+// Let Univer's 100 ms dirty queue drain before forcing the complete pass.
+const FULL_RECALC_DELAY_MS = 120
 
 interface TriggerControllerInternals {
   _executingDirtyData?: Record<string, unknown>
@@ -34,7 +36,8 @@ interface HoldState {
   inProgress: boolean
   timer: ReturnType<typeof setTimeout> | null
   fullRecalc: boolean
-  schedule: (() => void) | null
+  schedule: ((delay?: number) => void) | null
+  subscriptions: readonly { dispose(): void }[]
 }
 
 const states = new WeakMap<UniverRuntime, HoldState>()
@@ -67,7 +70,18 @@ export function noteFormulaStreamChunk(): void {
 export function requestFullRecalcAfterStream(): void {
   if (!current) return
   current.fullRecalc = true
-  current.schedule?.()
+  current.schedule?.(FULL_RECALC_DELAY_MS)
+}
+
+export function disposeFormulaStreamHold(runtime: UniverRuntime): void {
+  const state = states.get(runtime)
+  if (!state) return
+  states.delete(runtime)
+  if (current === state) current = null
+  if (state.timer !== null) clearTimeout(state.timer)
+  state.timer = null
+  state.schedule = null
+  for (const subscription of state.subscriptions) subscription.dispose()
 }
 
 export function installFormulaStreamHold(runtime: UniverRuntime): void {
@@ -82,6 +96,7 @@ export function installFormulaStreamHold(runtime: UniverRuntime): void {
     timer: null,
     fullRecalc: false,
     schedule: null,
+    subscriptions: [],
   }
   states.set(runtime, state)
   current = state
@@ -91,7 +106,7 @@ export function installFormulaStreamHold(runtime: UniverRuntime): void {
 
   const flush = () => {
     state.timer = null
-    if (holding() || state.inProgress) {
+    if (state.inProgress || (!state.fullRecalc && holding())) {
       schedule()
       return
     }
@@ -114,13 +129,13 @@ export function installFormulaStreamHold(runtime: UniverRuntime): void {
       },
     )
   }
-  const schedule = () => {
+  const schedule = (delay = FORMULA_STREAM_HOLD_MS + 20) => {
     if (state.timer) clearTimeout(state.timer)
-    state.timer = setTimeout(flush, FORMULA_STREAM_HOLD_MS + 20)
+    state.timer = setTimeout(flush, delay)
   }
   state.schedule = schedule
 
-  commandService.beforeCommandExecuted((command) => {
+  const before = commandService.beforeCommandExecuted((command) => {
     if (command.id !== START_MUTATION || !holding()) return
     const params = command.params as { forceCalculation?: boolean } | undefined
     if (params?.forceCalculation) return
@@ -130,13 +145,14 @@ export function installFormulaStreamHold(runtime: UniverRuntime): void {
     const index = stack?.indexOf(command) ?? -1
     if (index >= 0) stack?.splice(index, 1)
     state.vetoed = true
-    schedule()
+    if (!state.fullRecalc) schedule()
     throw new CustomCommandExecutionError('formula calculation held while file data streams in')
   })
-  commandService.onCommandExecuted((command) => {
+  const after = commandService.onCommandExecuted((command) => {
     if (command.id === STOP_MUTATION) state.inProgress = false
     if (command.id !== NOTIFICATION_MUTATION) return
     const params = command.params as { stageInfo?: unknown } | undefined
     state.inProgress = params?.stageInfo != null
   })
+  state.subscriptions = [before, after]
 }

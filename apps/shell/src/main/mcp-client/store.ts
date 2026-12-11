@@ -3,8 +3,10 @@ import { copyFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { atomicWriteFile } from '../atomic-write'
 import {
+  MCP_PRESET_IDS,
   permissionOf,
   type McpInstructions,
+  type McpPresetId,
   type McpServerKind,
   type McpServersView,
   type McpServerRecordView,
@@ -12,8 +14,10 @@ import {
   type McpToolDefinition,
   type McpToolEntry,
   type McpTransport,
+  type McpVaultEntry,
 } from '../../shared/mcp-servers-api'
 import { launchReviewNeeded } from './fingerprint'
+import { matchPresetOfServer } from './presets'
 import {
   openServerSecrets,
   sealServerSecrets,
@@ -21,6 +25,7 @@ import {
   type McpSecretCodec,
   type McpSecretRef,
 } from './secrets'
+import { separateMcpUrlSecrets } from './url-secrets'
 
 /**
  * `mcp-servers.json` in the app data folder (user MCP spec 10, 12.1): the
@@ -53,10 +58,14 @@ export interface McpServerConfig {
   id: string
   name: string
   kind: McpServerKind
+  /** preset id when registered from the curated catalog (matched again on read) */
+  presetId: McpPresetId | null
   enabled: boolean
   keepResultsInside: boolean
   // remote
   url: string
+  /** Raw query values, sealed in the file and paired with placeholders in url. */
+  urlQuerySecrets?: Record<string, string>
   transport: McpTransport
   /** values are secrets */
   headers: Record<string, string>
@@ -70,7 +79,9 @@ export interface McpServerConfig {
   approvedLaunch: string | null
   /** fingerprint of the resolved plan the person allowed (`planFingerprint`), or null */
   approvedPlan: string | null
-  // both
+  // vault (built-in Obsidian connector)
+  vaults: McpVaultEntry[]
+  // common
   instructions: McpInstructions | null
   pendingInstructions: string | null
   tools: Record<string, McpToolEntry>
@@ -92,6 +103,8 @@ export function emptyMcpServersFile(): McpServersFile {
 export interface NewMcpServerInput {
   name: string
   kind: McpServerKind
+  presetId?: McpPresetId | null
+  keepResultsInside?: boolean
   url?: string
   transport?: McpTransport
   headers?: Record<string, string>
@@ -99,29 +112,34 @@ export interface NewMcpServerInput {
   command?: string
   args?: string[]
   env?: Record<string, string>
+  vaults?: McpVaultEntry[]
 }
 
 /**
- * A server as first registered (4.7): on, keeping results inside, no tools
- * yet, and a local launch not approved until the person presses "allow".
+ * A server as first registered (4.7): on, keeping results inside by default,
+ * no tools yet, and a local launch not approved until the person presses "allow".
  */
 export function newMcpServerConfig(input: NewMcpServerInput): McpServerConfig {
+  const remote = input.kind === 'remote'
   const local = input.kind === 'local'
+  const vault = input.kind === 'vault'
   return {
     id: randomUUID(),
     name: input.name,
     kind: input.kind,
+    presetId: input.presetId ?? null,
     enabled: true,
-    keepResultsInside: true,
-    url: local ? '' : (input.url ?? ''),
-    transport: local ? 'auto' : (input.transport ?? 'auto'),
-    headers: local ? {} : { ...input.headers },
-    oauth: local || !input.oauth ? null : { ...input.oauth },
+    keepResultsInside: input.keepResultsInside !== false,
+    url: remote ? (input.url ?? '') : '',
+    transport: remote ? (input.transport ?? 'auto') : 'auto',
+    headers: remote ? { ...input.headers } : {},
+    oauth: remote && input.oauth ? { ...input.oauth } : null,
     command: local ? (input.command ?? '') : '',
     args: local ? [...(input.args ?? [])] : [],
     env: local ? { ...input.env } : {},
     approvedLaunch: null,
     approvedPlan: null,
+    vaults: vault ? (input.vaults ?? []).map((v) => ({ ...v })) : [],
     instructions: null,
     pendingInstructions: null,
     tools: {},
@@ -170,10 +188,32 @@ function instructionsOf(v: unknown): McpInstructions | null {
   return { approved: str(v.approved), text: v.text }
 }
 
+function presetIdOf(v: unknown): McpPresetId | null {
+  return typeof v === 'string' && (MCP_PRESET_IDS as readonly string[]).includes(v)
+    ? (v as McpPresetId)
+    : null
+}
+
+function vaultEntriesOf(v: unknown): McpVaultEntry[] {
+  if (!Array.isArray(v)) return []
+  const out: McpVaultEntry[] = []
+  const ids = new Set<string>()
+  for (const item of v) {
+    if (!isRecord(item)) continue
+    const id = str(item.id) || randomUUID()
+    const name = str(item.name).trim()
+    const path = str(item.path).trim()
+    if (!name || !path || ids.has(id)) continue
+    ids.add(id)
+    out.push({ id, name, path, enabled: item.enabled !== false })
+  }
+  return out
+}
+
 function serverOf(v: unknown): McpServerConfig | null {
   if (!isRecord(v)) return null
   const kind: McpServerKind =
-    v.kind === 'local' || v.kind === 'remote'
+    v.kind === 'local' || v.kind === 'remote' || v.kind === 'vault'
       ? v.kind
       : typeof v.command === 'string'
         ? 'local'
@@ -181,6 +221,7 @@ function serverOf(v: unknown): McpServerConfig | null {
   const server = newMcpServerConfig({
     name: str(v.name),
     kind,
+    presetId: presetIdOf(v.presetId),
     url: str(v.url),
     transport: v.transport === 'sse' ? 'sse' : 'auto',
     headers: stringRecord(v.headers),
@@ -194,6 +235,7 @@ function serverOf(v: unknown): McpServerConfig | null {
     command: str(v.command),
     args: strings(v.args),
     env: stringRecord(v.env),
+    vaults: kind === 'vault' ? vaultEntriesOf(v.vaults) : [],
   })
   const tools = Object.fromEntries(
     (isRecord(v.tools) ? Object.entries(v.tools) : [])
@@ -203,6 +245,9 @@ function serverOf(v: unknown): McpServerConfig | null {
   const has = (name: string) => Object.prototype.hasOwnProperty.call(tools, name)
   return {
     ...server,
+    ...(kind === 'remote' && isRecord(v.urlQuerySecrets)
+      ? { urlQuerySecrets: stringRecord(v.urlQuerySecrets) }
+      : {}),
     id: typeof v.id === 'string' && v.id !== '' ? v.id : server.id,
     enabled: v.enabled !== false,
     keepResultsInside: v.keepResultsInside !== false,
@@ -237,19 +282,32 @@ export function serializeMcpServersFile(file: McpServersFile): string {
       id: s.id,
       name: s.name,
       kind: s.kind,
+      ...(s.presetId ? { presetId: s.presetId } : {}),
       enabled: s.enabled,
       keepResultsInside: s.keepResultsInside,
     }
     const byKind =
       s.kind === 'remote'
-        ? { url: s.url, transport: s.transport, headers: s.headers, oauth: s.oauth }
-        : {
-            command: s.command,
-            args: s.args,
-            env: s.env,
-            approvedLaunch: s.approvedLaunch,
-            approvedPlan: s.approvedPlan,
+        ? {
+            url: s.url,
+            ...(s.urlQuerySecrets && Object.keys(s.urlQuerySecrets).length > 0
+              ? { urlQuerySecrets: s.urlQuerySecrets }
+              : {}),
+            transport: s.transport,
+            headers: s.headers,
+            oauth: s.oauth,
           }
+        : s.kind === 'local'
+          ? {
+              command: s.command,
+              args: s.args,
+              env: s.env,
+              approvedLaunch: s.approvedLaunch,
+              approvedPlan: s.approvedPlan,
+            }
+          : {
+              vaults: s.vaults,
+            }
     return {
       ...common,
       ...byKind,
@@ -288,6 +346,19 @@ export interface McpServersStore {
 
 const copy = <T>(value: T): T => structuredClone(value)
 
+function prepareServerUrl(server: McpServerConfig): McpServerConfig {
+  if (server.kind !== 'remote') return server
+  const fields = separateMcpUrlSecrets(server.url, server.urlQuerySecrets ? server : undefined)
+  const { urlQuerySecrets: _urlQuerySecrets, ...rest } = server
+  return {
+    ...rest,
+    url: fields.url,
+    ...(Object.keys(fields.urlQuerySecrets).length > 0 && {
+      urlQuerySecrets: fields.urlQuerySecrets,
+    }),
+  }
+}
+
 export function createMcpServersStore(filePath: string, codec: McpSecretCodec): McpServersStore {
   let state: McpServersFile = emptyMcpServersFile()
   /** per server id: secrets written empty because this PC could not seal them */
@@ -295,7 +366,7 @@ export function createMcpServersStore(filePath: string, codec: McpSecretCodec): 
   let damaged = false
   let queue: Promise<unknown> = Promise.resolve()
 
-  async function write(next: McpServersFile): Promise<void> {
+  async function write(next: McpServersFile): Promise<Map<string, Set<McpSecretRef>>> {
     const sealedServers: McpServerConfig[] = []
     const nextMemoryOnly = new Map<string, Set<McpSecretRef>>()
     for (const server of next.servers) {
@@ -309,8 +380,7 @@ export function createMcpServersStore(filePath: string, codec: McpSecretCodec): 
     }
     const text = serializeMcpServersFile({ ...next, servers: sealedServers })
     await atomicWriteFile(filePath, Buffer.from(text, 'utf8'))
-    state = next
-    memoryOnly = nextMemoryOnly
+    return nextMemoryOnly
   }
 
   function serial<T>(task: () => Promise<T>): Promise<T> {
@@ -329,6 +399,7 @@ export function createMcpServersStore(filePath: string, codec: McpSecretCodec): 
       id: server.id,
       name: server.name,
       kind: server.kind,
+      presetId: matchPresetOfServer(server),
       enabled: server.enabled,
       keepResultsInside: server.keepResultsInside,
       url: server.url,
@@ -344,6 +415,7 @@ export function createMcpServersStore(filePath: string, codec: McpSecretCodec): 
       command: server.command,
       args: [...server.args],
       env: views(server.env, 'env'),
+      vaults: server.kind === 'vault' ? copy(server.vaults) : [],
       launchReviewNeeded: launchReviewNeeded(server),
       instructions: copy(server.instructions),
       pendingInstructions: server.pendingInstructions,
@@ -374,15 +446,20 @@ export function createMcpServersStore(filePath: string, codec: McpSecretCodec): 
           return { state: 'damaged', unreadable: [] }
         }
         const file = normalizeMcpServersFile(raw)
+        damaged = false
+        const prepared = file.servers.map(prepareServerUrl)
+        const needsMigration = prepared.some((s, i) => s.url !== file.servers[i].url)
+        const held = needsMigration
+          ? await write({ ...file, servers: prepared })
+          : new Map<string, Set<McpSecretRef>>()
         const unreadable: McpStoreLoad['unreadable'] = []
-        const servers = file.servers.map((s) => {
+        const servers = prepared.map((s) => {
           const opened = openServerSecrets(s, codec)
           for (const secret of opened.unreadable) unreadable.push({ serverId: s.id, secret })
           return opened.server
         })
         state = { ...file, servers }
-        memoryOnly = new Map()
-        damaged = false
+        memoryOnly = held
         return { state: 'ok', unreadable }
       }),
     get: () => copy(state),
@@ -394,13 +471,21 @@ export function createMcpServersStore(filePath: string, codec: McpSecretCodec): 
       serial(async () => {
         const draft = copy(state)
         const next = change(draft) ?? draft
-        await write({ ...next, version: MCP_SERVERS_FILE_VERSION })
+        const versioned: McpServersFile = {
+          ...next,
+          version: MCP_SERVERS_FILE_VERSION,
+          servers: next.servers.map(prepareServerUrl),
+        }
+        memoryOnly = await write(versioned)
+        state = versioned
         return copy(state)
       }),
     removeServer: (id) =>
       serial(async () => {
         if (!state.servers.some((s) => s.id === id)) return false
-        await write({ ...state, servers: state.servers.filter((s) => s.id !== id) })
+        const next = { ...state, servers: state.servers.filter((s) => s.id !== id) }
+        memoryOnly = await write(next)
+        state = next
         return true
       }),
     sealing: () => codec.canSeal(),

@@ -595,6 +595,13 @@ export const pl = {
   appSavingEdits: 'Zapisywanie {count} zmian(y)…',
   appSaveCanceled: 'Anulowano zapisywanie.',
   appSaved: 'Zapisano.',
+  appEditWhileSaving: 'Trwa zapisywanie. Spróbuj ponownie, gdy się zakończy.',
+  appTypedWhileSaving: 'Komórki wpisane podczas zapisywania nie są jeszcze zapisane.',
+  appChangeWhileSavingLost:
+    'Zmiana wprowadzona podczas zapisywania nie została zachowana. Wprowadź ją ponownie.',
+  appSaveOtherWorkbook:
+    'Ten zapis dotyczył skoroszytu, który nie jest już otwarty, więc został anulowany.',
+  appPictureSheetGone: 'Arkusz, na który upuszczono obraz, już nie istnieje.',
   appSaveFailed: 'Nie można zapisać skoroszytu.',
   appCfRuleUnsaveable:
     'Tej reguły formatowania warunkowego nie można zapisać w xlsx — użyj innego typu reguły.',
@@ -1352,6 +1359,8 @@ export const pl = {
   appBorderBottom: 'Krawędź dolna',
   appBorderLeft: 'Krawędź lewa',
   appBorderRight: 'Krawędź prawa',
+  appBorderDiagonalDown: '＼ Przekątna w dół',
+  appBorderDiagonalUp: '／ Przekątna w górę',
   appBorderNone: 'Brak krawędzi',
   appBorderColor: 'Kolor obramowania',
   appGroupAlignment: 'Wyrównanie',
@@ -1604,4 +1613,12 @@ export const pl = {
   // ── ODS import ──
   appOdsImportNotice: 'Plik ODS otwarto jako kopię xlsx. Zapis utworzy plik xlsx.',
   appOdsFormulasDropped: 'W {count} formułach zachowano tylko wartości.',
+  appWorkbookLoadFailedTitle: 'Nie udało się otworzyć nowego skoroszytu',
+  appWorkbookLoadFailedBody:
+    'Nie udało się utworzyć ani wczytać pliku skoroszytu. Edycja została wstrzymana, aby zapobiec utracie danych.',
+  appWorkbookLoadRetry: 'Ponów',
+  appChartFilterApplied: 'Zastosowano filtr: {value}',
+  appChartFilterCleared: 'Wyczyszczono filtr: {value}',
+  appChartFilterBroken:
+    'Nie znaleziono powiązanej komórki filtra; filtr kliknięcia został wyczyszczony.',
 } satisfies Record<keyof typeof zh, string>

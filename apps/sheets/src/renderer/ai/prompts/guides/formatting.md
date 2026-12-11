@@ -22,7 +22,7 @@ One operation per range (range-level, up to 200,000 cells — formatting a whole
 
 - Percentages: generally `0.0%`/`0.00%`; share columns (summing to 100%) at least `0.000%`
 - Large numbers: `#,##0`; keep decimal places consistent within a column
-- Dates: `yyyy-mm-dd`
+- Dates: `yyyy-mm-dd` (or an explicit locale date format) — **mandatory** whenever writing date-returning formulas (`DATE`, `EOMONTH`, `EDATE`, `TODAY`, `WORKDAY`, etc.); apply `format_range` in the same batch (or immediately in the next batch) so raw serial numbers (e.g. `46053`) never appear, and size date and long-text columns with `set_col_width` to prevent `###` overflow or clipped labels.
 
 ### Currency must be locale-locked (critical, most common mistake)
 

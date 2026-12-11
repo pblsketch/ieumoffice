@@ -1,6 +1,8 @@
 import type { zh } from './zh'
 
 export const ms = {
+  appLegacyDocImported:
+    'Fail .{ext} dibuka sebagai salinan .docx yang ditukar. Fail asal kekal seperti sedia ada; menyimpan akan menulis fail .docx baharu.',
   appScTitle: 'Pintasan Papan Kekunci',
   appScFilter: 'Cari pintasan',
   appScNone: 'Tiada pintasan yang sepadan',
@@ -55,6 +57,7 @@ export const ms = {
     'Dokumen ini mengandungi teks menegak (dipaparkan mendatar buat masa ini; penyimpanan tidak terjejas)',
   appNewDocCreated:
     'Dokumen kosong telah dibuat. Terangkan kandungan yang hendak dijana di panel AI sebelah kiri.',
+  appNewDocCreatedNoAi: 'Dokumen kosong dicipta.',
   appNewFailed: 'Gagal membuat dokumen: {error}',
   appSaveFailed: 'Gagal menyimpan: {error}',
   appAutoSavedAt: 'Disimpan secara automatik ({time})',
@@ -97,6 +100,9 @@ export const ms = {
   appPrintRangeAll: 'Semua halaman',
   appPrintRangeCurrent: 'Halaman semasa',
   appPrintRangeCustom: 'Julat tersuai',
+  appPrintRangeSelection: 'Pilihan',
+  appPrintSelectionPreparing: 'Menyusun pilihan ke halaman…',
+  appPrintSelectionFailed: 'Tidak dapat menyusun pilihan ke halaman: {error}',
   appPrintRangeHint: 'cth. 1,3,5-8',
   appPrintPageCount: '{n} halaman',
   appPrintNoPages: 'Tiada halaman untuk dicetak',
@@ -237,8 +243,6 @@ export const ms = {
   appEncConfirmLabel: 'Sahkan kata laluan',
   appEncMismatch: 'Kata laluan tidak sepadan',
   appRecentDocs: 'Dokumen Terkini',
-  appSplitPaneLabel: 'Anak tetingkap terpisah (pratonton baca sahaja, tatal berasingan)',
-  appRemoveSplit: 'Buang Pemisahan',
   appExitReadMode: 'Keluar Mod Baca (Esc)',
   appExpandAiPanel: 'Kembangkan panel penyuntingan AI',
   appAiRail: 'AI',
@@ -312,6 +316,9 @@ export const ms = {
   appRulerRightIndent: 'Inden kanan',
   appRulerLeftMargin: 'Jidar kiri',
   appRulerRightMargin: 'Jidar kanan',
+  appRulerTopMargin: 'Jidar atas',
+  appRulerBottomMargin: 'Jidar bawah',
+  appRulerVertical: 'Pembaris menegak',
   appTabLeft: 'Kiri',
   appTabCenter: 'Tengah',
   appTabRight: 'Kanan',
@@ -387,6 +394,7 @@ export const ms = {
   appLangHindi: 'Hindi',
   appLangTraditionalChinese: 'Cina Tradisional',
   appLangVietnamese: 'Vietnam',
+  appLangTurkish: 'Turki',
   appWrapTextMenu: 'Lilit Teks',
   appViewImage: 'Lihat Imej',
   appSaveImageAs: 'Simpan Imej Sebagai…',
@@ -480,6 +488,12 @@ export const ms = {
   appLatexPlaceholder: 'cth. x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}',
   appLatexPreviewHint: 'Taip LaTeX untuk melihat pratonton',
   appPreviewUnavailable: 'Tidak dapat menjana pratonton',
+  appMathTypeConvertNote:
+    'Persamaan MathType — menyimpan akan menukarkannya kepada persamaan Word asli (OMML).',
+  appMathTypeConvertOnlyNote:
+    'Persamaan MathType ini menggunakan struktur di luar subset LaTeX. Anda boleh menukarkannya terus kepada persamaan Word asli (OMML) sambil mengekalkan susun aturnya.',
+  appMathTypeConvertAction: 'Tukar & Kemas Kini',
+  appMathTypeEditHint: 'Persamaan MathType (dwiklik untuk edit atau tukar)',
   appInlineEquationToggle: 'Persamaan sebaris (disisipkan pada kursor, mengalir dengan teks)',
   appInsertNewEquation: 'π Sisipkan Persamaan Baharu (LaTeX)…',
   appEqCircleArea: 'Luas Bulatan',

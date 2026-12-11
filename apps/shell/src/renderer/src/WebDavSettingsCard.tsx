@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { WebDavAddFailure, WebDavKeptCopies, WebDavServerInfo } from '../../shared/webdav-api'
 import { webdavUiText, type WebDavStringKey } from './i18n/strings-webdav'
 import { useI18n } from './locale'
-import { useWebDavServers } from './WebDavPanel'
+import { useWebDavServers } from './webdav-state'
 import './drive.css'
 
 const FAILURE_KEYS: Record<WebDavAddFailure, WebDavStringKey> = {

@@ -553,6 +553,11 @@ export const en = {
   appSavingEdits: 'Saving {count} edit(s)…',
   appSaveCanceled: 'Save canceled.',
   appSaved: 'Saved.',
+  appEditWhileSaving: 'Saving is in progress. Try again when it is done.',
+  appTypedWhileSaving: 'Cells typed during the save are not saved yet.',
+  appChangeWhileSavingLost: 'A change made during the save was not kept. Please make it again.',
+  appSaveOtherWorkbook: 'This save was for a workbook that is no longer open, so it was cancelled.',
+  appPictureSheetGone: 'The sheet the picture was dropped on no longer exists.',
   appSaveFailed: 'Unable to save the workbook.',
   appCfRuleUnsaveable:
     'This conditional formatting rule cannot be saved to xlsx — switch to another rule type.',
@@ -1303,6 +1308,8 @@ export const en = {
   appBorderBottom: 'Bottom border',
   appBorderLeft: 'Left border',
   appBorderRight: 'Right border',
+  appBorderDiagonalDown: '＼ Diagonal down',
+  appBorderDiagonalUp: '／ Diagonal up',
   appBorderNone: 'No border',
   appBorderColor: 'Border color',
   appGroupAlignment: 'Alignment',
@@ -1554,4 +1561,11 @@ export const en = {
   // ── ODS import ──
   appOdsImportNotice: 'Opened the ODS as an xlsx copy. Saving writes an xlsx file.',
   appOdsFormulasDropped: '{count} formulas were kept as values only.',
+  appWorkbookLoadFailedTitle: 'Could not open new workbook',
+  appWorkbookLoadFailedBody:
+    'Creating or loading the workbook file failed. Editing is paused to prevent data loss.',
+  appWorkbookLoadRetry: 'Retry',
+  appChartFilterApplied: 'Filter applied: {value}',
+  appChartFilterCleared: 'Filter cleared: {value}',
+  appChartFilterBroken: 'Linked filter cell not found; click filter was cleared.',
 } satisfies Record<keyof typeof zh, string>

@@ -19,8 +19,21 @@ import type {
   WorkbookVisualEdit,
 } from '../shared/edit-schemas'
 import { spillsDynamicArray, withFutureFunctionMarkers } from './future-functions'
-import { decodeXlsxEscapes, encodeXlsxEscapes } from './xlsx-escapes'
+import {
+  decodeXlsxEscapes,
+  decodeXmlText,
+  encodeXlsxEscapes,
+  isTrueBooleanCell,
+} from './xlsx-escapes'
 import { MINIMAL_STYLESHEET_XML } from './xlsx-default-styles'
+import {
+  applyWorkbookLinkBreak,
+  orderedExternalLinkParts,
+  retargetExternalLinkRels,
+  transformChartForLinkBreak,
+  transformSheetForLinkBreak,
+  transformWorkbookForLinkBreak,
+} from './xlsx-external-links'
 import { applyChartEdit } from './xlsx-chart'
 import { applyVisualEdits } from './xlsx-drawing-edit'
 import { applyCellImageAdditions } from './xlsx-cell-image-add'
@@ -65,6 +78,7 @@ import {
 import { normalizeOoxmlPartPrefix } from './xlsx-namespace'
 import { resolvedStyleEntries } from './xlsx-style-entries'
 import { escapeRegExp } from './xlsx-sheets'
+import { cloneSheetParts, renameTablesInWorksheet } from './xlsx-sheet-clone'
 import type { SheetAllocation, SheetEditPlan, SheetElement } from './xlsx-sheets'
 import {
   addWorksheetOverride,
@@ -84,7 +98,6 @@ import {
   parseSheetElements,
   partPathForRels,
   pivotCacheReadsFromSheet,
-  prepareClonedSheetRels,
   removePartOverride,
   removeRelationshipById,
   tableDisplayName,
@@ -133,6 +146,8 @@ import {
   applyStructuralOps,
   inferWorksheetAddresses,
   isShiftingOp,
+  materializeSharedFormulaGroups,
+  type SharedFormulaCell,
   shiftChartReferences,
   shiftCrossSheetFormulas,
   shiftDefinedNames,
@@ -141,7 +156,6 @@ import {
   shiftVmlObjectAnchors,
   StructuralShiftError,
   type TableColumnInsertion,
-  translateSharedFormula,
 } from './xlsx-structure'
 import { StylesheetEditor } from './xlsx-styles'
 
@@ -677,7 +691,7 @@ function cellText(
   if (rawValue === undefined) return ''
   if (type === 's') return sharedStrings[Number(rawValue)] ?? ''
   if (type === 'str') return decodeCellText(rawValue)
-  if (type === 'b') return rawValue === '1' ? 'TRUE' : 'FALSE'
+  if (type === 'b') return isTrueBooleanCell(rawValue) ? 'TRUE' : 'FALSE'
   // a number keeps the file's own spelling, except that a date-formatted
   // cell reads as a date, not as the serial the file holds
   const text = decodeCellText(rawValue)
@@ -909,6 +923,104 @@ export type { PivotRefreshUpdate } from './xlsx-pivot-expand'
 export { PivotExpandError } from './xlsx-pivot-expand'
 export type { SheetSparklineAddition } from './xlsx-sparkline'
 
+/// Breaks and retargets of the workbook's external links, resolved on the
+/// final entry contents this save produces. `broken` lists the 1-based `[n]`
+/// positions in `<externalReferences>`; their formulas become literals, their
+/// parts disappear, surviving `[m]` indices renumber. A `retargets` entry
+/// repoints one link's source path — formulas, sheet names and cached values
+/// stay, so values keep coming from the cache until the next update. Both
+/// lists are read in original index space (a retarget names the link as it
+/// is before any break of this save).
+export interface ExternalLinkOps {
+  readonly broken: readonly number[]
+  readonly retargets: readonly { readonly index: number; readonly target: string }[]
+}
+
+/// Applies the external-link ops to the patched package: retargets rewrite
+/// one link's own rels; breaks turn the sheets' broken-link formulas into
+/// literals, renumber the surviving links in every carrier (sheets, defined
+/// names, chart ranges), then delete the links' parts, references and
+/// content-type overrides. Runs last, on the final XML — the renderer
+/// journals the broken cells as literals, so the sheet transform usually only
+/// renumbers survivors.
+///
+/// The defined-name and chart transforms are the same ones planExternalLinkBreak
+/// runs for the CLI's `sheet links --break`: a name or a chart range that keeps
+/// `[n]` pointing at a link this save removes has no literal form, so the break
+/// is refused here too instead of writing a dangling index.
+async function applyExternalLinkOps(
+  pkg: PackageEditor,
+  ops: ExternalLinkOps,
+  touchedEntries: Set<string>,
+): Promise<void> {
+  const workbookPath = 'xl/workbook.xml'
+  const relsPath = 'xl/_rels/workbook.xml.rels'
+  let workbookXml = await pkg.readText(workbookPath)
+  let relsXml = await pkg.readText(relsPath)
+  const links = orderedExternalLinkParts(workbookXml, relsXml)
+  for (const retarget of ops.retargets) {
+    const link = links.find((entry) => entry.n === retarget.index)
+    if (link === undefined || link.part === null) {
+      throw new Error(`no external link ${retarget.index} to point at a new source`)
+    }
+    const relsPart = `${link.part.replace(/([^/]+)$/, '_rels/$1')}.rels`
+    pkg.write(relsPart, retargetExternalLinkRels(await pkg.readText(relsPart), retarget.target))
+    touchedEntries.add(relsPart)
+  }
+  const broken = [...new Set(ops.broken)]
+  if (broken.length === 0) return
+  for (const n of broken) {
+    const link = links.find((entry) => entry.n === n)
+    if (link === undefined || link.part === null) {
+      throw new Error(`no external link ${n} to break`)
+    }
+  }
+  // The break plan is computed before any part is written, so a refusal here
+  // leaves the package untouched (the plan is discarded whole either way).
+  const next = applyWorkbookLinkBreak(workbookXml, relsXml, broken)
+  // defined names address links through the same [n] indices, so a surviving
+  // name follows the renumbering and a broken one refuses the break
+  workbookXml = transformWorkbookForLinkBreak(next.workbookXml, broken)
+  relsXml = next.relsXml
+  let contentTypesXml: string | null = null
+  if (await pkg.has('[Content_Types].xml')) {
+    contentTypesXml = await pkg.readText('[Content_Types].xml')
+  }
+  for (const part of next.parts) {
+    pkg.remove(part)
+    const relsPart = `${part.replace(/([^/]+)$/, '_rels/$1')}.rels`
+    if (await pkg.has(relsPart)) pkg.remove(relsPart)
+    if (contentTypesXml !== null) contentTypesXml = removePartOverride(contentTypesXml, part)
+  }
+  for (const path of await pkg.paths()) {
+    if (!/^xl\/worksheets\/[^/]+\.xml$/.test(path)) continue
+    const xml = await pkg.readText(path)
+    const transformed = transformSheetForLinkBreak(xml, broken)
+    if (transformed !== xml) {
+      pkg.write(path, transformed)
+      touchedEntries.add(path)
+    }
+  }
+  // chart ranges reference cells — and thus links — outside the sheet part
+  for (const path of await pkg.paths()) {
+    if (!/^xl\/charts\/[^/]+\.xml$/.test(path)) continue
+    const xml = await pkg.readText(path)
+    const transformed = transformChartForLinkBreak(xml, broken)
+    if (transformed !== xml) {
+      pkg.write(path, transformed)
+      touchedEntries.add(path)
+    }
+  }
+  if (contentTypesXml !== null) {
+    pkg.write('[Content_Types].xml', contentTypesXml)
+    touchedEntries.add('[Content_Types].xml')
+  }
+  pkg.write(workbookPath, workbookXml)
+  pkg.write(relsPath, relsXml)
+  touchedEntries.add(workbookPath)
+  touchedEntries.add(relsPath)
+}
+
 /// Assembler-independent planning: computes the patched entry contents for a
 /// set of edits without materializing the output archive.
 export async function planCellEditsToXlsx(
@@ -940,6 +1052,7 @@ export async function planCellEditsToXlsx(
   tabColorStates: readonly SheetTabColorState[] = [],
   tableEdits: readonly SheetTableEdit[] = [],
   cellImageAdditions: readonly SheetCellImageAddition[] = [],
+  externalLinkOps: ExternalLinkOps | null = null,
 ): Promise<MutationPlan> {
   // A pending pivot pins final coordinates for its source and output; shifts
   // on either sheet, and sheet renames (worksheetSource@sheet), would desync
@@ -1055,17 +1168,17 @@ export async function planCellEditsToXlsx(
     }
     assertNoSheetScopedDefinedNames(await pkg.readText('xl/workbook.xml'), sourceSheetName)
     let cloneXml = sanitizeClonedWorksheetXml(await pkg.readText(sourcePath))
-    const sourceRelsPath = sourcePath.replace(/^(xl\/worksheets\/)([^/]+)$/, '$1_rels/$2.rels')
-    if (await pkg.has(sourceRelsPath)) {
-      const rels = prepareClonedSheetRels(await pkg.readText(sourceRelsPath), sourceSheetName)
-      if (rels.droppedPrinterSettings) cloneXml = stripPageSetupRelIds(cloneXml)
-      if (rels.relsXml !== null) {
-        pkg.add(
-          addition.path.replace(/^(xl\/worksheets\/)([^/]+)$/, '$1_rels/$2.rels'),
-          rels.relsXml,
-        )
-      }
-    }
+    const parts = await cloneSheetParts(
+      pkg,
+      sourcePath,
+      addition.path,
+      sourceSheetName,
+      addition.name,
+      touchedEntries,
+    )
+    if (parts.droppedPrinterSettings) cloneXml = stripPageSetupRelIds(cloneXml)
+    cloneXml = renameTablesInWorksheet(cloneXml, parts.tableNames)
+    if (parts.relsXml !== null) pkg.add(relsPathFor(addition.path), parts.relsXml)
     pkg.add(addition.path, cloneXml)
   }
 
@@ -1073,6 +1186,7 @@ export async function planCellEditsToXlsx(
   // cross-sheet dependent), so those worksheets must be loaded too.
   const sheetNames = new Set([
     ...edits.map((edit) => edit.sheetName),
+    // a cached-value-only save (no cell edits) still patches its sheets
     ...formulaValues.map((sheet) => sheet.sheetName),
     ...bulkConstantFills.map((fill) => fill.sheetName),
     ...structuralOps.map((sheet) => sheet.sheetName),
@@ -1723,6 +1837,10 @@ export async function planCellEditsToXlsx(
   if (workbookXml !== originalWorkbookXml) {
     pkg.write(workbookPath, workbookXml)
     touchedEntries.add(workbookPath)
+  }
+
+  if (externalLinkOps !== null) {
+    await applyExternalLinkOps(pkg, externalLinkOps, touchedEntries)
   }
 
   return pkg.toPlan(touchedEntries)
@@ -2454,7 +2572,8 @@ function readHeaderCellText(
     const text = sharedStrings[Number(rawValue)] ?? ''
     return text === '' ? { kind: 'blank' } : { kind: 'text', text, plain: true }
   }
-  if (type === 'b') return { kind: 'text', text: rawValue === '1' ? 'TRUE' : 'FALSE', plain: false }
+  if (type === 'b')
+    return { kind: 'text', text: isTrueBooleanCell(rawValue) ? 'TRUE' : 'FALSE', plain: false }
   const text = type === 'str' ? decodeCellText(rawValue) : decodeXmlText(rawValue)
   if (text === '') return { kind: 'blank' }
   return { kind: 'text', text, plain: type === 'str' }
@@ -2714,87 +2833,16 @@ function materializeEditedSharedFormulaGroups(
     }
   }
   if (rewritten.size === 0) return worksheetXml
-
-  interface SharedFragment {
-    start: number
-    end: number
-    address: string
-    row: number
-    column: number
-    si: string
-    isMaster: boolean
-    body: string
-  }
-  const fragments: SharedFragment[] = []
-  // Open tag matched alone: a greedy [^>]* would swallow the `/` of a
-  // self-closing follower and backtrack into pairing it with a later </f>.
-  const sharedOpen = /<f\b[^>]*?\bt="shared"[^>]*?(\/?)>/g
-  let match: RegExpExecArray | null
-  while ((match = sharedOpen.exec(worksheetXml)) !== null) {
-    const openTag = match[0]
-    const si = /\bsi="([^"]+)"/.exec(openTag)?.[1]
-    if (si === undefined) continue
-    const openEnd = match.index + openTag.length
-    let end = openEnd
-    let body = ''
-    if (match[1] !== '/') {
-      const close = worksheetXml.indexOf('</f>', openEnd)
-      if (close === -1) continue
-      body = worksheetXml.slice(openEnd, close)
-      end = close + '</f>'.length
-    }
-    const cellOpen = worksheetXml.lastIndexOf('<c', match.index)
-    const address = /\br="([A-Z]{1,3}[0-9]+)"/.exec(worksheetXml.slice(cellOpen, match.index))?.[1]
-    if (address === undefined) continue
-    const parsed = /^([A-Z]{1,3})([0-9]+)$/.exec(address)
-    if (!parsed) continue
-    fragments.push({
-      start: match.index,
-      end,
-      address,
-      row: Number(parsed[2]) - 1,
-      column: parseA1Column(address),
-      si,
-      isMaster: /\bref="/.test(openTag),
-      body,
-    })
-  }
-
-  const killedMasters = new Map<string, SharedFragment>()
-  for (const fragment of fragments) {
-    if (fragment.isMaster && fragment.body !== '' && rewritten.has(fragment.address)) {
-      killedMasters.set(fragment.si, fragment)
-    }
-  }
-  if (killedMasters.size === 0) return worksheetXml
-
-  const parts: string[] = []
-  let cursor = 0
-  for (const fragment of fragments) {
-    const master = killedMasters.get(fragment.si)
-    if (
-      master === undefined ||
-      fragment.isMaster ||
-      fragment.body !== '' ||
-      rewritten.has(fragment.address)
-    ) {
-      continue
-    }
-    const translated = translateSharedFormula(
-      decodeXmlText(master.body),
-      fragment.row - master.row,
-      fragment.column - master.column,
-    )
-    parts.push(worksheetXml.slice(cursor, fragment.start))
-    // Untranslatable follower (a shifted reference would leave the sheet —
-    // impossible for a group Excel itself wrote, but never leave a bare
-    // shared tag): degrade to its cached static value instead.
-    if (translated !== null) parts.push(`<f>${escapeXmlText(translated)}</f>`)
-    cursor = fragment.end
-  }
-  if (parts.length === 0) return worksheetXml
-  parts.push(worksheetXml.slice(cursor))
-  return parts.join('')
+  const isRewritten = (cell: SharedFormulaCell) => rewritten.has(toA1Address(cell.row, cell.column))
+  // Untranslatable follower (a shifted reference would leave the sheet —
+  // impossible for a group Excel itself wrote, but never leave a bare
+  // shared tag): degrade to its cached static value instead.
+  return materializeSharedFormulaGroups(
+    worksheetXml,
+    ({ anchor }) => isRewritten(anchor),
+    isRewritten,
+    'cached-value',
+  )
 }
 
 function groupCellMutations(
@@ -3255,7 +3303,9 @@ function serializeRunProperties(run: WorkbookRichRun): string {
   if (run.bold) parts.push('<b/>')
   if (run.italic) parts.push('<i/>')
   if (run.strikethrough) parts.push('<strike/>')
-  if (run.underline) parts.push('<u/>')
+  if (run.underline) {
+    parts.push(run.underlineStyle === 'double' ? '<u val="double"/>' : '<u/>')
+  }
   if (run.size !== undefined) parts.push(`<sz val="${run.size}"/>`)
   if (run.color !== undefined) {
     const hex = run.color.replace(/^#/, '').toUpperCase()
@@ -3358,7 +3408,7 @@ function parseCell(worksheetXml: string, address: string): CellState {
   }
   const rawValue = /<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/.exec(body)?.[1]
   if (rawValue === undefined) return { value: null }
-  if (type === 'b') return { value: rawValue === '1' }
+  if (type === 'b') return { value: isTrueBooleanCell(rawValue) }
   const numericValue = Number(rawValue)
   if (!Number.isFinite(numericValue))
     throw new Error(`Cell ${address} has an unsupported numeric value.`)
@@ -3397,7 +3447,7 @@ function parseWorksheetCells(
       const index = Number(rawValue)
       cells[address] = { value: sharedStrings[index] ?? '' }
     } else if (type === 'b') {
-      cells[address] = { value: rawValue === '1' }
+      cells[address] = { value: isTrueBooleanCell(rawValue) }
     } else if (type === 'str') {
       cells[address] = { value: decodeCellText(rawValue) }
     } else {
@@ -3454,27 +3504,6 @@ function escapeCellText(input: string): string {
 function decodeCellText(input: string): string {
   const text = decodeXmlText(input).replace(/\r\n?/g, '\n')
   return decodeXlsxEscapes(text).replace(/\r\n?/g, '\n')
-}
-
-const XML_NAMED_ENTITIES: Record<string, string> = {
-  quot: '"',
-  apos: "'",
-  lt: '<',
-  gt: '>',
-  amp: '&',
-}
-
-/// Single-pass decode of the XML named entities plus numeric character
-/// references (&#dd; / &#xhh;), which some producers use for non-ASCII text.
-function decodeXmlText(input: string): string {
-  return input.replace(
-    /&(?:#x([0-9A-Fa-f]+)|#([0-9]+)|(quot|apos|lt|gt|amp));/g,
-    (match, hex: string | undefined, dec: string | undefined, named: string | undefined) => {
-      if (named !== undefined) return XML_NAMED_ENTITIES[named] ?? match
-      const code = hex !== undefined ? Number.parseInt(hex, 16) : Number(dec)
-      return code <= 0x10ffff ? String.fromCodePoint(code) : match
-    },
-  )
 }
 
 function escapeXmlAttribute(input: string): string {

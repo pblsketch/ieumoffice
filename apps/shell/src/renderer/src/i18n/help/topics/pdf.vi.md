@@ -7,10 +7,11 @@ Trình soạn thảo PDF có năm thẻ ruy-bâng: **Trang chủ / Chú thích /
 - Thanh bên trái: **hình thu nhỏ** (nhấp để nhảy, vùng đang hiện được đánh dấu) hoặc **mục lục** (bookmark, nếu có).
 - Thu phóng: bộ điều khiển tỉ lệ ở góc dưới bên phải; ctrl+lăn chuột thay đổi từng bậc.
 - Mức thu phóng khi mở: mục **Khi mở** trên tab Xem chọn chế độ xem ban đầu của PDF mới mở: vừa chiều rộng, vừa trang, hoặc mức thu phóng từ 50% đến 200%. PDF nào bạn đã tự đổi mức thu phóng sẽ mở lại theo mức đó.
-- Di chuyển khung nhìn: bật **Công cụ bàn tay** (tab Trang chủ và Xem) rồi kéo để di chuyển trang theo mọi hướng. Khi bật, kéo sẽ không chọn chữ và nhấp thường vào liên kết vẫn mở liên kết. Kéo trong khi giữ nút giữa (con lăn) sẽ di chuyển khung nhìn mà không cần công cụ. Nhấn Esc hoặc chọn công cụ khác để tắt.
+- Di chuyển khung nhìn: bật **Công cụ bàn tay** (tab Trang chủ và Xem) rồi kéo để di chuyển trang theo mọi hướng. Khi bật, kéo sẽ không chọn chữ và nhấp thường vào liên kết vẫn mở liên kết. Kéo trong khi giữ nút giữa (con lăn) sẽ di chuyển khung nhìn mà không cần công cụ. Nhấn Esc hoặc chọn công cụ khác để tắt. Khi không chọn chữ nào, nhấn H để bật hoặc tắt. Nhấp nút giữa một lần để bắt đầu tự cuộn.
 - Xoay: theo từng trang hoặc tất cả các trang từ menu Trang; góc xoay được ghi lại khi lưu.
 - Tìm kiếm: ctrl+F tìm trong toàn văn, tô sáng mọi kết quả.
 - PDF có mã hóa: một lời nhắc mật khẩu (một cửa sổ nhỏ riêng) mở tệp; mật khẩu chỉ dùng cho phiên làm việc này. Bạn có thể sửa và lưu tài liệu như vậy; khi lưu, mật khẩu vẫn được giữ. **Chú thích → Bảo vệ** đặt, đổi hoặc gỡ mật khẩu và những việc người đọc được phép làm.
+- Trong thẻ **Xem**, chọn **Trình chiếu** hoặc nhấn F5 để bắt đầu từ trang đầu ở chế độ toàn màn hình. Ctrl+F5 bắt đầu từ trang hiện tại. Dùng Page Up và Page Down để chuyển đến trang trước hoặc sau. Nhấn Esc để thoát.
 
 ## Chọn văn bản và đánh dấu (Chú thích)
 
@@ -32,10 +33,10 @@ Lưu ý:
 
 ## Công cụ vẽ (Chú thích)
 
-Sáu công cụ: **Vẽ, Hình chữ nhật, Hình elip, Mũi tên, Ghi chú**, cộng với **hộp che nội dung** ở thẻ Chú thích.
+Công cụ vẽ: **Vẽ, Hình chữ nhật, Hình elip, Đường thẳng, Mũi tên, Ghi chú**, cộng với **hộp che nội dung** ở thẻ Chú thích.
 
 - Mỗi công cụ đều là một nút bật/tắt: nhấp để trang bị; **nó tự ngắm sau khi một hình được đặt xuống** (nhấp lại vào công cụ nếu muốn vẽ tiếp); nhấp vào công cụ đang bật cũng để tắt.
-- Nét vẽ bám theo độ rộng bút; hình chữ nhật/elip/mũi tên được kéo ra; màu lấy từ bảng màu vẽ.
+- Nét vẽ bám theo độ rộng bút; kéo chuột để vẽ hình chữ nhật, elip, đường thẳng hoặc mũi tên; màu lấy từ bảng màu vẽ.
 - Hình đã đặt có thể chọn, xóa, kéo, và (chữ nhật/elip) đổi kích thước.
 - **Che nội dung, quy trình đầy đủ** (để giấu một dòng văn bản):
 
@@ -72,6 +73,8 @@ Sáu công cụ: **Vẽ, Hình chữ nhật, Hình elip, Mũi tên, Ghi chú**, 
 
 - **Xoay / xóa / sắp xếp lại**: kéo hình thu nhỏ để đổi thứ tự; xóa sẽ hỏi xác nhận.
 - **Nhiều trang cùng lúc**: giữ Ctrl hoặc Shift và bấm vào hình thu nhỏ để chọn nhiều trang. Delete xóa các trang đó; Ctrl+C, Ctrl+X và Ctrl+V sao chép, cắt và dán. Trang đã sao chép cũng dán được vào tab PDF khác, và thao tác dán được lưu vào tệp ngay. Nếu đã đóng hình thu nhỏ, nút ở mép trái vùng trang sẽ mở lại.
+- **Thêm hình ảnh làm trang**: kéo tệp hình ảnh (JPG, PNG, WebP, GIF, BMP) từ trình quản lý tệp. Thả giữa các hình thu nhỏ thì chèn vào đúng chỗ đó; thả lên một trang ở vùng chính thì chèn trước trang đó nếu ở nửa trên, sau trang đó nếu ở nửa dưới. Mỗi hình thành một trang có kích thước như trang bên cạnh, nằm ngang nếu hình rộng. Kết quả được lưu vào tệp ngay.
+- **Thêm PDF làm trang**: kéo tệp PDF từ trình quản lý tệp và thả vào giữa các hình thu nhỏ; mọi trang của từng PDF được chèn vào đúng chỗ đó với kích thước gốc. Thả nhiều tệp cùng lúc, kể cả PDF lẫn hình ảnh, thì chúng được chèn theo thứ tự đã thả (PDF chèn tất cả các trang, hình ảnh thành một trang). PDF có mật khẩu sẽ hỏi mật khẩu; bấm Hủy thì chỉ bỏ qua tệp đó, các tệp còn lại vẫn được chèn. Nếu có tệp không thêm được, một thông báo cho biết bao nhiêu tệp. PDF thả lên vùng chính vẫn mở trong thẻ mới như trước; nếu thả cùng hình ảnh thì hình ảnh thành trang còn PDF mở trong thẻ mới. Nếu tài liệu đang mở là chỉ đọc hoặc có mật khẩu, không có gì được thêm và một thông báo giải thích lý do. Kết quả được lưu vào tệp ngay, và một lần Hoàn tác (Ctrl+Z) gỡ bỏ mọi thứ lần thả đó đã thêm.
 - **Nhập trang**: kéo các trang từ một tệp PDF khác vào tài liệu. **Chèn trang trắng** thêm một trang trắng.
 - **Thay thế trang** thay cả một đoạn bằng các trang từ nơi khác; **Cắt xén trang** cắt bỏ phần thừa, với tùy chọn áp dụng cho tất cả các trang.
 - **Kích thước trang** đưa mọi trang về cùng một khổ giấy; **Đảo thứ tự** lật ngược tài liệu từ cuối về đầu.
@@ -85,7 +88,7 @@ Sáu công cụ: **Vẽ, Hình chữ nhật, Hình elip, Mũi tên, Ghi chú**, 
 - **Xuất dưới dạng Word… / PowerPoint… / Excel…** trong menu Tệp, hoặc lấy đúng ba mục đó từ **Chuyển đổi PDF** trên dải ruy-bâng — tất cả đều tại máy, không tải lên. Tệp .pptx ra một slide mỗi trang và tệp .xlsx ra một bảng tính mỗi trang. Mỗi mục đều hỏi lưu ở đâu.
 - **PDF sang HWP** trong **Chuyển đổi PDF** trên ruy-băng chuyển PDF thành tài liệu HWP trong một thẻ HWP mới. Chọn **Nhập** (가져오기) trong cửa sổ nhập PDF mà thẻ hiện ra; tài liệu được tạo trong thẻ đó, và lần lưu đầu tiên sẽ hỏi nơi lưu tệp .hwp hoặc .hwpx. Tệp PDF gốc được giữ nguyên, và việc chuyển đổi chạy trên máy này. Nhập nội dung thành đoạn văn chảy theo trang hay thành hộp văn bản cố định được chọn trong tùy chọn (환경 설정) của thẻ HWP, mục nhập PDF.
 - Cũng có thể bắt đầu việc chuyển đổi này từ một thẻ HWP. Chọn một tệp PDF bằng **Tệp** ▸ **Nhập PDF…**, một thẻ HWP mới sẽ mở ra cùng cửa sổ nhập PDF như trên. Tài liệu của thẻ nơi bạn dùng trình đơn được giữ nguyên.
-- **In**: qua hộp thoại hệ thống, theo thứ tự trang và góc xoay hiện tại; có thể chọn phạm vi trang.
+- **In**: qua hộp thoại hệ thống, theo thứ tự trang và góc xoay hiện tại. Có thể in một phạm vi trang hoặc các trang đã chọn trong hình thu nhỏ, và chọn trong **Bố cục trang** nhiều trang mỗi tờ, tập sách nhỏ, thang xám và hơn thế.
 
 ## Lưu
 

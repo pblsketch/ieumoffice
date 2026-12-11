@@ -607,6 +607,13 @@ export const it = {
   appSavingEdits: 'Salvataggio di {count} modifica/e…',
   appSaveCanceled: 'Salvataggio annullato.',
   appSaved: 'Salvato.',
+  appEditWhileSaving: 'Salvataggio in corso. Riprova quando è finito.',
+  appTypedWhileSaving: 'Le celle inserite durante il salvataggio non sono ancora salvate.',
+  appChangeWhileSavingLost:
+    'Una modifica fatta durante il salvataggio non è stata mantenuta. Ripetila.',
+  appSaveOtherWorkbook:
+    'Questo salvataggio riguardava una cartella di lavoro non più aperta ed è stato annullato.',
+  appPictureSheetGone: 'Il foglio su cui è stata rilasciata l’immagine non esiste più.',
   appSaveFailed: 'Impossibile salvare la cartella di lavoro.',
   appCfRuleUnsaveable:
     'Questa regola di formattazione condizionale non può essere salvata in xlsx — usa un altro tipo di regola.',
@@ -1367,6 +1374,8 @@ export const it = {
   appBorderBottom: 'Bordo inferiore',
   appBorderLeft: 'Bordo sinistro',
   appBorderRight: 'Bordo destro',
+  appBorderDiagonalDown: '＼ Diagonale discendente',
+  appBorderDiagonalUp: '／ Diagonale ascendente',
   appBorderNone: 'Nessun bordo',
   appBorderColor: 'Colore bordo',
   appGroupAlignment: 'Allineamento',
@@ -1621,4 +1630,11 @@ export const it = {
   // ── ODS import ──
   appOdsImportNotice: "L'ODS è stato aperto come copia xlsx. Il salvataggio scriverà un file xlsx.",
   appOdsFormulasDropped: 'Di {count} formule sono stati mantenuti solo i valori.',
+  appWorkbookLoadFailedTitle: 'Impossibile aprire la nuova cartella di lavoro',
+  appWorkbookLoadFailedBody:
+    'Creazione o caricamento del file della cartella di lavoro non riusciti. La modifica è in pausa per evitare la perdita di dati.',
+  appWorkbookLoadRetry: 'Riprova',
+  appChartFilterApplied: 'Filtro applicato: {value}',
+  appChartFilterCleared: 'Filtro rimosso: {value}',
+  appChartFilterBroken: 'Cella filtro collegata non trovata; il filtro al clic è stato rimosso.',
 } satisfies Record<keyof typeof zh, string>

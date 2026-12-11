@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import type {
-  AiProviderChoice,
-  AiSettings,
-  AiSubscriptionProviderId,
-  AiSubscriptionStatuses,
+import {
+  isSubscriptionProvider,
+  providerSelectionOf,
+  type AiSettings,
+  type AiSubscriptionProviderId,
+  type AiSubscriptionStatuses,
 } from '@genoffice/ai-provider/browser'
 import {
+  aiFailedCheckProviders,
   aiConnectPromptChoice,
   aiHeldRequestStep,
   aiHoldReason,
@@ -13,10 +15,31 @@ import {
   changeStoredAiSettings,
   withAiContinueProvider,
   withAiSubscriptionNoticeSeen,
+  type AiConnectPromptChoice,
   type AiHeldReason,
   type AiSendGate,
   type AiSettingsStore,
 } from './ai-send-gate'
+
+/** How long a request waits behind a status check that failed */
+export const AI_FAILED_CHECK_HOLD_MS = 5 * 60_000
+
+/** The composer of a chat panel, the same in every editor */
+const COMPOSER = '.ai-composer textarea'
+
+function composerText(): string {
+  return document.querySelector<HTMLTextAreaElement>(COMPOSER)?.value ?? ''
+}
+
+/** A request waiting behind a failed check, with what must still be so when it starts */
+interface ParkedRequest<R> {
+  readonly request: R
+  readonly selection: string
+  /** whose check failed: an answer of these starts it, another connection does not */
+  readonly providers: readonly AiSubscriptionProviderId[]
+  readonly text: string
+  readonly timer: ReturnType<typeof setTimeout>
+}
 
 export interface AiSendGateArgs<R, S extends AiSettings = AiSettings> {
   /** the AI settings as the app holds them; null until they are read */
@@ -33,6 +56,13 @@ export interface AiSendGateArgs<R, S extends AiSettings = AiSettings> {
   readonly start: (request: R) => void
   /** a send was answered by the connect prompt: a good moment to read the statuses again */
   readonly onNotConnected?: (() => void) | undefined
+  /**
+   * Keep a request that met a failed status check, and start it when the
+   * connection answers after all (`AI_FAILED_CHECK_HOLD_MS`). For the chat
+   * panels, whose request is the text in the composer: changing it, or choosing
+   * another connection, lets the request go.
+   */
+  readonly holdOnCheckFailure?: boolean | undefined
   /** the panel wrote the settings: lets an app that keeps its own copy update it at once */
   readonly onSettingsSaved?: ((settings: S) => void) | undefined
   /**
@@ -49,7 +79,7 @@ export interface AiSendGateController<R, S extends AiSettings = AiSettings> {
   /** the settings the gate was decided on: the app's copy, or a change this panel just saved */
   readonly settings: S | null
   /** `choice` for <AiConnectPrompt>; null while the prompt is not shown */
-  readonly connectChoice: Extract<AiProviderChoice, { connected: false }> | null
+  readonly connectChoice: AiConnectPromptChoice | null
   /** `attention` for <AiConnectPrompt>: counts the sends it answered */
   readonly connectAttention: number
   /** whether <AiFirstConnectionNotice> is shown */
@@ -113,9 +143,50 @@ export function useAiSendGate<R, S extends AiSettings = AiSettings>(
     }
   }, [])
 
-  const heldRef = useRef<{ reason: AiHeldReason; request: R } | null>(null)
+  const heldRef = useRef<{ reason: AiHeldReason; request: R; text: string } | null>(null)
   const [requestHeld, setRequestHeld] = useState(false)
   const [connectAttention, setConnectAttention] = useState(0)
+
+  const parkedRef = useRef<ParkedRequest<R> | null>(null)
+  const [parked, setParked] = useState(false)
+  const unpark = (): R | null => {
+    const waiting = parkedRef.current
+    if (!waiting) return null
+    clearTimeout(waiting.timer)
+    parkedRef.current = null
+    setParked(false)
+    return waiting.request
+  }
+  /** a request met "not connected": keep it when the check itself is what failed */
+  const park = (request: R, text: string): void => {
+    unpark()
+    if (!argsRef.current.holdOnCheckFailure || !liveRef.current) return
+    const providers = aiFailedCheckProviders(peek(), statusesRef.current)
+    if (providers.length === 0 || composerText() !== text) return
+    parkedRef.current = {
+      request,
+      selection: providerSelectionOf(liveRef.current),
+      providers,
+      text,
+      timer: setTimeout(unpark, AI_FAILED_CHECK_HOLD_MS),
+    }
+    setParked(true)
+  }
+  useEffect(() => {
+    if (!parked) return
+    const onInput = (event: Event) => {
+      if (event.target instanceof Element && event.target.matches(COMPOSER)) unpark()
+    }
+    document.addEventListener('input', onInput, true)
+    return () => document.removeEventListener('input', onInput, true)
+  }, [parked])
+  useEffect(
+    () => () => {
+      if (parkedRef.current) clearTimeout(parkedRef.current.timer)
+      parkedRef.current = null
+    },
+    [],
+  )
 
   const gate = aiSendGate(live, statuses)
   const peek = (): AiSendGate => aiSendGate(liveRef.current, statusesRef.current)
@@ -128,9 +199,12 @@ export function useAiSendGate<R, S extends AiSettings = AiSettings>(
   const admit = (request: R): boolean => {
     const now = peek()
     const reason = aiHoldReason(now)
-    heldRef.current = reason ? { reason, request } : null
+    heldRef.current = reason ? { reason, request, text: composerText() } : null
     setRequestHeld(reason !== null)
-    if (now.kind === 'connect') refuse()
+    if (now.kind === 'connect') {
+      park(request, composerText())
+      refuse()
+    } else unpark()
     return now.kind === 'run'
   }
 
@@ -156,9 +230,33 @@ export function useAiSendGate<R, S extends AiSettings = AiSettings>(
     setRequestHeld(false)
     if (step.action === 'start') argsRef.current.start(held.request)
     // the check answered "not connected": the prompt takes over, in view
-    else if (gate.kind === 'connect') refuse()
+    else if (gate.kind === 'connect') {
+      park(held.request, held.text)
+      refuse()
+    }
     // only a move of the gate matters: the request and the callbacks are read from refs
   }, [gate.kind])
+
+  // The failed check was followed by an answer: start what waited behind it, or let it go.
+  // A connection that answers as metered, or one chosen since, was not what was asked for.
+  useEffect(() => {
+    const waiting = parkedRef.current
+    if (!waiting || gate.kind === 'checking') return
+    if (aiFailedCheckProviders(gate, statuses).length > 0) {
+      if (live && providerSelectionOf(live) !== waiting.selection) unpark()
+      return
+    }
+    const same =
+      live !== null &&
+      providerSelectionOf(live) === waiting.selection &&
+      composerText() === waiting.text
+    unpark()
+    if (!same || gate.kind === 'connect' || gate.choice.metered) return
+    const { provider } = gate.choice
+    if (isSubscriptionProvider(provider) && waiting.providers.includes(provider)) {
+      argsRef.current.start(waiting.request)
+    }
+  }, [gate.kind, live, statuses])
 
   const apply = (next: S) => {
     savedRef.current = { base: argsRef.current.settings, next }
@@ -199,12 +297,13 @@ export function useAiSendGate<R, S extends AiSettings = AiSettings>(
   const reset = () => {
     heldRef.current = null
     setRequestHeld(false)
+    unpark()
   }
 
   return {
     gate,
     settings: live,
-    connectChoice: aiConnectPromptChoice(gate, requestHeld),
+    connectChoice: aiConnectPromptChoice(gate, requestHeld || parked),
     connectAttention,
     noticeDue: gate.kind === 'notice',
     admit,

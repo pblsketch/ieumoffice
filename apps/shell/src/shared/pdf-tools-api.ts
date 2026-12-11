@@ -1,3 +1,13 @@
+import type {
+  PdfInputProblem,
+  PdfOrganizePageSpec,
+  PdfPickedFileKind,
+  PdfToolAccept,
+  PdfToolId,
+  PdfToolInputKind,
+  PdfToolOptions,
+} from '@genoffice/pdf-ops/tool-ids'
+
 import type { Lang } from '@genoffice/i18n'
 
 /**
@@ -12,132 +22,81 @@ import type { Lang } from '@genoffice/i18n'
 export const PDF_TOOLS_CHANNELS = {
   getInit: 'pdf-tools:get-init',
   pickInputs: 'pdf-tools:pick-inputs',
+  dropInputs: 'pdf-tools:drop-inputs',
+  releaseInputs: 'pdf-tools:release-inputs',
+  unlockInput: 'pdf-tools:unlock-input',
+  promoteResult: 'pdf-tools:promote-result',
+  promoteInput: 'pdf-tools:promote-input',
+  auditSpace: 'pdf-tools:audit-space',
+  ocrAvailable: 'pdf-tools:ocr-available',
+  renderThumbs: 'pdf-tools:render-thumbs',
+  cancelThumbs: 'pdf-tools:cancel-thumbs',
+  mixStatus: 'pdf-tools:mix-status',
+  confirmSavePartial: 'pdf-tools:confirm-save-partial',
+  openInEditorWithInput: 'pdf-tools:open-in-editor-with-input',
   run: 'pdf-tools:run',
   openResult: 'pdf-tools:open-result',
   revealResult: 'pdf-tools:reveal-result',
   openInEditor: 'pdf-tools:open-in-editor',
+  openSplitInEditor: 'pdf-tools:open-split-in-editor',
+  readBookmarks: 'pdf-tools:read-bookmarks',
   findBlankPages: 'pdf-tools:find-blank-pages',
   cancelFind: 'pdf-tools:cancel-find',
-  /** stop a tool that reports progress (compress) */
+  /** stop a tool that reports progress (compress, batch, ocr, etc.) */
   cancelRun: 'pdf-tools:cancel-run',
   /** the task the PDF editor's ribbon asked for, taken once */
   takeStart: 'pdf-tools:take-start',
   /** main → window: a task from the ribbon is waiting */
   startReady: 'pdf-tools:start-ready',
-  /** main → window: { done, total } while blank pages are being looked for */
+  /** main → window: PdfProgressEvent while work runs */
   progress: 'pdf-tools:progress',
   close: 'pdf-tools:close',
 } as const
 
-/** Tools the window runs itself, each making a new file from the picked PDFs */
-export const PDF_TOOL_IDS = [
-  'merge',
-  'split',
-  'extract',
-  'reverse',
-  'nup',
-  'rotate',
-  'pageSize',
-  'splitPages',
-  'imagesToPdf',
-  'toText',
-  'duplex',
-  'overlay',
-  'stripAnnots',
-  'blankPages',
-  'compress',
-  'encrypt',
-  'decrypt',
-  'repair',
-] as const
-export type PdfToolId = (typeof PDF_TOOL_IDS)[number]
+export {
+  PDF_TOOL_ANNOT_KINDS,
+  PDF_TOOL_IDS,
+  PDF_TOOL_MARGINS,
+  PDF_TOOL_PAPERS,
+  PDF_TOOL_SHEET_PAGES,
+} from '@genoffice/pdf-ops/tool-ids'
+export type {
+  PdfCompressMode,
+  PdfConvertFormat,
+  PdfImageOptimize,
+  PdfImageOrientation,
+  PdfInputProblem,
+  PdfOrganizePageSpec,
+  PdfPickedFileKind,
+  PdfToolAccept,
+  PdfToolAnnotKind,
+  PdfToolId,
+  PdfToolInputKind,
+  PdfToolMargin,
+  PdfToolOptions,
+  PdfToolPaper,
+} from '@genoffice/pdf-ops/tool-ids'
 
 /** Tools that need the PDF editor's view; their cards open the file in a PDF tab */
-export const PDF_EDITOR_TOOL_IDS = ['stamps', 'crop', 'exportImages', 'convert', 'edit'] as const
+export const PDF_EDITOR_TOOL_IDS = ['stamps', 'crop', 'edit'] as const
 export type PdfEditorToolId = (typeof PDF_EDITOR_TOOL_IDS)[number]
-
-/** Paper sizes "page size" offers (points, portrait), the PDF editor's list */
-export const PDF_TOOL_PAPERS = ['A3', 'A4', 'A5', 'Letter', 'Legal'] as const
-export type PdfToolPaper = (typeof PDF_TOOL_PAPERS)[number]
-
-/** Which PDFs a tool takes: readable ones, only password-protected ones (decrypt), or damaged ones too (repair) */
-export type PdfToolAccept = 'pdf' | 'encrypted' | 'damaged'
-
-/** What a tool takes: PDFs, or JPEG and PNG pictures (imagesToPdf) */
-export type PdfToolInputKind = 'pdf' | 'image'
-
-/** Pages a sheet will later hold N-up (duplex): 1 for no N-up */
-export const PDF_TOOL_SHEET_PAGES = [1, 2, 4, 6, 8, 9, 16] as const
-
-/** Kinds of annotation stripAnnots can remove (apps/pdf/src/main/annot-strip.ts) */
-export const PDF_TOOL_ANNOT_KINDS = [
-  'comments',
-  'highlights',
-  'drawings',
-  'stamps',
-  'links',
-  'other',
-] as const
-export type PdfToolAnnotKind = (typeof PDF_TOOL_ANNOT_KINDS)[number]
-
-/** Space around a picture on its page (imagesToPdf) */
-export const PDF_TOOL_MARGINS = ['none', 'small', 'large'] as const
-export type PdfToolMargin = (typeof PDF_TOOL_MARGINS)[number]
-
-export interface PdfToolOptions {
-  /** split: pages per output file */
-  chunkSize?: number
-  /** extract: "1-3,5" style, 1-based */
-  pages?: string
-  /** nup: pages per sheet (2-16), fill order and hairlines between cells */
-  perSheet?: number
-  direction?: 'horizontal' | 'vertical'
-  separator?: boolean
-  /** rotate: clockwise degrees added to every page */
-  rotation?: 90 | 180 | 270
-  /** pageSize: target paper */
-  paper?: PdfToolPaper
-  /** splitPages: pieces each page is cut into */
-  perPage?: 2 | 4 | 9
-  /** imagesToPdf: a paper, or 'image' for pages the size of each picture */
-  imagePaper?: PdfToolPaper | 'image'
-  /** imagesToPdf: space kept around each picture on a paper page */
-  margin?: PdfToolMargin
-  /** duplex: pages each sheet side will hold when printed N-up afterwards */
-  sheetPages?: number
-  /** overlay: under the page's content or over it */
-  layer?: 'behind' | 'front'
-  /** overlay: 1-based page of the background PDF */
-  backgroundPage?: number
-  /** overlay, stripAnnots: "1-3,5" style pages to work on, '' for every page */
-  applyPages?: string
-  /** stripAnnots: the kinds to remove */
-  annotKinds?: PdfToolAnnotKind[]
-  /** blankPages: "3,7" style 1-based pages to remove, all among the pages found */
-  removePages?: string
-  /** compress: how hard to shrink the pictures */
-  compressLevel?: 'light' | 'medium' | 'strong'
-  /** encrypt: the password asked for on opening; decrypt: the one that opens it now */
-  password?: string
-  /** encrypt, in the window only (never sent): the password typed again */
-  passwordConfirm?: string
-  /** encrypt: refuse printing, copying and changes without `permissionPassword` */
-  restrict?: boolean
-  permissionPassword?: string
-}
 
 /** One picked file, as the window may see it: an opaque id, never the path */
 export interface PdfToolInput {
   id: string
-  kind: PdfToolInputKind
+  kind: PdfPickedFileKind
   name: string
-  /** 1 for a picture */
+  /** 1 for a picture; 0 while a document is pending conversion */
   pages: number
   size: number
+  encrypted?: boolean
+  unlocked?: boolean
+  unsavedWarning?: boolean
+  hasTextLayer?: boolean
+  mixState?: 'pending' | 'converting' | 'ready' | 'error'
+  mixError?: string
+  thumb?: string | null
 }
-
-export type PdfInputProblem =
-  'encrypted' | 'unreadable' | 'too-large' | 'not-image' | 'not-encrypted'
 
 export interface PdfPickResult {
   inputs: PdfToolInput[]
@@ -155,6 +114,7 @@ export type PdfToolError =
   | 'busy'
   | 'no-text'
   | 'need-background'
+  | 'need-even'
   | 'no-annots'
   | 'no-kinds'
   | 'all-pages'
@@ -165,21 +125,89 @@ export type PdfToolError =
   | 'password-same'
   | 'password-long'
   | 'wrong-password'
+  | 'no-ocr-engine'
+  | 'no-ocr-changes'
+  | 'no-embedded-images'
+  | 'invalid-target-size'
+  | 'mix-converting'
+  | 'mix-failed'
+  | 'empty-organize'
+  | 'no-bookmarks'
+  | 'invalid-size'
   | 'failed'
 
 export interface PdfToolRunRequest {
   tool: PdfToolId
-  /** ids from pickInputs, in the order the user arranged them */
+  /** ids from pickInputs/dropInputs, in the order the user arranged them */
   inputIds: string[]
   options: PdfToolOptions
   /** overlay: the id of the PDF picked as the background */
   backgroundId?: string
+  /** interleave: even-pages PDF input id */
+  evenId?: string
+  /** organize: full or selected page descriptors to assemble */
+  organizePlan?: PdfOrganizePageSpec[]
+}
+
+export interface PdfBatchItemOutcome {
+  inputId: string
+  name: string
+  status: 'ok' | 'target-not-met' | 'skipped' | 'failed'
+  outputs?: { id: string; name: string; size: number }[]
+  reason?: PdfToolError | 'unlocked-missing'
+  achievedBytes?: number
+  targetBytes?: number
+}
+
+export interface PdfSpaceAudit {
+  totalBytes: number
+  imagesBytes: number
+  fontsBytes: number
+  contentBytes: number
+  otherBytes: number
+  duplicateImageCount: number
+  duplicateImageSavableBytes: number
+}
+
+export interface PdfProgressEvent {
+  done: number
+  total: number
+  fileDone?: number
+  fileTotal?: number
+  currentName?: string
 }
 
 export type PdfToolRunResult =
-  | { ok: true; outputs: { id: string; name: string; size: number }[] }
-  | { ok: false; canceled: true }
+  | {
+      ok: true
+      outputs: { id: string; name: string; size: number }[]
+      notice?: 'unlocked-unencrypted'
+      ocrSummary?: { ocredPages: number; skippedPages: number }
+      batch?: PdfBatchItemOutcome[]
+      /** 1-based pages that exceeded maxSize on their own */
+      oversizedPages?: number[]
+    }
+  | {
+      ok: false
+      targetMissed: true
+      pendingId: string
+      achievedBytes: number
+      targetBytes: number
+      originalBytes: number
+    }
+  | { ok: false; canceled: true; savedCount?: number }
   | { ok: false; error: PdfToolError }
+
+export interface PdfBookmarkItem {
+  title: string
+  level: number
+  /** 1-based page number */
+  page: number
+}
+
+export type PdfBookmarksResult =
+  | { ok: true; bookmarks: PdfBookmarkItem[] }
+  | { ok: false; error: 'no-input' | 'missing' | 'failed' }
 
 /** A page that may be blank, for the user to look at before anything is removed */
 export interface PdfBlankCandidate {
@@ -196,7 +224,7 @@ export type PdfBlankPagesResult =
   | { ok: false; canceled: true }
   | { ok: false; error: 'no-input' | 'missing' | 'busy' | 'failed' }
 
-/** A task opened from the PDF editor's ribbon, its file already picked */
+/** A task opened from the PDF editor's ribbon or promoted from another tool */
 export interface PdfToolsStart {
   tool: PdfToolId
   inputs: PdfToolInput[]
@@ -210,6 +238,23 @@ export interface PdfToolsInit {
   theme: PdfToolsTheme
 }
 
+export interface PdfMixStatusEvent {
+  inputId: string
+  state: 'pending' | 'converting' | 'ready' | 'error'
+  pages?: number
+  thumb?: string | null
+  error?: string
+}
+
+export interface PdfRenderThumbsResultOk {
+  ok: true
+  pageCount: number
+  thumbs: { page: number; widthPt: number; heightPt: number; thumb: string }[]
+}
+
+export type PdfRenderThumbsResult =
+  PdfRenderThumbsResultOk | { ok: false; canceled?: true; error?: PdfToolError }
+
 export interface PdfToolsWindowApi {
   getInit(): Promise<PdfToolsInit>
   onThemeChanged(handler: (theme: PdfToolsTheme) => void): () => void
@@ -219,16 +264,48 @@ export interface PdfToolsWindowApi {
     kind?: PdfToolInputKind,
     accept?: PdfToolAccept,
   ): Promise<PdfPickResult>
+  /** drag-and-drop: preload resolves File -> path via webUtils.getPathForFile, main returns opaque ids */
+  dropInputs(files: File[], kind?: PdfToolInputKind, accept?: PdfToolAccept): Promise<PdfPickResult>
+  /** release removed or abandoned input ids so main clears cached passwords, bytes, and mix temp PDFs */
+  releaseInputs(ids: string[]): Promise<void>
+  unlockInput(
+    inputId: string,
+    password: string,
+  ): Promise<
+    { ok: true; pages: number } | { ok: false; error: 'wrong-password' | 'missing' | 'failed' }
+  >
+  promoteResult(
+    outputId: string,
+    nextTool: PdfToolId,
+  ): Promise<{ ok: true; start: PdfToolsStart } | { ok: false; error: PdfToolError }>
+  promoteInput(
+    inputId: string,
+    nextTool: PdfToolId,
+  ): Promise<{ ok: true; start: PdfToolsStart } | { ok: false; error: PdfToolError }>
+  auditSpace(
+    inputId: string,
+  ): Promise<{ ok: true; audit: PdfSpaceAudit } | { ok: false; error: PdfToolError }>
+  ocrAvailable(): Promise<{ available: boolean; platform: string }>
+  renderThumbs(inputId: string, startPage: number, endPage: number): Promise<PdfRenderThumbsResult>
+  cancelThumbs(): Promise<void>
+  onMixStatus(handler: (ev: PdfMixStatusEvent) => void): () => void
+  confirmSavePartial(pendingId: string, save: boolean): Promise<PdfToolRunResult>
   run(request: PdfToolRunRequest): Promise<PdfToolRunResult>
   openResult(id: string): Promise<void>
   revealResult(id: string): Promise<void>
   /** pick a PDF and open it in a PDF editor tab */
   openInEditor(): Promise<void>
+  /** open an already-picked PDF input in a PDF editor tab */
+  openInEditorWithInput(inputId: string): Promise<void>
+  /** open a picked PDF in the editor and immediately launch the visual Split dialog */
+  openSplitInEditor(inputId: string): Promise<void>
+  /** read document bookmarks for a picked PDF */
+  readBookmarks(inputId: string): Promise<PdfBookmarksResult>
   /** look for blank pages in a picked PDF, in a process of its own */
   findBlankPages(inputId: string): Promise<PdfBlankPagesResult>
   cancelFind(): Promise<void>
   cancelRun(): Promise<void>
-  onProgress(handler: (done: number, total: number) => void): () => void
+  onProgress(handler: (done: number, total: number, detail?: PdfProgressEvent) => void): () => void
   /** the task the editor's ribbon opened this window on, once; null when none waits */
   takeStart(): Promise<PdfToolsStart | null>
   onStartReady(handler: () => void): () => void

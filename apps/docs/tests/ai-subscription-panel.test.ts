@@ -45,6 +45,7 @@ function statuses(claude: AiSubscriptionState, codex: AiSubscriptionState): Subs
     'claude-code': { provider: 'claude-code', state: claude, meteredAccepted: false },
     chatgpt: { provider: 'chatgpt', state: 'signed-out', meteredAccepted: false },
     codex: { provider: 'codex', state: codex, meteredAccepted: false },
+    antigravity: { provider: 'antigravity', state: 'signed-out', meteredAccepted: false },
   }
 }
 
@@ -283,6 +284,7 @@ describe('AI panel: failed runs', () => {
     // which AI the user has comes first; each answer leads to its own card
     expect(container.querySelector('.ai-sub-guide-question')).not.toBeNull()
     expect(container.querySelectorAll('.ai-sub-guide-path')).toHaveLength(3)
+    expect(container.querySelector('[data-action="connect-api-key"]')).toBeTruthy()
     // the refused send points at the prompt
     expect(scrolled).toContain(container.querySelector('.ai-sub-prompt'))
   })

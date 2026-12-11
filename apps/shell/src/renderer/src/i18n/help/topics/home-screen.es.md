@@ -1,10 +1,10 @@
 # La pantalla de inicio: dónde están sus archivos
 
-Inicio es la página de arranque de GenOffice: una barra de navegación a la izquierda, listas de archivos y tarjetas de creación rápida a la derecha.
+Inicio es la página de arranque de GenOffice: una barra de navegación a la izquierda y, a la derecha, los mosaicos de documentos nuevos, el botón **Abrir archivo** y su lista de archivos.
 
 ## Navegación en la barra lateral
 
-- **Recientes**: los archivos que abrió recientemente. Cada fila lleva su momento: hoy, ayer o la fecha.
+- **Recientes**: los archivos que abrió recientemente. Cada fila lleva su momento: hoy, ayer o la fecha. En Configuración → General puedes ocultar la lista de Inicio o desactivar el registro. También puedes borrar la lista aquí.
 - **Destacados**: los archivos que marcó como destacados. Pase el cursor por una fila y haga clic en la estrella para añadirlos o quitarlos. **Mover a grupo** en el menú ⋯ ordena los archivos destacados en grupos con nombre; la vista Destacados filtra por ellos.
 - **Guía del usuario**: abre este manual.
 - **Ask AI**: el panel de base de conocimiento — pregunta y recibe respuestas citadas desde tus archivos destacados (ver abajo).
@@ -16,7 +16,7 @@ Aquí no hay ninguna entrada Papelera. Los archivos borrados van a la papelera d
 
 ## La lista de archivos
 
-Cada fila muestra un icono, el nombre del archivo, la fecha de modificación y más. El **menú ⋯** de la fila ofrece:
+El título de la lista, los filtros por tipo (**Todos**, …) y el cuadro de búsqueda comparten una misma fila, y la lista aparece debajo en un único recuadro. Cada fila muestra un icono, el nombre del archivo, la fecha de modificación y más. El **menú ⋯** de la fila ofrece:
 
 - **Abrir**, y **Mostrar en la carpeta** para localizar el archivo en el explorador de archivos.
 - **Copiar ruta**.
@@ -33,28 +33,29 @@ Marque la casilla de una fila, o haga ⌘/ctrl-clic, para ir formando una selecc
 
 ## Búsqueda
 
-El cuadro de búsqueda de arriba cubre dos cosas a la vez:
+El cuadro de búsqueda de la fila que hay sobre la lista de archivos cubre dos cosas a la vez:
 
 - **Nombres de archivo**: filtrado rápido por nombre.
 - **Contenido de los archivos**: GenOffice indexa sus archivos en segundo plano (el texto de los .docx/odt/xlsx/pptx/pdf/md/html), así que buscar en el cuerpo del texto también encuentra archivos. El ámbito y los interruptores se ajustan en los ajustes de búsqueda.
 
-## Tarjetas de inicio rápido
+## Crear nuevo
 
-Las tarjetas que están encima de las listas crean un documento en un solo paso. Al hacer clic en una tarjeta se crea un archivo de ese tipo y se abre su editor: puede escribir de inmediato o dejar que la IA lo redacte (cada editor tiene un **botón de IA** en la cinta de opciones y **Pedir a la IA** en el menú contextual de la selección).
+Los pequeños mosaicos bajo **Crear nuevo** crean un documento en un solo paso. Cada mosaico muestra el icono y el nombre del formato; al pasar el puntero por encima se ve la extensión. Al hacer clic en un mosaico se crea un archivo de ese tipo y se abre su editor: puede escribir de inmediato o dejar que la IA lo redacte (cada editor tiene un **botón de IA** en la cinta de opciones y **Pedir a la IA** en el menú contextual de la selección).
 
 El archivo nuevo va a la carpeta seleccionada en la barra lateral; si no hay ninguna, va a la carpeta predeterminada.
 
-Para ocultar tarjetas o cambiar su orden, usa **Documentos nuevos en Inicio** en Configuración → General. Un tipo desactivado solo desaparece de las tarjetas y de los menús Nuevo; sus archivos se siguen abriendo igual. En Inicio, ⌘N/Ctrl+N crea el primer tipo que sigue visible.
+Para ocultar mosaicos o cambiar su orden, usa **Documentos nuevos en Inicio** en Configuración → General. Un tipo desactivado solo desaparece de los mosaicos y de los menús Nuevo; sus archivos se siguen abriendo igual. En Inicio, ⌘N/Ctrl+N crea el primer tipo que sigue visible. Desactivar un editor en Configuración → Editores e IA es otra cosa: también desaparecen sus mosaicos y sus entradas de menú, y al abrir sus archivos se pregunta primero.
 
-Qué hace cada tarjeta:
+Qué hacen algunos de los mosaicos:
 
-- **AI Docs** (.docx): un documento de texto en blanco en el editor Docs. El archivo se escribe en el disco solo al **guardar por primera vez**; los documentos nuevos se abren con el panel de IA desplegado (se desactiva en Configuración → «Abrir el panel de IA en documentos nuevos»).
-- **AI Sheets** (.xlsx): una hoja de cálculo en blanco en el editor Sheets. Hasta que no guarde, no existe ningún archivo en el disco; el nombre queda reservado para el primer guardado. Tras la primera generación con IA, el archivo también se puede renombrar automáticamente según su contenido.
-- **AI Slides** (.pptx): una presentación en blanco en el editor Slides.
-- **AI Markdown** (.md): un documento Markdown en blanco en el editor Markdown.
-- **AI HTML** (.html): una página web en blanco en el editor HTML.
-- **AI PDF** (.pdf): distinto de los demás: **crea de inmediato** un PDF real en blanco de una sola página en la carpeta de destino y lo abre como un archivo normal (el editor PDF trabaja con archivos reales). Útil para anotar, censurar o añadir texto; el archivo se puede renombrar automáticamente según su contenido al guardarlo por primera vez.
-- **Abrir archivo local**: un selector de archivos del sistema para Word (.docx/.doc/.odt), Excel (.xlsx/.xlsm/.xls/.csv/.tsv), PowerPoint (.pptx/.ppt), PDF, Markdown (.md/.markdown) y páginas web (.html/.htm). Permite seleccionar varios; cada archivo recibe su propia pestaña. Los archivos de texto (.txt, .json) también se abren aquí — aterrizan en la vista de código del editor Markdown.
+- **Docs** (.docx): un documento de texto en blanco en el editor Docs. El archivo se escribe en el disco solo al **guardar por primera vez**; los documentos nuevos se abren con el panel de IA desplegado (se desactiva en Configuración → «Abrir el panel de IA en documentos nuevos»).
+- **Sheets** (.xlsx): una hoja de cálculo en blanco en el editor Sheets. Hasta que no guarde, no existe ningún archivo en el disco; el nombre queda reservado para el primer guardado. Tras la primera generación con IA, el archivo también se puede renombrar automáticamente según su contenido.
+- **Slides** (.pptx): una presentación en blanco en el editor Slides.
+- **Markdown** (.md): un documento Markdown en blanco en el editor Markdown.
+- **HTML** (.html): una página web en blanco en el editor HTML.
+- **PDF** (.pdf): distinto de los demás: **crea de inmediato** un PDF real en blanco de una sola página en la carpeta de destino y lo abre como un archivo normal (el editor PDF trabaja con archivos reales). Útil para anotar, censurar o añadir texto; el archivo se puede renombrar automáticamente según su contenido al guardarlo por primera vez.
+
+Debajo de los mosaicos, el botón **Abrir archivo** abre un selector de archivos del sistema para Word (.docx/.doc/.odt), Excel (.xlsx/.xlsm/.xls/.csv/.tsv), PowerPoint (.pptx/.ppt), PDF, Markdown (.md/.markdown) y páginas web (.html/.htm). Permite seleccionar varios; cada archivo recibe su propia pestaña. Los archivos de texto (.txt, .json) también se abren aquí — aterrizan en la vista de código del editor Markdown. **Herramientas PDF ›**, a su lado, abre la ventana de [Herramientas PDF](help://pdf-tools).
 
 > Sugerencia: Archivo ▸ Nuevo en la barra de menús crea los mismos tipos de documento (⌘N/Ctrl+N crea un documento de texto de forma predeterminada); arrastrar un archivo a la ventana lo abre.
 

@@ -1,6 +1,8 @@
 import type { zh } from './zh'
 
 export const ar = {
+  appLegacyDocImported:
+    'تم فتح ملف .{ext} كنسخة ‎.docx محوَّلة. يبقى الملف الأصلي كما هو، ويؤدي الحفظ إلى كتابة ملف ‎.docx جديد.',
   appScTitle: 'اختصارات لوحة المفاتيح',
   appScFilter: 'البحث عن اختصار',
   appScNone: 'لا توجد اختصارات مطابقة',
@@ -52,6 +54,7 @@ export const ar = {
   appVerticalTextNotice: 'يحتوي المستند على نص عمودي (يُعرض أفقيًا حاليًا؛ لا يؤثر ذلك على الحفظ)',
   appNewDocCreated:
     'تم إنشاء مستند فارغ. صِف المحتوى المراد إنشاؤه في لوحة الذكاء الاصطناعي على اليسار',
+  appNewDocCreatedNoAi: 'تم إنشاء مستند فارغ.',
   appNewFailed: 'فشل إنشاء المستند: {error}',
   appSaveFailed: 'فشل الحفظ: {error}',
   appAutoSavedAt: 'تم الحفظ التلقائي ({time})',
@@ -91,6 +94,9 @@ export const ar = {
   appPrintRangeAll: 'كل الصفحات',
   appPrintRangeCurrent: 'الصفحة الحالية',
   appPrintRangeCustom: 'نطاق مخصص',
+  appPrintRangeSelection: 'التحديد',
+  appPrintSelectionPreparing: 'جارٍ تقسيم التحديد إلى صفحات…',
+  appPrintSelectionFailed: 'تعذّر تقسيم التحديد إلى صفحات: {error}',
   appPrintRangeHint: 'مثال: 1,3,5-8',
   appPrintPageCount: '{n} صفحات',
   appPrintNoPages: 'لا توجد صفحات للطباعة',
@@ -228,8 +234,6 @@ export const ar = {
   appEncConfirmLabel: 'تأكيد كلمة المرور',
   appEncMismatch: 'كلمتا المرور غير متطابقتين',
   appRecentDocs: 'المستندات الأخيرة',
-  appSplitPaneLabel: 'جزء مقسوم (معاينة للقراءة فقط، تمرير مستقل)',
-  appRemoveSplit: 'إزالة التقسيم',
   appExitReadMode: 'إنهاء وضع القراءة (Esc)',
   appExpandAiPanel: 'توسيع لوحة تحرير الذكاء الاصطناعي',
   appAiRail: 'AI',
@@ -303,6 +307,9 @@ export const ar = {
   appRulerRightIndent: 'مسافة بادئة يمنى',
   appRulerLeftMargin: 'الهامش الأيسر',
   appRulerRightMargin: 'الهامش الأيمن',
+  appRulerTopMargin: 'الهامش العلوي',
+  appRulerBottomMargin: 'الهامش السفلي',
+  appRulerVertical: 'المسطرة العمودية',
   appTabLeft: 'يسار',
   appTabCenter: 'توسيط',
   appTabRight: 'يمين',
@@ -378,6 +385,7 @@ export const ar = {
   appLangHindi: 'الهندية',
   appLangTraditionalChinese: 'الصينية التقليدية',
   appLangVietnamese: 'الفيتنامية',
+  appLangTurkish: 'التركية',
   appWrapTextMenu: 'التفاف النص',
   appViewImage: 'عرض الصورة',
   appSaveImageAs: 'حفظ الصورة باسم…',
@@ -471,6 +479,11 @@ export const ar = {
   appLatexPlaceholder: 'مثال: x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}',
   appLatexPreviewHint: 'اكتب LaTeX لعرض المعاينة',
   appPreviewUnavailable: 'يتعذر إنشاء المعاينة',
+  appMathTypeConvertNote: 'معادلة MathType — سيؤدي الحفظ إلى تحويلها إلى معادلة Word أصلية (OMML).',
+  appMathTypeConvertOnlyNote:
+    'تستخدم معادلة MathType هذه بنى خارج نطاق LaTeX المدعوم. يمكنك تحويلها مباشرة إلى معادلة Word أصلية (OMML) مع الحفاظ على التخطيط.',
+  appMathTypeConvertAction: 'تحويل وتحديث',
+  appMathTypeEditHint: 'معادلة MathType (انقر نقرًا مزدوجًا للتحرير أو التحويل)',
   appInlineEquationToggle: 'معادلة مضمنة (تُدرج عند المؤشر وتتحرك مع النص)',
   appInsertNewEquation: 'π إدراج معادلة جديدة (LaTeX)…',
   appEqCircleArea: 'مساحة الدائرة',

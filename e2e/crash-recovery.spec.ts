@@ -370,7 +370,7 @@ test.describe('crash recovery', () => {
       const shell = await shellPageOf(app)
 
       // an untitled document: the Home card's new Markdown tab
-      await shell.locator('.quick-card', { hasText: 'AI Markdown' }).click()
+      await shell.locator('.quick-card', { hasText: 'Markdown' }).click()
       const untitled = await waitForPageWithUrl(app, '://markdown/')
       await editMarkdown(untitled, UNTITLED_MARK)
       const untitledTab = (await documentTabs(shell)).find((tab) => tab.kind === 'markdown')
@@ -714,7 +714,7 @@ test.describe('crash recovery', () => {
     try {
       const { app } = first
       const shell = await shellPageOf(app)
-      await shell.locator('.quick-card', { hasText: 'AI HTML' }).click()
+      await shell.locator('.quick-card', { hasText: 'HTML' }).click()
       const html = await waitForPageWithUrl(app, '://html/')
       await expect(html.locator('.ribbon-body')).toBeVisible()
       await html.locator('.rb-view', { hasText: /Source/ }).click()
@@ -725,7 +725,7 @@ test.describe('crash recovery', () => {
       await expect(source).toContainText(HTML_MARK)
 
       await shell.locator('.tab-bar .tab-home').click()
-      await shell.locator('.quick-card', { hasText: 'AI Markdown' }).click()
+      await shell.locator('.quick-card', { hasText: 'Markdown' }).click()
       const md = await waitForPageWithUrl(app, '://markdown/')
       await editMarkdown(md, MD_MARK)
 

@@ -12,10 +12,12 @@ Mỗi trình soạn thảo có tổ hợp phím riêng, và chỉ vài tổ hợ
 | Thu gọn / mở rộng Ribbon — mọi trình soạn thảo            | ⌥⌘R   | Ctrl+F1         |
 | Ruy-băng gọn — chỉ Docs                                   | ⌥⌘K   | Ctrl+Alt+K      |
 | Mở bảng Phím tắt — chỉ Word                               | ⌘/    | Ctrl+/          |
+| Mở Cài đặt — mọi thẻ trừ Word                             | ⌘,    | Ctrl+,          |
 
 - **F1 mở sổ tay này**, không phải bảng phím tắt. Nó thuộc về menu ứng dụng, nên hoạt động như nhau kể cả từ Word, Sheets, Slides, PDF hay thẻ Trang chủ.
 - **Phím bật/tắt Ribbon là `Ctrl+F1`, hoặc `⌥⌘R` trên macOS.** Nhấn `F1` trần không làm gì — F1 là sổ tay, còn phím của Ribbon cố ý không dùng chung với nó. `Ctrl+F1` cũng được chấp nhận trên macOS, dù `⌥⌘R` mới là phím mà Office for Mac dùng.
 - **Bảng Phím tắt là của riêng Word** (`⌘/`). Nó liệt kê đúng bảng Word ở dưới đây. Không trình soạn thảo nào khác có bảng đó.
+- **`⌘,` mở Cài đặt** (`Ctrl+,` trên Windows và Linux), giống hầu hết ứng dụng Mac. Trong thẻ Word, tổ hợp này vẫn là chỉ số dưới, nên ở đó hãy mở Cài đặt từ menu ứng dụng trên Mac, hoặc từ Menu (☰) ▸ Cài đặt… trên Windows và Linux.
 
 ![Bảng Phím tắt của riêng Word: hành động ở bên trái, tổ hợp phím ở bên phải, chia theo nhóm Tệp, Chỉnh sửa, Định dạng văn bản, Định dạng đoạn văn, Chèn, Rà soát và công cụ, Xem](img/word-shortcuts.png)
 
@@ -450,12 +452,12 @@ Hoàn tác và Làm lại chuyển bước trong lịch sử tài liệu; khi co
 
 ### Xem
 
-| Hành động            | macOS         | Windows / Linux  |
-| -------------------- | ------------- | ---------------- |
-| Phóng to             | ⌘=            | Ctrl+=           |
-| Thu nhỏ              | ⌘-            | Ctrl+-           |
-| Vừa chiều rộng       | ⌘0            | Ctrl+0           |
-| Thu phóng (liên tục) | ⌘ + lăn chuột | Ctrl + lăn chuột |
+| Hành động              | macOS         | Windows / Linux  |
+| ---------------------- | ------------- | ---------------- |
+| Phóng to               | ⌘=            | Ctrl+=           |
+| Thu nhỏ                | ⌘-            | Ctrl+-           |
+| Vừa chiều rộng         | ⌘0            | Ctrl+0           |
+| Thu phóng (mỗi nấc 5%) | ⌘ + lăn chuột | Ctrl + lăn chuột |
 
 Phóng to cũng nhận ⌘+ và Ctrl++.
 
@@ -761,4 +763,4 @@ Chỉ hoạt động khi con trỏ ở trong một ô bảng trống. Có phím 
 
 Phím ghi là `Ctrl+N,T` nghĩa là nhấn Ctrl+N, nhả ra rồi nhấn T. `F5 → S` nghĩa là chọn khối ô bằng F5 rồi nhấn S. `Ctrl+1 … Ctrl+0` là kiểu thứ nhất đến thứ mười của tài liệu; `Ctrl+Alt+1 … Ctrl+Alt+0` áp dụng cùng các kiểu đó. Khi chọn một khối ô, `Ctrl+Shift+S` (trên macOS `⇧⌘S`) là tổng khối; ngoài khối, phím này lưu thành tên mới.
 
-Với chuột, giống như trong Hangul, nhấp đúp chọn một từ, nhấp ba lần chọn cả đoạn, còn nhấp đúp rồi giữ và kéo sẽ mở rộng vùng chọn theo từng từ. Điều này cũng áp dụng khi sửa đầu trang, chân trang hoặc chú thích cuối trang. Sao chép một khối ô (`Ctrl+C`) sẽ sao chép cả chữ trong ô lẫn chính bảng, nên khi dán vào phần thân văn bản sẽ tạo lại đúng bảng đó. Dán khi chỉ đặt con trỏ trong một ô của bảng khác sẽ mở hộp thoại Paste Cells: ghi đè bắt đầu từ ô đó (các ô vượt ra ngoài bảng bị bỏ) hoặc chèn các ô ở trên, dưới, bên trái hoặc bên phải.
+Với chuột, giống như trong Hangul, nhấp đúp chọn một từ, nhấp ba lần chọn cả đoạn, còn nhấp đúp rồi giữ và kéo sẽ mở rộng vùng chọn theo từng từ. Điều này cũng áp dụng khi sửa đầu trang, chân trang hoặc chú thích cuối trang. Sao chép một khối ô (`Ctrl+C`) sẽ sao chép cả chữ trong ô lẫn chính bảng, nên khi dán vào phần thân văn bản sẽ tạo lại đúng bảng đó. Dán khi chỉ đặt con trỏ trong một ô của bảng khác sẽ mở hộp thoại Paste Cells: ghi đè bắt đầu từ ô đó (các ô vượt ra ngoài bảng bị bỏ) hoặc chèn các ô ở trên, dưới, bên trái hoặc bên phải. Kéo tay cầm ở góc của ảnh sẽ giữ nguyên tỉ lệ; hình vẽ hoặc hộp văn bản giữ tỉ lệ khi bạn nhấn giữ `Shift` trong lúc kéo góc. Nhấn `Shift` khi đang di chuyển đối tượng để chỉ di chuyển theo chiều ngang hoặc dọc, và nhấn `Esc` khi đang di chuyển hoặc đổi kích thước để đưa đối tượng về chỗ cũ. Khi đang chọn một đối tượng, các phím mũi tên di chuyển nó 0,2 mm và `Shift`+mũi tên đổi kích thước 1 mm. `Tab` và `Shift+Tab` chọn đối tượng kế tiếp và trước đó trên trang, `Shift+PageUp` và `Shift+PageDown` đưa đối tượng lên trên cùng hoặc xuống dưới cùng, còn `Shift+Home` và `Shift+End` đặt đối tượng trước hoặc sau văn bản. `G` và `U` nhóm và bỏ nhóm, `L` và `C` mở thẻ Đường và Tô màu trong thuộc tính đối tượng, còn `Ctrl+E` xóa đối tượng. Để chọn một đối tượng nằm dưới đối tượng khác, hãy giữ `Alt` và nhấp; mỗi lần nhấp tiếp theo sẽ chọn đối tượng nằm dưới kế tiếp. Giữ `Shift` và kéo góc của ảnh sẽ cắt ảnh theo đúng tỉ lệ hiện tại, còn giữ `Ctrl` và kéo một đối tượng sẽ để nguyên đối tượng đó và đặt một bản sao ở chỗ bạn thả chuột.

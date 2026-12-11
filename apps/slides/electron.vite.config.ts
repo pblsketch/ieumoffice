@@ -67,7 +67,10 @@ export default defineConfig({
           '@genoffice/pipelines',
           '@genoffice/ai-search',
           '@genoffice/file-parse',
+          // file-parse reads hiding marks through agent-core's TS source
+          '@genoffice/agent-core',
           '@genoffice/electron-utils',
+          '@genoffice/print-layout',
           'opentype.js',
         ],
       }),

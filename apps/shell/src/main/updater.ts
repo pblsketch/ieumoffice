@@ -155,6 +155,36 @@ const tUpd = createI18n({
     updRestartNoteMac:
       'Ứng dụng sẽ đóng, được thay bằng phiên bản mới rồi mở lại cùng các tài liệu bạn đang mở.',
   },
+  tr: {
+    updTitle: 'Yazılım güncellemesi',
+    updHeadline: 'Yeni bir sürüm var',
+    updDesc:
+      'Bu güncelleme performans iyileştirmeleri ve hata düzeltmeleri içerir. Şimdi güncellemenizi öneririz.',
+    updDownload: 'Şimdi güncelle',
+    updLater: 'Küçült',
+    updInstall: 'Yeniden başlat ve yükle',
+    updDownloading: 'Güncelleme indiriliyor…',
+    updFailed: 'Güncelleme indirilemedi. Ağınızı denetleyip tekrar deneyin.',
+    updRetry: 'Yeniden dene',
+    updManual:
+      'Otomatik güncelleme başarısız oldu. Lütfen en yeni sürümü indirme sayfasından alıp elle yükleyin.',
+    updUpToDate: 'En güncel sürümü kullanıyorsunuz (sürüm {version}).',
+    updCheckFailed: 'Güncellemeler denetlenemedi. Ağınızı denetleyip tekrar deneyin.',
+    updOpenDownload: 'İndirme sayfasını aç',
+    updNotesLabel: 'Yenilikler',
+    updNotesOnGitHub: 'Tam notları GitHub üzerinde görüntüle',
+    updNotesTruncated: 'Notların yalnızca bir kısmı gösteriliyor.',
+    updManualMac:
+      'Mac sürümü kendini güncelleyemez. Yeni sürümü indirme sayfasından indirip yükleyin.',
+    updInstallFailed:
+      'Son güncelleme yüklenmedi. Bu kez yükleyici, ilerlemesini görebilmeniz için ayrı bir pencerede açılır.',
+    updVisibleInstall:
+      'Yeniden başlatmanın ardından bir yükleyici penceresi ilerlemeyi gösterir. Windows yönetici onayı isterse Evet seçin. Bittiğinde uygulama ve açık olan belgeleriniz geri gelir.',
+    updRestartNote:
+      'Yeniden başlatmanın ardından bir yükleyici penceresi ilerlemesini gösterir. Bittiğinde uygulama ve açık olan belgeleriniz geri gelir.',
+    updRestartNoteMac:
+      'Uygulama kapanır, yeni sürümle değiştirilir ve açık olan belgelerinizle birlikte yeniden açılır.',
+  },
   ja: {
     updTitle: 'ソフトウェアアップデート',
     updHeadline: '新しいバージョンがあります',
@@ -937,9 +967,15 @@ export function initAutoUpdater(
   // installer cannot close the app over a save prompt, and every start is
   // recorded for the next launch to check.
   autoUpdater.autoInstallOnAppQuit = false
-  // full-package policy: never attempt blockmap differential downloads
-  // (a release then needs only the installer and its latest.yml)
-  autoUpdater.disableDifferentialDownload = true
+  // Windows downloads only the blocks of the new installer that differ from
+  // the one this install came from (decision 0166): every NSIS install copies
+  // its installer to <local app data>/ieumoffice-updater/installer.exe, and
+  // the release carries the .blockmap of each installer. Anything missing or
+  // wrong (no cached installer, no old blockmap, a digest mismatch) makes
+  // electron-updater fall back to the full download, which the resume wrapper
+  // below then handles. macOS and Linux keep the full download: their update
+  // paths (mac-update.ts, AppImage) were never tried with a partial one.
+  autoUpdater.disableDifferentialDownload = process.platform !== 'win32'
   installResumeDownload(autoUpdater as unknown as Parameters<typeof installResumeDownload>[0])
 
   // macOS: Squirrel.Mac only installs into an app signed with a Developer ID,

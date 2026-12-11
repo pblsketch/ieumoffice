@@ -7,10 +7,11 @@ Editor PDF mempunyai lima tab pada reben: **Laman Utama / Anotasi / Edit / Halam
 - Bar sisi kiri: **lakaran kenit** untuk melompat ke slaid dengan julat yang kelihatan ditanda, atau **kerangka** untuk penanda halaman apabila ia wujud.
 - Zum: kawalan nisbah di penjuru kanan bawah. Gunakan ctrl dan roda tetikus untuk menukar zum secara berperingkat.
 - Zum semasa dibuka: **Semasa dibuka** pada tab Pandangan memilih paparan permulaan PDF yang baru dibuka: muat lebar, muat halaman, atau zum 50% hingga 200%. PDF yang zumnya anda ubah sendiri akan dibuka semula pada zum itu.
-- Mengalihkan paparan: hidupkan **Alat Tangan** (tab Laman Utama dan Pandangan) dan seret untuk mengalihkan halaman ke semua arah. Semasa ia hidup, menyeret tidak memilih teks dan klik biasa masih membuka pautan. Menyeret sambil menekan butang tengah (roda) mengalihkan paparan tanpa alat ini. Esc atau memilih alat lain mematikannya.
+- Mengalihkan paparan: hidupkan **Alat Tangan** (tab Laman Utama dan Pandangan) dan seret untuk mengalihkan halaman ke semua arah. Semasa ia hidup, menyeret tidak memilih teks dan klik biasa masih membuka pautan. Menyeret sambil menekan butang tengah (roda) mengalihkan paparan tanpa alat ini. Esc atau memilih alat lain mematikannya. Apabila tiada teks dipilih, tekan H untuk menghidupkan atau mematikannya. Satu klik butang tengah memulakan tatal automatik.
 - Putaran: setiap halaman atau kesemua halaman melalui menu Halaman, dan putaran itu ditulis semula semasa menyimpan.
 - Carian: ctrl+F untuk mencari teks penuh, dengan semua hasil ditanda.
 - PDF yang disulitkan: prompts pertanyaan kata laluan dalam tetingkap kecil tersendiri, dan kata laluan itu hanya digunakan untuk sesi ini. Dokumen seperti ini boleh disunting dan disimpan; apabila disimpan, kata laluannya kekal. **Anotasi → Lindung** menetapkan, menukar atau membuang kata laluan dan perkara yang dibenarkan kepada pembaca.
+- Pada tab **Pandangan**, pilih **Bentang** atau tekan F5 untuk bermula dari halaman pertama dalam skrin penuh. Ctrl+F5 bermula dari halaman semasa. Tekan Page Up atau Page Down untuk ke halaman sebelumnya atau seterusnya. Tekan Esc untuk keluar.
 
 ## Memilih teks dan menanda (Anotasi)
 
@@ -33,10 +34,10 @@ Butiran yang perlu diketahui:
 
 ## Alat lukis (Anotasi)
 
-Enam alat disediakan: **dakwat, segi empat, elips, anak panah, dan nota**, serta **kotak redact** pada tab Anotasi.
+Alat lukis yang disediakan: **dakwat, segi empat, elips, garis lurus, anak panah, dan nota**, serta **kotak redact** pada tab Anotasi.
 
 - Setiap alat berfungsi sebagai suis. Klik untuk mengaktifkannya, dan ia akan **mematikan dirinya sendiri sebaik sahaja satu bentuk diletakkan**. Klik semula pada alat itu untuk meneruskan secara berturutan, dan klik pada alat yang sedang aktif akan mematikannya.
-- Dakwat mengikut lebar garisan, segi empat, elips dan anak panah dilukis dengan menyeret, dan warna diambil daripada palet lukis.
+- Dakwat mengikut lebar garisan, segi empat, elips, garis lurus dan anak panah dilukis dengan menyeret, dan warna diambil daripada palet lukis.
 - Bentuk yang diletakkan boleh dipilih, dipadam, diseret, dan dalam kes segi empat atau elips, diubah saiznya.
 - **Redact, aliran kerja penuh** untuk menyembunyikan satu baris teks:
 
@@ -74,6 +75,8 @@ Enam alat disediakan: **dakwat, segi empat, elips, anak panah, dan nota**, serta
 
 - **Putar, padam, atau susun semula**: seret lakaran kenit untuk menyusun semula, dan pemadaman memerlukan pengesahan.
 - **Beberapa halaman serentak**: klik imej kecil sambil menahan Ctrl atau Shift untuk memilih beberapa halaman. Delete memadamnya; Ctrl+C, Ctrl+X dan Ctrl+V menyalin, memotong dan menampalnya. Halaman yang disalin juga boleh ditampal ke tab PDF lain, dan tampalan disimpan ke fail serta-merta. Jika imej kecil ditutup, butang di tepi kiri kawasan halaman membukanya semula.
+- **Gambar sebagai halaman**: seret fail gambar (JPG, PNG, WebP, GIF, BMP) dari pengurus fail. Dilepaskan di antara gambar kecil, ia masuk di tempat itu; dilepaskan pada halaman dalam paparan utama, ia masuk sebelum halaman itu dari separuh atas atau selepasnya dari separuh bawah. Setiap gambar menjadi satu halaman sebesar halaman di sebelahnya, melintang bagi gambar lebar. Hasilnya terus disimpan ke fail.
+- **PDF sebagai halaman**: seret fail PDF dari pengurus fail dan lepaskan di antara gambar kecil; semua halaman setiap PDF masuk di tempat itu dengan saiz asalnya. Beberapa fail sekali gus, walaupun PDF dan gambar bercampur, masuk mengikut susunan ia dilepaskan (PDF dengan semua halamannya, gambar sebagai satu halaman). PDF yang dilindungi kata laluan akan meminta kata laluannya; Batal hanya melangkau fail itu dan yang lain tetap masuk. Jika ada fail yang tidak dapat ditambah, notis menyatakan bilangannya. PDF yang dilepaskan pada paparan utama dibuka dalam tab baharu seperti dahulu; jika dilepaskan bersama gambar, gambar menjadi halaman dan PDF dibuka dalam tab baharu. Jika dokumen yang dibuka ialah baca sahaja atau dilindungi kata laluan, tiada apa-apa ditambah dan notis menerangkan sebabnya. Hasilnya terus disimpan ke fail, dan satu Buat Asal (Ctrl+Z) membuang semua yang ditambah oleh lepasan itu.
 - **Import halaman**: seret halaman daripada PDF lain ke dalam dokumen. **Sisipkan halaman kosong** menambah satu halaman kosong.
 - **Ganti halaman** menukar satu julat dengan halaman dari tempat lain, manakala **Pangkas halaman** memotong tepinya, dengan pilihan untuk menerapkannya kepada semua halaman.
 - **Saiz halaman** menskalakan semula setiap halaman kepada satu saiz kertas yang sama, dan **Terbalikkan susunan** membalikkan dokumen dari hujung ke hujung.
@@ -87,7 +90,7 @@ Enam alat disediakan: **dakwat, segi empat, elips, anak panah, dan nota**, serta
 - **Eksport sebagai Word… / PowerPoint… / Excel…** dalam menu Fail, atau ketiga-tiganya daripada **Tukar PDF** pada reben — semuanya setempat, tiada muat naik. Fail .pptx keluar dengan satu slaid bagi setiap halaman dan fail .xlsx dengan satu lembar kerja bagi setiap halaman. Setiap satu akan bertanya di mana untuk disimpan.
 - **PDF kepada HWP** di bawah **Tukar PDF** pada reben menukar PDF kepada dokumen HWP dalam tab HWP baharu. Pilih **Import** (가져오기) dalam tetingkap import PDF yang dipaparkan tab; dokumen dibuat dalam tab itu, dan simpanan pertama bertanya tempat untuk fail .hwp atau .hwpx. PDF asal kekal seperti sedia ada, dan penukaran berjalan pada PC ini. Sama ada teks masuk sebagai perenggan yang mengalir mengikut halaman atau sebagai kotak teks tetap dipilih dalam pilihan (환경 설정) tab HWP, bahagian import PDF.
 - Penukaran yang sama juga boleh dimulakan dari tab HWP. Pilih PDF dengan **Fail** ▸ **Import PDF…**, dan tab HWP baharu dibuka dengan tetingkap import PDF yang sama. Dokumen dalam tab tempat menu digunakan kekal seperti sedia ada.
-- **Cetak** menggunakan susunan halaman dan putaran semasa melalui dialog sistem, dan julat halaman disokong.
+- **Cetak** menggunakan susunan halaman dan putaran semasa melalui dialog sistem. Anda boleh mencetak julat halaman atau halaman yang dipilih pada imej kecil, dan memilih dalam **Susun atur halaman** beberapa halaman setiap helai, buku kecil, skala kelabu dan lain-lain.
 
 ## Simpanan
 

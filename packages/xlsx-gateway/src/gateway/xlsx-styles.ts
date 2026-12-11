@@ -263,10 +263,8 @@ function buildFont(baseFontXml: string, delta: WorkbookStyleEdit): string {
   if (delta.italic !== undefined) override(/<i\b[^>]*\/?>/g, delta.italic ? '<i/>' : '')
   if (delta.underline !== undefined || delta.underlineStyle !== undefined) {
     const on = delta.underline ?? true
-    override(
-      /<u\b[^>]*\/?>/g,
-      on ? (delta.underlineStyle === 'double' ? '<u val="double"/>' : '<u/>') : '',
-    )
+    const variant = delta.underlineStyle !== undefined && delta.underlineStyle !== 'single'
+    override(/<u\b[^>]*\/?>/g, on ? (variant ? `<u val="${delta.underlineStyle}"/>` : '<u/>') : '')
   }
   if (delta.strikethrough !== undefined) {
     override(/<strike\b[^>]*\/?>/g, delta.strikethrough ? '<strike/>' : '')
@@ -357,32 +355,78 @@ function hasBorderDelta(delta: WorkbookStyleEdit): boolean {
     delta.borderTop !== undefined ||
     delta.borderBottom !== undefined ||
     delta.borderLeft !== undefined ||
-    delta.borderRight !== undefined
+    delta.borderRight !== undefined ||
+    delta.borderDiagonalDown !== undefined ||
+    delta.borderDiagonalUp !== undefined
   )
 }
 
 /// Applies edge deltas to a copy of the base border XML. Children rebuild in
-/// schema order (left, right, top, bottom, diagonal); untouched edges and the
-/// border element's own attributes (diagonalUp/Down) are kept verbatim.
+/// schema order (left, right, top, bottom, diagonal).
 function buildBorder(baseBorderXml: string, delta: WorkbookStyleEdit): string {
-  const attributes = /<border\b([^>]*?)\/?>/.exec(baseBorderXml)?.[1] ?? ''
+  let attributes = /<border\b([^>]*?)\/?>/.exec(baseBorderXml)?.[1] ?? ''
   const inner = /<border\b[^>]*>([\s\S]*?)<\/border>/.exec(baseBorderXml)?.[1] ?? ''
   const childOf = (tag: string): string =>
     new RegExp(`<${tag}\\b[^>]*/>|<${tag}\\b[^>]*>[\\s\\S]*?</${tag}>`).exec(inner)?.[0] ?? ''
-  const children = BORDER_EDGE_TAGS.map((tag) => {
-    const edge = delta[BORDER_DELTA_KEYS[tag]]
-    if (edge === undefined) return childOf(tag)
-    if (edge === null) return `<${tag}/>`
-    const color = edge.color === undefined ? '' : `<color ${colorAttributes(edge.color)}/>`
-    return color === ''
-      ? `<${tag} style="${edge.style}"/>`
-      : `<${tag} style="${edge.style}">${color}</${tag}>`
-  })
-  children.push(childOf('diagonal'))
+  const children = BORDER_EDGE_TAGS.map((tag) =>
+    buildBorderEdge(tag, childOf(tag), delta[BORDER_DELTA_KEYS[tag]]),
+  )
+  let diagonal = childOf('diagonal')
+  const down = delta.borderDiagonalDown
+  const up = delta.borderDiagonalUp
+  if (down !== undefined || up !== undefined) {
+    let downEnabled = false
+    let upEnabled = false
+    attributes = attributes.replace(
+      /\s+([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
+      (attribute, name: string, doubleQuoted?: string, singleQuoted?: string) => {
+        const value = doubleQuoted ?? singleQuoted
+        const enabled = value === '1' || value === 'true'
+        if (name === 'diagonalDown') {
+          downEnabled = enabled
+          if (down !== undefined) return ''
+        }
+        if (name === 'diagonalUp') {
+          upEnabled = enabled
+          if (up !== undefined) return ''
+        }
+        return attribute
+      },
+    )
+    if (down !== undefined) {
+      downEnabled = down !== null
+      if (downEnabled) attributes += ' diagonalDown="1"'
+    }
+    if (up !== undefined) {
+      upEnabled = up !== null
+      if (upEnabled) attributes += ' diagonalUp="1"'
+    }
+    // OOXML stores one shared stroke for both directions. The renderer sends
+    // the same stroke for both when drawing a second diagonal.
+    diagonal =
+      downEnabled || upEnabled
+        ? buildBorderEdge('diagonal', diagonal, down ?? up ?? undefined)
+        : diagonal === ''
+          ? ''
+          : '<diagonal/>'
+  }
+  children.push(diagonal, childOf('vertical'), childOf('horizontal'))
   const content = children.join('')
   return content === '' && attributes.trim() === ''
     ? '<border/>'
     : `<border${attributes}>${content}</border>`
+}
+
+function buildBorderEdge(
+  tag: string,
+  original: string,
+  edge: WorkbookStyleEdit['borderTop'],
+): string {
+  if (edge === undefined) return original
+  if (edge === null) return `<${tag}/>`
+  return edge.color === undefined
+    ? `<${tag} style="${edge.style}"/>`
+    : `<${tag} style="${edge.style}"><color ${colorAttributes(edge.color)}/></${tag}>`
 }
 
 /** CT_CellAlignment attributes with no model field; readingOrder is the cell's RTL flag */

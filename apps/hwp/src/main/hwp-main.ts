@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
-import { copyFile, readFile, stat } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
-import { BrowserWindow, WebContentsView, app, dialog, ipcMain, shell } from 'electron'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { basename, dirname, join, resolve } from 'node:path'
+import { BrowserWindow, WebContentsView, app, dialog, ipcMain, shell, webContents } from 'electron'
 import type { WebContents } from 'electron'
 import {
   configuredDefaultSaveDir,
@@ -11,6 +12,7 @@ import {
   installNavigationGuard,
   installRendererProtocol,
   isHeadlessMode,
+  isModifiedSince,
   recordDiskState,
   registerRendererScheme,
   rendererUrl,
@@ -19,19 +21,49 @@ import {
   showSaveDialogWithMemory,
 } from '@genoffice/electron-utils'
 import type { SaveDiskState } from '@genoffice/electron-utils'
+import {
+  LABEL_SPEC_FILE_NAME,
+  ensurePrintLayoutIpc,
+  imageSaveDialogSpec,
+} from '@genoffice/electron-utils/print-arranged'
 import { hwpToText } from '@genoffice/file-parse'
+import { localFontNamesFor } from '@genoffice/font-metrics'
 import { getUiLang } from '@genoffice/i18n'
 import { registerHwpAttachmentIpc } from './attachments-ipc'
 import { registerHwpImageIpc } from './ai-image'
-import { atomicWriteFile } from './atomic-write'
+import { registerHwpGosuBuildIpc } from './gosu-build-ipc'
+import { BuiltReplaceWaiters, PendingCurrentPlacements } from './built-handoff'
+import {
+  builtDocumentName,
+  builtPlacement,
+  parseBuiltPlaceRequest,
+  type BuiltPlaceResult,
+  type BuiltReplacement,
+} from '../shared/gosu-build'
+import { atomicWriteFile, copyFileReplacing } from './atomic-write'
+import { atomicWriteVia, withDocumentWriteLock } from '@genoffice/electron-utils/atomic-write'
+import { DocumentPassword } from '@genoffice/electron-utils/document-password'
+import { hwp5PasswordKind, transformHwp5Password } from './hwp5-password'
+import { hwpxPasswordKind, transformHwpxPassword } from './hwpx-password'
+import { registerHwpBibliographyIpc } from './bibliography-ipc'
 import { readHwpDefaultFormat } from './default-format'
+import { registerHwpMacrosIpc } from './macros-ipc'
+import { validateMacroSyntax } from '../../studio-plugin/macro-interpreter.mjs'
+import {
+  normalizeOutlineStyleMap,
+  readHwpOutlineStyleMap,
+  writeHwpOutlineStyleMap,
+} from './outline-settings'
 import { badJob, printJobToPdf, printJobToPrinter } from './print-document'
+import { registerHwpPrintLayout } from './print-layout'
 import { tm } from './dialog-strings'
 import { fieldKindsOf } from './field-kinds'
+import { fontFileReadsOfProcess } from './font-file-reads'
 import type { FieldKinds } from './field-kinds'
 import { lostMemoCountOf } from './memos'
 import {
   hwpRecoveryBeforeSave,
+  hwpRecoveryClearForProtection,
   hwpRecoveryDontSave,
   hwpRecoveryFileRenamed,
   hwpRecoveryOnRead,
@@ -45,16 +77,26 @@ import {
 import type { HwpRecoveryHost } from './recovery'
 import { applySaveFixes } from './save-fixes'
 import { backupPathFor, bytesMatchFormat, needsBackup } from './save-plan'
-import { saveAsDefaultPath, saveAsFilters, saveAsTarget } from './save-as-formats'
+import {
+  saveAsDefaultPath,
+  saveAsFilters,
+  saveAsHwpxDefaultPath,
+  saveAsHwpxFilters,
+  saveAsTarget,
+} from './save-as-formats'
 import { sectionTailsOf } from './section-tails'
 import type { SectionTails } from './section-tails'
 import { newTabsOf } from './tab-widths'
 import { hasTrackedChanges, withoutTrackedChanges } from './tracked-changes'
 import { HWP_CHANNELS, MAX_HWP_SAVE_BYTES, hwpFormatOfPath } from '../shared/ipc'
 import type {
+  AttachmentImportResult,
   BeginSaveResult,
+  BeginSubmissionSaveResult,
   CommitSaveResult,
+  CommitSubmissionSaveResult,
   HwpFormat,
+  LoadGeneratedHwpxResult,
   MeasuredTab,
   MemoPathStep,
   MemoSnapshot,
@@ -63,6 +105,7 @@ import type {
   PrintMode,
   PrintResult,
   SaveMode,
+  SavePreview,
   TabSpot,
 } from '../shared/ipc'
 
@@ -89,6 +132,33 @@ interface RuntimePaths {
    * opens in for this view, or null for the default save folder.
    */
   newDocumentDir?: (webContentsId: number) => Promise<string | null>
+  /**
+   * The AI's import_attachment (decision 0135): the shell converts a Markdown
+   * file and opens the result as a new, untitled Hangul document in a tab of
+   * its own, handing `request` (the person's words) to that tab's AI panel.
+   * This view's document is not touched. Without a shell there is no tab to open.
+   */
+  openMarkdownAsDocument?: (
+    webContentsId: number,
+    path: string,
+    request?: string,
+  ) => Promise<AttachmentImportResult>
+  /**
+   * The AI panel's run was stopped by the app's own rule. `stop` is what the
+   * renderer sent, unchecked: the shell keeps the rule and its counts in the
+   * crash record on this PC and nothing else.
+   */
+  noteAiRunStop?: (stop: unknown) => void
+  /**
+   * The AI's build_document: open `path` (a .hwpx the editor wrote into its
+   * own temp folder) as a new, untitled Hangul document in a tab of its own
+   * named `title`, and answer that tab's webContents id; null when no tab
+   * could be opened. Without a shell a built document can only go into an
+   * empty tab.
+   */
+  openUntitledCopy?: (path: string, title: string) => number | null
+  /** an untitled tab now shows a built document: its tab takes the document's name */
+  nameUntitledTab?: (webContentsId: number, title: string) => void
 }
 
 let runtime: RuntimePaths = { preloadPath: '' }
@@ -110,9 +180,10 @@ const savePathByWc = new Map<number, string>()
  * read from its temp file like any open, but the view has no save target, so
  * the first save asks where; the copy's name and format are what it offers.
  */
-const untitledCopyByWc = new Map<number, { name: string; format: HwpFormat }>()
+const untitledCopyByWc = new Map<number, { name: string; format: HwpFormat; built?: boolean }>()
 /** Unsaved-changes flags mirrored from the renderer; drives the save prompt before closing a tab/window */
 const dirtyByWc = new Set<number>()
+const recoveryAwaitingClean = new Map<number, ReturnType<typeof hwpRecoveryBeforeSave>>()
 /**
  * Views whose memo editor is open. The renderer owns the editor; this copy is what main
  * checks before a save, close or quit, including a clean tab that would otherwise not ask.
@@ -123,10 +194,92 @@ const hwpViews = new Set<number>()
 const closeSaveWaiters = new Map<number, (ok: boolean) => void>()
 /** Resolvers for menu- and shortcut-triggered saves, settled when the renderer's save ends */
 const saveWaiters = new Map<number, (ok: boolean) => void>()
+/** Resolvers for menu-triggered submission copy saves, completely independent of normal saves */
+const submissionWaiters = new Map<number, (ok: boolean) => void>()
 const readBytesWaiters = new Map<number, (result: unknown) => void>()
 const readTextInFlight = new Map<number, Promise<string>>()
 /** Target a view resolved with beginSave and has not committed yet */
 const pendingSaveByWc = new Map<number, { path: string; format: HwpFormat }>()
+const openPasswordsByWc = new Map<number, DocumentPassword>()
+const passwordUnsupportedByWc = new Set<number>()
+
+interface HwpPasswordPrompt {
+  ask(retry: boolean): Promise<string | null>
+  close(): void
+}
+
+let passwordPrompt:
+  ((parent: BrowserWindow | undefined, name: string) => HwpPasswordPrompt) | undefined
+
+export function setHwpPasswordPrompt(
+  prompt: (parent: BrowserWindow | undefined, name: string) => HwpPasswordPrompt,
+): void {
+  passwordPrompt = prompt
+}
+
+function passwordOf(wcId: number): DocumentPassword {
+  let state = openPasswordsByWc.get(wcId)
+  if (!state) {
+    state = new DocumentPassword()
+    openPasswordsByWc.set(wcId, state)
+  }
+  return state
+}
+
+function protectedForRecovery(wcId: number): boolean {
+  const state = openPasswordsByWc.get(wcId)?.status
+  return state?.protected === true || state?.willProtect === true
+}
+
+async function passwordKind(data: Uint8Array, format: HwpFormat) {
+  return format === 'hwp' ? hwp5PasswordKind(data) : hwpxPasswordKind(data)
+}
+
+async function transformPassword(
+  data: Uint8Array,
+  format: HwpFormat,
+  password: string,
+  encrypt: boolean,
+) {
+  return format === 'hwp'
+    ? transformHwp5Password(data, password, encrypt)
+    : transformHwpxPassword(data, password, encrypt)
+}
+
+async function unlockedFile(
+  contents: WebContents,
+  path: string,
+  data: Uint8Array,
+  format: HwpFormat,
+) {
+  if (isHeadlessMode() || headlessTargetByWc.has(contents.id)) return null
+  const prompt = passwordPrompt?.(
+    BrowserWindow.fromWebContents(contents) ?? undefined,
+    basename(path),
+  )
+  if (!prompt) return null
+  let retry = false
+  try {
+    while (!contents.isDestroyed()) {
+      const password = await prompt.ask(retry)
+      if (password === null) throw new Error('HWP_PASSWORD_CANCELLED')
+      if (password.length > 0 && password.length <= 1024) {
+        try {
+          const bytes = await transformPassword(data, format, password, false)
+          return { bytes, password }
+        } catch {
+          // Keep the current document closed while another password is tried.
+        }
+      }
+      retry = true
+    }
+    throw new Error('HWP_PASSWORD_CANCELLED')
+  } finally {
+    prompt.close()
+  }
+}
+/** Target a view resolved with beginSubmissionSave and has not committed yet */
+const pendingSubmissionByWc = new Map<number, { path: string; format: HwpFormat }>()
 /** The PDF path a view's Save As picked; its next PDF may write exactly that path, once */
 const pdfSaveAsByWc = new Map<number, string>()
 /**
@@ -165,6 +318,15 @@ const recoveryHost: HwpRecoveryHost = {
   openPathOf: (wcId) => openPathByWc.get(wcId),
   saveBaseOf: (wcId) => ({ tails: tailsByWc.get(wcId), kinds: fieldKindsByWc.get(wcId) }),
   isDirty: (wcId) => dirtyByWc.has(wcId),
+  isProtected: protectedForRecovery,
+  isExternallyProtected: async (wcId) => {
+    const path = savePathByWc.get(wcId)
+    const format = path && hwpFormatOfPath(path)
+    if (!path || !format || !(await isModifiedSince(recordedDiskState(wcId, path), path)))
+      return false
+    const bytes = await readFile(path).catch(() => null)
+    return bytes !== null && (await passwordKind(bytes, format)) === 'protected'
+  },
   markDirty: (wcId) => {
     dirtyByWc.add(wcId)
   },
@@ -185,13 +347,46 @@ const recoveryHost: HwpRecoveryHost = {
 /** Why a save stood down: the file moved on disk after this copy read or wrote it. */
 const EXTERNAL_MODIFIED = 'hwp: external-modified'
 
+/**
+ * Normalize a file path for open-tab comparison so relative segments, separator styles,
+ * and Windows letter casing resolve to the same canonical key.
+ */
+export function normalizeHwpComparePath(
+  targetPath: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const resolved = resolve(targetPath)
+  return platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
+/**
+ * Whether `targetPath` refers to the same file as any entry in `openPaths`.
+ * Used to refuse overwriting any currently open HWP tab with a submission copy.
+ */
+export function matchesOpenHwpPath(
+  targetPath: string,
+  openPaths: Iterable<string>,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  const needle = normalizeHwpComparePath(targetPath, platform)
+  for (const candidate of openPaths) {
+    if (!candidate) continue
+    if (normalizeHwpComparePath(candidate, platform) === needle) return true
+  }
+  return false
+}
+
+function isPathOpenInAnyHwpTab(targetPath: string): boolean {
+  return matchesOpenHwpPath(targetPath, [...savePathByWc.values(), ...openPathByWc.values()])
+}
+
 function recordedDiskState(wcId: number, path: string): SaveDiskState | undefined {
   return diskStatesByWc.get(wcId)?.get(path)
 }
 
 /** Record what the file holds now; an unreadable file leaves no record and no conflict. */
-async function rememberDiskState(wcId: number, path: string): Promise<void> {
-  const state = await recordDiskState(path)
+async function rememberDiskState(wcId: number, path: string, read?: Uint8Array): Promise<void> {
+  const state = await recordDiskState(path, read)
   if (!state) return
   const states = diskStatesByWc.get(wcId) ?? new Map<string, SaveDiskState>()
   states.set(path, state)
@@ -206,7 +401,9 @@ export function setHwpFileSavedHook(hook: (wc: WebContents, path: string) => voi
 }
 
 export function hwpIsDirty(webContentsId: number): boolean {
-  return dirtyByWc.has(webContentsId)
+  return (
+    dirtyByWc.has(webContentsId) || openPasswordsByWc.get(webContentsId)?.status.pending === true
+  )
 }
 
 /** The file was renamed on disk: follow it, so the next save lands on the new name */
@@ -264,7 +461,7 @@ export async function requestHwpClose(
     if (!contents.isDestroyed() && dirtyByWc.has(contents.id)) hwpRecoveryDontSave(contents)
     return true
   }
-  if (!dirtyByWc.has(contents.id)) return true
+  if (!hwpIsDirty(contents.id)) return true
   const options = {
     type: 'warning' as const,
     message: tm('closeUnsavedMsg'),
@@ -322,6 +519,13 @@ export function requestHwpPreview(contents: WebContents, action: PreviewAction):
 const printWindow = (): BrowserWindow =>
   new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } })
 
+/**
+ * The hidden window the advanced print layout prints its face pictures from: no preload,
+ * sandboxed, scripts on for the shared readiness check (the page it loads has none).
+ */
+const arrangedPrintWindow = (): BrowserWindow =>
+  new BrowserWindow({ show: false, webPreferences: { sandbox: true } })
+
 /** The name an exported PDF is offered under: the document's, or the untitled one. */
 function pdfName(wcId: number): string {
   const current = savePathByWc.get(wcId)
@@ -365,6 +569,30 @@ export function requestHwpSave(contents: WebContents, mode: SaveMode): Promise<b
       resolve(ok)
     })
     contents.send(HWP_CHANNELS.saveRequest, mode)
+  })
+}
+
+/**
+ * Menu "Save as Submission Copy": ask the renderer to build a stripped submission copy
+ * and write it to a separate path without altering the active tab's file or dirty state.
+ */
+export function requestHwpSubmissionSave(contents: WebContents): Promise<boolean> {
+  if (contents.isDestroyed()) return Promise.resolve(false)
+  if (memoModalByWc.has(contents.id)) {
+    contents.send(HWP_CHANNELS.memoBlocked)
+    return Promise.resolve(false)
+  }
+  if (submissionWaiters.has(contents.id)) return Promise.resolve(false)
+  return new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => {
+      submissionWaiters.delete(contents.id)
+      resolve(false)
+    }, 120_000)
+    submissionWaiters.set(contents.id, (ok) => {
+      clearTimeout(timer)
+      resolve(ok)
+    })
+    contents.send(HWP_CHANNELS.submissionSaveRequest)
   })
 }
 
@@ -439,6 +667,12 @@ function settleSave(wcId: number, ok: boolean): void {
   waiter?.(ok)
 }
 
+function settleSubmission(wcId: number, ok: boolean): void {
+  const waiter = submissionWaiters.get(wcId)
+  submissionWaiters.delete(wcId)
+  waiter?.(ok)
+}
+
 function memoPathOf(value: unknown): MemoPathStep[] | null {
   if (!Array.isArray(value)) return null
   const steps: MemoPathStep[] = []
@@ -495,6 +729,7 @@ function memoSnapshotsOf(value: unknown): MemoSnapshot[] | null {
 function commitOptionsOf(raw: unknown): {
   auto: boolean
   memos: MemoSnapshot[] | null | undefined
+  preview: SavePreview | undefined
 } {
   const options = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const memos =
@@ -503,7 +738,21 @@ function commitOptionsOf(raw: unknown): {
       : options.memos === null
         ? null
         : memoSnapshotsOf(options.memos)
-  return { auto: options.auto === true, memos }
+  return { auto: options.auto === true, memos, preview: savePreviewOf(options.preview) }
+}
+
+/**
+ * The preview the renderer sent. Anything but a well-formed one (null, a failed draw) is
+ * a blank preview: the save writes that over the stale one rather than keep it. Absent
+ * (an older renderer): the preview is left as the engine wrote it.
+ */
+function savePreviewOf(raw: unknown): SavePreview | undefined {
+  if (raw === undefined) return undefined
+  const given = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  return {
+    text: typeof given.text === 'string' ? given.text : '',
+    image: given.image instanceof Uint8Array ? given.image : null,
+  }
 }
 
 let ipcRegistered = false
@@ -512,20 +761,83 @@ function registerHwpIpc(): void {
   // every view calls this; the channels are registered once, by the first
   if (ipcRegistered) return
   ipcRegistered = true
-  registerHwpAttachmentIpc()
+  registerHwpAttachmentIpc(() => ({
+    ...(runtime.openMarkdownAsDocument
+      ? { openMarkdownAsDocument: runtime.openMarkdownAsDocument }
+      : {}),
+    filePathOf: (wcId) => savePathByWc.get(wcId) ?? openPathByWc.get(wcId) ?? null,
+  }))
   // the AI panel's pictures: search result or generated file → bytes for the plugin
   registerHwpImageIpc({
     filePathOf: (wcId) => savePathByWc.get(wcId) ?? openPathByWc.get(wcId) ?? null,
   })
+  // building a document from a hangeul-gosu spec; the shell supplies the runner
+  registerHwpGosuBuildIpc()
+  const broadcastToHwpViews = (channel: string, payload: unknown): void => {
+    if (typeof webContents?.fromId !== 'function') return
+    for (const id of hwpViews) {
+      const wc = webContents.fromId(id)
+      if (wc && !wc.isDestroyed()) {
+        wc.send(channel, payload)
+      }
+    }
+  }
+  registerHwpBibliographyIpc({
+    app,
+    hasView: (wcId) => hwpViews.has(wcId),
+    getWindow: (sender) => BrowserWindow.fromWebContents(sender),
+    broadcast: broadcastToHwpViews,
+  })
+  registerHwpMacrosIpc({
+    app,
+    hasView: (wcId) => hwpViews.has(wcId),
+    getWindow: (sender) => BrowserWindow.fromWebContents(sender),
+    broadcast: broadcastToHwpViews,
+    syntaxChecker: (script) => validateMacroSyntax(script),
+  })
   installHwpRecovery(recoveryHost)
   registerHwpRecoveryIpc()
 
+  // advanced print layout: the job PDF is the PDF export's, arranged and printed or saved
+  ensurePrintLayoutIpc({
+    ipcMain,
+    labelSpecPath: () => join(app.getPath('userData'), LABEL_SPEC_FILE_NAME),
+  })
+  registerHwpPrintLayout({
+    ipcMain,
+    createJobWindow: printWindow,
+    createPrintWindow: arrangedPrintWindow,
+    pickSavePath: (event) => pickPdfTarget(event.sender as WebContents),
+    pickImageSavePath: async (event, image) => {
+      const contents = event.sender as WebContents
+      const win =
+        BrowserWindow.fromWebContents(contents) ?? BrowserWindow.getFocusedWindow() ?? undefined
+      const current = savePathByWc.get(contents.id)
+      const base = pdfName(contents.id).replace(/\.pdf$/i, '')
+      const spec = imageSaveDialogSpec(base, image)
+      const picked = await showSaveDialogWithMemory(dialog, win, {
+        title: tm('dlgExportPdfTitle'),
+        defaultPath: join(
+          current ? dirname(current) : configuredDefaultSaveDir(app),
+          spec.defaultFileName,
+        ),
+        filters: spec.filters,
+      })
+      return picked.canceled || !picked.filePath ? null : picked.filePath
+    },
+  })
+
   // ---- headless export mode (--headless-export) ----
+  ipcMain.handle(HWP_CHANNELS.isHeadlessExport, (e): boolean => headlessTargetByWc.has(e.sender.id))
   ipcMain.handle(HWP_CHANNELS.consumeHeadlessExport, (e): string | null => {
     const target = headlessTargetByWc.get(e.sender.id) ?? null
     headlessTargetByWc.delete(e.sender.id)
     return target
   })
+  ipcMain.on(HWP_CHANNELS.aiRunStop, (_e, stop: unknown) => {
+    runtime.noteAiRunStop?.(stop)
+  })
+
   ipcMain.on(HWP_CHANNELS.headlessExportDone, (e, result: unknown) => {
     const settle = headlessWaiters.get(e.sender.id)
     if (!settle) return
@@ -547,6 +859,13 @@ function registerHwpIpc(): void {
   })
   ipcMain.handle(HWP_CHANNELS.memoModalState, () => memoModalByWc.size > 0)
 
+  // the editor's font detection reads within this view's own open-file limit (font-file-reads.ts)
+  ipcMain.handle(HWP_CHANNELS.fontFileReads, (e) =>
+    fontFileReadsOfProcess(e.sender.getOSProcessId()),
+  )
+  // per-face SFNT metadata read from disk in main so the renderer does not call FontData.blob()
+  // across every installed font (#488, #591)
+  ipcMain.handle(HWP_CHANNELS.fontNames, (_e, faces: unknown) => localFontNamesFor(faces))
   ipcMain.handle(HWP_CHANNELS.consumePending, (e) => {
     noteHwpPathConsumed(e.sender.id)
     return openPathByWc.get(e.sender.id) ?? null
@@ -557,15 +876,29 @@ function registerHwpIpc(): void {
     if (typeof path !== 'string' || !allowedByWc.get(e.sender.id)?.has(path)) {
       throw new Error('hwp: path not granted to this view')
     }
-    // a recovery copy left for this file is settled before any content reaches the editor
-    const restored = await hwpRecoveryOnRead(e.sender, path)
     const info = await stat(path)
     if (info.size > MAX_HWP_SAVE_BYTES) throw new Error('hwp: file is too large to open')
     let bytes: Uint8Array = await readFile(path)
     // the document the view holds from now on is this file: what is kept follows it (a
     // restored copy included: its saves correct against the file at its path)
     const wcId = e.sender.id
-    await rememberDiskState(wcId, path)
+    await rememberDiskState(wcId, path, bytes)
+    openPasswordsByWc.delete(wcId)
+    passwordUnsupportedByWc.delete(wcId)
+    const format = hwpFormatOfPath(path)
+    const kind = format ? await passwordKind(bytes, format) : 'unsupported'
+    if (kind === 'unsupported') passwordUnsupportedByWc.add(wcId)
+    if (kind === 'protected' && format) {
+      const unlocked = await unlockedFile(e.sender, path, bytes, format)
+      if (unlocked) {
+        if (e.sender.isDestroyed()) throw new Error('HWP_PASSWORD_CANCELLED')
+        bytes = unlocked.bytes
+        openPasswordsByWc.set(wcId, new DocumentPassword(unlocked.password))
+      } else {
+        passwordUnsupportedByWc.add(wcId)
+      }
+    }
+    const restored = kind !== 'protected' ? await hwpRecoveryOnRead(e.sender, path) : null
     trackedByWc.delete(wcId)
     trackingDroppedByWc.delete(wcId)
     if (bytesMatchFormat(bytes, 'hwp') && hasTrackedChanges(bytes)) {
@@ -587,7 +920,92 @@ function registerHwpIpc(): void {
     return restored ?? bytes
   })
 
+  ipcMain.handle(HWP_CHANNELS.passwordStatus, (e) => {
+    const wcId = e.sender.id
+    if (!hwpViews.has(wcId) || passwordUnsupportedByWc.has(wcId) || trackedByWc.has(wcId))
+      return null
+    return passwordOf(wcId).status
+  })
+
+  ipcMain.handle(HWP_CHANNELS.requestPassword, (e, password: unknown) => {
+    const wcId = e.sender.id
+    if (!hwpViews.has(wcId) || passwordUnsupportedByWc.has(wcId) || trackedByWc.has(wcId))
+      return null
+    if (
+      password !== null &&
+      (typeof password !== 'string' || password.length === 0 || password.length > 1024)
+    )
+      return null
+    return passwordOf(wcId).request(password)
+  })
+
   ipcMain.handle(HWP_CHANNELS.trackingDropped, (e) => trackingDroppedByWc.has(e.sender.id))
+
+  ipcMain.handle(
+    HWP_CHANNELS.loadGeneratedHwpx,
+    async (e, rawPath: unknown, intoCurrentBlank: unknown): Promise<LoadGeneratedHwpxResult> => {
+      if (typeof rawPath !== 'string' || !rawPath.trim()) {
+        return { ok: false, error: 'hwp: file path is required' }
+      }
+      const resolved = resolve(rawPath.trim())
+      const format = hwpFormatOfPath(resolved)
+      if (!format) {
+        return { ok: false, error: 'hwp: only .hwp and .hwpx files can be opened here' }
+      }
+      let info
+      try {
+        info = await stat(resolved)
+      } catch {
+        return { ok: false, error: `hwp: file not found at "${resolved}"` }
+      }
+      if (!info.isFile() || info.size <= 0) {
+        return { ok: false, error: 'hwp: generated file is missing or empty' }
+      }
+      if (info.size > MAX_HWP_SAVE_BYTES) {
+        return { ok: false, error: 'hwp: file is too large to open' }
+      }
+      let bytes: Uint8Array
+      try {
+        bytes = await readFile(resolved)
+      } catch {
+        return { ok: false, error: 'hwp: could not read the generated file' }
+      }
+      if (!bytesMatchFormat(bytes, format)) {
+        return { ok: false, error: `hwp: file is not a valid .${format} document` }
+      }
+      const wcId = e.sender.id
+      const name = basename(resolved)
+      if (intoCurrentBlank === true && !savePathByWc.has(wcId) && !hwpIsDirty(wcId)) {
+        // Keep the tab untitled so the first Save prompts Save As instead of writing to temp
+        untitledCopyByWc.set(wcId, { name, format })
+        dirtyByWc.add(wcId)
+        trackedByWc.delete(wcId)
+        trackingDroppedByWc.delete(wcId)
+        openPasswordsByWc.delete(wcId)
+        passwordUnsupportedByWc.delete(wcId)
+        tailsByWc.delete(wcId)
+        fieldKindsByWc.delete(wcId)
+        return { ok: true, mode: 'current', name, format, bytes }
+      }
+      if (runtime.openGeneratedPath?.(resolved)) {
+        return { ok: true, mode: 'new-tab', name, format }
+      }
+      return { ok: false, error: 'hwp: could not open the generated file in a new tab' }
+    },
+  )
+
+  ipcMain.handle(HWP_CHANNELS.placeBuiltDocument, (e, raw: unknown): Promise<BuiltPlaceResult> =>
+    placeBuiltDocument(e.sender, raw),
+  )
+  ipcMain.on(HWP_CHANNELS.replaceBuiltDocumentDone, (e, requestId: unknown, replaced: unknown) =>
+    builtReplacementAnswered(e.sender.id, requestId, replaced),
+  )
+  ipcMain.handle(HWP_CHANNELS.claimBuiltReplacement, (e, requestId: unknown): boolean =>
+    replaceWaiters.claim(e.sender.id, requestId),
+  )
+  ipcMain.handle(HWP_CHANNELS.settleBuiltDocument, (e, commit: unknown, loaded: unknown): boolean =>
+    pendingCurrent.settle(e.sender.id, commit, loaded),
+  )
 
   /** one print or PDF at a time per view */
   const printing = new Set<number>()
@@ -655,8 +1073,9 @@ function registerHwpIpc(): void {
     try {
       const current = savePathByWc.get(wcId)
       const currentFormat = current ? hwpFormatOfPath(current) : null
+      const saveAsHwpx = mode === 'saveAsHwpx'
       let target: string
-      if (mode !== 'saveAs' && current && currentFormat) {
+      if (mode !== 'saveAs' && !saveAsHwpx && current && currentFormat) {
         target = current
       } else {
         const win =
@@ -675,18 +1094,21 @@ function registerHwpIpc(): void {
               newDir ?? configuredDefaultSaveDir(app),
               copy?.name ?? `${tm('untitledFile')}.${preferred}`,
             ))
-        const fallback: HwpFormat =
-          currentFormat ?? copy?.format ?? hwpFormatOfPath(offered) ?? preferred
+        const fallback: HwpFormat = saveAsHwpx
+          ? 'hwpx'
+          : (currentFormat ?? copy?.format ?? hwpFormatOfPath(offered) ?? preferred)
         // Save As also lists PDF, a copy written by the PDF export (save-as-formats.ts)
         const offerExports = mode === 'saveAs'
         const picked = await showSaveDialogWithMemory(dialog, win, {
           title: tm('dlgSaveTitle'),
           // a new document has no file yet: it is offered under the untitled name in the
           // default save folder, where the shell moves it into the folder it was made from
-          defaultPath: saveAsDefaultPath(offered, offerExports),
+          defaultPath: saveAsHwpx
+            ? saveAsHwpxDefaultPath(offered)
+            : saveAsDefaultPath(offered, offerExports),
           // one type per format, so the user can pick the other one; the document's
           // own format comes first, so it is the dialog's default type
-          filters: saveAsFilters(fallback, offerExports, tm),
+          filters: saveAsHwpx ? saveAsHwpxFilters(tm) : saveAsFilters(fallback, offerExports, tm),
         })
         if (picked.canceled || !picked.filePath) {
           settleSave(wcId, false)
@@ -713,7 +1135,7 @@ function registerHwpIpc(): void {
   })
 
   ipcMain.handle(HWP_CHANNELS.newTabs, (e, data: unknown, format: unknown): TabSpot[] => {
-    if (!pendingSaveByWc.has(e.sender.id)) return []
+    if (!pendingSaveByWc.has(e.sender.id) && !pendingSubmissionByWc.has(e.sender.id)) return []
     if (!(data instanceof Uint8Array) || data.length === 0 || data.length > MAX_HWP_SAVE_BYTES) {
       return []
     }
@@ -741,6 +1163,12 @@ function registerHwpIpc(): void {
       }
       try {
         const target = pending.path
+        const source = savePathByWc.get(wcId)
+        const password = passwordOf(wcId)
+        const snapshot = password.snapshot(!saveOptions.auto)
+        const protectedWrite = snapshot.change !== null || snapshot.password !== null
+        const sourceHash = source ? recordedDiskState(wcId, source)?.hash : null
+        const targetBaseline = protectedWrite ? await recordDiskState(target) : null
         // split-pane copy pair: when a sibling copy changed the file after this copy
         // read or wrote it, a manual save asks before overwriting and an automatic one
         // stands down quietly; a file open nowhere else saves exactly as before
@@ -770,6 +1198,7 @@ function registerHwpIpc(): void {
           pending.format,
           Array.isArray(tabs) ? (tabs as MeasuredTab[]) : undefined,
           recoveryHost.saveBaseOf(wcId),
+          saveOptions.preview,
         )
         const bytes = fixed.bytes
         const tailsLost = fixed.tailsSkipped !== undefined
@@ -788,7 +1217,12 @@ function registerHwpIpc(): void {
           let original: Uint8Array | null = null
           if (opened && hwpFormatOfPath(opened) === 'hwpx') {
             try {
-              original = await readFile(opened)
+              const sourceBytes = await readFile(opened)
+              const diskPassword = password.snapshot(false).password
+              original =
+                diskPassword === null
+                  ? sourceBytes
+                  : await transformPassword(sourceBytes, 'hwpx', diskPassword, false)
             } catch {
               original = null
             }
@@ -802,11 +1236,71 @@ function registerHwpIpc(): void {
         const recoveryBefore = hwpRecoveryBeforeSave(wcId)
         const written = writtenByWc.get(wcId) ?? new Set<string>()
         let backupPath: string | undefined
-        if (needsBackup(target, existsSync(target), written)) {
-          backupPath = backupPathFor(target)
-          await copyFile(target, backupPath)
-        }
-        await atomicWriteFile(target, Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength))
+        await withDocumentWriteLock(target, async () => {
+          if (
+            !protectedWrite &&
+            source === target &&
+            (await isModifiedSince(recorded, target)) &&
+            (await recoveryHost.isExternallyProtected?.(wcId))
+          )
+            throw new Error(EXTERNAL_MODIFIED)
+          if (protectedWrite) {
+            const output =
+              snapshot.password === null
+                ? bytes
+                : await transformPassword(bytes, pending.format, snapshot.password, true)
+            const ensureUnchanged = async () => {
+              const [sourceState, targetState] = await Promise.all([
+                source ? recordDiskState(source) : null,
+                recordDiskState(target),
+              ])
+              if (
+                e.sender.isDestroyed() ||
+                openPasswordsByWc.get(wcId) !== password ||
+                (source && (!sourceHash || sourceState?.hash !== sourceHash)) ||
+                (targetState?.hash ?? null) !== (targetBaseline?.hash ?? null)
+              )
+                throw new Error(EXTERNAL_MODIFIED)
+            }
+            await atomicWriteVia(target, (temp) => writeFile(temp, output, { mode: 0o600 }), {
+              requireRename: true,
+              beforeReplace: async () => {
+                await ensureUnchanged()
+                if (needsBackup(target, existsSync(target), written)) {
+                  backupPath = backupPathFor(target)
+                  const previous = await readFile(target)
+                  const kind = await passwordKind(previous, pending.format)
+                  const backup =
+                    kind === 'plain' && snapshot.password !== null
+                      ? await transformPassword(previous, pending.format, snapshot.password, true)
+                      : previous
+                  if (kind === 'unsupported' && snapshot.password !== null) {
+                    throw new Error('hwp: cannot protect the previous version')
+                  }
+                  await atomicWriteVia(
+                    backupPath,
+                    (temp) => writeFile(temp, backup, { mode: 0o600 }),
+                    {
+                      requireRename: true,
+                    },
+                  )
+                }
+                await ensureUnchanged()
+                hwpRecoveryClearForProtection(wcId, target)
+              },
+            })
+            password.commit(snapshot)
+          } else {
+            if (needsBackup(target, existsSync(target), written)) {
+              backupPath = backupPathFor(target)
+              await copyFileReplacing(target, backupPath)
+            }
+            await atomicWriteFile(
+              target,
+              Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+            )
+          }
+        })
         await rememberDiskState(wcId, target)
         written.add(target)
         writtenByWc.set(wcId, written)
@@ -820,8 +1314,14 @@ function registerHwpIpc(): void {
         const allowed = allowedByWc.get(wcId) ?? new Set<string>()
         allowed.add(target)
         allowedByWc.set(wcId, allowed)
-        dirtyByWc.delete(wcId)
-        hwpRecoverySaved(wcId, recoveryBefore)
+        if (pending.format === 'hwpx' && saveOptions.memos !== undefined && dirtyByWc.has(wcId)) {
+          if (!recoveryAwaitingClean.has(wcId)) recoveryAwaitingClean.set(wcId, recoveryBefore)
+        } else {
+          dirtyByWc.delete(wcId)
+          hwpRecoverySaved(wcId, recoveryAwaitingClean.get(wcId) ?? recoveryBefore)
+          recoveryAwaitingClean.delete(wcId)
+        }
+        passwordUnsupportedByWc.delete(wcId)
         if (isNewPath) fileSavedHook?.(e.sender, target)
         return done({
           ok: true,
@@ -839,10 +1339,13 @@ function registerHwpIpc(): void {
   // the editor's File menu: the same requests as Ctrl+S and Ctrl+P, so one path saves
   ipcMain.on(HWP_CHANNELS.fileCommand, (e, command: unknown) => {
     if (command === 'save' || command === 'saveAs') void requestHwpSave(e.sender, command)
+    else if (command === 'saveSubmission' && hwpViews.has(e.sender.id))
+      void requestHwpSubmissionSave(e.sender)
     else if (command === 'pdf') requestHwpPrint(e.sender, 'pdf')
     else if (command === 'preview') requestHwpPreview(e.sender, 'open')
     else if (command === 'print') requestHwpPreview(e.sender, 'print')
     else if (command === 'importPdf' && hwpViews.has(e.sender.id)) runtime.importPdf?.()
+    else if (command === 'open' && hwpViews.has(e.sender.id)) runtime.openFileDialog?.()
   })
 
   ipcMain.on(HWP_CHANNELS.abortSave, (e) => {
@@ -850,9 +1353,169 @@ function registerHwpIpc(): void {
     settleSave(e.sender.id, false)
   })
 
+  ipcMain.handle(
+    HWP_CHANNELS.beginSubmissionSave,
+    async (e): Promise<BeginSubmissionSaveResult> => {
+      const wcId = e.sender.id
+      if (!hwpViews.has(wcId)) {
+        return { ok: false, error: 'hwp: unauthorized sender' }
+      }
+      pendingSubmissionByWc.delete(wcId)
+      if (protectedForRecovery(wcId)) {
+        settleSubmission(wcId, false)
+        return { ok: false, error: 'hwp: protected document' }
+      }
+      if (memoModalByWc.has(wcId)) {
+        e.sender.send(HWP_CHANNELS.memoBlocked)
+        settleSubmission(wcId, false)
+        return { ok: false, error: 'hwp: a memo editor is open', reason: 'memo' }
+      }
+      if (trackedByWc.has(wcId)) {
+        settleSubmission(wcId, false)
+        return { ok: false, error: 'hwp: the document has tracked changes', reason: 'tracked' }
+      }
+      try {
+        const win =
+          BrowserWindow.fromWebContents(e.sender) ?? BrowserWindow.getFocusedWindow() ?? undefined
+        const current = savePathByWc.get(wcId)
+        const currentFormat = current ? hwpFormatOfPath(current) : null
+        const copy = untitledCopyByWc.get(wcId)
+        const preferred = readHwpDefaultFormat(app)
+        const newDir = current ? null : await runtime.newDocumentDir?.(wcId)
+        const basePath = current
+          ? join(dirname(current), basename(current))
+          : (hwpRecoverySaveAsDefault(wcId) ??
+            join(
+              newDir ?? configuredDefaultSaveDir(app),
+              copy?.name ?? `${tm('untitledFile')}.${preferred}`,
+            ))
+        const fallback: HwpFormat =
+          currentFormat ?? copy?.format ?? hwpFormatOfPath(basePath) ?? preferred
+        const dir = dirname(basePath)
+        const rawBase = basename(basePath).replace(/\.hwpx?$/i, '') || tm('untitledFile')
+        const suffix = tm('submissionCopySuffix')
+        const suggestedBase = rawBase.endsWith(`_${suffix}`) ? rawBase : `${rawBase}_${suffix}`
+        const offered = join(dir, `${suggestedBase}.${fallback}`)
+
+        const picked = await showSaveDialogWithMemory(dialog, win, {
+          title: tm('saveSubmissionTitle'),
+          defaultPath: offered,
+          filters: saveAsFilters(fallback, false, tm),
+        })
+        if (picked.canceled || !picked.filePath) {
+          settleSubmission(wcId, false)
+          return { ok: true, canceled: true }
+        }
+        const answer = saveAsTarget(picked.filePath, fallback, false)
+        const format = hwpFormatOfPath(answer.path)
+        if (!format) throw new Error('hwp: no save format for this file name')
+        if (isPathOpenInAnyHwpTab(answer.path)) {
+          settleSubmission(wcId, false)
+          return {
+            ok: false,
+            reason: 'same_as_open',
+            error: 'hwp: submission target matches an open document',
+          }
+        }
+        pendingSubmissionByWc.set(wcId, { path: answer.path, format })
+        return { ok: true, path: answer.path, format }
+      } catch (err) {
+        settleSubmission(wcId, false)
+        return { ok: false, error: err instanceof Error ? err.message : String(err) }
+      }
+    },
+  )
+
+  ipcMain.handle(
+    HWP_CHANNELS.commitSubmissionSave,
+    async (
+      e,
+      data: unknown,
+      tabs: unknown,
+      options?: unknown,
+    ): Promise<CommitSubmissionSaveResult> => {
+      const wcId = e.sender.id
+      if (!hwpViews.has(wcId)) {
+        return { ok: false, error: 'hwp: unauthorized sender' }
+      }
+      const saveOptions = commitOptionsOf(options)
+      const pending = pendingSubmissionByWc.get(wcId)
+      pendingSubmissionByWc.delete(wcId)
+      const done = (result: CommitSubmissionSaveResult): CommitSubmissionSaveResult => {
+        settleSubmission(wcId, result.ok)
+        return result
+      }
+      if (!pending) return done({ ok: false, error: 'hwp: no submission save in progress' })
+      if (protectedForRecovery(wcId)) return done({ ok: false, error: 'hwp: protected document' })
+      if (!(data instanceof Uint8Array) || data.length === 0 || data.length > MAX_HWP_SAVE_BYTES) {
+        return done({ ok: false, error: 'hwp: bad submission save request' })
+      }
+      if (!bytesMatchFormat(data, pending.format)) {
+        return done({ ok: false, error: `hwp: exported bytes are not a ${pending.format} file` })
+      }
+      // Defense-in-depth: another tab may have opened this path while the copy was exporting.
+      if (isPathOpenInAnyHwpTab(pending.path)) {
+        return done({
+          ok: false,
+          reason: 'same_as_open',
+          error: 'hwp: submission target matches an open document',
+        })
+      }
+      try {
+        const fixed = applySaveFixes(
+          data,
+          pending.format,
+          Array.isArray(tabs) ? (tabs as MeasuredTab[]) : undefined,
+          recoveryHost.saveBaseOf(wcId),
+          saveOptions.preview,
+        )
+        const bytes = fixed.bytes
+        const tailsLost = fixed.tailsSkipped !== undefined
+        if (tailsLost) {
+          console.warn(
+            `hwp: master pages or memos were not put back on submission save (${fixed.tailsSkipped})`,
+          )
+        }
+        let backupPath: string | undefined
+        if (existsSync(pending.path)) {
+          backupPath = backupPathFor(pending.path)
+          await copyFileReplacing(pending.path, backupPath)
+        }
+        await atomicWriteFile(
+          pending.path,
+          Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+        )
+        // Intentionally leave savePathByWc, openPathByWc, dirtyByWc, writtenByWc,
+        // recovery, and fileSavedHook completely untouched.
+        return done({
+          ok: true,
+          path: pending.path,
+          ...(backupPath ? { backupPath } : {}),
+          ...(tailsLost ? { tailsLost: true as const } : {}),
+        })
+      } catch (err) {
+        return done({ ok: false, error: err instanceof Error ? err.message : String(err) })
+      }
+    },
+  )
+
+  ipcMain.on(HWP_CHANNELS.abortSubmissionSave, (e) => {
+    if (!hwpViews.has(e.sender.id)) return
+    pendingSubmissionByWc.delete(e.sender.id)
+    settleSubmission(e.sender.id, false)
+  })
+
   ipcMain.on(HWP_CHANNELS.dirtyChanged, (e, dirty: unknown) => {
-    if (dirty === true) dirtyByWc.add(e.sender.id)
-    else dirtyByWc.delete(e.sender.id)
+    const wcId = e.sender.id
+    if (dirty === true) {
+      dirtyByWc.add(wcId)
+      return
+    }
+    dirtyByWc.delete(wcId)
+    if (recoveryAwaitingClean.has(wcId)) {
+      hwpRecoverySaved(wcId, recoveryAwaitingClean.get(wcId) ?? null)
+      recoveryAwaitingClean.delete(wcId)
+    }
   })
 
   ipcMain.on(HWP_CHANNELS.closeSaveResult, (e, ok: unknown) => {
@@ -868,6 +1531,35 @@ function registerHwpIpc(): void {
   // Language channel shared with other modules; removeHandler tolerates duplicate registration
   ipcMain.removeHandler(HWP_CHANNELS.getLanguage)
   ipcMain.handle(HWP_CHANNELS.getLanguage, () => getUiLang())
+
+  ipcMain.handle(HWP_CHANNELS.getOutlineStyleMap, () => readHwpOutlineStyleMap(app))
+  ipcMain.handle(HWP_CHANNELS.setOutlineStyleMap, (e, rawMap: unknown) => {
+    if (!hwpViews.has(e.sender.id)) {
+      return readHwpOutlineStyleMap(app)
+    }
+    if (rawMap !== null && (typeof rawMap !== 'object' || Array.isArray(rawMap))) {
+      return readHwpOutlineStyleMap(app)
+    }
+    if (rawMap !== null) {
+      const rawObj = rawMap as Record<string, unknown>
+      const normalized = normalizeOutlineStyleMap(rawObj)
+      // Refuse non-empty inputs whose entries are all invalid rather than wiping the stored map.
+      if (Object.keys(rawObj).length > 0 && Object.keys(normalized).length === 0) {
+        return readHwpOutlineStyleMap(app)
+      }
+    }
+    const input = rawMap === null ? null : (rawMap as Record<string, number>)
+    const next = writeHwpOutlineStyleMap(app, input)
+    if (typeof webContents?.fromId === 'function') {
+      for (const id of hwpViews) {
+        const wc = webContents.fromId(id)
+        if (wc && !wc.isDestroyed()) {
+          wc.send(HWP_CHANNELS.outlineStyleMapChanged, next)
+        }
+      }
+    }
+    return next
+  })
 }
 
 /**
@@ -918,8 +1610,12 @@ function installFileShortcuts(wc: WebContents): void {
         if (input.control) modifiers.push('control')
         if (input.meta) modifiers.push('meta')
         if (input.shift) modifiers.push('shift')
-        wc.sendInputEvent({ type: 'keyDown', keyCode: input.key, modifiers })
-        wc.sendInputEvent({ type: 'keyUp', keyCode: input.key, modifiers })
+        // the key is resent by where it sits, not by what it typed: a Korean IME reports
+        // it as "Process" while it composes (or as a jamo), which is no key to resend, so
+        // the copy never ran and a paste brought another program's copy (2026-12-08 report)
+        const keyCode = input.code.slice(3).toLowerCase()
+        wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
+        wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
       })
       return
     }
@@ -1060,10 +1756,14 @@ function grantAndTrack(
     allowedByWc.delete(wcId)
     savePathByWc.delete(wcId)
     untitledCopyByWc.delete(wcId)
+    builtIntoWc.delete(wcId)
+    pendingCurrent.drop(wcId)
     dirtyByWc.delete(wcId)
+    recoveryAwaitingClean.delete(wcId)
     memoModalByWc.delete(wcId)
     hwpViews.delete(wcId)
     pendingSaveByWc.delete(wcId)
+    pendingSubmissionByWc.delete(wcId)
     pdfSaveAsByWc.delete(wcId)
     headlessTargetByWc.delete(wcId)
     headlessPdfByWc.delete(wcId)
@@ -1073,9 +1773,12 @@ function grantAndTrack(
     trackedByWc.delete(wcId)
     trackingDroppedByWc.delete(wcId)
     diskStatesByWc.delete(wcId)
+    openPasswordsByWc.delete(wcId)
+    passwordUnsupportedByWc.delete(wcId)
     closeSaveWaiters.get(wcId)?.(false)
     closeSaveWaiters.delete(wcId)
     settleSave(wcId, false)
+    settleSubmission(wcId, false)
   })
   // a dead renderer cannot close its memo editor; do not keep save, close and quit blocked
   wc.on('render-process-gone', () => memoModalByWc.delete(wcId))
@@ -1202,6 +1905,151 @@ export function startHwpStandalone(): void {
  * goes, as with "Don't Save"); a tab's copy slot; the title a new document's copy is
  * listed under.
  */
+/**
+ * Built documents (the AI's build_document): the views whose document is a
+ * result loaded into them, and for each tab a build opened, the view that
+ * asked for it. Only those can take a later result of the same conversation.
+ */
+const builtIntoWc = new Set<number>()
+const builtTabOwner = new Map<number, number>()
+
+function builtTabState(wcId: number): { alive: boolean; saved: boolean; dirty: boolean } {
+  return {
+    alive: hwpViews.has(wcId),
+    saved: savePathByWc.has(wcId),
+    dirty: hwpIsDirty(wcId),
+  }
+}
+
+/** Untitled-copy state for a view that now shows a built document of its own */
+function markBuiltInto(wcId: number, name: string): void {
+  untitledCopyByWc.set(wcId, { name, format: 'hwpx', built: true })
+  dirtyByWc.add(wcId)
+  builtIntoWc.add(wcId)
+  trackedByWc.delete(wcId)
+  trackingDroppedByWc.delete(wcId)
+  openPasswordsByWc.delete(wcId)
+  passwordUnsupportedByWc.delete(wcId)
+  tailsByWc.delete(wcId)
+  fieldKindsByWc.delete(wcId)
+}
+
+/** how long a tab may take to take up a replacement before the result opens in a new tab */
+const REPLACE_ANSWER_MS = 30_000
+/** replacements waiting for the earlier result's tab; one claimed after the wait is refused */
+const replaceWaiters = new BuiltReplaceWaiters(REPLACE_ANSWER_MS)
+/** results going into the asking tab, committed once its editor loaded them */
+const pendingCurrent = new PendingCurrentPlacements()
+
+/** Settles a replacement with the tab's answer; only the tab that was asked can answer it */
+export function builtReplacementAnswered(
+  wcId: number,
+  requestId: unknown,
+  replaced: unknown,
+): void {
+  replaceWaiters.answer(wcId, requestId, replaced)
+}
+
+/** Asks a tab that shows an earlier result to show the new one; true when it did */
+function askToReplaceBuilt(
+  target: WebContents,
+  request: { bytes: Uint8Array; name: string },
+): Promise<boolean> {
+  return replaceWaiters.ask(
+    target.id,
+    (requestId) =>
+      target.send(HWP_CHANNELS.replaceBuiltDocument, {
+        requestId,
+        bytes: request.bytes,
+        name: request.name,
+      } satisfies BuiltReplacement),
+    (gone) => {
+      target.once('destroyed', gone)
+      return () => target.removeListener('destroyed', gone)
+    },
+  )
+}
+
+async function placeBuiltDocument(sender: WebContents, raw: unknown): Promise<BuiltPlaceResult> {
+  const parsed = parseBuiltPlaceRequest(raw)
+  if (!parsed.ok) return { ok: false, error: `hwp: ${parsed.message}` }
+  const request = {
+    ...parsed.request,
+    name: builtDocumentName(parsed.request.name, tm('untitledFile')),
+  }
+  const wcId = sender.id
+  if (!hwpViews.has(wcId)) return { ok: false, error: 'hwp: not a Hangul editor' }
+  if (request.bytes.byteLength > MAX_HWP_SAVE_BYTES) {
+    return { ok: false, error: 'hwp: the built document is too large to open' }
+  }
+  if (!bytesMatchFormat(request.bytes, 'hwpx')) {
+    return { ok: false, error: 'hwp: the built document is not a valid .hwpx document' }
+  }
+  const earlierId = request.replaceTab
+  const earlier =
+    earlierId === null
+      ? null
+      : {
+          alive: hwpViews.has(earlierId),
+          saved: savePathByWc.has(earlierId),
+          openedBySender: builtTabOwner.get(earlierId) === wcId,
+        }
+  const where = builtPlacement(
+    request,
+    { ...builtTabState(wcId), holdsOwnResult: builtIntoWc.has(wcId) },
+    earlier,
+  )
+  const title = request.name.replace(/\.hwpx$/i, '')
+  if (where === 'current') {
+    // nothing changes for the tab until its editor shows the result (settleBuiltDocument)
+    const commit = pendingCurrent.hold(wcId, () => {
+      markBuiltInto(wcId, request.name)
+      runtime.nameUntitledTab?.(wcId, title)
+    })
+    return { ok: true, mode: 'current', name: request.name, commit }
+  }
+  if (where === 'replace' && earlierId !== null) {
+    const target = webContents.fromId(earlierId)
+    // the tab knows whether the person edited the earlier result; it loads the new one only if not
+    if (target && !target.isDestroyed() && (await askToReplaceBuilt(target, request))) {
+      untitledCopyByWc.set(earlierId, { name: request.name, format: 'hwpx', built: true })
+      runtime.nameUntitledTab?.(earlierId, title)
+      return { ok: true, mode: 'replaced', tab: earlierId, name: request.name }
+    }
+  }
+  if (!runtime.openUntitledCopy) {
+    return { ok: false, error: 'hwp: no tab can be opened here for the built document' }
+  }
+  // the tab reads its own copy; the folder goes with the tab
+  const dir = join(app.getPath('temp'), 'ieumoffice-hwp-builds', randomUUID())
+  const path = join(dir, request.name)
+  try {
+    await mkdir(dir, { recursive: true })
+    await writeFile(path, request.bytes)
+  } catch {
+    await rm(dir, { recursive: true, force: true }).catch(() => {})
+    return { ok: false, error: 'hwp: the built document could not be written for its tab' }
+  }
+  const tab = runtime.openUntitledCopy(path, title)
+  const contents = tab === null ? undefined : webContents.fromId(tab)
+  if (tab === null || !contents) {
+    await rm(dir, { recursive: true, force: true }).catch(() => {})
+    return { ok: false, error: 'hwp: could not open the built document in a new tab' }
+  }
+  builtTabOwner.set(tab, wcId)
+  // a built document is unsaved from the start: closing its tab or quitting asks to save
+  untitledCopyByWc.set(tab, { name: request.name, format: 'hwpx', built: true })
+  dirtyByWc.add(tab)
+  contents.once('destroyed', () => {
+    builtTabOwner.delete(tab)
+    void rm(dir, { recursive: true, force: true }).catch(() => {})
+  })
+  return { ok: true, mode: 'new-tab', tab, name: request.name }
+}
+
+/** The shell's hangeul-gosu spec runner for the editor's build channel */
+export { setHwpGosuBuilder, type HwpGosuBuilder } from './gosu-build-ipc'
+
 export {
   hwpRecoveryDontSave as hwpDiscardRecoveryCopy,
   hwpRecoveryIdentity,

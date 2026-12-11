@@ -12,10 +12,12 @@ Every editor has its own key bindings, and only a few of them work everywhere. T
 | Collapse / expand the ribbon — every editor     | ⌥⌘R   | Ctrl+F1         |
 | Compact the ribbon — Docs only                  | ⌥⌘K   | Ctrl+Alt+K      |
 | Open the Keyboard Shortcuts sheet — Word only   | ⌘/    | Ctrl+/          |
+| Open Settings — every tab except Word           | ⌘,    | Ctrl+,          |
 
 - **F1 opens this manual**, not the shortcut sheet. It belongs to the application menu, so it works from Word, Sheets, Slides, PDF or the Home tab alike.
 - **The ribbon toggle is `Ctrl+F1`, or `⌥⌘R` on macOS.** Pressing bare `F1` does nothing — F1 is the manual, and the ribbon key deliberately does not share it. `Ctrl+F1` is accepted on macOS as well, though `⌥⌘R` is the key Office for Mac uses.
 - **The Keyboard Shortcuts sheet is Word's alone** (`⌘/`). It lists exactly the Word table below. No other editor has one.
+- **`⌘,` opens Settings** (`Ctrl+,` on Windows and Linux), as in most Mac apps. In a Word tab the chord stays subscript, so open Settings there from the app menu on a Mac, or from Menu (☰) ▸ Settings… on Windows and Linux.
 
 ![Word's own Keyboard Shortcuts sheet: the action on the left, the chord on the right, grouped by File, Edit, Text, Paragraph, Insert, Review and View](img/word-shortcuts.png)
 
@@ -450,12 +452,12 @@ Undo and Redo step the document history; when the cursor sits in a text field th
 
 ### View
 
-| Action            | macOS            | Windows / Linux     |
-| ----------------- | ---------------- | ------------------- |
-| Zoom In           | ⌘=               | Ctrl+=              |
-| Zoom Out          | ⌘-               | Ctrl+-              |
-| Fit to width      | ⌘0               | Ctrl+0              |
-| Zoom (continuous) | ⌘ + scroll wheel | Ctrl + scroll wheel |
+| Action          | macOS            | Windows / Linux     |
+| --------------- | ---------------- | ------------------- |
+| Zoom In         | ⌘=               | Ctrl+=              |
+| Zoom Out        | ⌘-               | Ctrl+-              |
+| Fit to width    | ⌘0               | Ctrl+0              |
+| Zoom (5% steps) | ⌘ + scroll wheel | Ctrl + scroll wheel |
 
 Zoom In also answers to ⌘+ and Ctrl++.
 
@@ -761,4 +763,4 @@ These work only while the caret is in an empty table cell. Separate keys calcula
 
 A key written `Ctrl+N,T` means press Ctrl+N, release it, then press T. `F5 → S` means select a cell block with F5 and then press S. `Ctrl+1 … Ctrl+0` stand for the document’s first through tenth styles; `Ctrl+Alt+1 … Ctrl+Alt+0` apply the same styles. While a block of cells is selected, `Ctrl+Shift+S` (on macOS `⇧⌘S`) is the block sum; elsewhere that key saves under a new name.
 
-With the mouse, as in Hangul, a double click selects a word, a triple click selects the whole paragraph, and a double click held and dragged extends the selection word by word. This also works while you edit a header, footer or footnote. Copying a cell block (`Ctrl+C`) copies the cells' text and the table itself, so pasting it in the body makes the same table again. Pasting with just the caret in a cell of another table opens the Paste Cells dialog: overwrite from that cell (cells that fall outside the table are dropped), or insert the cells above, below, to the left or to the right.
+With the mouse, as in Hangul, a double click selects a word, a triple click selects the whole paragraph, and a double click held and dragged extends the selection word by word. This also works while you edit a header, footer or footnote. Copying a cell block (`Ctrl+C`) copies the cells' text and the table itself, so pasting it in the body makes the same table again. Pasting with just the caret in a cell of another table opens the Paste Cells dialog: overwrite from that cell (cells that fall outside the table are dropped), or insert the cells above, below, to the left or to the right. Dragging a picture's corner handle keeps its proportions; a shape or text box keeps them when you hold `Shift` while dragging a corner. Press `Shift` while moving an object to keep it on a horizontal or vertical line, and press `Esc` during a move or resize to put the object back where it was. With an object selected, the arrow keys move it 0.2 mm and `Shift`+arrow keys resize it 1 mm. `Tab` and `Shift+Tab` select the next and previous object on the page, `Shift+PageUp` and `Shift+PageDown` bring the object to the front or send it to the back, and `Shift+Home` and `Shift+End` put the object in front of or behind the text. `G` and `U` group and ungroup, `L` and `C` open the line and fill tabs of the object properties, and `Ctrl+E` deletes the object. To select an object lying under another, hold `Alt` and click; each further click selects the next one down. Dragging a picture's corner with `Shift` held crops the picture at its scale, and dragging an object with `Ctrl` held leaves it in place and drops a copy where you let go.

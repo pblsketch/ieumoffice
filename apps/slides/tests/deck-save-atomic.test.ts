@@ -14,8 +14,8 @@ describe('deck saves in the Slides main module', () => {
   const source = readFileSync(join(import.meta.dirname, '../src/main/slides-main.ts'), 'utf8')
 
   it('stream the package into the temp that atomicWriteVia publishes', () => {
-    expect(source).toContain(
-      "import { atomicWriteFile, atomicWriteVia } from '@genoffice/electron-utils/atomic-write'",
+    expect(source).toMatch(
+      /import\s*\{[^}]*\batomicWriteVia\b[^}]*\}\s*from '@genoffice\/electron-utils\/atomic-write'/,
     )
     expect(source).toContain(
       'atomicWriteVia(filePath, (tmp) => savePptxToFile(session.opened, tmp))',

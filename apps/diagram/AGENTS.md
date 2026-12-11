@@ -38,9 +38,10 @@
   - `ai/`: AI 창. 다른 편집기와 같은 부품과 규칙(제공자 선택은 `selectAiProvider`를 거친 공용 설정, 보내기 문지기 `useAiSendGate`, 막힌 실행 알림, 오류 글 `aiRunErrorText`, 첨부·검색·사용자 스킬·MCP)을 쓰고, 다이어그램 능력만 따로 있다.
     - `diagram-tools.ts`: 도구 두 개를 `DIAGRAM_OPS` 한 곳에서 만든다. `read_diagram`(= `read`), `apply_diagram_ops`(바꾸는 연산 전부의 목록, 항목 스키마는 모든 연산의 키를 합친 것). 호출 하나가 되돌리기 한 번이고, 하나라도 거절되면 다이어그램은 그대로다.
     - `diagram-skill.ts`: 지시문(영어, `brandText`)과 요청마다 붙는 문맥. 모델은 다이어그램을 **글로만** 읽는다. 요청마다 지금 쪽의 읽기 표가 `<diagram_page>` 안에 선택 id와 함께 가고, 그림은 만들지 않는다. 새 순서도·시퀀스·ER 등은 `insert_mermaid`를 먼저 쓰라고 적는다.
-    - `AiPanel.tsx`·`AiDock.tsx`: 창과 오른쪽 끝 자리. AI 차례마다 그 차례의 호출들을 되돌리는 목록이 있다. `diagramAiHost`가 틀 쪽 실행기(`live-ops.ts`)를 도구에 잇는다.
+    - `AiPanel.tsx`·`AiDock.tsx`: 설정에 따라 왼쪽·오른쪽 도킹을 지원하는 AI 창(`main.tsx`에서 초기 `getAiPanelPrefs`와 `installScreenTips`를 연결하고, 헤더의 `AiPanelSideButton`과 `order: -1` 규칙으로 전환한다). 다이어그램을 바꾼 AI 차례마다 그 마지막 답 아래에 공용 변경 카드(`AiChangesCard`)가 붙는다. 카드는 그 차례가 더하거나 고치거나 지운 셀 수와 세부 변경 줄(`lines`)을 보이고(`shared/ai-marks.ts`의 `RunCellChanges`, 더했다가 지운 셀은 세지 않는다), 변경 줄을 누르면 다리의 `focusCell` 요청(`focusLiveCell`)으로 해당 쪽을 열고 셀을 선택해 화면에 맞춘다. "되돌리기"는 그 차례와 그 뒤의 아직 되돌리지 않은 차례의 호출을 새것부터 하나씩 되돌린다(`ai/run-changes.ts`, 되돌리기 지점은 최근 20차례). 다 되돌리면 '되돌림', 도중에 멈추면 그 차례는 '일부만 되돌림', 누른 차례에 닿지 못했으면 '되돌리지 못함'(Ctrl+Z 안내)이다. `diagramAiHost`가 틀 쪽 실행기(`live-ops.ts`)를 도구에 잇는다.
+    - 마지막 실행이 더하거나 고친 셀은 화면에 표시된다. 다리의 `markCells`가 draw.io의 `mxCellHighlight`(겹쳐 그리는 층, 셀이 아니다)로 공용 표시 토큰의 색을 둘러 그린다(`bridge/ai-marks.ts`). 모델이 아니라서 되돌리기 단계·바뀜 표시·저장 파일·PNG·SVG·PDF·인쇄(모두 모델에서 만든다)에 없다. 지금 쪽만 그리고 쪽을 바꾸면 그 쪽의 표시를 다시 그린다. 모델이 바뀔 때마다(draw.io의 사건이 끝난 뒤, 여러 번 바뀌어도 한 번) 표시를 다시 그리므로 사람이 지운 셀은 표시가 사라지고, 실행 취소로 되살아나면 표시도 돌아온다. 다시 그리기는 겹쳐 그린 층만 바꾸고 모델에 닿지 않으며, 표시가 없으면 아무 일도 하지 않는다. 크기 없는 Mermaid 그룹은 그 안의 셀이 표시를 받는다. 표시는 다음 실행이 시작될 때, 카드의 "표시 지우기", 그 차례를 되돌릴 때, 새 대화에서 없어진다. 언어를 바꿔 draw.io를 새로 띄우면 화면 쪽 창구(`diagramAiHost`)가 마지막으로 표시한 셀을 기억해 두었다가 draw.io가 다시 준비되면(`frameReady`, `App.tsx`) 다시 그린다. 셀과 쪽은 파일 안의 id로 가리키고, 같은 다이어그램을 다시 불러도 id는 그대로다. 다시 띄우는 동안 "표시 지우기"를 누르면 새 틀에는 표시가 없다.
     - `files-skill.ts`·`search-skill.ts`·`transport.ts`·`connection.ts`·`subscription-client.ts`·`lang-directive.ts`: 마인드맵 편집기의 것과 같다.
-  - `i18n/app/<언어>.ts` 21개(`zh.ts`가 키 집합)와 `strings-app.ts`, AI 창의 `i18n/ai/<언어>.ts` 21개와 `strings-ai.ts`, 둘을 언어별로 합치는 `strings.ts`, `locale.tsx`. `theme.ts`: 앱 테마 → draw.io 어두운 보기.
+  - `i18n/app/<언어>.ts` 22개(`zh.ts`가 키 집합)와 `strings-app.ts`, AI 창의 `i18n/ai/<언어>.ts` 22개와 `strings-ai.ts`, 둘을 언어별로 합치는 `strings.ts`, `locale.tsx`. `theme.ts`: 앱 테마 → draw.io 어두운 보기.
 
 ## 맡지 않는 것 (경계)
 
@@ -67,7 +68,10 @@
 - **AI 도구 호출 하나는 되돌리기 한 번이고, 하나라도 거절되면 아무것도 바뀌지 않는다.** 기본 변경과 Mermaid 그림을 다리 요청 한 번(`applyBatch`)으로 보내고, 다리는 모델 편집 한 번 안에서 넣는다. 연산 묶음을 여러 요청으로 나누지 않는다.
 - **모델에게 다이어그램의 그림을 보내지 않는다.** 읽기 표 글만 간다. 사람이 첨부한 그림 파일은 다른 편집기처럼 메시지와 함께 간다.
 - **draw.io 자체 AI는 꺼 둔다.** AI는 이 창으로만 쓴다(구독·요금 규칙은 공용 부품이 지킨다).
-- 문구는 21개 언어 조각에 모두 넣는다. 제품 이름은 `GenOffice`로 적는다.
+- 문구는 22개 언어 조각에 모두 넣는다. 제품 이름은 `GenOffice`로 적는다.
+- **기본 스킬 `diagram`이 이 편집기의 도구·연산·도형 이름을 적는다**(`apps/shell/resources/builtin-skills/diagram`). 그 이름이나 새 도형의 기본 크기·간격을 바꾸면 그 본문도 고친다(`tests/builtin-skill.test.ts`가 지킨다, 결정 0132).
+- **고급 인쇄(결정 0141).** 인쇄는 작은 인쇄 창(모든 쪽·지금 쪽)을 먼저 연다. 모든 쪽에 아무것도 고르지 않으면 전과 같다. 쪽 배치를 고르면 다이어그램 세션의 숨은 창에서 같은 인쇄 문서를 `printToPDF`해 `diagram:print-layout-*`로 보낸다. 배치한 쪽 그림을 찍는 창만은 기본 세션의 샌드박스 창이다. 다이어그램 세션은 앱 주소만 열어 임시 폴더의 그림 파일을 읽지 못하기 때문이다.
+- **AI 끄기(설정 › 편집기와 AI, 결정 0143).** preload는 선택의 읽기·구독(`get`, `onChange`)만 내보내고 바꾸기·모두 멈추기는 내보내지 않는다. 화면은 `aiVisible(useAppChoice(window.aiOfficeEditorChoice))`로 AI 창과 그 레일(`DiagramAiDock`)을 그리지 않는다. 이 편집기의 AI 실행은 모두 공용 `ai:stream`을 지나므로 거절과 작업 등록은 워드 뒷단이 맡는다.
 
 ## 셸과의 약속
 
@@ -81,8 +85,8 @@
 ## 테스트
 
 - 실행: `npm run test -w @genoffice/diagram`, `npm run typecheck -w @genoffice/diagram`, `npm run build -w @genoffice/diagram`(draw.io 묶음과 다리 스크립트까지).
-- 바꾸면 반드시 테스트하는 것: 형식별 저장·압축·이름(`formats.test.ts`), 프로토콜 경로·끼우기·CSP(`protocol.test.ts`), 요청 허용·이동·새 창·링크(`network-guard.test.ts`), 메시지 출처와 틀 통신(`bridge-protocol.test.ts`), 기본 변경의 한 번 되돌리기·쪽 바꾸기·실패 시 원상(`apply-primitives.test.ts`, draw.io를 흉내 낸 가짜 모델), 알림 세기·인쇄 문서·시작 인자·사본·21개 언어(`editor-parts.test.ts`), 뒷단의 열기·거절·저장 생략·저장 대상(`main.test.ts`, Electron은 가짜).
-- AI 창: 도구 정의가 `DIAGRAM_OPS`에서 나오는지, 읽기(지금 쪽·선택 id·다른 쪽), 모두 아니면 아무것도(거절·draw.io 실패 모두 그대로), Mermaid가 섞인 호출이 다리 요청 한 번·되돌리기 한 번인지, 변환 실패가 그 까닭과 함께 거절되는지, 문맥에 그림이 없는지(`ai-tools.test.ts`, 가짜 draw.io `tests/helpers/fake-drawio.ts`), 창의 실행과 차례 되돌리기, 21개 언어(`ai-panel.test.ts`). 연결부는 가짜다. 실제 `claude`·`codex`에 닿는 테스트를 만들지 않는다. 뒷단 첨부 창구와 임시 이름(`main.test.ts`), 단계 목록과 libavoid 막기(`apply-primitives.test.ts`).
+- 바꾸면 반드시 테스트하는 것: 형식별 저장·압축·이름(`formats.test.ts`), 프로토콜 경로·끼우기·CSP(`protocol.test.ts`), 요청 허용·이동·새 창·링크(`network-guard.test.ts`), 메시지 출처와 틀 통신(`bridge-protocol.test.ts`), 기본 변경의 한 번 되돌리기·쪽 바꾸기·실패 시 원상(`apply-primitives.test.ts`, draw.io를 흉내 낸 가짜 모델), 알림 세기·인쇄 문서·시작 인자·사본·22개 언어(`editor-parts.test.ts`), 뒷단의 열기·거절·저장 생략·저장 대상(`main.test.ts`, Electron은 가짜).
+- AI 창: 도구 정의가 `DIAGRAM_OPS`에서 나오는지, 읽기(지금 쪽·선택 id·다른 쪽), 모두 아니면 아무것도(거절·draw.io 실패 모두 그대로), Mermaid가 섞인 호출이 다리 요청 한 번·되돌리기 한 번인지, 변환 실패가 그 까닭과 함께 거절되는지, 문맥에 그림이 없는지(`ai-tools.test.ts`, 가짜 draw.io `tests/helpers/fake-drawio.ts`), 창의 실행, 변경 카드의 수·되돌리기·뒤 차례까지 되돌리기·그 뒤에 바뀐 다이어그램의 '되돌리지 못함', 표시가 생기고 없어지는 때, 22개 언어(`ai-panel.test.ts`). 호출이 바꾼 셀, 차례의 셈, 표시 색 읽기, 다리의 표시가 지금 쪽만 그려지는 것, 지운 셀이 되살아나면 표시가 돌아오는 것과 다시 그리기가 사건 밖에서 한 번인 것(`ai-marks.test.ts`), draw.io를 새로 띄운 뒤 표시가 돌아오는 것(`ai-panel.test.ts`). 연결부는 가짜다. 실제 `claude`·`codex`에 닿는 테스트를 만들지 않는다. 뒷단 첨부 창구와 임시 이름(`main.test.ts`), 단계 목록과 libavoid 막기(`apply-primitives.test.ts`).
 - 열리지 않는 파일: 셸에 탭을 닫게 하는 창구(가져오기 실패, 열지 못한 파일, 열린 다이어그램과 빈 까닭의 거절, 셸이 없을 때)는 `visio-main.test.ts`, 화면 쪽 처리(`settleOpenFailure`)는 `visio-import.test.ts`, 탭을 열기 전의 판정(까닭마다, `.vsdx`)은 셸의 `tests/diagram-open-gate.test.ts`가 본다.
 - Visio 가져오기: 등록과 "열 수 없는 파일"로의 거절, 거절 까닭, 그림 알림, 다리 요청(이름은 늘 `.vsdx`, 쪽 풀기, 실패 까닭), 그려지지 않는 그림 세기(`visio-import.test.ts`, 가짜 draw.io), 뒷단의 옛 형식 거절·`.vsdx`를 쓰지 않음·저장 뒤 탭 정체가 `.drawio`로 바뀜(`visio-main.test.ts`). 시험 파일 `tests/fixtures/visio-*.vsdx`는 같은 폴더의 `make-visio-fixtures.mjs`가 만든다(싣는 draw.io 판에 Visio 내보내기가 없어 VSDX 형식대로 손으로 짠다). 바꾸면 `node apps/diagram/tests/fixtures/make-visio-fixtures.mjs`로 다시 만든다.
 - 빌드한 편집기에서만 확인되는 것(draw.io를 띄운 바깥 요청 0건, 실제 저장·다시 열기, 밝은·어두운 테마의 결과 비교)은 스크립트로 Electron을 직접 띄워 확인하고, 셸 연결 뒤에는 E2E(`e2e/diagram-*.spec.ts`)가 맡는다.
@@ -97,5 +101,5 @@
 - draw.io 코드가 스스로 틀의 주소를 바꾸면(우리가 남긴 화면에서는 일어나지 않는다) 바깥 요청은 CSP와 세션이 막지만 틀이 오류 쪽이 된다. 일반 링크 클릭은 다리가 막는다.
 - Mermaid 그림은 draw.io처럼 크기가 없는 그룹(`transparentBounds=1`) 하나와 그 안의 도형으로 들어온다. 읽기 표에서 그 그룹은 0×0이고, 안의 도형 좌표가 곧 쪽 좌표다.
 - Visio의 WMF 그림은 draw.io가 바꾸지 못해 깨진 그림으로 남는다(알림에 수가 나온다). 가져온 다이어그램은 처음에 "바뀜" 표시가 없어 저장하지 않고 닫아도 묻지 않는다(원본 `.vsdx`는 그대로 있다).
-- AI 차례 되돌리기는 그 뒤에 사람이나 다른 호출이 다이어그램을 바꿨으면 그 앞에서 멈추고 알린다. 그때는 편집기의 실행 취소를 쓴다.
+- AI 차례 되돌리기는 그 뒤에 사람이나 다른 호출이 다이어그램을 바꿨으면 그 앞에서 멈추고 카드가 알린다. 그때는 편집기의 실행 취소를 쓴다.
 - 같은 호출 안에서 Mermaid 그림 뒤의 연산은 그림의 셀을 계획용 id(`m1`…)로 본다. 실제 id는 결과에 나오고, 그 셀을 고치려면 다음 호출에서 그 id를 쓴다.

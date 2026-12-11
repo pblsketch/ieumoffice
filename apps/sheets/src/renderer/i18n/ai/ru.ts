@@ -26,9 +26,6 @@ export const ru = {
   aiWorkedSteps: 'Готово · {n} шагов',
   aiGroupWorking: 'Выполняется…',
   aiWorking: 'Выполняется…',
-  aiAutoApplied: 'Применено изменений: {count}',
-  aiUndoTitle: 'Отменить это изменение ИИ (аналогично ⌘Z)',
-  aiUndo: 'Отменить',
   aiPreviewAria: 'Предварительный просмотр изменений',
   aiProposedChanges: 'Предлагаемые изменения',
   aiChangeStructure: 'Структура',
@@ -69,7 +66,7 @@ export const ru = {
   aiToolSheetFeatures: 'Чтение состояния функций листа',
   aiToolReadCells: 'Чтение ячеек',
   aiToolReadCellsCount: 'Чтение {count} ячеек',
-  aiToolPropose: 'Создание предварительного просмотра изменений',
+  aiToolPropose: 'Применить изменения листа',
   aiToolCreateDocument: 'Создание нового файла',
   aiToolCreatedDocument: 'Создан {name}',
   aiToolReadAttachment: 'Чтение вложения',
@@ -99,4 +96,13 @@ export const ru = {
   aiScopeRangeTip:
     'ИИ понимает «этот столбец / эти строки / выделенную часть» как этот диапазон; после отправки он фиксируется на весь запуск',
   aiScopeClearTitle: 'Снять область диапазона и работать со всем листом',
+  aiDeleteSheetConfirmTitle: 'Подтвердите удаление листа',
+  aiDeleteSheetConfirmBody:
+    'ИИ хочет удалить непустые листы ({names}), содержащие ячеек: {cells}, визуальных объектов: {visuals}. Разрешить удаление?',
+  aiDeleteSheetConfirmApprove: 'Разрешить удаление',
+  aiDeleteSheetConfirmCancel: 'Отмена',
+  aiToolBindChartFilter: 'Привязать фильтр по клику диаграммы',
+  aiToolUnbindChartFilter: 'Отвязать фильтр по клику диаграммы',
+  aiToolAddSlicer: 'Добавить срез',
+  aiToolRemoveSlicer: 'Удалить срез',
 } satisfies Record<keyof typeof zh, string>

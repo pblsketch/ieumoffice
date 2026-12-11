@@ -697,4 +697,13 @@ export const ja = {
   dlgSizeMoveOnly: 'セルに合わせて移動するがサイズ変更はしない',
   dlgSizeFixed: 'セルに合わせて移動やサイズ変更をしない',
   dlgSizeInvalid: '有効なサイズと回転角度を入力してください。',
+  dlgChartClickFilterTitle: 'クリックフィルターをリンク',
+  dlgChartClickFilterBind: 'クリックフィルターをリンク',
+  dlgChartClickFilterUnbind: 'クリックフィルターを解除',
+  dlgChartClickFilterTarget: 'フィルターセル（ドロップダウン）',
+  dlgChartClickFilterAllValue: '解除時の値（すべて）',
+  dlgChartClickFilterBadge: 'クリックフィルター',
+  dlgSlicerModePivot: 'ピボットテーブルのフィールド',
+  dlgSlicerModeCell: 'フィルターセル（ドロップダウン）',
+  dlgSlicerCellEmpty: 'ドロップダウンリストの入力規則が設定されたセルが見つかりません。',
 } satisfies Record<keyof typeof zh, string>

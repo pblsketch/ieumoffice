@@ -43,7 +43,8 @@ Limit: at most 2000 expanded cell changes per batch — the range-level ops fill
 
 - Ratios/growth rates/shares and other relative values are stored as **decimals in (0,1)** (0.1234 means 12.34%); if the source data is a percent number like 26.64, divide by 100 before writing.
 - Keep units, decimal places, and currency symbols consistent within a column; note the unit in the header or title (e.g. "Amount (USD millions)").
-- Dates: prefer writing ISO form (2026-07-23) + a number format controlling the display.
+- Dates and date formulas: prefer writing ISO form (`2026-07-23`) or date-returning formulas (`DATE`, `EOMONTH`, `EDATE`, `TODAY`, `WORKDAY`, etc.), and **always apply `format_range` with `numberFormat: "yyyy-mm-dd"`** (or an explicit locale date format) in the same batch — or immediately in the next batch — so raw Excel serial numbers (e.g. `46053`) are never shown.
+- Column widths: pair writes of date columns or long text columns with `set_col_width` so dates never truncate to `###` and text labels remain readable.
 
 ## Find & replace (find_replace)
 

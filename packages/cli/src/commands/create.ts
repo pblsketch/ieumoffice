@@ -42,13 +42,13 @@ import { txnFailure, txnDetail } from './txn'
 import { hwpOpsOf, hwpOutputFormat, runHwpBatch } from './hwp'
 
 /** Document types that can be built here. */
-const TYPES = ['pptx', 'xlsx', 'docx', 'pdf', 'hwp', 'hwpx', 'drawio'] as const
+const TYPES = ['pptx', 'xlsx', 'docx', 'pdf', 'hwp', 'hwpx', 'drawio', 'whiteboard'] as const
 
 export const createCommand: CommandDef = {
   name: 'create',
   summary: 'Create a new document from structured content.',
   usage:
-    'create --type <pptx|xlsx|docx|pdf|hwp|hwpx|drawio> (--ops <file|-> | --spec <file|dir|-> [--outline <file>] | --from <file> | --mermaid <file|->) --out <path> [--force]',
+    'create --type <pptx|xlsx|docx|pdf|hwp|hwpx|drawio|whiteboard> (--ops <file|-> | --template <JSON|@file|-> | --spec <file|dir|-> [--outline <file>] | --from <file> | --mermaid <file|->) --out <path> [--force]',
   options: [
     { name: 'type', value: 'type', description: `document type: ${TYPES.join(', ')}` },
     {
@@ -92,6 +92,18 @@ export const createCommand: CommandDef = {
       description:
         'drawio: Mermaid source drawn by draw.io on the new diagram before any --ops (needs the app); "-" reads stdin',
     },
+    {
+      name: 'template',
+      value: 'JSON|@file|-',
+      description:
+        'whiteboard: declarative layout JSON (TemplateDocument v1) applied before any --ops; "-" reads stdin',
+    },
+    {
+      name: 'bibliography',
+      value: 'path',
+      description:
+        'hwp / hwpx: bibliography JSON file to use instead of the app library (hwp-bibliography.json)',
+    },
     { name: 'out', value: 'path', description: 'output file (required)' },
     { name: 'force', description: 'overwrite an existing output file' },
     {
@@ -133,6 +145,16 @@ export const createCommand: CommandDef = {
         reason: 'invalid_argument',
       })
     }
+    if (type !== 'whiteboard' && args.flags['template'] !== undefined) {
+      throw new CliError(EXIT.usage, '--template goes with --type whiteboard', undefined, {
+        reason: 'invalid_argument',
+      })
+    }
+    if (type !== 'hwp' && type !== 'hwpx' && args.flags['bibliography'] !== undefined) {
+      throw new CliError(EXIT.usage, '--bibliography goes with --type hwp or hwpx', undefined, {
+        reason: 'invalid_argument',
+      })
+    }
     const output = resolveOutput(flagString(args, 'out'), ctx, {
       force: flagBool(args, 'force'),
       fresh: true,
@@ -159,6 +181,13 @@ export const createCommand: CommandDef = {
       const ops = args.flags['ops'] !== undefined ? diagram.diagramOpsOf(args, ctx) : undefined
       const mermaid = diagram.mermaidTextOf(args, ctx)
       return diagram.createDrawio(output, ops, mermaid, ctx, writeOutput)
+    }
+    if (type === 'whiteboard') {
+      const wb = await import('../formats/whiteboard')
+      wb.assertWhiteboardCliPath(output)
+      const ops = args.flags['ops'] !== undefined ? wb.whiteboardOpsOf(args, ctx) : undefined
+      const template = wb.whiteboardTemplateOf(args, ctx)
+      return wb.createWhiteboard(output, ops, template, ctx, writeOutput)
     }
     if (type === 'docx') {
       const r = await createDocx(args, ctx)
@@ -236,9 +265,19 @@ async function createHwp(
       },
     )
   }
+  const bibFlag = args.flags.bibliography
+  if (bibFlag === true) {
+    throw new CliError(EXIT.usage, 'missing --bibliography <path>', undefined, {
+      reason: 'missing_argument',
+    })
+  }
+  const bibliographyPath = typeof bibFlag === 'string' ? resolveInput(bibFlag, ctx) : undefined
   const ops = hwpOpsOf(args, ctx)
   const { blankHwpForEdit, closeHwpSession } = await import('../formats/hwp-edit')
-  const session = await blankHwpForEdit()
+  const session = await blankHwpForEdit(
+    ctx.env,
+    bibliographyPath ? { bibliographyPath } : undefined,
+  )
   try {
     const result = await runHwpBatch(session, ops, args, { output, format: type })
     return { ...result, summary: `created ${basename(output)}` }

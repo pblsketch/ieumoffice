@@ -9,6 +9,7 @@ import type { WebContents } from 'electron'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { RecoveryIdentity, SaveDiskState } from '@genoffice/electron-utils'
+import { DocumentPassword } from '@genoffice/electron-utils/document-password'
 import {
   materializeSlide,
   parseClrMap,
@@ -68,6 +69,10 @@ export function configureSlidesRuntime(paths: RuntimePaths): void {
   runtime.writeNewDocument = paths.writeNewDocument
 }
 
+export function openPasswordOf(session: Session): DocumentPassword {
+  return (session.openPassword ??= new DocumentPassword())
+}
+
 // One session per renderer process (standalone window or shell tab), keyed by webContents.id
 export interface Session {
   path: string
@@ -79,10 +84,7 @@ export interface Session {
    *  snapshot of `path` this deck last read or wrote. Recorded at open and
    *  after every successful save. */
   diskState?: SaveDiskState
-  /** The deck was opened from a password-protected file: every write of it
-   *  (save, Save As, recovery copy, AI draft) is re-encrypted with this
-   *  password. Held in memory only. */
-  password?: string
+  openPassword?: DocumentPassword
   /** Nested history transaction used to collapse an AI tool/run into one undo step. */
   historyBatch?: {
     depth: number

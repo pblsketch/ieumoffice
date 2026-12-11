@@ -1,10 +1,10 @@
 # L’écran d’accueil : où vivent vos fichiers
 
-Accueil est la page de démarrage de GenOffice : une barre de navigation à gauche, des listes de fichiers et des cartes de création rapide à droite.
+Accueil est la page de démarrage de GenOffice : une barre de navigation à gauche ; à droite, les vignettes de nouveaux documents, le bouton **Ouvrir un fichier** et votre liste de fichiers.
 
 ## Navigation dans la barre latérale
 
-- **Récents** : les fichiers que vous avez ouverts récemment. Chaque ligne est datée — aujourd’hui, hier ou la date.
+- **Récents** : les fichiers que vous avez ouverts récemment. Chaque ligne est datée — aujourd’hui, hier ou la date. Dans Paramètres → Général, vous pouvez masquer la liste sur l’accueil ou arrêter l’enregistrement. Vous pouvez aussi effacer la liste ici.
 - **Favoris** : les fichiers que vous avez mis en favori. Survolez une ligne et cliquez sur l’étoile pour l’ajouter ou le retirer. **Déplacer vers un groupe** dans le menu ⋯ range les fichiers étoilés dans des groupes nommés ; la vue Étoilés filtre par groupe.
 - **Guide de l’utilisateur** : ouvre ce manuel.
 - **Ask AI** : le panneau de base de connaissances — posez des questions et recevez des réponses citées depuis vos fichiers étoilés (voir ci-dessous).
@@ -16,7 +16,7 @@ Il n’y a pas d’entrée Corbeille ici. Les fichiers supprimés vont dans la c
 
 ## La liste des fichiers
 
-Chaque ligne affiche une icône, le nom du fichier, la date de modification et autres informations. Le **menu ⋯** de la ligne propose :
+Le titre de la liste, les filtres par type (**Tous**, …) et la zone de recherche partagent une même ligne, et la liste se trouve dans un seul cadre en dessous. Chaque ligne affiche une icône, le nom du fichier, la date de modification et autres informations. Le **menu ⋯** de la ligne propose :
 
 - **Ouvrir**, et **Afficher dans le dossier** pour localiser le fichier dans votre gestionnaire de fichiers.
 - **Copier le chemin**.
@@ -33,28 +33,29 @@ Cochez la case d’une ligne, ou faites ⌘/ctrl-clic, pour composer une sélect
 
 ## Recherche
 
-La zone de recherche en haut porte sur deux choses à la fois :
+La zone de recherche sur la ligne au-dessus de la liste des fichiers porte sur deux choses à la fois :
 
 - **Les noms de fichiers** : filtrage rapide par nom.
 - **Le contenu des fichiers** : GenOffice indexe vos fichiers en arrière-plan (le texte des .docx/odt/xlsx/pptx/pdf/md/html), si bien que chercher dans le corps du texte trouve aussi des fichiers. La portée et les interrupteurs se règlent dans les paramètres de recherche.
 
-## Cartes de démarrage rapide
+## Créer
 
-Les cartes au-dessus des listes créent un document en une étape. Cliquer sur une carte crée un fichier de ce type et ouvre son éditeur — vous pouvez écrire tout de suite, ou laisser l’IA le rédiger (chaque éditeur a un **bouton IA** dans son ruban, et **Demander à l’IA** dans le menu contextuel de sélection).
+Les petites vignettes sous **Créer** créent un document en une étape. Chaque vignette affiche l’icône et le nom du format ; survolez-la pour voir l’extension. Cliquer sur une vignette crée un fichier de ce type et ouvre son éditeur — vous pouvez écrire tout de suite, ou laisser l’IA le rédiger (chaque éditeur a un **bouton IA** dans son ruban, et **Demander à l’IA** dans le menu contextuel de sélection).
 
 Le nouveau fichier atterrit dans le dossier actuellement sélectionné dans la barre latérale ; sans sélection, il va dans le dossier par défaut.
 
-Pour masquer des cartes ou changer leur ordre, utilisez **Nouveaux documents sur l’accueil** dans Paramètres → Général. Un type désactivé disparaît seulement des cartes et des menus Nouveau ; ses fichiers s’ouvrent toujours normalement. Sur l’accueil, ⌘N/Ctrl+N crée le premier type encore affiché.
+Pour masquer des vignettes ou changer leur ordre, utilisez **Nouveaux documents sur l’accueil** dans Paramètres → Général. Un type désactivé disparaît seulement des vignettes et des menus Nouveau ; ses fichiers s’ouvrent toujours normalement. Sur l’accueil, ⌘N/Ctrl+N crée le premier type encore affiché. Désactiver un éditeur dans Paramètres → Éditeurs et IA est autre chose : ses vignettes et ses entrées de menu disparaissent aussi, et ouvrir ses fichiers demande d’abord une confirmation.
 
-Ce que fait chaque carte :
+Ce que font certaines vignettes :
 
-- **AI Docs** (.docx) : un document texte vierge dans l’éditeur Docs. Le fichier n’est écrit sur le disque qu’à la **première sauvegarde** ; les nouveaux documents s’ouvrent avec le panneau IA déplié (désactivez-le dans Paramètres → « Ouvrir le panneau IA dans les nouveaux documents »).
-- **AI Sheets** (.xlsx) : un tableur vierge dans l’éditeur Sheets. Tant que vous n’avez pas enregistré, aucun fichier n’existe sur le disque — le nom est réservé pour la première sauvegarde ; après la première génération par l’IA, le fichier peut aussi être renommé automatiquement d’après son contenu.
-- **AI Slides** (.pptx) : une présentation vierge dans l’éditeur Slides.
-- **AI Markdown** (.md) : un document Markdown vierge dans l’éditeur Markdown.
-- **AI HTML** (.html) : une page web vierge dans l’éditeur HTML.
-- **AI PDF** (.pdf) : différent des autres — il crée **immédiatement** un vrai PDF vierge d’une seule page dans le dossier cible et l’ouvre comme un fichier ordinaire (l’éditeur PDF travaille sur de vrais fichiers). Pratique pour annoter, caviarder ou ajouter du texte ; le fichier peut être renommé automatiquement d’après son contenu à la première sauvegarde.
-- **Ouvrir un fichier local** : un sélecteur de fichiers du système pour Word (.docx/.doc/.odt), Excel (.xlsx/.xlsm/.xls/.csv/.tsv), PowerPoint (.pptx/.ppt), PDF, Markdown (.md/.markdown) et pages web (.html/.htm). La sélection multiple fonctionne ; chaque fichier obtient son propre onglet. Les fichiers texte (.txt, .json) s'ouvrent aussi ici — ils arrivent dans la vue source de l'éditeur Markdown.
+- **Docs** (.docx) : un document texte vierge dans l’éditeur Docs. Le fichier n’est écrit sur le disque qu’à la **première sauvegarde** ; les nouveaux documents s’ouvrent avec le panneau IA déplié (désactivez-le dans Paramètres → « Ouvrir le panneau IA dans les nouveaux documents »).
+- **Sheets** (.xlsx) : un tableur vierge dans l’éditeur Sheets. Tant que vous n’avez pas enregistré, aucun fichier n’existe sur le disque — le nom est réservé pour la première sauvegarde ; après la première génération par l’IA, le fichier peut aussi être renommé automatiquement d’après son contenu.
+- **Slides** (.pptx) : une présentation vierge dans l’éditeur Slides.
+- **Markdown** (.md) : un document Markdown vierge dans l’éditeur Markdown.
+- **HTML** (.html) : une page web vierge dans l’éditeur HTML.
+- **PDF** (.pdf) : différent des autres — il crée **immédiatement** un vrai PDF vierge d’une seule page dans le dossier cible et l’ouvre comme un fichier ordinaire (l’éditeur PDF travaille sur de vrais fichiers). Pratique pour annoter, caviarder ou ajouter du texte ; le fichier peut être renommé automatiquement d’après son contenu à la première sauvegarde.
+
+Sous les vignettes, le bouton **Ouvrir un fichier** ouvre un sélecteur de fichiers du système pour Word (.docx/.doc/.odt), Excel (.xlsx/.xlsm/.xls/.csv/.tsv), PowerPoint (.pptx/.ppt), PDF, Markdown (.md/.markdown) et pages web (.html/.htm). La sélection multiple fonctionne ; chaque fichier obtient son propre onglet. Les fichiers texte (.txt, .json) s'ouvrent aussi ici — ils arrivent dans la vue source de l'éditeur Markdown. **Outils PDF ›**, juste à côté, ouvre la fenêtre des [Outils PDF](help://pdf-tools).
 
 > Astuce : Fichier ▸ Nouveau dans la barre de menus crée les mêmes types de documents (⌘N/Ctrl+N crée un document texte par défaut) ; faire glisser un fichier dans la fenêtre l’ouvre.
 

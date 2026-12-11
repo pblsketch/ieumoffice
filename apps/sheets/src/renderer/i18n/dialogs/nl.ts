@@ -700,4 +700,13 @@ export const nl = {
   dlgSizeMoveOnly: 'Verplaatsen maar grootte niet wijzigen met cellen',
   dlgSizeFixed: 'Niet verplaatsen of grootte wijzigen met cellen',
   dlgSizeInvalid: 'Voer een geldige grootte en rotatie in.',
+  dlgChartClickFilterTitle: 'Klikfilter koppelen',
+  dlgChartClickFilterBind: 'Klikfilter koppelen',
+  dlgChartClickFilterUnbind: 'Klikfilter ontkoppelen',
+  dlgChartClickFilterTarget: 'Filtercel (vervolgkeuzelijst)',
+  dlgChartClickFilterAllValue: 'Wiswaarde (Alle)',
+  dlgChartClickFilterBadge: 'Klikfilter',
+  dlgSlicerModePivot: 'Draaitabelveld',
+  dlgSlicerModeCell: 'Filtercel (vervolgkeuzelijst)',
+  dlgSlicerCellEmpty: 'Geen cellen met gegevensvalidatie via vervolgkeuzelijst gevonden.',
 } satisfies Record<keyof typeof zh, string>

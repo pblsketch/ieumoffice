@@ -10,6 +10,7 @@ export type AiProviderId =
   | 'codex'
   | 'claude-code'
   | 'chatgpt'
+  | 'antigravity'
   | 'anthropic'
   | 'gemini'
   | 'deepseek'
@@ -35,8 +36,11 @@ export type AiProviderId =
   | 'atlascloud'
   | 'runcrate'
   | 'cloudgpu'
+  | 'siliconflow'
+  | 'ppio'
   | 'opencode-zen'
   | 'opencode-go'
+  | 'commandcode'
   | 'custom'
 
 /**
@@ -44,10 +48,10 @@ export type AiProviderId =
  * locally installed, already signed-in vendor CLIs, and the ChatGPT plan
  * reached directly with the app's own sign-in (decision 0081)
  */
-export type AiSubscriptionProviderId = 'claude-code' | 'codex' | 'chatgpt'
+export type AiSubscriptionProviderId = 'claude-code' | 'codex' | 'chatgpt' | 'antigravity'
 
 /** The subscription providers behind a vendor CLI: found, installed, updated and signed in through the program */
-export type AiSubscriptionCliId = 'claude-code' | 'codex'
+export type AiSubscriptionCliId = 'claude-code' | 'codex' | 'antigravity'
 
 /** What the provider setting holds: `auto` (first ready subscription) or one provider id */
 export type AiProviderSelection = 'auto' | AiProviderId
@@ -123,6 +127,12 @@ export interface AiSubscriptionStatus {
   /** a login the app started is under way; absent otherwise */
   signingIn?: AiSubscriptionSigningIn | undefined
   /**
+   * The first check came back with nothing (`error`) and the program is being
+   * asked once more: what is shown is the failure, and a request held for the
+   * check waits for the second answer. In memory only.
+   */
+  rechecking?: boolean | undefined
+  /**
    * A login the app started has ended without signing the CLI in: it exited,
    * or ran past the limit for a browser sign-in nobody finished. `signed-out`
    * only, in memory only. The card uses it to offer the CLI's window (where a
@@ -163,8 +173,12 @@ export const AI_SUBSCRIPTION_LOGIN_FAILURE_STEPS = [
   'callback-error',
   /** the browser came back without a code or a client id */
   'callback-incomplete',
+  /** signing an issued client id in again, the browser came back naming another one */
+  'callback-client-mismatch',
   /** the token endpoint refused the code (400, 401, 403) */
   'token-refused',
+  /** the code went out twice (the first try failed on the way) and was refused as used */
+  'token-resent',
   /** the token endpoint answered another failing status */
   'token-http',
   /** the token endpoint could not be reached */
@@ -305,7 +319,18 @@ export interface AiProviderMeta {
 
 /** Image generation / media analysis backends (separate from the chat provider) */
 export type AiMediaProviderId =
-  'openai' | 'gemini' | 'doubao' | 'glm' | 'xai' | 'qwen' | 'minimax' | 'deepseek' | 'custom'
+  | 'openai'
+  | 'gemini'
+  | 'doubao'
+  | 'glm'
+  | 'xai'
+  | 'qwen'
+  | 'minimax'
+  | 'deepseek'
+  | 'stability'
+  | 'bfl'
+  | 'microsoft'
+  | 'custom'
 
 /** Media backends configured with a key (or a base URL): every entry of the AI_MEDIA_PROVIDERS catalog */
 export type AiMediaKeyProviderId = AiMediaProviderId
@@ -318,7 +343,8 @@ export type AiAnalysisProviderSelection = 'chat' | AiMediaProviderId
 export type AiVideoAnalysisProviderSelection = 'none' | AiMediaProviderId
 
 /** wire shape of the image endpoint */
-export type AiImageProtocol = 'openai-images' | 'gemini' | 'dashscope' | 'minimax'
+export type AiImageProtocol =
+  'openai-images' | 'gemini' | 'dashscope' | 'minimax' | 'stability' | 'bfl' | 'mai'
 /** wire shape of the understanding endpoint */
 export type AiAnalysisProtocol = 'openai-chat' | 'gemini'
 
@@ -455,6 +481,12 @@ export interface AiSettings {
    * outbound tools off; absent = on. The terminal command and MCP do not read it.
    */
   internetTools?: boolean | undefined
+  /**
+   * "Fetch new addresses without asking" (decision 0190): only true skips the
+   * question about an address that has not appeared in the conversation;
+   * absent = ask.
+   */
+  skipAddressCheck?: boolean | undefined
 }
 
 /** pre-provider settings shape (single OpenAI-compatible endpoint); migrated into "custom" */
@@ -485,6 +517,8 @@ export interface AiStreamRequest {
   messages: AgentMessage[]
   tools?: AgentToolDef[]
   maxTokens?: number
+  /** a turn of the person's conversation; absent on a one-off text request (agent-core's AgentStreamRequest) */
+  interactive?: true
 }
 
 /** Token usage a provider reported for one model turn. Both fields are best-effort:
@@ -493,6 +527,10 @@ export interface AiStreamRequest {
 export interface AiTokenUsage {
   inputTokens?: number
   outputTokens?: number
+  /** share of inputTokens served from the provider's prompt cache */
+  cacheReadTokens?: number
+  /** share of inputTokens written to the prompt cache this turn (Anthropic bills it at a premium) */
+  cacheWriteTokens?: number
 }
 
 export interface AiStreamChunk {
@@ -505,6 +543,7 @@ export interface AiStreamChunk {
     | 'delta'
     | 'reasoning'
     | 'tool-call'
+    | 'acp-tool-call'
     | 'usage'
     | 'subscription-usage'
     | 'input-truncated'
@@ -514,6 +553,10 @@ export interface AiStreamChunk {
   text?: string
   /** complete parsed tool call (emitted once its arguments finish streaming) */
   toolCall?: AgentToolCall
+  /** correlation id for an 'acp-tool-call' chunk; echoed back over ai:acp-tool-result */
+  callId?: string
+  /** true on 'done' when an ACP-native session already executed its own tool loop */
+  acpNative?: boolean
   error?: string
   /** machine-readable error cause ('timeout', exhausted 'credits', 'network' connectivity failure, 'overloaded' capacity/rate limit, or a subscription cause); lets the renderer localize the message */
   errorCode?: AiRunErrorKind

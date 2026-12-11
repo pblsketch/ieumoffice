@@ -694,4 +694,13 @@ export const hi = {
   dlgSizeMoveOnly: 'कक्षों के साथ स्थानांतरित करें पर आकार न बदलें',
   dlgSizeFixed: 'कक्षों के साथ न स्थानांतरित करें न आकार बदलें',
   dlgSizeInvalid: 'मान्य आकार और घुमाव दर्ज करें।',
+  dlgChartClickFilterTitle: 'क्लिक फ़िल्टर लिंक करें',
+  dlgChartClickFilterBind: 'क्लिक फ़िल्टर लिंक करें',
+  dlgChartClickFilterUnbind: 'क्लिक फ़िल्टर अनलिंक करें',
+  dlgChartClickFilterTarget: 'फ़िल्टर सेल (ड्रॉपडाउन)',
+  dlgChartClickFilterAllValue: 'साफ़ मान (सभी)',
+  dlgChartClickFilterBadge: 'क्लिक फ़िल्टर',
+  dlgSlicerModePivot: 'PivotTable फ़ील्ड',
+  dlgSlicerModeCell: 'फ़िल्टर सेल (ड्रॉपडाउन)',
+  dlgSlicerCellEmpty: 'ड्रॉपडाउन सूची सत्यापन वाला कोई सेल नहीं मिला।',
 } satisfies Record<keyof typeof zh, string>

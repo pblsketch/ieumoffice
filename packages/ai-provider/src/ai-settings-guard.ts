@@ -243,6 +243,8 @@ export function sanitizeAiSettings(input: unknown): AiSettings | null {
   }
   // only an explicit false is kept: anything else is the default, on
   if (raw.internetTools === false) settings.internetTools = false
+  // only an explicit true is kept: anything else is the default, ask
+  if (raw.skipAddressCheck === true) settings.skipAddressCheck = true
   // the read_url token is persisted in the settings file like the provider
   // keys; a blank or non-string token is left out (public pages only)
   const readUrl = readUrlSettingsOf(raw.readUrl)

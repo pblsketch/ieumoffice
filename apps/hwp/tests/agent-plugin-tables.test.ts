@@ -1352,6 +1352,32 @@ describe('changing the selected part', () => {
     expect(cells()['2.4']).toBe('새 내용')
   })
 
+  it('changes only the selected cell text font in one undo step', () => {
+    const editor = openForm()
+    const path = cellPath(7)
+    const before = JSON.parse(editor.doc().getCellCharPropertiesAtByPath(0, 1, path, 0))
+    const afterRange = JSON.parse(editor.doc().getCellCharPropertiesAtByPath(0, 1, path, 2))
+    editor.select(inCell(7, 0), inCell(7, 2))
+    const shown = editor.plugin.readMobileSelectionFonts()
+    expect(shown?.families).toContain(before.fontFamily)
+    if (!shown) throw new Error('expected a selection')
+    editor.select(inCell(7, 1), inCell(7, 2))
+    expect(editor.plugin.setMobileSelectionFont(shown, '나눔고딕')).toEqual({
+      ok: false,
+      reason: 'changed',
+    })
+    expect(editor.steps()).toBe(0)
+    editor.select(inCell(7, 0), inCell(7, 2))
+    expect(editor.plugin.setMobileSelectionFont(shown, '나눔고딕')).toMatchObject({ ok: true })
+    expect(editor.steps()).toBe(1)
+    const props = JSON.parse(editor.doc().getCellCharPropertiesAtByPath(0, 1, path, 0))
+    expect(props.fontFamilies.slice(0, 2)).toEqual(['나눔고딕', '나눔고딕'])
+    expect(props.bold).toBe(before.bold)
+    expect(JSON.parse(editor.doc().getCellCharPropertiesAtByPath(0, 1, path, 2))).toEqual(
+      afterRange,
+    )
+  })
+
   it('writes one text into each cell of a block', () => {
     const { plugin, selectCells, cells } = openForm()
     selectCells({ startRow: 0, startCol: 0, endRow: 1, endCol: 0 })

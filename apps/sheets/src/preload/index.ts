@@ -1,8 +1,11 @@
 import type { AiPanelPrefs } from '@genoffice/ui'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { driveAiBridge } from '@genoffice/electron-utils/drive-ai-bridge'
+import { generateEditorBridge } from '@genoffice/electron-utils/generate-editor-bridge'
 import { mcpToolsBridge } from '@genoffice/electron-utils/mcp-tools-bridge'
 import { outboundBridge } from '@genoffice/electron-utils/outbound-bridge'
+import { ACP_TOOL_BRIDGE_KEY } from '@genoffice/electron-utils/acp-tool-channels'
+import { acpToolBridge } from '@genoffice/electron-utils/acp-tool-bridge'
 import { userSkillsBridge } from '@genoffice/electron-utils/user-skills-bridge'
 import {
   PROJECT_FOLDER_BRIDGE_KEY,
@@ -11,7 +14,11 @@ import {
 import { USER_SKILLS_BRIDGE_KEY } from '@genoffice/electron-utils/user-skills-channels'
 import { docAttachBridge } from '@genoffice/electron-utils/doc-attach-bridge'
 import { DOC_ATTACH_BRIDGE_KEY } from '@genoffice/electron-utils/doc-attach-channels'
+import { connectorAttachBridge } from '@genoffice/electron-utils/connector-attach-bridge'
+import { CONNECTOR_ATTACH_BRIDGE_KEY } from '@genoffice/electron-utils/connector-attach-channels'
 import { splitPaneBridge } from '@genoffice/electron-utils/split-pane-bridge'
+import { createPrintLayoutBridge } from '@genoffice/electron-utils/print-layout-bridge'
+import { APP_CHOICE_BRIDGE_KEY, appChoiceBridge } from '@genoffice/electron-utils/app-choice-bridge'
 
 import type { AiChatResponse, AiSettings, AiStreamChunk } from '@genoffice/ai-provider'
 import { SUBSCRIPTION_IPC_CHANNELS } from '@genoffice/ai-provider/browser'
@@ -32,6 +39,7 @@ import type {
   WorkbookCellStyle,
   WorkbookConditionalRule,
   WorkbookFile,
+  WorkbookFilterResult,
   WorkbookFindCellsRequest,
   WorkbookFindCellsResult,
   WorkbookFormulaCellsRequest,
@@ -66,9 +74,11 @@ import {
   MAX_PDF_TEMPLATE_CHARS,
   MAX_SAVE_EDITS,
   MAX_SAVE_EDITS_TOTAL,
+  MAX_SAVE_STRUCTURAL_OPS,
   SAVE_EDITS_CHUNK_JSON_MAX,
 } from '../shared/ipc-channels'
 import {
+  SUBSCRIPTION_USAGE_CHANNEL,
   isSubscriptionProviderId,
   subscriptionLaunchResultOf,
   subscriptionStatusMapOf,
@@ -133,6 +143,11 @@ const aiSubscription: SubscriptionApi = {
       handler(subscriptionStatusMapOf(statuses))
     ipcRenderer.on(SUBSCRIPTION_IPC_CHANNELS.changed, listener)
     return () => ipcRenderer.removeListener(SUBSCRIPTION_IPC_CHANNELS.changed, listener)
+  },
+  onUsage(handler) {
+    const listener = (_event: unknown, usage: unknown) => handler(Array.isArray(usage) ? usage : [])
+    ipcRenderer.on(SUBSCRIPTION_USAGE_CHANNEL, listener)
+    return () => ipcRenderer.removeListener(SUBSCRIPTION_USAGE_CHANNEL, listener)
   },
 }
 
@@ -229,6 +244,13 @@ const desktopApi: DesktopApi = {
       validatedRequest,
     )
     return parseFormulaCellsResult(result)
+  },
+  async filterWorkbookRows(request) {
+    assertWorkbookSessionRequest(request)
+    // Main validates the filter payload and the sidecar response. This
+    // sandboxed bridge must not import the runtime schema and its npm deps.
+    const result: unknown = await ipcRenderer.invoke(IPC_CHANNELS.filterWorkbookRows, request)
+    return parseFilterResult(result)
   },
   async findWorkbookCells(request) {
     const validatedRequest = parseFindCellsRequest(request)
@@ -337,6 +359,9 @@ const desktopApi: DesktopApi = {
     }
     return result as WorkbookQueriesResult
   },
+  openPasswordStatus: (sessionId) => ipcRenderer.invoke(IPC_CHANNELS.openPasswordStatus, sessionId),
+  requestOpenPassword: (sessionId, value) =>
+    ipcRenderer.invoke(IPC_CHANNELS.requestOpenPassword, sessionId, value),
   async saveWorkbookEdits(request) {
     const validatedRequest = parseSaveRequest(request)
     const result: unknown = await ipcRenderer.invoke(IPC_CHANNELS.saveWorkbook, validatedRequest)
@@ -450,6 +475,7 @@ const desktopApi: DesktopApi = {
     }
     return result as { ok: true } | { ok: false; error?: string }
   },
+  printLayout: createPrintLayoutBridge(ipcRenderer, 'sheets'),
   async listPrinters() {
     const result: unknown = await ipcRenderer.invoke(IPC_CHANNELS.listPrinters)
     if (!Array.isArray(result)) throw new Error('Invalid printer list.')
@@ -689,25 +715,43 @@ const desktopApi: DesktopApi = {
     }
     return result as unknown as AiToolCapabilities
   },
-  async webSearch(query, maxResults) {
+  async webSearch(query, maxResults, callId) {
     if (typeof query !== 'string' || !query.trim() || query.length > 512) {
       throw new Error('Invalid search query.')
     }
-    const result: unknown = await ipcRenderer.invoke('ai:web-search', query, maxResults)
+    if (callId !== undefined && (typeof callId !== 'string' || callId.length > 256)) {
+      throw new Error('Invalid tool call ID.')
+    }
+    const result: unknown =
+      callId !== undefined
+        ? await ipcRenderer.invoke('ai:web-search', query, maxResults, callId)
+        : await ipcRenderer.invoke('ai:web-search', query, maxResults)
     if (!isRecord(result) || !Array.isArray(result.results) || typeof result.method !== 'string') {
       throw new Error('Invalid web search response.')
     }
     return result as unknown as WebSearchResult
   },
-  async readUrl(url, offset) {
+  async readUrl(url, offset, callId) {
     if (typeof url !== 'string' || !url.trim()) {
       throw new Error('Invalid URL.')
     }
-    const result: unknown = await ipcRenderer.invoke('ai:read-url', url, offset)
+    if (callId !== undefined && (typeof callId !== 'string' || callId.length > 256)) {
+      throw new Error('Invalid tool call ID.')
+    }
+    const result: unknown =
+      callId !== undefined
+        ? await ipcRenderer.invoke('ai:read-url', url, offset, callId)
+        : await ipcRenderer.invoke('ai:read-url', url, offset)
     if (!isRecord(result) || typeof result.ok !== 'boolean') {
       throw new Error('Invalid read URL response.')
     }
     return result as unknown as ReadUrlResult
+  },
+  async cancelToolCall(callId) {
+    if (typeof callId !== 'string' || !callId.trim() || callId.length > 256) {
+      throw new Error('Invalid tool call ID.')
+    }
+    await ipcRenderer.invoke(IPC_CHANNELS.aiToolCancel, callId)
   },
   async imageSearch(query, maxResults) {
     if (typeof query !== 'string' || !query.trim() || query.length > 512) {
@@ -754,6 +798,28 @@ const desktopApi: DesktopApi = {
   async consumeNewBlankWorkbook() {
     const result: unknown = await ipcRenderer.invoke('sheets:consume-new-blank')
     return result === true
+  },
+  onWorkbookLoadFailed(callback) {
+    const listener = (_event: unknown, payload: unknown): void => {
+      const reason =
+        isRecord(payload) && typeof payload.reason === 'string' && payload.reason.trim().length > 0
+          ? payload.reason.trim()
+          : 'Unknown error'
+      callback({ reason })
+    }
+    ipcRenderer.on(IPC_CHANNELS.workbookLoadFailed, listener)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.workbookLoadFailed, listener)
+  },
+  async consumeWorkbookLoadError() {
+    const result: unknown = await ipcRenderer.invoke(IPC_CHANNELS.consumeWorkbookLoadError)
+    if (isRecord(result) && typeof result.reason === 'string' && result.reason.trim().length > 0) {
+      return { reason: result.reason.trim() }
+    }
+    return null
+  },
+  async retryWorkbookLoad() {
+    const result: unknown = await ipcRenderer.invoke(IPC_CHANNELS.retryWorkbookLoad)
+    return { ok: isRecord(result) && result.ok === true }
   },
   onMcpCommand(callback) {
     const listener = (_event: unknown, message: unknown): void => {
@@ -899,13 +965,16 @@ function parseAttachmentAddResult(input: unknown): AttachmentAddResult {
 contextBridge.exposeInMainWorld('desktopApi', desktopApi)
 // Google Drive for this editor's AI: search and read only (decision 0033)
 contextBridge.exposeInMainWorld('aiOfficeDriveAi', driveAiBridge())
+contextBridge.exposeInMainWorld('aiOfficeGenerateEditor', generateEditorBridge())
 contextBridge.exposeInMainWorld('aiOfficeOutbound', outboundBridge())
+contextBridge.exposeInMainWorld(ACP_TOOL_BRIDGE_KEY, acpToolBridge())
 // the person's MCP servers for this editor's AI: list and call approved tools (the shell checks each)
 contextBridge.exposeInMainWorld('aiOfficeMcpTools', mcpToolsBridge())
 // the person's skills: the AI panel's `/` list and skill reads, skill cards (shell main checks each)
 contextBridge.exposeInMainWorld(USER_SKILLS_BRIDGE_KEY, userSkillsBridge())
 // The shell's document picker, for this editor's AI attach button
 contextBridge.exposeInMainWorld(DOC_ATTACH_BRIDGE_KEY, docAttachBridge())
+contextBridge.exposeInMainWorld(CONNECTOR_ATTACH_BRIDGE_KEY, connectorAttachBridge())
 
 // The frame's own spell engine (Chromium Hunspell / the OS dictionary): the
 // same checker docs' squiggles run on, batch-driven over sheet cell texts so
@@ -930,6 +999,12 @@ contextBridge.exposeInMainWorld('projectApi', projectApi)
 contextBridge.exposeInMainWorld(PROJECT_FOLDER_BRIDGE_KEY, projectFolderBridge(ipcRenderer))
 // The shell's split panes: which pane this view is, and focus requests for it
 contextBridge.exposeInMainWorld('aiOfficeSplit', splitPaneBridge(ipcRenderer))
+// Settings' AI switch: the screen only reads it and hears changes (hides its AI parts)
+const appChoice = appChoiceBridge()
+contextBridge.exposeInMainWorld(APP_CHOICE_BRIDGE_KEY, {
+  get: appChoice.get,
+  onChange: appChoice.onChange,
+})
 
 // Off by default. e2e drivers launch the BUILT app with GENOFFICE_DEBUG_HOOKS=1
 // so the renderer exposes window.__genofficeDebug (see App.tsx) — the dev-only
@@ -1142,6 +1217,8 @@ function parseWorkbookFile(input: unknown): WorkbookFile {
         column: comment.column,
         author: comment.author,
         text: comment.text,
+        ...(comment.thread === undefined ? {} : { thread: parseCommentThread(comment.thread) }),
+        ...(comment.image === undefined ? {} : { image: parseCommentImage(comment.image) }),
       }
     })
     const columnWidths = sheet.columnWidths.map((columnWidth) => {
@@ -1175,11 +1252,23 @@ function parseWorkbookFile(input: unknown): WorkbookFile {
         ...(columnWidth.styleIndex === undefined ? {} : { styleIndex: columnWidth.styleIndex }),
       }
     })
+    const protection = sheet.protection
+    if (protection !== undefined && !isRecord(protection)) {
+      throw new Error('Invalid worksheet protection metadata.')
+    }
     return {
       id: sheet.id,
       name: sheet.name,
       rowCount: sheet.rowCount,
       columnCount: sheet.columnCount,
+      ...(protection === undefined
+        ? {}
+        : {
+            protection: {
+              sheetProtection: parseSheetProtection(protection.sheetProtection),
+              protectedRanges: parseProtectedRanges(protection.protectedRanges),
+            },
+          }),
       // The renderer's oversized-sheet write gate needs this; omitting it
       // silently disables the gate (older sidecars don't report it).
       ...(isPositiveInteger(sheet.sourceXmlBytes) ? { sourceXmlBytes: sheet.sourceXmlBytes } : {}),
@@ -1321,7 +1410,18 @@ function parseRangeRequest(input: WorkbookRangeRequest): WorkbookRangeRequest {
     !isNonnegativeInteger(endColumn) ||
     startRow > endRow ||
     startColumn > endColumn ||
-    (endRow - startRow + 1) * (endColumn - startColumn + 1) > 100_000
+    (input.rows !== undefined &&
+      (!Array.isArray(input.rows) ||
+        !input.rows.length ||
+        input.rows.length > 512 ||
+        input.rows.some(
+          (row, i, rows) =>
+            !isNonnegativeInteger(row) ||
+            row < startRow ||
+            row > endRow ||
+            (i > 0 && row <= rows[i - 1]!),
+        ))) ||
+    (input.rows?.length ?? endRow - startRow + 1) * (endColumn - startColumn + 1) > 100_000
   ) {
     throw new Error('Invalid workbook range request.')
   }
@@ -1467,6 +1567,47 @@ function parseFormulaCellsResult(input: unknown): WorkbookFormulaCellsResult {
     indexingComplete: input.indexingComplete,
     truncated: input.truncated,
   }
+}
+
+function assertWorkbookSessionRequest(input: unknown): void {
+  if (!isRecord(input) || !isUuid(input.sessionId)) {
+    throw new Error('Invalid workbook session request.')
+  }
+}
+
+function parseFilterResult(input: unknown): WorkbookFilterResult {
+  if (!isRecord(input) || typeof input.ready !== 'boolean') {
+    throw new Error('Invalid worksheet filter response.')
+  }
+  const { ready, hidden, page } = input
+  if (hidden !== undefined && (typeof hidden !== 'string' || hidden.length > 174_764)) {
+    throw new Error('Invalid worksheet filter mask.')
+  }
+  if (page === undefined) return { ready, ...(hidden === undefined ? {} : { hidden }) }
+  if (
+    !isRecord(page) ||
+    !isNonnegativeInteger(page.total) ||
+    !Array.isArray(page.values) ||
+    page.values.length > 200
+  ) {
+    throw new Error('Invalid worksheet filter page.')
+  }
+  const values = page.values.map((entry: unknown) => {
+    if (
+      !isRecord(entry) ||
+      typeof entry.text !== 'string' ||
+      !isNonnegativeInteger(entry.count) ||
+      (entry.styleIndex !== undefined && !isNonnegativeInteger(entry.styleIndex))
+    ) {
+      throw new Error('Invalid worksheet filter value.')
+    }
+    return {
+      text: entry.text,
+      count: entry.count,
+      ...(entry.styleIndex === undefined ? {} : { styleIndex: entry.styleIndex }),
+    }
+  })
+  return { ready, page: { total: page.total, values } }
 }
 
 const FIND_LOOK_IN = new Set(['values', 'formulas', 'formulas_only', 'both'])
@@ -1770,37 +1911,53 @@ function parseRangeResult(input: unknown): WorkbookRangeResult {
       ...(rule.prompt === undefined ? {} : { prompt: rule.prompt }),
     }
   })
-  let sheetProtection: WorkbookRangeResult['sheetProtection'] = null
-  if (input.sheetProtection !== null && input.sheetProtection !== undefined) {
-    const protection = input.sheetProtection
-    if (
-      !isRecord(protection) ||
-      typeof protection.protected !== 'boolean' ||
-      typeof protection.hasPassword !== 'boolean'
-    ) {
-      throw new Error('Invalid workbook sheet protection.')
-    }
-    sheetProtection = {
-      protected: protection.protected,
-      hasPassword: protection.hasPassword,
-      ...(protection.allow === undefined
-        ? {}
-        : { allow: parseSheetProtectionAllow(protection.allow) }),
-      ...(protection.password === undefined
-        ? {}
-        : { password: parseSheetPasswordHash(protection.password) }),
-    }
-  }
   const parseBreaks = (value: unknown, label: string): number[] => {
     if (!Array.isArray(value) || value.length > 1_024 || !value.every(isNonnegativeInteger)) {
       throw new Error(`Invalid workbook ${label} response.`)
     }
     return value as number[]
   }
-  if (!Array.isArray(input.protectedRanges) || input.protectedRanges.length > 1_024) {
+  return {
+    cells,
+    rows,
+    merges,
+    hyperlinks,
+    conditionalRules,
+    autoFilter: input.autoFilter === null ? null : parseCellArea(input.autoFilter),
+    autoFilterColumns,
+    dataValidations,
+    sheetProtection: parseSheetProtection(input.sheetProtection),
+    rowBreaks: parseBreaks(input.rowBreaks, 'row breaks'),
+    colBreaks: parseBreaks(input.colBreaks, 'column breaks'),
+    protectedRanges: parseProtectedRanges(input.protectedRanges),
+    pageSetup: parsePagePrintSettings(input.pageSetup),
+    indexedThroughRow: input.indexedThroughRow,
+    indexingComplete: input.indexingComplete,
+  }
+}
+
+function parseSheetProtection(input: unknown): WorkbookRangeResult['sheetProtection'] {
+  if (input === null || input === undefined) return null
+  if (
+    !isRecord(input) ||
+    typeof input.protected !== 'boolean' ||
+    typeof input.hasPassword !== 'boolean'
+  ) {
+    throw new Error('Invalid workbook sheet protection.')
+  }
+  return {
+    protected: input.protected,
+    hasPassword: input.hasPassword,
+    ...(input.allow === undefined ? {} : { allow: parseSheetProtectionAllow(input.allow) }),
+    ...(input.password === undefined ? {} : { password: parseSheetPasswordHash(input.password) }),
+  }
+}
+
+function parseProtectedRanges(input: unknown): WorkbookRangeResult['protectedRanges'] {
+  if (!Array.isArray(input) || input.length > 1_024) {
     throw new Error('Invalid workbook protected ranges response.')
   }
-  const protectedRanges = input.protectedRanges.map((range) => {
+  return input.map((range) => {
     if (
       !isRecord(range) ||
       typeof range.name !== 'string' ||
@@ -1813,23 +1970,6 @@ function parseRangeResult(input: unknown): WorkbookRangeResult {
     }
     return { name: range.name, sqref: range.sqref, hasPassword: range.hasPassword }
   })
-  return {
-    cells,
-    rows,
-    merges,
-    hyperlinks,
-    conditionalRules,
-    autoFilter: input.autoFilter === null ? null : parseCellArea(input.autoFilter),
-    autoFilterColumns,
-    dataValidations,
-    sheetProtection,
-    rowBreaks: parseBreaks(input.rowBreaks, 'row breaks'),
-    colBreaks: parseBreaks(input.colBreaks, 'column breaks'),
-    protectedRanges,
-    pageSetup: parsePagePrintSettings(input.pageSetup),
-    indexedThroughRow: input.indexedThroughRow,
-    indexingComplete: input.indexingComplete,
-  }
 }
 
 function parsePagePrintSettings(input: unknown): WorkbookRangeResult['pageSetup'] {
@@ -1966,12 +2106,21 @@ function parseRichRuns(input: unknown): WorkbookRichRun[] {
     ) {
       throw new Error('Invalid workbook rich text response.')
     }
+    // The variant beyond single rides along (#2912); a foreign token outside
+    // the OOXML enum degrades to plain single instead of failing the load.
+    const underlineStyle =
+      run.underlineStyle === 'double' ||
+      run.underlineStyle === 'singleAccounting' ||
+      run.underlineStyle === 'doubleAccounting'
+        ? run.underlineStyle
+        : undefined
     return {
       text: run.text,
       bold: run.bold,
       italic: run.italic,
       underline: run.underline,
       strikethrough: run.strikethrough,
+      ...(underlineStyle === undefined ? {} : { underlineStyle }),
       ...(run.color === undefined ? {} : { color: run.color }),
       ...(run.size === undefined ? {} : { size: run.size }),
       ...(run.family === undefined ? {} : { family: run.family }),
@@ -2185,6 +2334,8 @@ function parseSaveRequest(input: WorkbookSaveRequest): WorkbookSaveRequest {
   if (input.mode !== 'save' && input.mode !== 'save-as') invalid('mode')
   if (input.restoreWriteBack !== undefined && typeof input.restoreWriteBack !== 'boolean')
     invalid('restore flag')
+  if (input.applyOpenPassword !== undefined && input.applyOpenPassword !== true)
+    invalid('password flag')
   if (
     input.targetPath !== undefined &&
     (typeof input.targetPath !== 'string' ||
@@ -2205,7 +2356,7 @@ function parseSaveRequest(input: WorkbookSaveRequest): WorkbookSaveRequest {
   if (input.editsTransferId !== undefined && input.edits.length > 0)
     invalid('cell edits: inline edits mixed with a transfer')
   cappedArray('bulk constant fills', input.bulkConstantFills ?? [], 1_000)
-  cappedArray('structural operations', input.structuralOps, 1_000)
+  cappedArray('structural operations', input.structuralOps, MAX_SAVE_STRUCTURAL_OPS)
   cappedArray('chart edits', input.chartEdits, 100)
   cappedArray('visual edits', input.visualEdits, 100)
   cappedArray('visual additions', input.visualAdditions, 100)
@@ -2284,6 +2435,7 @@ function parseSaveRequest(input: WorkbookSaveRequest): WorkbookSaveRequest {
   if (
     input.mode !== 'save-as' &&
     input.restoreWriteBack !== true &&
+    input.applyOpenPassword !== true &&
     input.editsTransferId === undefined &&
     input.edits.length === 0 &&
     (input.bulkConstantFills?.length ?? 0) === 0 &&
@@ -2819,7 +2971,11 @@ function isPdfExportRequest(request: unknown): boolean {
         !Number.isInteger(request.copies) ||
         request.copies < 1 ||
         request.copies > 999)) ||
-    (request.collate !== undefined && typeof request.collate !== 'boolean')
+    (request.collate !== undefined && typeof request.collate !== 'boolean') ||
+    (request.duplex !== undefined &&
+      request.duplex !== 'simplex' &&
+      request.duplex !== 'longEdge' &&
+      request.duplex !== 'shortEdge')
   )
 }
 
@@ -2958,7 +3114,14 @@ function isStyleEdit(input: unknown): boolean {
       (value.color === undefined || isHexColor(value.color)) &&
       Object.keys(value).every((key) => ['style', 'color'].includes(key)))
   if (
-    ![input.borderTop, input.borderBottom, input.borderLeft, input.borderRight].every(isBorderEdge)
+    ![
+      input.borderTop,
+      input.borderBottom,
+      input.borderLeft,
+      input.borderRight,
+      input.borderDiagonalDown,
+      input.borderDiagonalUp,
+    ].every(isBorderEdge)
   ) {
     return false
   }
@@ -3029,6 +3192,8 @@ function isStyleEdit(input: unknown): boolean {
         'borderBottom',
         'borderLeft',
         'borderRight',
+        'borderDiagonalDown',
+        'borderDiagonalUp',
       ].includes(key),
     )
   )
@@ -3130,6 +3295,9 @@ function parseSaveResult(input: unknown): WorkbookSaveResult {
     canceled: false,
     file: parseWorkbookFile(input.file),
     touchedEntries: input.touchedEntries as string[],
+    ...(typeof input.passwordPending === 'boolean'
+      ? { passwordPending: input.passwordPending }
+      : {}),
   }
 }
 
@@ -3191,6 +3359,58 @@ function parseSparklineGroups(input: unknown): {
       }),
     }
   })
+}
+
+/// A threaded comment's identity and replies (`sheetThreadSchema` in desktop-api.ts).
+function parseCommentThread(input: unknown) {
+  if (
+    !isRecord(input) ||
+    !isStringUpTo(input.id, 64) ||
+    !isStringUpTo(input.personId, 64) ||
+    !isStringUpTo(input.author, 255) ||
+    !isStringUpTo(input.dT, 40) ||
+    typeof input.done !== 'boolean' ||
+    typeof input.text !== 'string' ||
+    !Array.isArray(input.replies) ||
+    input.replies.length > 500
+  ) {
+    throw new Error('Invalid worksheet comment thread.')
+  }
+  const replies = input.replies.map((reply) => {
+    if (
+      !isRecord(reply) ||
+      !isStringUpTo(reply.id, 64) ||
+      !isStringUpTo(reply.personId, 64) ||
+      !isStringUpTo(reply.author, 255) ||
+      !isStringUpTo(reply.dT, 40) ||
+      !isStringUpTo(reply.text, 32_767)
+    ) {
+      throw new Error('Invalid worksheet comment thread.')
+    }
+    return {
+      id: reply.id,
+      personId: reply.personId,
+      author: reply.author,
+      dT: reply.dT,
+      text: reply.text,
+    }
+  })
+  return {
+    id: input.id,
+    personId: input.personId,
+    author: input.author,
+    dT: input.dT,
+    done: input.done,
+    text: input.text,
+    replies,
+  }
+}
+
+function parseCommentImage(input: unknown): { id: string } {
+  if (!isRecord(input) || typeof input.id !== 'string') {
+    throw new Error('Invalid worksheet comment picture.')
+  }
+  return { id: input.id }
 }
 
 function parseCellImages(input: unknown): { id: string; row: number; column: number }[] {
@@ -3397,10 +3617,20 @@ function parseCellStyle(input: unknown): WorkbookCellStyle {
   if (typeof input.diagonalUp !== 'boolean' || typeof input.diagonalDown !== 'boolean') {
     throw new Error('Invalid workbook style response.')
   }
+  // Only the OOXML variants beyond single survive; an unexpected <u val>
+  // (a foreign writer's token) degrades to plain single instead of failing
+  // the whole load (#2912).
+  const underlineStyle =
+    input.underlineStyle === 'double' ||
+    input.underlineStyle === 'singleAccounting' ||
+    input.underlineStyle === 'doubleAccounting'
+      ? input.underlineStyle
+      : undefined
   return {
     bold: input.bold,
     italic: input.italic,
     underline: input.underline,
+    ...(underlineStyle === undefined ? {} : { underlineStyle }),
     strikethrough: input.strikethrough,
     wrapText: input.wrapText,
     diagonalUp: input.diagonalUp,
@@ -3734,12 +3964,20 @@ function parseShapeParagraphs(input: unknown): NonNullable<WorkbookVisualObject[
       }
       const caps: 'all' | 'small' | undefined =
         run.caps === 'all' || run.caps === 'small' ? run.caps : undefined
+      // a:rPr/@u beyond single rides along verbatim (display-only: "dbl" et
+      // al.; the renderer maps them); anything malformed degrades to plain
+      // single instead of failing the load.
+      const underlineStyle =
+        typeof run.underlineStyle === 'string' && run.underlineStyle.length <= 32
+          ? run.underlineStyle
+          : undefined
       return {
         text: run.text,
         ...(run.color === undefined ? {} : { color: run.color }),
         ...(run.bold === undefined ? {} : { bold: run.bold }),
         ...(run.italic === undefined ? {} : { italic: run.italic }),
         ...(run.underline === undefined ? {} : { underline: run.underline }),
+        ...(underlineStyle === undefined ? {} : { underlineStyle }),
         ...(run.size === undefined ? {} : { size: run.size }),
         ...(caps === undefined ? {} : { caps }),
       }
@@ -4164,6 +4402,11 @@ function isCellScalar(input: unknown): input is string | number | boolean | null
 
 function isOptionalString(input: unknown): input is string | undefined {
   return input === undefined || typeof input === 'string'
+}
+
+/// A thread's author or person id may be empty: the file names nobody.
+function isStringUpTo(input: unknown, maxLength: number): input is string {
+  return typeof input === 'string' && input.length <= maxLength
 }
 
 function isBoundedString(input: unknown, maxLength: number): input is string {

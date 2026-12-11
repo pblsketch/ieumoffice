@@ -261,6 +261,7 @@ export async function pdfTranslate(
       ctx.log(`translate ${e.done}/${e.total} blocks`)
     },
   })
+  const outputs: string[] = []
   const finished = handle.result.then((summary) =>
     finish({
       summary,
@@ -276,6 +277,7 @@ export async function pdfTranslate(
         ...(pages !== undefined ? { pages } : {}),
       },
       targets,
+      outputs,
       bilingual,
       partial,
       force,
@@ -285,7 +287,7 @@ export async function pdfTranslate(
   )
 
   if (ctx.background) {
-    trackBackgroundJob({ handle, finished })
+    trackBackgroundJob({ handle, finished, documentHash: docHash, outputs })
     // the result is read from pdf_status; an error here is already in the job record
     finished.catch(() => undefined)
     return {
@@ -302,6 +304,7 @@ export async function pdfTranslate(
 }
 
 interface FinishInput {
+  outputs: string[]
   summary: JobSummary<Batch>
   store: ResultStore
   docHash: string
@@ -320,7 +323,7 @@ interface FinishInput {
 
 /** Write the result files (complete, or stopped with --partial) and the job record that names them. */
 async function finish(o: FinishInput): Promise<CommandResult> {
-  const { summary, store, docHash, lang, ctx } = o
+  const { summary, store, docHash, lang, ctx, outputs } = o
   const stopped = summary.state === 'stopped'
   const record: JobRecordInput = {
     kind: 'translate',
@@ -342,7 +345,6 @@ async function finish(o: FinishInput): Promise<CommandResult> {
   const report = translationReport(o.tree, lang, stored)
   const translated = buildTranslatedTree(o.tree, lang, stored)
   const reflow = o.bilingual ? buildBilingualTree(o.tree, lang, stored) : translated
-  const outputs: string[] = []
   let writeback: WritebackReport | null = null
   try {
     for (const [format, target] of o.targets) {

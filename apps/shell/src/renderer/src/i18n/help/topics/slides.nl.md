@@ -2,6 +2,8 @@
 
 Slides is de presentatie-editor: opent en bewaart .pptx-bestanden.
 
+**Controleren → Wachtwoord om te openen** (`.pptx`). Wijzigingen worden toegepast bij het opslaan. Eerder opgeslagen kopieën behouden hun wachtwoord.
+
 ## De interface
 
 - **Lint**: het tabblad Start bevat invoegen en opmaken (tekstvak/vorm/afbeelding/tabel/grafiek), lettertype en alinea, uitlijnen en ordenen (volgorde, uitlijning, verdelen).
@@ -51,10 +53,12 @@ Het menu volgt de plek waar je met de rechtermuisknop klikt:
 
 ## Genereren met AI
 
-- De AI-dia-kaart op Start: geef een onderwerp of een outline en de AI bouwt de presentatie.
-- Zonder sleutel van een afbeeldingsprovider kan de AI geen afbeeldingen genereren, en gebruikt een presentatie in plaats daarvan afbeeldingen die via het zoeken naar afbeeldingen zijn gevonden; zie [AI-modellen en instellingen](help://ai-models).
+- De tegel **Slides** op Start: geef een onderwerp of een outline en de AI bouwt de presentatie.
+- Is er geen manier om afbeeldingen te maken (geen ChatGPT-abonnement via het Codex-programma en geen sleutel van een afbeeldingsprovider), dan kan de AI geen afbeeldingen genereren, en gebruikt een presentatie in plaats daarvan afbeeldingen die via het zoeken naar afbeeldingen zijn gevonden; zie [AI-modellen en instellingen](help://ai-models).
 - Ga daarna door met het AI-paneel.
 - Rechtsklik op een tekstselectie of een afbeeldings/video/audio-element ▸ **Selectie voor AI verbergen** houdt het uit het zicht van het model (details in het hoofdstuk over het AI-paneel); een dia met verborgen inhoud slaat de automatische screenshotcontrole over.
+
+- Open **Sjabloon** in de AI-assistent en zoek op naam of filter op doel. Bekijk het voorblad, de inhoud en de tabel of het diagram, en kies **Deze stijl gebruiken** voor de volgende dia’s die de AI maakt.
 
 ## Presenteren en exporteren
 

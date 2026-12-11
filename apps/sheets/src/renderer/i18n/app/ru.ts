@@ -587,6 +587,13 @@ export const ru = {
   appSavingEdits: 'Сохранение изменений: {count}…',
   appSaveCanceled: 'Сохранение отменено.',
   appSaved: 'Сохранено.',
+  appEditWhileSaving: 'Идёт сохранение. Повторите попытку, когда оно закончится.',
+  appTypedWhileSaving: 'Ячейки, введённые во время сохранения, ещё не сохранены.',
+  appChangeWhileSavingLost:
+    'Изменение, сделанное во время сохранения, не удалось оставить. Внесите его ещё раз.',
+  appSaveOtherWorkbook:
+    'Это сохранение относилось к книге, которая больше не открыта, поэтому оно отменено.',
+  appPictureSheetGone: 'Лист, на который перетащили рисунок, больше не существует.',
   appSaveFailed: 'Не удаётся сохранить книгу.',
   appCfRuleUnsaveable:
     'Это правило условного форматирования нельзя сохранить в xlsx — выберите другой тип правила.',
@@ -1344,6 +1351,8 @@ export const ru = {
   appBorderBottom: 'Нижняя граница',
   appBorderLeft: 'Левая граница',
   appBorderRight: 'Правая граница',
+  appBorderDiagonalDown: '＼ Диагональ вниз',
+  appBorderDiagonalUp: '／ Диагональ вверх',
   appBorderNone: 'Нет границы',
   appBorderColor: 'Цвет границы',
   appGroupAlignment: 'Выравнивание',
@@ -1595,4 +1604,11 @@ export const ru = {
   // ── ODS import ──
   appOdsImportNotice: 'Файл ODS открыт как копия xlsx. При сохранении будет записан файл xlsx.',
   appOdsFormulasDropped: 'В {count} формулах остались только значения.',
+  appWorkbookLoadFailedTitle: 'Не удалось открыть новую книгу',
+  appWorkbookLoadFailedBody:
+    'Не удалось создать или загрузить файл книги. Редактирование приостановлено для предотвращения потери данных.',
+  appWorkbookLoadRetry: 'Повторить',
+  appChartFilterApplied: 'Фильтр применён: {value}',
+  appChartFilterCleared: 'Фильтр сброшен: {value}',
+  appChartFilterBroken: 'Связанная ячейка фильтра не найдена; фильтр по клику сброшен.',
 } satisfies Record<keyof typeof zh, string>

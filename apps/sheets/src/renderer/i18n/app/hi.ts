@@ -573,6 +573,13 @@ export const hi = {
   appSavingEdits: '{count} संपादन सहेजे जा रहे हैं…',
   appSaveCanceled: 'सहेजना रद्द किया गया।',
   appSaved: 'सहेजा गया।',
+  appEditWhileSaving: 'सहेजा जा रहा है। पूरा होने के बाद फिर से कोशिश करें।',
+  appTypedWhileSaving: 'सहेजने के दौरान लिखे गए सेल अभी सहेजे नहीं गए हैं।',
+  appChangeWhileSavingLost:
+    'सहेजने के दौरान किया गया एक बदलाव नहीं रखा जा सका। कृपया उसे फिर से करें।',
+  appSaveOtherWorkbook:
+    'यह सहेजना ऐसी वर्कबुक के लिए था जो अब खुली नहीं है, इसलिए रद्द कर दिया गया।',
+  appPictureSheetGone: 'जिस शीट पर चित्र छोड़ा गया था, वह अब मौजूद नहीं है।',
   appSaveFailed: 'कार्यपुस्तिका सहेजी नहीं जा सकी।',
   appCfRuleUnsaveable:
     'यह सशर्त स्वरूपण नियम xlsx में सहेजा नहीं जा सकता — कृपया दूसरा नियम प्रकार चुनें।',
@@ -1325,6 +1332,8 @@ export const hi = {
   appBorderBottom: 'निचला बॉर्डर',
   appBorderLeft: 'बायाँ बॉर्डर',
   appBorderRight: 'दायाँ बॉर्डर',
+  appBorderDiagonalDown: '＼ नीचे की ओर विकर्ण',
+  appBorderDiagonalUp: '／ ऊपर की ओर विकर्ण',
   appBorderNone: 'कोई बॉर्डर नहीं',
   appBorderColor: 'बॉर्डर रंग',
   appGroupAlignment: 'संरेखण',
@@ -1576,4 +1585,11 @@ export const hi = {
   // ── ODS import ──
   appOdsImportNotice: 'ODS को xlsx प्रति के रूप में खोला गया। सहेजने पर xlsx फ़ाइल लिखी जाएगी।',
   appOdsFormulasDropped: '{count} सूत्रों में केवल मान रखे गए।',
+  appWorkbookLoadFailedTitle: 'नई कार्यपुस्तिका नहीं खोली जा सकी',
+  appWorkbookLoadFailedBody:
+    'कार्यपुस्तिका फ़ाइल बनाना या लोड करना विफल रहा। डेटा हानि रोकने के लिए संपादन रोका गया है।',
+  appWorkbookLoadRetry: 'फिर से कोशिश करें',
+  appChartFilterApplied: 'फ़िल्टर लागू: {value}',
+  appChartFilterCleared: 'फ़िल्टर साफ़ किया गया: {value}',
+  appChartFilterBroken: 'लिंक किया गया फ़िल्टर सेल नहीं मिला; क्लिक फ़िल्टर साफ़ कर दिया गया।',
 } satisfies Record<keyof typeof zh, string>

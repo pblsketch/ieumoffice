@@ -35,6 +35,19 @@ distributed in the python-docx repository (ref/xsd), with one marked local
 amendment (see tools/ooxml-validate/README.md). They are used only by tests
 and development tooling and are not shipped in the application.
 
+A2UI
+
+The AI question card uses the A2UI v1.0 message format
+(https://github.com/a2ui-project/a2ui, Copyright 2024 Google LLC, licensed
+under the Apache License, Version 2.0). Its catalog definition,
+packages/agent-core/src/question-card-catalog.json, copies the Column, Text,
+ChoicePicker, CheckBox, TextField and Slider component definitions and the
+required function definition unchanged from catalogs/basic/v1/catalog.json at
+commit c26be2dd087b541c46e0296c164ae13bf35f7836. The folder
+packages/agent-core/tests/fixtures/a2ui-v1_0 holds copies of the A2UI v1.0
+JSON schemas from the same commit; they are used only by tests and are not
+shipped in the application.
+
 IeumOffice brand artwork
 
 The IeumOffice app icon, logo lockup and AI button mark are original
@@ -91,6 +104,42 @@ under the MIT License:
 The Korean font pairings of the templates referred to k-slide
 (https://k-slide.web.app).
 
+Design Diversity slide styles
+
+Fifty additional built-in slide styles come from the Design Diversity packs at
+https://github.com/epoko77-ai/design-diversity, commit
+4435fb31c22be72eaa52463ede159aef1c18125e. Their gallery samples are three
+slides of each pack's template.pptx converted into editable PageSpec pages
+(tools/import-design-diversity.mts), with English text added for the English
+samples; their style sheets are newly written from each pack's design
+specification (prompt.md) and tokens. The packs' slides name only fictional
+companies and products. The repository is distributed under the MIT License
+below; referenced original visual assets, trademarks, and proprietary design
+systems retain their own terms. The ten packs modeled on named companies' or
+ministries' own reports are not included.
+
+  MIT License
+
+  Copyright (c) 2026 Design Diversity contributors
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
 Slide design template fonts
 
 packages/ui/template-fonts holds the fonts the design templates use. It
@@ -99,10 +148,13 @@ original distributor's, unmodified, except the two Noto Serif KR faces, whose
 CFF outlines are converted to TrueType (names and metrics unchanged); all are
 licensed under the SIL Open Font License, Version 1.1. Each family's license text sits beside its files, and
 packages/ui/template-fonts/README.md records the license evidence and the
-exact source of every file. All files were downloaded on 2026-10-14.
+exact source of every file. The first files were downloaded on 2026-10-14;
+the Pretendard weight families, Archivo, IBM Plex Mono, Geist Mono, Source
+Serif 4 and Poppins on 2026-12-04.
 
 - Pretendard 1.309 (release v1.3.9), SIL OFL 1.1 with Reserved Font Name
-  "Pretendard", https://github.com/orioncactus/pretendard
+  "Pretendard", https://github.com/orioncactus/pretendard (Regular and Bold,
+  and the SemiBold, Medium and Light weights, each its own family)
 - Noto Serif KR 2.003, SIL OFL 1.1 (Reserved Font Name "Source"), outlines
   converted to TrueType, https://github.com/notofonts/noto-cjk
 - Black Han Sans 1.001, SIL OFL 1.1,
@@ -121,14 +173,35 @@ exact source of every file. All files were downloaded on 2026-10-14.
   "Playfair Display", https://github.com/google/fonts/tree/main/ofl/playfairdisplay
 - Archivo Black 1.006, SIL OFL 1.1,
   https://github.com/google/fonts/tree/main/ofl/archivoblack
+- Archivo 2.001, SIL OFL 1.1, https://github.com/Omnibus-Type/Archivo
+- IBM Plex Mono 2.3, SIL OFL 1.1 with Reserved Font Name "Plex",
+  https://github.com/google/fonts/tree/main/ofl/ibmplexmono
+- Geist Mono 1.701, SIL OFL 1.1,
+  https://github.com/google/fonts/tree/main/ofl/geistmono
+- Source Serif 4 4.004, SIL OFL 1.1,
+  https://github.com/google/fonts/tree/main/ofl/sourceserif4
+- Poppins 4.004, SIL OFL 1.1,
+  https://github.com/google/fonts/tree/main/ofl/poppins
+
+UI fonts
+
+packages/ui/ui-fonts holds the bundled UI typeface shared by every window and
+editor chrome. It ships once in the installer as resources/ui-fonts. Every file
+is the original distributor's, unmodified, under the SIL Open Font License 1.1;
+packages/ui/ui-fonts/README.md records the license evidence and exact source.
+
+- Pretendard Variable 1.309 (release v1.3.9), SIL OFL 1.1 with Reserved Font
+  Name "Pretendard", https://github.com/orioncactus/pretendard
 
 Built-in skills
 
-apps/shell/resources/builtin-skills holds the five skills shipped with the
-app. It ships in the installer as resources/builtin-skills. Each folder is the
-upstream skill as read at the commit below, with its license file beside it;
-builtin-skills.json in the same folder records the same source, path, commit
-and license. Only the files listed for each skill were taken.
+apps/shell/resources/builtin-skills holds the skills shipped with the app. It
+ships in the installer as resources/builtin-skills. Each folder taken from
+another project is the upstream skill as read at the commit below, with its
+license file beside it; builtin-skills.json in the same folder records the
+same source, path, commit and license. Only the files listed for each skill
+were taken. The folders that file lists with the source "ieumoffice" were
+written for IeumOffice and are under this project's license.
 
 - meeting-minutes: https://github.com/github/awesome-copilot, path
   skills/meeting-minutes (SKILL.md), read at commit
@@ -153,6 +226,80 @@ and license. Only the files listed for each skill were taken.
   License, Copyright (c) 2026 Vercel, Inc.; the repository's LICENSE is copied
   as find-skills/LICENSE. Modified: appended a section for IeumOffice
   ("In IeumOffice") at the end of SKILL.md.
+- docx, pptx, xlsx, pdf: https://github.com/anthropics/skills, paths
+  skills/docx, skills/pptx, skills/xlsx and skills/pdf (every file of each
+  folder: SKILL.md, LICENSE.txt, scripts/, and for pdf also forms.md and
+  reference.md), read at commit 2c5958ecac7cee2b583967a2c4981d0f4a75c579.
+  Apache License, Version 2.0, a work of Anthropic, PBC; the full text is
+  LICENSE.txt in each folder (upstream left the copyright line of its
+  appendix unfilled). Unmodified. scripts/office/schemas in docx, pptx and
+  xlsx holds the ISO/IEC 29500-4:2016 (ECMA-376) schema files, the Open
+  Packaging Conventions schemas and the Microsoft Office extension schemas
+  those skills validate against, exactly as upstream ships them; these ship
+  in the installer inside the skill folders.
+- hangeul-gosu: https://github.com/yoorrard/hangeul-gosu, repository root,
+  based on commit 345ed2951fdac4335e25b5278ce485ad1f1fa478 (3.7.0). MIT License,
+  Copyright (c) 2026 유영재 (yoorrard); the full text is hangeul-gosu/LICENSE.
+  The folder holds the repository's files except its screenshots
+  (docs/images), its page renderer files (tools/rhwp_www), its install
+  scripts and plugin manifests (install.*, tools/setup_renderer.sh,
+  requirements.txt, .claude-plugin/, gemini-extension.json) and its GitHub
+  settings (.github/, .gitignore), and its sample pictures (samples/images,
+  made with a third-party AI image service under that service's terms; the
+  samples fall back to the built-in illustrations). assets/lucide.json holds Lucide icons
+  under the ISC License (assets/LUCIDE-LICENSE.txt), as upstream ships them.
+  Modified: changes made for IeumOffice on top of that commit (worksheet
+  writing tables, thinking frames and blank organizers in engine/thinking.py,
+  a light worksheet style and formative-quiz typesetting, offered upstream as
+  pull request #8), a section
+  for IeumOffice ("이음오피스에서") right after the front matter of SKILL.md
+  with metadata.ieum-editors added to it, and ieumoffice-basic.md, the
+  guide the basic AI window reads in place of SKILL.md.
+
+Bundled Python runtime
+
+The desktop installers ship one Python runtime (resources/python) for the
+skills that run Python scripts. It is CPython 3.12.16, Copyright (c)
+2001-2026 Python Software Foundation, licensed under the PSF License
+Agreement for Python (PSF-2.0); the license with the notices of the software
+incorporated in Python is lib/python3.12/LICENSE.txt (Windows: LICENSE.txt)
+inside that folder. The build is the install_only_stripped distribution of
+python-build-standalone release 20261201
+(https://github.com/astral-sh/python-build-standalone, build scripts under
+the Mozilla Public License 2.0), with pip, Tcl/Tk, the C headers and the test
+suites removed, and on macOS and Linux the _dbm module (Berkeley DB) removed.
+Libraries built into it include OpenSSL (Apache-2.0), libffi (MIT), zlib
+(Zlib), bzip2 (bzip2-1.0.6), XZ Utils liblzma (0BSD), SQLite (public domain),
+Expat (MIT), mpdecimal (BSD-2-Clause) and, on macOS and Linux, libedit
+(BSD-3-Clause) and ncurses (X11).
+
+Python packages installed into it, unmodified wheels from PyPI (each keeps
+its license files in its *.dist-info folder):
+
+- Pillow 13.0.0, MIT-CMU (HPND), Copyright Jeffrey A. Clark and contributors
+- lxml 6.2.1, BSD-3-Clause (bundles libxml2 and libxslt, MIT)
+- numpy 2.5.5, BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 (bundles
+  OpenBLAS and LAPACK, BSD-3-Clause; the GCC runtime library,
+  GPL-3.0-or-later WITH GCC-exception-3.1; on Windows the Microsoft C++
+  runtime; listed in its dist-info LICENSE.txt)
+- resvg-py 0.5.0, MIT, Copyright (C) 2024 baseplate-admin
+- qrcode 8.2, BSD-3-Clause, Copyright (c) 2011 Lincoln Loop
+- olefile 0.47, BSD-2-Clause, Copyright (c) 2005-2023 Philippe Lagadec
+- pypdf 7.3.0, BSD-3-Clause
+- xlrd 2.0.2, BSD-3-Clause
+- python-hwpx 7.2.0, Apache-2.0 (its NOTICE ships in its dist-info folder)
+- defusedxml 0.7.1, PSF-2.0
+- openpyxl 3.1.5, MIT; et-xmlfile 2.0.0, MIT
+- pdfplumber 0.11.11, MIT; pdfminer.six 20260107, MIT
+- pypdfium2 5.15.2, BSD-3-Clause and Apache-2.0 (bundles PDFium, BSD-3-Clause,
+  and its dependency licenses, listed in its dist-info folder)
+- reportlab 5.1.3, BSD-3-Clause, Copyright (c) 2000-2024 ReportLab Inc.
+- python-docx 1.2.0, MIT; python-pptx 1.0.2, MIT; XlsxWriter 3.3.5,
+  BSD-2-Clause
+- cryptography 51.0.1 (48.0.1 on Intel macOS), Apache-2.0 OR BSD-3-Clause,
+  used under BSD-3-Clause (bundles OpenSSL, Apache-2.0)
+- cffi 2.1.1, MIT-0; pycparser 3.12, BSD-3-Clause; charset-normalizer 3.5.3,
+  MIT; typing_extensions 4.16.0, PSF-2.0; colorama 0.4.6, BSD-3-Clause
 
 IeumOffice modifications
 
@@ -211,6 +358,18 @@ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
 CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
+
+Google ML Kit (IeumOffice Mobile for Android)
+
+The Android build of IeumOffice Mobile includes Google ML Kit Document Scanner
+(`com.google.android.gms:play-services-mlkit-document-scanner:16.0.0`) and
+Google ML Kit Text Recognition v2 Korean
+(`com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2`).
+These are proprietary Google SDK binaries distributed via Google Maven, not
+open-source software under the Apache License 2.0, and their use is governed by
+the Google APIs Terms of Service and Google ML Kit Terms & Privacy
+(https://developers.google.com/ml-kit/terms). They are not included in the
+desktop or iOS builds.
 
 Trademarks
 

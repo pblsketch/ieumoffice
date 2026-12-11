@@ -702,4 +702,13 @@ export const ru = {
   dlgSizeMoveOnly: 'Перемещать, но не изменять размеры',
   dlgSizeFixed: 'Не перемещать и не изменять размеры',
   dlgSizeInvalid: 'Введите допустимые размер и поворот.',
+  dlgChartClickFilterTitle: 'Привязать фильтр по клику',
+  dlgChartClickFilterBind: 'Привязать фильтр по клику',
+  dlgChartClickFilterUnbind: 'Отвязать фильтр по клику',
+  dlgChartClickFilterTarget: 'Ячейка фильтра (раскрывающийся список)',
+  dlgChartClickFilterAllValue: 'Значение сброса (Все)',
+  dlgChartClickFilterBadge: 'Фильтр по клику',
+  dlgSlicerModePivot: 'Поле сводной таблицы',
+  dlgSlicerModeCell: 'Ячейка фильтра (раскрывающийся список)',
+  dlgSlicerCellEmpty: 'Ячейки с проверкой данных в виде раскрывающегося списка не найдены.',
 } satisfies Record<keyof typeof zh, string>

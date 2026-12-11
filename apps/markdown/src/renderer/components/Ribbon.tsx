@@ -7,19 +7,30 @@ import {
   Dropdown,
   type DropdownOption,
   isSymbolFontFamily,
+  QuickPrintButton,
   RibbonCollapseButton,
   RibbonExpandButton,
   aiSubscriptionText,
   useDismissablePopover,
   useRibbonCollapse,
+  type PrintPrinterInfo,
+  type QuickPrintPrefStore,
 } from '@genoffice/ui'
 import { useI18n } from '../i18n/locale'
 import { SOURCE_VIEW_SHORTCUT } from '../source-view-key'
 import { editorFontChoices, useSystemFonts } from '../editor-font'
 import { useRibbonFold } from './ribbon-overflow'
+import { useAiVisible } from '../ai-visibility'
 import { MARKDOWN_THEME_IDS, type MarkdownTheme } from '../../shared/markdown-theme'
-import type { StringKey } from '../i18n/locale'
-import { uiOp, type BlockType, type ListKind, type StylableMark } from '../editor/ops'
+import { uiOp } from '../editor/ops'
+import {
+  applyBlockStyle,
+  BLOCK_STYLES,
+  BLOCK_STYLE_LABEL,
+  currentBlockStyle,
+  toggleList,
+  toggleStyle,
+} from '../editor/formatting'
 import {
   IconBullets,
   IconHr,
@@ -35,6 +46,7 @@ import {
   IconSearch,
   IconEyeOff,
   IconSourceCode,
+  IconSplit,
   IconBacklinks,
   IconBlockLink,
   IconTag,
@@ -65,6 +77,9 @@ interface Props {
   /** the markdown source view, distinct from the .txt/.json `sourceMode` */
   sourceViewOpen: boolean
   onToggleSource: () => void
+  /** 창 나누기 (decision 0228): one document in two panes */
+  splitOpen: boolean
+  onToggleSplit: () => void
   outlineOpen: boolean
   onToggleOutline: () => void
   backlinksOpen: boolean
@@ -95,38 +110,13 @@ interface Props {
   /** withheld spans: right-click a selection to hide it from the model */
   redactEnabled: boolean
   onToggleRedact: (on: boolean) => void
+  onOpenPrintDialog: (initialDestination?: string) => void
+  onQuickPrint: (printerLabel: string) => void | Promise<void>
+  listPrinters?: () => Promise<readonly PrintPrinterInfo[]>
+  quickPrintPrefStore?: QuickPrintPrefStore
+  getPrintPageCount?: () => number | null | Promise<number | null>
+  onQuickPrintNotice?: (message: string) => void
 }
-
-type BlockStyle = 'paragraph' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'quote' | 'codeBlock'
-
-const STYLE_LABEL: Record<BlockStyle, StringKey> = {
-  paragraph: 'styleParagraph',
-  h1: 'styleH1',
-  h2: 'styleH2',
-  h3: 'styleH3',
-  h4: 'styleH4',
-  h5: 'styleH5',
-  h6: 'styleH6',
-  quote: 'styleQuote',
-  codeBlock: 'styleCodeBlock',
-}
-
-function applyBlockStyle(editor: Editor, style: BlockStyle): void {
-  const type: BlockType =
-    style === 'quote'
-      ? 'blockquote'
-      : style === 'paragraph' || style === 'codeBlock'
-        ? style
-        : 'heading'
-  const level = type === 'heading' ? Number(style.slice(1)) : undefined
-  uiOp(editor, { op: 'setBlockType', target: 'selection', type, ...(level ? { level } : {}) })
-}
-
-const toggleStyle = (editor: Editor | null, style: StylableMark) =>
-  editor && uiOp(editor, { op: 'setStyle', target: 'selection', style, mode: 'toggle' })
-
-const toggleList = (editor: Editor | null, list: ListKind) =>
-  editor && uiOp(editor, { op: 'toggleList', target: 'selection', list })
 
 /** doc + sparkle / pen + sparkle / lines + sparkle, same glyphs as the docs ribbon */
 function AiFeatureIcon({ kind }: { kind: 'summarize' | 'polish' | 'tidy' | 'mindmap' }) {
@@ -378,6 +368,8 @@ export function Ribbon({
   onToggleFrontmatter,
   sourceViewOpen,
   onToggleSource,
+  splitOpen,
+  onToggleSplit,
   outlineOpen,
   onToggleOutline,
   backlinksOpen,
@@ -399,8 +391,16 @@ export function Ribbon({
   sourceHistory,
   redactEnabled,
   onToggleRedact,
+  onOpenPrintDialog,
+  onQuickPrint,
+  listPrinters,
+  quickPrintPrefStore,
+  getPrintPageCount,
+  onQuickPrintNotice,
 }: Props) {
   const { t, lang } = useI18n()
+  // Settings › Editors and AI: while AI is off the band has no AI entry at all
+  const aiOn = useAiVisible()
   const collapse = useRibbonCollapse('mdapp.ribbonCollapsed', {
     collapse: t('ribbonCollapse'),
     expand: t('ribbonExpand'),
@@ -418,15 +418,8 @@ export function Ribbon({
     editor,
     selector: ({ editor: e }) => {
       if (!e) return null
-      const style: BlockStyle = e.isActive('codeBlock')
-        ? 'codeBlock'
-        : e.isActive('blockquote')
-          ? 'quote'
-          : e.isActive('heading')
-            ? (`h${e.getAttributes('heading').level}` as BlockStyle)
-            : 'paragraph'
       return {
-        style,
+        style: currentBlockStyle(e),
         empty: e.isEmpty,
         bold: e.isActive('bold'),
         italic: e.isActive('italic'),
@@ -480,7 +473,7 @@ export function Ribbon({
   // polish/tidy act on the selection when one exists (read at click time; the
   // mousedown preventDefault below keeps the selection alive); summarize stays whole-doc
   const hasSelection = () => !(editor?.state.selection.empty ?? true)
-  const aiPresets = [
+  const allAiPresets = [
     { kind: 'summarize', btn: 'aiSummarizeBtn', prompt: () => t('aiSummarizePrompt') },
     {
       kind: 'polish',
@@ -494,6 +487,7 @@ export function Ribbon({
     },
     { kind: 'mindmap', btn: 'aiMindMapBtn', prompt: () => t('aiMindMapPrompt') },
   ] as const
+  const aiPresets: readonly (typeof allAiPresets)[number][] = aiOn ? allAiPresets : []
 
   // the right-hand view tools, in row order; when the band runs out of room
   // the trailing ones move behind the More button instead of off-screen
@@ -512,6 +506,19 @@ export function Ribbon({
             onClick={onToggleSource}
           >
             <IconSourceCode size={ICON} />
+          </IconBtn>
+        ),
+      },
+      {
+        key: 'split',
+        node: (
+          <IconBtn
+            title={t('splitWindow')}
+            active={splitOpen}
+            disabled={disabled || sourceViewOpen}
+            onClick={onToggleSplit}
+          >
+            <IconSplit size={ICON} />
           </IconBtn>
         ),
       },
@@ -611,7 +618,7 @@ export function Ribbon({
   })
   // with every view tool folded, the AI entries drop their labels; past that the
   // band closes up, the style box narrows and the AI presets join the view tools
-  const aiEntryKeys = ['assistant', ...aiPresets.map((p) => p.kind)]
+  const aiEntryKeys = aiOn ? ['assistant', ...aiPresets.map((p) => p.kind)] : []
   const fold = useRibbonFold(
     bodyRef,
     viewRowRef,
@@ -629,7 +636,7 @@ export function Ribbon({
   const inlinePresets = aiPresets.slice(0, aiPresets.length - fold.aiFold)
   const foldedPresets = aiPresets.slice(aiPresets.length - fold.aiFold)
   const foldedCount = foldedTools.length + foldedPresets.length
-  const styleLabel = t(STYLE_LABEL[state?.style ?? 'paragraph'])
+  const styleLabel = t(BLOCK_STYLE_LABEL[state?.style ?? 'paragraph'])
 
   const presetButton = ({ kind, btn, prompt }: (typeof aiPresets)[number]) => (
     <button
@@ -718,6 +725,16 @@ export function Ribbon({
         >
           <IconSearch size={16} />
         </button>
+        <QuickPrintButton
+          lang={lang}
+          disabled={disabled}
+          listPrinters={listPrinters}
+          prefStore={quickPrintPrefStore}
+          getPageCount={getPrintPageCount}
+          onOpenDialog={onOpenPrintDialog}
+          onQuickPrint={onQuickPrint}
+          onNoPrinter={onQuickPrintNotice}
+        />
         <label className={`autosave-toggle${autoSave ? ' on' : ''}`} data-tip={t('autoSaveTip')}>
           <span className="autosave-knob" />
           <span className="autosave-text">{t('autoSave')}</span>
@@ -731,27 +748,31 @@ export function Ribbon({
       </div>
 
       <div className={`ribbon-body${fold.tight ? ' tight' : ''}`} data-ribbon-body="" ref={bodyRef}>
-        <div className="ribbon-group">
-          <div className="ribbon-group-items">
-            <button
-              type="button"
-              className={`rb-big ai-entry${aiOpen ? ' active' : ''}${isCompact('assistant') ? ' compact' : ''}`}
-              data-tip={t('aiOpenAssistant')}
-              data-fold-key="assistant"
-              disabled={disabled}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={onToggleAi}
-            >
-              <span className="rb-big-icon">
-                <AiMark size={26} />
-              </span>
-              <span>{aiSubscriptionText(lang, 'aiAssistant')}</span>
-            </button>
-            {inlinePresets.map(presetButton)}
-          </div>
-        </div>
+        {aiOn && (
+          <>
+            <div className="ribbon-group">
+              <div className="ribbon-group-items">
+                <button
+                  type="button"
+                  className={`rb-big ai-entry${aiOpen ? ' active' : ''}${isCompact('assistant') ? ' compact' : ''}`}
+                  data-tip={t('aiOpenAssistant')}
+                  data-fold-key="assistant"
+                  disabled={disabled}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={onToggleAi}
+                >
+                  <span className="rb-big-icon">
+                    <AiMark size={26} />
+                  </span>
+                  <span>{aiSubscriptionText(lang, 'aiAssistant')}</span>
+                </button>
+                {inlinePresets.map(presetButton)}
+              </div>
+            </div>
 
-        <div className="rb-sep" />
+            <div className="rb-sep" />
+          </>
+        )}
 
         {!sourceMode && (
           <div className="ribbon-group">
@@ -761,9 +782,9 @@ export function Ribbon({
                 value={state?.style ?? 'paragraph'}
                 tip={fold.style ? styleLabel : undefined}
                 disabled={off}
-                options={(Object.keys(STYLE_LABEL) as BlockStyle[]).map((s) => ({
+                options={BLOCK_STYLES.map((s) => ({
                   value: s,
-                  label: t(STYLE_LABEL[s]),
+                  label: t(BLOCK_STYLE_LABEL[s]),
                 }))}
                 onPick={(s) => editor && applyBlockStyle(editor, s)}
               />
@@ -952,7 +973,7 @@ export function Ribbon({
             )}
             {/* never folds: whether withholding is on decides what the model is
                 sent, so its state stays in sight at every width */}
-            {!sourceMode && (
+            {!sourceMode && aiOn && (
               <IconBtn
                 title={t('redactEnable')}
                 active={redactEnabled}

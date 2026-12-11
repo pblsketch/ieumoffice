@@ -20,6 +20,7 @@ import { he } from './webdav/he'
 import { hi } from './webdav/hi'
 import { zhTW } from './webdav/zh-TW'
 import { vi } from './webdav/vi'
+import { tr } from './webdav/tr'
 
 /**
  * WebDAV on the home screen and in Settings → Integrations: adding servers,
@@ -47,6 +48,7 @@ export const webdavUiStrings = defineStrings({
   hi,
   'zh-TW': zhTW,
   vi,
+  tr,
 })
 
 export type WebDavStringKey = keyof typeof zh

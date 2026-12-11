@@ -544,6 +544,11 @@ export const th = {
   appSavingEdits: 'กำลังบันทึกการแก้ไข {count} รายการ…',
   appSaveCanceled: 'ยกเลิกการบันทึกแล้ว',
   appSaved: 'บันทึกแล้ว',
+  appEditWhileSaving: 'กำลังบันทึกอยู่ โปรดลองอีกครั้งเมื่อเสร็จแล้ว',
+  appTypedWhileSaving: 'เซลล์ที่พิมพ์ระหว่างการบันทึกยังไม่ได้บันทึก',
+  appChangeWhileSavingLost: 'ไม่สามารถเก็บการเปลี่ยนแปลงที่ทำระหว่างการบันทึกไว้ได้ โปรดทำอีกครั้ง',
+  appSaveOtherWorkbook: 'การบันทึกนี้เป็นของสมุดงานที่ไม่ได้เปิดอยู่แล้ว จึงยกเลิก',
+  appPictureSheetGone: 'ไม่มีแผ่นงานที่วางรูปภาพไว้แล้ว',
   appSaveFailed: 'บันทึกเวิร์กบุ๊กไม่ได้',
   appCfRuleUnsaveable:
     'กฎการจัดรูปแบบตามเงื่อนไขนี้ไม่สามารถบันทึกเป็น xlsx ได้ — โปรดใช้กฎประเภทอื่น',
@@ -1288,6 +1293,8 @@ export const th = {
   appBorderBottom: 'เส้นขอบล่าง',
   appBorderLeft: 'เส้นขอบซ้าย',
   appBorderRight: 'เส้นขอบขวา',
+  appBorderDiagonalDown: '＼ เส้นทแยงลง',
+  appBorderDiagonalUp: '／ เส้นทแยงขึ้น',
   appBorderNone: 'ไม่มีเส้นขอบ',
   appBorderColor: 'สีเส้นขอบ',
   appGroupAlignment: 'การจัดแนว',
@@ -1536,4 +1543,11 @@ export const th = {
   // ── ODS import ──
   appOdsImportNotice: 'เปิด ODS เป็นสำเนา xlsx การบันทึกจะเขียนไฟล์ xlsx',
   appOdsFormulasDropped: 'เก็บไว้เฉพาะค่าใน {count} สูตร',
+  appWorkbookLoadFailedTitle: 'ไม่สามารถเปิดเวิร์กบุ๊กใหม่ได้',
+  appWorkbookLoadFailedBody:
+    'การสร้างหรือโหลดไฟล์เวิร์กบุ๊กล้มเหลว หยุดการแก้ไขชั่วคราวเพื่อป้องกันข้อมูลสูญหาย',
+  appWorkbookLoadRetry: 'ลองอีกครั้ง',
+  appChartFilterApplied: 'ใช้ตัวกรองแล้ว: {value}',
+  appChartFilterCleared: 'ล้างตัวกรองแล้ว: {value}',
+  appChartFilterBroken: 'ไม่พบเซลล์ตัวกรองที่เชื่อมโยง จึงล้างตัวกรองเมื่อคลิกแล้ว',
 } satisfies Record<keyof typeof zh, string>

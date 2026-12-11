@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   AiCodexNotice,
@@ -15,7 +15,6 @@ import {
 import type { Lang } from '@genoffice/i18n'
 import { AI_SUBSCRIPTION_PROVIDERS, selectAiProvider } from '@genoffice/ai-provider/browser'
 import type { AiSettings, AiSubscriptionProviderId } from '@genoffice/ai-provider/browser'
-import { FreeAiCards } from './FreeAiCards'
 import { LocalAiSection } from './LocalAiSection'
 import type { TFunc } from './locale'
 import type { SubscriptionConnection } from './subscription-client'
@@ -179,13 +178,17 @@ export function AiSection({
   connection: SubscriptionConnection
   /** open with Advanced expanded on this area (an outside entry point asked for a key block) */
   openTab?: AdvancedTab | undefined
-  /** the key pane of an Advanced area */
-  advanced: (tab: AdvancedTab) => ReactNode
+  /**
+   * the key pane of an Advanced area; `showCard` brings up one connection
+   * card above, the existing place to connect that provider
+   */
+  advanced: (tab: AdvancedTab, showCard: (provider: AiSubscriptionProviderId) => void) => ReactNode
 }) {
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [advancedOpen, setAdvancedOpen] = useState(openTab !== undefined)
   const [tab, setTab] = useState<AdvancedTab>(openTab ?? 'model')
   const [noticeOpen, setNoticeOpen] = useState(false)
+  const cardsRef = useRef<HTMLDivElement>(null)
   /** the automatic-requests switch was pressed while off: the warning is up, nothing is saved yet */
   const [headlessAsked, setHeadlessAsked] = useState(false)
   /** an account action was pressed on a card: its confirmation is up, nothing has run yet */
@@ -224,6 +227,16 @@ export function AiSection({
   }
 
   const { statuses, busy, failed } = connection
+
+  /** scroll a connection card into view and put the focus on its first button; nothing starts */
+  const showCard = (provider: AiSubscriptionProviderId) => {
+    const card = cardsRef.current?.querySelector<HTMLElement>(
+      `.ai-sub-card[data-provider="${provider}"]`,
+    )
+    if (!card) return
+    card.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    card.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+  }
   const acceptMetered = (provider: AiSubscriptionProviderId) => {
     // the main process stores the acceptance; re-read so "AI to use" lists it
     void connection.acceptMetered(provider).then(() =>
@@ -259,7 +272,7 @@ export function AiSection({
       <h3 className="set-pane-title">{t('setSecAi')}</h3>
       <h4 className="set-pane-subtitle set-sub-title">{t('setSubTitle')}</h4>
       <div className="set-field-desc set-ai-note">{aiSubscriptionText(lang, 'connectBody')}</div>
-      <div className="set-sub-cards">
+      <div className="set-sub-cards" ref={cardsRef}>
         {AI_SUBSCRIPTION_PROVIDERS.map((provider) => (
           <Fragment key={provider}>
             <AiSubscriptionCard
@@ -342,11 +355,6 @@ export function AiSection({
           </Fragment>
         ))}
       </div>
-      <h4 className="set-pane-subtitle set-sub-title free-ai-title" id="set-free-ai">
-        {t('setFreeTitle')}
-      </h4>
-      <div className="set-field-desc set-ai-note">{t('setFreeDesc')}</div>
-      <FreeAiCards t={t} />
       {settings && <LocalAiSection t={t} settings={settings} onApply={change} />}
       {settings && (
         <>
@@ -419,7 +427,7 @@ export function AiSection({
             strokeLinejoin="round"
           />
         </svg>
-        {t('setAiAdvanced')}
+        {t('setAiAdvanced')} · {t('setAiApiKey')}
       </button>
       <div className="set-field-desc">{t('setAiAdvancedDesc')}</div>
       {advancedOpen && (
@@ -493,7 +501,7 @@ export function AiSection({
               </button>
             ))}
           </div>
-          {advanced(tab)}
+          {advanced(tab, showCard)}
         </>
       )}
     </>

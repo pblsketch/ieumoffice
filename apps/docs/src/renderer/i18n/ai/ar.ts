@@ -66,8 +66,6 @@ export const ar = {
   aiEmptyTitle: 'دع الذكاء الاصطناعي يساعدك في الكتابة والتحرير',
   aiEmptyBody1: 'يمكنك إعطاء تعليمات أو طرح سؤال مباشرة؛',
   aiEmptyBody2: 'عند تحديد نص، تُطبَّق أوامر إعادة الكتابة على التحديد.',
-  aiNoHidingNote:
-    'لا يمكن في هذا المحرر إخفاء أجزاء من المستند عن الذكاء الاصطناعي: يُرسَل ما يشمله الطلب كما هو.',
   aiStarterWeeklyReport: 'اكتب لي تقريرًا أسبوعيًا عن المشروع',
   aiStarterLaunchPost: 'اكتب إعلانًا عن إطلاق منتج',
   aiStarterEventOutline: 'أعدّ مخططًا لخطة فعالية',
@@ -80,7 +78,6 @@ export const ar = {
   aiCopied: 'تم النسخ',
   aiRegenerateTitle: 'إعادة الإنشاء',
   aiSnapshotsTitle: 'لقطات الإصدارات',
-  aiRollback: 'استرجاع',
   aiScopeSelected: 'تم تحديد {count} فقرة',
   aiScopeEmptyDoc: 'مستند فارغ',
   aiScopeCursor: 'عند المؤشر',

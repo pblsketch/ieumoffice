@@ -46,12 +46,14 @@ export const ms = {
     'Log masuk ini menggunakan kunci API atau akaun bayar ikut guna, atau jenisnya tidak dapat disahkan. Dengan "Guna juga", AI berjalan melalui sambungan ini dan setiap permintaan dicaj kepada akaun tersebut.',
   connectTitle: 'Sambungkan AI untuk bermula',
   connectBody:
-    'AI berjalan dengan langganan Claude atau ChatGPT yang anda sudah ada. Kunci API tidak diperlukan.',
+    'AI berjalan dengan langganan Claude, ChatGPT atau Google Antigravity yang sudah anda miliki. Tiada kunci API diperlukan.',
   connectProviderTitle: 'Sambungan {provider} tidak boleh digunakan sekarang',
+  connectRequestHeld:
+    'Permintaan anda akan dihantar sebaik sahaja sambungan berfungsi. Jika anda mengubah teks, ia tidak akan dihantar secara automatik.',
   connectKeyBody:
     'Persediaan {provider} belum selesai. Lengkapkannya dalam Tetapan, atau pilih AI lain.',
   errNotConnected:
-    'Tiada AI yang disambungkan. Sambungkan langganan Claude atau Codex, atau AI percuma, dahulu.',
+    'Tiada AI yang disambungkan. Sambungkan langganan Claude, ChatGPT, Codex atau Antigravity, atau AI percuma terlebih dahulu.',
   errNotInstalled: 'Program {provider} tidak ditemui pada PC ini.',
   errSignedOut: 'Log masuk {provider} telah tamat. Log masuk semula untuk meneruskan.',
   errRateLimit: 'Had langganan {provider} telah habis digunakan.',
@@ -69,7 +71,7 @@ export const ms = {
     'Had sejam bagi permintaan automatik telah dicapai. Permintaan boleh dibuat semula pada {time}.',
   connectFreeHint:
     'Tiada langganan? Anda boleh menyambungkan AI percuma dalam Tetapan dalam masa kira-kira seminit.',
-  actionConnectFree: 'Sambungkan AI percuma',
+  actionConnectFree: 'Sambung dengan kunci API',
   errFreeLimit:
     'Peruntukan percuma hari ini telah habis. Cuba lagi esok, atau pilih AI lain dalam Tetapan.',
   errFreeLimitReset:
@@ -84,7 +86,7 @@ export const ms = {
   usageWindowSevenDay: 'Had 7 hari',
   noticeTitle: 'Sebelum menggunakan AI dengan langganan anda',
   noticeSend:
-    'Kandungan dokumen dan perbualan anda dihantar kepada Anthropic atau OpenAI di bawah akaun anda sendiri. Setiap permintaan juga membawa nama, tajuk dan penerangan setiap kemahiran yang ditetapkan kepada "AI tentukan"; kemahiran yang digunakan dan fail kemahiran yang dibaca oleh AI turut dihantar.',
+    'Kandungan dokumen dan perbualan anda dihantar kepada Anthropic, OpenAI atau Google di bawah akaun anda sendiri. Setiap permintaan juga membawa nama, tajuk dan penerangan setiap kemahiran yang ditetapkan kepada "AI tentukan"; kemahiran yang digunakan dan fail kemahiran yang dibaca oleh AI turut dihantar.',
   noticeTraining:
     'Sama ada kandungan itu digunakan untuk melatih AI ditentukan oleh tetapan akaun anda sendiri di syarikat tersebut.',
   noticeCodexHistory:
@@ -111,7 +113,7 @@ export const ms = {
   guidePathCodexTitle: 'Saya guna ChatGPT',
   guidePathCodexBody:
     'Log masuk ke program Codex OpenAI dengan akaun ChatGPT anda. Pelan percuma hanya membenarkan sedikit penggunaan.',
-  guidePathFreeTitle: 'Belum ada kedua-duanya',
+  guidePathFreeTitle: 'Belum ada mana-mana',
   guidePathFreeBody:
     'Sambungkan AI percuma dalam masa kira-kira seminit. Semasa anda menggunakannya secara percuma, kandungan yang anda hantar mungkin digunakan untuk menambah baik AI syarikat itu.',
   guideBack: 'Pilih cara lain',
@@ -123,7 +125,7 @@ export const ms = {
   stepLogin: 'Log masuk',
   stepReady: 'Disambungkan',
   installReturnNote:
-    'Apabila pemasangan dalam tetingkap itu selesai, kembali ke sini. Aplikasi akan menyemak semula dengan sendiri.',
+    'Semasa memuat turun, tetingkap itu mungkin tidak memaparkan apa-apa selama beberapa minit. Biarkan ia terbuka. Apabila pemasangan selesai, kembali ke sini. Aplikasi akan menyemak semula dengan sendiri.',
   loginHowNote:
     'Pelayar akan dibuka apabila anda menekannya. Log masuk dengan akaun {vendor} anda dan tekan Benarkan; sambungan akan selesai dengan sendiri.',
   signingInStalledNote:
@@ -193,4 +195,11 @@ export const ms = {
   errOffInApp:
     '{provider} dimatikan dalam aplikasi ini, jadi tiada apa yang dijalankan. Anda boleh menggunakannya semula di Tetapan → AI.',
   guideBadgeOff: 'Dimatikan',
+  guidePathAntigravityTitle: 'Saya guna Google Antigravity',
+  guidePathAntigravityBody:
+    'Log masuk ke program Antigravity daripada Google dengan akaun Google anda untuk menggunakan pelan Google AI anda.',
+  antigravityCardNote:
+    'Berjalan dalam panel AI dan mod Ejen melalui protokol ACP rasmi Antigravity CLI. Menurut terma Google, pekerja dan kontraktor Google boleh melihat kandungan yang ditukar, dan kandungan itu boleh digunakan untuk menambah baik produk Google, jadi jangan hantar bahan sulit. Penggunaan untuk penambahbaikan ditetapkan dalam tetapan Antigravity. Hanya untuk umur 18 tahun ke atas. Apabila dijalankan daripada aplikasi ini, kredit AI tidak digunakan selepas had pelan dicapai.',
+  errChatOnly:
+    'Sambungan {provider} hanya berfungsi dalam sembang AI. Untuk tugas ini, pilih AI lain di Tetapan → AI.',
 } satisfies Record<keyof typeof zh, string>

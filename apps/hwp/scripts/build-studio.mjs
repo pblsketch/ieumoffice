@@ -32,8 +32,13 @@ import {
   CLIPBOARD_HTML_MODULE,
   FORMAT_COPY_MODULE,
   HANCOM_KEYS_MODULE,
+  NOTE_TEXT_MODULE,
   PC_FONTS_MODULE,
+  RULER_MARKS_MODULE,
+  SPLIT_WINDOW_MODULE,
   STUDIO_PATCHES,
+  TEXTBOX_EDIT_MODULE,
+  WHEEL_ZOOM_MODULE,
   missingHancomCommands,
   missingPluginHooks,
   rhwpPatches,
@@ -63,6 +68,7 @@ const PINNED_COMMITS = {
   'v0.8.7': '1a76570e833917d15817415a53c09ad61ab3203f',
   'devel-7d06d5c70': '7d06d5c706f1d89f1662e739abf2b1b25d2a98e4',
   'v0.9.0': 'c9095c5f67632e6721e800ccc7fb43ea49d26682',
+  'v0.9.1': '981ce66b4183b13c1a3b5907e04a8969c8c42034',
 }
 /**
  * Only what the build reads. The repository also carries gigabytes of sample
@@ -94,6 +100,12 @@ const HANCOM_KEYS = join(PLUGIN_DIR, 'hancom-keys.mjs')
 const FORMAT_COPY = join(PLUGIN_DIR, 'format-copy.mjs')
 const CLIPBOARD_HTML = join(PLUGIN_DIR, 'clipboard-html.mjs')
 const PC_FONTS = join(PLUGIN_DIR, 'pc-fonts.mjs')
+const NOTE_TEXT = join(PLUGIN_DIR, 'note-text.mjs')
+const TEXTBOX_EDIT = join(PLUGIN_DIR, 'textbox-edit.mjs')
+const RULER_MARKS = join(PLUGIN_DIR, 'ruler-marks.mjs')
+const SPLIT_WINDOW = join(PLUGIN_DIR, 'split-window.mjs')
+/** The Ctrl+wheel zoom steps every editor shares; it has no imports, so the studio takes it as is. */
+const WHEEL_ZOOM = join(APP, '..', '..', 'packages', 'ui', 'src', 'wheel-zoom.ts')
 const HANJA_CACHE = join(APP, 'node_modules', '.cache', 'libhangul-hanja')
 const STAMP = join(OUT, '.stamp')
 
@@ -122,6 +134,8 @@ function stampValue() {
     hash.update(file)
     hash.update(readFileSync(join(PLUGIN_DIR, file)))
   }
+  // the shared wheel-zoom module lives outside studio-plugin/ and is compiled in too
+  hash.update(readFileSync(WHEEL_ZOOM))
   hash.update(HANJA_COMMIT)
   // and so is the engine: a rebuilt WASM must reach the studio
   hash.update(readFileSync(join(CORE_DIR, 'rhwp_bg.wasm')))
@@ -250,6 +264,11 @@ async function buildStudio() {
         [FORMAT_COPY_MODULE]: FORMAT_COPY,
         [CLIPBOARD_HTML_MODULE]: CLIPBOARD_HTML,
         [PC_FONTS_MODULE]: PC_FONTS,
+        [NOTE_TEXT_MODULE]: NOTE_TEXT,
+        [TEXTBOX_EDIT_MODULE]: TEXTBOX_EDIT,
+        [RULER_MARKS_MODULE]: RULER_MARKS,
+        [SPLIT_WINDOW_MODULE]: SPLIT_WINDOW,
+        [WHEEL_ZOOM_MODULE]: WHEEL_ZOOM,
       },
     },
     // upstream registers a service worker for its website build; this build

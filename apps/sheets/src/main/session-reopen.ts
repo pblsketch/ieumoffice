@@ -14,6 +14,8 @@
  * So a re-open first looks for the session it continues and opens its twin:
  * the same backing file with the same memory of how it was opened.
  */
+import type { DocumentPassword } from '@genoffice/electron-utils/document-password'
+
 export interface ReopenableSession {
   readonly path: string
   readonly suggestSaveAs?: string
@@ -23,7 +25,7 @@ export interface ReopenableSession {
   readonly restoreTarget?: string
   readonly emptySource?: boolean
   readonly unsavedNew?: boolean
-  readonly password?: string
+  readonly openPassword?: DocumentPassword
   readonly recoveryIdentity?: unknown
   readonly recoveryOriginalPath?: string
   readonly unsavedRestore?: boolean
@@ -40,7 +42,7 @@ const CARRIED = [
   'restoreTarget',
   'emptySource',
   'unsavedNew',
-  'password',
+  'openPassword',
   'recoveryIdentity',
   'recoveryOriginalPath',
   'unsavedRestore',
@@ -64,7 +66,8 @@ function remembersItsOpen(session: ReopenableSession): boolean {
     session.importTempDir !== undefined ||
     session.restoreTarget !== undefined ||
     session.unsavedNew === true ||
-    session.password !== undefined ||
+    session.openPassword?.status.pending === true ||
+    session.openPassword?.status.protected === true ||
     session.unsavedRestore === true ||
     session.odsSourcePath !== undefined
   )

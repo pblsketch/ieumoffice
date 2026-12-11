@@ -27,7 +27,7 @@ const zh = {
   pagePickedTitle: '已选择文件',
   pagePickedBody: '可以关闭此标签页并返回 GenOffice。',
   freeAiDocRefusal:
-    '此文档是 Google 云端硬盘文件的副本，而当前使用的 AI 是可能用收到的内容训练模型的免费连接。请选择其他 AI 来处理此文档。',
+    '免费 AI 连接可能会用收到的内容进行训练，因此不会向其发送云端硬盘文件。请先选择其他 AI',
   ok: '确定',
 }
 
@@ -57,7 +57,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'Files chosen',
     pagePickedBody: 'You can close this tab and go back to GenOffice.',
     freeAiDocRefusal:
-      'This document is a copy of a Google Drive file, and the AI in use is a free connection that may train on what it receives. Choose another AI to work on this document.',
+      'Drive files are not given to a free AI connection, which may train on them. Choose another AI first',
     ok: 'OK',
   } satisfies Keys,
   ja: {
@@ -82,7 +82,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'ファイルを選びました',
     pagePickedBody: 'このタブを閉じて GenOffice に戻ってください。',
     freeAiDocRefusal:
-      'この文書は Google ドライブのファイルのコピーで、使用中の AI は受け取った内容を学習に使う可能性がある無料接続です。この文書は別の AI を選んで任せてください。',
+      '無料の AI 接続は受け取った内容を学習に使うことがあるため、ドライブのファイルは送りません。先に別の AI を選んでください',
     ok: 'OK',
   } satisfies Keys,
   ko: {
@@ -107,7 +107,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: '파일을 골랐습니다',
     pagePickedBody: '이 탭을 닫고 GenOffice로 돌아가세요.',
     freeAiDocRefusal:
-      '이 문서는 Google 드라이브 파일의 사본이고, 지금 쓰는 AI는 받은 내용을 학습에 쓸 수 있는 무료 연결입니다. 이 문서는 다른 AI를 골라 맡기세요.',
+      '무료 AI 연결은 받은 내용을 학습에 쓸 수 있어 드라이브 파일을 보내지 않습니다. 다른 AI를 먼저 고르세요',
     ok: '확인',
   } satisfies Keys,
   fr: {
@@ -132,7 +132,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'Fichiers choisis',
     pagePickedBody: 'Vous pouvez fermer cet onglet et revenir à GenOffice.',
     freeAiDocRefusal:
-      'Ce document est une copie d’un fichier Google Drive, et l’IA utilisée est une connexion gratuite qui peut s’entraîner sur ce qu’elle reçoit. Choisissez une autre IA pour ce document.',
+      'Les fichiers Drive ne sont pas transmis à une connexion d’IA gratuite, qui peut s’en servir pour l’entraînement. Choisissez d’abord une autre IA',
     ok: 'OK',
   } satisfies Keys,
   de: {
@@ -158,7 +158,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'Dateien ausgewählt',
     pagePickedBody: 'Sie können diesen Tab schließen und zu GenOffice zurückkehren.',
     freeAiDocRefusal:
-      'Dieses Dokument ist eine Kopie einer Google-Drive-Datei, und die verwendete KI ist eine kostenlose Verbindung, die mit dem Erhaltenen trainieren kann. Wählen Sie für dieses Dokument eine andere KI.',
+      'Drive-Dateien gehen nicht an eine kostenlose KI-Verbindung, die damit trainieren kann. Wählen Sie zuerst eine andere KI',
     ok: 'OK',
   } satisfies Keys,
   es: {
@@ -183,7 +183,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'Archivos elegidos',
     pagePickedBody: 'Puedes cerrar esta pestaña y volver a GenOffice.',
     freeAiDocRefusal:
-      'Este documento es una copia de un archivo de Google Drive, y la IA en uso es una conexión gratuita que puede entrenarse con lo que recibe. Elija otra IA para este documento.',
+      'Los archivos de Drive no se envían a una conexión de IA gratuita, que puede entrenar con ellos. Elige otra IA primero',
     ok: 'Aceptar',
   } satisfies Keys,
   th: {
@@ -208,7 +208,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'เลือกไฟล์แล้ว',
     pagePickedBody: 'ปิดแท็บนี้แล้วกลับไปที่ GenOffice ได้เลย',
     freeAiDocRefusal:
-      'เอกสารนี้เป็นสำเนาของไฟล์ใน Google ไดรฟ์ และ AI ที่ใช้อยู่เป็นการเชื่อมต่อฟรีที่อาจนำสิ่งที่ได้รับไปฝึกโมเดล โปรดเลือก AI อื่นสำหรับเอกสารนี้',
+      'จะไม่ส่งไฟล์ในไดรฟ์ไปยังการเชื่อมต่อ AI ฟรี เพราะอาจนำไปฝึกโมเดล โปรดเลือก AI อื่นก่อน',
     ok: 'ตกลง',
   } satisfies Keys,
   id: {
@@ -233,7 +233,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'File sudah dipilih',
     pagePickedBody: 'Anda dapat menutup tab ini dan kembali ke GenOffice.',
     freeAiDocRefusal:
-      'Dokumen ini adalah salinan file Google Drive, dan AI yang dipakai adalah koneksi gratis yang mungkin melatih model dengan isi yang diterimanya. Pilih AI lain untuk dokumen ini.',
+      'File Drive tidak diberikan ke koneksi AI gratis, yang dapat memakainya untuk pelatihan. Pilih AI lain dulu',
     ok: 'OK',
   } satisfies Keys,
   ru: {
@@ -258,7 +258,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'Файлы выбраны',
     pagePickedBody: 'Можно закрыть эту вкладку и вернуться в GenOffice.',
     freeAiDocRefusal:
-      'Этот документ — копия файла с Google Диска, а используемый ИИ — бесплатное подключение, которое может обучаться на полученном. Выберите для этого документа другой ИИ.',
+      'Бесплатному ИИ-подключению файлы с Диска не передаются: оно может обучаться на них. Сначала выберите другой ИИ',
     ok: 'ОК',
   } satisfies Keys,
   ar: {
@@ -283,7 +283,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'تم اختيار الملفات',
     pagePickedBody: 'يمكنك إغلاق علامة التبويب هذه والعودة إلى GenOffice.',
     freeAiDocRefusal:
-      'هذا المستند نسخة من ملف في Google Drive، والذكاء الاصطناعي المستخدم اتصال مجاني قد يدرّب نماذجه على ما يتلقاه. اختر ذكاءً اصطناعيًا آخر للعمل على هذا المستند.',
+      'لا تُعطى ملفات Drive لاتصال ذكاء اصطناعي مجاني، فقد يستخدمها للتدريب. اختر ذكاءً اصطناعيًا آخر أولًا',
     ok: 'موافق',
   } satisfies Keys,
   pt: {
@@ -308,7 +308,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'Arquivos escolhidos',
     pagePickedBody: 'Pode fechar esta aba e voltar ao GenOffice.',
     freeAiDocRefusal:
-      'Este documento é uma cópia de um arquivo do Google Drive, e a IA em uso é uma conexão gratuita que pode treinar com o que recebe. Escolha outra IA para este documento.',
+      'Arquivos do Drive não são enviados a uma conexão de IA gratuita, que pode treinar com eles. Escolha outra IA primeiro',
     ok: 'OK',
   } satisfies Keys,
   it: {
@@ -333,7 +333,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'File scelti',
     pagePickedBody: 'Puoi chiudere questa scheda e tornare a GenOffice.',
     freeAiDocRefusal:
-      'Questo documento è una copia di un file di Google Drive e l’IA in uso è una connessione gratuita che può addestrarsi su ciò che riceve. Scegli un’altra IA per questo documento.',
+      'I file di Drive non vengono dati a una connessione IA gratuita, che può usarli per l’addestramento. Scegli prima un’altra IA',
     ok: 'OK',
   } satisfies Keys,
   pl: {
@@ -358,7 +358,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'Wybrano pliki',
     pagePickedBody: 'Możesz zamknąć tę kartę i wrócić do GenOffice.',
     freeAiDocRefusal:
-      'Ten dokument jest kopią pliku z Dysku Google, a używana AI to bezpłatne połączenie, które może trenować na otrzymanych treściach. Wybierz inną AI do pracy z tym dokumentem.',
+      'Pliki z Dysku nie trafiają do darmowego połączenia AI, które może na nich trenować. Najpierw wybierz inne AI',
     ok: 'OK',
   } satisfies Keys,
   cs: {
@@ -383,7 +383,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'Soubory vybrány',
     pagePickedBody: 'Tuto kartu můžete zavřít a vrátit se do GenOffice.',
     freeAiDocRefusal:
-      'Tento dokument je kopií souboru z Disku Google a používaná AI je bezplatné připojení, které se může učit z obdrženého obsahu. Pro tento dokument zvolte jinou AI.',
+      'Soubory z Disku se bezplatnému připojení AI nedávají, protože na nich může trénovat. Nejdřív vyberte jinou AI',
     ok: 'OK',
   } satisfies Keys,
   nl: {
@@ -408,7 +408,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'Bestanden gekozen',
     pagePickedBody: 'Je kunt dit tabblad sluiten en teruggaan naar GenOffice.',
     freeAiDocRefusal:
-      'Dit document is een kopie van een Google Drive-bestand, en de gebruikte AI is een gratis verbinding die kan trainen op wat ze ontvangt. Kies een andere AI voor dit document.',
+      'Drive-bestanden gaan niet naar een gratis AI-verbinding, die erop kan trainen. Kies eerst een andere AI',
     ok: 'OK',
   } satisfies Keys,
   ms: {
@@ -433,7 +433,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'Fail telah dipilih',
     pagePickedBody: 'Anda boleh menutup tab ini dan kembali ke GenOffice.',
     freeAiDocRefusal:
-      'Dokumen ini ialah salinan fail Google Drive, dan AI yang digunakan ialah sambungan percuma yang mungkin melatih model dengan kandungan yang diterimanya. Pilih AI lain untuk dokumen ini.',
+      'Fail Drive tidak diberikan kepada sambungan AI percuma, yang mungkin menggunakannya untuk latihan. Pilih AI lain dahulu',
     ok: 'OK',
   } satisfies Keys,
   he: {
@@ -457,8 +457,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
       'לא ניתן היה להעלות את “{name}” ל-Google Drive. השינויים שמורים במחשב הזה, והאפליקציה תנסה שוב.',
     pagePickedTitle: 'הקבצים נבחרו',
     pagePickedBody: 'אפשר לסגור את הכרטיסייה ולחזור ל-GenOffice.',
-    freeAiDocRefusal:
-      'מסמך זה הוא עותק של קובץ מ-Google Drive, וה-AI שבשימוש הוא חיבור חינמי שעשוי להתאמן על מה שהוא מקבל. בחרו AI אחר כדי לעבוד על מסמך זה.',
+    freeAiDocRefusal: 'קובצי Drive לא נשלחים לחיבור AI חינמי, שעלול להתאמן עליהם. בחרו קודם AI אחר',
     ok: 'אישור',
   } satisfies Keys,
   hi: {
@@ -483,7 +482,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'फ़ाइलें चुन ली गईं',
     pagePickedBody: 'आप यह टैब बंद करके GenOffice पर लौट सकते हैं।',
     freeAiDocRefusal:
-      'यह दस्तावेज़ Google Drive की एक फ़ाइल की प्रति है, और इस्तेमाल हो रहा AI एक मुफ़्त कनेक्शन है जो मिली सामग्री पर प्रशिक्षण कर सकता है। इस दस्तावेज़ के लिए कोई दूसरा AI चुनें।',
+      'मुफ़्त AI कनेक्शन को Drive फ़ाइलें नहीं दी जातीं, क्योंकि वह उन पर प्रशिक्षण कर सकता है। पहले कोई दूसरा AI चुनें',
     ok: 'ठीक है',
   } satisfies Keys,
   'zh-TW': {
@@ -508,7 +507,7 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: '已選擇檔案',
     pagePickedBody: '可以關閉此分頁並返回 GenOffice。',
     freeAiDocRefusal:
-      '此文件是 Google 雲端硬碟檔案的副本，而目前使用的 AI 是可能用收到的內容訓練模型的免費連線。請選擇其他 AI 來處理此文件。',
+      '免費 AI 連結可能會用收到的內容進行訓練，因此不會傳送雲端硬碟檔案。請先選擇其他 AI',
     ok: '確定',
   } satisfies Keys,
   vi: {
@@ -533,8 +532,33 @@ export const DRIVE_MAIN_STRINGS = defineStrings({
     pagePickedTitle: 'Đã chọn tệp',
     pagePickedBody: 'Bạn có thể đóng thẻ này và quay lại GenOffice.',
     freeAiDocRefusal:
-      'Tài liệu này là bản sao của một tệp Google Drive, còn AI đang dùng là kết nối miễn phí có thể dùng nội dung nhận được để huấn luyện. Hãy chọn AI khác để làm việc với tài liệu này.',
+      'Tệp Drive không được gửi cho kết nối AI miễn phí vì nó có thể dùng chúng để huấn luyện. Hãy chọn AI khác trước',
     ok: 'OK',
+  } satisfies Keys,
+  tr: {
+    pageDoneTitle: 'Google Drive bağlandı',
+    pageDoneBody: "Bu sekmeyi kapatıp GenOffice'e dönebilirsiniz.",
+    pageFailedTitle: 'Google Drive bağlanmadı',
+    pageFailedBody: "GenOffice'e dönüp tekrar deneyin.",
+    dialogTitle: 'Google Drive',
+    askChanged: '“{name}” siz açtıktan sonra Google Drive üzerinde değiştirildi.',
+    askReadOnly: '“{name}” dosyasını Google Drive üzerinde düzenleyemezsiniz.',
+    askGone: '“{name}” artık Google Drive üzerinde değil veya bu hesap onu göremiyor.',
+    askDetail: "Değişiklikleriniz bu PC'de kaydedildi. Drive üzerinde ne yapılsın?",
+    btnOverwrite: 'Drive üzerindekinin üzerine yaz',
+    btnCopy: "Drive'a kopya kaydet",
+    btnLocal: "Yalnızca bu PC'de sakla",
+    copySuffix: 'kopya',
+    noticeOfficeCopy:
+      '“{name}” bir Google belgesi olduğu için olduğu gibi bırakıldı. Değişiklikleriniz aynı klasöre “{copyName}” olarak kaydedildi.',
+    noticeCopy: 'Değişiklikleriniz Google Drive üzerine “{copyName}” olarak kaydedildi.',
+    noticeUploadFailed:
+      "“{name}” Google Drive üzerine yüklenemedi. Değişiklikleriniz bu PC'de kaydedildi ve uygulama tekrar deneyecek.",
+    pagePickedTitle: 'Dosyalar seçildi',
+    pagePickedBody: 'Bu sekmeyi kapatıp GenOffice’e dönebilirsiniz.',
+    freeAiDocRefusal:
+      'Drive dosyaları, onlarla eğitim yapabilecek ücretsiz bir AI bağlantısına verilmez. Önce başka bir AI seçin',
+    ok: 'Tamam',
   } satisfies Keys,
 })
 

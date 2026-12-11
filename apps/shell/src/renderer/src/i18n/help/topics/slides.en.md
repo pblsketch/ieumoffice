@@ -2,6 +2,8 @@
 
 Slides is the presentation editor: it opens and saves .pptx files.
 
+**Review → Password to open** (`.pptx`). Changes apply when you save. Previously saved copies keep their passwords.
+
 ## The interface
 
 - **Ribbon**: the Home tab carries insert & format (text box/shape/picture/table/chart), font & paragraph, align & arrange (z-order, align, distribute).
@@ -51,10 +53,12 @@ The menu follows where you right-click:
 
 ## AI generation
 
-- Home's AI Slides card: give a topic or outline and the AI builds the deck.
-- Without an image provider key the AI cannot generate pictures, and a deck uses pictures found by image search instead; see [AI models and settings](help://ai-models).
+- The **Slides** tile on Home: give a topic or outline and the AI builds the deck.
+- When there is no way to make pictures (neither your ChatGPT plan through the Codex program nor an image provider key), the AI cannot generate pictures, and a deck uses pictures found by image search instead; see [AI models and settings](help://ai-models).
 - Keep adjusting with the AI panel afterwards.
 - Right-click a text selection or a picture/video/audio element ▸ **Hide the selection from AI** to keep it out of the model's eyes (details in the AI panel chapter); a slide with hidden content skips the automatic screenshot check.
+
+- Open **Template** in the AI assistant to search by name or filter by purpose. Preview the cover, body, and table or diagram, then choose **Use this style** for the next slides the AI generates.
 
 ## Present and export
 

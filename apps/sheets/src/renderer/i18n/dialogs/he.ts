@@ -687,4 +687,13 @@ export const he = {
   dlgSizeMoveOnly: 'הזז אך אל תשנה גודל עם התאים',
   dlgSizeFixed: 'אל תזיז ואל תשנה גודל עם התאים',
   dlgSizeInvalid: 'הזן גודל וסיבוב חוקיים.',
+  dlgChartClickFilterTitle: 'קשר מסנן בלחיצה',
+  dlgChartClickFilterBind: 'קשר מסנן בלחיצה',
+  dlgChartClickFilterUnbind: 'בטל קישור מסנן בלחיצה',
+  dlgChartClickFilterTarget: 'תא מסנן (רשימה נפתחת)',
+  dlgChartClickFilterAllValue: 'ערך לניקוי (הכול)',
+  dlgChartClickFilterBadge: 'מסנן בלחיצה',
+  dlgSlicerModePivot: 'שדה PivotTable',
+  dlgSlicerModeCell: 'תא מסנן (רשימה נפתחת)',
+  dlgSlicerCellEmpty: 'לא נמצאו תאים עם אימות רשימה נפתחת.',
 } satisfies Record<keyof typeof zh, string>

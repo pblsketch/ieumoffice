@@ -86,7 +86,7 @@ export const pt = {
   dlgQueriesLoaded: '{rows} linhas → {target}',
   dlgQueriesConnectionOnly: 'Somente conexão',
   dlgQueriesNote:
-    'A atualização de consultas ainda não é suportada. Elas ficam guardadas no arquivo, então o Excel ainda pode atualizá-las; as linhas mostradas são os últimos resultados salvos.',
+    'A atualização de consultas ainda não é suportada. Elas ficam salvas no arquivo, então o Excel ainda pode atualizá-las; as linhas mostradas são os últimos resultados salvos.',
   dlgQueriesGoHint: 'Clique para selecionar as linhas carregadas',
   dlgQueriesError: 'Não foi possível ler as conexões da pasta de trabalho: {error}',
   dlgPasteSpecialTitle: 'Colar especial',
@@ -702,4 +702,13 @@ export const pt = {
   dlgSizeMoveOnly: 'Mover mas não dimensionar com as células',
   dlgSizeFixed: 'Não mover nem dimensionar com as células',
   dlgSizeInvalid: 'Introduza um tamanho e uma rotação válidos.',
+  dlgChartClickFilterTitle: 'Vincular filtro por clique',
+  dlgChartClickFilterBind: 'Vincular filtro por clique',
+  dlgChartClickFilterUnbind: 'Desvincular filtro por clique',
+  dlgChartClickFilterTarget: 'Célula de filtro (lista suspensa)',
+  dlgChartClickFilterAllValue: 'Valor para limpar (Todos)',
+  dlgChartClickFilterBadge: 'Filtro por clique',
+  dlgSlicerModePivot: 'Campo da Tabela Dinâmica',
+  dlgSlicerModeCell: 'Célula de filtro (lista suspensa)',
+  dlgSlicerCellEmpty: 'Nenhuma célula com validação de lista suspensa foi encontrada.',
 } satisfies Record<keyof typeof zh, string>

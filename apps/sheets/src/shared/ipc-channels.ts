@@ -5,6 +5,13 @@
 /// schema and the preload's hand-rolled validator (which stays zod-free).
 export const MAX_SAVE_EDITS = 1_000_000
 
+/// Cap on structural ops (row/column inserts, sizes, visibility, outline,
+/// merges) in one save request. Unmerging a sheet journals one op per merged
+/// region and restoring row heights one per line, so a sheet-scale edit runs
+/// into the thousands. The save applies consecutive ops of one kind in a
+/// single pass, so this guards the transfer size, not the save's cost.
+export const MAX_SAVE_STRUCTURAL_OPS = 100_000
+
 /// Above this, the renderer stages edits through the chunked transfer
 /// instead of the inline request: live object graphs cross the context
 /// bridge property by property (~38s for a million edits measured on an M-
@@ -52,6 +59,7 @@ export const IPC_CHANNELS = {
   /** Open explicit paths (chat attachments) as merge-source sessions — no dialog */
   openWorkbooksForMerge: 'workbook:open-for-merge',
   readWorkbookRange: 'workbook:read-range',
+  filterWorkbookRows: 'workbook:filter-rows',
   readWorkbookFormulas: 'workbook:read-formulas',
   /** Sidecar-side Find over the file's chunk index (streamed workbooks) */
   findWorkbookCells: 'workbook:find-cells',
@@ -72,6 +80,8 @@ export const IPC_CHANNELS = {
   readLocalImage: 'shell:read-local-image',
   closeWorkbook: 'workbook:close',
   saveWorkbook: 'workbook:save',
+  openPasswordStatus: 'sheets:open-password-status',
+  requestOpenPassword: 'sheets:request-open-password',
   /** Chunked upload of a large save's cell edits, consumed by the next save */
   saveEditsBegin: 'workbook:save-edits-begin',
   saveEditsChunk: 'workbook:save-edits-chunk',
@@ -108,6 +118,7 @@ export const IPC_CHANNELS = {
   aiChat: 'ai:chat',
   aiStream: 'ai:stream',
   aiStreamCancel: 'ai:stream-cancel',
+  aiToolCancel: 'ai:tool-cancel',
   aiStreamChunk: 'ai:stream-chunk',
   aiImageSearch: 'ai:image-search',
   aiFetchImage: 'ai:fetch-image',
@@ -129,4 +140,8 @@ export const IPC_CHANNELS = {
   filesAddPastedImage: 'sheets:files-add-pasted-image',
   filesRead: 'sheets:files-read',
   filesReadImage: 'sheets:files-read-image',
+  // File-backed new-workbook load error banner & retry (sheets-main.ts)
+  workbookLoadFailed: 'sheets:workbook-load-failed',
+  consumeWorkbookLoadError: 'sheets:consume-workbook-load-error',
+  retryWorkbookLoad: 'sheets:retry-workbook-load',
 } as const

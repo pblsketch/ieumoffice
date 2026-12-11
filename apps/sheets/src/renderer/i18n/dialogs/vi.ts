@@ -695,4 +695,13 @@ export const vi = {
   dlgSizeMoveOnly: 'Di chuyển nhưng không đổi kích thước',
   dlgSizeFixed: 'Không di chuyển hay đổi kích thước',
   dlgSizeInvalid: 'Nhập kích thước và góc xoay hợp lệ.',
+  dlgChartClickFilterTitle: 'Liên kết bộ lọc khi nhấp',
+  dlgChartClickFilterBind: 'Liên kết bộ lọc khi nhấp',
+  dlgChartClickFilterUnbind: 'Hủy liên kết bộ lọc khi nhấp',
+  dlgChartClickFilterTarget: 'Ô bộ lọc (danh sách thả xuống)',
+  dlgChartClickFilterAllValue: 'Giá trị khi xóa lọc (Tất cả)',
+  dlgChartClickFilterBadge: 'Bộ lọc khi nhấp',
+  dlgSlicerModePivot: 'Trường PivotTable',
+  dlgSlicerModeCell: 'Ô bộ lọc (danh sách thả xuống)',
+  dlgSlicerCellEmpty: 'Không tìm thấy ô nào có xác thực danh sách thả xuống.',
 } satisfies Record<keyof typeof zh, string>

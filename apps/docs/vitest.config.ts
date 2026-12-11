@@ -20,6 +20,12 @@ export default defineConfig({
       ),
       '@genoffice/font-metrics': local('../../packages/font-metrics/src/index.ts'),
       // subpath before the bare name: string aliases are prefix replacements
+      '@genoffice/electron-utils/acp-tool-bridge': local(
+        '../../packages/electron-utils/src/acp-tool-bridge.ts',
+      ),
+      '@genoffice/electron-utils/acp-tool-channels': local(
+        '../../packages/electron-utils/src/acp-tool-channels.ts',
+      ),
       '@genoffice/electron-utils/doc-attach-channels': local(
         '../../packages/electron-utils/src/doc-attach-channels.ts',
       ),
@@ -31,6 +37,9 @@ export default defineConfig({
       ),
       '@genoffice/electron-utils/print-job': local(
         '../../packages/electron-utils/src/print-job.ts',
+      ),
+      '@genoffice/electron-utils/print-arranged': local(
+        '../../packages/electron-utils/src/print-arranged.ts',
       ),
       '@genoffice/electron-utils/atomic-write': local(
         '../../packages/electron-utils/src/atomic-write.ts',
@@ -44,8 +53,26 @@ export default defineConfig({
       '@genoffice/electron-utils/template-font-response': local(
         '../../packages/electron-utils/src/template-font-response.ts',
       ),
+      '@genoffice/electron-utils/ui-font-response': local(
+        '../../packages/electron-utils/src/ui-font-response.ts',
+      ),
+      '@genoffice/electron-utils/ui-fonts-dir': local(
+        '../../packages/electron-utils/src/ui-fonts-dir.ts',
+      ),
+      '@genoffice/electron-utils/ai-create-guard': local(
+        '../../packages/electron-utils/src/ai-create-guard.ts',
+      ),
+      '@genoffice/electron-utils/app-choice': local(
+        '../../packages/electron-utils/src/app-choice.ts',
+      ),
       '@genoffice/electron-utils/ai-run-guard': local(
         '../../packages/electron-utils/src/ai-run-guard.ts',
+      ),
+      '@genoffice/electron-utils/ai-activity': local(
+        '../../packages/electron-utils/src/ai-activity.ts',
+      ),
+      '@genoffice/electron-utils/app-choice-bridge': local(
+        '../../packages/electron-utils/src/app-choice-bridge.ts',
       ),
       '@genoffice/electron-utils/generated-images': local(
         '../../packages/electron-utils/src/generated-images.ts',
@@ -80,6 +107,7 @@ export default defineConfig({
       '@genoffice/ai-provider': local('../../packages/ai-provider/src/index.ts'),
       '@genoffice/i18n': local('../../packages/i18n/src/index.ts'),
       '@genoffice/ui/template-fonts': local('../../packages/ui/src/template-fonts.ts'),
+      '@genoffice/ui/ui-fonts': local('../../packages/ui/src/ui-fonts.ts'),
       '@genoffice/ui/ai-subscription-login-window': local(
         '../../packages/ui/src/ai-subscription-login-window.ts',
       ),

@@ -7,10 +7,11 @@ De pdf-editor heeft vijf linttabs: **Start / Annoteren / Bewerken / Pagina's / B
 - Linkerzijbalk: **miniaturen** (klik om te springen, het zichtbare bereik is gemarkeerd) of **overzicht** (bladwijzers, indien aanwezig).
 - Zoom: de verhoudingsknop rechtsonder; ctrl+scrollwiel verandert de zoom in stappen.
 - Zoom bij openen: **Bij openen** op het tabblad Beeld kiest de beginweergave van een pdf die u opent: aan breedte aanpassen, aan pagina aanpassen of een zoom van 50% tot 200%. Een pdf waarvan u de zoom zelf hebt gewijzigd, opent weer met die zoom.
-- De weergave verplaatsen: zet het **Handje** aan (tabbladen Start en Beeld) en sleep om de pagina alle kanten op te verplaatsen. Zolang het aan staat, selecteert slepen geen tekst en opent een gewone klik nog steeds een koppeling. Slepen met de middelste knop (scrollwiel) ingedrukt verplaatst de weergave ook zonder het hulpmiddel. Esc of een ander hulpmiddel zet het uit.
+- De weergave verplaatsen: zet het **Handje** aan (tabbladen Start en Beeld) en sleep om de pagina alle kanten op te verplaatsen. Zolang het aan staat, selecteert slepen geen tekst en opent een gewone klik nog steeds een koppeling. Slepen met de middelste knop (scrollwiel) ingedrukt verplaatst de weergave ook zonder het hulpmiddel. Esc of een ander hulpmiddel zet het uit. Als er geen tekst is geselecteerd, zet H het aan en uit. Eén klik met de middelste knop start automatisch scrollen.
 - Draaien: per pagina of voor alle pagina's via het menu Pagina's; draaiingen worden bij opslaan teruggeschreven.
 - Zoeken: ctrl+F op volledige tekst met alle treffers gemarkeerd.
 - Versleutelde pdf's: een wachtwoordvraag (in een eigen klein venster) opent ze; het wachtwoord wordt alleen voor deze sessie gebruikt. Zo'n document kunt u bewerken en opslaan; bij opslaan blijft het wachtwoord behouden. **Annoteren → Beveiligen** stelt het wachtwoord en wat lezers mogen in, wijzigt of verwijdert ze.
+- Kies op het tabblad **Beeld** voor **Presenteren** of druk op F5 om vanaf de eerste pagina op volledig scherm te beginnen. Ctrl+F5 begint bij de huidige pagina. Met Page Up en Page Down gaat u naar de vorige of volgende pagina. Druk op Esc om te stoppen.
 
 ## Tekst selecteren en markeren (Annoteren)
 
@@ -32,10 +33,10 @@ Verwacht gedrag:
 
 ## Tekengereedschappen (Annoteren)
 
-Zes gereedschappen: **inkt, rechthoek, ellips, pijl, notitie**, plus de **zwartmaakvlak** op het tabblad Annoteren.
+Tekengereedschappen: **inkt, rechthoek, ellips, lijn, pijl, notitie**, plus de **zwartmaakvlak** op het tabblad Annoteren.
 
 - Elk gereedschap is een schakelaar: klik om het te activeren; **het schakelt zichzelf uit zodra er een vorm is geplaatst** (klik nogmaals op het gereedschap om door te gaan); klikken op het actieve gereedschap schakelt het ook uit.
-- Inkt volgt de lijndikte; rechthoek, ellips en pijl sleep je uit; de kleuren komen uit het tekenpalet.
+- Inkt volgt de lijndikte; rechthoek, ellips, lijn en pijl sleep je uit; de kleuren komen uit het tekenpalet.
 - Geplaatste vormen kun je selecteren, verwijderen, slepen en (rechthoek en ellips) van grootte veranderen.
 - **Zwart maken, de hele werkstroom** (een tekstregel verbergen):
 
@@ -72,6 +73,8 @@ Zes gereedschappen: **inkt, rechthoek, ellips, pijl, notitie**, plus de **zwartm
 
 - **Draaien / verwijderen / herschikken**: sleep miniaturen om te herschikken; verwijderen vraagt bevestiging.
 - **Meerdere pagina’s tegelijk**: klik met Ctrl of Shift ingedrukt op miniaturen om meerdere pagina’s te selecteren. Delete verwijdert ze; Ctrl+C, Ctrl+X en Ctrl+V kopiëren, knippen en plakken ze. Gekopieerde pagina’s kunt u ook in een ander pdf-tabblad plakken, en het plakken wordt meteen in het bestand opgeslagen. Zijn de miniaturen gesloten, dan opent de knop aan de linkerrand van het paginagebied ze weer.
+- **Afbeeldingen als pagina’s**: sleep afbeeldingsbestanden (JPG, PNG, WebP, GIF, BMP) vanuit uw bestandsbeheer. Tussen miniaturen neergezet komen ze op die plek; op een pagina in de hoofdweergave neergezet komen ze vanaf de bovenste helft ervoor en vanaf de onderste helft erna. Elke afbeelding wordt een pagina zo groot als de pagina ernaast, liggend bij een brede afbeelding. Het resultaat wordt meteen in het bestand opgeslagen.
+- **PDF’s als pagina’s**: sleep PDF-bestanden vanuit uw bestandsbeheer en zet ze tussen miniaturen neer; alle pagina’s van elke PDF komen op die plek, in hun oorspronkelijke formaat. Meerdere bestanden tegelijk, ook PDF’s en afbeeldingen door elkaar, komen in de volgorde waarin ze zijn neergezet (een PDF met al zijn pagina’s, een afbeelding als één pagina). Een met een wachtwoord beveiligde PDF vraagt om het wachtwoord; Annuleren slaat alleen dat bestand over en de rest komt er gewoon in. Konden er bestanden niet worden toegevoegd, dan meldt een bericht hoeveel. Een PDF die u op de hoofdweergave neerzet, opent zoals vroeger in een nieuw tabblad; samen met afbeeldingen neergezet worden de afbeeldingen pagina’s en openen de PDF’s in nieuwe tabbladen. Is het geopende document alleen-lezen of met een wachtwoord beveiligd, dan wordt er niets toegevoegd en legt een bericht uit waarom. Het resultaat wordt meteen in het bestand opgeslagen, en één keer Ongedaan maken (Ctrl+Z) haalt alles weg wat die neerzetactie heeft toegevoegd.
 - **Pagina's importeren**: haal pagina's op uit een andere pdf. **Lege pagina invoegen** voegt een lege pagina toe.
 - **Pagina's vervangen** wisselt een bereik in voor pagina's uit een ander bestand; **Pagina's bijsnijden** snijdt de randen bij, met een optie om dit op alle pagina's toe te passen.
 - **Paginaformaat** schaalt elke pagina naar één en hetzelfde papierformaat; **Volgorde omkeren** draait het document van einde tot begin.
@@ -85,7 +88,7 @@ Zes gereedschappen: **inkt, rechthoek, ellips, pijl, notitie**, plus de **zwartm
 - **Exporteren als Word… / PowerPoint… / Excel…** in het menu Bestand, of dezelfde drie via **PDF converteren** in het lintmenu — alles lokaal, geen upload. De .pptx komt eruit met één dia per pagina en de .xlsx met één werkblad per pagina. Elk ervan vraagt waar het opgeslagen moet worden.
 - **PDF naar HWP** onder **PDF converteren** op het lint maakt van de PDF een HWP-document in een nieuw HWP-tabblad. Kies **Importeren** (가져오기) in het PDF-importvenster dat het tabblad toont; het document ontstaat in dat tabblad, en bij de eerste keer opslaan wordt gevraagd waar het .hwp- of .hwpx-bestand moet komen. De PDF zelf blijft zoals hij was, en de conversie gebeurt op deze pc. Of de tekst binnenkomt als alinea's die over de pagina's lopen of als vaste tekstvakken, kiest u in de opties (환경 설정) van het HWP-tabblad, onder PDF-import.
 - Dezelfde conversie start u ook vanuit een HWP-tabblad. Kies een PDF met **Bestand** ▸ **PDF importeren…**; er opent een nieuw HWP-tabblad met hetzelfde PDF-importvenster. Het document van het tabblad waarin het menu is gebruikt, blijft zoals het was.
-- **Afdrukken**: huidige volgorde en draaiingen via het systeemvenster; paginabereiken worden ondersteund.
+- **Afdrukken**: huidige volgorde en draaiingen via het systeemvenster. Je kunt een paginabereik of de in de miniaturen gekozen pagina's afdrukken, en onder **Pagina-indeling** meerdere pagina's per vel, een boekje, grijstinten en meer kiezen.
 
 ## Opslaan
 

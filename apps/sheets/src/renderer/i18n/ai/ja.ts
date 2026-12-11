@@ -25,9 +25,6 @@ export const ja = {
   aiWorkedSteps: '完了 · {n} ステップ',
   aiGroupWorking: '処理中…',
   aiWorking: '実行中…',
-  aiAutoApplied: '{count} 件の変更を適用しました',
-  aiUndoTitle: 'この AI 変更を元に戻す（⌘Z と同じ）',
-  aiUndo: '元に戻す',
   aiPreviewAria: '変更プレビュー',
   aiProposedChanges: '変更案',
   aiChangeStructure: '構造',
@@ -68,7 +65,7 @@ export const ja = {
   aiToolSheetFeatures: 'シート機能の状態を読み取り',
   aiToolReadCells: 'セルを読み取り',
   aiToolReadCellsCount: 'セル {count} 個を読み取り',
-  aiToolPropose: '変更プレビューを生成',
+  aiToolPropose: 'シートの変更を適用',
   aiToolCreateDocument: '新規ファイルを作成',
   aiToolCreatedDocument: '{name} を作成しました',
   aiToolReadAttachment: '添付ファイルを読み取り',
@@ -98,4 +95,13 @@ export const ja = {
   aiScopeRangeTip:
     'AI は「この列 / これらの行 / 選択部分」をこの範囲として解釈します。送信すると今回の実行中は固定されます',
   aiScopeClearTitle: '範囲指定を解除してシート全体を対象にする',
+  aiDeleteSheetConfirmTitle: 'シート削除の確認',
+  aiDeleteSheetConfirmBody:
+    'データが含まれるシート（{names}）を削除しようとしています（セル {cells} 個、オブジェクト {visuals} 個）。削除を許可しますか？',
+  aiDeleteSheetConfirmApprove: '削除を許可',
+  aiDeleteSheetConfirmCancel: 'キャンセル',
+  aiToolBindChartFilter: 'グラフのクリックフィルターを紐付け',
+  aiToolUnbindChartFilter: 'グラフのクリックフィルターを解除',
+  aiToolAddSlicer: 'スライサーを追加',
+  aiToolRemoveSlicer: 'スライサーを削除',
 } satisfies Record<keyof typeof zh, string>

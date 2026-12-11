@@ -119,7 +119,7 @@ export interface PrintWorksheet {
 interface PrintCellStyle {
   readonly bl?: number
   readonly it?: number
-  readonly ul?: { s?: number } | null
+  readonly ul?: { s?: number; t?: number } | null
   readonly st?: { s?: number } | null
   readonly fs?: number
   readonly ff?: string | null
@@ -144,6 +144,29 @@ function borderEdge(
 ): NonNullable<NonNullable<PrintCellStyle['bd']>['t']> | undefined {
   const edge = style?.bd?.[key]
   return edge == null || edge.s === BorderStyleTypes.NONE ? undefined : edge
+}
+
+/// A merged cell prints its bottom and right edges from the cells along those
+/// edges: Excel and Univer store a merge's borders on every cell they run
+/// along, so the anchor (top-left) cell holds no right edge for a merge that
+/// spans columns, nor a bottom edge for one that spans rows. The anchor's
+/// own edge still stands in when the edge cell says nothing about it.
+function mergedEdges(
+  anchor: PrintCellStyle | null,
+  bottomLeft: PrintCellStyle | null,
+  topRight: PrintCellStyle | null,
+): PrintCellStyle | null {
+  const bottom = bottomLeft?.bd?.b
+  const right = topRight?.bd?.r
+  if (bottom === undefined && right === undefined) return anchor
+  return {
+    ...anchor,
+    bd: {
+      ...anchor?.bd,
+      ...(bottom === undefined ? {} : { b: bottom }),
+      ...(right === undefined ? {} : { r: right }),
+    },
+  }
 }
 
 export function printBorderWidthPt(style: number | undefined): number {
@@ -410,8 +433,13 @@ export function layoutSheetPrint(
     span: string,
     heightPt: number,
     near: Neighbours,
+    last: { readonly row: number; readonly column: number } = { row, column },
   ): string => {
-    const style = styleAt(row, column)
+    const style = mergedEdges(
+      styleAt(row, column),
+      last.row === row ? null : styleAt(last.row, column),
+      last.column === column ? null : styleAt(row, last.column),
+    )
     const text = displayAt(data, row, column)
     const align = style?.vt === 1 ? 'flex-start' : style?.vt === 2 ? 'center' : 'flex-end'
     const custom = (r: number | null, c: number | null, edge: 't' | 'b' | 'l' | 'r'): boolean =>
@@ -500,6 +528,7 @@ export function layoutSheetPrint(
               ` rowspan="${spannedRows.length}" colspan="${spannedColumns.length}"`,
               spanned,
               { ...near, below: rowAfter(lastRow), rightOf: columnAfter(lastColumn) },
+              { row: lastRow, column: lastColumn },
             ),
           )
           return
@@ -913,18 +942,26 @@ function offsets(
   return result
 }
 
-function mergeMaps(worksheet: PrintWorksheet, area: PrintArea) {
+/// Merge anchors, and the cells each merge covers. Only covered cells inside
+/// `area` are recorded: the layout looks cells up within it alone, so a
+/// one-cell print inside a 400 x 400 merge stays one entry instead of 159,999
+/// (genoffice#2788).
+export function mergeMaps(worksheet: PrintWorksheet, area: PrintArea) {
   const anchors = new Map<string, { rows: number; columns: number }>()
   const covered = new Map<string, readonly [number, number]>()
   for (const merge of worksheet.getMergedRanges()) {
     const row = merge.getRow()
     const column = merge.getColumn()
+    const lastRow = row + merge.getHeight() - 1
+    const lastColumn = column + merge.getWidth() - 1
     if (row > area.endRow || column > area.endColumn) continue
-    if (row + merge.getHeight() - 1 < area.startRow) continue
-    if (column + merge.getWidth() - 1 < area.startColumn) continue
+    if (lastRow < area.startRow) continue
+    if (lastColumn < area.startColumn) continue
     anchors.set(`${row}:${column}`, { rows: merge.getHeight(), columns: merge.getWidth() })
-    for (let r = row; r < row + merge.getHeight(); r += 1) {
-      for (let c = column; c < column + merge.getWidth(); c += 1) {
+    const toRow = Math.min(lastRow, area.endRow)
+    const toColumn = Math.min(lastColumn, area.endColumn)
+    for (let r = Math.max(row, area.startRow); r <= toRow; r += 1) {
+      for (let c = Math.max(column, area.startColumn); c <= toColumn; c += 1) {
         if (r !== row || c !== column) covered.set(`${r}:${c}`, [row, column])
       }
     }
@@ -953,6 +990,8 @@ function cellCss(
     style?.st?.s === 1 ? 'line-through' : '',
   ].filter(Boolean)
   if (decorations.length > 0) rules.push(`text-decoration:${decorations.join(' ')}`)
+  // Univer TextDecoration.DOUBLE = 10
+  if (style?.ul?.s === 1 && style?.ul?.t === 10) rules.push('text-decoration-style:double')
   if (style?.fs) rules.push(`font-size:${round(style.fs)}pt`)
   // a font name comes straight from styles.xml; anything outside the whitelist could
   // close the style attribute and inject markup into the exported page

@@ -1,4 +1,6 @@
 import type { AiPanelPrefs, FontFamilyInfo } from '@genoffice/ui'
+import type { DocumentPasswordStatus } from '@genoffice/electron-utils/document-password'
+import type { PrintLayoutBridge } from '@genoffice/electron-utils/print-layout-bridge'
 import type { SlidesAiFonts } from '@genoffice/ui/slides-ai-fonts'
 /**
  * slides main-process <-> renderer IPC contract (Phase 3: open/save/edit, AI not included yet).
@@ -10,6 +12,7 @@ import type { SlidesAiFonts } from '@genoffice/ui/slides-ai-fonts'
  * them to the model and rebuilds the RenderSlide.
  */
 import type { RenderSlide } from '@genoffice/pptx-render'
+import type { SlideTemplatePreviewRole } from '@genoffice/pipelines/slides/templates'
 import type { CustGeomPathCmd, SlideComment, SectionInfo } from '@genoffice/pptx-engine'
 import type { FontSizeStep } from '@genoffice/pptx-ops/font-size'
 import type { LayoutSkeleton } from '../renderer/ai/layout-skeleton'
@@ -97,6 +100,10 @@ export interface OpenResult {
   size: { cx: number; cy: number }
   /** Theme body default font (fallback shown in the font box when the selection has no text element) */
   defaultFont?: string
+  /** the untitled deck was converted from a legacy .ppt: the tab says so once */
+  importedFrom?: string
+  /** true when the deck was opened with an open-password (keeps version timeline in memory only) */
+  encrypted?: boolean
 }
 
 // ---- Chat attachments (local files fed to the agent via tools; structure copied from apps/docs) ----
@@ -1383,6 +1390,11 @@ export interface SlidesApi {
   openTemplateFontsFolder: () => Promise<boolean>
   /** A built-in template's sample cover laid out as one slide (no document involved); null for an unknown id */
   renderTemplateCover: (id: string, lang: TemplateCoverLang) => Promise<RenderSlide | null>
+  renderTemplatePreview: (
+    id: string,
+    lang: TemplateCoverLang,
+    role: SlideTemplatePreviewRole,
+  ) => Promise<RenderSlide | null>
   /** The user font store changed (local install): re-sync private FontFaces */
   onFontsChanged: (handler: () => void) => () => void
   consumePendingOpen: (fitWidthPx: number) => Promise<OpenResult | null>
@@ -1697,6 +1709,8 @@ export interface SlidesApi {
   applyTxn: (op: ApplyTxnOp) => Promise<ApplyTxnResult | null>
   /** Roll the deck back to an AI rollback point; returns the restored full RenderSlide array, null when the id is unknown */
   aiSnapshotRestore: (id: number) => Promise<RenderSlide[] | null>
+  /** The given AI rollback points that are still kept (the ring drops the oldest) */
+  aiSnapshotAlive: (ids: number[]) => Promise<number[]>
   /** Undo/redo (main-process snapshot history): returns the restored full RenderSlide array, null when nothing to undo */
   undo: () => Promise<RenderSlide[] | null>
   redo: () => Promise<RenderSlide[] | null>
@@ -1741,6 +1755,8 @@ export interface SlidesApi {
   exportPdf: (op: ExportPdfOp) => Promise<ExportPdfResult>
   /** Print (system dialog; cancel counts as ok=false without an error) */
   printSlides: (op: PrintSlidesOp) => Promise<{ ok: boolean; error?: string }>
+  /** Advanced print (decision 0141): the print op is the job, arranged by the shared layout */
+  printLayout: PrintLayoutBridge<PrintSlidesOp>
   /** Save the deck in place. auto marks the AutoSave timer's own pass: while a
    *  sibling split-view copy moved the disk past this one, an auto save defers
    *  silently (`reason: 'external-modified'`) where a user's save asks first. */
@@ -1749,6 +1765,7 @@ export interface SlidesApi {
     path?: string
     error?: string
     reason?: 'external-modified'
+    passwordPending?: boolean
     slides?: RenderSlide[]
   }>
   /**
@@ -1762,6 +1779,7 @@ export interface SlidesApi {
     error?: string
     slides?: RenderSlide[]
     exportAs?: 'pdf' | 'png'
+    passwordPending?: boolean
   }>
   /**
    * Project folders (spec 6): an untitled deck whose handed-over run ended well
@@ -1785,7 +1803,9 @@ export interface SlidesApi {
   reportCloseSaveResult: (ok: boolean) => void
   /** Mirror the autosave toggle state to the main process: files with it on save silently on close, no dialog */
   setAutoSavePref: (on: boolean) => void
-  isDirty: () => Promise<boolean>
+  isDirty: (contentOnly?: boolean) => Promise<boolean>
+  passwordStatus: () => Promise<DocumentPasswordStatus | null>
+  requestPassword: (value: string | null) => Promise<DocumentPasswordStatus | null>
   getRecentFiles: () => Promise<string[]>
   onMenuCommand: (handler: (command: MenuCommand) => void) => () => void
   onOpened: (handler: (result: OpenResult) => void) => () => void
@@ -1808,6 +1828,7 @@ export interface SlidesApi {
   webSearch: (
     query: string,
     maxResults?: number,
+    callId?: string,
   ) => Promise<{
     results: Array<{ title: string; url: string; snippet: string }>
     answer?: string
@@ -1816,7 +1837,9 @@ export interface SlidesApi {
     error?: string
   }>
   /** Read one web page as text (the shared ai:read-url handler), paged by character offset */
-  readUrl: (url: string, offset?: number) => Promise<ReadUrlResult>
+  readUrl: (url: string, offset?: number, callId?: string) => Promise<ReadUrlResult>
+  /** Cancel a single in-flight read_url / web_search call without aborting the AI stream */
+  cancelToolCall?: (callId: string) => Promise<void>
   imageSearch: (
     query: string,
     maxResults?: number,
@@ -1863,7 +1886,12 @@ export interface SlidesApi {
     aspectRatio?: string
     imageSize?: string
     transparentBackground?: boolean
-  }) => Promise<{ url?: string; error?: string }>
+  }) => Promise<{
+    url?: string
+    error?: string
+    /** the shared tool's remark for the model (e.g. Codex picked the image model) */
+    note?: string
+  }>
   /** Media analysis: image/audio/video content understanding, returns analysis text */
   analyzeMedia: (op: {
     mediaUrls: string[]
@@ -1958,11 +1986,15 @@ export interface SlidesApi {
     text: string
     /** the materials to attach, in the order the user listed them */
     materials: Array<{ path: string; name: string }>
+    /** optional slides-only toggle (default off): keep slide text brief and put details in speaker notes */
+    speakerNotesSeparate?: boolean
   } | null>
   /** A run started in this tab with these attachments; true when it was recorded as the hand-off's start */
   reportGenerateRunStarted?: (attachedPaths: string[]) => Promise<boolean>
   /** The open deck as edited, for a skill's template, and whether it has redaction marks; null without a deck */
   templateBytes?: () => Promise<{ bytes: Uint8Array; redacted: boolean } | null>
+  /** Restore the open deck from a `.pptx` snapshot byte payload (pushes previous state to undo stack) */
+  restoreTimelineBytes?: (bytes: Uint8Array) => Promise<RenderSlide[] | null>
 }
 
 declare global {

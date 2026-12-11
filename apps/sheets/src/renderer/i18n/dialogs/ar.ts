@@ -692,4 +692,13 @@ export const ar = {
   dlgSizeMoveOnly: 'نقل دون تغيير الحجم مع الخلايا',
   dlgSizeFixed: 'عدم النقل أو تغيير الحجم مع الخلايا',
   dlgSizeInvalid: 'أدخل حجمًا وتدويرًا صالحين.',
+  dlgChartClickFilterTitle: 'ربط عامل تصفية النقر',
+  dlgChartClickFilterBind: 'ربط عامل تصفية النقر',
+  dlgChartClickFilterUnbind: 'إلغاء ربط عامل تصفية النقر',
+  dlgChartClickFilterTarget: 'خلية التصفية (قائمة منسدلة)',
+  dlgChartClickFilterAllValue: 'قيمة المسح (الكل)',
+  dlgChartClickFilterBadge: 'تصفية بالنقر',
+  dlgSlicerModePivot: 'حقل PivotTable',
+  dlgSlicerModeCell: 'خلية التصفية (قائمة منسدلة)',
+  dlgSlicerCellEmpty: 'لم يتم العثور على خلايا تحتوي على التحقق من صحة القائمة المنسدلة.',
 } satisfies Record<keyof typeof zh, string>

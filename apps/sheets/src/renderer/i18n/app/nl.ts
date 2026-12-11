@@ -606,6 +606,12 @@ export const nl = {
   appSavingEdits: '{count} bewerking(en) opslaan…',
   appSaveCanceled: 'Opslaan geannuleerd.',
   appSaved: 'Opgeslagen.',
+  appEditWhileSaving: 'Er wordt opgeslagen. Probeer het opnieuw als dat klaar is.',
+  appTypedWhileSaving: 'Cellen die tijdens het opslaan zijn ingevuld, zijn nog niet opgeslagen.',
+  appChangeWhileSavingLost:
+    'Een wijziging tijdens het opslaan is niet behouden. Voer deze opnieuw uit.',
+  appSaveOtherWorkbook: 'Deze opslag was voor een werkmap die niet meer open is en is geannuleerd.',
+  appPictureSheetGone: 'Het blad waarop de afbeelding is neergezet, bestaat niet meer.',
   appSaveFailed: 'Kan de werkmap niet opslaan.',
   appCfRuleUnsaveable:
     'Deze regel voor voorwaardelijke opmaak kan niet in xlsx worden opgeslagen — gebruik een ander regeltype.',
@@ -1363,6 +1369,8 @@ export const nl = {
   appBorderBottom: 'Onderrand',
   appBorderLeft: 'Linkerrand',
   appBorderRight: 'Rechterrand',
+  appBorderDiagonalDown: '＼ Diagonaal omlaag',
+  appBorderDiagonalUp: '／ Diagonaal omhoog',
   appBorderNone: 'Geen rand',
   appBorderColor: 'Randkleur',
   appGroupAlignment: 'Uitlijning',
@@ -1620,4 +1628,11 @@ export const nl = {
   appOdsImportNotice:
     'Het ODS-bestand is geopend als een xlsx-kopie. Opslaan schrijft een xlsx-bestand.',
   appOdsFormulasDropped: 'Van {count} formules zijn alleen de waarden behouden.',
+  appWorkbookLoadFailedTitle: 'Kan geen nieuwe werkmap openen',
+  appWorkbookLoadFailedBody:
+    'Het maken of laden van het werkmapbestand is mislukt. Bewerken is gepauzeerd om gegevensverlies te voorkomen.',
+  appWorkbookLoadRetry: 'Opnieuw proberen',
+  appChartFilterApplied: 'Filter toegepast: {value}',
+  appChartFilterCleared: 'Filter gewist: {value}',
+  appChartFilterBroken: 'Gekoppelde filtercel niet gevonden; het klikfilter is gewist.',
 } satisfies Record<keyof typeof zh, string>

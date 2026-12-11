@@ -1,10 +1,10 @@
 # Ekran strony głównej: gdzie mieszkają Twoje pliki
 
-Strona główna to punkt wyjścia GenOffice: pasek nawigacyjny po lewej, listy plików i karty szybkiego tworzenia po prawej.
+Strona główna to punkt wyjścia GenOffice: pasek nawigacyjny po lewej, po prawej kafelki nowych dokumentów, przycisk **Otwórz plik** i lista plików.
 
 ## Nawigacja na pasku bocznym
 
-- **Ostatnie**: pliki, które ostatnio otwierałeś. Każdy wiersz ma na sobie czas — dzisiaj, wczoraj albo datę.
+- **Ostatnie**: pliki, które ostatnio otwierałeś. Każdy wiersz ma na sobie czas — dzisiaj, wczoraj albo datę. W Ustawieniach → Ogólne można ukryć listę na ekranie głównym lub wyłączyć zapisywanie. Listę można też wyczyścić tutaj.
 - **Ulubione**: pliki oznaczone gwiazdką. Najedź na wiersz pliku i kliknij gwiazdkę, aby dodać lub usunąć plik. **Przenieś do grupy** w menu ⋯ porządkuje pliki z gwiazdką w nazwane grupy; widok Oznaczone filtruje po nich.
 - **Podręcznik użytkownika**: otwiera ten podręcznik.
 - **Ask AI**: panel bazy wiedzy — zadawaj pytania i otrzymuj odpowiedzi z cytatami z plików oznaczonych gwiazdką (patrz niżej).
@@ -16,7 +16,7 @@ Nie ma tu pozycji Kosz. Usunięte pliki trafiają do kosza systemowego, a ich pr
 
 ## Lista plików
 
-Każdy wiersz pokazuje ikonę, nazwę pliku, czas modyfikacji i inne dane. **⋯ menu** w wierszu oferuje:
+Nazwa listy, filtry typów (**Wszystkie**, ...) i pole wyszukiwania są w jednym wierszu, a pod nimi lista w jednej ramce. Każdy wiersz pokazuje ikonę, nazwę pliku, czas modyfikacji i inne dane. **⋯ menu** w wierszu oferuje:
 
 - **Otwórz**, a także **Pokaż w folderze**, aby zlokalizować plik w menedżerze plików.
 - **Kopiuj ścieżkę**.
@@ -33,28 +33,29 @@ Zaznacz pole wyboru w wierszu lub kliknij ⌘/ctrl, aby zbudować zaznaczenie; p
 
 ## Wyszukiwanie
 
-Pole wyszukiwania u góry filtruje naraz dwie rzeczy:
+Pole wyszukiwania w wierszu nad listą plików filtruje naraz dwie rzeczy:
 
 - **Nazwy plików**: szybkie filtrowanie po nazwie.
 - **Zawartość plików**: GenOffice indeksuje Twoje pliki w tle (tekst w docx/odt/xlsx/pptx/pdf/md/html), więc wyszukiwanie po treści znajduje również pliki. Zakres i przełączniki ustawia się w ustawieniach wyszukiwania.
 
-## Karty szybkiego startu
+## Utwórz nowy
 
-Karty nad listami tworzą nowy dokument jednym krokiem. Kliknięcie karty tworzy plik danego typu i otwiera jego edytor — możesz od razu pisać albo pozwolić, aby AI przygotował wstęp (każdy edytor ma **przycisk AI** na wstążce oraz **Zapytaj AI** w menu kontekstowym zaznaczenia).
+Małe kafelki pod nagłówkiem **Utwórz nowy** tworzą nowy dokument jednym krokiem. Kafelek pokazuje ikonę i nazwę formatu; po najechaniu wskaźnikiem widać rozszerzenie. Kliknięcie kafelka tworzy plik danego typu i otwiera jego edytor — możesz od razu pisać albo pozwolić, aby AI przygotował wstęp (każdy edytor ma **przycisk AI** na wstążce oraz **Zapytaj AI** w menu kontekstowym zaznaczenia).
 
 Nowy plik trafia do folderu aktualnie zaznaczonego na pasku bocznym; jeśli nic nie jest zaznaczone, trafia do folderu domyślnego.
 
-Aby ukryć karty lub zmienić ich kolejność, użyj **Nowe dokumenty na stronie głównej** w Ustawienia → Ogólne. Wyłączony typ znika tylko z kart i z menu Nowy; pliki tego typu nadal się otwierają. Na stronie głównej ⌘N/Ctrl+N tworzy pierwszy wciąż widoczny typ.
+Aby ukryć kafelki lub zmienić ich kolejność, użyj **Nowe dokumenty na stronie głównej** w Ustawienia → Ogólne. Wyłączony typ znika tylko z kafelków i z menu Nowy; pliki tego typu nadal się otwierają. Na stronie głównej ⌘N/Ctrl+N tworzy pierwszy wciąż widoczny typ. Wyłączenie edytora w Ustawienia → Edytory i AI to co innego: znikają też jego kafelki i pozycje menu, a otwarcie jego plików najpierw wywołuje pytanie.
 
-Co robi każda karta:
+Co robią niektóre kafelki:
 
-- **AI Docs** (.docx): pusty dokument tekstowy w edytorze Docs. Plik zostaje zapisany na dysku dopiero przy **pierwszym zapisaniu**; nowe dokumenty otwierają się z rozwiniętym panelem AI (wyłączasz to w Ustawienia → „Otwieraj panel AI w nowych dokumentach”).
-- **AI Sheets** (.xlsx): pusty arkusz w edytorze Sheets. Dopóki nie zapiszesz, na dysku nie ma żadnego pliku — nazwa jest zarezerwowana na pierwsze zapisanie; po pierwszym wygenerowaniu przez AI plik można też automatycznie zmienić na podstawie jego zawartości.
-- **AI Slides** (.pptx): pusta prezentacja w edytorze Slides.
-- **AI Markdown** (.md): pusty dokument Markdown w edytorze Markdown.
-- **AI HTML** (.html): pusta strona internetowa w edytorze HTML.
-- **AI PDF** (.pdf): inaczej niż pozostałe — **natychmiast** tworzy prawdziwy pusty plik PDF o jednej stronie w folderze docelowym i otwiera go jako zwykły plik (edytor PDF pracuje na prawdziwych plikach). Dobra do nanoszenia adnotacji, zaciemniania i dodawania tekstu; przy pierwszym zapisaniu plik można automatycznie zmienić na podstawie jego zawartości.
-- **Otwórz plik lokalny**: systemowy selektor plików dla programów Word (.docx/.doc/.odt), Excel (.xlsx/.xlsm/.xls/.csv/.tsv), PowerPoint (.pptx/.ppt), PDF, Markdown (.md/.markdown) i stron internetowych (.html/.htm). Można zaznaczyć kilka plików; każdy dostaje własną kartę. Pliki tekstowe (.txt, .json) też tu się otwierają — trafiają do widoku źródła edytora Markdown.
+- **Docs** (.docx): pusty dokument tekstowy w edytorze Docs. Plik zostaje zapisany na dysku dopiero przy **pierwszym zapisaniu**; nowe dokumenty otwierają się z rozwiniętym panelem AI (wyłączasz to w Ustawienia → „Otwieraj panel AI w nowych dokumentach”).
+- **Sheets** (.xlsx): pusty arkusz w edytorze Sheets. Dopóki nie zapiszesz, na dysku nie ma żadnego pliku — nazwa jest zarezerwowana na pierwsze zapisanie; po pierwszym wygenerowaniu przez AI plik można też automatycznie zmienić na podstawie jego zawartości.
+- **Slides** (.pptx): pusta prezentacja w edytorze Slides.
+- **Markdown** (.md): pusty dokument Markdown w edytorze Markdown.
+- **HTML** (.html): pusta strona internetowa w edytorze HTML.
+- **PDF** (.pdf): inaczej niż pozostałe — **natychmiast** tworzy prawdziwy pusty plik PDF o jednej stronie w folderze docelowym i otwiera go jako zwykły plik (edytor PDF pracuje na prawdziwych plikach). Dobry do nanoszenia adnotacji, zaciemniania i dodawania tekstu; przy pierwszym zapisaniu plik można automatycznie zmienić na podstawie jego zawartości.
+
+Pod kafelkami przycisk **Otwórz plik** otwiera systemowy selektor plików dla programów Word (.docx/.doc/.odt), Excel (.xlsx/.xlsm/.xls/.csv/.tsv), PowerPoint (.pptx/.ppt), PDF, Markdown (.md/.markdown) i stron internetowych (.html/.htm). Można zaznaczyć kilka plików; każdy dostaje własną kartę. Pliki tekstowe (.txt, .json) też tu się otwierają — trafiają do widoku źródła edytora Markdown. **Narzędzia PDF ›** obok niego otwiera okno [Narzędzia PDF](help://pdf-tools).
 
 > Wskazówka: Plik ▸ Nowy na pasku menu tworzy te same typy dokumentów (⌘N/Ctrl+N domyślnie tworzy dokument tekstowy); przeciągnięcie pliku do okna otwiera go.
 

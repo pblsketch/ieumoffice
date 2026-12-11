@@ -1,10 +1,11 @@
+import { loadDocDefaultZoom } from '@genoffice/ui/doc-zoom-pref'
 import {
   captureMarkdownSource,
   roundTripMarkdownEnabled,
   serializeMarkdown,
   type MarkdownSourceSnapshot,
 } from './markdown/roundtripSerializer'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import {
   AiMark,
   ImageViewer,
@@ -13,18 +14,26 @@ import {
   onAiRailClick,
   presentationKeyOf,
   rememberAiPanelOpen,
+  shortcutLetterOf,
   useAutoSavePref,
   skillTemplateText,
   templateDocumentOf,
   useAiSidebarEnabled,
   useSplitPaneFocusPing,
   useSplitPaneRole,
+  LiveSplit,
+  createZoomWheelClassifier,
+  wheelZoomStepPercent,
+  printLayoutText,
   type TemplateDocument,
 } from '@genoffice/ui'
+import { createDefaultOptions } from '@genoffice/print-layout/plan'
+import { MARKDOWN_PRINT_OPTIONS } from '../shared/print-options'
 import {
   pollUntilReady,
   runHeadlessRendererExport,
 } from '@genoffice/electron-utils/headless-export'
+import { safeExternalUrl } from '@genoffice/electron-utils/safe-external-url'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { FindPanel, type FindFocusRequest, type FindPanelStrings } from '@genoffice/ui'
 import type { Editor } from '@tiptap/core'
@@ -72,15 +81,18 @@ import { GraphView } from './components/GraphView'
 import { ToastHost } from './components/toast'
 import { showToast } from './components/toast-bus'
 import { TableMenu } from './components/TableMenu'
+import { SelectionFormatBar } from './components/SelectionFormatBar'
 import { FrontmatterPanel } from './components/FrontmatterPanel'
 import { AiAskPopover } from './components/AiAskPopover'
+import { useAiVisible } from './ai-visibility'
 import { AiPanel, type AiPreset, type MarkdownAiDeps } from './ai/AiPanel'
 import { EDIT_QUEUE_MAX, selectionForAnchor, type EditQueueItem } from './ai/edit-queue'
 import { addQueueAnchor, clearQueueAnchors, removeQueueAnchors } from './editor/aiQueueAnchors'
 import { DOCX_MAX_IMAGE_PX, exportDocxBytes } from './export/docxExport'
 import { decodeImageDataUrl, toDocxImage } from './export/exportImage'
 import { buildPrintHtml } from './export/printHtml'
-import { PrintPreviewDialog } from './print/PrintPreviewDialog'
+import { PrintPreviewDialog, type PrintPreviewContent } from './print/PrintPreviewDialog'
+import { selectionPrintRoot, sourcePrintRoot } from './print/print-content'
 import { diagramSvgToPng, renderDiagram } from './editor/diagrams'
 import type { DiagramLanguage } from './editor/diagrams'
 import type { ExportFormat, SaveMode } from '../shared/ipc'
@@ -166,6 +178,16 @@ export function exportBaseName(path: string | null, editor: Editor): string {
   )
 }
 
+function followEditorLink(event: MouseEvent<HTMLDivElement>): void {
+  if (event.defaultPrevented || !(event.ctrlKey || event.metaKey)) return
+  if (!(event.target instanceof Element)) return
+  const href = event.target.closest('a[href]')?.getAttribute('href')
+  const target = safeExternalUrl(href, { allowedProtocols: ['http:', 'https:', 'mailto:'] })
+  if (!target) return
+  event.preventDefault()
+  window.open(target, '_blank', 'noopener')
+}
+
 export default function App() {
   const { lang, t } = useI18n()
   // Fallback focus ping: the shell is told whenever this window gains focus
@@ -207,6 +229,9 @@ export default function App() {
   const aiPanelOpen = effectiveAiPanelOpen(aiOpen, paneRole)
   // the sidebar switch is a soft hide; it closes the panel when it turns off
   const aiSidebarEnabled = useAiSidebarEnabled(setAiOpen)
+  // Settings › Editors and AI: while AI is off no AI part of this editor is drawn
+  // (panel, ribbon entries, Ask AI, withholding); turning it back on brings them back
+  const aiOn = useAiVisible()
   const [aiPreset, setAiPreset] = useState<AiPreset | null>(null)
   const [editQueue, setEditQueue] = useState<EditQueueItem[]>([])
   const editQueueRef = useRef(editQueue)
@@ -272,6 +297,20 @@ export default function App() {
   }, [])
   const [outlineItems, setOutlineItems] = useState<OutlineItem[]>([])
   const [zoom, setZoom] = useState(100)
+  // Settings → General "Default document zoom": start there unless the user
+  // already changed the zoom before the answer came back.
+  useEffect(() => {
+    let alive = true
+    void loadDocDefaultZoom(window.markdownApi.getDocDefaultZoom).then((percent) => {
+      if (alive)
+        setZoom((current) =>
+          current === 100 ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, percent)) : current,
+        )
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const statusRef = useRef<LoadStatus>('loading')
   const dirtyRef = useRef(false)
@@ -673,8 +712,55 @@ export default function App() {
     // pane for the show: the chord must not leave an invisible view behind.
     if (sourceMode || presenting) return
     if (sourceViewOpenRef.current) closeSource()
-    else openSource()
+    else {
+      setSplitOrientation(null)
+      openSource()
+    }
   }, [closeSource, openSource, presenting, sourceMode])
+
+  // 창 나누기 (docs/plans/live-split.md, decision 0228): one document in two panes. The editor's
+  // own scroll box stays the edited one; the other pane is a copy of it, kept up to date, that
+  // trades places with it when pressed, the caret going where the press was. Only the block
+  // editor splits: a .txt/.json source and the side source view stay as they are.
+  const [splitOrientation, setSplitOrientation] = useState<'side' | 'stack' | null>(null)
+  const panesRef = useRef<HTMLDivElement>(null)
+  const liveSplitRef = useRef<LiveSplit | null>(null)
+  const splitAllowed = !sourceMode && !sourceViewOpen && !presenting && status === 'ready'
+  useEffect(() => {
+    const area = panesRef.current
+    const real = scrollRef.current
+    if (!splitOrientation || !splitAllowed || !editor || !area || !real) {
+      liveSplitRef.current?.close()
+      liveSplitRef.current = null
+      return
+    }
+    if (liveSplitRef.current?.isOpen) {
+      liveSplitRef.current.setOrientation(splitOrientation)
+      return
+    }
+    liveSplitRef.current = new LiveSplit({
+      area,
+      real,
+      orientation: splitOrientation,
+      placeCaret: (x, y) => {
+        const at = editor.view.posAtCoords({ left: x, top: y })
+        if (at) {
+          editor.chain().focus(undefined, { scrollIntoView: false }).setTextSelection(at.pos).run()
+        } else editor.commands.focus(undefined, { scrollIntoView: false })
+      },
+      onClosed: () => {
+        liveSplitRef.current = null
+        setSplitOrientation(null)
+      },
+    })
+  }, [splitOrientation, splitAllowed, editor])
+  useEffect(() => () => liveSplitRef.current?.close(), [])
+  useEffect(() => {
+    const off = window.aiOfficeSplit?.onDocumentSplit?.((orientation) => {
+      setSplitOrientation(orientation)
+    })
+    return () => off?.()
+  }, [])
 
   const restoreAfterPresent = useCallback(() => {
     setPresenting(false)
@@ -994,6 +1080,16 @@ export default function App() {
           if (!result.ok) console.error('[markdown] odt export failed:', result.error)
           return result.ok && !('canceled' in result)
         }
+        if (format === 'hwp' || format === 'hwpx') {
+          // same Word bytes as the docx export; the main process converts them to Hangul
+          const result = await window.markdownApi.exportHwp({
+            base64: bytesToBase64(bytes),
+            suggestedName,
+            ...(saveAsTarget ? { saveAsTarget } : {}),
+          })
+          if (!result.ok) console.error('[markdown] hwp export failed:', result.error)
+          return result.ok && !('canceled' in result)
+        }
         const result = await window.markdownApi.exportDocx({
           base64: bytesToBase64(bytes),
           suggestedName,
@@ -1057,23 +1153,87 @@ export default function App() {
     [sourceRev, sourceMode],
   )
 
-  const [printPreviewHtml, setPrintPreviewHtml] = useState<string | null>(null)
-  const printDoc = useCallback(() => {
+  const [quickPrintNotice, setQuickPrintNotice] = useState<string | null>(null)
+  const [printPreview, setPrintPreview] = useState<
+    (PrintPreviewContent & { initialDestination?: string }) | null
+  >(null)
+  const buildMarkdownPrintSnapshot = useCallback(() => {
     const current = editorRef.current
-    if (!current || statusRef.current !== 'ready' || printPreviewHtml !== null) return
+    if (!current || statusRef.current !== 'ready') return null
     const title =
       (filePathRef.current
         ? filePathRef.current.replace(/^.*[/\\]/, '').replace(/\.(md|markdown|txt|json)$/i, '')
         : deriveAutoFileName(current)) || 'Untitled'
     let printRoot: HTMLElement = current.view.dom
+    let selectionRoot: HTMLElement | null
     if (sourceMode) {
-      printRoot = document.createElement('div')
-      const pre = document.createElement('pre')
-      pre.textContent = sourceTextRef.current
-      printRoot.appendChild(pre)
+      printRoot = sourcePrintRoot(sourceTextRef.current)
+      const picked = sourceRef.current?.selectedText() ?? ''
+      selectionRoot = picked ? sourcePrintRoot(picked) : null
+    } else {
+      selectionRoot = selectionPrintRoot(current.view)
     }
-    setPrintPreviewHtml(buildPrintHtml(printRoot, title))
-  }, [printPreviewHtml, sourceMode])
+    return {
+      html: buildPrintHtml(printRoot, title),
+      selectionHtml: selectionRoot ? buildPrintHtml(selectionRoot, title) : null,
+      title,
+    }
+  }, [sourceMode])
+
+  const printDoc = useCallback(
+    (initialDestination?: string) => {
+      if (printPreview !== null) return
+      const snap = buildMarkdownPrintSnapshot()
+      if (!snap) return
+      setPrintPreview({ ...snap, initialDestination })
+    },
+    [printPreview, buildMarkdownPrintSnapshot],
+  )
+
+  const runQuickPrint = useCallback(
+    async (printerLabel: string) => {
+      const snap = buildMarkdownPrintSnapshot()
+      if (!snap) return
+      setQuickPrintNotice(printLayoutText(lang, 'quickPrintSending', { printer: printerLabel }))
+      const result = await window.markdownApi.printLayout.print({
+        options: createDefaultOptions(),
+        editor: {
+          html: snap.html,
+          pages: null,
+          options: { ...MARKDOWN_PRINT_OPTIONS, pageSize: 'A4', landscape: false },
+          name: snap.title,
+        },
+        job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+      })
+      if (result.ok) {
+        setQuickPrintNotice(printLayoutText(lang, 'quickPrintSent', { printer: printerLabel }))
+      } else if (!('aborted' in result)) {
+        setQuickPrintNotice(result.error)
+      } else {
+        setQuickPrintNotice(null)
+      }
+    },
+    [buildMarkdownPrintSnapshot, lang],
+  )
+
+  const getPrintPageCount = useCallback(async () => {
+    const snap = buildMarkdownPrintSnapshot()
+    if (!snap) return null
+    try {
+      const res = await window.markdownApi.renderPrintPreview({
+        html: snap.html,
+        options: { ...MARKDOWN_PRINT_OPTIONS, pageSize: 'A4', landscape: false },
+      })
+      if (!res.ok) return null
+      const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+      const pdf = await getDocument({ data: res.pdf }).promise
+      const count = pdf.numPages
+      void pdf.loadingTask.destroy()
+      return count
+    } catch {
+      return null
+    }
+  }, [buildMarkdownPrintSnapshot])
 
   useEffect(() => {
     const offExport = window.markdownApi.onExportRequest((format) => void runExport(format))
@@ -1168,7 +1328,7 @@ export default function App() {
     })
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return
-      const key = event.key.toLowerCase()
+      const key = shortcutLetterOf(event) ?? event.key.toLowerCase()
       if (key === 's') {
         event.preventDefault()
         void doSave(event.shiftKey ? 'saveAs' : 'save')
@@ -1184,8 +1344,7 @@ export default function App() {
         event.preventDefault()
         openFind(true)
       } else if (isSourceViewKey(event)) {
-        // Obsidian's edit/preview toggle: the source view. Shift is excluded so
-        // Ctrl+Shift+E (and Ctrl+Shift+V, paste without formatting) stay free.
+        // Obsidian's edit/preview toggle; Ctrl+Shift+E formats inline code.
         event.preventDefault()
         toggleSource()
       } else if (key === 'o' && event.shiftKey) {
@@ -1213,14 +1372,19 @@ export default function App() {
     }
   }, [doSave, printDoc, zoomIn, zoomOut, openFind, toggleSource, loadFromPath, sourceMode, t])
 
-  // Chromium reports trackpad pinch as ctrl+wheel. Also support Cmd/Ctrl+scroll
-  // while the pointer is over the document canvas.
+  // Cmd/Ctrl+wheel over the document canvas: five percentage points per notch
+  // whatever the OS scroll setting; a trackpad pinch (ctrl+wheel in Chromium)
+  // moves in the same steps.
   useEffect(() => {
+    const zoomWheel = createZoomWheelClassifier()
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return
       if (!(event.target as HTMLElement | null)?.closest?.('.editor-scroll')) return
       event.preventDefault()
-      setZoom((value) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value - event.deltaY * 0.6)))
+      const intent = zoomWheel.feed(event, event.timeStamp)
+      if (!intent) return
+      const dir = intent === 'zoom-in' ? 1 : -1
+      setZoom((value) => wheelZoomStepPercent(value, dir, MIN_ZOOM, MAX_ZOOM))
     }
     window.addEventListener('wheel', onWheel, { passive: false })
     return () => window.removeEventListener('wheel', onWheel)
@@ -1301,6 +1465,10 @@ export default function App() {
     if (editorRef.current) clearQueueAnchors(editorRef.current)
     setEditQueue([])
   }, [])
+  // AI turned off: the queued AI edits go with the panel, and so do their anchors
+  useEffect(() => {
+    if (!aiOn && editQueueRef.current.length > 0) queueClear()
+  }, [aiOn, queueClear])
   /** a submission hands its items to the run and drops them from the queue */
   const queueConsume = useCallback((qids: string[]): void => {
     if (editorRef.current) removeQueueAnchors(editorRef.current, qids)
@@ -1450,6 +1618,8 @@ export default function App() {
         onToggleFrontmatter={() => setFmOpen((v) => !v)}
         sourceViewOpen={sourceViewOpen}
         onToggleSource={toggleSource}
+        splitOpen={splitOrientation !== null && splitAllowed}
+        onToggleSplit={() => setSplitOrientation((on) => (on ? null : 'side'))}
         outlineOpen={outlineOpen}
         onToggleOutline={() => setOutlineOpen((v) => !v)}
         backlinksOpen={backlinksOpen}
@@ -1473,42 +1643,50 @@ export default function App() {
           setRedactEnabled(on)
           localStorage.setItem('mdapp.redact', on ? '1' : '0')
         }}
+        onOpenPrintDialog={(dest) => printDoc(dest)}
+        onQuickPrint={runQuickPrint}
+        listPrinters={window.markdownApi?.printLayout?.listPrinters}
+        quickPrintPrefStore={window.markdownApi?.printLayout}
+        getPrintPageCount={getPrintPageCount}
+        onQuickPrintNotice={setQuickPrintNotice}
       />
       {status === 'loading' && <div className="center-note">{t('loading')}</div>}
       <div className="app-main" style={status === 'ready' ? undefined : { display: 'none' }}>
-        <div
-          className={`ai-dock${aiPanelOpen ? '' : ' collapsed'}${
-            !aiSidebarEnabled && !aiPanelOpen ? ' ai-dock-off' : ''
-          }`}
-        >
-          {!aiPanelOpen && aiSidebarEnabled && (
-            <button
-              className="ai-rail"
-              data-tip={t('aiOpenAssistant')}
-              aria-label={t('aiOpenAssistant')}
-              onClick={() => onAiRailClick(paneRole, aiOpen, setAiOpen, requestFocus)}
-            >
-              <AiMark size={22} />
-            </button>
-          )}
-          {/* mounted only after the file is loaded so chat history resolves against the real path */}
-          {status === 'ready' && (
-            <AiPanel
-              deps={aiDeps}
-              filePath={filePath}
-              preset={aiPreset}
-              onCollapse={() => setAiOpen(false)}
-              editQueue={editQueue}
-              onQueueEditInstruction={queueUpdate}
-              onQueueRemove={queueRemove}
-              onQueueClear={queueClear}
-              onQueueFocus={queueFocus}
-              onQueueConsume={queueConsume}
-              templateDocument={templateDocument}
-              onSkillHandoff={() => setAiOpen(true)}
-            />
-          )}
-        </div>
+        {aiOn && (
+          <div
+            className={`ai-dock${aiPanelOpen ? '' : ' collapsed'}${
+              !aiSidebarEnabled && !aiPanelOpen ? ' ai-dock-off' : ''
+            }`}
+          >
+            {!aiPanelOpen && aiSidebarEnabled && (
+              <button
+                className="ai-rail"
+                data-tip={t('aiOpenAssistant')}
+                aria-label={t('aiOpenAssistant')}
+                onClick={() => onAiRailClick(paneRole, aiOpen, setAiOpen, requestFocus)}
+              >
+                <AiMark size={22} />
+              </button>
+            )}
+            {/* mounted only after the file is loaded so chat history resolves against the real path */}
+            {status === 'ready' && (
+              <AiPanel
+                deps={aiDeps}
+                filePath={filePath}
+                preset={aiPreset}
+                onCollapse={() => setAiOpen(false)}
+                editQueue={editQueue}
+                onQueueEditInstruction={queueUpdate}
+                onQueueRemove={queueRemove}
+                onQueueClear={queueClear}
+                onQueueFocus={queueFocus}
+                onQueueConsume={queueConsume}
+                templateDocument={templateDocument}
+                onSkillHandoff={() => setAiOpen(true)}
+              />
+            )}
+          </div>
+        )}
         {outlineOpen && !sourceMode && (
           <OutlinePane
             items={outlineItems}
@@ -1557,13 +1735,15 @@ export default function App() {
             </div>
           ) : (
             <>
-              <div
-                className={`editor-scroll${sourceViewOpen ? ' source-off' : ''}`}
-                ref={scrollRef}
-              >
-                <div className="doc-page" style={{ zoom: zoom / 100 }}>
-                  {fmOpen && <FrontmatterPanel value={fmText} onChange={onFrontmatterChange} />}
-                  <EditorContent editor={editor} />
+              <div className="editor-panes" ref={panesRef}>
+                <div
+                  className={`editor-scroll${sourceViewOpen ? ' source-off' : ''}`}
+                  ref={scrollRef}
+                >
+                  <div className="doc-page" style={{ zoom: zoom / 100 }}>
+                    {fmOpen && <FrontmatterPanel value={fmText} onChange={onFrontmatterChange} />}
+                    <EditorContent editor={editor} onClick={followEditorLink} />
+                  </div>
                 </div>
               </div>
               {sourceViewOpen && (
@@ -1577,6 +1757,11 @@ export default function App() {
           )}
           <footer className="status-bar">
             <div className="status-left">
+              {quickPrintNotice && (
+                <span className="status-item status-export" role="status">
+                  {quickPrintNotice}
+                </span>
+              )}
               {imageExportStatus && (
                 <span className="status-item status-export" role="status">
                   {t(imageExportStatus.key, imageExportStatus.params)}
@@ -1639,7 +1824,7 @@ export default function App() {
           onDismiss={() => setWikiSuggestState(null)}
         />
       )}
-      <RedactMenu editor={editor} enabled={redactEnabled} />
+      <RedactMenu editor={editor} enabled={redactEnabled && aiOn} />
       <ToastHost />
       {graphOpen && (
         <GraphView
@@ -1671,7 +1856,10 @@ export default function App() {
         />
       )}
       {!sourceMode && <TableMenu editor={editor} scrollRef={scrollRef} zoom={zoom} />}
-      {editor && !sourceMode && status === 'ready' && (
+      {editor && status === 'ready' && !sourceMode && !sourceViewOpen && !presenting && (
+        <SelectionFormatBar editor={editor} scrollRef={scrollRef} zoom={zoom} />
+      )}
+      {editor && !sourceMode && status === 'ready' && aiOn && (
         <AiAskPopover
           editor={editor}
           queueFull={editQueue.length >= EDIT_QUEUE_MAX}
@@ -1682,8 +1870,14 @@ export default function App() {
           onQueueRemove={queueRemove}
         />
       )}
-      {printPreviewHtml !== null && (
-        <PrintPreviewDialog html={printPreviewHtml} onClose={() => setPrintPreviewHtml(null)} />
+      {printPreview !== null && (
+        <PrintPreviewDialog
+          html={printPreview.html}
+          selectionHtml={printPreview.selectionHtml}
+          title={printPreview.title}
+          initialDestination={printPreview.initialDestination}
+          onClose={() => setPrintPreview(null)}
+        />
       )}
     </div>
   )

@@ -1,9 +1,12 @@
 import { ScriptFonts } from './script-fonts'
+import { CrossCellDrag } from './cross-cell-drag'
+import { pictureFilterCss } from './picture-effects'
 import { Editor, Extension, Node } from '@tiptap/core'
 import { SHAPE_INLINE_WRAP } from './floating-z-order'
 import { StreamingTailGuardExtension } from './streaming-tail-guard'
 import { OdtGuardExtension } from './odt-guard'
 import { odtLabelSrc } from '../odt-labels'
+import { noteTableStyle } from '../table-style-use'
 import type { ChainedCommands, RawCommands } from '@tiptap/core'
 import { Gapcursor, UndoRedo } from '@tiptap/extensions'
 import { DOMSerializer } from '@tiptap/pm/model'
@@ -13,6 +16,7 @@ import {
   NodeSelection,
   Plugin,
   PluginKey,
+  Selection,
   TextSelection,
   type EditorState,
   type Transaction,
@@ -243,6 +247,7 @@ import { FieldCodesExtension } from './field-codes'
 import { AiQueueAnchorsExtension } from './ai-queue-anchors'
 import { CheckboxToggleExtension } from './checkbox-toggle'
 import { OutlineViewExtension } from './outline-view'
+import { StoryViewExtension } from './story-view'
 import { PageGapNavExtension } from './page-gap-nav'
 import { TrailingTableExitExtension } from './trailing-table-exit'
 import { moveBlocks } from './move-block'
@@ -1271,6 +1276,10 @@ export const DocInlineImage = Node.create({
       rotDeg: { default: null as number | null },
       flipH: { default: false },
       flipV: { default: false },
+      /** lowered inline image/OLE baseline shift (pt, negative = lowered) so line box expands instead of overlapping */
+      baselineShiftPt: { default: null as number | null },
+      /** original w:position (half-points) stripped from docTextStyle for lowered inline images */
+      positionHalfPoints: { default: null as number | null, rendered: false },
       /** the run's raw <w:rPr> slice, re-emitted before the fragment on save (not rendered) */
       rawRPr: { default: null as string | null, rendered: false },
       /** VML horizontal rule (alone or sharing the paragraph): {colorHex?, thicknessPx?, sizeHalfPoints?, widthPx?, align?}; drawn as a rule on its own line */
@@ -1308,6 +1317,10 @@ export const DocInlineImage = Node.create({
     const h = Number(node.attrs.heightPx)
     const styles: string[] = []
     if (w > 0) styles.push(`width:${w}px`, h > 0 ? `height:${h}px` : 'height:auto')
+    const shiftPt = node.attrs.baselineShiftPt as number | null
+    if (shiftPt && shiftPt < 0 && !node.attrs.wrap) {
+      styles.push(`vertical-align:${shiftPt}pt`)
+    }
     const ib = node.attrs.border as { color: string; widthPt: number } | null
     if (ib) {
       // picture outline (document data, not chrome)
@@ -1466,6 +1479,16 @@ export const DocInlineMath = Node.create({
       /** flat token strip (word count / AI read fallback) */
       text: { default: '' },
       sizeHalfPoints: { default: null as number | null },
+      /** original <w:object> XML when decoded from a MathType OLE embed (null for native OMML) */
+      oleXml: { default: null as string | null, rendered: false },
+      /** original <w:rPr> XML of the MathType OLE run */
+      oleRawRPr: { default: null as string | null, rendered: false },
+      /** original o:OLEObject ProgID (e.g. "Equation.DSMT4") */
+      oleProgId: { default: null as string | null, rendered: false },
+      /** original w:position (half-points) stripped from docTextStyle for MathType OLE display */
+      olePositionHalfPoints: { default: null as number | null, rendered: false },
+      /** came from an m:oMathPara (display equation in a table cell) */
+      display: { default: false },
     }
   },
   parseHTML() {
@@ -1491,13 +1514,21 @@ export const DocInlineMath = Node.create({
       }
       render()
       dom.addEventListener('dblclick', () => {
-        // only editor-created formulas carry LaTeX and can be re-edited
+        // formulas with recovered LaTeX can be re-edited; MathType OLE formulas
+        // can also be converted to native OMML even when outside the LaTeX subset
         const latex = currentNode.attrs.latex
+        const isMathType = Boolean(currentNode.attrs.oleXml)
+        const omml = String(currentNode.attrs.omml ?? '')
         const pos = (getPos as () => number | undefined)()
-        if (latex && typeof pos === 'number') {
+        if (typeof pos === 'number' && (latex || (isMathType && omml))) {
           window.dispatchEvent(
             new CustomEvent('ai-docs-edit-inline-math', {
-              detail: { pos, latex: String(latex), kind: 'inline' },
+              detail: {
+                pos,
+                latex: latex ? String(latex) : '',
+                kind: 'inline',
+                ...(isMathType ? { isMathType: true, omml } : {}),
+              },
             }),
           )
         }
@@ -1517,13 +1548,16 @@ export const DocInlineMath = Node.create({
 
 function inlineMathDomAttrs(node: { attrs: Record<string, unknown> }): Record<string, string> {
   const size = node.attrs.sizeHalfPoints as number | null
+  const isMathType = Boolean(node.attrs.oleXml)
   return {
     'data-inline-math': '1',
     class: 'doc-inline-math',
     ...(size ? { style: `font-size:${size / 2}pt` } : {}),
-    title: node.attrs.latex
-      ? t('editorEquationEditHint', { latex: String(node.attrs.latex) })
-      : t('editorEquation'),
+    title: isMathType
+      ? t('appMathTypeEditHint')
+      : node.attrs.latex
+        ? t('editorEquationEditHint', { latex: String(node.attrs.latex) })
+        : t('editorEquation'),
   }
 }
 
@@ -2211,12 +2245,13 @@ function autospaceRanges(node: PmNode, mode: AutospaceMode): Array<{ from: numbe
 
 const hangulSpaceCache = new WeakMap<PmNode, Array<{ from: number; to: number }>>()
 
-/** ranges (relative to the block's content start) of spaces with a hangul neighbour (.doc-hangul-space) */
+/** Content offsets of spaces that take Word's half-em advance. */
 function hangulSpaceRanges(node: PmNode): Array<{ from: number; to: number }> {
   let ranges = hangulSpaceCache.get(node)
   if (ranges === undefined) {
     const found: Array<{ from: number; to: number }> = []
-    if (hangulSpaceWideningOn() && textHasHangul(node.textContent)) {
+    const text = hangulSpaceWideningOn() ? node.textContent : ''
+    if (text.includes(' ') && (text.includes('  ') || textHasCjk(text))) {
       const parts: Array<{ text: string; offset: number }> = []
       let offset = 0
       node.forEach((child) => {
@@ -3048,6 +3083,9 @@ const tableCellAttrs = {
   clipHeightTwips: { default: null as number | null },
   /** display placeholder for the row's w:gridBefore/w:gridAfter columns (borderless, not saved as w:tc) */
   gridGap: { default: false },
+  /** inert grid space standing in for a merged-away cell no rowspan covers;
+   *  its real cell is rebuilt from the table's continuationCells record */
+  mergeGap: { default: false },
   colspan: { default: 1 },
   rowspan: { default: 1 },
   colwidth: { default: null as number[] | null },
@@ -3426,6 +3464,82 @@ export function rtlStartMarginCss(widthExpr: string | null, indentPx: number): s
   return [`margin-left:calc(var(--doc-content-w,100%) - ${widthExpr} ${shift})`]
 }
 
+/**
+ * Keep a character selection inside a single table cell.
+ *
+ * ProseMirror's tableEditing upgrades a drag that crosses a cell boundary into
+ * a CellSelection. A tall row that carries an in-row page-gap widget can hit
+ * such a boundary after only a few lines, so dragging a short passage suddenly
+ * selects the whole cell: the browser shows a small highlight while the status
+ * bar and the AI panel report hundreds of selected characters.
+ *
+ * Only a live mouse gesture that started and stayed in one cell is protected.
+ * Real multi-cell drags, single clicks on a cell edge and commands that select
+ * a row/column keep their CellSelection.
+ */
+export function shouldBlockCellSelection(
+  activeCell: Element | null,
+  startCell: Element | null,
+  endCell: Element | null,
+  hasDomSelection: boolean,
+): boolean {
+  if (!activeCell || !hasDomSelection) return false
+  if (startCell !== activeCell) return false
+  // Crossing into another cell is a genuine table selection. A null endCell
+  // means the range ended on a page-gap widget or a bare text node inside the
+  // starting cell, NOT that the drag left the table: prosemirror-tables already
+  // returns early when cellUnderMouse is null, so that case is harmless here.
+  if (endCell && endCell !== activeCell) return false
+  return true
+}
+
+export function tableTextDragPlugin(): Plugin {
+  let activeCell: Element | null = null
+  // `Node` in this module is Tiptap's extension class, so use the DOM
+  // constructors rather than the shadowed global type.
+  const cellOf = (node: EventTarget | null): Element | null => {
+    const el = node instanceof HTMLElement ? node : node instanceof Text ? node.parentElement : null
+    return el?.closest?.('td, th') ?? null
+  }
+  return new Plugin({
+    view() {
+      const clear = () => {
+        activeCell = null
+      }
+      document.addEventListener('mouseup', clear, true)
+      document.addEventListener('dragstart', clear, true)
+      return {
+        destroy() {
+          document.removeEventListener('mouseup', clear, true)
+          document.removeEventListener('dragstart', clear, true)
+        },
+      }
+    },
+    props: {
+      handleDOMEvents: {
+        mousedown: (_view, event) => {
+          const target = event.target as HTMLElement | null
+          activeCell = event.button === 0 ? cellOf(target) : null
+          return false
+        },
+      },
+    },
+    filterTransaction: (tr) => {
+      if (tr.docChanged || !(tr.selection instanceof CellSelection)) return true
+      const sel = typeof window === 'undefined' ? null : window.getSelection()
+      const has = !!sel && sel.rangeCount > 0 && !sel.isCollapsed
+      const range = has ? sel!.getRangeAt(0) : null
+      const block = shouldBlockCellSelection(
+        activeCell,
+        range ? cellOf(range.startContainer) : null,
+        range ? cellOf(range.endContainer) : null,
+        has,
+      )
+      return !block
+    },
+  })
+}
+
 export const DocTable = Node.create({
   name: 'docTable',
   group: 'block',
@@ -3467,6 +3581,8 @@ export const DocTable = Node.create({
       /** explicit dxa w:tblW: a left-aligned table holds its declared width like a fixed layout */
       tblDxaWidth: { default: false },
       indentTwips: { default: null as number | null },
+      /** w:tblInd was edited (AutoFit Window resets it): the save writes indentTwips */
+      tblIndentEdited: { default: false },
       tblStyleId: { default: null as string | null },
       tblLook: { default: null as Record<string, boolean> | null },
       tblLookEdited: { default: false },
@@ -3480,6 +3596,9 @@ export const DocTable = Node.create({
       tblAltEdited: { default: false },
       originalStructure: { default: null as string | null },
       originalFormatting: { default: null as string | null },
+      /** JSON of the merged-away (vMerge continue) cells: their own tcPr bytes
+       *  and hidden text, keyed row:column (they have no node of their own) */
+      continuationCells: { default: null as string | null },
       blockRevision: { default: null as Record<string, string> | null },
     }
   },
@@ -3489,7 +3608,10 @@ export const DocTable = Node.create({
   renderHTML({ node }) {
     const attrs: Record<string, string> = { class: 'doc-table' }
     if (node.attrs.docxIndex !== null) attrs['data-idx'] = String(node.attrs.docxIndex)
-    if (node.attrs.tblStyleId) attrs['data-tbl-style'] = String(node.attrs.tblStyleId)
+    if (node.attrs.tblStyleId) {
+      attrs['data-tbl-style'] = String(node.attrs.tblStyleId)
+      noteTableStyle(String(node.attrs.tblStyleId))
+    }
     const autoFit = node.attrs.tblAutoFit as 'contents' | 'window' | 'fixed'
     // Imported auto-layout tables may carry a display-only expanded width from
     // the fidelity pass. Keep that measured grid until the user explicitly
@@ -4110,6 +4232,7 @@ export const NativeTableSupport = Extension.create({
       tableColumnDrag(),
       columnResizing({ View: null, cellMinWidth: 40, lastColumnResizable: true }),
       tableEditing({ allowTableNodeSelection: true }),
+      tableTextDragPlugin(),
       // Word never ends a body with a table: without a paragraph below it the
       // caret can never leave the table (public issue #266)
       new Plugin({
@@ -4153,37 +4276,7 @@ const persistableImage = (src: string): boolean =>
   PERSISTABLE_IMAGE_URL.test(src) || isLazyImage(src)
 
 /** display attrs a copied picture needs to round-trip through clipboard HTML */
-/**
- * CSS filter pair for the affine map y = slope * (x + offset - 0.5) + 0.5.
- * contrast() pivots at 0.5 and brightness() at 0, so the two compose to any
- * such line; the order is chosen so the intermediate value never clips.
- */
-function affineFilterCss(slope: number, offset: number): string[] {
-  if (offset >= 0) {
-    const m = 1 + 2 * slope * offset
-    return [`contrast(${(slope / m).toFixed(4)})`, `brightness(${m.toFixed(4)})`]
-  }
-  const k = slope * (1 - 2 * offset)
-  return [`brightness(${(1 / (1 - 2 * offset)).toFixed(4)})`, `contrast(${k.toFixed(4)})`]
-}
-
-/** a:lum / a:grayscl / a:biLevel → `filter:` declaration ('' when none) */
-export function pictureFilterCss(fx: ImageEffects | null | undefined): string {
-  if (!fx) return ''
-  const fns: string[] = []
-  if (fx.grayscale || fx.biLevelThresh !== undefined) fns.push('grayscale(1)')
-  if (fx.bright || fx.contrast) {
-    // Word: contrast scales about mid-grey by (1 + c), brightness then adds b
-    // (measured against Word's rendering of bright/contrast +40%)
-    const slope = Math.max(0.01, 1 + Math.max(-1, Math.min(1, fx.contrast ?? 0)))
-    const bright = Math.max(-1, Math.min(1, fx.bright ?? 0))
-    fns.push(...affineFilterCss(slope, bright / slope))
-  }
-  if (fx.biLevelThresh !== undefined) {
-    fns.push(...affineFilterCss(1000, 0.5 - Math.max(0, Math.min(1, fx.biLevelThresh))))
-  }
-  return fns.length ? `filter:${fns.join(' ')}` : ''
-}
+export { pictureFilterCss }
 
 /** w:framePr box: the paragraph lays out at the frame size, floating beside the text when it wraps */
 function frameBoxCss(json: string): string[] {
@@ -4540,9 +4633,20 @@ export const DocProtected = Node.create({
             return false
           }
           const contentTarget = target?.closest?.(EDITABLE_PROTECTED_SELECTOR)
-          return (
+          if (
             !!contentTarget &&
             (event.type === 'mousedown' || dom.classList.contains('doc-content-editing'))
+          ) {
+            return true
+          }
+          // A press on the object's read-only text belongs to the browser: let
+          // the drag paint a character selection instead of ProseMirror turning
+          // the atom into a NodeSelection. A click with no drag is resolved on
+          // mouseup (wireProtectedInteractionMode).
+          return (
+            event.type === 'mousedown' &&
+            !!target?.closest?.(TEXT_SELECTABLE_SELECTOR) &&
+            !dom.classList.contains('doc-content-editing')
           )
         },
         destroy: () => cleanups.forEach((c) => c?.()),
@@ -4735,6 +4839,17 @@ function protectedDomSpec(node: PmNode): DomSpec {
     'data-doc-protected': String(blockType),
     'data-idx': docxIndex === null ? '' : String(docxIndex),
     class: `doc-protected doc-protected-${blockType}`,
+  }
+  // a block inserted or deleted as a whole (a picture paragraph Word replaced):
+  // the Markup views show or hide it like the text of the change
+  const blockRevision = node.attrs.blockRevision as { kind?: string; author?: string } | null
+  const blockRev = blockRevision?.kind
+  if (blockRev === 'ins' || blockRev === 'del') {
+    attrs['data-block-rev'] = blockRev
+    // the author's ink and the author filter reach it as they reach the text of a change
+    attrs[blockRev === 'del' ? 'data-del-author' : 'data-ins-author'] = String(
+      blockRevision?.author ?? '',
+    )
   }
   // field/TOC paragraphs keep their paragraph style so document CSS
   // (TOC1 spacing etc.) reaches the wrapper like any styled paragraph
@@ -5094,26 +5209,56 @@ function protectedDomSpec(node: PmNode): DomSpec {
       const zi = imageWrap === 'behind' ? Math.min(-1, -1000 + z) : Math.max(1, 2 + z)
       const imgZIndexCss = `;z-index:${Math.round(zi)}`
       const posH = node.attrs.imagePosH
+      const posV = node.attrs.imagePosV
       const tx =
         node.attrs.imageOffsetXEmu != null ? Number(node.attrs.imageOffsetXEmu) / EMU_PER_PX : 0
       const ty =
         node.attrs.imageOffsetYEmu != null ? Number(node.attrs.imageOffsetYEmu) / EMU_PER_PX : 0
-      const topCss =
-        relV === 'page'
-          ? `calc(${ty.toFixed(1)}px - var(--doc-margin-top,0px))`
-          : `${ty.toFixed(1)}px`
-      if (pageRelV) {
+      const usePosV = posV === 'top' || posV === 'center' || posV === 'bottom'
+      let topCss: string
+      let translateY = ''
+      if (posV === 'center') {
+        topCss =
+          relV === 'page'
+            ? 'calc(var(--page-h,1056px) / 2 - var(--doc-margin-top,0px))'
+            : 'calc((var(--page-h,1056px) - var(--doc-margin-top,0px) - var(--doc-margin-bottom,0px)) / 2)'
+        translateY = 'translateY(-50%)'
+      } else if (posV === 'bottom') {
+        topCss =
+          relV === 'page'
+            ? 'calc(var(--page-h,1056px) - var(--doc-margin-top,0px))'
+            : 'calc(var(--page-h,1056px) - var(--doc-margin-top,0px) - var(--doc-margin-bottom,0px))'
+        translateY = 'translateY(-100%)'
+      } else if (posV === 'top') {
+        topCss = relV === 'page' ? 'calc(0px - var(--doc-margin-top,0px))' : '0px'
+      } else {
+        topCss =
+          relV === 'page'
+            ? `calc(${ty.toFixed(1)}px - var(--doc-margin-top,0px))`
+            : `${ty.toFixed(1)}px`
+      }
+      if (pageRelV || usePosV) {
         imgWrapData['data-page-rel-v'] = '1'
         if (relV === 'page') imgWrapData['data-page-rel-from'] = 'page'
       }
+      let translateX = ''
       if (posH === 'center') {
-        imgFloatPos = `left:50%;top:${topCss}${imgZIndexCss}`
-        imgWrapTransform = 'transform:translateX(-50%)'
+        const leftCss = pageRelH
+          ? 'calc(var(--page-w,816px) / 2 - var(--doc-margin-left,0px))'
+          : '50%'
+        imgFloatPos = `left:${leftCss};top:${topCss}${imgZIndexCss}`
+        translateX = 'translateX(-50%)'
       } else if (posH === 'right') {
-        imgFloatPos = `right:0;top:${topCss}${imgZIndexCss}`
+        const rightCss = pageRelH ? 'calc(-1 * var(--doc-margin-right,0px))' : '0'
+        imgFloatPos = `right:${rightCss};top:${topCss}${imgZIndexCss}`
       } else {
-        imgFloatPos = `left:${tx.toFixed(1)}px;top:${topCss}${imgZIndexCss}`
+        const leftCss = pageRelH
+          ? `calc(${tx.toFixed(1)}px - var(--doc-margin-left,0px))`
+          : `${tx.toFixed(1)}px`
+        imgFloatPos = `left:${leftCss};top:${topCss}${imgZIndexCss}`
       }
+      const translates = [translateX, translateY].filter(Boolean)
+      if (translates.length) imgWrapTransform = `transform:${translates.join(' ')}`
     } else if (banded) {
       const tx = Number(node.attrs.imageOffsetXEmu) / EMU_PER_PX
       const ty = Number(node.attrs.imageOffsetYEmu ?? 0) / EMU_PER_PX
@@ -5549,7 +5694,19 @@ const EDITABLE_PROTECTED_SELECTOR =
   'td, .doc-textbox, .doc-toc-title, .doc-toc-page, .doc-field-text, .doc-formula-token, ' +
   '.doc-formula-math, .doc-chart-title, .doc-chart-cell'
 
-/** Object mode (single click/drag) and text mode (double click). */
+/** Text a reader may select inside a protected object for copying, even when
+ *  the object is not in text-edit mode. Extends the editable islands with the
+ *  read-only captions and previews of embedded objects (OLE/Excel frames). */
+export const TEXT_SELECTABLE_SELECTOR =
+  EDITABLE_PROTECTED_SELECTOR + ', .doc-protected-label, .doc-protected-preview'
+
+/** Did the browser build a real, non-collapsed text selection during the drag? */
+export function hasTextSelection(): boolean {
+  const sel = typeof window === 'undefined' ? null : window.getSelection()
+  return !!sel && !sel.isCollapsed && sel.toString().trim().length > 0
+}
+
+/** Object mode (single click) and text mode (drag selection / double click). */
 function wireProtectedInteractionMode(
   dom: HTMLElement,
   getPos: () => number | undefined,
@@ -5557,42 +5714,156 @@ function wireProtectedInteractionMode(
   contentEditor: ProtectedContentEditor | null,
 ): (() => void) | null {
   const handle = dom.querySelector('.doc-move-handle') as HTMLElement | null
-  if (!handle && !contentEditor) return null
+  // Read-only objects (an OLE/Excel preview and its caption) have no editing
+  // island and no move handle, but their text still has to be selectable.
+  if (!handle && !contentEditor && !dom.querySelector(TEXT_SELECTABLE_SELECTOR)) return null
 
+  /** Objects with an editing island are dragged by their move handle only;
+   *  pure read-only objects keep ProseMirror's whole-object drag. */
+  const draggableFor = (editing: boolean) => (contentEditor ? !!handle && !editing : true)
   const selectObject = () => {
     const pos = getPos()
     if (typeof pos !== 'number') return
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)))
   }
+  const restoreDraggable = () => {
+    dom.draggable = draggableFor(dom.classList.contains('doc-content-editing'))
+  }
+  /** The node view ignores DOM mutations, so a text drag inside the atom leaves
+   *  ProseMirror holding the selection from before the gesture — commonly a
+   *  NodeSelection of the whole object. Its copy handler would serialise the
+   *  object and Delete would remove it, even though the reader highlighted only
+   *  a few characters. Park a collapsed selection just past the atom instead. */
+  const clearSelectionForTextDrag = () => {
+    // A collapsed editor selection already lets the browser's own copy/delete
+    // act on the highlighted characters; no dispatch (and no DOM rewrite) then.
+    if (view.state.selection.empty) return
+    const pos = getPos()
+    if (typeof pos !== 'number') return
+    const { state } = view
+    const after = Math.min(pos + (state.doc.nodeAt(pos)?.nodeSize ?? 1), state.doc.content.size)
+    // findFrom(..., true) only returns a text selection; near() would fall back
+    // to a NodeSelection when the atom is the last block in the document.
+    const $after = state.doc.resolve(after)
+    const caret = Selection.findFrom($after, 1, true) ?? Selection.findFrom($after, -1, true)
+    if (!caret?.empty) return
+    // The dispatch runs selectionToDOM, which would overwrite the visible
+    // character range. Save it and put it back once ProseMirror has updated.
+    const sel = typeof window === 'undefined' ? null : window.getSelection()
+    const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).cloneRange() : null
+    view.dispatch(state.tr.setSelection(caret))
+    if (range && sel) {
+      sel.removeAllRanges()
+      sel.addRange(range)
+    }
+  }
   const setEditing = (editing: boolean) => {
     if (!contentEditor) editing = false
     if (editing === dom.classList.contains('doc-content-editing')) {
       contentEditor?.setEditable(editing)
-      dom.draggable = !!handle && !editing
+      dom.draggable = draggableFor(editing)
       return
     }
     if (!editing) contentEditor?.commit()
     contentEditor?.setEditable(editing)
     dom.classList.toggle('doc-content-editing', editing)
-    dom.draggable = !!handle && !editing
+    dom.draggable = draggableFor(editing)
+  }
+  /** A press that started on the object's text. The browser owns that gesture
+   *  until mouseup: selecting the object immediately on mousedown used to
+   *  swallow every drag into a whole-object NodeSelection, so copying a few
+   *  characters out of an embedded frame was impossible. */
+  let textPress = false
+  /** A live browser character selection inside this read-only atom. The caret
+   *  parked beside the atom would let Backspace/Delete remove the whole object
+   *  and printable keys type into the document, so editing keys are swallowed
+   *  until the reader starts a new gesture or the selection leaves the atom. */
+  let textDragActive = false
+  const selectionInsideDom = (): boolean => {
+    const sel = typeof window === 'undefined' ? null : window.getSelection()
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false
+    const range = sel.getRangeAt(0)
+    return dom.contains(range.startContainer) && dom.contains(range.endContainer)
+  }
+  const onSelectionChange = () => {
+    if (textDragActive && !selectionInsideDom()) textDragActive = false
+  }
+  const onViewKeyDown = (event: KeyboardEvent) => {
+    if (!textDragActive || event.isComposing) return
+    if (!selectionInsideDom()) {
+      textDragActive = false
+      return
+    }
+    const editingKey =
+      event.key === 'Backspace' ||
+      event.key === 'Delete' ||
+      event.key === 'Enter' ||
+      (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey)
+    if (!editingKey) return
+    // The highlighted content is read-only: let the browser copy it, but do
+    // not let ProseMirror turn the key into a document edit. No transaction is
+    // dispatched here, so the visible DOM range needs no re-application.
+    event.preventDefault()
+    event.stopPropagation()
+    event.stopImmediatePropagation()
+  }
+  // `view.dom` is not reachable while the node view is constructed, so attach
+  // the guard lazily on the first text drag (by then the view is mounted).
+  let keyGuardRoot: HTMLElement | null = null
+  const attachKeyDownGuard = () => {
+    if (keyGuardRoot) return
+    keyGuardRoot = view.dom
+    keyGuardRoot.addEventListener('keydown', onViewKeyDown, true)
   }
   const onMouseDown = (event: MouseEvent) => {
     if (event.button !== 0) return
     const target = event.target as HTMLElement | null
     if (!target) return
     if (target.closest('.doc-move-handle')) {
+      textPress = false
       setEditing(false)
       selectObject()
       return
     }
     const content = target.closest(EDITABLE_PROTECTED_SELECTOR)
     if (content && dom.contains(content)) {
-      if (!dom.classList.contains('doc-content-editing')) selectObject()
-      dom.draggable = !!handle && !dom.classList.contains('doc-content-editing')
+      if (dom.classList.contains('doc-content-editing')) {
+        dom.draggable = false
+        return
+      }
+      textPress = true
+      dom.draggable = false
       return
     }
+    if (target.closest(TEXT_SELECTABLE_SELECTOR) && dom.contains(target)) {
+      textPress = true
+      dom.draggable = false
+      return
+    }
+    textPress = false
     if (dom.classList.contains('doc-content-editing')) setEditing(false)
     selectObject()
+    restoreDraggable()
+  }
+  const onMouseUp = () => {
+    if (!textPress) return
+    textPress = false
+    restoreDraggable()
+    // A plain click (no characters selected) still selects the whole object.
+    // A drag keeps the reader's character selection, but the editor state must
+    // be told about it or copy/delete would still act on the whole object.
+    if (!hasTextSelection()) {
+      selectObject()
+      return
+    }
+    clearSelectionForTextDrag()
+    // The read-only character selection is live. Keep editing keys away from
+    // the editor until the next press or a selection change leaves the atom.
+    textDragActive = true
+    attachKeyDownGuard()
+  }
+  const onDragStart = (event: DragEvent) => {
+    if (textPress) event.preventDefault()
   }
   const onDoubleClick = (event: MouseEvent) => {
     if (!contentEditor) return
@@ -5602,6 +5873,8 @@ function wireProtectedInteractionMode(
     setEditing(true)
   }
   const onDocumentMouseDown = (event: MouseEvent) => {
+    // Any new gesture ends the previous read-only character selection.
+    textDragActive = false
     const target = event.target
     if (
       target instanceof HTMLElement &&
@@ -5620,14 +5893,21 @@ function wireProtectedInteractionMode(
 
   setEditing(false)
   dom.addEventListener('mousedown', onMouseDown, true)
+  document.addEventListener('mouseup', onMouseUp, true)
+  dom.addEventListener('dragstart', onDragStart, true)
   dom.addEventListener('dblclick', onDoubleClick, true)
   document.addEventListener('mousedown', onDocumentMouseDown, true)
   dom.addEventListener('keydown', onKeyDown, true)
+  document.addEventListener('selectionchange', onSelectionChange)
   return () => {
     dom.removeEventListener('mousedown', onMouseDown, true)
+    document.removeEventListener('mouseup', onMouseUp, true)
+    dom.removeEventListener('dragstart', onDragStart, true)
     dom.removeEventListener('dblclick', onDoubleClick, true)
     document.removeEventListener('mousedown', onDocumentMouseDown, true)
     dom.removeEventListener('keydown', onKeyDown, true)
+    keyGuardRoot?.removeEventListener('keydown', onViewKeyDown, true)
+    document.removeEventListener('selectionchange', onSelectionChange)
   }
 }
 
@@ -5789,39 +6069,51 @@ function wireFieldEditing(
   }
 }
 
-/** hover button on display formulas whose LaTeX was recovered: full re-edit */
+/** hover button on display formulas whose LaTeX was recovered (or MathType OLE formulas): full re-edit / convert */
 function wireFormulaLatexEdit(
   dom: HTMLElement,
   getNode: () => PmNode,
   getPos: () => number | undefined,
 ): (() => void) | null {
   const formula = getNode().attrs.formulaDisplay as FormulaDisplay | null
-  if (!formula?.latex) return null
+  const isMathType = Boolean(formula?.oleMathType)
+  if (!formula?.latex && !(isMathType && formula?.omml)) return null
   const host = dom.querySelector('.doc-formula-wrap') ?? dom
+  const openModal = (e: Event) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const pos = getPos()
+    const current = getNode().attrs.formulaDisplay as FormulaDisplay | null
+    const currentMathType = Boolean(current?.oleMathType)
+    if (typeof pos === 'number' && (current?.latex || (currentMathType && current?.omml))) {
+      window.dispatchEvent(
+        new CustomEvent('ai-docs-edit-inline-math', {
+          detail: {
+            pos,
+            latex: current?.latex ?? '',
+            kind: 'block',
+            ...(currentMathType ? { isMathType: true, omml: current?.omml ?? '' } : {}),
+          },
+        }),
+      )
+    }
+  }
   const button = document.createElement('button')
   button.className = 'doc-formula-edit'
-  button.title = t('editorEditFormulaLatex')
+  button.title = isMathType ? t('appMathTypeEditHint') : t('editorEditFormulaLatex')
   button.textContent = t('editorEdit')
   button.setAttribute('contenteditable', 'false')
   button.addEventListener('mousedown', (e) => {
     e.preventDefault()
     e.stopPropagation()
   })
-  button.addEventListener('click', (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-    const pos = getPos()
-    const latex = (getNode().attrs.formulaDisplay as FormulaDisplay | null)?.latex
-    if (typeof pos === 'number' && latex) {
-      window.dispatchEvent(
-        new CustomEvent('ai-docs-edit-inline-math', {
-          detail: { pos, latex, kind: 'block' },
-        }),
-      )
-    }
-  })
+  button.addEventListener('click', openModal)
+  if (isMathType) host.addEventListener('dblclick', openModal)
   host.appendChild(button)
-  return () => button.remove()
+  return () => {
+    if (isMathType) host.removeEventListener('dblclick', openModal)
+    button.remove()
+  }
 }
 
 /** Edit OMML leaf tokens while keeping formula structure outside the editor. */
@@ -5832,7 +6124,9 @@ function wireFormulaEditing(
   view: EditorView,
 ): (ProtectedContentEditor & { cleanup(): void }) | null {
   const formula = getNode().attrs.formulaDisplay as FormulaDisplay | null
-  if (!formula?.tokens.length) return null
+  // MathType OLE blocks have <w:object> in originalXml, not <m:t> tokens;
+  // editing goes through the convert-to-native-equation modal instead.
+  if (!formula?.tokens.length || formula.oleMathType) return null
   const targets = Array.from(dom.querySelectorAll<HTMLElement>('.doc-formula-token'))
   if (targets.length !== formula.tokens.length) return null
 
@@ -6185,8 +6479,9 @@ function imageResizePlugin(): Plugin {
             const lockH = !isChart && isStraightLineKind(boxes![0].prst)
             const minW = isChart ? 120 : 24
             const minH = isChart ? 80 : 8
-            // charts never draw wider than the render cap, so don't let the model exceed it
-            const maxW = isChart ? CHART_MAX_WIDTH_PX : Infinity
+            // the resize UI caps at the render cap, but a chart authored wider
+            // than it (its extent is honored now) must not snap down mid-drag
+            const maxW = isChart ? Math.max(CHART_MAX_WIDTH_PX, chart?.widthPx ?? 0) : Infinity
             const sizeAt = (e: MouseEvent) => ({
               w: Math.min(maxW, Math.max(minW, startW + (e.clientX - startX) / zoom)),
               h: lockH ? startH : Math.max(minH, startH + (e.clientY - startY) / zoom),
@@ -7153,6 +7448,10 @@ export const editorExtensions = [
   ResolvedCommentsExtension,
   FieldCodesExtension,
   NativeTableSupport,
+  // after NativeTableSupport on purpose: its border drags (column resize,
+  // row height) preventDefault on their mousedown, so the chain stops before
+  // the cross-cell drag can arm over them (genoffice#2329)
+  CrossCellDrag,
   TableHandle,
   TrackChangesExtension,
   LineFactorExtension,
@@ -7191,4 +7490,5 @@ export const editorExtensions = [
   ParaMarkDelExtension,
   RevisionOriginalExtension,
   AutoDirectionExtension,
+  StoryViewExtension,
 ]

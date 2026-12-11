@@ -12,6 +12,20 @@ import type { WorkbookOperation } from '@genoffice/xlsx-gateway/domain/workbook-
 import type { ApplyOutcome } from '@genoffice/xlsx-gateway/domain/workbook.types'
 
 import { columnLabel } from '@genoffice/xlsx-gateway/domain/cell-address'
+import type {
+  ImageExportOptions,
+  PrintLayoutErrorCode,
+  PrintLayoutOptions,
+} from '@genoffice/print-layout/plan'
+import {
+  printLayoutIssueText,
+  printLayoutText,
+  type LivePreviewBatchResult,
+  type OverlayBundle,
+  type PrintLabelSpecStore,
+  type PrintLayoutPreviewRequest,
+  type PrintLayoutProgress,
+} from '@genoffice/ui'
 import {
   isSheetRemoved,
   journalSize,
@@ -21,12 +35,13 @@ import {
   type PageSetupJournalState,
 } from './edit-journal'
 import type { HeaderFooterResult } from './HeaderFooterDialog'
-import { t } from './i18n/locale'
+import { getLang, t } from './i18n/locale'
 import { effectivePageBreaks } from './page-break-preview'
 import { COLOR_SCHEMES, FONT_SCHEMES, rethemeStyles, THEME_PRESETS } from './themes'
+import { settleFormulas } from './formula-settle'
 import { startFullLoad } from './full-load'
 import { fitsFullLoad, workbookCellCounts } from './load-budget'
-import { loadVisibleRange } from './univer-sync'
+import { ensureSheetFileState, loadVisibleRange } from './univer-sync'
 import {
   layoutSheetPrint,
   PrintError,
@@ -385,6 +400,11 @@ async function sheetPrintDocument(
   withVisuals: boolean,
 ): Promise<SheetPrintDocument> {
   const sheetId = worksheet.getSheetId()
+  // A sheet the viewport never visited has no captured file state, so its
+  // page setup (and manual breaks) would print with the defaults instead of
+  // the file's. Index it on demand; when that does not finish in time, the
+  // defaults print as before.
+  if (state) await ensureSheetFileState(state, sheetId, ctx.lazyWorkbookRef)
   const journal = { ...(state?.editJournal.pageSetup.get(sheetId) ?? {}), ...overrides }
   const fileSetup = state?.sheetFilePageSetups.get(sheetId) ?? null
   const fileSheet = state?.file.sheets.find((sheet) => sheet.id === sheetId)
@@ -425,6 +445,7 @@ export interface PrintOutputSettings {
   readonly deviceName: string | null
   readonly copies: number
   readonly collate: boolean
+  readonly duplex?: 'simplex' | 'longEdge' | 'shortEdge' | undefined
   /// 1-based inclusive job page range; null prints every page.
   readonly pages: { readonly from: number; readonly to: number } | null
 }
@@ -443,7 +464,74 @@ export interface PrintPreviewHost {
   /// Persists one dialog setting as a Page Layout command (`orientation:landscape`).
   applySetting(rest: string): void
   setMessage(message: string): void
+  /// The shared layout panel's route (any option on): the request `print`
+  /// sends becomes the print job, arranged in main. The in-app printer and
+  /// copies carry over; copies always print as whole sets. Null: the user
+  /// stopped the job, nothing was sent.
+  printArranged(
+    job: PrintJob,
+    output: PrintOutputSettings,
+    options: PrintLayoutOptions,
+    overlays?: OverlayBundle,
+  ): Promise<string | null>
+  /// Each arranged face as a PNG for the panel's result preview.
+  previewArranged(
+    job: PrintJob,
+    pages: PrintOutputSettings['pages'],
+    options: PrintLayoutOptions,
+    context: Parameters<PrintLayoutPreviewRequest>[1],
+  ): Promise<Uint8Array[]>
+  /// On-demand live preview faces (lazy per-face PDFium rendering).
+  previewArrangedFaces?(
+    job: PrintJob,
+    pages: PrintOutputSettings['pages'],
+    options: PrintLayoutOptions,
+    editorKey: string,
+    optionsKey: string,
+    faceIndices: number[],
+    longSidePx: number,
+    overlays: OverlayBundle | undefined,
+    signal: AbortSignal,
+  ): Promise<LivePreviewBatchResult>
+  /// Releases cached live-preview session when the dialog closes.
+  closeArrangedPreview?(): void
+  /// Asks where, then saves the arranged PDF. Null: the user stopped the job.
+  saveArrangedPdf(
+    job: PrintJob,
+    pages: PrintOutputSettings['pages'],
+    options: PrintLayoutOptions,
+    overlays?: OverlayBundle,
+  ): Promise<string | null>
+  /// Asks where, then saves arranged images (PNG/JPG/ZIP). Null: the user stopped the job.
+  saveArrangedImages?(
+    job: PrintJob,
+    pages: PrintOutputSettings['pages'],
+    options: PrintLayoutOptions,
+    image: ImageExportOptions,
+    overlays?: OverlayBundle,
+  ): Promise<string | null>
+  /// Stops this window's running layout job.
+  cancelArranged(): Promise<void>
+  /// Faces done of the running layout job; returns the unsubscribe.
+  onArrangedProgress(listener: (progress: PrintLayoutProgress) => void): () => void
+  readonly labelSpecStore: PrintLabelSpecStore
 }
+
+type LayoutFailure =
+  { ok: false; aborted: true } | { ok: false; error: string; code?: PrintLayoutErrorCode }
+
+/// A failed layout job as the error the dialog shows: the layout's own text
+/// when it names a cause, else the plain failure text.
+function layoutFailure(result: Exclude<LayoutFailure, { aborted: true }>, fallback: string): Error {
+  return new PrintError(
+    result.code === undefined
+      ? fallback
+      : printLayoutIssueText(getLang(), { code: result.code, message: result.error }),
+  )
+}
+
+const isAborted = (result: LayoutFailure): result is { ok: false; aborted: true } =>
+  'aborted' in result
 
 /// null (after a status message) when the workbook is not ready to print.
 export function createPrintPreviewHost(ctx: PageLayoutContext): PrintPreviewHost | null {
@@ -531,6 +619,9 @@ export function createPrintPreviewHost(ctx: PageLayoutContext): PrintPreviewHost
         ...(output.deviceName === null ? {} : { deviceName: output.deviceName }),
         copies: output.copies,
         collate: output.collate,
+        ...(output.deviceName === null || output.duplex === undefined
+          ? {}
+          : { duplex: output.duplex }),
       })
       if (result.ok) return t('appPrintSent')
       return result.error === undefined ? t('appPrintCanceled') : t('appPrintFailed')
@@ -543,6 +634,112 @@ export function createPrintPreviewHost(ctx: PageLayoutContext): PrintPreviewHost
     },
     applySetting: (rest) => handlePageLayoutCommand(ctx, rest),
     setMessage: ctx.setMessage,
+    async printArranged(job, output, options, overlays) {
+      const result = await window.desktopApi.printLayout.print({
+        options,
+        editor: printRequest(job.documents, job.fileName, include(output.pages)),
+        ...(overlays ? { overlays } : {}),
+        job: {
+          deviceName: output.deviceName,
+          copies: output.copies,
+          collate: true,
+          ...(output.deviceName === null || output.duplex === undefined
+            ? {}
+            : { duplex: output.duplex }),
+        },
+      })
+      if (result.ok) return result.canceled ? t('appPrintCanceled') : t('appPrintSent')
+      if (isAborted(result)) return null
+      throw layoutFailure(result, t('appPrintFailed'))
+    },
+    async previewArranged(job, pages, options, context) {
+      const bridge = window.desktopApi.printLayout
+      const stop = () => void bridge.cancel()
+      context.signal.addEventListener('abort', stop, { once: true })
+      const unsubscribe = bridge.onProgress(context.onProgress)
+      try {
+        const result = await bridge.preview({
+          options,
+          editor: printRequest(job.documents, job.fileName, include(pages)),
+        })
+        if (result.ok) return result.faces.map((face) => face.png)
+        if (isAborted(result)) throw new DOMException('The preview was canceled', 'AbortError')
+        throw layoutFailure(result, t('appPrintFailed'))
+      } finally {
+        unsubscribe()
+        context.signal.removeEventListener('abort', stop)
+      }
+    },
+    async previewArrangedFaces(
+      job,
+      pages,
+      options,
+      editorKey,
+      optionsKey,
+      faceIndices,
+      longSidePx,
+      overlays,
+      signal,
+    ) {
+      signal.throwIfAborted()
+      const result = await window.desktopApi.printLayout.previewFaces!({
+        options,
+        editor: printRequest(job.documents, job.fileName, include(pages)),
+        editorKey,
+        optionsKey,
+        faceIndices,
+        longSidePx,
+        ...(overlays ? { overlays } : {}),
+      })
+      if (result.ok) {
+        return {
+          totalFaces: result.totalFaces,
+          faceSizes: result.faceSizes,
+          faces: result.faces,
+        }
+      }
+      if (isAborted(result)) throw new DOMException('The preview was canceled', 'AbortError')
+      throw layoutFailure(result, t('appPrintFailed'))
+    },
+    closeArrangedPreview: () => {
+      void window.desktopApi.printLayout.closePreview?.()
+    },
+    async saveArrangedPdf(job, pages, options, overlays) {
+      const result = await window.desktopApi.printLayout.savePdf({
+        options,
+        editor: printRequest(job.documents, job.fileName, include(pages)),
+        ...(overlays ? { overlays } : {}),
+      })
+      if (result.ok) {
+        return 'path' in result ? t('appPdfExported', { path: result.path }) : t('appPdfCanceled')
+      }
+      if (isAborted(result)) return null
+      throw layoutFailure(result, t('appPdfExportFailed'))
+    },
+    async saveArrangedImages(job, pages, options, image, overlays) {
+      const result = await window.desktopApi.printLayout.saveImages!({
+        options,
+        editor: printRequest(job.documents, job.fileName, include(pages)),
+        image,
+        ...(overlays ? { overlays } : {}),
+      })
+      if (result.ok) {
+        return 'paths' in result
+          ? printLayoutText(getLang(), 'imagesSaved', { count: result.paths.length })
+          : t('appPdfCanceled')
+      }
+      if (isAborted(result)) return null
+      throw layoutFailure(result, t('appPdfExportFailed'))
+    },
+    cancelArranged: () => window.desktopApi.printLayout.cancel(),
+    onArrangedProgress: (listener) => window.desktopApi.printLayout.onProgress(listener),
+    labelSpecStore: {
+      load: () => window.desktopApi.printLayout.getLabelSpec(),
+      async save(spec) {
+        const result = await window.desktopApi.printLayout.setLabelSpec(spec)
+        if (!result.ok) throw new Error(result.error)
+      },
+    },
   }
 }
 
@@ -588,8 +785,9 @@ async function loadWorkbookForPrint(
   return true
 }
 
-/// File → Print: loads a streamed workbook first, then opens the Print
-/// dialog's host; null (after a status message) when it cannot be opened.
+/// File → Print: loads a streamed workbook and settles its formulas first,
+/// then opens the Print dialog's host; null (after a status message) when it
+/// cannot be opened.
 export async function openPrintPreviewHost(
   ctx: PageLayoutContext,
 ): Promise<PrintPreviewHost | null> {
@@ -605,6 +803,8 @@ export async function openPrintPreviewHost(
     })
     if (!loaded) return null
   }
+  await settleFormulas(ctx.univerRef.current)
+  if (ctx.lazyWorkbookRef.current !== state) return null
   return createPrintPreviewHost(ctx)
 }
 
@@ -621,8 +821,10 @@ async function activeSheetPrintPayload(
   }
   const state = ctx.lazyWorkbookRef.current
   if (state && !(await loadWorkbookForPrint(ctx, state, messages))) return null
+  await settleFormulas(ctx.univerRef.current)
 
-  // The load awaited: take the sheet again, it may have changed meanwhile.
+  // The load and the formula pass awaited: take the sheet again, it may have
+  // changed meanwhile.
   const worksheet = activeSheet()
   if (!worksheet) {
     ctx.setMessage(t('appActiveSheetUnavailable'))
@@ -635,56 +837,6 @@ async function activeSheetPrintPayload(
   const document = await sheetPrintDocument(ctx, state, worksheet, {}, null, new Date(), true)
   if (ctx.lazyWorkbookRef.current !== state || activeSheet()?.getSheetId() !== sheetId) return null
   return printRequest([document], `${document.fileName}.pdf`)
-}
-
-/// A cold load reaches preloadComplete before the formula engine's first pass
-/// lands in the model, so an export right after it prints formula cells
-/// empty. Force one calculation pass, wait for its end (bounded) and then let
-/// the model absorb the results (also bounded) — calculationEnd alone was not
-/// enough on a cold start.
-const FORMULA_SETTLE_TIMEOUT_MS = 30_000
-
-async function settleFormulasBeforePrint(ctx: PageLayoutContext): Promise<void> {
-  const runtime = ctx.univerRef.current
-  const workbook = runtime?.univerAPI.getActiveWorkbook()
-  if (!runtime || !workbook) return
-  /** formula cells of the whole workbook whose computed value has not landed */
-  const pendingFormulas = (): number => {
-    const snapshot = workbook.getSnapshot() as unknown as {
-      sheets?: Record<
-        string,
-        {
-          cellData?: Record<string, Record<string, { f?: unknown; v?: unknown }> | undefined>
-        }
-      >
-    } | null
-    let pending = 0
-    for (const sheet of Object.values(snapshot?.sheets ?? {})) {
-      for (const row of Object.values(sheet?.cellData ?? {})) {
-        for (const cell of Object.values(row ?? {})) {
-          if (cell?.f && (cell.v === undefined || cell.v === null)) pending += 1
-        }
-      }
-    }
-    return pending
-  }
-  if (pendingFormulas() === 0) return
-  const formula = runtime.univerAPI.getFormula()
-  const ended = new Promise<void>((resolve) => {
-    const disposable = formula.calculationEnd(() => {
-      disposable?.dispose()
-      resolve()
-    })
-  })
-  formula.executeCalculation()
-  await Promise.race([
-    ended,
-    new Promise<void>((resolve) => setTimeout(resolve, FORMULA_SETTLE_TIMEOUT_MS)),
-  ])
-  const deadline = Date.now() + FORMULA_SETTLE_TIMEOUT_MS
-  while (Date.now() < deadline && pendingFormulas() > 0) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
 }
 
 /// Every visible, non-removed sheet laid out in order: the headless export's
@@ -713,7 +865,7 @@ async function workbookPrintPayload(
   if (ctx.lazyWorkbookRef.current !== state) return null
 
   ctx.setMessage(messages.preparing)
-  await settleFormulasBeforePrint(ctx)
+  await settleFormulas(ctx.univerRef.current)
 
   const activeId = current.getActiveSheet()?.getSheetId()
   const sheets = current

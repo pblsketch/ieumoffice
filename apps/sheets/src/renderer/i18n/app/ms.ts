@@ -572,6 +572,12 @@ export const ms = {
   appSavingEdits: 'Menyimpan {count} suntingan…',
   appSaveCanceled: 'Penyimpanan dibatalkan.',
   appSaved: 'Disimpan.',
+  appEditWhileSaving: 'Sedang menyimpan. Cuba lagi selepas selesai.',
+  appTypedWhileSaving: 'Sel yang ditaip semasa menyimpan belum disimpan.',
+  appChangeWhileSavingLost:
+    'Perubahan yang dibuat semasa menyimpan tidak dikekalkan. Sila buat semula.',
+  appSaveOtherWorkbook: 'Simpanan ini untuk buku kerja yang tidak lagi dibuka, jadi ia dibatalkan.',
+  appPictureSheetGone: 'Helaian tempat gambar dilepaskan tidak lagi wujud.',
   appSaveFailed: 'Tidak dapat menyimpan buku kerja.',
   appCfRuleUnsaveable:
     'Peraturan pemformatan bersyarat ini tidak boleh disimpan ke xlsx — gunakan jenis peraturan lain.',
@@ -1326,6 +1332,8 @@ export const ms = {
   appBorderBottom: 'Sempadan bawah',
   appBorderLeft: 'Sempadan kiri',
   appBorderRight: 'Sempadan kanan',
+  appBorderDiagonalDown: '＼ Pepenjuru menurun',
+  appBorderDiagonalUp: '／ Pepenjuru menaik',
   appBorderNone: 'Tiada sempadan',
   appBorderColor: 'Warna sempadan',
   appGroupAlignment: 'Penjajaran',
@@ -1579,4 +1587,11 @@ export const ms = {
   // ── ODS import ──
   appOdsImportNotice: 'ODS dibuka sebagai salinan xlsx. Menyimpan akan menulis fail xlsx.',
   appOdsFormulasDropped: 'Pada {count} formula, hanya nilainya dikekalkan.',
+  appWorkbookLoadFailedTitle: 'Tidak dapat membuka buku kerja baharu',
+  appWorkbookLoadFailedBody:
+    'Gagal mencipta atau memuatkan fail buku kerja. Penyuntingan dijeda untuk mengelakkan kehilangan data.',
+  appWorkbookLoadRetry: 'Cuba lagi',
+  appChartFilterApplied: 'Penapis digunakan: {value}',
+  appChartFilterCleared: 'Penapis dikosongkan: {value}',
+  appChartFilterBroken: 'Sel penapis terpaut tidak ditemui; penapis klik telah dikosongkan.',
 } satisfies Record<keyof typeof zh, string>

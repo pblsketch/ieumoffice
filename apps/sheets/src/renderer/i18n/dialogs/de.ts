@@ -705,4 +705,13 @@ export const de = {
   dlgSizeMoveOnly: 'Von Zellposition abhängig',
   dlgSizeFixed: 'Von Zellposition und -größe unabhängig',
   dlgSizeInvalid: 'Geben Sie eine gültige Größe und Drehung ein.',
+  dlgChartClickFilterTitle: 'Klickfilter verknüpfen',
+  dlgChartClickFilterBind: 'Klickfilter verknüpfen',
+  dlgChartClickFilterUnbind: 'Klickfilter trennen',
+  dlgChartClickFilterTarget: 'Filterzelle (Dropdown)',
+  dlgChartClickFilterAllValue: 'Rücksetzwert (Alle)',
+  dlgChartClickFilterBadge: 'Klickfilter',
+  dlgSlicerModePivot: 'PivotTable-Feld',
+  dlgSlicerModeCell: 'Filterzelle (Dropdown)',
+  dlgSlicerCellEmpty: 'Keine Zellen mit Dropdown-Listenvalidierung gefunden.',
 } satisfies Record<keyof typeof zh, string>

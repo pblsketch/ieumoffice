@@ -48,12 +48,14 @@ export const de = {
     'Diese Anmeldung nutzt einen API-Schlüssel oder ein Konto mit nutzungsbasierter Abrechnung, oder ihre Art ließ sich nicht feststellen. Mit „Trotzdem verwenden“ läuft die KI über diese Verbindung, und jede Anfrage wird diesem Konto berechnet.',
   connectTitle: 'KI verbinden, um loszulegen',
   connectBody:
-    'Die KI läuft über Ihr vorhandenes Claude- oder ChatGPT-Abonnement. Ein API-Schlüssel ist nicht nötig.',
+    'Die KI läuft über Ihr bestehendes Claude-, ChatGPT- oder Google-Antigravity-Abonnement. Ein API-Schlüssel ist nicht erforderlich.',
   connectProviderTitle: 'Die Verbindung {provider} ist derzeit nicht nutzbar',
+  connectRequestHeld:
+    'Ihre Anfrage wird gesendet, sobald die Verbindung funktioniert. Wenn Sie den Text ändern, wird sie nicht automatisch gesendet.',
   connectKeyBody:
     'Die Einrichtung von {provider} ist noch nicht abgeschlossen. Schließen Sie sie in den Einstellungen ab oder wählen Sie eine andere KI.',
   errNotConnected:
-    'Es ist keine KI verbunden. Verbinden Sie zuerst ein Claude- oder Codex-Abonnement oder eine kostenlose KI.',
+    'Es ist keine KI verbunden. Verbinden Sie zuerst ein Claude-, ChatGPT-, Codex- oder Antigravity-Abonnement oder eine kostenlose KI.',
   errNotInstalled: 'Das Programm {provider} wurde auf diesem PC nicht gefunden.',
   errSignedOut:
     'Die Anmeldung bei {provider} ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.',
@@ -73,7 +75,7 @@ export const de = {
     'Das Stundenlimit für automatische Anfragen ist erreicht. Anfragen sind ab {time} wieder möglich.',
   connectFreeHint:
     'Kein Abonnement? In den Einstellungen verbinden Sie in etwa einer Minute eine kostenlose KI.',
-  actionConnectFree: 'Kostenlose KI verbinden',
+  actionConnectFree: 'Mit API-Schlüssel verbinden',
   errFreeLimit:
     'Das kostenlose Kontingent für heute ist aufgebraucht. Versuchen Sie es morgen erneut oder wählen Sie in den Einstellungen eine andere KI.',
   errFreeLimitReset:
@@ -88,7 +90,7 @@ export const de = {
   usageWindowSevenDay: '7-Tage-Limit',
   noticeTitle: 'Bevor Sie die KI mit Ihrem Abonnement nutzen',
   noticeSend:
-    'Dokumentinhalte und Ihre Unterhaltung werden über Ihr eigenes Konto an Anthropic oder OpenAI gesendet. Jede Anfrage enthält außerdem Name, Titel und Beschreibung jedes Skills mit der Einstellung „KI entscheidet“; verwendete Skills und Skill-Dateien, die die KI liest, werden mitgesendet.',
+    'Dokumentinhalte und Ihre Unterhaltung werden über Ihr eigenes Konto an Anthropic, OpenAI oder Google gesendet. Jede Anfrage enthält außerdem Name, Titel und Beschreibung jedes Skills mit der Einstellung „KI entscheidet“; verwendete Skills und Skill-Dateien, die die KI liest, werden mitgesendet.',
   noticeTraining:
     'Ob diese Inhalte zum Training von KI verwendet werden, bestimmen die Einstellungen Ihres eigenen Kontos bei dem jeweiligen Unternehmen.',
   noticeCodexHistory:
@@ -115,7 +117,7 @@ export const de = {
   guidePathCodexTitle: 'Ich nutze ChatGPT',
   guidePathCodexBody:
     'Melden Sie sich mit Ihrem ChatGPT-Konto beim Codex-Programm von OpenAI an. Der kostenlose Tarif erlaubt nur wenig Nutzung.',
-  guidePathFreeTitle: 'Noch keins von beiden',
+  guidePathFreeTitle: 'Noch keins davon',
   guidePathFreeBody:
     'Verbinden Sie in etwa einer Minute eine kostenlose KI. Solange Sie sie kostenlos nutzen, kann das Gesendete zur Verbesserung der KI dieses Unternehmens verwendet werden.',
   guideBack: 'Anderen Weg wählen',
@@ -127,7 +129,7 @@ export const de = {
   stepLogin: 'Anmelden',
   stepReady: 'Verbunden',
   installReturnNote:
-    'Wenn die Installation in diesem Fenster abgeschlossen ist, kehren Sie hierher zurück. Die App prüft dann von selbst erneut.',
+    'Während des Downloads zeigt das Fenster einige Minuten lang möglicherweise nichts an. Lassen Sie es geöffnet. Wenn die Installation abgeschlossen ist, kehren Sie hierher zurück. Die App prüft dann von selbst erneut.',
   loginHowNote:
     'Beim Klicken öffnet sich ein Browser. Melden Sie sich mit Ihrem {vendor}-Konto an und klicken Sie auf Zulassen; die Verbindung wird dann von selbst hergestellt.',
   signingInStalledNote:
@@ -198,4 +200,11 @@ export const de = {
   errOffInApp:
     '{provider} ist in dieser App ausgeschaltet, daher wurde nichts ausgeführt. Unter Einstellungen → KI können Sie es wieder verwenden.',
   guideBadgeOff: 'Aus',
+  guidePathAntigravityTitle: 'Ich nutze Google Antigravity',
+  guidePathAntigravityBody:
+    'Melden Sie sich mit Ihrem Google-Konto im Antigravity-Programm von Google an, um Ihren Google-AI-Tarif zu nutzen.',
+  antigravityCardNote:
+    'Läuft im AI-Bereich und im Agentenmodus über das offizielle Antigravity-CLI-ACP-Protokoll. Nach den Bedingungen von Google können Mitarbeitende und Auftragnehmer von Google die ausgetauschten Inhalte einsehen, und sie können zur Verbesserung von Google-Produkten verwendet werden. Senden Sie daher keine vertraulichen Unterlagen. Ob sie zur Verbesserung genutzt werden, legen Sie in den Antigravity-Einstellungen fest. Nur ab 18 Jahren. Aus dieser App gestartet werden nach Erreichen des Tariflimits keine KI-Guthaben verbraucht.',
+  errChatOnly:
+    'Die Verbindung zu {provider} funktioniert nur im KI-Chat. Wählen Sie für diese Aufgabe unter Einstellungen → KI eine andere KI.',
 } satisfies Record<keyof typeof zh, string>

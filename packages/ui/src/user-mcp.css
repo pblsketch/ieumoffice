@@ -8,12 +8,12 @@
 .ai-mcp-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   margin: 8px 0;
-  padding: 10px 12px;
+  padding: 12px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-8);
-  background: var(--surface);
+  border-radius: 10px;
+  background: var(--ai-card-bg);
   color: var(--text);
   font-size: 12px;
   line-height: 1.45;
@@ -57,7 +57,7 @@
   background: var(--surface-subtle);
   color: var(--text-primary);
   font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -113,12 +113,31 @@
 /* ---- server button and its list ------------------------------------------ */
 
 .ai-mcp-server-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--text-secondary);
 }
 
 .ai-mcp-server-btn.open,
 .ai-mcp-server-btn:hover {
   color: var(--text-primary);
+}
+
+.ai-mcp-server-btn .ai-mcp-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: var(--radius-12);
+  background: var(--accent, var(--color-brand-secondary));
+  color: var(--color-btn-primary-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .ai-mcp-pop {
@@ -210,7 +229,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 2px 8px;
-  padding-inline-start: 19px;
+  padding-inline-start: 16px;
   color: var(--text-secondary);
 }
 
@@ -234,7 +253,7 @@
 .ai-mcp-pop .ai-mcp-row-action {
   grid-column: 2;
   grid-row: 1 / span 2;
-  padding: 3px 10px;
+  padding: 2px 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-6);
   background: var(--surface);
@@ -250,7 +269,40 @@
 }
 
 .ai-mcp-pop .ai-mcp-row-main input:focus-visible,
-.ai-mcp-pop .ai-mcp-row-action:focus-visible {
+.ai-mcp-pop .ai-mcp-row-action:focus-visible,
+.ai-mcp-pop .ai-mcp-manage-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+.ai-mcp-pop .ai-mcp-empty {
+  margin: 4px 0;
+  padding: 8px 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ai-mcp-pop .ai-mcp-pop-footer {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ai-mcp-pop .ai-mcp-manage-btn {
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--radius-6);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ai-mcp-pop .ai-mcp-manage-btn:hover {
+  background: var(--bg-hover);
 }

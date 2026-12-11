@@ -16,7 +16,7 @@
 }
 
 .projects-desc {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   max-width: 720px;
   font-size: 14px;
   line-height: 1.55;
@@ -24,7 +24,7 @@
 }
 
 .projects-hint {
-  margin: 4px 0 10px;
+  margin: 4px 0 8px;
   font-size: 13px;
   color: var(--text-tertiary);
 }
@@ -40,8 +40,8 @@
 
 .projects-ghost,
 .projects-primary {
-  height: 34px;
-  padding: 0 14px;
+  height: 32px;
+  padding: 0 16px;
   border-radius: 8px;
   font: inherit;
   font-size: 14px;
@@ -80,7 +80,7 @@
 .projects-small {
   flex: none;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface);
@@ -107,7 +107,7 @@
 
 .projects-create {
   max-width: 640px;
-  margin: 0 0 18px;
+  margin: 0 0 16px;
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -130,8 +130,8 @@
 .projects-inline-input {
   box-sizing: border-box;
   width: 100%;
-  height: 34px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--surface);
@@ -159,7 +159,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -185,7 +185,7 @@
 }
 
 .projects-group {
-  margin: 0 0 18px;
+  margin: 0 0 16px;
 }
 
 .projects-group-title,
@@ -197,7 +197,7 @@
 }
 
 .projects-sub-title {
-  margin-top: 22px;
+  margin-top: 24px;
 }
 
 .projects-list {
@@ -212,9 +212,9 @@
 .projects-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 40px;
-  padding: 6px 10px;
+  padding: 6px 12px;
 }
 
 .projects-row + .projects-row {
@@ -225,7 +225,7 @@
   display: flex;
   flex: 1;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   padding: 6px 4px;
   border: none;
@@ -275,7 +275,7 @@
 
 .projects-mark {
   flex: none;
-  padding: 1px 8px;
+  padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
   font-size: 12px;
@@ -308,7 +308,7 @@
 }
 
 .projects-detail-head {
-  margin: 0 0 18px;
+  margin: 0 0 16px;
 }
 
 .projects-name-row {
@@ -324,22 +324,22 @@
 
 .projects-name-field input {
   height: 38px;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
 }
 
 .projects-path-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   max-width: 720px;
-  margin: 0 0 10px;
+  margin: 0 0 8px;
 }
 
 .projects-trust {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin: 0 0 6px;
   font-size: 13px;
 }
@@ -362,10 +362,10 @@
 }
 
 .projects-tab {
-  height: 30px;
-  padding: 0 14px;
+  height: 28px;
+  padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 8px;
   background: none;
   color: var(--text-secondary);
   font: inherit;
@@ -392,8 +392,8 @@
   box-sizing: border-box;
   width: 100%;
   min-height: 200px;
-  margin: 0 0 10px;
-  padding: 10px 12px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--surface);
@@ -415,7 +415,7 @@
 }
 
 .projects-length {
-  margin: 6px 0 10px;
+  margin: 6px 0 8px;
   font-size: 13px;
   color: var(--text-tertiary);
 }
@@ -470,7 +470,7 @@
 }
 
 .projects-file-text {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
   background: var(--surface-subtle);
@@ -487,7 +487,7 @@
 .projects-file-text pre {
   max-height: 240px;
   margin: 0;
-  padding: 10px 12px;
+  padding: 8px 12px;
   overflow: auto;
   font-size: 13px;
   line-height: 1.5;

@@ -109,7 +109,7 @@
     [${MARK}-overlay="hover"] { outline: 1.5px dashed var(--gx-hover, #0f7fff); outline-offset: -1px; }
     [${MARK}-overlay="select"] { outline: 2px solid var(--gx-select, #0f7fff); outline-offset: -1px; background: rgba(15,127,255,0.05); }
     [${MARK}-overlay="dynamic"] { outline: 2px solid #f59e0b; outline-offset: -1px; }
-    [${MARK}-overlay="highlight"] { background: rgba(255,213,79,0.35); }
+    [${MARK}-overlay="highlight"] { background: var(--gx-ai-bg); box-shadow: inset 0 -2px 0 var(--gx-ai-line); }
     [${MARK}-label] { position: fixed; z-index: 2147483647; pointer-events: none; font: 11px/1 -apple-system, system-ui, sans-serif; color: #fff; background: var(--gx-select, #0f7fff); padding: 2px 6px; border-radius: 3px; white-space: nowrap; }
     [${MARK}-editing] { outline: 2px solid #2563eb !important; outline-offset: -1px; }
     [${MARK}-pin] { position: fixed; z-index: 2147483647; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--gx-select, #0f7fff); color: #fff; font: 600 11px/18px -apple-system, system-ui, sans-serif; text-align: center; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
@@ -124,8 +124,8 @@
     [${MARK}-band] { position: fixed; z-index: 2147483647; pointer-events: none; box-sizing: border-box; border: 1px solid var(--gx-select, #0f7fff); background: rgba(15,127,255,0.08); }
     html[${MARK}-banding], html[${MARK}-banding] * { user-select: none !important; cursor: crosshair !important; }
     html[${MARK}-dragging], html[${MARK}-dragging] * { cursor: grabbing !important; user-select: none !important; }
-    html[${MARK}-cursor="text"] *:not([${MARK}]) { cursor: text !important; }
-    html[${MARK}-cursor="move"] *:not([${MARK}]) { cursor: move !important; }
+    [${MARK}-hover-cursor="text"] { cursor: text !important; }
+    [${MARK}-hover-cursor="move"] { cursor: move !important; }
     html[${MARK}-resizing], html[${MARK}-resizing] * { user-select: none !important; }
     html[${MARK}-sliding], html[${MARK}-sliding] * { cursor: move !important; user-select: none !important; }
   `
@@ -169,18 +169,19 @@
   dropBar.style.display = 'none'
   document.documentElement.appendChild(dropBar)
 
-  const place = (box, el) => {
-    if (!el || !el.isConnected) {
+  const applyBoxRect = (box, el, r) => {
+    if (!el || !r) {
       box.style.display = 'none'
       return
     }
-    const r = el.getBoundingClientRect()
     box.style.display = 'block'
     box.style.left = `${r.left}px`
     box.style.top = `${r.top}px`
     box.style.width = `${Math.max(r.width, 2)}px`
     box.style.height = `${Math.max(r.height, 2)}px`
   }
+  const rectFor = (el) => (el && el.isConnected ? el.getBoundingClientRect() : null)
+  const place = (box, el) => applyBoxRect(box, el, rectFor(el))
   const describe = (el) => {
     const cls = (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean).slice(0, 2)
     return (
@@ -189,12 +190,11 @@
       (cls.length ? `.${cls.join('.')}` : '')
     )
   }
-  const placeLabel = (el) => {
-    if (!el) {
+  const applyLabelRect = (el, r) => {
+    if (!el || !r) {
       label.style.display = 'none'
       return
     }
-    const r = el.getBoundingClientRect()
     label.textContent = describe(el)
     label.style.display = 'block'
     label.style.left = `${Math.max(0, r.left)}px`
@@ -284,14 +284,26 @@
     ...textRunOf(el),
   })
   let rectQueued = false
+  let rectGeometryOnly = true
   /** the host draws the floating toolbar from this; sent after every scroll / resize / live style poke */
-  const postRect = () => {
+  const postRect = (geometryOnly = false) => {
+    if (!geometryOnly) rectGeometryOnly = false
     if (rectQueued) return
     rectQueued = true
     window.requestAnimationFrame(() => {
       rectQueued = false
+      const geomOnly = rectGeometryOnly
+      rectGeometryOnly = true
       const sid = selected && selected.isConnected ? sidOf(selected) : null
       if (sid === null) return
+      if (geomOnly) {
+        post({
+          type: 'gx:rect',
+          sid,
+          rect: rectOf(selected),
+        })
+        return
+      }
       post({
         type: 'gx:rect',
         sid,
@@ -301,12 +313,11 @@
       })
     })
   }
-  const placePin = (pin, el) => {
-    if (!el || !el.isConnected) {
+  const applyPinRect = (pin, el, r) => {
+    if (!el || !r) {
       pin.style.display = 'none'
       return
     }
-    const r = el.getBoundingClientRect()
     pin.style.display = 'block'
     pin.style.left = `${Math.max(0, r.right - 9)}px`
     pin.style.top = `${Math.max(0, r.top - 9)}px`
@@ -315,9 +326,16 @@
   let pointer = null
   /** pointer feedback like PowerPoint/WPS: an I-beam over editable text (a click there places the
    * caret), the move cursor over the rest of the selected element (a press there drags it) */
-  const setCursor = (kind) => {
-    if (kind) document.documentElement.setAttribute(`${MARK}-cursor`, kind)
-    else document.documentElement.removeAttribute(`${MARK}-cursor`)
+  let cursorEl = null
+  let cursorKind = null
+  const setCursor = (kind, target = hovered) => {
+    const nextEl = kind && target && target.isConnected ? target : null
+    const nextKind = nextEl ? kind : null
+    if (nextEl === cursorEl && nextKind === cursorKind) return
+    if (cursorEl && cursorEl.isConnected) cursorEl.removeAttribute(`${MARK}-hover-cursor`)
+    cursorEl = nextEl
+    cursorKind = nextKind
+    if (cursorEl && cursorKind) cursorEl.setAttribute(`${MARK}-hover-cursor`, cursorKind)
   }
   const cursorFor = (el, x, y) => {
     if (!el) return null
@@ -325,15 +343,21 @@
     return el === selected && sidOf(el) !== null ? 'move' : null
   }
   let hovered = null
-  const hover = (el) => {
-    place(hoverBox, el)
+  const reportHover = (el) => {
     if (el === hovered) return
     hovered = el
     post({ type: 'gx:hover', sid: el ? sidOf(el) : null })
   }
+  const hover = (el) => {
+    place(hoverBox, el)
+    reportHover(el)
+  }
+  const hitTargetUnderPointer = () => {
+    if (!pointer || !selecting() || editing || drag || resizing || slide) return null
+    return targetOf(document.elementFromPoint(pointer.x, pointer.y))
+  }
   const rehover = () => {
-    if (!pointer || !selecting() || editing || drag || resizing || slide) return hover(null)
-    hover(targetOf(document.elementFromPoint(pointer.x, pointer.y)))
+    hover(hitTargetUnderPointer())
   }
   const NO_RESIZE = new Set(['tr', 'tbody', 'thead', 'tfoot', 'colgroup', 'col', 'li', 'option'])
   /** replaced elements take width / height (and slide sideways) whatever their display */
@@ -347,13 +371,11 @@
     const d = window.getComputedStyle(el).display
     return d !== 'inline' && d !== 'contents' && d !== 'none'
   }
-  const placeHandles = (el) => {
-    const show = selecting() && !editing && !drag && resizable(el)
-    if (!show) {
+  const applyHandlesRect = (show, r) => {
+    if (!show || !r) {
       for (const { el: h } of handles) h.style.display = 'none'
       return
     }
-    const r = el.getBoundingClientRect()
     const xs = { w: r.left, e: r.right, n: r.left + r.width / 2, s: r.left + r.width / 2 }
     const ys = { n: r.top, s: r.bottom, e: r.top + r.height / 2, w: r.top + r.height / 2 }
     for (const { dir, el: h } of handles) {
@@ -372,8 +394,8 @@
   }
   /** drag grip beside the left edge; below the box when the element hugs the viewport edge, inside as a last resort.
    * Replaced elements (images / video) have no text to protect: their whole body drags, so they carry no grip. */
-  const placeGrip = (el) => {
-    const show =
+  const shouldShowGrip = (el) =>
+    Boolean(
       selecting() &&
       !editing &&
       !drag &&
@@ -382,12 +404,13 @@
       el.isConnected &&
       sidOf(el) !== null &&
       el !== document.body &&
-      !REPLACED.has(el.tagName.toLowerCase())
-    if (!show) {
+      !REPLACED.has(el.tagName.toLowerCase()),
+    )
+  const applyGripRect = (show, r) => {
+    if (!show || !r) {
       grip.style.display = 'none'
       return
     }
-    const r = el.getBoundingClientRect()
     grip.style.display = 'block'
     if (r.left >= 16) {
       grip.style.left = `${r.left - 15}px`
@@ -400,17 +423,40 @@
       grip.style.top = `${Math.max(0, r.top + 3)}px`
     }
   }
-  const refresh = () => {
-    rehover()
-    place(selectBox, selected)
-    placeLabel(selected)
-    // resizing and dragging act on one element: with several selected neither is offered
-    placeHandles(extras.length ? null : selected)
-    placeGrip(extras.length ? null : selected)
-    extras.forEach((el, i) => place(extraBoxes[i], el))
-    for (const { box, el } of highlightBoxes) place(box, el)
-    for (const { pin, el } of markPins) placePin(pin, el)
-    if (selected) postRect()
+  const refresh = (geometryOnly = false) => {
+    // Read phase: gather all layout metrics before mutating any overlay styles
+    const hoverTarget = hitTargetUnderPointer()
+    const hoverRect =
+      hoverTarget && hoverTarget.isConnected ? hoverTarget.getBoundingClientRect() : null
+    const selConnected = !!(selected && selected.isConnected)
+    const selRect = selConnected ? selected.getBoundingClientRect() : null
+    const showHandles =
+      extras.length === 0 && selConnected && selecting() && !editing && !drag && resizable(selected)
+    const showGrip = extras.length === 0 && selConnected && shouldShowGrip(selected)
+    const extraRects = extras.map(rectFor)
+    // Hidden or collapsed elements have no overlay for an AI change.
+    const hlRects = highlightBoxes.map(({ box, el }) => [
+      box,
+      el,
+      el && el.isConnected && el.getClientRects().length > 0 ? rectFor(el) : null,
+    ])
+    const pinRects = markPins.map(({ pin, el }) => [
+      pin,
+      el,
+      el && el.isConnected ? el.getBoundingClientRect() : null,
+    ])
+
+    // Write phase: apply all overlay updates together without interleaving layout reads
+    applyBoxRect(hoverBox, hoverTarget, hoverRect)
+    reportHover(hoverTarget)
+    applyBoxRect(selectBox, selConnected ? selected : null, selRect)
+    applyLabelRect(selConnected ? selected : null, selRect)
+    applyHandlesRect(showHandles, selRect)
+    applyGripRect(showGrip, selRect)
+    extraRects.forEach((r, i) => applyBoxRect(extraBoxes[i], extras[i], r))
+    for (const [box, el, r] of hlRects) applyBoxRect(box, el, r)
+    for (const [pin, el, r] of pinRects) applyPinRect(pin, el, r)
+    if (selected) postRect(geometryOnly)
   }
 
   /** elements selected alongside `selected` (shift / ctrl+click); the host applies delete,
@@ -433,7 +479,54 @@
       else post({ type: 'gx:select', element: fingerprint(el), dynamic: sidOf(el) === null })
     }
   }
-  const bySid = (sid) => document.querySelector(`[${SID}="${sid}"]`)
+  let sidCache = null
+  const buildSidCache = () => {
+    const map = new Map()
+    for (const el of document.querySelectorAll(`[${SID}]`)) {
+      const id = sidOf(el)
+      if (id !== null && !map.has(id)) map.set(id, el)
+    }
+    return map
+  }
+  const bySid = (sid) => {
+    if (!sidCache) sidCache = buildSidCache()
+    const cached = sidCache.get(sid)
+    if (cached && cached.isConnected && cached.getAttribute(SID) === String(sid)) return cached
+    const fresh = document.querySelector(`[${SID}="${sid}"]`)
+    if (fresh) sidCache.set(sid, fresh)
+    return fresh
+  }
+  if (typeof window.MutationObserver === 'function') {
+    const isInspectorNode = (node) => !!(node && node.nodeType === 1 && node.hasAttribute(MARK))
+    new window.MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.type === 'attributes') {
+          if (!isInspectorNode(m.target)) {
+            sidCache = null
+            return
+          }
+        } else {
+          for (const n of m.addedNodes) {
+            if (!isInspectorNode(n)) {
+              sidCache = null
+              return
+            }
+          }
+          for (const n of m.removedNodes) {
+            if (!isInspectorNode(n)) {
+              sidCache = null
+              return
+            }
+          }
+        }
+      }
+    }).observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: [SID],
+    })
+  }
   /** shift / ctrl+click: add the element to the selection, or take it out again */
   const toggleSelect = (el) => {
     if (sidOf(el) === null) return
@@ -472,6 +565,17 @@
   }
   const directTextNodes = (el) =>
     Array.from(el.childNodes).filter((n) => n.nodeType === 3 && n.textContent.trim())
+  const hasVisibleText = (el) => {
+    const walker = document.createTreeWalker(
+      el,
+      window.NodeFilter ? window.NodeFilter.SHOW_TEXT : 4,
+    )
+    let node
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && node.nodeValue.trim()) return true
+    }
+    return false
+  }
   /** how the element's text edits inline: 'text' = one direct text node and no child elements
    * (committed as set_text_node, the smallest source diff); 'html' = text mixed with phrasing
    * children like <strong> / <a> / <br> (committed as the whole inner HTML); null = not inline
@@ -479,7 +583,7 @@
   const editMode = (el) => {
     if (!el || sidOf(el) === null || !TEXT_TAGS.has(el.tagName.toLowerCase())) return null
     if (el.matches('span[data-latex],div[data-latex]')) return null
-    if (!(el.textContent || '').trim()) return null
+    if (!hasVisibleText(el)) return null
     const children = Array.from(el.children)
     if (children.length && children.every((c) => INLINE_TAGS.has(c.tagName.toLowerCase())))
       return 'html'
@@ -489,7 +593,11 @@
   /** inner HTML as the source would carry it: the preview's own data-gx-sid markers stripped */
   const innerSource = (el) => {
     const clone = el.cloneNode(true)
-    for (const n of clone.querySelectorAll(`[${SID}]`)) n.removeAttribute(SID)
+    clone.removeAttribute(`${MARK}-hover-cursor`)
+    for (const n of clone.querySelectorAll(`[${SID}], [${MARK}-hover-cursor]`)) {
+      n.removeAttribute(SID)
+      n.removeAttribute(`${MARK}-hover-cursor`)
+    }
     return clone.innerHTML
   }
   /** the current native selection, when it lies entirely inside `el` */
@@ -509,6 +617,7 @@
     }
     const mode = editMode(el)
     if (!mode) return
+    setCursor(null)
     // read the pre-edit selection before focus() can move it
     const kept = at ? selectionIn(el) : null
     const node = mode === 'text' ? directTextNodes(el)[0] : null
@@ -525,7 +634,6 @@
     // surfacing the source's newlines and indentation; plain text is enforced in beforeinput
     el.setAttribute('contenteditable', 'true')
     el.focus()
-    setCursor(null)
     let range = null
     if (kept && !kept.collapsed) range = kept
     else if (at) {
@@ -746,6 +854,8 @@
         pressed = { x: e.clientX, y: e.clientY, grip: true }
         return
       }
+      // Alt starts a rubber band even on the selection (see the band below)
+      if (e.altKey) return
       const el = targetOf(e.target)
       if (el !== selected || el === document.body || sidOf(el) === null) return
       if (overText(el, e.clientX, e.clientY)) return
@@ -899,20 +1009,44 @@
   )
 
   // ---- events (capture phase: we see them before the page's own handlers) ----
+  let hoverRaf = 0
+  let pendingHover = null
+  const flushHover = () => {
+    hoverRaf = 0
+    const next = pendingHover
+    pendingHover = null
+    if (!next || !selecting() || editing || drag || resizing || slide) {
+      setCursor(null)
+      return
+    }
+    const el = targetOf(next.target)
+    // Compute cursor BEFORE hover(el) writes overlay styles
+    const nextCursor = cursorFor(el, next.x, next.y)
+    hover(el)
+    setCursor(nextCursor, el)
+  }
   document.addEventListener(
     'mousemove',
     (e) => {
       pointer = { x: e.clientX, y: e.clientY }
-      if (!selecting() || editing || drag || resizing || slide) return setCursor(null)
-      const el = targetOf(e.target)
-      hover(el)
-      setCursor(cursorFor(el, e.clientX, e.clientY))
+      if (!selecting() || editing || drag || resizing || slide) {
+        pendingHover = null
+        return setCursor(null)
+      }
+      pendingHover = { x: e.clientX, y: e.clientY, target: e.target }
+      if (!hoverRaf) hoverRaf = window.requestAnimationFrame(flushHover)
     },
     true,
   )
   // on the root element only: a capture listener on document would fire for every descendant
   document.documentElement.addEventListener('mouseleave', () => {
     pointer = null
+    pendingHover = null
+    if (hoverRaf) {
+      window.cancelAnimationFrame(hoverRaf)
+      hoverRaf = 0
+    }
+    setCursor(null)
     hover(null)
     pressed = null
     if (drag) {
@@ -1049,10 +1183,19 @@
     'keydown',
     (e) => {
       if (pressingDeckKey) return
+      const shortcutLetter = (ev) => {
+        const k = (ev.key || '').toLowerCase()
+        if (/^[a-z]$/.test(k)) return k
+        if (ev.altKey || ev.isComposing) return ''
+        const m = /^Key([A-Z])$/.exec(ev.code || '')
+        if (m) return m[1].toLowerCase()
+        return { ㅠ: 'b', ㅑ: 'i', ㅋ: 'z', ㅛ: 'y', ㅏ: 'k' }[ev.key] || ''
+      }
       if (editing) {
         e.stopPropagation()
         editKeys.add(e.code)
         const mod = (e.metaKey || e.ctrlKey) && !e.altKey
+        const editLetter = shortcutLetter(e)
         if (e.key === 'Escape') {
           // Esc = commit the text and return to the selected state (typed input is not lost, as in
           // Slides); an unchanged run goes out as a cancel and produces no history step
@@ -1061,7 +1204,7 @@
         } else if (e.key === 'Enter' && mod) {
           e.preventDefault()
           finishEdit(true)
-        } else if (mod && (e.key.toLowerCase() === 'b' || e.key.toLowerCase() === 'i')) {
+        } else if (mod && (editLetter === 'b' || editLetter === 'i')) {
           // bold / italic on a range selected inside the edited run: commit the run first, then
           // hand the host the range again (its re-select after the commit cleared it) and the command
           const range = textSelection()
@@ -1069,7 +1212,7 @@
           e.preventDefault()
           finishEdit(true)
           post(range)
-          post({ type: 'gx:keyCommand', command: e.key.toLowerCase() === 'b' ? 'bold' : 'italic' })
+          post({ type: 'gx:keyCommand', command: editLetter === 'b' ? 'bold' : 'italic' })
         }
         return
       }
@@ -1084,15 +1227,15 @@
         e.target &&
         (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable)
       const mod = (e.metaKey || e.ctrlKey) && !e.altKey
+      const letter = shortcutLetter(e)
       // the host owns history and zoom; the frame has keyboard focus, so relay the shortcuts
       if (mod && !inField) {
-        const lower = e.key.toLowerCase()
         const hostCommand =
-          lower === 'z'
+          letter === 'z'
             ? e.shiftKey
               ? 'redo'
               : 'undo'
-            : lower === 'y' && !e.shiftKey
+            : letter === 'y' && !e.shiftKey
               ? 'redo'
               : { '=': 'zoomIn', '+': 'zoomIn', '-': 'zoomOut', _: 'zoomOut', 0: 'zoomReset' }[
                   e.key
@@ -1117,7 +1260,7 @@
         ArrowRight: 'child',
         Escape: 'escape',
       }
-      const modKey = mod ? { k: 'askAi', b: 'bold', i: 'italic' }[e.key.toLowerCase()] : undefined
+      const modKey = mod ? { k: 'askAi', b: 'bold', i: 'italic' }[letter] : undefined
       const altKey =
         e.altKey && !mod ? { ArrowUp: 'moveUp', ArrowDown: 'moveDown' }[e.key] : undefined
       const command = modKey || altKey || map[e.key]
@@ -1135,22 +1278,35 @@
   }
   window.addEventListener('keypress', keepEditKey, true)
   window.addEventListener('keyup', keepEditKey, true)
-  // Chromium reports trackpad pinch as ctrl+wheel; the frame swallows wheel events, so relay it.
+  // Ctrl/⌘+wheel (and a trackpad pinch, which Chromium reports as ctrl+wheel) zooms the host's
+  // preview; the frame swallows wheel events, so relay it with its delta unit.
   // Browse mode (present views) has no zoom control: leave the event alone there.
   document.addEventListener(
     'wheel',
     (e) => {
       if (mode !== 'inspect' || (!e.ctrlKey && !e.metaKey)) return
       e.preventDefault()
-      post({ type: 'gx:zoom', delta: e.deltaY })
+      post({ type: 'gx:zoom', delta: e.deltaY, deltaMode: e.deltaMode })
     },
     { passive: false, capture: true },
   )
   let scrollQueued = false
+  let refreshRaf = 0
+  let refreshGeometryOnly = true
+  const scheduleRefresh = (geometryOnly = false) => {
+    if (!geometryOnly) refreshGeometryOnly = false
+    if (refreshRaf) return
+    refreshRaf = window.requestAnimationFrame(() => {
+      refreshRaf = 0
+      const geomOnly = refreshGeometryOnly
+      refreshGeometryOnly = true
+      refresh(geomOnly)
+    })
+  }
   window.addEventListener(
     'scroll',
     (e) => {
-      refresh()
+      scheduleRefresh(true)
       if (e.target !== document || scrollQueued) return
       scrollQueued = true
       window.requestAnimationFrame(() => {
@@ -1160,24 +1316,57 @@
     },
     true,
   )
-  window.addEventListener('resize', refresh)
+  window.addEventListener('resize', () => scheduleRefresh(false))
   document.addEventListener('focusout', (e) => {
     if (editing && e.target === editing.el) finishEdit(true)
   })
 
-  // ---- rubber band: drag from a spot that is neither the selection nor text, and everything
-  // the rectangle fully encloses is selected (the outermost such elements, like a slide editor) ----
+  // ---- rubber band: drag from a spot that is neither the selection nor text (or anywhere with
+  // Alt held), and everything the rectangle fully encloses is selected (the outermost such
+  // elements, like a slide editor). Held at an edge of the viewport, the page keeps scrolling. ----
   let band = null
   const BAND_START = 5
+  const BAND_EDGE = 32
+  /** px per frame toward the edge the pointer rides (0 when it is not near one) */
+  const edgeStep = (pos, size) => {
+    if (pos < BAND_EDGE) return -Math.ceil((Math.min(BAND_EDGE, BAND_EDGE - pos) / BAND_EDGE) * 20)
+    if (pos > size - BAND_EDGE)
+      return Math.ceil((Math.min(BAND_EDGE, pos - (size - BAND_EDGE)) / BAND_EDGE) * 20)
+    return 0
+  }
+  const drawBand = () => {
+    const r = bandRect(band, band.at.x, band.at.y)
+    band.box.style.left = `${r.left}px`
+    band.box.style.top = `${r.top}px`
+    band.box.style.width = `${r.right - r.left}px`
+    band.box.style.height = `${r.bottom - r.top}px`
+  }
+  const bandScroll = () => {
+    if (!band || !band.box) return
+    band.frame = 0
+    const dx = edgeStep(band.at.x, window.innerWidth)
+    const dy = edgeStep(band.at.y, window.innerHeight)
+    if (!dx && !dy) return
+    const before = [window.scrollX, window.scrollY]
+    window.scrollBy(dx, dy)
+    // the page can scroll no further: stop asking every frame
+    if (window.scrollX === before[0] && window.scrollY === before[1]) return
+    drawBand()
+    band.frame = window.requestAnimationFrame(bandScroll)
+  }
+  /** within this of a side of the page, the band reaches that side: a row as wide as the page
+   * can only be enclosed by a band that starts on its very first pixel otherwise */
+  const BAND_SNAP = 16
   const bandRect = (from, x, y) => {
     const x0 = from.x - window.scrollX
     const y0 = from.y - window.scrollY
-    return {
-      left: Math.min(x0, x),
-      top: Math.min(y0, y),
-      right: Math.max(x0, x),
-      bottom: Math.max(y0, y),
-    }
+    // the visible page, without the scrollbar
+    const width = document.documentElement.clientWidth
+    let left = Math.min(x0, x)
+    let right = Math.max(x0, x)
+    if (left < BAND_SNAP) left = Math.min(left, 0)
+    if (width - right < BAND_SNAP) right = Math.max(right, width)
+    return { left, top: Math.min(y0, y), right, bottom: Math.max(y0, y) }
   }
   const enclosedBy = (r) => {
     const out = []
@@ -1186,8 +1375,13 @@
         if (isOwn(el) || out.length >= 200) continue
         const b = el.getBoundingClientRect()
         const sized = b.width > 0 && b.height > 0
+        // half a pixel of slack: a box laid out at a fraction sits on the band's snapped edge
         const inside =
-          sized && b.left >= r.left && b.right <= r.right && b.top >= r.top && b.bottom <= r.bottom
+          sized &&
+          b.left >= r.left - 0.5 &&
+          b.right <= r.right + 0.5 &&
+          b.top >= r.top - 0.5 &&
+          b.bottom <= r.bottom + 0.5
         if (inside && sidOf(el) !== null) out.push(el)
         // a box of no size (display: contents) can still hold boxes that are enclosed
         else if (
@@ -1204,6 +1398,7 @@
     const done = band
     band = null
     if (!done || !done.box) return
+    if (done.frame) window.cancelAnimationFrame(done.frame)
     done.box.remove()
     document.documentElement.removeAttribute(`${MARK}-banding`)
     post({ type: 'gx:drag', active: false })
@@ -1230,15 +1425,23 @@
       // a new press: a click still owed to the last drag never came and must not eat this one
       swallowClick = false
       if (!selecting() || editing || e.button !== 0 || isOwn(e.target)) return
-      const el = targetOf(e.target)
-      // pressing the selection drags it; pressing words is for the text
-      if (el && (el === selected || extras.includes(el))) return
-      if (el && overText(el, e.clientX, e.clientY)) return
+      if (e.altKey) {
+        // Alt: a band from anywhere, so a page made of text and full-width boxes still has a
+        // place to start one. No word selection or native drag starts under it.
+        e.preventDefault()
+      } else {
+        const el = targetOf(e.target)
+        // pressing the selection drags it; pressing words is for the text
+        if (el && (el === selected || extras.includes(el))) return
+        if (el && overText(el, e.clientX, e.clientY)) return
+      }
       band = {
         x: e.clientX + window.scrollX,
         y: e.clientY + window.scrollY,
+        at: { x: e.clientX, y: e.clientY },
         additive: e.shiftKey || e.metaKey || e.ctrlKey,
         box: null,
+        frame: 0,
       }
     },
     true,
@@ -1248,9 +1451,11 @@
     (e) => {
       if (!band) return
       if (!(e.buttons & 1)) return endBand(false)
-      const r = bandRect(band, e.clientX, e.clientY)
       if (!band.box) {
-        if (r.right - r.left < BAND_START && r.bottom - r.top < BAND_START) return
+        // the pointer's own travel, not the band's (a snapped side would start it at once)
+        const dx = Math.abs(e.clientX + window.scrollX - band.x)
+        const dy = Math.abs(e.clientY + window.scrollY - band.y)
+        if (dx < BAND_START && dy < BAND_START) return
         band.box = document.createElement('div')
         band.box.setAttribute(MARK, '')
         band.box.setAttribute(`${MARK}-band`, '')
@@ -1262,10 +1467,9 @@
         post({ type: 'gx:drag', active: true })
       }
       e.preventDefault()
-      band.box.style.left = `${r.left}px`
-      band.box.style.top = `${r.top}px`
-      band.box.style.width = `${r.right - r.left}px`
-      band.box.style.height = `${r.bottom - r.top}px`
+      band.at = { x: e.clientX, y: e.clientY }
+      drawBand()
+      if (!band.frame) bandScroll()
     },
     true,
   )
@@ -1906,8 +2110,16 @@
         highlightBoxes = msg.sids
           .map((sid) => bySid(sid))
           .filter(Boolean)
-          .map((el) => ({ box: overlay('highlight'), el }))
+          .map((el) => {
+            // the host's mark colours: the page cannot read the app's tokens
+            const box = overlay('highlight')
+            if (typeof msg.fill === 'string') box.style.setProperty('--gx-ai-bg', msg.fill)
+            if (typeof msg.line === 'string') box.style.setProperty('--gx-ai-line', msg.line)
+            return { box, el }
+          })
         refresh()
+        // pictures and fonts still loading move the boxes they mark
+        whenSettled().then(refresh)
         break
       case 'gx:mark':
         for (const { pin } of markPins) pin.remove()
@@ -1944,6 +2156,7 @@
         if (drag) endDrag(false)
         if (slide) endSlide(false)
         mode = msg.mode
+        setCursor(null)
         rehover()
         if (mode === 'browse') select(null, false)
         break

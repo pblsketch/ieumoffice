@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import { skillEditorsOf } from '@genoffice/agent-core/skill-editors'
-import { skillEditorsSummary } from '@genoffice/ui'
+import { skillEditorsSummary, skillExampleText, skillNameBeside } from '@genoffice/ui'
 import type {
   UserSkillImportPreview,
   UserSkillInvokeValue,
@@ -21,12 +21,13 @@ import {
 } from './SkillImport'
 import { SkillUpdateDialog, type ChangedUpdate } from './SkillUpdate'
 import {
-  actionLabelKey,
   failureKey,
   groupLabelKey,
   groupSkills,
   hiddenBuiltinCount,
   listedCount,
+  sameNameOffSkills,
+  skillActionLabel,
   skillDisplayDesc,
   skillDisplayTitle,
   skillMcpServersNeeded,
@@ -34,6 +35,7 @@ import {
   sourceLabel,
   unreadableKey,
   userSkillsApi,
+  whereUsedDialogMode,
   type SkillMenuAction,
 } from './skills-model'
 import './skills.css'
@@ -44,7 +46,7 @@ export const SKILLS_HELP_TOPIC = 'skills'
 type Text = (key: SkillsStringKey, params?: Record<string, string | number>) => string
 
 type Dialog =
-  | { kind: 'editor'; mode: SkillEditorMode; view?: UserSkillView }
+  | { kind: 'editor'; mode: SkillEditorMode; view?: UserSkillView; toWhereUsed?: boolean }
   | { kind: 'github' }
   | { kind: 'paste' }
   | { kind: 'bundle' }
@@ -52,7 +54,12 @@ type Dialog =
   | { kind: 'update'; view: UserSkillView; check: ChangedUpdate }
 
 /** a question asked under a row before a change goes through */
-type RowConfirm = { id: string; kind: 'remove' | 'hide' | 'export' | 'overwrite' }
+interface RowConfirm {
+  id: string
+  kind: 'remove' | 'hide' | 'export' | 'overwrite'
+  /** a delete: the same-named skills of other sources that are turned back on with it */
+  turnOn?: readonly string[]
+}
 
 const CONFIRM_BUTTON: Record<RowConfirm['kind'], SkillsStringKey> = {
   remove: 'actRemove',
@@ -112,25 +119,34 @@ export function SkillsPane({
   useEffect(() => {
     const bridge = userSkillsApi()
     if (!idle || !bridge) return
-    void bridge.takeDropped().then((answer) => {
-      if (!alive.current) {
-        if (answer.ok && answer.preview) void bridge.cancelImport(answer.preview.token)
+    void (async () => {
+      // An entry that opens no dialog (a zip with no skill, a file that could
+      // not be read) leaves this page idle, so nothing would come back for the
+      // one queued behind it: keep taking until a preview opens or none is left
+      for (;;) {
+        const answer = await bridge.takeDropped()
+        if (!alive.current) {
+          if (answer.ok && answer.preview) void bridge.cancelImport(answer.preview.token)
+          return
+        }
+        if (!answer.ok) {
+          const key = failureKey(answer.reason, 'import')
+          if (key) setNotice({ tone: 'error', text: skillsText(lang, key) })
+          // a refusal took nothing off the queue: asking again would never end
+          if (answer.reason === 'not-allowed') return
+          continue
+        }
+        if (!answer.preview) return
+        // a dialog the person opened meanwhile keeps its place
+        if (dialogOpen.current) {
+          void bridge.cancelImport(answer.preview.token)
+          return
+        }
+        setNotice(null)
+        setDialog({ kind: 'preview', preview: answer.preview })
         return
       }
-      if (!answer.ok) {
-        const key = failureKey(answer.reason, 'import')
-        if (key) setNotice({ tone: 'error', text: skillsText(lang, key) })
-        return
-      }
-      if (!answer.preview) return
-      // a dialog the person opened meanwhile keeps its place
-      if (dialogOpen.current) {
-        void bridge.cancelImport(answer.preview.token)
-        return
-      }
-      setNotice(null)
-      setDialog({ kind: 'preview', preview: answer.preview })
-    })
+    })()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lang is read when the answer comes
   }, [idle, droppedTick])
 
@@ -225,6 +241,9 @@ export function SkillsPane({
       case 'edit':
         setDialog({ kind: 'editor', mode: action, view })
         return
+      case 'whereUsed':
+        setDialog({ kind: 'editor', mode: whereUsedDialogMode(view), view, toWhereUsed: true })
+        return
       case 'copyToMine':
         void copyToMine(view, false)
         return
@@ -240,6 +259,13 @@ export function SkillsPane({
         })
         return
       case 'remove':
+        setNotice(null)
+        setConfirm({
+          id: view.id,
+          kind: action,
+          turnOn: sameNameOffSkills(views ?? [], view).map((other) => other.id),
+        })
+        return
       case 'hide':
         setNotice(null)
         setConfirm({ id: view.id, kind: action })
@@ -247,7 +273,7 @@ export function SkillsPane({
     }
   }
 
-  const confirmRow = async (view: UserSkillView, kind: RowConfirm['kind']) => {
+  const confirmRow = async (view: UserSkillView, { kind, turnOn }: RowConfirm) => {
     if (kind === 'export') {
       await exportZip(view)
       return
@@ -257,7 +283,8 @@ export function SkillsPane({
       return
     }
     setConfirm(null)
-    const answer = kind === 'remove' ? await api.remove(view.id) : await api.hideBuiltin(view.id)
+    const answer =
+      kind === 'remove' ? await api.remove(view.id, turnOn) : await api.hideBuiltin(view.id)
     if (!answer.ok) fail(answer.reason)
     void refresh()
   }
@@ -410,6 +437,7 @@ export function SkillsPane({
                 lang={lang}
                 text={s}
                 usableMcpServers={usableMcpServers}
+                winner={views?.find((other) => other.id === view.shadowedBy)}
                 onToggle={() => void setState(view, { enabled: !view.enabled })}
                 onInvoke={(invoke) => void setState(view, { invoke })}
                 onAction={(action) => runAction(view, action)}
@@ -419,7 +447,25 @@ export function SkillsPane({
                         text: confirmText(view, confirm.kind),
                         button: s(CONFIRM_BUTTON[confirm.kind]),
                         danger: confirm.kind === 'remove' || confirm.kind === 'overwrite',
-                        onConfirm: () => void confirmRow(view, confirm.kind),
+                        options:
+                          confirm.kind === 'remove'
+                            ? sameNameOffSkills(views ?? [], view).map((other) => ({
+                                id: other.id,
+                                label: s('removeTurnOn', {
+                                  name: other.name,
+                                  source: sourceLabel(other, s),
+                                }),
+                                checked: confirm.turnOn?.includes(other.id) === true,
+                              }))
+                            : [],
+                        onOption: (id, checked) =>
+                          setConfirm({
+                            ...confirm,
+                            turnOn: checked
+                              ? [...(confirm.turnOn ?? []), id]
+                              : (confirm.turnOn ?? []).filter((other) => other !== id),
+                          }),
+                        onConfirm: () => void confirmRow(view, confirm),
                         onCancel: () => setConfirm(null),
                       }
                     : undefined
@@ -444,10 +490,12 @@ export function SkillsPane({
           api={api}
           mode={dialog.mode}
           view={dialog.view}
+          toWhereUsed={dialog.toWhereUsed}
           lang={lang}
           locale={dateLocale}
           onClose={() => setDialog(null)}
           onSaved={() => finishDialog({ tone: 'ok', text: s('saved') })}
+          onRestored={() => finishDialog({ tone: 'ok', text: s('versionRestored') })}
         />
       )}
       {dialog?.kind === 'github' && (
@@ -504,6 +552,9 @@ interface RowConfirmProps {
   text: string
   button: string
   danger: boolean
+  /** choices that go with the answer, each a checkbox line under the question */
+  options: Array<{ id: string; label: string; checked: boolean }>
+  onOption: (id: string, checked: boolean) => void
   onConfirm: () => void
   onCancel: () => void
 }
@@ -513,6 +564,7 @@ function SkillRow({
   lang,
   text,
   usableMcpServers,
+  winner,
   onToggle,
   onInvoke,
   onAction,
@@ -522,6 +574,8 @@ function SkillRow({
   lang: Lang
   text: Text
   usableMcpServers: ReadonlySet<string>
+  /** the enabled skill of the same name that is used instead of this one */
+  winner: UserSkillView | undefined
   onToggle: () => void
   onInvoke: (invoke: UserSkillInvokeValue) => void
   onAction: (action: SkillMenuAction) => void
@@ -533,7 +587,8 @@ function SkillRow({
   const actions = skillMenuActions(view)
   const badges: SkillsStringKey[] = []
   if (view.template && view.templateExists) badges.push('badgeTemplate')
-  if (view.hasScripts) badges.push('badgeScripts')
+  // "works fully in the agent window": not said of a builtin the basic window also runs
+  if (view.hasScripts && !view.basicReady) badges.push('badgeScripts')
   if (view.agentOnly) badges.push('badgeAgentOnly')
   const mcpServers = skillMcpServersNeeded(view, usableMcpServers)
   const usedIn = skillEditorsSummary(lang, skillEditorsOf(view.editors))
@@ -548,6 +603,11 @@ function SkillRow({
         <div className="skl-row-text">
           <div className="skl-row-head">
             <span className="skl-row-title">{title}</span>
+            {skillNameBeside(view) && (
+              <code className="skl-name" dir="ltr">
+                {skillNameBeside(view)}
+              </code>
+            )}
             <span className="skl-source">{sourceLabel(view, text)}</span>
           </div>
           {desc && (
@@ -561,11 +621,23 @@ function SkillRow({
             </div>
           )}
           {usedIn && <div className="set-field-desc skl-row-editors">{usedIn}</div>}
-          {(badges.length > 0 || mcpServers.length > 0) && (
+          {winner && (
+            <div className="set-field-desc skl-row-shadowed">
+              {text('shadowedNote', { source: sourceLabel(winner, text) })}
+            </div>
+          )}
+          {(badges.length > 0 ||
+            mcpServers.length > 0 ||
+            (view.craft && view.craft.length > 0)) && (
             <div className="skl-badges">
               {badges.map((key) => (
                 <span key={key} className="skl-badge">
                   {text(key)}
+                </span>
+              ))}
+              {view.craft?.map((slug) => (
+                <span key={`craft-${slug}`} className="skl-badge">
+                  {skillExampleText(lang, 'craftLabel')}: {slug}
                 </span>
               ))}
               {mcpServers.length > 0 && (
@@ -575,10 +647,19 @@ function SkillRow({
               )}
             </div>
           )}
+          {view.example && (
+            <div className="set-field-desc skl-row-example" dir="auto">
+              <strong>{skillExampleText(lang, 'exampleLabel')}:</strong> {view.example}
+            </div>
+          )}
         </div>
         <div className="skl-row-controls">
-          {view.enabled && !unreadable && (
-            <div className="skl-invoke" role="group" aria-label={text('invokeLabel', { title })}>
+          {!unreadable && (
+            <div
+              className={`skl-invoke${view.enabled ? '' : ' off'}`}
+              role="group"
+              aria-label={text('invokeLabel', { title })}
+            >
               {(['auto', 'manual'] as const).map((invoke) => (
                 <button
                   key={invoke}
@@ -616,7 +697,7 @@ function SkillRow({
               ariaLabel={text('moreLabel', { title })}
               items={actions.map((action) => ({
                 key: action,
-                label: text(actionLabelKey(action)),
+                label: skillActionLabel(action, lang),
                 onPick: () => onAction(action),
               }))}
             />
@@ -627,7 +708,20 @@ function SkillRow({
       </div>
       {confirm && (
         <div className="skl-confirm" role="group">
-          <span className="set-field-desc">{confirm.text}</span>
+          <div className="skl-confirm-text">
+            <span className="set-field-desc">{confirm.text}</span>
+            {confirm.options.map((option) => (
+              <label key={option.id} className="skl-confirm-option">
+                <input
+                  type="checkbox"
+                  className="skl-check"
+                  checked={option.checked}
+                  onChange={(event) => confirm.onOption(option.id, event.target.checked)}
+                />
+                <span>{option.label}</span>
+              </label>
+            ))}
+          </div>
           <div className="skl-confirm-actions">
             <button type="button" className="set-btn" onClick={confirm.onCancel}>
               {text('cancel')}

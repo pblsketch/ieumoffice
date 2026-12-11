@@ -610,6 +610,13 @@ export const pt = {
   appSavingEdits: 'Salvando {count} edição(ões)…',
   appSaveCanceled: 'Salvamento cancelado.',
   appSaved: 'Salvo.',
+  appEditWhileSaving: 'Salvando. Tente de novo quando terminar.',
+  appTypedWhileSaving: 'As células digitadas durante o salvamento ainda não foram salvas.',
+  appChangeWhileSavingLost:
+    'Uma alteração feita durante o salvamento não foi mantida. Faça-a novamente.',
+  appSaveOtherWorkbook:
+    'Este salvamento era de uma pasta de trabalho que não está mais aberta, por isso foi cancelado.',
+  appPictureSheetGone: 'A planilha em que a imagem foi solta não existe mais.',
   appSaveFailed: 'Não foi possível salvar a pasta de trabalho.',
   appCfRuleUnsaveable:
     'Esta regra de formatação condicional não pode ser salva em xlsx — use outro tipo de regra.',
@@ -787,7 +794,7 @@ export const pt = {
   appAddChartElement: 'Adicionar Elemento de Gráfico',
   appAddChartElementTitle: 'Títulos, rótulos de dados, legenda',
   appQuickLayout: 'Layout Rápido',
-  appQuickLayoutTitle: 'Layouts predefinidos de legenda + rótulos',
+  appQuickLayoutTitle: 'Layouts padrão de legenda + rótulos',
   appChangeColors: 'Alterar Cores',
   appRecolorSlices: 'Recolorir cada fatia',
   appRecolorSeries: 'Recolorir cada série',
@@ -1366,6 +1373,8 @@ export const pt = {
   appBorderBottom: 'Borda inferior',
   appBorderLeft: 'Borda esquerda',
   appBorderRight: 'Borda direita',
+  appBorderDiagonalDown: '＼ Diagonal descendente',
+  appBorderDiagonalUp: '／ Diagonal ascendente',
   appBorderNone: 'Sem borda',
   appBorderColor: 'Cor da borda',
   appGroupAlignment: 'Alinhamento',
@@ -1521,7 +1530,7 @@ export const pt = {
   appNotePictureUnavailable: 'Não é possível exibir esta imagem.',
   appNotePicturesToggle: 'Imagens das anotações',
   appNoteInsertPicture: 'Inserir imagem',
-  appNotePictureInserted: 'Imagem adicionada à nota em {cell}. Salve para gravá-la no ficheiro.',
+  appNotePictureInserted: 'Imagem adicionada à nota em {cell}. Salve para gravá-la no arquivo.',
   appNotePictureRemoved: 'Imagem removida da nota em {cell}.',
   appNotePictureRemove: 'Remover imagem',
   appCommentsPaneTitle: 'Comentários',
@@ -1569,9 +1578,9 @@ export const pt = {
   appVisualSizeProperties: 'Tamanho e propriedades…',
   appVisualHyperlink: 'Hiperligação…',
   appVisualDelete: 'Eliminar',
-  appVisualArranged: 'Objeto atualizado — guarde com ⌘S.',
+  appVisualArranged: 'Objeto atualizado — salve com ⌘S.',
   appVisualCopied: 'Objeto copiado.',
-  appVisualPasted: 'Objeto colado — guarde com ⌘S.',
+  appVisualPasted: 'Objeto colado — salve com ⌘S.',
   appVisualNoCopy: 'Este objeto não pode ser copiado.',
   appVisualSelectTwo: 'Shift+clique para selecionar pelo menos dois objetos a alinhar.',
   appVisualSelectThree: 'Shift+clique para selecionar pelo menos três objetos a distribuir.',
@@ -1621,4 +1630,12 @@ export const pt = {
   // ── ODS import ──
   appOdsImportNotice: 'O ODS foi aberto como uma cópia xlsx. Salvar gravará um arquivo xlsx.',
   appOdsFormulasDropped: 'Em {count} fórmulas, apenas os valores foram mantidos.',
+  appWorkbookLoadFailedTitle: 'Não foi possível abrir a nova pasta de trabalho',
+  appWorkbookLoadFailedBody:
+    'Falha ao criar ou carregar o arquivo da pasta de trabalho. A edição foi pausada para evitar perda de dados.',
+  appWorkbookLoadRetry: 'Tentar novamente',
+  appChartFilterApplied: 'Filtro aplicado: {value}',
+  appChartFilterCleared: 'Filtro limpo: {value}',
+  appChartFilterBroken:
+    'Célula de filtro vinculada não encontrada; o filtro por clique foi removido.',
 } satisfies Record<keyof typeof zh, string>

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
   GroupRenderNode,
-  RenderFill,
   RenderNode,
   RenderSlide,
   ShapeRenderNode,
@@ -36,8 +35,17 @@ import { baseName } from '../shared/base-name'
 import { mergeBroadcastUpdate, mergeSlideUpdate, setDeckRefresh } from '../shared/slide-update'
 import { SlideCanvas, selectionChromeColor, type SlideCanvasHandle } from './SlideCanvas'
 import { tableCellOverlayBox } from './table-hit'
+import { isCellSelected, type TableCellSelection } from './table-selection'
 import { ZOOM_PREVIEW_EVENT } from './zoom-preview'
-import { ZOOM_MAX, ZOOM_MIN, clampZoom, nextPreset, notchStep, prevPreset } from './zoom-steps'
+import {
+  ZOOM_MAX,
+  ZOOM_MIN,
+  clampZoom,
+  nextPreset,
+  notchStep,
+  prevPreset,
+  wheelStep,
+} from './zoom-steps'
 import type { DrawRect } from './draw-shape'
 import { paragraphsBlank } from './textbox-insert'
 import { SlideThumb } from './SlideThumb'
@@ -52,6 +60,7 @@ import {
 } from './TextEditOverlay'
 import { CropOverlay } from './CropOverlay'
 import { createImageLoader } from './image-loader'
+import { collectSlideImageUrls } from './slide-image-urls'
 import { runHeadlessPdfExport } from './headless-export'
 import { syncPrivateFonts } from './doc-fonts'
 import { toPickerHex } from './color-input'
@@ -69,7 +78,13 @@ import { SlideShowView } from './components/SlideShowView'
 import { IconNotes, IconPlayBoxed } from './components/icons'
 import { PresenterView } from './components/PresenterView'
 import { CustomShowDialog } from './components/CustomShowDialog'
+import { createDefaultOptions } from '@genoffice/print-layout/plan'
+import { renderSlidesToPngBase64 } from './export-render'
 import { PrintDialog } from './components/PrintDialog'
+import { DocumentPasswordDialog, documentPasswordText } from '@genoffice/ui'
+import type { DocumentPasswordStatus } from '@genoffice/electron-utils/document-password'
+import '@genoffice/ui/image-dialogs.css'
+import '@genoffice/ui/document-password.css'
 import { FindReplaceDialog } from './components/FindReplaceDialog'
 import { formatClock, type CustomShow } from './slideshow-utils'
 import { ContextMenu } from './components/ContextMenu'
@@ -104,6 +119,7 @@ import { CutoutDialog } from './components/CutoutDialog'
 import {
   createWheelPager,
   createZoomWheelClassifier,
+  printLayoutText,
   useAutoSavePref,
   useSplitPaneFocusPing,
   type AiScopeQuoteData,
@@ -112,16 +128,35 @@ import {
   rememberAiPanelOpen,
   AiMark,
   aiSubscriptionText,
+  aiVisible,
   templateDocumentOf,
   type TemplateDocument,
   useAiSidebarEnabled,
+  useAppChoice,
+  VersionTimelineDrawer,
+  tweaksText,
+  versionTimelineText,
+  type DrawerVersionEntry,
 } from '@genoffice/ui'
+import '@genoffice/ui/tweaks-panel.css'
+import {
+  VERSION_TIMELINE_BRIDGE_KEY,
+  type VersionTimelineBridge,
+} from '@genoffice/electron-utils/version-timeline-channels'
+import {
+  DEFAULT_SLIDES_TWEAKS,
+  buildSlidesTweaksTxnChunks,
+  type SlidesTweaksState,
+} from './tweaks/slides-tweaks'
+import { SlidesTweaksPanel } from './tweaks/SlidesTweaksPanel'
+import { SlidesTimelineAdapter } from './timeline/slides-timeline-adapter'
 import type { ChartPresetDef, IconDef, SmartArtDef } from './insert-presets'
 import { IconAiBeautify, IconAiFactCheck, IconAiImage } from './components/icons'
 import { ToastHost } from './components/toast'
 import { showToast } from './components/toast-bus'
 import { t, useI18n } from './i18n/locale'
 import { AiPanel } from './ai/AiPanel'
+import { markedNodeIds, slideKey, type DeckMarks } from './ai/run-changes'
 import { useAiDock } from './ai/use-ai-dock'
 import { ChartDataDialog } from './components/ChartDataDialog'
 import type { BrushFormat } from './format-brush'
@@ -401,8 +436,21 @@ export function App() {
   )
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [editingCell, setEditingCell] = useState<EditingCellState | null>(null)
+  const [tableSelection, setTableSelection] = useState<TableCellSelection | null>(null)
+  useEffect(() => {
+    setTableSelection(null)
+    setEditingCell(null)
+  }, [current])
+  useEffect(() => {
+    if (!tableSelection) return
+    if (selectedIds.length !== 1 || selectedIds[0] !== tableSelection.sourceId) {
+      setTableSelection(null)
+    }
+  }, [selectedIds, tableSelection])
   /** Element-scoped AI edits waiting to be submitted (session-only, see the queue helpers below) */
   const [editQueue, setEditQueue] = useState<EditQueueItem[]>([])
+  /** What the AI panel's last run changed: marked on the canvas and the thumbnails, screen only */
+  const [aiMarks, setAiMarks] = useState<DeckMarks | null>(null)
   // Armed shape draw mode (ribbon gallery pick); null = normal selection behavior
   const [drawKind, setDrawKind] = useState<InsertKind | null>(null)
   /** Latest-state bundle for the extracted action modules; refreshed every render (see action-context.ts). */
@@ -415,6 +463,7 @@ export function App() {
   const zoomBoxRef = useRef<HTMLDivElement | null>(null)
   const [scaleBox, setScaleBox] = useState<{ w: number; h: number } | null>(null)
   const [dirty, setDirty] = useState(false)
+  const [passwordDialog, setPasswordDialog] = useState<DocumentPasswordStatus | null>(null)
   const [status, setStatus] = useState('')
   // Status messages auto-dismiss after 4s: operation feedback needs only a brief showing; persistent info (page number/file name) lives on the left and in the title bar
   useEffect(() => {
@@ -467,6 +516,10 @@ export function App() {
   useEffect(() => {
     window.slidesApi.setAutoSavePref?.(autoSave)
   }, [autoSave])
+  /** AI turned on in Settings: off, no AI part is drawn and nothing opens the panel */
+  const aiOn = aiVisible(useAppChoice(window.aiOfficeEditorChoice))
+  const aiOnRef = useRef(aiOn)
+  aiOnRef.current = aiOn
   const [showAi, setShowAi] = useState(() => aiPanelInitiallyOpen('ai-slides-show-ai'))
   // Split panes (decision 0036): as the secondary pane this view's panel is
   // forced to the rail, and the rail's click asks the shell to focus it first.
@@ -483,6 +536,13 @@ export function App() {
   const aiSidebarEnabled = useAiSidebarEnabled(setShowAi)
   const [showFormat, setShowFormat] = useState(false)
   const [showBgFormat, setShowBgFormat] = useState(false)
+  const [isEncrypted, setIsEncrypted] = useState(false)
+  const isEncryptedRef = useRef(false)
+  isEncryptedRef.current = isEncrypted
+  const [tweaksOpen, setTweaksOpen] = useState(false)
+  const [tweaksState, setTweaksState] = useState<SlidesTweaksState>(DEFAULT_SLIDES_TWEAKS)
+  const [timelineOpen, setTimelineOpen] = useState(false)
+  const [timelineEntries, setTimelineEntries] = useState<DrawerVersionEntry[]>([])
   const [aiSettings, setAiSettings] = useState<AiSettings | null>(null)
   const [aiPreset, setAiPreset] = useState<{
     text: string
@@ -718,14 +778,14 @@ export function App() {
       const viewportW =
         el?.clientWidth ||
         stageViewportSize.w ||
-        window.innerWidth - (showThumbs ? thumbsW : 0) - (aiDock.open ? 360 : 34)
+        window.innerWidth - (showThumbs ? thumbsW : 0) - (!aiOn ? 0 : aiDock.open ? 360 : 34)
       const viewportH = el?.clientHeight || stageViewportSize.h || window.innerHeight - 150
       const availW = viewportW - 56
       // -72: vertical padding is 48 (AI-bar headroom) + 32, minus the same 8px slack as width
       const availH = viewportH - 72
       return Math.min(availW / s.widthPx, availH / s.heightPx)
     },
-    [showThumbs, aiDock.open, stageViewportSize.h, stageViewportSize.w, thumbsW],
+    [showThumbs, aiOn, aiDock.open, stageViewportSize.h, stageViewportSize.w, thumbsW],
   )
   /** Fit zoom for display: rawFit clamped to the 0.1–1.5 auto-fit range */
   const fitZoom = useCallback(
@@ -883,8 +943,16 @@ export function App() {
   }, [hasDoc, fitZoom, rawFit, viewMode])
 
   const applyOpen = useCallback(
-    (result: { path: string; slides: RenderSlide[]; defaultFont?: string } | null) => {
+    (
+      result: {
+        path: string
+        slides: RenderSlide[]
+        defaultFont?: string
+        encrypted?: boolean
+      } | null,
+    ) => {
       if (!result) return
+      setIsEncrypted(Boolean(result.encrypted))
       setSlides(result.slides)
       setDefaultFont(result.defaultFont ?? null)
       setPath(result.path)
@@ -951,6 +1019,79 @@ export function App() {
     [enteredGroupNode],
   )
 
+  const slidesTimelineAdapter = useMemo(() => {
+    const bridge = (window as unknown as Record<string, VersionTimelineBridge | undefined>)[
+      VERSION_TIMELINE_BRIDGE_KEY
+    ]
+    return new SlidesTimelineAdapter(bridge, {
+      docKey: path || 'slides_untitled',
+      isEncrypted: () => isEncryptedRef.current,
+      formatSlideCount: (n) => versionTimelineText(lang, 'slideCount', { n }),
+      beforeRestoreLabel: () => versionTimelineText(lang, 'sourceRestore'),
+      captureSnapshot: async () => {
+        const cur = ctxRef.current?.slides ?? []
+        const res = await window.slidesApi.templateBytes?.()
+        return {
+          bytes: res?.bytes ?? new Uint8Array(),
+          slideCount: cur.length,
+        }
+      },
+      applySnapshot: async (bytes) => {
+        try {
+          const restored = await window.slidesApi.restoreTimelineBytes?.(bytes)
+          if (!restored) return false
+          setSlides(restored)
+          setDirty(true)
+          return true
+        } catch {
+          return false
+        }
+      },
+    })
+  }, [path, lang])
+
+  const refreshSlidesTimeline = useCallback(() => {
+    void slidesTimelineAdapter.list().then((items) => setTimelineEntries(items))
+  }, [slidesTimelineAdapter])
+
+  useEffect(() => {
+    if (timelineOpen) refreshSlidesTimeline()
+  }, [timelineOpen, refreshSlidesTimeline])
+
+  const applySlidesTweaks = useCallback((next: SlidesTweaksState) => {
+    setTweaksState(next)
+    const curSlides = ctxRef.current?.slides ?? []
+    if (curSlides.length === 0) return
+    const chunks = buildSlidesTweaksTxnChunks(curSlides, ctxRef.current?.current ?? 0, next)
+    if (chunks.length === 0) return
+    void (async () => {
+      await window.slidesApi.beginHistoryBatch()
+      let latestSlides: RenderSlide[] | null = null
+      try {
+        for (const txn of chunks) {
+          const res = await window.slidesApi.applyTxn(txn)
+          if (res?.applied && res.slides) latestSlides = res.slides
+        }
+      } finally {
+        await window.slidesApi.endHistoryBatch()
+      }
+      if (latestSlides) {
+        setSlides(latestSlides)
+        setDirty(true)
+      }
+    })()
+  }, [])
+
+  const resetSlidesTweaks = useCallback(() => {
+    setTweaksState(DEFAULT_SLIDES_TWEAKS)
+    void window.slidesApi.undo().then((undone) => {
+      if (undone) {
+        setSlides(undone)
+        setDirty(true)
+      }
+    })
+  }, [])
+
   const openDialog = useCallback(async () => {
     const r = await window.slidesApi.openPptx(FIT_WIDTH)
     applyOpen(r)
@@ -963,8 +1104,14 @@ export function App() {
   const askOpenRef = useRef(false)
 
   const save = useCallback(
-    (auto = false): Promise<boolean> => fileActions.save(() => ctxRef.current, auto),
-    [],
+    async (auto = false): Promise<boolean> => {
+      const ok = await fileActions.save(() => ctxRef.current, auto)
+      if (ok) {
+        void slidesTimelineAdapter.record('save').then(() => refreshSlidesTimeline())
+      }
+      return ok
+    },
+    [slidesTimelineAdapter, refreshSlidesTimeline],
   )
 
   // Close guard (closing tab/window) chose "Save": run the full save flow and report the result
@@ -1037,8 +1184,9 @@ export function App() {
     let saving = false
     const tick = () => {
       if (saving || editing || editingCell || mouseDownRef.current) return
-      void window.slidesApi.isDirty().then((d) => {
-        if (!d || saving) return
+      void window.slidesApi.isDirty(true).then((d) => {
+        // notes typed into the pane reach the deck only when flushed, which save() does first
+        if ((!d && !notesDraftRef.current) || saving) return
         saving = true
         void save(true).finally(() => {
           saving = false
@@ -1091,6 +1239,7 @@ export function App() {
   }, [])
 
   const [printDlgOpen, setPrintDlgOpen] = useState(false)
+  const [printDlgInitialDest, setPrintDlgInitialDest] = useState<string | undefined>(undefined)
 
   /** Whether focus is in a text input (input/textarea/contentEditable) — these cases use native undo/delete */
   const inTextField = () => {
@@ -1144,7 +1293,10 @@ export function App() {
 
   // Global shortcuts (keyboard-actions.ts): the handler reads the latest state via ctxRef, so attach once
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => handleGlobalKeydown(ctxRef.current, e)
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('[data-slide-template-gallery]')) return
+      handleGlobalKeydown(ctxRef.current, e)
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
@@ -1236,8 +1388,9 @@ export function App() {
     }
   }, [])
 
-  // Trackpad pinch zoom: Chromium synthesizes pinch gestures as ctrlKey+wheel events;
-  // Ctrl/⌘ + wheel zoom also supported. Needs passive:false to preventDefault.
+  // Ctrl/⌘ + wheel zoom: five percentage points per notch whatever the OS scroll
+  // setting; a trackpad pinch (ctrlKey wheel events in Chromium) moves in the same
+  // steps. Needs passive:false to preventDefault.
   // Plain wheel/trackpad scroll turns pages (PowerPoint/WPS behavior) — but only
   // while the slide fits the viewport; zoomed-in overflow keeps native panning.
   useEffect(() => {
@@ -1250,14 +1403,8 @@ export function App() {
         ev.preventDefault()
         const intent = zoomWheel.feed(ev, ev.timeStamp)
         if (!intent) return
-        const anchor = { x: ev.clientX, y: ev.clientY }
-        if (intent === 'pinch') {
-          const factor = Math.exp(-ev.deltaY * 0.01)
-          previewZoom((z) => z * factor, anchor)
-        } else {
-          const dir = intent === 'zoom-in' ? 1 : -1
-          previewZoom((z) => notchStep(z, dir), anchor)
-        }
+        const dir = intent === 'zoom-in' ? 1 : -1
+        previewZoom((z) => wheelStep(z, dir), { x: ev.clientX, y: ev.clientY })
         return
       }
       // Never flip out from under a live text edit — the overlay's commit
@@ -1300,8 +1447,11 @@ export function App() {
       .then((r) => {
         if (bootHandledRef.current) return
         bootHandledRef.current = true
-        if (r) applyOpen(r)
-        else void bootBlank()
+        if (r) {
+          applyOpen(r)
+          // a converted .ppt: the original is untouched and the first save writes a .pptx
+          if (r.importedFrom) showToast(t('appLegacyPptImported'))
+        } else void bootBlank()
       })
       // Open failures (corrupt file etc.) also land on a blank deck, or it stays at "Opening…" forever
       .catch(() => {
@@ -1336,6 +1486,7 @@ export function App() {
   }, [slides.length])
 
   const toggleAi = useCallback(() => {
+    if (!aiOnRef.current) return
     setShowAi((v) => {
       rememberAiPanelOpen('ai-slides-show-ai', !v)
       return !v
@@ -1351,6 +1502,8 @@ export function App() {
       slideShot?: boolean,
       scope?: AiScopeQuoteData,
     ) => {
+      // AI turned off: a preset that still finds its way here starts nothing
+      if (!aiOnRef.current) return
       setShowAi(() => {
         rememberAiPanelOpen('ai-slides-show-ai', true)
         return true
@@ -1375,6 +1528,10 @@ export function App() {
   /** Open annotation popover; ids are the canvas selection it was opened on */
   const [askState, setAskState] = useState<{ ids: string[]; itemKey?: string } | null>(null)
   askOpenRef.current = askState !== null
+  // AI turned off closes an open annotation popover rather than keeping it for later
+  useEffect(() => {
+    if (!aiOn) setAskState(null)
+  }, [aiOn])
   /** When the popover last dismissed itself — see the guard in openAskPopover */
   const askClosedAtRef = useRef(0)
 
@@ -1458,6 +1615,7 @@ export function App() {
   )
 
   const openAskPopover = useCallback(() => {
+    if (!aiOnRef.current) return
     if (editing || editingCell || selectedIds.length === 0) return
     // Clicking the trigger while the popover is open dismisses it through
     // the capture-phase outside-click handler before onClick runs.
@@ -1510,6 +1668,24 @@ export function App() {
       setSelectedIds(resolved.nodes.map((n) => n.sourceId))
     },
     [editQueue, slides, current],
+  )
+
+  const focusSlideChange = useCallback(
+    (slideIndex: number, nodeKeyId?: string) => {
+      const slide = slides[slideIndex]
+      if (!slide) return
+      if (slideIndex !== current) setCurrent(slideIndex)
+      setEditing(null)
+      if (nodeKeyId) {
+        const target = slide.nodes.find(
+          (n) => !n.decoration && (n.durableId ?? n.sourceId) === nodeKeyId,
+        )
+        setSelectedIds(target ? [target.sourceId] : [])
+      } else {
+        setSelectedIds([])
+      }
+    },
+    [slides, current],
   )
 
   const applySlide = useCallback((slideIndex: number, updated: RenderSlide) => {
@@ -2409,18 +2585,22 @@ export function App() {
   /** Canvas right-click: select the hit element first (replace the selection if it isn't in it), clear selection on blank */
   const onCanvasContextMenu = useCallback(
     (sourceId: string | null, x: number, y: number, cell?: { row: number; col: number }) => {
-      if (editing) return
+      if (editing || editingCell) return
       // The clipboard may have been filled from another window (or externally) since our last copy
       void window.slidesApi.clipboardProbe().then(setHasClipboard)
       if (sourceId) {
         setSelectedIds((prev) => (prev.includes(sourceId) ? prev : [sourceId]))
+        if (!cell || !isCellSelected(tableSelection, sourceId, cell.row, cell.col)) {
+          setTableSelection(null)
+        }
         setCtxMenu({ kind: 'element', x, y, targetId: sourceId, ...(cell ? { cell } : {}) })
       } else {
         setSelectedIds([])
+        setTableSelection(null)
         setCtxMenu({ kind: 'canvas', x, y })
       }
     },
-    [editing],
+    [editing, editingCell, tableSelection],
   )
 
   const onTextContextMenu = useCallback((x: number, y: number, collapsed: boolean) => {
@@ -2431,6 +2611,13 @@ export function App() {
   // Menu commands. Cut/copy/paste dispatch by context: text mode goes back to the native clipboard, canvas mode uses the element clipboard
   useEffect(() => {
     return window.slidesApi.onMenuCommand((cmd) => {
+      // Electron accelerators arrive here even if the gallery has temporarily lost focus.
+      const gallery = document.querySelector('[data-slide-template-gallery]')
+      if (gallery) {
+        const textEdit =
+          cmd === 'undo' || cmd === 'redo' || cmd === 'cut' || cmd === 'copy' || cmd === 'paste'
+        if (!textEdit || !gallery.contains(document.activeElement) || !inTextField()) return
+      }
       // Master view: only allow save (undo/clipboard etc. target normal pages, not applicable inside the master)
       if (masterItems) {
         if (cmd === 'save') void save()
@@ -2451,15 +2638,15 @@ export function App() {
       else if (cmd === 'undo') void undo()
       else if (cmd === 'redo') void redo()
       else if (cmd === 'cut') {
-        if (editing || inTextField() || hasDomTextSelection())
+        if (editing || editingCell || inTextField() || hasDomTextSelection())
           void window.slidesApi.nativeClipboard('cut')
         else void cutSelected()
       } else if (cmd === 'copy') {
-        if (editing || inTextField() || hasDomTextSelection())
+        if (editing || editingCell || inTextField() || hasDomTextSelection())
           void window.slidesApi.nativeClipboard('copy')
         else void copySelected()
       } else if (cmd === 'paste') {
-        if (editing || inTextField()) void window.slidesApi.nativeClipboard('paste')
+        if (editing || editingCell || inTextField()) void window.slidesApi.nativeClipboard('paste')
         else void pasteClipboard()
       }
     })
@@ -2472,6 +2659,7 @@ export function App() {
     undo,
     redo,
     editing,
+    editingCell,
     cutSelected,
     copySelected,
     pasteClipboard,
@@ -2484,40 +2672,7 @@ export function App() {
   // background images/pictures of non-current pages (otherwise unvisited pages' thumbnails are blank).
   useEffect(() => {
     if (slides.length === 0) return
-    const urls = new Set<string>()
-    const addFillUrl = (fill: RenderFill | undefined) => {
-      if (fill && fill.kind === 'image' && fill.dataUrl) urls.add(fill.dataUrl)
-    }
-    const addBulletUrls = (
-      text: { lines: Array<{ runs: Array<{ image?: string }> }> } | undefined,
-    ) => {
-      for (const l of text?.lines ?? []) for (const r of l.runs) if (r.image) urls.add(r.image)
-    }
-    const walk = (nodes: readonly RenderNode[]) => {
-      for (const n of nodes) {
-        if (n.type === 'picture' && n.dataUrl) urls.add(n.dataUrl)
-        if (n.type === 'shape' || n.type === 'text') {
-          if (n.fill) addFillUrl(n.fill)
-          addBulletUrls(n.text)
-        }
-        if (n.type === 'chart') {
-          addFillUrl((n as { bgFill?: RenderFill }).bgFill)
-          for (const b of (n as { bars: Array<{ fill?: RenderFill }> }).bars)
-            if (b.fill) addFillUrl(b.fill)
-        }
-        if (n.type === 'group' && Array.isArray(n.children)) walk(n.children)
-        if (n.type === 'table' && Array.isArray(n.cells)) {
-          for (const c of n.cells) {
-            if (c.fill) addFillUrl(c.fill)
-            addBulletUrls(c.text)
-          }
-        }
-      }
-    }
-    for (const s of slides) {
-      addFillUrl(s.background)
-      walk(s.nodes)
-    }
+    const urls = collectSlideImageUrls(slides)
     if (!imageLoaderRef.current) {
       imageLoaderRef.current = createImageLoader((entries) => {
         setImages((prev) => {
@@ -2595,9 +2750,28 @@ export function App() {
   useEscOverlay(!!mediaPlay || !!drawKind || viewMode === 'reading')
   const overlayOpen = useEscOverlayOpen()
 
-  const startEditCell = useCallback((sourceId: string, row: number, col: number) => {
-    setEditing(null)
-    setEditingCell({ sourceId, row, col })
+  const startEditCell = useCallback(
+    (sourceId: string, row: number, col: number, caret?: EditCaret) => {
+      if (brushMode || animPainter) return
+      setEditing(null)
+      setTableSelection(null)
+      setEditingCell({
+        sourceId,
+        row,
+        col,
+        ...(caret ? { caret } : {}),
+        session: tableActions.nextCellSession(),
+      })
+    },
+    [brushMode, animPainter],
+  )
+
+  const handleSelectTableCells = useCallback((sel: TableCellSelection | null) => {
+    setTableSelection(sel)
+    if (sel) {
+      setEditing(null)
+      setEditingCell(null)
+    }
   }, [])
 
   /** Pseudo-node for the cell edit overlay: table box + cell local box → absolute page box */
@@ -2608,8 +2782,8 @@ export function App() {
     const cell = tbl.cells.find((c) => c.row === editingCell.row && c.col === editingCell.col)
     if (!cell) return null
     return {
-      id: `cellEdit_${tbl.sourceId}_${cell.row}_${cell.col}`,
-      type: 'shape',
+      id: `cellEdit_${tbl.sourceId}_${cell.row}_${cell.col}_${editingCell.session ?? 0}`,
+      type: 'text',
       sourceId: tbl.sourceId,
       box: {
         ...tableCellOverlayBox(tbl.box, cell),
@@ -2631,7 +2805,8 @@ export function App() {
     [],
   )
   const commitCellEdit = useCallback(
-    (paragraphs: EditParagraph[]) => tableActions.commitCellEdit(ctxRef.current, paragraphs),
+    (paragraphs: EditParagraph[], target?: EditingCellState) =>
+      tableActions.commitCellEdit(ctxRef.current, paragraphs, target),
     [],
   )
   const navigateCell = useCallback(
@@ -3061,6 +3236,21 @@ export function App() {
     [editingCell, selectedNode],
   )
 
+  const tableActiveCells = useMemo(() => {
+    if (selectedNode?.type !== 'table') return null
+    if (editingCell && editingCell.sourceId === selectedNode.sourceId) {
+      return [{ row: editingCell.row, col: editingCell.col }]
+    }
+    if (
+      tableSelection &&
+      tableSelection.sourceId === selectedNode.sourceId &&
+      tableSelection.cells.length > 0
+    ) {
+      return tableSelection.cells
+    }
+    return null
+  }, [editingCell, tableSelection, selectedNode])
+
   // Theme-derived chart colors (fetched when a chart is selected; re-selecting after applying a theme refreshes)
   const [chartColorSchemes, setChartColorSchemes] = useState<Array<{
     key: string
@@ -3121,6 +3311,25 @@ export function App() {
     let st: { family: string; sizePt: number; sizeMixed?: boolean } | null = null
     if (inTextEdit) {
       st = selFont
+    } else if (tableSelection && tableSelection.cells.length > 0 && slide) {
+      const tbl = slide.nodes.find((n) => n.sourceId === tableSelection.sourceId)
+      if (tbl?.type === 'table') {
+        const runs: Array<{ family: string; sizePt: number }> = []
+        const selCells = tbl.cells.filter((c) =>
+          tableSelection.cells.some((s) => s.row === c.row && s.col === c.col),
+        )
+        collectFontRuns({ ...tbl, cells: selCells }, slide.scale ?? 1, runs)
+        if (runs.length) {
+          const families = new Set(runs.map((r) => r.family))
+          const sizes = runs.map((r) => r.sizePt)
+          const minSize = Math.min(...sizes)
+          st = {
+            family: families.size === 1 ? runs[0]!.family : '',
+            sizePt: minSize,
+            sizeMixed: sizes.some((s) => s !== minSize),
+          }
+        }
+      }
     } else if (selectedIds.length) {
       const runs: Array<{ family: string; sizePt: number }> = []
       for (const n of slide?.nodes ?? []) {
@@ -3142,7 +3351,7 @@ export function App() {
     if (!st && defaultFont) st = { family: defaultFont, sizePt: 18 }
     if (st) lastFontRef.current = st
     return st
-  }, [inTextEdit, selFont, selectedIds, slide, defaultFont])
+  }, [inTextEdit, selFont, tableSelection, selectedIds, slide, defaultFont])
 
   // Current bullet char for the ribbon bullet gallery highlight: '' = no bullet
   // (None tile), a glyph = its preset tile, null = mixed/unknown (no highlight)
@@ -3163,6 +3372,17 @@ export function App() {
       collectBodyBulletChars(cell.text, cellFound)
       return cellFound.size === 1 ? [...cellFound][0]! : null
     }
+    if (tableSelection && tableSelection.cells.length > 0) {
+      const tbl = findNodeCtx(tableSelection.sourceId)?.node
+      if (tbl?.type === 'table') {
+        const cellFound = new Set<string>()
+        for (const coord of tableSelection.cells) {
+          const cell = tbl.cells.find((c) => c.row === coord.row && c.col === coord.col)
+          if (cell) collectBodyBulletChars(cell.text, cellFound)
+        }
+        return cellFound.size === 1 ? [...cellFound][0]! : null
+      }
+    }
     const ids = selectedIds.length ? selectedIds : editing ? [editing.sourceId] : []
     if (!ids.length) return null
     const found = new Set<string>()
@@ -3173,12 +3393,23 @@ export function App() {
     }
     if (found.size !== 1) return null
     return [...found][0]!
-  }, [selectedIds, editing, editingCell, inTextEdit, findNodeCtx, paraFmtTick])
+  }, [selectedIds, editing, editingCell, tableSelection, inTextEdit, findNodeCtx, paraFmtTick])
 
   // Current paragraph alignment for the ribbon highlight: unset text defaults to 'left',
   // so text always has exactly one alignment current; null = mixed/no text (no highlight)
   const curAlign = useMemo((): ParaAlign | null => {
     if (inTextEdit) return selAlign
+    if (tableSelection && tableSelection.cells.length > 0) {
+      const tbl = findNodeCtx(tableSelection.sourceId)?.node
+      if (tbl?.type === 'table') {
+        const found = new Set<ParaAlign>()
+        for (const coord of tableSelection.cells) {
+          const cell = tbl.cells.find((c) => c.row === coord.row && c.col === coord.col)
+          if (cell) collectBodyAligns(cell.text, found)
+        }
+        return found.size === 1 ? [...found][0]! : null
+      }
+    }
     if (!selectedIds.length) return null
     const found = new Set<ParaAlign>()
     for (const id of selectedIds) {
@@ -3186,11 +3417,22 @@ export function App() {
       if (node) collectAligns(node, found)
     }
     return found.size === 1 ? [...found][0]! : null
-  }, [inTextEdit, selAlign, selectedIds, findNodeCtx])
+  }, [inTextEdit, selAlign, tableSelection, selectedIds, findNodeCtx])
 
   // Effective base direction for the ribbon LTR/RTL toggle; null = mixed/no text
   const curRtl = useMemo((): boolean | null => {
     if (inTextEdit) return selRtl
+    if (tableSelection && tableSelection.cells.length > 0) {
+      const tbl = findNodeCtx(tableSelection.sourceId)?.node
+      if (tbl?.type === 'table') {
+        const found = new Set<boolean>()
+        for (const coord of tableSelection.cells) {
+          const cell = tbl.cells.find((c) => c.row === coord.row && c.col === coord.col)
+          if (cell) collectBodyRtls(cell.text, found)
+        }
+        return found.size === 1 ? [...found][0]! : null
+      }
+    }
     if (!selectedIds.length) return null
     const found = new Set<boolean>()
     for (const id of selectedIds) {
@@ -3198,7 +3440,7 @@ export function App() {
       if (node) collectRtls(node, found)
     }
     return found.size === 1 ? [...found][0]! : null
-  }, [inTextEdit, selRtl, selectedIds, findNodeCtx])
+  }, [inTextEdit, selRtl, tableSelection, selectedIds, findNodeCtx])
 
   // Refresh the action-module context every render so extracted actions never see stale state
   ctxRef.current = {
@@ -3220,6 +3462,8 @@ export function App() {
     setEditing,
     editingCell,
     setEditingCell,
+    tableSelection,
+    setTableSelection,
     enteredGroupId,
     setEnteredGroupId,
     enteredGroupNode,
@@ -3428,8 +3672,42 @@ export function App() {
         onUndo={() => void undo()}
         onRedo={() => void redo()}
         onSaveAs={() => void saveAs()}
+        onOpenPassword={() => void window.slidesApi.passwordStatus().then(setPasswordDialog)}
         onExportPdf={() => void exportPdf()}
-        onPrint={() => setPrintDlgOpen(true)}
+        onPrint={(dest) => {
+          setPrintDlgInitialDest(dest)
+          setPrintDlgOpen(true)
+        }}
+        onQuickPrint={async (printerLabel) => {
+          const visible = slides.filter((s) => !s.hidden)
+          if (visible.length === 0) return
+          setStatus(printLayoutText(lang, 'quickPrintSending', { printer: printerLabel }))
+          try {
+            const pngsBase64 = await renderSlidesToPngBase64(visible, images)
+            const first = visible[0]!
+            const result = await window.slidesApi.printLayout.print({
+              options: createDefaultOptions(),
+              editor: {
+                pngsBase64,
+                widthPx: first.widthPx,
+                heightPx: first.heightPx,
+                layout: 'full',
+              },
+              job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+            })
+            if (result.ok) {
+              setStatus(printLayoutText(lang, 'quickPrintSent', { printer: printerLabel }))
+            } else if (!('aborted' in result)) {
+              setStatus(t('appPrintFailed', { error: result.error }))
+            }
+          } catch (err) {
+            setStatus(t('appPrintFailed', { error: String(err) }))
+          }
+        }}
+        listPrinters={() => window.slidesApi?.printLayout?.listPrinters?.() ?? Promise.resolve([])}
+        quickPrintPrefStore={window.slidesApi?.printLayout}
+        getPrintPageCount={() => slides.filter((s) => !s.hidden).length}
+        onQuickPrintNotice={setStatus}
         onExportImages={() => void exportImages('png')}
         onExportImagesJpg={() => void exportImages('jpg')}
         onFormat={onFormat}
@@ -3437,6 +3715,7 @@ export function App() {
         onZoom={previewZoom}
         showThumbs={showThumbs}
         onToggleThumbs={() => setShowThumbs((v) => !v)}
+        aiOn={aiOn}
         aiOpen={showAi}
         onToggleAi={toggleAi}
         onAiPreset={(text, opts) => pushAiPreset(text, true, undefined, undefined, opts?.slideShot)}
@@ -3731,6 +4010,7 @@ export function App() {
         onEditTableStyle={(op) => void onEditTableStyle(op)}
         tableStyleFlags={tableStyleFlags}
         tableActiveCell={tableActiveCell}
+        tableActiveCells={tableActiveCells}
         onEditChart={(op) => void onEditChart(op)}
         onOpenChartDataDialog={() => void openChartDataDialog()}
         onArrange={(op) => void alignSelected(op)}
@@ -3748,7 +4028,7 @@ export function App() {
       />
 
       <div className="app-main">
-        {slide && viewMode !== 'reading' && viewMode !== 'sorter' && (
+        {slide && aiOn && viewMode !== 'reading' && viewMode !== 'sorter' && (
           <div
             className={`ai-dock${aiDock.open && aiSettings ? '' : ' collapsed'}${
               !aiSidebarEnabled && !aiDock.open ? ' ai-dock-off' : ''
@@ -3773,7 +4053,7 @@ export function App() {
                 open={aiDock.open}
                 onExpand={aiDock.onExpand}
                 onCollapse={toggleAi}
-                onUndo={() => void undo()}
+                onAiMarks={setAiMarks}
                 onPathChange={(p) => {
                   setPath(p)
                   setDirty(false)
@@ -3791,10 +4071,17 @@ export function App() {
                 onQueueRemove={(key) => setEditQueue((prev) => prev.filter((it) => it.key !== key))}
                 onQueueClear={() => setEditQueue([])}
                 onQueueFocus={focusQueueItem}
+                onFocusChange={focusSlideChange}
                 onQueueConsume={(keys) =>
                   setEditQueue((prev) => prev.filter((it) => !keys.includes(it.key)))
                 }
                 templateDocument={templateDocument}
+                onOpenTweaks={() => setTweaksOpen(true)}
+                onAiDoneRecord={(summary) =>
+                  void slidesTimelineAdapter
+                    .record('ai', { promptSummary: summary })
+                    .then(() => refreshSlidesTimeline())
+                }
               />
             ) : aiSidebarEnabled ? (
               <button
@@ -3943,7 +4230,7 @@ export function App() {
                               data-index={i}
                               role="option"
                               aria-selected={selectedSlides.includes(i)}
-                              className={`thumb ${i === current ? 'active' : selectedSlides.includes(i) ? 'selected' : ''} ${s.hidden ? 'thumb-hidden' : ''}${thumbDragCls(i)}`}
+                              className={`thumb ${i === current ? 'active' : selectedSlides.includes(i) ? 'selected' : ''} ${s.hidden ? 'thumb-hidden' : ''}${aiMarks?.has(slideKey(s, i)) ? ' thumb-ai-changed' : ''}${thumbDragCls(i)}`}
                               data-tip={s.hidden ? t('appThumbHiddenTitle') : undefined}
                               {...thumbDragProps(i)}
                               onClick={(e) => selectThumb(i, e)}
@@ -4116,57 +4403,59 @@ export function App() {
                             : undefined
                         }
                       >
-                        <div className="stage-ai-bar">
-                          <div className="stage-ai-group">
-                            <button
-                              className={`stage-ai-btn${aiDock.open ? ' active' : ''}`}
-                              data-tip={t('aiOpenAssistant')}
-                              onClick={toggleAi}
-                            >
-                              <AiMark size={14} className="ai-mark" />
-                              <span>{aiSubscriptionText(lang, 'aiAssistant')}</span>
-                            </button>
-                            {/* Same one-click presets as the Home tab; hidden instead of
+                        {aiOn && (
+                          <div className="stage-ai-bar">
+                            <div className="stage-ai-group">
+                              <button
+                                className={`stage-ai-btn${aiDock.open ? ' active' : ''}`}
+                                data-tip={t('aiOpenAssistant')}
+                                onClick={toggleAi}
+                              >
+                                <AiMark size={14} className="ai-mark" />
+                                <span>{aiSubscriptionText(lang, 'aiAssistant')}</span>
+                              </button>
+                              {/* Same one-click presets as the Home tab; hidden instead of
                         disabled while the deck has no real content */}
-                            {!deckEmpty && (
-                              <>
-                                <span className="stage-ai-divider" aria-hidden="true" />
-                                <button
-                                  className="stage-ai-btn"
-                                  data-tip={t('aiBeautifyBtn')}
-                                  onClick={() =>
-                                    pushAiPreset(
-                                      t('aiBeautifyPrompt'),
-                                      true,
-                                      undefined,
-                                      undefined,
-                                      true,
-                                    )
-                                  }
-                                >
-                                  <IconAiBeautify size={14} />
-                                  <span>{t('aiBeautifyBtn')}</span>
-                                </button>
-                                <button
-                                  className="stage-ai-btn"
-                                  data-tip={t('aiFactCheckBtn')}
-                                  onClick={() => pushAiPreset(t('aiFactCheckPrompt'))}
-                                >
-                                  <IconAiFactCheck size={14} />
-                                  <span>{t('aiFactCheckBtn')}</span>
-                                </button>
-                                <button
-                                  className="stage-ai-btn"
-                                  data-tip={t('aiImageBtn')}
-                                  onClick={() => pushAiPreset(t('aiImagePrompt'))}
-                                >
-                                  <IconAiImage size={14} />
-                                  <span>{t('aiImageBtn')}</span>
-                                </button>
-                              </>
-                            )}
+                              {!deckEmpty && (
+                                <>
+                                  <span className="stage-ai-divider" aria-hidden="true" />
+                                  <button
+                                    className="stage-ai-btn"
+                                    data-tip={t('aiBeautifyBtn')}
+                                    onClick={() =>
+                                      pushAiPreset(
+                                        t('aiBeautifyPrompt'),
+                                        true,
+                                        undefined,
+                                        undefined,
+                                        true,
+                                      )
+                                    }
+                                  >
+                                    <IconAiBeautify size={14} />
+                                    <span>{t('aiBeautifyBtn')}</span>
+                                  </button>
+                                  <button
+                                    className="stage-ai-btn"
+                                    data-tip={t('aiFactCheckBtn')}
+                                    onClick={() => pushAiPreset(t('aiFactCheckPrompt'))}
+                                  >
+                                    <IconAiFactCheck size={14} />
+                                    <span>{t('aiFactCheckBtn')}</span>
+                                  </button>
+                                  <button
+                                    className="stage-ai-btn"
+                                    data-tip={t('aiImageBtn')}
+                                    onClick={() => pushAiPreset(t('aiImagePrompt'))}
+                                  >
+                                    <IconAiImage size={14} />
+                                    <span>{t('aiImageBtn')}</span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
                           </div>
-                        </div>
+                        )}
                         <div
                           ref={stageScaleRef}
                           className="stage-scale"
@@ -4222,10 +4511,13 @@ export function App() {
                               ref={canvasRef}
                               slide={slide}
                               selectedIds={selectedIds}
+                              aiMarkedIds={markedNodeIds(slide, current, aiMarks)}
                               onSelect={handleCanvasSelect}
                               onEditText={startEdit}
                               onTransform={onTransform}
                               onEditTableCell={startEditCell}
+                              tableSelection={tableSelection}
+                              onSelectTableCells={handleSelectTableCells}
                               onTableColResize={onTableColResize}
                               onTableRowResize={(id, row, hPx) =>
                                 void onTableRowResize(id, row, hPx)
@@ -4369,11 +4661,70 @@ export function App() {
                             )}
                             {editingCell && cellEditNode && (
                               <TextEditOverlay
+                                key={`${editingCell.sourceId}_${editingCell.row}_${editingCell.col}_${editingCell.session ?? 0}`}
                                 node={cellEditNode}
                                 scale={slide.scale}
-                                onCommit={commitCellEdit}
-                                onCancel={() => setEditingCell(null)}
+                                isTableCell
+                                caretPoint={editingCell.caret}
+                                replaceWith={editingCell.replaceWith}
+                                selectAll={editingCell.selectAll}
+                                onCommit={(paragraphs) =>
+                                  void commitCellEdit(paragraphs, editingCell)
+                                }
+                                onCancel={() =>
+                                  setEditingCell((cur) =>
+                                    cur?.session === editingCell.session ? null : cur,
+                                  )
+                                }
                                 onTabNav={(paragraphs, dir) => void navigateCell(paragraphs, dir)}
+                                onArrowNav={(paragraphs, dir) =>
+                                  tableActions.navigateCellArrow(ctxRef.current, paragraphs, dir)
+                                }
+                                onExtendCellSelection={(paragraphs, dir) =>
+                                  tableActions.extendCellSelectionFromEdit(
+                                    ctxRef.current,
+                                    paragraphs,
+                                    dir,
+                                  )
+                                }
+                                onSelectAllCells={(paragraphs) =>
+                                  tableActions.selectAllCellsFromEdit(ctxRef.current, paragraphs)
+                                }
+                                onDragExitCell={(paragraphs, ev) => {
+                                  const hit = canvasRef.current?.tableCellAtClientPoint(
+                                    editingCell.sourceId,
+                                    ev.clientX,
+                                    ev.clientY,
+                                  )
+                                  if (
+                                    !hit ||
+                                    (hit.row === editingCell.row && hit.col === editingCell.col)
+                                  ) {
+                                    return false
+                                  }
+                                  const anchor = { row: editingCell.row, col: editingCell.col }
+                                  const sourceId = editingCell.sourceId
+                                  void tableActions.commitCellSilently(
+                                    ctxRef.current,
+                                    editingCell,
+                                    paragraphs,
+                                  )
+                                  setEditingCell(null)
+                                  setSelectedIds([sourceId])
+                                  canvasRef.current?.startTableCellDrag(sourceId, anchor, ev)
+                                  return true
+                                }}
+                                onPasteTableGrid={(_paragraphs, grid) => {
+                                  const start = { row: editingCell.row, col: editingCell.col }
+                                  const sourceId = editingCell.sourceId
+                                  setEditingCell(null)
+                                  void tableActions.pasteGridIntoTable(
+                                    ctxRef.current,
+                                    sourceId,
+                                    start,
+                                    grid,
+                                  )
+                                }}
                                 onFollowLink={followRunLink}
                                 frameColor={selectionChromeColor(slide, images, cellEditNode.box)}
                                 zoom={zoom}
@@ -4664,6 +5015,34 @@ export function App() {
                     onCollapse={() => setShowSelPane(false)}
                   />
                 ) : null}
+                {tweaksOpen && (
+                  <SlidesTweaksPanel
+                    lang={lang}
+                    value={tweaksState}
+                    onChange={applySlidesTweaks}
+                    onReset={resetSlidesTweaks}
+                    onClose={() => setTweaksOpen(false)}
+                  />
+                )}
+                <VersionTimelineDrawer
+                  open={timelineOpen}
+                  lang={lang}
+                  entries={timelineEntries}
+                  encryptedMemoryOnly={isEncrypted}
+                  onSaveCheckpoint={async (label) => {
+                    await slidesTimelineAdapter.record('checkpoint', { label })
+                    refreshSlidesTimeline()
+                  }}
+                  onRestore={async (entry) => {
+                    await slidesTimelineAdapter.restore(entry.id)
+                    refreshSlidesTimeline()
+                  }}
+                  onDelete={async (entry) => {
+                    await slidesTimelineAdapter.deleteEntry(entry.id)
+                    refreshSlidesTimeline()
+                  }}
+                  onClose={() => setTimelineOpen(false)}
+                />
               </>
             )}
           </div>
@@ -4680,6 +5059,24 @@ export function App() {
               {status && <span className="status-msg"> — {status}</span>}
             </div>
             <div className="status-right">
+              {hasDoc && (
+                <button
+                  type="button"
+                  className={`status-notes-btn${tweaksOpen ? ' on' : ''}`}
+                  onClick={() => setTweaksOpen((v) => !v)}
+                >
+                  <span>{tweaksText(lang, 'title')}</span>
+                </button>
+              )}
+              {hasDoc && (
+                <button
+                  type="button"
+                  className={`status-notes-btn${timelineOpen ? ' on' : ''}`}
+                  onClick={() => setTimelineOpen((v) => !v)}
+                >
+                  <span>{versionTimelineText(lang, 'title')}</span>
+                </button>
+              )}
               {hasDoc && (
                 <button
                   className={`status-notes-btn${showNotes ? ' on' : ''}`}
@@ -4818,12 +5215,34 @@ export function App() {
         />
       )}
 
+      {passwordDialog && (
+        <DocumentPasswordDialog
+          lang={lang}
+          protected={passwordDialog.protected}
+          canRemove={passwordDialog.willProtect}
+          onClose={() => setPasswordDialog(null)}
+          onRequest={async (value) => {
+            const result = await window.slidesApi.requestPassword(value)
+            if (result) {
+              setDirty(true)
+              setStatus(documentPasswordText(lang).hint)
+            }
+            return result !== null
+          }}
+        />
+      )}
+
       {printDlgOpen && (
         <PrintDialog
           slides={slides}
           images={images}
           current={current}
-          onClose={() => setPrintDlgOpen(false)}
+          selectedSlides={selectedSlides}
+          initialDestination={printDlgInitialDest}
+          onClose={() => {
+            setPrintDlgOpen(false)
+            setPrintDlgInitialDest(undefined)
+          }}
           setStatus={setStatus}
         />
       )}
@@ -4862,7 +5281,8 @@ export function App() {
         </div>
       )}
 
-      {!askState &&
+      {aiOn &&
+        !askState &&
         !editing &&
         !editingCell &&
         !cropTarget &&
@@ -4872,7 +5292,7 @@ export function App() {
           <AiAskTrigger getAnchorRect={getAskTriggerRect} onOpen={openAskPopover} />
         )}
 
-      {askState && askTargets.length > 0 && (
+      {aiOn && askState && askTargets.length > 0 && (
         <AiAskPopover
           targets={askTargets}
           getAnchorRect={getAskAnchorRect}

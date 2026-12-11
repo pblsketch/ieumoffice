@@ -32,10 +32,14 @@ describe('reading the homeKinds setting', () => {
   })
 
   it('puts a kind missing from a saved order beside the kind before it', () => {
-    // a saved order from a version without `hwp`: it lands right after `drawio`
+    // a saved order from a version without `hwp`: it lands right after `whiteboard`
     const saved = HOME_KINDS.filter((kind) => kind !== 'hwp').reverse()
     const { order } = normalizeHomeKinds({ order: saved })
-    expect(order[order.indexOf('drawio') + 1]).toBe('hwp')
+    expect(order[order.indexOf('whiteboard') + 1]).toBe('hwp')
+    // a saved order from before the whiteboard editor: `whiteboard` lands right after `drawio`
+    const beforeWhiteboard = HOME_KINDS.filter((kind) => kind !== 'whiteboard').reverse()
+    const { order: withWhiteboard } = normalizeHomeKinds({ order: beforeWhiteboard })
+    expect(withWhiteboard[withWhiteboard.indexOf('drawio') + 1]).toBe('whiteboard')
     // a saved order from before the diagram editor: `drawio` lands right after `xmind`
     const beforeDiagram = HOME_KINDS.filter((kind) => kind !== 'drawio').reverse()
     const { order: withDiagram } = normalizeHomeKinds({ order: beforeDiagram })
@@ -109,10 +113,33 @@ describe('where the setting applies', () => {
     expect(body).toMatch(/HOME_KINDS_CHANNELS\.changed/)
   })
 
+  it('leaves turned-off editors out of every "new" list and rebuilds the menus on a change', () => {
+    const menu = main.slice(main.indexOf('function newDocumentMenuItems('))
+    const body = menu.slice(0, menu.indexOf('\n}\n'))
+    expect(body).toMatch(/hiddenNewDocumentKinds\(homeKinds, appChoice\(\)\)/)
+    expect(body).toMatch(
+      /visibleHomeKinds\(homeKinds\)\.filter\(\(kind\) => !offKinds\.includes\(kind\)\)/,
+    )
+    // Ctrl+N / ⌘N is the File menu's first entry, so it follows the same list
+    expect(main).toMatch(/newDocumentMenuItems\(\{ section: true, accelerator: 'CmdOrCtrl\+N' \}\)/)
+    const change = main.slice(main.indexOf('editorChoice.onChange('))
+    const onChange = change.slice(0, change.indexOf('\n})\n'))
+    expect(onChange).toMatch(/applyMenuFor\(linkMenuKind\(\) \?\? 'home'\)/)
+    expect(onChange).toMatch(/installDockMenu\(\)/)
+    const home = src('../src/renderer/src/Home.tsx')
+    expect(home).toMatch(/useAppChoice\(choiceSource\)/)
+    expect(home).toMatch(
+      /hiddenNewDocumentKinds\(homeKinds, \{ off: appChoice\.off\.filter\(isEditorItemId\) \}\)/,
+    )
+  })
+
   it('draws home cards from the setting', () => {
     const home = src('../src/renderer/src/Home.tsx')
     expect(home).toMatch(/visibleHomeKinds\(homeKinds\)/)
-    expect(home).toMatch(/shownKinds\.map\(/)
+    // the format tiles come from the shown kinds; PDF tools is a text button beside [Open file]
+    expect(home).toMatch(/shownKinds\.filter\(/)
+    expect(home).toMatch(/tileKinds\.map\(/)
+    expect(home).toMatch(/shownKinds\.includes\('pdfTools'\)/)
     expect(home).not.toMatch(/NEW_ITEMS/)
   })
 })

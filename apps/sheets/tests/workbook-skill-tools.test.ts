@@ -268,7 +268,12 @@ describe('getActiveSheetInfo: lazy extents after structural ops', () => {
             sheets: [{ id: 'sh1', name: 'Data', rowCount: 100, columnCount: 8 }],
           },
           loadedRanges: new Map(),
-          editJournal: { visualAdds: [], structuralOps },
+          editJournal: {
+            visualAdds: [],
+            structuralOps,
+            cells: new Map(),
+            bulkConstantFills: new Map(),
+          },
         },
       },
       adapterRef: { current: { getSnapshot: () => ({ revision: 0, sheets: [] }) } },

@@ -12,10 +12,12 @@ Každý editor má vlastní přiřazení kláves a funguje všude jen několik z
 | Složit / rozbalit pás — každý editor                       | ⌥⌘R   | Ctrl+F1         |
 | Kompaktní pás — jen Docs                                   | ⌥⌘K   | Ctrl+Alt+K      |
 | Otevřít list Klávesové zkratky — pouze Word                | ⌘/    | Ctrl+/          |
+| Otevřít nastavení — všechny karty kromě Wordu              | ⌘,    | Ctrl+,          |
 
 - **F1 otevírá tuto příručku**, ne list zkratek. Patří do menu aplikace, takže funguje z Wordu, Sheets, Slides, PDF i panelu Home.
 - **Přepínač pásu je `Ctrl+F1`, nebo `⌥⌘R` na macOS.** Samotné `F1` nic neudělá — F1 je příručka a klávesa pásu ji záměrně nesdílí. `Ctrl+F1` se na macOS také přijímá, ale `⌥⌘R` je klávesa, kterou používá Office pro Mac.
 - **List Klávesové zkratky existuje jen ve Wordu** (`⌘/`). Vypisuje přesně tabulku Wordu níže. Jiný editor ho nemá.
+- **`⌘,` otevře nastavení** (`Ctrl+,` ve Windows a Linuxu), jako ve většině aplikací pro Mac. Na kartě Word zůstává tato zkratka dolním indexem, proto tam nastavení otevřete z nabídky aplikace na Macu nebo přes Nabídka (☰) ▸ Nastavení… ve Windows a Linuxu.
 
 ![List Klávesové zkratky ve Wordu: akce vlevo, klávesová zkratka vpravo, seskupeno podle Soubor, Úpravy, Formátování textu, Formátování odstavce, Vkládání, Kontrola a nástroje, Zobrazení](img/word-shortcuts.png)
 
@@ -450,12 +452,12 @@ Zpět a Znovu procházejí historií dokumentu; když je kurzor v textovém poli
 
 ### Zobrazení
 
-| Akce                 | macOS            | Windows / Linux     |
-| -------------------- | ---------------- | ------------------- |
-| Přiblížit            | ⌘=               | Ctrl+=              |
-| Oddálit              | ⌘-               | Ctrl+-              |
-| Přizpůsobit šířce    | ⌘0               | Ctrl+0              |
-| Plynulé přiblížování | ⌘ + kolečko myši | Ctrl + kolečko myši |
+| Akce              | macOS            | Windows / Linux     |
+| ----------------- | ---------------- | ------------------- |
+| Přiblížit         | ⌘=               | Ctrl+=              |
+| Oddálit           | ⌘-               | Ctrl+-              |
+| Přizpůsobit šířce | ⌘0               | Ctrl+0              |
+| Přiblížení po 5 % | ⌘ + kolečko myši | Ctrl + kolečko myši |
 
 Přiblížit reagují také ⌘+ a Ctrl++.
 
@@ -761,4 +763,4 @@ Fungují jen tehdy, když je kurzor v prázdné buňce tabulky. Samostatné klá
 
 Klávesa zapsaná jako `Ctrl+N,T` znamená: stiskněte Ctrl+N, uvolněte a potom stiskněte T. `F5 → S` znamená vybrat blok buněk klávesou F5 a potom stisknout S. `Ctrl+1 … Ctrl+0` označují první až desátý styl dokumentu; `Ctrl+Alt+1 … Ctrl+Alt+0` použijí stejné styly. Když je vybraný blok buněk, `Ctrl+Shift+S` (v macOS `⇧⌘S`) je součet bloku; jinde tato klávesa ukládá jako.
 
-Myší, stejně jako v Hangulu, dvojklik vybere slovo, trojklik celý odstavec a dvojklik s podrženým tlačítkem a tažením rozšiřuje výběr po slovech. Platí to i při úpravách záhlaví, zápatí nebo poznámky pod čarou. Zkopírováním bloku buněk (`Ctrl+C`) se zkopíruje text buněk i samotná tabulka, takže vložením do textu vznikne stejná tabulka znovu. Vložení, když je kurzor jen v buňce jiné tabulky, otevře okno Paste Cells: přepsat od této buňky (buňky mimo tabulku se zahodí) nebo buňky vložit nad, pod, vlevo či vpravo.
+Myší, stejně jako v Hangulu, dvojklik vybere slovo, trojklik celý odstavec a dvojklik s podrženým tlačítkem a tažením rozšiřuje výběr po slovech. Platí to i při úpravách záhlaví, zápatí nebo poznámky pod čarou. Zkopírováním bloku buněk (`Ctrl+C`) se zkopíruje text buněk i samotná tabulka, takže vložením do textu vznikne stejná tabulka znovu. Vložení, když je kurzor jen v buňce jiné tabulky, otevře okno Paste Cells: přepsat od této buňky (buňky mimo tabulku se zahodí) nebo buňky vložit nad, pod, vlevo či vpravo. Tažením rohového úchytu obrázku zůstane zachován jeho poměr stran; tvar nebo textové pole jej zachová, když při tažení rohu držíte `Shift`. Stisknutím `Shift` při přesouvání objektu jej posunete jen vodorovně nebo svisle a stisknutím `Esc` během přesouvání nebo změny velikosti vrátíte objekt na původní místo. Je-li objekt vybraný, šipky jej posouvají o 0,2 mm a `Shift`+šipky mění jeho velikost o 1 mm. `Tab` a `Shift+Tab` vyberou další a předchozí objekt na stránce, `Shift+PageUp` a `Shift+PageDown` přesunou objekt do popředí nebo do pozadí a `Shift+Home` a `Shift+End` umístí objekt před text nebo za něj. `G` a `U` seskupují a rozdělují skupiny, `L` a `C` otevřou karty Čára a Výplň ve vlastnostech objektu a `Ctrl+E` objekt odstraní. Objekt ležící pod jiným vyberete kliknutím s podrženou klávesou `Alt`; každé další kliknutí vybere objekt pod ním. Tažením rohu obrázku s podrženou klávesou `Shift` obrázek oříznete v jeho měřítku a tažením objektu s podrženou klávesou `Ctrl` objekt zůstane na místě a tam, kde jej pustíte, vznikne kopie.

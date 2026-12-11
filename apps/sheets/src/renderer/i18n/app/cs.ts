@@ -574,6 +574,11 @@ export const cs = {
   appSavingEdits: 'Ukládá se {count} úprav…',
   appSaveCanceled: 'Ukládání zrušeno.',
   appSaved: 'Uloženo.',
+  appEditWhileSaving: 'Probíhá ukládání. Zkuste to znovu, až skončí.',
+  appTypedWhileSaving: 'Buňky zadané během ukládání ještě nejsou uložené.',
+  appChangeWhileSavingLost: 'Změna provedená během ukládání se nezachovala. Proveďte ji znovu.',
+  appSaveOtherWorkbook: 'Toto uložení patřilo sešitu, který už není otevřený, a bylo zrušeno.',
+  appPictureSheetGone: 'List, na který byl obrázek přetažen, už neexistuje.',
   appSaveFailed: 'Sešit nelze uložit.',
   appCfRuleUnsaveable:
     'Toto pravidlo podmíněného formátování nelze uložit do xlsx — přepněte na jiný typ pravidla.',
@@ -1327,6 +1332,8 @@ export const cs = {
   appBorderBottom: 'Dolní ohraničení',
   appBorderLeft: 'Levé ohraničení',
   appBorderRight: 'Pravé ohraničení',
+  appBorderDiagonalDown: '＼ Úhlopříčka dolů',
+  appBorderDiagonalUp: '／ Úhlopříčka nahoru',
   appBorderNone: 'Bez ohraničení',
   appBorderColor: 'Barva ohraničení',
   appGroupAlignment: 'Zarovnání',
@@ -1578,4 +1585,11 @@ export const cs = {
   // ── ODS import ──
   appOdsImportNotice: 'Soubor ODS byl otevřen jako kopie xlsx. Uložením se zapíše soubor xlsx.',
   appOdsFormulasDropped: 'U {count} vzorců byly ponechány pouze hodnoty.',
+  appWorkbookLoadFailedTitle: 'Nepodařilo se otevřít nový sešit',
+  appWorkbookLoadFailedBody:
+    'Vytvoření nebo načtení souboru sešitu selhalo. Úpravy jsou pozastaveny, aby nedošlo ke ztrátě dat.',
+  appWorkbookLoadRetry: 'Zkusit znovu',
+  appChartFilterApplied: 'Filtr použit: {value}',
+  appChartFilterCleared: 'Filtr vymazán: {value}',
+  appChartFilterBroken: 'Propojená buňka filtru nebyla nalezena; klikací filtr byl vymazán.',
 } satisfies Record<keyof typeof zh, string>

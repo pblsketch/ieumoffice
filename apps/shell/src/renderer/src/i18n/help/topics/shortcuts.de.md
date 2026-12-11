@@ -12,10 +12,12 @@ Jeder Editor hat eigene Tastenbelegungen, und nur wenige davon funktionieren üb
 | Menüband einklappen / ausklappen — jeder Editor           | ⌥⌘R   | Ctrl+F1         |
 | Menüband kompakt — nur Docs                               | ⌥⌘K   | Ctrl+Alt+K      |
 | Tastenkürzel-Tabelle öffnen — nur Word                    | ⌘/    | Ctrl+/          |
+| Einstellungen öffnen — jeder Tab außer Word               | ⌘,    | Ctrl+,          |
 
 - **F1 öffnet dieses Handbuch**, nicht die Kürzel-Tabelle. Die Taste gehört zum Anwendungsmenü und funktioniert daher aus Word, Sheets, Slides, PDF oder dem Tab Home gleichermaßen.
 - **Der Umschalter für das Menüband ist `Ctrl+F1`, auf macOS `⌥⌘R`.** Ein bloßer Druck auf `F1` bewirkt nichts — F1 ist das Handbuch, und die Menüband-Taste teilt sich diese Belegung bewusst nicht. `Ctrl+F1` wird auch auf macOS akzeptiert, aber `⌥⌘R` ist die Taste, die Office für Mac verwendet.
 - **Die Tastenkürzel-Tabelle gehört allein zu Word** (`⌘/`). Sie listet genau die Word-Tabelle weiter unten auf. Kein anderer Editor hat eine.
+- **`⌘,` öffnet die Einstellungen** (`Ctrl+,` unter Windows und Linux), wie in den meisten Mac-Apps. In einem Word-Tab bleibt die Tastenkombination Tiefgestellt; öffnen Sie die Einstellungen dort über das App-Menü (Mac) oder über Menü (☰) ▸ Einstellungen… (Windows und Linux).
 
 ![Die Tastenkürzel-Tabelle von Word selbst: die Aktion links, die Tastenkombination rechts, gruppiert nach Datei, Bearbeiten, Textformatierung, Absatzformatierung, Einfügen, Überprüfen und Werkzeuge, Ansicht](img/word-shortcuts.png)
 
@@ -450,12 +452,12 @@ Rückgängig und Wiederholen gehen durch die Dokumenthistorie; steht der Cursor 
 
 ### Ansicht
 
-| Aktion             | macOS       | Windows / Linux |
-| ------------------ | ----------- | --------------- |
-| Vergrößern         | ⌘=          | Ctrl+=          |
-| Verkleinern        | ⌘-          | Ctrl+-          |
-| An Breite anpassen | ⌘0          | Ctrl+0          |
-| Zoom (stufenlos)   | ⌘ + Mausrad | Ctrl + Mausrad  |
+| Aktion                  | macOS       | Windows / Linux |
+| ----------------------- | ----------- | --------------- |
+| Vergrößern              | ⌘=          | Ctrl+=          |
+| Verkleinern             | ⌘-          | Ctrl+-          |
+| An Breite anpassen      | ⌘0          | Ctrl+0          |
+| Zoom (in 5-%-Schritten) | ⌘ + Mausrad | Ctrl + Mausrad  |
 
 Vergrößern reagiert auch auf `⌘+` und Ctrl++.
 
@@ -761,4 +763,4 @@ Sie gelten nur, wenn der Cursor in einer leeren Tabellenzelle steht. Getrennte T
 
 Eine Taste wie `Ctrl+N,T` bedeutet: Ctrl+N drücken, loslassen und dann T drücken. `F5 → S` heißt: mit F5 einen Zellblock auswählen und dann S drücken. `Ctrl+1 … Ctrl+0` stehen für die erste bis zehnte Formatvorlage des Dokuments; `Ctrl+Alt+1 … Ctrl+Alt+0` wenden dieselben Formatvorlagen an. Ist ein Zellblock ausgewählt, ist `Ctrl+Shift+S` (unter macOS `⇧⌘S`) die Blocksumme; sonst speichert diese Taste unter einem neuen Namen.
 
-Mit der Maus gilt wie in Hangul: Ein Doppelklick markiert ein Wort, ein Dreifachklick den ganzen Absatz, und ein Doppelklick mit gedrückter Taste und Ziehen erweitert die Markierung wortweise. Das gilt auch beim Bearbeiten einer Kopf- oder Fußzeile oder einer Fußnote. Beim Kopieren eines Zellblocks (`Ctrl+C`) werden der Text der Zellen und die Tabelle selbst kopiert; im Fließtext eingefügt entsteht dieselbe Tabelle neu. Steht nur der Cursor in einer Zelle einer anderen Tabelle, öffnet das Einfügen den Dialog Paste Cells: ab dieser Zelle überschreiben (Zellen außerhalb der Tabelle entfallen) oder die Zellen oberhalb, unterhalb, links oder rechts einfügen.
+Mit der Maus gilt wie in Hangul: Ein Doppelklick markiert ein Wort, ein Dreifachklick den ganzen Absatz, und ein Doppelklick mit gedrückter Taste und Ziehen erweitert die Markierung wortweise. Das gilt auch beim Bearbeiten einer Kopf- oder Fußzeile oder einer Fußnote. Beim Kopieren eines Zellblocks (`Ctrl+C`) werden der Text der Zellen und die Tabelle selbst kopiert; im Fließtext eingefügt entsteht dieselbe Tabelle neu. Steht nur der Cursor in einer Zelle einer anderen Tabelle, öffnet das Einfügen den Dialog Paste Cells: ab dieser Zelle überschreiben (Zellen außerhalb der Tabelle entfallen) oder die Zellen oberhalb, unterhalb, links oder rechts einfügen. Zieht man an einer Ecke eines Bildes, bleibt sein Seitenverhältnis erhalten; Formen und Textfelder behalten es, wenn man dabei `Shift` gedrückt hält. Wer beim Verschieben eines Objekts `Shift` drückt, bewegt es nur waagerecht oder senkrecht, und `Esc` während des Verschiebens oder der Größenänderung setzt das Objekt zurück. Bei markiertem Objekt verschieben die Pfeiltasten es um 0,2 mm, `Shift`+Pfeiltasten ändern seine Größe um 1 mm. `Tab` und `Shift+Tab` markieren das nächste bzw. vorige Objekt der Seite, `Shift+PageUp` und `Shift+PageDown` bringen das Objekt ganz nach vorn bzw. hinten, `Shift+Home` und `Shift+End` legen das Objekt vor bzw. hinter den Text. `G` und `U` gruppieren und lösen Gruppen auf, `L` und `C` öffnen die Registerkarten Linie und Füllung der Objekteigenschaften, und `Ctrl+E` löscht das Objekt. Ein Objekt unter einem anderen markiert man mit gedrückter `Alt`-Taste per Klick; jeder weitere Klick wählt das nächste darunter. Zieht man eine Ecke eines Bildes mit gedrückter `Shift`-Taste, wird das Bild in seinem Maßstab zugeschnitten; zieht man ein Objekt mit gedrückter `Ctrl`-Taste, bleibt es an seinem Platz und eine Kopie entsteht dort, wo man loslässt.

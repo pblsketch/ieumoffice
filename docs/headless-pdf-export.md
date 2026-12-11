@@ -33,15 +33,29 @@ On failure the JSON envelope is
 
 ## Supported inputs
 
-| extension                                    | module   |
-| -------------------------------------------- | -------- |
-| `.docx`                                      | docs     |
-| `.xlsx` `.xlsm` `.xls` `.csv`                | sheets   |
-| `.pptx`                                      | slides   |
-| `.md` `.markdown`                            | markdown |
-| `.html` `.htm`                               | html     |
-| `.hwp` `.hwpx`                               | hwp      |
-| `.drawio` `.dio` `.drawio.svg` `.drawio.png` | diagram  |
+| extension                                    | module     |
+| -------------------------------------------- | ---------- |
+| `.docx` `.doc` `.odt`                        | docs       |
+| `.xlsx` `.xlsm` `.xls` `.ods` `.csv` `.tsv`  | sheets     |
+| `.pptx` `.ppt`                               | slides     |
+| `.md` `.markdown` `.txt`                     | markdown   |
+| `.html` `.htm`                               | html       |
+| `.hwp` `.hwpx`                               | hwp        |
+| `.drawio` `.dio` `.drawio.svg` `.drawio.png` | diagram    |
+| `.whiteboard`                                | whiteboard |
+| `.xmind` `.mm`                               | mindmap    |
+| `.epub`                                      | epub       |
+
+## Whiteboards
+
+Whiteboards support `pdf`, `png`, and `svg`, with optional `--page <n>`:
+
+```
+<app binary> --headless-export <board.whiteboard> --to pdf|png|svg --out <path> [--page <n>] [--json]
+```
+
+- Renders always use the light paper palette regardless of the app theme and make zero external network requests.
+- `pdf` writes one multi-page PDF (or one page when `--page` is set); `png` and `svg` write `<name>-p<n>.<ext>` per page unless `--page` selects one page.
 
 ## Diagrams
 

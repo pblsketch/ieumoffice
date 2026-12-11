@@ -572,6 +572,13 @@ export const id = {
   appSavingEdits: 'Menyimpan {count} pengeditan…',
   appSaveCanceled: 'Penyimpanan dibatalkan.',
   appSaved: 'Disimpan.',
+  appEditWhileSaving: 'Sedang menyimpan. Coba lagi setelah selesai.',
+  appTypedWhileSaving: 'Sel yang diketik saat menyimpan belum tersimpan.',
+  appChangeWhileSavingLost:
+    'Perubahan yang dibuat saat menyimpan tidak dipertahankan. Silakan lakukan lagi.',
+  appSaveOtherWorkbook:
+    'Penyimpanan ini untuk buku kerja yang tidak lagi terbuka, jadi dibatalkan.',
+  appPictureSheetGone: 'Lembar tempat gambar dijatuhkan sudah tidak ada.',
   appSaveFailed: 'Tidak dapat menyimpan buku kerja.',
   appCfRuleUnsaveable:
     'Aturan pemformatan bersyarat ini tidak dapat disimpan ke xlsx — gunakan jenis aturan lain.',
@@ -1327,6 +1334,8 @@ export const id = {
   appBorderBottom: 'Batas bawah',
   appBorderLeft: 'Batas kiri',
   appBorderRight: 'Batas kanan',
+  appBorderDiagonalDown: '＼ Diagonal turun',
+  appBorderDiagonalUp: '／ Diagonal naik',
   appBorderNone: 'Tanpa batas',
   appBorderColor: 'Warna batas',
   appGroupAlignment: 'Perataan',
@@ -1582,4 +1591,11 @@ export const id = {
   // ── ODS import ──
   appOdsImportNotice: 'ODS dibuka sebagai salinan xlsx. Menyimpan akan menulis file xlsx.',
   appOdsFormulasDropped: 'Pada {count} rumus, hanya nilainya yang dipertahankan.',
+  appWorkbookLoadFailedTitle: 'Tidak dapat membuka buku kerja baru',
+  appWorkbookLoadFailedBody:
+    'Pembuatan atau pemuatan file buku kerja gagal. Pengeditan dijeda untuk mencegah kehilangan data.',
+  appWorkbookLoadRetry: 'Coba lagi',
+  appChartFilterApplied: 'Filter diterapkan: {value}',
+  appChartFilterCleared: 'Filter dihapus: {value}',
+  appChartFilterBroken: 'Sel filter tertaut tidak ditemukan; filter klik telah dihapus.',
 } satisfies Record<keyof typeof zh, string>

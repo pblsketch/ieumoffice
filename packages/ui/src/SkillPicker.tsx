@@ -3,11 +3,14 @@ import type { Lang } from '@genoffice/i18n'
 import { unusableMcpServers } from '@genoffice/agent-core/skill-mcp-refs'
 import {
   chipTitleRepeats,
+  skillNameBeside,
   type SkillChipRef,
   type SkillChipView,
   type SkillPickerItem,
 } from './skill-picker-model'
 import { skillPickerText } from './strings-skill-picker'
+import { skillExampleText } from './strings-skill-example'
+import { aiPanelText } from './strings-ai-panel'
 import './skill-picker.css'
 
 /** First characters of a description shown on a list row */
@@ -35,17 +38,23 @@ export function SkillPicker({
   listId,
   items,
   active,
+  emptyMessage,
   onPick,
   onHover,
+  onUseExample,
 }: {
   lang: Lang
   listId: string
   items: readonly SkillPickerItem[]
   /** highlighted row; `items.length` is the manage row */
   active: number
+  /** optional empty-state message shown when opened manually with 0 enabled skills */
+  emptyMessage?: string | undefined
   /** a row index; `items.length` is the manage row */
   onPick: (index: number) => void
   onHover: (index: number) => void
+  /** fills composer with the skill chip and `item.example` without auto-sending */
+  onUseExample?: ((item: SkillPickerItem, index: number) => void) | undefined
 }): React.JSX.Element {
   const manageIndex = items.length
   return (
@@ -58,6 +67,11 @@ export function SkillPicker({
       onMouseDown={(e) => e.preventDefault()}
     >
       <div className="ai-skill-picker-rows">
+        {items.length === 0 && (
+          <div className="ai-skill-picker-empty" role="note">
+            {emptyMessage ?? aiPanelText(lang, 'noEnabledSkills')}
+          </div>
+        )}
         {items.map((item, index) => (
           <div
             key={item.id}
@@ -72,6 +86,11 @@ export function SkillPicker({
               <span className="ai-skill-picker-title" dir="auto">
                 {item.title}
               </span>
+              {skillNameBeside(item) && (
+                <span className="ai-skill-picker-name" dir="ltr">
+                  {skillNameBeside(item)}
+                </span>
+              )}
               {item.sourceLabel && (
                 <span className="ai-skill-picker-source">{item.sourceLabel}</span>
               )}
@@ -82,6 +101,34 @@ export function SkillPicker({
             {item.description && (
               <div className="ai-skill-picker-desc" dir="auto">
                 {preview(item.description)}
+              </div>
+            )}
+            {item.craft && item.craft.length > 0 && (
+              <div className="ai-skill-picker-craft">
+                {item.craft.slice(0, 3).map((slug) => (
+                  <span key={slug} className="ai-skill-picker-badge">
+                    {slug}
+                  </span>
+                ))}
+              </div>
+            )}
+            {item.example && (
+              <div className="ai-skill-picker-example" dir="auto">
+                <span className="ai-skill-picker-example-text">
+                  {skillExampleText(lang, 'exampleLabel')}: {preview(item.example)}
+                </span>
+                {onUseExample && (
+                  <button
+                    type="button"
+                    className="ai-skill-picker-example-btn"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onUseExample(item, index)
+                    }}
+                  >
+                    {skillExampleText(lang, 'startWithExample')}
+                  </button>
+                )}
               </div>
             )}
           </div>

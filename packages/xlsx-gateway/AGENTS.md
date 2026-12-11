@@ -27,7 +27,7 @@ Sheets 앱(메인과 렌더러)과 명령줄 도구(`packages/cli`)가 쓴다.
 - 열 때의 한도는 docx·pptx보다 좁다. 항목 10,000개, 파트당 256 MiB, 합계 256 MiB(`XLSX_ZIP_LIMITS`)다. `loadSafeZip`은 파트를 실제로 풀어 보는 검사 → CRC32 검증을 켠 로드 → 항목 이름 정규화 순으로 돈다. 루트를 벗어나는 `..`과 NUL이 든 이름은 거부하고, 역슬래시·맨 앞 `/`·빈 마디는 접는다.
 - 사이드카 경로에서 한 항목을 메모리에 올려 고칠 수 있는 크기는 500 MiB(`MAX_PATCH_ENTRY_BYTES`)다. 더 큰 항목은 보존은 되지만 고칠 수 없다. V8의 문자열 최대 길이보다 일부러 작게 잡은 값이다.
 - 셀 주소는 격자 범위(1,048,576행 × 16,384열) 안이어야 한다. 범위를 넘는 주소는 쓰기에 성공한 것처럼 보이고 다시 열면 값이 없다. 주소 문자열로 정규식을 만들기 전에 `isGridCellAddress`로 거른다.
-- 사용자 파일을 제자리에서 고치지 않는다. 같은 폴더의 임시 파일에 쓰고 바꿔치기한다. Windows에서는 백신·색인·동기화 프로그램이 잠깐 잡고 있으면 rename이 EPERM/EACCES/EBUSY로 실패하므로 재시도하고, 그래도 안 되면 대상을 백업한 뒤 덮어쓰고 도중에 실패하면 복원한다. fsync가 거부되는 것은 저장 실패로 치지 않는다.
+- 같은 폴더의 임시 파일에 쓰고 rename으로 바꿔치기한다. rename이 EPERM/EACCES/EBUSY로 계속 실패하거나 EEXIST로 거절되면 기존 파일을 백업하고 열린 파일에 직접 쓴다. 쓰기 도중 실패하면 같은 방식으로 복원하고, 복원도 실패하면 남은 백업 위치를 알린다. fsync가 거부되는 것은 저장 실패로 치지 않는다.
 - 저장 전에 원본이 그사이 바뀌지 않았는지 확인한다. `mutateXlsxFile`은 파일 전체의 SHA-256, `applyPlanToXlsx`는 셀마다의 이전 값, 사이드카 경로는 계획 전후의 매니페스트를 본다.
 - 엔진 동작은 원본(GenOffice)의 수정이 병합될 때만 바뀐다. 예외는 사람이 정해 아래 "원본과 다른 점"에 적은 수정뿐이다. 파일 이동, 재포맷, 이름 변경을 하지 않는다.
 
@@ -49,7 +49,12 @@ Sheets 앱(메인과 렌더러)과 명령줄 도구(`packages/cli`)가 쓴다.
 
 원본의 개선을 받아온 뒤 아래 시험이 모두 통과해야 한다. 충돌을 풀 때 이 동작이 사라지지 않게 한다. 원본이 같은 수정을 받아들였으면 그 항목을 지운다.
 
+- **셀 사선 테두리 쓰기(2026-12-10 저장소 주인 허락).** 저장 스키마가 `borderDiagonalDown`·`borderDiagonalUp`을 받고, `buildBorder`가 `<border diagonalDown="1"|diagonalUp="1">`과 공용 `<diagonal>`을 `left, right, top, bottom, diagonal, vertical, horizontal` 순서로 쓴다. 두 방향은 선 하나를 함께 쓰고, 한 방향만 지우면 다른 방향과 선 서식은 남는다. 사선을 건드리지 않은 셀은 원래 `borderId` 그대로다. `shared/edit-schemas.ts`, `gateway/xlsx-styles.ts`. 시험 `tests/style-diagonal-border.test.ts`, `apps/sheets/tests/xlsx-borders.test.ts`.
+- **rename 실패 때 기존 저장 대상 보존(결정 0205).** `promoteFileAtomically`가 기존 대상에 쓰거나 복구할 때 권한 변경과 파일 삭제 없이 열린 파일에 직접 쓴다. 시험 `apps/sheets/tests/promote-file-atomically.test.ts`.
+
 - **`styles.xml`의 호환 블록(결정 0112).** 한셀은 서식 항목을 `mc:AlternateContent`로 감싸고 `xmlns:hs`를 `mc:Choice`에만 둔다. 구역의 직계 자식(일반 항목이나 블록 하나)을 한 칸으로 세고, 블록은 바이트 그대로 다시 쓴다. 번호를 읽을 때와 새 서식의 바탕을 찾을 때만 Fallback(없으면 첫 Choice)으로 푼다. 엔진의 `mc_children`과 같은 규칙이다. 구역 시작 태그는 `count`만 고친다. 읽기 전용 `xlsx-style-read.ts`와 `dateStyleIndexes`도 같은 칸 규칙을 쓴다. `gateway/xlsx-style-entries.ts`, `gateway/xlsx-styles.ts`. 시험 `tests/style-alternate-content.test.ts`, `apps/sheets/tests/xlsx-hancom-styles-reopen.test.ts`.
+- **구조 변경을 묶어 쓰기(결정 0133).** `applyStructuralOps`는 연달아 오는 행 속성 기록(높이·숨기기·윤곽), 병합 넣기, 병합 풀기를 각각 한 번에 쓴다(`applyRowAttributeRun`, `applyMergeRun`). 기록마다 시트 전체를 다시 쓰면 수천 개에서 수십 초 걸린다. 결과 바이트는 하나씩 쓸 때와 같고, 파일의 행 번호가 오름차순이 아니거나 ref가 두 개인 병합 요소가 있으면 하나씩 쓴다. 원본이 `applyRowAttributeOp`를 고치면 그 수정을 `patchRowAttributes`·`rowOpSetsSomething`·`newRowAttributes`로 옮긴다. `gateway/xlsx-structure.ts`. 시험 `tests/structural-op-runs.test.ts`.
+- **유니코드 시트 참조 이동 및 Excel 365 수식 표지 왕복.** `domain/formula-shift.ts`의 `REF_RE`·`COLUMN_SPAN_RE`·`ROW_SPAN_RE`·`REWRITE_SKIP_RE`가 한글 등 비ASCII 따옴표 없는 시트 이름(`매출!A1:A10`)과 표 이름(`표1[Q1]`)을 처리한다. `gateway/future-functions.ts`가 최신 Excel 365 함수(`ISO.CEILING`, `REGEXTEST`, `REGEXEXTRACT`, `REGEXREPLACE`, `GROUPBY`, `PIVOTBY`, `PERCENTOF`, `TRIMRANGE`)와 `LET`/`LAMBDA` 매개변수의 `_xlpm.` 표지를 저장 시 복원한다. 시험 `tests/formula-shift.test.ts`.
 
 ## 테스트
 

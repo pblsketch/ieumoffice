@@ -7,34 +7,55 @@
  * The model reads the diagram as text only (the read table of the page on
  * screen with every request, any page through `read_diagram`); no picture of
  * the diagram is made for it. Each `apply_diagram_ops` call is one undo step
- * of draw.io, all or nothing. A whole AI turn can be taken back from the list
- * under the chat while nothing else changed the diagram after it.
+ * of draw.io, all or nothing. A whole AI turn can be taken back from the card
+ * under its last reply (`AiChangesCard`, the later turns with it) while
+ * nothing else changed the diagram after it. The cells the last run added or
+ * changed are marked on screen (draw.io highlights, never cells) until the
+ * next run, "clear marks", a revert or a new chat.
  */
 import {
+  aiPanelWidthAtPointer,
+  AiAttachMenu,
   AiBlockedNotice,
+  AiChangesCard,
+  type AiChangesState,
   AiComposer,
   AiConnectPrompt,
   AiFirstConnectionNotice,
   AiInputTruncatedNotice,
   AiMark,
   AiModelPicker,
+  AiPanelHeader,
+  AiPanelSideButton,
+  AiAssistantBody,
+  AiQuestionCard,
+  AiQuestionReceipt,
+  isQuestionToolActivity,
+  AiReplyFooter,
+  openGenerateForCurrentDocument,
+  useAiInlineQuestions,
+  AiScrollToBottom,
   AiToolsUnsupportedNotice,
   type AiModelPickerBridge,
   AiQueueStrip,
   AI_QUEUE_LABELS,
   AiSubscriptionUsageLine,
+  AiWorkSteps,
+  formatStalledRunSummary,
+  useAiEscapeStop,
+  IconArrowUp,
+  IconStop,
+  AiEmptyHints,
   aiSubscriptionText,
   AiReplyProgress,
   AiUsageChip,
   addTokenUsage,
   type AiTokenUsageView,
   createFileNav,
-  Markdown,
   useAiSendGate,
   useChatRunQueue,
-  DriveAttachButton,
+  useScrollToBottom,
   type DriveAttachPicked,
-  DocAttachButton,
   McpPermissionCard,
   McpServerButton,
   useMcpWindow,
@@ -49,6 +70,7 @@ import {
   type SkillUse,
   docMentionActions,
   type AiComposerDocs,
+  useSubscriptionUsageUpdates,
 } from '@genoffice/ui'
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from 'react'
@@ -60,6 +82,7 @@ import {
   toolStepLabel,
 } from '@genoffice/agent-core'
 import type { AgentImage, IpcStreamError } from '@genoffice/agent-core'
+import type { Lang } from '@genoffice/i18n'
 import type {
   AiSettings,
   AiSubscriptionProviderId,
@@ -75,12 +98,17 @@ import type { DiagramAiHost } from './diagram-tools'
 import { createFilesSkill } from './files-skill'
 import { createSearchSkill } from './search-skill'
 import { createElectronTransport } from './transport'
+import { RunCellChanges } from '../../shared/ai-marks'
+import {
+  addRun,
+  revertChain,
+  revertsLater,
+  type DiagramChangeLine,
+  type RunChange,
+  settleRuns,
+} from './run-changes'
 import { blockedRunFor, mergeSubscriptionUsage, type BlockedRun } from './connection'
 import { useSubscriptionConnection } from './subscription-client'
-import sendEnterOn from './assets/send-enter-on.png'
-import sendEnterOff from './assets/send-enter-off.png'
-import sendStop from './assets/send-stop.png'
-import attachIcon from './assets/attach-icon.png'
 import fileDocumentIcon from './assets/file-document.png'
 import fileExcelIcon from './assets/file-excel.png'
 import fileGeneralIcon from './assets/file-general.png'
@@ -119,7 +147,6 @@ const MAX_IMAGES_PER_MESSAGE = 20
 const PANEL_WIDTH_KEY = 'diagram-ai-panel-width'
 const PANEL_WIDTH_DEFAULT = 360
 const PANEL_WIDTH_MIN = 280
-const MAX_TURNS_KEPT = 20
 const TOOL_OUTPUT_MAX_CHARS = 2000
 
 /** The AI part of the preload bridge. A preload from an older build may lack any of it. */
@@ -183,7 +210,88 @@ interface ToolActivity {
   /** still executing: rendered as a running row, replaced in place when the tool finishes */
   running?: boolean
   isError?: boolean
+  /** the call's input as JSON: kept for a question card call only, so a reopened chat can draw it */
+  input?: string
   output?: string
+  /** Hide intermediate self-correcting retry failures from the normal step timeline */
+  hiddenFromSteps?: boolean | undefined
+}
+
+/** a question card call keeps its input and output up to the store's own cut (spec 5.1) */
+const QUESTION_TOOL_FIELD_MAX_CHARS = 16_000
+
+/** a tool call's input as the transcript keeps it (undefined when it cannot be written out) */
+function toolInputText(input: unknown): string | undefined {
+  if (input === undefined || input === null) return undefined
+  try {
+    const text = typeof input === 'string' ? input : JSON.stringify(input)
+    return text ? text.slice(0, QUESTION_TOOL_FIELD_MAX_CHARS) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * A tool's activity as the transcript keeps and shows it: a question card call
+ * keeps its input and whole output (a reopened chat draws it as a read-only
+ * card); any other tool keeps a short output only, as before.
+ */
+function keptToolActivity(tool: {
+  name: string
+  summary: string
+  isError?: boolean
+  hiddenFromSteps?: boolean
+  input?: unknown
+  output?: string
+}): ToolActivity {
+  const question = isQuestionToolActivity(tool)
+  const input = question ? toolInputText(tool.input) : undefined
+  const max = question ? QUESTION_TOOL_FIELD_MAX_CHARS : TOOL_OUTPUT_MAX_CHARS
+  return {
+    name: tool.name,
+    summary: tool.summary,
+    isError: tool.isError,
+    ...(tool.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
+    ...(input !== undefined ? { input } : {}),
+    output: tool.output ? tool.output.slice(0, max) : undefined,
+  }
+}
+
+/**
+ * A reply's tool steps. In a reopened chat each question card call is drawn in
+ * its place as the read-only card (spec 5.1); live, the card shows below the chat.
+ */
+function ReplyToolSteps({
+  lang,
+  tools,
+  restored,
+  isError,
+}: {
+  lang: Lang
+  tools: ToolActivity[]
+  restored: boolean
+  isError?: boolean | undefined
+}): ReactNode {
+  if (!restored) return <AiWorkSteps lang={lang} steps={tools} isError={isError} />
+  const parts: ReactNode[] = []
+  let steps: ToolActivity[] = []
+  const flush = () => {
+    if (steps.length === 0) return
+    parts.push(
+      <AiWorkSteps key={`s-${parts.length}`} lang={lang} steps={steps} isError={isError} />,
+    )
+    steps = []
+  }
+  for (const tool of tools) {
+    if (!isQuestionToolActivity(tool)) {
+      steps.push(tool)
+      continue
+    }
+    flush()
+    parts.push(<AiQuestionReceipt key={`q-${parts.length}`} lang={lang} activity={tool} />)
+  }
+  flush()
+  return parts
 }
 
 interface ChatEntry {
@@ -206,13 +314,34 @@ interface ChatEntry {
   tools?: ToolActivity[]
   /** tokens the provider billed for this reply (absent when unreported) */
   usage?: AiTokenUsageView
+  /** the last reply of a run that changed the diagram: the id of its card's run */
+  changes?: number
+  /** read back from a saved chat: its question cards are read-only */
+  restored?: boolean
 }
 
-/** One AI turn that changed the diagram, kept as its undo point: the undo tokens of its calls. */
+/** One AI turn that changed the diagram, kept as its undo point: the undo tokens of its calls and the cells they changed. */
 interface TurnPoint {
   tokens: string[]
-  label: string
-  time: string
+  cells: RunCellChanges
+}
+
+const newTurnPoint = (): TurnPoint => ({ tokens: [], cells: new RunCellChanges() })
+
+const MAX_DIAGRAM_CHANGE_LINES = 24
+
+function collectDiagramChangeLines(cells: RunCellChanges): DiagramChangeLine[] {
+  return cells
+    .marked()
+    .slice(0, MAX_DIAGRAM_CHANGE_LINES)
+    .map((ref) => ({
+      kind: 'named' as const,
+      from: ref.page,
+      to: ref.id,
+      showable: true,
+      page: ref.page,
+      cellId: ref.id,
+    }))
 }
 
 /** composer chips (removable) and the read-only echo on a sent message share one renderer */
@@ -291,6 +420,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
   const { lang, t } = useI18n()
   const [chat, setChat] = useState<ChatEntry[]>([])
   const [prompt, setPrompt] = useState('')
+  const inlineQuestions = useAiInlineQuestions()
   const [busy, setBusy] = useState(false)
   /** Claude / Codex connection: live statuses and the connect-card actions */
   const subscription = useSubscriptionConnection()
@@ -329,6 +459,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     settings: aiSettings,
     statuses: subscription.statuses,
     store: MODEL_BRIDGE,
+    holdOnCheckFailure: true,
     start: (held) => {
       send(held.text, held.attachments, held.skillUse)
     },
@@ -338,6 +469,12 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
   sendGateRef.current = sendGate
   /** rate-limit windows the subscription program reported (latest per window) */
   const [subscriptionUsage, setSubscriptionUsage] = useState<AiSubscriptionUsage[]>([])
+  // usage a picture request reported reaches every window (the chat stream only its own)
+  useSubscriptionUsageUpdates(
+    () => window.diagramApi?.subscription,
+    setSubscriptionUsage,
+    mergeSubscriptionUsage,
+  )
   /** the last turn's input was cut to fit a limit; shown until dismissed */
   const [inputTruncated, setInputTruncated] = useState(false)
   /** structured cause of the last failed stream */
@@ -376,14 +513,22 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
   /** a reply runs (set at once by `send`, before the state renders) */
   const busyRef = useRef(busy)
   busyRef.current = busy
-  const [copiedIdx, setCopiedIdx] = useState<number | null>(null)
-  /** the turns that changed the diagram, oldest first: each one can be taken back */
-  const [turns, setTurns] = useState<TurnPoint[]>([])
-  const [rollbackNote, setRollbackNote] = useState(false)
+  /** the runs that changed the diagram, oldest first: each one's card can take it back */
+  const [turns, setTurns] = useState<RunChange<TurnPoint>[]>([])
   const [reverting, setReverting] = useState(false)
+  /** the run whose changes are marked on screen, while they are */
+  const [marked, setMarked] = useState<number | null>(null)
+  const turnSeqRef = useRef(0)
+  /** the run in flight once it changed the diagram: its card goes under its last reply */
+  const runChangeRef = useRef<number | null>(null)
   const chatRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const stickToBottomRef = useRef(true)
+  const {
+    showButton: showScrollBottom,
+    onScroll: onScrollBottom,
+    scrollToBottom,
+  } = useScrollToBottom(chatRef)
   const [attachments, setAttachments] = useState<AttachmentMeta[]>([])
   const attachmentsRef = useRef(attachments)
   attachmentsRef.current = attachments
@@ -548,8 +693,8 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
   const runInstructionRef = useRef('')
   /** the skills of the last send: a retry sends the same skill text */
   const lastSkillUseRef = useRef<SkillUse>(NO_SKILL_USE)
-  /** the undo tokens of the run in flight's calls (its undo point) */
-  const runTokensRef = useRef<string[]>([])
+  /** the undo tokens of the run in flight's calls and the cells they changed (its undo point) */
+  const runTokensRef = useRef<TurnPoint>(newTurnPoint())
   /** the read table of the page on screen, read for the request in flight */
   const contextRef = useRef('')
   /** an untitled diagram was already given a name from a request */
@@ -635,9 +780,25 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     })
   }
 
-  const loopRef = useRef<AgentLoop<string[]> | null>(null)
+  const markedRef = useRef(marked)
+  markedRef.current = marked
+  /** Marks the cells a run added or changed (the last run's marks go). */
+  const showMarks = (runId: number, cells: RunCellChanges): void => {
+    void hostRef.current.mark?.(cells.marked()).catch(() => {})
+    setMarked(runId)
+  }
+  const showMarksRef = useRef(showMarks)
+  showMarksRef.current = showMarks
+
+  /** Takes the marks off the diagram. */
+  const clearMarks = (): void => {
+    if (markedRef.current !== null) void hostRef.current.mark?.([]).catch(() => {})
+    setMarked(null)
+  }
+
+  const loopRef = useRef<AgentLoop<TurnPoint> | null>(null)
   if (!loopRef.current) {
-    loopRef.current = new AgentLoop<string[]>({
+    loopRef.current = new AgentLoop<TurnPoint>({
       transport: transportRef.current,
       // a local model that reported no tool support answers in text only
       toolsAllowed: () =>
@@ -646,9 +807,13 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
         createDiagramSkill({
           host: () => hostRef.current,
           context: () => contextRef.current,
-          onApplied: (token) => runTokensRef.current.push(token),
+          onApplied: (token, changes) => {
+            runTokensRef.current.tokens.push(token)
+            if (changes) runTokensRef.current.cells.add(changes)
+          },
         }),
         createSearchSkill(),
+        inlineQuestions.askQuestionsSkill,
         createFilesSkill(availableAttachments),
         // the person's skills: use_skill, read_skill_file, propose_skill (app-run tools)
         ...panelUserSkills({
@@ -680,21 +845,30 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
         },
         onToolExecuted: ({ call, execution, snapshotBefore }) => {
           if (snapshotBefore !== undefined) {
-            const label = runInstructionRef.current.slice(0, 40)
-            const time = new Date().toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-            })
+            const id = ++turnSeqRef.current
+            runChangeRef.current = id
             setTurns((prev) =>
-              [...prev, { tokens: snapshotBefore, label, time }].slice(-MAX_TURNS_KEPT),
+              addRun(prev, { id, point: snapshotBefore, state: 'applied', count: 0 }),
             )
           }
-          const activity: ToolActivity = {
+          const runId = runChangeRef.current
+          if (execution.mutated && runId !== null) {
+            const cells = runTokensRef.current.cells
+            const count = cells.count
+            const lines = collectDiagramChangeLines(cells)
+            setTurns((prev) =>
+              prev.map((run) => (run.id === runId ? { ...run, count, lines } : run)),
+            )
+            showMarksRef.current(runId, cells)
+          }
+          const activity = keptToolActivity({
             name: call.name,
             summary: execution.summary,
             isError: execution.isError,
-            output: execution.output?.slice(0, TOOL_OUTPUT_MAX_CHARS),
-          }
+            hiddenFromSteps: execution.hiddenFromSteps,
+            input: call.input,
+            output: execution.output,
+          })
           runToolsRef.current.push(activity)
           patchLast((last) => {
             // the running row pushed by onToolStart is swapped out (a call that never ran has none)
@@ -712,17 +886,22 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
           setSessionUsage((prev) => addTokenUsage(prev, usage))
           patchLast({ usage: runUsageRef.current })
         },
-        onDone: ({ text, cancelled, turnLimit, truncated }) => {
-          const base = turnLimit
-            ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
-            : text || (cancelled ? tGlobal('aiStopped') : '')
+        onDone: ({ text, cancelled, turnLimit, truncated, stalled }) => {
+          const base = stalled
+            ? formatStalledRunSummary(langRef.current, runToolsRef.current)
+            : turnLimit
+              ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
+              : text || (cancelled ? tGlobal('aiStopped') : '')
           const final = truncated
             ? [base, tGlobal('aiTruncatedNote')].filter(Boolean).join('\n\n')
             : base
+          const changes = runChangeRef.current
+          runChangeRef.current = null
           patchLast((last) => ({
             streaming: false,
             text: final || (last.tools?.length ? last.text : tGlobal('aiNoReply')),
             tools: last.tools?.filter((tl) => !tl.running),
+            ...(changes !== null ? { changes } : {}),
           }))
           persistMessage('assistant', final, runToolsRef.current)
           setBusy(false)
@@ -734,6 +913,8 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
           if (blocked) msgQueueRef.current.hold()
           // once a tool ran the message was delivered; a later turn failing is not a send failure
           const undelivered = runToolsRef.current.length === 0
+          const changes = runChangeRef.current
+          runChangeRef.current = null
           setChat((prev) => {
             const next = [...prev]
             for (let i = undelivered ? next.length - 1 : -1; i >= 0; i--) {
@@ -751,6 +932,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
                 text: error,
                 isError: true,
                 ...(blocked ? { blocked } : {}),
+                ...(changes !== null ? { changes } : {}),
                 tools: last.tools?.filter((tl) => !tl.running),
               }
             }
@@ -813,12 +995,8 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
           return msgs.map((m) => ({
             role: m.role,
             text: m.text,
-            tools: m.tools?.map((tool) => ({
-              name: tool.name,
-              summary: tool.summary,
-              isError: tool.isError,
-              output: tool.output ? tool.output.slice(0, TOOL_OUTPUT_MAX_CHARS) : undefined,
-            })),
+            restored: true,
+            tools: m.tools?.map(keptToolActivity),
             attachments: restoredAtts(m),
             ...(m.role === 'user' && skillChipRefsOf(m.skills).length > 0
               ? { skills: skillChipRefsOf(m.skills) }
@@ -879,6 +1057,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     const el = chatRef.current
     if (!el) return
     stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+    onScrollBottom()
   }
 
   /** false when nothing was started (empty text, a run already active, or the gate held or refused it) */
@@ -897,9 +1076,13 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     if (!sendGate.admit({ text: instruction, attachments: attachmentsOverride, skillUse })) {
       return false
     }
+    // a new message closes a card still waiting (its call answers "skip") and allows a new one
+    inlineQuestions.supersedeOpen()
     lastStreamErrorRef.current = null
     setInputTruncated(false)
-    setRollbackNote(false)
+    // a new run: the last one's marks come off the diagram
+    clearMarks()
+    runChangeRef.current = null
     // the message takes the composer's attachments: echoed on the bubble, pictures to the model, files via the skill
     const sentAtts = attachmentsOverride ?? attachmentsRef.current
     if (sentAtts.length > 0) {
@@ -915,7 +1098,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     }
     stickToBottomRef.current = true
     runInstructionRef.current = instruction
-    runTokensRef.current = []
+    runTokensRef.current = newTurnPoint()
     runToolsRef.current = []
     runUsageRef.current = undefined
     // an untitled diagram takes its tab name from the first request
@@ -1003,6 +1186,9 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     }
     msgQueue.enqueue(text, { atts, skillUse })
     setPrompt('')
+    // a message sent while a card waits closes it: the run goes on without the answer
+    // (and cannot ask again in this run)
+    inlineQuestions.closeOpenCard()
   }
 
   /** the composer's send: the typed text goes out with the chosen skills */
@@ -1024,6 +1210,13 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     if (loop?.busy) loop.cancel()
     else cancelPendingSend()
   }
+
+  useAiEscapeStop({
+    busy,
+    onStop: stop,
+    isBlocked: () =>
+      document.fullscreenElement !== null || document.activeElement?.tagName === 'IFRAME',
+  })
 
   const retry = (): void => {
     send(runInstructionRef.current, [], lastSkillUseRef.current)
@@ -1050,8 +1243,13 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     setBusy(false)
     busyRef.current = false
     setChat([])
+    // the cards go with the chat, and the marks with them
+    clearMarks()
+    setTurns([])
     skills.resetConversation()
     skillCards.reset()
+    // question cards belong to the chat: an open one answers skip, all states go
+    inlineQuestions.resetConversation()
     attachmentsRef.current = []
     setAttachments([])
     setAttachNotice(null)
@@ -1063,26 +1261,64 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     void aiApi().openSourcePath?.(path)
   })
 
-  const copyMessage = (text: string, idx: number): void => {
-    void navigator.clipboard?.writeText(text)
-    setCopiedIdx(idx)
-    window.setTimeout(() => setCopiedIdx((cur) => (cur === idx ? null : cur)), 1200)
-  }
-
-  /** Takes back the turn at `index` and every later one, newest first. */
-  const rollback = (index: number): void => {
+  /**
+   * Takes back the run `id` and every later one still applied, newest first,
+   * one call at a time while each is still the newest step of draw.io's
+   * history. Where that stops, the run it stopped in is partly taken back (or
+   * not at all), and the runs before it stay as they are.
+   */
+  const revert = (id: number): void => {
     if (busy || reverting) return
-    const undone = turns.slice(index).reverse()
+    const chain = revertChain(turns, id)
+    if (chain.length === 0) return
     setReverting(true)
+    if (marked !== null && chain.some((run) => run.id === marked)) clearMarks()
     void (async () => {
-      // newest call last: the host takes them back newest first, while nothing came after them
-      const tokens = undone.reverse().flatMap((point) => point.tokens)
-      const complete = await hostRef.current.undo(tokens).catch(() => false)
+      const outcomes = new Map<number, AiChangesState>()
+      for (const run of chain) {
+        const tokens = run.point.tokens
+        let undone = 0
+        for (const token of [...tokens].reverse()) {
+          if (!(await hostRef.current.undo([token]).catch(() => false))) break
+          undone++
+        }
+        if (undone === tokens.length) {
+          outcomes.set(run.id, 'reverted')
+          continue
+        }
+        if (undone > 0) outcomes.set(run.id, 'partial')
+        break
+      }
+      // the run asked for was not reached, or not touched: it stays, and its card says why
+      if (!outcomes.has(id)) outcomes.set(id, 'refused')
       if (!mountedRef.current) return
-      setTurns((prev) => prev.slice(0, index))
-      setRollbackNote(!complete)
+      setTurns((prev) => settleRuns(prev, outcomes))
       setReverting(false)
     })()
+  }
+
+  /** The card under the last reply of a run that changed the diagram. */
+  const changesCard = (id: number): ReactElement | null => {
+    const run = turns.find((each) => each.id === id)
+    if (!run) return null
+    return (
+      <AiChangesCard
+        lang={lang}
+        state={run.state}
+        count={run.count > 0 ? run.count : undefined}
+        lines={run.lines}
+        onShowLine={(idx) => {
+          const line = run.lines?.[idx]
+          if (line?.page && line.cellId) {
+            void hostRef.current.focus?.({ page: line.page, id: line.cellId }).catch(() => {})
+          }
+        }}
+        canRevert={!busy && !reverting}
+        revertsLater={revertsLater(turns, id)}
+        onRevert={() => revert(id)}
+        onClearMarks={marked === id ? clearMarks : undefined}
+      />
+    )
   }
 
   // The display width follows the window (at most 60% of it); a wider window brings the chosen width back
@@ -1095,7 +1331,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
   const resizeCleanupRef = useRef<(() => void) | null>(null)
   useEffect(() => () => resizeCleanupRef.current?.(), [])
 
-  /** Dragging the panel's inner edge (its left one: the panel sits at the right of the window). */
+  /** Dragging the panel's inner edge: the one facing draw.io, on whichever side the panel sits. */
   const startResize = (e: ReactPointerEvent<HTMLDivElement>): void => {
     e.preventDefault()
     const resizer = e.currentTarget
@@ -1103,7 +1339,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
     const onMove = (ev: PointerEvent): void => {
-      const w = clampPanelWidth(window.innerWidth - ev.clientX)
+      const w = clampPanelWidth(aiPanelWidthAtPointer(ev.clientX))
       preferredWidthRef.current = w
       setPanelWidth(w)
     }
@@ -1154,38 +1390,44 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
         aria-orientation="vertical"
         aria-label={aiSubscriptionText(lang, 'aiAssistant')}
       />
-      <header className="ai-panel-header">
-        <span className="ai-panel-title">
-          <AiMark size={22} />
-          {aiSubscriptionText(lang, 'aiAssistant')}
-        </span>
-        <div className="ai-panel-header-actions">
-          {chat.length > 0 && (
+      <AiPanelHeader
+        lang={lang}
+        actions={
+          <>
+            <AiPanelSideButton
+              lang={lang}
+              onMove={(side) => window.diagramApi.setAiPanelPrefs({ side })}
+            />
+            {chat.length > 0 && (
+              <button
+                type="button"
+                className="ai-header-btn"
+                onClick={newChat}
+                data-tip={t('aiNewChat')}
+                aria-label={t('aiNewChat')}
+              >
+                <IconNewChat />
+              </button>
+            )}
             <button
               type="button"
-              className="ai-header-btn"
-              onClick={newChat}
-              data-tip={t('aiNewChat')}
-              aria-label={t('aiNewChat')}
+              className="ai-header-btn ai-panel-collapse"
+              onClick={onCollapse}
+              data-tip={t('aiCollapsePanel')}
+              aria-label={t('aiCollapsePanel')}
             >
-              <IconNewChat />
+              <IconCollapse />
             </button>
-          )}
-          <button
-            type="button"
-            className="ai-header-btn ai-panel-collapse"
-            onClick={onCollapse}
-            data-tip={t('aiCollapsePanel')}
-            aria-label={t('aiCollapsePanel')}
-          >
-            <IconCollapse />
-          </button>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       <div className="ai-chat" ref={chatRef} onScroll={onChatScroll}>
         {chat.length === 0 && (
           <div className="ai-chat-empty">
+            <div className="ai-chat-empty-badge">
+              <AiMark size={24} />
+            </div>
             <div className="ai-chat-empty-title">{t('aiEmptyTitle')}</div>
             <div className="ai-chat-empty-body">{t('aiEmptyBody')}</div>
             <div className="ai-starter-list">
@@ -1203,6 +1445,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
                 </button>
               ))}
             </div>
+            <AiEmptyHints lang={lang} showSkill={Boolean(skills.composer)} showDocMention />
           </div>
         )}
         {chat.map((entry, i) => {
@@ -1236,7 +1479,8 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
             )
           }
           const hasTools = (entry.tools?.length ?? 0) > 0
-          if (!entry.text && !entry.streaming && !hasTools) return null
+          if (!entry.text && !entry.streaming && !hasTools && entry.changes === undefined)
+            return null
           const isLast = i === chat.length - 1
           const nextEntry = chat[i + 1]
           const turnEnded = nextEntry ? nextEntry.role === 'user' : !busy
@@ -1246,6 +1490,14 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
               key={i}
               className={`ai-msg ai-msg-assistant${entry.isError ? ' ai-msg-error' : ''}${entry.streaming ? ' ai-msg-streaming' : ''}`}
             >
+              {hasTools && (
+                <ReplyToolSteps
+                  lang={lang}
+                  tools={entry.tools!}
+                  restored={!!entry.restored}
+                  isError={entry.isError}
+                />
+              )}
               {entry.blocked ? (
                 <AiBlockedNotice
                   kind={entry.blocked.kind}
@@ -1261,76 +1513,90 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
               ) : (
                 entry.text && (
                   <div dir="auto">
-                    <Markdown text={entry.text} navs={[fileNav]} />
+                    <AiAssistantBody
+                      lang={lang}
+                      text={entry.text}
+                      navs={[fileNav]}
+                      streaming={entry.streaming}
+                      restored={entry.restored}
+                      questionStatus={inlineQuestions.textCardStates[`m-${i}`]?.status}
+                      questionAnswer={inlineQuestions.textCardStates[`m-${i}`]?.answer}
+                      onQuestionSubmit={(view, answer) => {
+                        inlineQuestions.markTextCard(`m-${i}`, 'submitted', answer)
+                        send(inlineQuestions.formatFollowUp(lang, view, answer))
+                      }}
+                      onQuestionSkip={(view) => {
+                        inlineQuestions.markTextCard(`m-${i}`, 'skipped')
+                        send(inlineQuestions.formatFollowUp(lang, view, { kind: 'skip' }))
+                      }}
+                    />
                   </div>
                 )
               )}
-              {hasTools && <ToolChipList tools={entry.tools!} />}
               <SkillUsedNotes tools={entry.tools} />
               {entry.skillProposals?.map((key) => skillCards.render(key))}
-              {entry.usage && (
-                <div className="ai-message-usage">
-                  <AiUsageChip usage={entry.usage} lang={lang} />
-                </div>
-              )}
-              <AiReplyProgress reply={entry} thinking={t('aiThinking')} working={t('aiWorking')} />
-              {showToolbar && (
-                <div className="ai-msg-toolbar">
-                  <button
-                    type="button"
-                    className="ai-msg-tool-btn"
-                    onClick={() => copyMessage(entry.text, i)}
-                    aria-label={t('aiCopyReplyTitle')}
-                    data-tip={t('aiCopyReplyTitle')}
-                  >
-                    {copiedIdx === i ? <IconCheck /> : <IconCopy />}
-                  </button>
-                  {isLast && !busy && runInstructionRef.current && (
-                    <button
-                      type="button"
-                      className="ai-msg-tool-btn"
-                      onClick={retry}
-                      aria-label={t('aiRegenerateTitle')}
-                      data-tip={t('aiRegenerateTitle')}
-                    >
-                      <IconRegenerate />
-                    </button>
-                  )}
-                </div>
+              {entry.changes !== undefined && changesCard(entry.changes)}
+              <AiReplyProgress
+                reply={entry}
+                thinking={t('aiThinking')}
+                working={t('aiWorking')}
+                paused={inlineQuestions.waitingForPerson}
+              />
+              {(showToolbar || entry.usage) && (
+                <AiReplyFooter
+                  lang={lang}
+                  isLast={isLast}
+                  copyText={showToolbar ? entry.text : undefined}
+                  onRetry={
+                    showToolbar && isLast && !busy && runInstructionRef.current ? retry : undefined
+                  }
+                  usage={entry.usage}
+                  nextSteps={
+                    isLast
+                      ? {
+                          context: {
+                            aiVisible: true,
+                            streaming: Boolean(entry.streaming),
+                            completedNormally: !entry.isError && !entry.blocked,
+                            editorKind: 'diagram',
+                            editedDocument: entry.changes !== undefined,
+                            qualityIssueCount: 0,
+                            usedSkillName: entry.skills?.[0]?.title,
+                            canGenerateOtherDoc: true,
+                            hasSavedPath: Boolean(filePath),
+                          },
+                          onGenerateOtherDoc: openGenerateForCurrentDocument,
+                        }
+                      : undefined
+                  }
+                />
               )}
             </div>
           )
         })}
+        {inlineQuestions.activeToolCard && (
+          <AiQuestionCard
+            key={inlineQuestions.activeToolCard.id}
+            lang={lang}
+            view={inlineQuestions.activeToolCard.view}
+            status={inlineQuestions.activeToolCard.status}
+            answer={inlineQuestions.activeToolCard.answer}
+            onSubmit={inlineQuestions.submitToolCard}
+            onSkip={inlineQuestions.skipToolCard}
+          />
+        )}
         {/* an MCP tool waiting for the person's yes (user MCP spec 7.4) */}
         <McpPermissionCard lang={lang} />
       </div>
 
-      {(turns.length > 0 || rollbackNote) && (
-        <div className="ai-versions" data-ai-turns={turns.length}>
-          <div className="ai-versions-title">
-            <IconClock />
-            {t('aiTurnsTitle')}
-          </div>
-          {rollbackNote && <div className="ai-versions-note">{t('aiRollbackIncomplete')}</div>}
-          {turns.map((point, i) => (
-            <div key={i} className="ai-version-row">
-              <span className="ai-version-label" data-tip={point.label}>
-                <span className="ai-version-time">{point.time}</span>
-                {point.label}
-              </span>
-              <button
-                type="button"
-                className="ai-version-rollback"
-                data-action="ai-turn-undo"
-                disabled={busy || reverting}
-                onClick={() => rollback(i)}
-              >
-                {t('aiRollback')}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+      <AiScrollToBottom
+        visible={showScrollBottom && chat.length > 0}
+        lang={lang}
+        onClick={() => {
+          stickToBottomRef.current = true
+          scrollToBottom()
+        }}
+      />
 
       {(sendGate.connectChoice || sendGate.noticeDue) && (
         <div className="ai-composer">
@@ -1408,9 +1674,11 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
           sendLabel={t('aiSend')}
           stopLabel={t('aiStop')}
           iconOnly
-          sendIconEnabled={<img src={sendEnterOn} alt="" aria-hidden />}
-          sendIconDisabled={<img src={sendEnterOff} alt="" aria-hidden />}
-          stopIcon={<img src={sendStop} alt="" aria-hidden />}
+          lang={lang}
+          showSkillButton
+          sendIconEnabled={<IconArrowUp size={15} />}
+          sendIconDisabled={<IconArrowUp size={15} />}
+          stopIcon={<IconStop size={12} />}
           textareaRef={inputRef}
           onChange={setPrompt}
           onSend={sendDraft}
@@ -1418,145 +1686,29 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
           skills={skills.composer}
           docs={docMention}
           onPasteFiles={(files) => void onPasteFiles(files)}
+          footerBelowEnd={sessionUsage && <AiUsageChip usage={sessionUsage} session lang={lang} />}
           footerStart={
             <>
-              <AiModelPicker
-                bridge={MODEL_BRIDGE}
+              <AiAttachMenu
                 lang={lang}
-                subscriptionStatuses={subscription.statuses}
-                onRefreshSubscriptions={subscription.refresh}
+                onPickPc={() => void pickAttachments()}
+                onPickedDocs={attachFromDrive}
+                onPickedDrive={attachFromDrive}
               />
-              {sessionUsage && <AiUsageChip usage={sessionUsage} session lang={lang} />}
-              <button
-                type="button"
-                className="ai-attach-btn"
-                onClick={() => void pickAttachments()}
-                data-tip={t('aiAttachTitle')}
-                aria-label={t('aiAttachTitle')}
-              >
-                <img src={attachIcon} alt="" aria-hidden />
-              </button>
-              <DriveAttachButton lang={lang} onPicked={attachFromDrive} />
-              <DocAttachButton lang={lang} onPicked={attachFromDrive} />
               <McpServerButton lang={lang} />
             </>
+          }
+          footerEnd={
+            <AiModelPicker
+              bridge={MODEL_BRIDGE}
+              lang={lang}
+              subscriptionStatuses={subscription.statuses}
+              onRefreshSubscriptions={subscription.refresh}
+            />
           }
         />
       </div>
     </aside>
-  )
-}
-
-/** Step-row status icons (the same timeline glyphs as the other editors) */
-function StepIcon({ status }: { status: 'running' | 'done' | 'error' }) {
-  const common = {
-    viewBox: '0 0 24 24',
-    width: 14,
-    height: 14,
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.6,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    'aria-hidden': true,
-  }
-  if (status === 'running') {
-    return (
-      <svg {...common}>
-        <path d="M6.5 3.5h11M6.5 20.5h11M8 3.5v3.2c0 2.6 4 4.2 4 5.3 0 1.1 4 2.7 4 5.3v3.2M16 3.5v3.2c0 2.6-4 4.2-4 5.3 0 1.1-4 2.7-4 5.3v3.2" />
-      </svg>
-    )
-  }
-  if (status === 'error') {
-    return (
-      <svg {...common}>
-        <circle cx="12" cy="12" r="9" />
-        <path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6" />
-      </svg>
-    )
-  }
-  return (
-    <svg {...common}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="m8.5 12.4 2.4 2.4 4.6-5" />
-    </svg>
-  )
-}
-
-/** Tool activity of a reply: open while tools run, folded into "Worked · N steps" when they finish; a click always wins */
-function ToolChipList({ tools }: { tools: ToolActivity[] }) {
-  const { t: tr } = useI18n()
-  const [expanded, setExpanded] = useState<Set<number>>(new Set())
-  const [userOpen, setUserOpen] = useState<boolean | null>(null)
-
-  const toggle = (j: number) => {
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(j)) next.delete(j)
-      else next.add(j)
-      return next
-    })
-  }
-
-  const anyRunning = tools.some((tool) => tool.running)
-  const open = userOpen ?? anyRunning
-  const label = anyRunning ? tr('aiGroupWorking') : tr('aiWorkedSteps', { n: tools.length })
-
-  return (
-    <div className="ai-work-group">
-      <button
-        type="button"
-        className={`ai-work-group-summary${anyRunning ? ' running' : ''}`}
-        aria-expanded={open}
-        onClick={() => setUserOpen(!open)}
-      >
-        {anyRunning && !open && <span className="ai-tool-chip-spinner" aria-hidden />}
-        <span className="ai-work-group-label">{label}</span>
-        <span className={`ai-tool-chip-caret${open ? ' open' : ''}`} aria-hidden>
-          ›
-        </span>
-      </button>
-      <div className={`ai-work-group-body${open ? ' open' : ''}`}>
-        <div className="ai-work-group-body-inner">
-          {tools.map((tool, j) => {
-            const hasOutput = !tool.running && !!tool.output
-            const isOpen = expanded.has(j)
-            const stepStatus = tool.running ? 'running' : tool.isError ? 'error' : 'done'
-            return (
-              <div key={j} className="ai-step-row">
-                <span className={`ai-step-icon ${stepStatus}`} aria-hidden>
-                  <StepIcon status={stepStatus} />
-                </span>
-                <div className="ai-step-content">
-                  {hasOutput ? (
-                    <button
-                      type="button"
-                      className="ai-step-title clickable"
-                      data-tip={tool.name}
-                      aria-expanded={isOpen}
-                      onClick={() => toggle(j)}
-                    >
-                      {tool.summary}
-                    </button>
-                  ) : (
-                    <span className="ai-step-title" data-tip={tool.name}>
-                      {tool.summary}
-                    </span>
-                  )}
-                  {hasOutput && isOpen && (
-                    <div className="ai-step-detail">
-                      <div className="ai-tool-output">
-                        <div className="ai-tool-output-pre">{tool.output}</div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-    </div>
   )
 }
 
@@ -1593,41 +1745,6 @@ function IconCollapse(): ReactElement {
       <rect x="1.5" y="2.5" width="13" height="11" rx="1" />
       <path d="M5.5 2.5v11" />
       <path d="M12.5 8H8.1M9.8 5.9 7.7 8l2.1 2.1" strokeWidth="1.3" />
-    </Svg>
-  )
-}
-
-function IconClock(): ReactElement {
-  return (
-    <Svg size={12}>
-      <circle cx="8" cy="8" r="6" />
-      <path d="M8 4.8V8l2.2 1.6" />
-    </Svg>
-  )
-}
-
-function IconCopy(): ReactElement {
-  return (
-    <Svg size={16}>
-      <rect x="5.2" y="5.2" width="8.3" height="8.8" rx="1.6" />
-      <path d="M8.2 2.6H4.1A1.6 1.6 0 0 0 2.5 4.2v5.4" />
-    </Svg>
-  )
-}
-
-function IconCheck(): ReactElement {
-  return (
-    <Svg size={14}>
-      <path d="m3.4 8.4 3 3 6.2-6.6" />
-    </Svg>
-  )
-}
-
-function IconRegenerate(): ReactElement {
-  return (
-    <Svg size={18}>
-      <path d="M 12.68 6.65 a 4.86 4.86 0 0 0 -9 -1.08 M 3.32 9.35 a 4.86 4.86 0 0 0 9 1.08" />
-      <path d="M 12.95 3.05 v 2.7 h -2.7 M 3.05 12.95 v -2.7 h 2.7" />
     </Svg>
   )
 }

@@ -1,10 +1,10 @@
 # Obrazovka domovské stránky: kde žijí vaše soubory
 
-Domů je startovní stránka GenOffice: navigační panel vlevo, seznamy souborů a karty pro rychlé vytvoření vpravo.
+Domů je startovní stránka GenOffice: navigační panel vlevo; vpravo dlaždice nových dokumentů, tlačítko **Otevřít soubor** a seznam souborů.
 
 ## Navigace v postranním panelu
 
-- **Nedávné**: soubory, které jste nedávno otevřeli. Každý řádek nese svůj čas — dnes, včera nebo datum.
+- **Nedávné**: soubory, které jste nedávno otevřeli. Každý řádek nese svůj čas — dnes, včera nebo datum. V nabídce Nastavení → Obecné můžete seznam na úvodní stránce skrýt nebo vypnout zaznamenávání. Seznam můžete vymazat i zde.
 - **Oblíbené**: soubory, které jste si označili hvězdičkou. Přejděte na řádek souboru a klikněte na hvězdičku, abyste jej přidali nebo odebrali. **Přesunout do skupiny** v nabídce ⋯ třídí soubory s hvězdičkou do pojmenovaných skupin; zobrazení S hvězdičkou se podle nich filtruje.
 - **Uživatelská příručka**: otevře tuto příručku.
 - **Ask AI**: panel znalostní báze — ptejte se a dostávejte odpovědi s citacemi z vašich souborů s hvězdičkou (viz níže).
@@ -16,7 +16,7 @@ Zde není žádná položka Koš. Odstraněné soubory putují do systémového 
 
 ## Seznam souborů
 
-Každý řádek zobrazuje ikonu, název souboru, čas změny a další údaje. Nabídka **⋯** na řádku obsahuje:
+Název seznamu, filtry typů (**Vše**, ...) a vyhledávací pole jsou v jednom řádku a pod nimi je seznam v jednom rámečku. Každý řádek zobrazuje ikonu, název souboru, čas změny a další údaje. Nabídka **⋯** na řádku obsahuje:
 
 - **Otevřít**, a dále **Zobrazit ve složce**, abyste soubor našli ve správci souborů.
 - **Kopírovat cestu**.
@@ -33,28 +33,29 @@ Zaškrtněte pole u řádku nebo klepněte s ⌘/ctrl, abyste vytvořili výběr
 
 ## Vyhledávání
 
-Vyhledávací pole nahoře filtruje najednou dvě věci:
+Vyhledávací pole v řádku nad seznamem souborů filtruje najednou dvě věci:
 
 - **Názvy souborů**: rychlé filtrování podle názvu.
 - **Obsah souborů**: GenOffice na pozadí indexuje vaše soubory (text uvnitř docx/odt/xlsx/pptx/pdf/md/html), takže hledáním v textu najdete i soubory. Rozsah a přepínače se nastavují v nastavení vyhledávání.
 
-## Karty rychlého startu
+## Vytvořit nový
 
-Karty nad seznamy vytvoří nový dokument jediným krokem. Kliknutím na kartu se vytvoří soubor daného typu a otevře jeho editor — můžete rovnou psát, nebo nechat AI připravit první návrh (každý editor má na pásku **tlačítko AI** a v kontextové nabídce výběru **Zeptat se AI**).
+Malé dlaždice pod nadpisem **Vytvořit nový** vytvoří nový dokument jediným krokem. Dlaždice ukazuje ikonu a název formátu; po najetí ukazatelem uvidíte příponu. Kliknutím na dlaždici se vytvoří soubor daného typu a otevře jeho editor — můžete rovnou psát, nebo nechat AI připravit první návrh (každý editor má na pásku **tlačítko AI** a v kontextové nabídce výběru **Zeptat se AI**).
 
 Nový soubor se uloží do složky právě vybrané v postranním panelu; pokud není vybrána žádná, dostane se do výchozí složky.
 
-Chcete-li karty skrýt nebo změnit jejich pořadí, použijte **Nové dokumenty na domovské stránce** v Nastavení → Obecné. Vypnutý typ zmizí jen z karet a z nabídek Nový; soubory toho typu se dál otevírají jako dřív. Na domovské stránce vytvoří ⌘N/Ctrl+N první typ, který je stále zobrazený.
+Chcete-li dlaždice skrýt nebo změnit jejich pořadí, použijte **Nové dokumenty na domovské stránce** v Nastavení → Obecné. Vypnutý typ zmizí jen z dlaždic a z nabídek Nový; soubory toho typu se dál otevírají jako dřív. Na domovské stránce vytvoří ⌘N/Ctrl+N první typ, který je stále zobrazený. Vypnutí editoru v Nastavení → Editory a AI je něco jiného: zmizí i jeho dlaždice a položky nabídek a při otevírání jeho souborů se aplikace nejdřív zeptá.
 
-Co která karta dělá:
+Co dělají některé dlaždice:
 
-- **AI Docs** (.docx): prázdný textový dokument v editoru Docs. Soubor se na disk zapíše až při **prvním uložení**; nové dokumenty se otevírají s rozbaleným panelem AI (vypnout to lze v Nastavení → „Otevírat panel AI v nových dokumentech“).
-- **AI Sheets** (.xlsx): prázdný list v editoru Sheets. Dokud neuložíte, na disku žádný soubor není — název je rezervován pro první uložení; po prvním vygenerování pomocí AI lze soubor také automaticky přejmenovat podle jeho obsahu.
-- **AI Slides** (.pptx): prázdná prezentace v editoru Slides.
-- **AI Markdown** (.md): prázdný dokument Markdown v editoru Markdown.
-- **AI HTML** (.html): prázdná webová stránka v editoru HTML.
-- **AI PDF** (.pdf): ostatní se liší — **okamžitě** vytvoří skutečný prázdný jednostránkový PDF v cílové složce a otevře ho jako běžný soubor (editor PDF pracuje se skutečnými soubory). Hodí se pro poznámky, začernění nebo přidávání textu; při prvním uložení lze soubor automaticky přejmenovat podle jeho obsahu.
-- **Otevřít místní soubor**: systémový výběr souborů pro Word (.docx/.doc/.odt), Excel (.xlsx/.xlsm/.xls/.csv/.tsv), PowerPoint (.pptx/.ppt), PDF, Markdown (.md/.markdown) a webové stránky (.html/.htm). Lze vybrat více souborů; každý dostane vlastní kartu. Textové soubory (.txt, .json) se tu také otevírají — přistanou v zobrazení zdroje editoru Markdown.
+- **Docs** (.docx): prázdný textový dokument v editoru Docs. Soubor se na disk zapíše až při **prvním uložení**; nové dokumenty se otevírají s rozbaleným panelem AI (vypnout to lze v Nastavení → „Otevírat panel AI v nových dokumentech“).
+- **Sheets** (.xlsx): prázdný list v editoru Sheets. Dokud neuložíte, na disku žádný soubor není — název je rezervován pro první uložení; po prvním vygenerování pomocí AI lze soubor také automaticky přejmenovat podle jeho obsahu.
+- **Slides** (.pptx): prázdná prezentace v editoru Slides.
+- **Markdown** (.md): prázdný dokument Markdown v editoru Markdown.
+- **HTML** (.html): prázdná webová stránka v editoru HTML.
+- **PDF** (.pdf): od ostatních se liší — **okamžitě** vytvoří skutečný prázdný jednostránkový PDF v cílové složce a otevře ho jako běžný soubor (editor PDF pracuje se skutečnými soubory). Hodí se pro poznámky, začernění nebo přidávání textu; při prvním uložení lze soubor automaticky přejmenovat podle jeho obsahu.
+
+Pod dlaždicemi tlačítko **Otevřít soubor** otevře systémový výběr souborů pro Word (.docx/.doc/.odt), Excel (.xlsx/.xlsm/.xls/.csv/.tsv), PowerPoint (.pptx/.ppt), PDF, Markdown (.md/.markdown) a webové stránky (.html/.htm). Lze vybrat více souborů; každý dostane vlastní kartu. Textové soubory (.txt, .json) se tu také otevírají — přistanou v zobrazení zdroje editoru Markdown. **Nástroje PDF ›** vedle něj otevře okno [Nástroje PDF](help://pdf-tools).
 
 > Tip: Soubor ▸ Nový v pruhu nabídek vytvoří stejné typy dokumentů (⌘N/Ctrl+N ve výchozím stavu vytvoří textový dokument); přetažení souboru do okna ho otevře.
 

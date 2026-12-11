@@ -2,6 +2,8 @@
 
 Slides est l’éditeur de présentations : il ouvre et enregistre des fichiers .pptx.
 
+**Révision → Mot de passe d'ouverture** (`.pptx`). Les changements prennent effet à l’enregistrement. Les copies déjà enregistrées gardent leur mot de passe.
+
 ## L’interface
 
 - **Ruban**: l’onglet Accueil porte l’insertion et la mise en forme (zone de texte/forme/image/tableau/graphique), la police et le paragraphe, l’alignement et la disposition (ordre de superposition, alignement, répartition).
@@ -51,10 +53,12 @@ Le menu dépend de l’endroit du clic droit:
 
 ## Génération par IA
 
-- La carte AI Slides de l’accueil: donnez un sujet ou un plan et l’IA construit le diaporama.
-- Sans la clé d’un fournisseur d’images, l’IA ne peut pas générer d’images, et un diaporama utilise à la place des images trouvées par la recherche d’images ; voir [Modèles IA et paramètres](help://ai-models).
+- La vignette **Slides** de l’accueil: donnez un sujet ou un plan et l’IA construit le diaporama.
+- Sans moyen de créer des images (ni votre forfait ChatGPT via le programme Codex, ni la clé d’un fournisseur d’images), l’IA ne peut pas générer d’images, et un diaporama utilise à la place des images trouvées par la recherche d’images ; voir [Modèles IA et paramètres](help://ai-models).
 - Continuez à ajuster ensuite avec le panneau IA.
 - Clic droit sur une sélection de texte ou un élément image/vidéo/audio ▸ **Masquer la sélection à l'IA** la soustrait aux yeux du modèle (détails au chapitre du panneau IA) ; une diapositive au contenu masqué saute le contrôle automatique par capture.
+
+- Dans l’assistant IA, ouvrez **Modèle** et recherchez par nom ou filtrez par usage. Prévisualisez la couverture, le contenu et le tableau ou le diagramme, puis choisissez **Utiliser ce style** pour les prochaines diapositives générées.
 
 ## Présentation et export
 

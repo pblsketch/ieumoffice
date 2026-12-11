@@ -27,9 +27,6 @@ export const fr = {
   aiWorkedSteps: 'Terminé · {n} étapes',
   aiGroupWorking: 'En cours…',
   aiWorking: 'Exécution…',
-  aiAutoApplied: '{count} modifications appliquées',
-  aiUndoTitle: 'Annuler cette modification IA (équivaut à ⌘Z)',
-  aiUndo: 'Annuler',
   aiPreviewAria: 'Aperçu des modifications',
   aiProposedChanges: 'Modifications proposées',
   aiChangeStructure: 'Structure',
@@ -70,7 +67,7 @@ export const fr = {
   aiToolSheetFeatures: "Lire l'état des fonctionnalités de la feuille",
   aiToolReadCells: 'Lire les cellules',
   aiToolReadCellsCount: 'Lire {count} cellules',
-  aiToolPropose: "Générer l'aperçu des modifications",
+  aiToolPropose: 'Appliquer les modifications de la feuille',
   aiToolCreateDocument: 'Créer un nouveau fichier',
   aiToolCreatedDocument: '{name} créé',
   aiToolReadAttachment: 'Lire la pièce jointe',
@@ -100,4 +97,13 @@ export const fr = {
   aiScopeRangeTip:
     "L'IA interprète « cette colonne / ces lignes / la partie sélectionnée » comme cette plage, figée pendant toute l'exécution dès l'envoi",
   aiScopeClearTitle: 'Retirer la portée de la plage et viser toute la feuille',
+  aiDeleteSheetConfirmTitle: 'Confirmer la suppression de la feuille',
+  aiDeleteSheetConfirmBody:
+    'L’IA souhaite supprimer la ou les feuilles non vides ({names}) contenant {cells} cellule(s) et {visuals} objet(s) visuel(s). Autoriser la suppression ?',
+  aiDeleteSheetConfirmApprove: 'Autoriser la suppression',
+  aiDeleteSheetConfirmCancel: 'Annuler',
+  aiToolBindChartFilter: 'Lier le filtre au clic du graphique',
+  aiToolUnbindChartFilter: 'Délier le filtre au clic du graphique',
+  aiToolAddSlicer: 'Ajouter un segment',
+  aiToolRemoveSlicer: 'Supprimer le segment',
 } satisfies Record<keyof typeof zh, string>

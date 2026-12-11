@@ -14,6 +14,7 @@
  * Nothing here runs an AI or touches the AI code.
  */
 import type { WebContents } from 'electron'
+import { DocumentPassword } from '@genoffice/electron-utils/document-password'
 import { openPptx, type OpenedPptx } from '@genoffice/pptx-engine'
 import type { OpenResult } from '../shared/ipc'
 import {
@@ -52,7 +53,9 @@ export async function openSlidesSeed(
       ? { askPathOnFirstSave: true, firstSaveName: entry.options.suggestedName }
       : {}),
     ...(entry.options.recoveryId ? { recoveryId: entry.options.recoveryId } : {}),
-    ...(entry.options.password === undefined ? {} : { password: entry.options.password }),
+    ...(entry.options.password === undefined
+      ? {}
+      : { openPassword: new DocumentPassword(entry.options.password) }),
   }
   // never saved: the deck holds what the disk does not
   markMetaDirty(session)
@@ -65,5 +68,12 @@ export async function openSlidesSeed(
   setImmediate(() => {
     if (!wc.isDestroyed()) wc.send('slides:deck-changed', { slides, size })
   })
-  return { path: '', slides, size, defaultFont: defaultFontOf(opened) }
+  return {
+    path: '',
+    slides,
+    size,
+    defaultFont: defaultFontOf(opened),
+    ...(entry.options.importedFrom ? { importedFrom: entry.options.importedFrom } : {}),
+    ...(entry.options.password !== undefined ? { encrypted: true } : {}),
+  }
 }

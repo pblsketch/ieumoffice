@@ -307,7 +307,19 @@ function setContentControl(
     const anyShell = doc.parsed.blocks.some((b) =>
       (b.sdtShells ?? (b.sdtShell ? [b.sdtShell] : [])).some((shell) => shell.tag === tag),
     )
-    if (!anyShell) return { error: `no content control is tagged ${tag}` }
+    if (!anyShell) {
+      // an inline (run-level) control is real and `docs read` lists it under
+      // inlineContentControls, so "no content control" would mislead; unwrap
+      // is a block-level op (genoffice#2554)
+      const inline = doc.parsed.blocks.some((b) =>
+        (b.inlineContentControls ?? []).some((c) => c.tag === tag),
+      )
+      if (inline)
+        return {
+          error: `the content control tagged ${tag} is inline (run-level); inline controls are reported but not unwrapped — unwrap_content_control works on block-level controls`,
+        }
+      return { error: `no content control is tagged ${tag}` }
+    }
     side.contentControls = { ...controls, unwrap: [...(controls.unwrap ?? []), { tag }] }
     return { output: `unwrap the content control tagged ${tag}` }
   }
@@ -891,6 +903,9 @@ export async function applyDocOps(
         pageSetup,
         extras,
         notes,
+        undefined,
+        // Scripted replacements supply literal HTML without an AI read session.
+        'literal-html',
       )
       // the in-app executor reports a target that matched nothing as a soft result; for a
       // scripted batch that is a wrong index, so the op counts as rejected

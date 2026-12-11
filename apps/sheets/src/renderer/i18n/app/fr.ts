@@ -631,6 +631,14 @@ export const fr = {
   appSavingEdits: 'Enregistrement de {count} modification(s)…',
   appSaveCanceled: 'Enregistrement annulé.',
   appSaved: 'Enregistré.',
+  appEditWhileSaving: 'Un enregistrement est en cours. Réessayez quand il sera terminé.',
+  appTypedWhileSaving:
+    'Les cellules saisies pendant l’enregistrement ne sont pas encore enregistrées.',
+  appChangeWhileSavingLost:
+    'Une modification faite pendant l’enregistrement n’a pas été conservée. Veuillez la refaire.',
+  appSaveOtherWorkbook:
+    'Cet enregistrement concernait un classeur qui n’est plus ouvert ; il a été annulé.',
+  appPictureSheetGone: 'La feuille sur laquelle l’image a été déposée n’existe plus.',
   appSaveFailed: "Impossible d'enregistrer le classeur.",
   appCfRuleUnsaveable:
     'Cette règle de mise en forme conditionnelle ne peut pas être enregistrée en xlsx — utilisez un autre type de règle.',
@@ -1393,6 +1401,8 @@ export const fr = {
   appBorderBottom: 'Bordure inférieure',
   appBorderLeft: 'Bordure gauche',
   appBorderRight: 'Bordure droite',
+  appBorderDiagonalDown: '＼ Diagonale descendante',
+  appBorderDiagonalUp: '／ Diagonale montante',
   appBorderNone: 'Aucune bordure',
   appBorderColor: 'Couleur de bordure',
   appGroupAlignment: 'Alignement',
@@ -1651,4 +1661,11 @@ export const fr = {
   appOdsImportNotice:
     "L'ODS a été ouvert en tant que copie xlsx. L'enregistrement écrira un fichier xlsx.",
   appOdsFormulasDropped: 'Seules les valeurs de {count} formules ont été conservées.',
+  appWorkbookLoadFailedTitle: 'Impossible d’ouvrir un nouveau classeur',
+  appWorkbookLoadFailedBody:
+    'La création ou le chargement du fichier du classeur a échoué. L’édition est suspendue pour éviter toute perte de données.',
+  appWorkbookLoadRetry: 'Réessayer',
+  appChartFilterApplied: 'Filtre appliqué : {value}',
+  appChartFilterCleared: 'Filtre effacé : {value}',
+  appChartFilterBroken: 'Cellule de filtre liée introuvable ; le filtre au clic a été effacé.',
 } satisfies Record<keyof typeof zh, string>

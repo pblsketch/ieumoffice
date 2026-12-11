@@ -33,11 +33,16 @@ const LATIN = [
   'Segoe UI',
   'Courier New',
   'Impact',
-  // title faces bundled with the design templates (./template-fonts.ts)
+  // faces bundled with the design templates (./template-fonts.ts)
   'Bebas Neue',
   'Space Grotesk',
   'Playfair Display',
   'Archivo Black',
+  'Archivo',
+  'IBM Plex Mono',
+  'Geist Mono',
+  'Source Serif 4',
+  'Poppins',
 ]
 
 export const BUILTIN_FONT_FAMILIES: readonly string[] = [

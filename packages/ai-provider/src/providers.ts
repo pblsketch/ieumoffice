@@ -40,6 +40,7 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     models: ['opus', 'sonnet', 'haiku'],
     defaultModel: '',
     keyPlaceholder: '',
+    needsCliPath: true,
   },
   {
     id: 'chatgpt',
@@ -61,18 +62,30 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     needsCliPath: true,
   },
   {
+    id: 'antigravity',
+    label: 'Antigravity',
+    // Populated at runtime from `agy acp` session/new metadata. Empty leaves
+    // the choice to the CLI's own default model.
+    models: [],
+    defaultModel: '',
+    keyPlaceholder: '',
+    needsCliPath: true,
+  },
+  {
     id: 'anthropic',
     label: 'Claude',
     // current lineup per platform.claude.com models overview (2026-10-27):
     // Sonnet 5.5 (2026-09-28) replaces Sonnet 5 as the speed/intelligence
     // default; it accepts only tool_choice auto/none, which is all this
-    // adapter sends. Fable needs data retention enabled on the org, otherwise
-    // the API answers model_not_available; every other id is served to any key.
+    // adapter sends. Fable 5.2 (2026-11) supersedes 5.1 at a lower price.
+    // Fable needs data retention enabled on the org, otherwise the API
+    // answers model_not_available; every other id is served to any key.
     models: [
       'claude-opus-5-5',
       'claude-sonnet-5-5',
-      'claude-fable-5-1',
+      'claude-fable-5-2',
       'claude-haiku-5-5',
+      'claude-fable-5-1',
       'claude-sonnet-5',
       'claude-opus-5',
       'claude-fable-5',
@@ -264,10 +277,15 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
   },
   {
     id: 'upstage',
-    label: 'Solar',
-    // GET api.upstage.ai/v1/models (2026-10-21); every id here answered a
+    label: 'Upstage Solar',
+    // GET api.upstage.ai/v1/models (2026-10-21); every id there answered a
     // tool call. Pro4 is the flagship, Mini4 the fast, cheap tier.
-    models: ['solar-pro4', 'solar-pro3', 'solar-mini4'],
+    // Mini 4.5 Preview (released 2026-11-23) is missing from that list, so it
+    // is named here: Upstage's model page lists tool calling, and it answered
+    // a chat in the app when typed in by hand (2026-11-26). From 2026-12-03
+    // Upstage routes the preview id to `solar-mini-4-5`, listed here under
+    // that id (see RETIRED_MODELS).
+    models: ['solar-pro4', 'solar-pro3', 'solar-mini-4-5', 'solar-mini4'],
     defaultModel: 'solar-pro4',
     keyPlaceholder: 'up_...',
   },
@@ -289,6 +307,7 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     models: [
       'openrouter/auto',
       'anthropic/claude-opus-5.5',
+      'anthropic/claude-fable-5.2',
       'anthropic/claude-sonnet-5',
       'openai/gpt-6-astra',
       'openai/gpt-6-sol',
@@ -414,6 +433,46 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     keyPlaceholder: 'sk-...',
   },
   {
+    id: 'siliconflow',
+    label: 'SiliconFlow',
+    // Lab-namespaced ids exactly as the pricing page and GET
+    // api.siliconflow.cn/v1/models (type=text&sub_type=chat) list them
+    // (2026-11-02); the rest of the catalog works as-is when typed in, and a
+    // Pro/<id> prefix selects the accelerated serving. OpenAI-compatible
+    // /chat/completions; docs: https://api-docs.siliconflow.cn. The CN and
+    // global platforms (api.siliconflow.com) do not share keys or base URLs.
+    models: [
+      'deepseek-ai/DeepSeek-V4.1-Flash',
+      'deepseek-ai/DeepSeek-V4-Pro',
+      'deepseek-ai/DeepSeek-V3.2',
+      'zai-org/GLM-5.3',
+      'zai-org/GLM-5.3-Flash',
+      'moonshotai/Kimi-K2.7-Code',
+      'Qwen/Qwen3.8-27B',
+    ],
+    defaultModel: 'deepseek-ai/DeepSeek-V4-Pro',
+    keyPlaceholder: 'sk-...',
+  },
+  {
+    id: 'ppio',
+    label: 'PPIO',
+    // Lowercase lab-namespaced ids exactly as GET <base>/models lists them for
+    // the OpenAI-compatible endpoint (2026-11-02); the rest of the catalog
+    // works as-is when typed in. Docs: https://ppio.com/docs/model/llm — the
+    // official SDK base_url is https://api.ppio.com/openai, so the chat
+    // endpoint rides /openai/v1.
+    models: [
+      'deepseek/deepseek-v4.1-flash',
+      'deepseek/deepseek-v4-pro',
+      'moonshotai/kimi-k3',
+      'zai-org/glm-5.3',
+      'qwen/qwen3.8-max',
+      'minimax/minimax-m3.1-flash',
+    ],
+    defaultModel: 'deepseek/deepseek-v4.1-flash',
+    keyPlaceholder: 'sk-...',
+  },
+  {
     id: 'opencode-zen',
     label: 'OpenCode Zen',
     // Pay-as-you-go gateway (opencode.ai/docs/zen); ids exactly as GET
@@ -424,6 +483,7 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
       'claude-sonnet-5',
       'claude-opus-5-5',
       'claude-opus-5',
+      'claude-fable-5-2',
       'claude-fable-5-1',
       'claude-haiku-5-5',
       'gemini-3.7-flash',
@@ -470,6 +530,37 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     ],
     defaultModel: 'kimi-k2.7-code',
     keyPlaceholder: 'API Key',
+  },
+  {
+    id: 'commandcode',
+    label: 'Command Code',
+    // Coding-plan gateway (commandcode.ai/docs/provider): one key serves
+    // OpenAI Chat Completions and Anthropic Messages at
+    // api.commandcode.ai/provider/v1; every plan except the $1 Go tier has
+    // API access (GOAT = $10/month). Vendor-prefixed ids exactly as the CLI
+    // model reference lists them (2026-11-03); the rest of the catalog works
+    // as-is when typed in. Claude ids answer only on /v1/messages, so they
+    // ride the Anthropic route. GPT-5.4+/6 call tools only over the Responses
+    // API, which this route does not take, so GPT and Grok stay out as on the
+    // OpenCode tiers.
+    models: [
+      'zai-org/GLM-5.3',
+      'zai-org/GLM-5.2',
+      'deepseek/deepseek-v4-pro',
+      'deepseek/deepseek-v4.1-flash',
+      'deepseek/deepseek-v4-flash',
+      'moonshotai/Kimi-K2.7-Code',
+      'moonshotai/Kimi-K3',
+      'Qwen/Qwen3.8-Max',
+      'Qwen/Qwen3.8-27B',
+      'MiniMaxAI/MiniMax-M3',
+      'minimax/minimax-m3.1-flash',
+      'tencent/hy3-paid',
+      'google/gemini-3.8-flash',
+      'google/gemini-3.7-flash',
+    ],
+    defaultModel: 'zai-org/GLM-5.3',
+    keyPlaceholder: 'CMD API key',
   },
   {
     id: 'custom',
@@ -577,18 +668,34 @@ export function headlessSubscriptionOn(
 }
 
 /**
- * Providers that run on the user's subscription, in the order `auto` tries
- * them. ChatGPT reached directly comes before Codex: both draw on the same
- * ChatGPT plan, and the direct one starts no program and has no shell tool.
+ * Providers that run on the user's subscription, in `auto` preference order
+ * for interactive surfaces (Basic AI Panel and Agent Mode).
+ * `AI_BRAIN_SUBSCRIPTION_PROVIDERS` (= `AI_BATCH_SUBSCRIPTION_PROVIDERS`) is
+ * the subset allowed for non-interactive batch jobs (PDF/EPUB document jobs)
+ * and headless CLI commands; Antigravity runs strictly interactively via ACP.
  */
 export const AI_SUBSCRIPTION_PROVIDERS: readonly AiSubscriptionProviderId[] = [
   'claude-code',
   'chatgpt',
   'codex',
+  'antigravity',
 ]
 
+/** Subscription providers eligible for batch jobs and headless single-turn calls */
+export const AI_BRAIN_SUBSCRIPTION_PROVIDERS: readonly AiSubscriptionProviderId[] = [
+  'claude-code',
+  'chatgpt',
+  'codex',
+]
+
+export const AI_BATCH_SUBSCRIPTION_PROVIDERS = AI_BRAIN_SUBSCRIPTION_PROVIDERS
+
 /** The subscription providers behind a vendor CLI */
-export const AI_SUBSCRIPTION_CLIS: readonly AiSubscriptionCliId[] = ['claude-code', 'codex']
+export const AI_SUBSCRIPTION_CLIS: readonly AiSubscriptionCliId[] = [
+  'claude-code',
+  'codex',
+  'antigravity',
+]
 
 /** A subscription provider behind a vendor CLI (found, installed, updated and signed in through the program) */
 export function isSubscriptionCli(id: unknown): id is AiSubscriptionCliId {
@@ -602,7 +709,11 @@ export function isSubscriptionCli(id: unknown): id is AiSubscriptionCliId {
  */
 export function sanitizeMeteredAccepted(stored: unknown): Record<AiSubscriptionCliId, boolean> {
   const raw = isRecord(stored) ? stored : {}
-  return { 'claude-code': raw['claude-code'] === true, codex: raw.codex === true }
+  return {
+    'claude-code': raw['claude-code'] === true,
+    codex: raw.codex === true,
+    antigravity: raw.antigravity === true,
+  }
 }
 
 /**
@@ -650,6 +761,7 @@ const KNOWN_SETTINGS_FIELDS: Record<keyof AiSettings | keyof LegacyAiSettings, t
   subscriptionNoticeVersion: true,
   pdfSendNoticeSeen: true,
   internetTools: true,
+  skipAddressCheck: true,
   apiKey: true,
   model: true,
   baseUrl: true,
@@ -737,6 +849,13 @@ const RETIRED_MODELS: Partial<Record<AiProviderId, Record<string, string>>> = {
   glm: { 'glm-5-turbo': 'glm-5.3-flash' },
   // deprecated 2026-10-08; Google routes its requests to 3.8 Flash
   gemini: { 'gemini-3.7-flash': 'gemini-3.8-flash' },
+  // the free variant OpenRouter withdrew (gone from its list since 2026-11-02);
+  // the next tested free model, so a free connection stays free
+  openrouter: {
+    'nvidia/nemotron-3-super-120b-a12b:free': 'nvidia/nemotron-3-ultra-550b-a55b:free',
+  },
+  // the preview id Upstage has routed to the released model since 2026-12-03
+  upstage: { 'solar-mini-4-5-preview': 'solar-mini-4-5' },
 }
 
 /**
@@ -919,6 +1038,9 @@ export function resolveAiSettings(stored: unknown, defaults: AiSettings): AiSett
         : 0,
     ...((settings.internetTools ?? defaults.internetTools) === false
       ? { internetTools: false }
+      : {}),
+    ...((settings.skipAddressCheck ?? defaults.skipAddressCheck) === true
+      ? { skipAddressCheck: true }
       : {}),
     // clamped on read: a hand-edited settings file with an absurd cap must not be
     // forwarded to the endpoint verbatim

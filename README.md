@@ -90,11 +90,11 @@ AI는 **이미 쓰고 있는 Claude 구독이나 ChatGPT 요금제**로 돌아�
   만들어집니다.
 - **터미널 명령어(`ieumoffice`), MCP 서버, 에이전트 스킬**: 코딩 에이전트가 같은
   파일을 읽고 만들고 고칠 수 있습니다.
-- **화면 언어 21개.** 한국어와 영어는 직접 썼고, 나머지 19개는 기계 번역입니다.
+- **화면 언어 22개.** 한국어와 영어는 직접 썼고, 나머지 20개는 기계 번역입니다.
 
-배포하는 운영체제는 **Windows**이고, **Mac용 베타**(Apple Silicon과 Intel)와
-**Linux(64비트 x64)용 베타**가 따로 있습니다. Mac판과 Linux판은 개발자가 직접
-확인하지 못했습니다. 문제가 있으면
+배포하는 운영체제는 **Windows**, **Mac**(Apple Silicon과 Intel),
+**Linux(64비트 x64)**입니다. Mac판과 Linux판은 개발자가 직접
+확인하지 못하고 사용자 보고로 확인합니다. 문제가 있으면
 [이슈](https://github.com/pblsketch/ieumoffice/issues)로 알려 주세요.
 
 ## 구독 연결하기
@@ -255,7 +255,7 @@ MCP 도구 호출은 화면을 보는 사람이 아니라 프로그램이 보내
 실행**을 눌러야 설치가 시작됩니다(문구는 Windows 버전에 따라 조금 다릅니다).
 설치 파일은 반드시 이 저장소의 릴리스 페이지에서만 받으세요.
 
-### Mac (베타)
+### Mac
 
 같은 릴리스 페이지에 두 가지로 올라옵니다. 둘 다 macOS 12 이상용입니다.
 
@@ -265,21 +265,16 @@ MCP 도구 호출은 화면을 보는 사람이 아니라 프로그램이 보내
 내 Mac이 어느 쪽인지는 Apple 메뉴 → **이 Mac에 관하여**의 "칩"(Apple M…) 또는
 "프로세서"(Intel …) 칸에서 봅니다.
 
-Mac판에는 Apple 개발자 서명이 없어서 처음 열 때 macOS가 "확인할 수 없다"고
-경고합니다. 처음 한 번만 아래처럼 허용하면 됩니다.
+Mac판은 0.13.5부터 Apple Developer ID로 서명하고 Apple의 공증을 받습니다.
+그래서 "확인할 수 없다"는 경고 없이 열립니다.
 
 1. dmg를 열고 **IeumOffice**를 **응용 프로그램** 폴더로 끌어다 놓습니다.
-2. 응용 프로그램 폴더에서 IeumOffice를 엽니다. 경고 창이 뜨면 **완료**를 누릅니다.
-3. **시스템 설정 → 개인정보 보호 및 보안**을 열고 아래쪽의 "IeumOffice이(가)
-   차단되었습니다" 옆 **그래도 열기**를 누른 뒤 Mac 암호를 넣습니다.
-4. 다시 뜨는 창에서 **열기**를 누릅니다. 이후로는 경고 없이 열립니다.
+2. 응용 프로그램 폴더에서 IeumOffice를 엽니다. 인터넷에서 받은 앱을 열지 묻는
+   창이 처음 한 번 뜨면 **열기**를 누릅니다.
 
-"손상되었기 때문에 열 수 없습니다"라고 나오면 휴지통으로 옮기지 말고, 터미널에서
-아래 한 줄을 실행한 뒤 다시 엽니다(인터넷에서 받은 파일에 붙는 표시를 지웁니다).
-
-```sh
-xattr -dr com.apple.quarantine /Applications/IeumOffice.app
-```
+0.13.4 이하의 Mac판에는 서명이 없습니다. 그 버전을 직접 설치하면 처음 열 때
+경고가 뜨고, **시스템 설정 → 개인정보 보호 및 보안**의 **그래도 열기**로 허용해야
+합니다. 이미 설치한 앱은 업데이트로 그대로 새 버전을 받습니다.
 
 Mac판에서 다른 점:
 
@@ -289,12 +284,19 @@ Mac판에서 다른 점:
   이렇게 되고, 디스크 이미지에서 바로 연 앱이나 쓰기 권한이 없는 폴더의 앱은
   다운로드 페이지를 엽니다. 이 기능이 없는 예전 버전에서 올라올 때는 한 번만 새
   dmg를 받아 덮어 설치합니다.
-- AI 연결 카드에 **설치 버튼이 없습니다.** "공식 설치 안내" 링크를 따라 Claude
-  Code나 Codex를 설치합니다.
+- AI 연결 카드에 **설치 버튼이 없습니다.** 터미널에서 직접 설치합니다. Claude
+  Code는 `curl -fsSL https://claude.ai/install.sh | bash`, Codex는
+  `npm install -g @openai/codex`입니다. 카드의 "공식 설치 안내" 링크에도 같은
+  안내가 있습니다.
+- **터미널에만 등록된 경로는 앱에 전달되지 않습니다.** Mac에서 Dock이나 응용
+  프로그램 폴더로 연 앱은 `~/.zshrc`가 설정한 PATH를 물려받지 않습니다. 대신 앱이
+  설치 프로그램과 패키지 관리자가 쓰는 자리(`~/.local/bin`, Homebrew, MacPorts,
+  nvm·fnm·volta·asdf·mise, npm 전역 설치 폴더)를 직접 찾습니다. 그래도 찾지 못하면
+  **설정 → AI → 고급**에서 그 프로그램의 실행 파일 경로를 적을 수 있습니다.
 - 로그인은 브라우저에서 끝납니다. 브라우저가 코드를 붙여 넣으라고 하면 터미널에서
   `claude auth login` 또는 `codex login`을 직접 실행합니다.
 
-### Linux (베타)
+### Linux
 
 같은 릴리스 페이지에 64비트(x86_64) Linux용 파일 세 가지가 올라옵니다.
 
@@ -312,7 +314,7 @@ Linux판에서 다른 점:
   버전이 나오면 알려 주고 다운로드 페이지를 엽니다.
 - Mac판과 마찬가지로 AI 연결 카드에 **설치 버튼이 없으며**, 로그인 코드를 붙여
   넣어야 할 때는 터미널에서 `claude auth login` 또는 `codex login`을 직접
-  실행합니다.
+  실행합니다. 설치 명령과 실행 파일을 찾는 자리도 Mac판과 같습니다.
 
 데스크톱 앱 없이 터미널 명령어만 쓰려면(화면이 없는 서버, AI 에이전트의 작업
 공간) 같은 릴리스의 명령줄 묶음 `ieumoffice-cli_<버전>_linux-x64.tar.gz`를
@@ -374,7 +376,7 @@ Actions에서 "macOS build"를, Linux 패키지는 "Linux build"를 실행해 �
 
 ## 알려진 한계
 
-- **Windows와 Mac(베타, Apple Silicon·Intel)·Linux x64(베타)만 지원합니다.**
+- **Windows, Mac(Apple Silicon·Intel), Linux x64만 지원합니다.**
   Mac판과 Linux판은 개발자가 직접 확인하지 못하고 사용자들의 보고로 확인합니다.
 - **설치 파일에 서명이 없습니다.** 위에서 설명한 대로입니다. Mac판은 그래서
   Apple의 업데이트 장치 대신 앱이 직접 새 버전으로 바꿔 끼웁니다.
@@ -395,8 +397,10 @@ Actions에서 "macOS build"를, Linux 패키지는 "Linux build"를 실행해 �
   따릅니다. Claude Code와 Codex는 별도의 프로그램이라 프록시 환경
   변수(`HTTPS_PROXY` 등)만 봅니다. Windows에만 설정해 둔 프록시는 전달되지
   않습니다.
-- **이미지 생성에는 키가 필요합니다.** 위에서 설명한 대로입니다.
-- **번역.** 화면 언어 21개 가운데 19개는 기계 번역이고, 그 언어를 쓰는 사람이
+- **이미지 생성에는 키나 ChatGPT 유료 요금제가 필요합니다.** 이미지 제공업체의
+  키를 넣었거나, 이 PC의 Codex 프로그램이 ChatGPT 유료 요금제(Plus 이상)로
+  로그인되어 있어야 합니다. 위에서 설명한 대로입니다.
+- **번역.** 화면 언어 22개 가운데 20개는 기계 번역이고, 그 언어를 쓰는 사람이
   검토하지 않았습니다.
 - **가리기가 닿지 않는 곳이 있습니다.** 파워포인트·마크다운·HTML 편집기에서 AI에게
   가린 부분은 다른 편집기에 첨부하거나 홈에서 물을 때도 가려지지만, 워드 문서의
@@ -430,9 +434,12 @@ OpenAI에 전송됩니다(API 키를 넣었다면 그 회사로). 그 내용이 
 Parallel과 DuckDuckGo로, 업데이트 확인은 GitHub로 갑니다. 편집기나 앱이
 비정상으로 꺼지면 그 시각, 종류, 이유, 어느 편집기였는지와 그때의 메모리
 사용량(숫자만)을 데이터 폴더의 `crash-log.jsonl`에 적습니다. PC나 앱의
-메모리가 바닥나도 같은 숫자를 한 줄 적습니다. 앱이 통째로 꺼졌을 때를 알아보려고
+메모리가 바닥나도 같은 숫자를 한 줄 적습니다. AI가 문서를 고치다 앱이 스스로 멈춘 때에는
+멈춘 까닭을 낱말과 횟수로 한 줄 적습니다. 앱이 통째로 꺼졌을 때를 알아보려고
 켜져 있는 동안 30초마다 메모리 숫자를 `crash-heartbeat.json`에 적어 둡니다. 문서 내용, 파일 이름, 경로는 적지
-않고 어디에도 보내지 않습니다. 전체 목록은 [PRIVACY.md](PRIVACY.md)(영어)에 있습니다.
+않고 어디에도 보내지 않습니다.
+
+모바일 앱의 문서 스캔 기능은 찍은 사진과 인식한 글자를 기기 안에서만 처리하고 밖으로 보내지 않습니다. 다만 Android판은 Google ML Kit(문서 스캐너·글자 인식)을 쓰며, ML Kit SDK가 기기 정보·앱 버전·설치별 진단 식별자·성능·API 설정·입출력 크기·오류 코드 같은 사용 지표를 Google로 보냅니다(끄는 기능 없음). iOS판은 Apple 내장 기능을 써서 지표를 보내지 않습니다. 전체 목록은 [PRIVACY.md](PRIVACY.md)(영어)에 있습니다.
 
 ## 기여와 문제 신고
 
@@ -450,11 +457,16 @@ Parallel과 DuckDuckGo로, 업데이트 확인은 GitHub로 갑니다. 편집기
 - [@CauchyRiemannEquations](https://github.com/CauchyRiemannEquations) — HTML 수식 편집
 - [@dossamlab](https://github.com/dossamlab) — 엑셀 PDF 내보내기
 - [@hahadark](https://github.com/hahadark) — 제어된 폴더 액세스 첫 실행 멈춤
+- [@HubInSoft](https://github.com/HubInSoft) — 마인드맵에 캡처 붙여 넣기
 - [@hunkim](https://github.com/hunkim) — Upstage Solar 연결, 시험 개선
+- [@jmkim](https://github.com/jmkim) — 네트워크 폴더 저장, 문서 열기 속도
+- [@kimisjun](https://github.com/kimisjun) — 마인드맵 명령줄·MCP
 - [@Neosiki](https://github.com/Neosiki) — CLI·HWP·ODT 수정
+- [@ryu982](https://github.com/ryu982) — 휠 확대·축소 5%씩
 - [@thecodinglog](https://github.com/thecodinglog) — 엑셀 수식 입력줄·셀 메뉴
 - [@wlsgur11](https://github.com/wlsgur11) — 마크다운 내보내기
 - [@wonby1n](https://github.com/wonby1n) — EPUB MCP 읽기
+- [@yazzang-homelab](https://github.com/yazzang-homelab) — 한글 문서 읽기·확인 명령
 
 ## 라이선스와 출처
 

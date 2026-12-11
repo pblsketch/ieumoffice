@@ -43,6 +43,7 @@ import {
 } from './chart-text-scale'
 import type { ChartAxisText, ChartTextBox } from './chart-text-scale'
 import { useWorkbookMediaUrl } from './workbook-media'
+import type { ChartFilterBinding } from './interactive-bindings'
 
 type UniverRuntime = ReturnType<typeof createUniver>
 type ActiveWorkbook = NonNullable<ReturnType<UniverRuntime['univerAPI']['getActiveWorkbook']>>
@@ -149,6 +150,9 @@ function shapeRunStyle(run: ShapeParagraph['runs'][number] | undefined, withDeco
     ...(run.bold ? { fontWeight: 700 } : {}),
     ...(run.italic ? { fontStyle: 'italic' } : {}),
     ...(withDecoration && run.underline ? { textDecoration: 'underline' } : {}),
+    ...(withDecoration && run.underline && run.underlineStyle === 'dbl'
+      ? { textDecorationStyle: 'double' as const }
+      : {}),
     ...(run.size ? { fontSize: shapeRunFontSize(run.size) } : {}),
     ...(withDecoration && run.caps === 'all' ? { textTransform: 'uppercase' as const } : {}),
     ...(withDecoration && run.caps === 'small' ? { fontVariantCaps: 'small-caps' as const } : {}),
@@ -203,12 +207,106 @@ export function installedVisualFrames(sheetId: string): readonly InstalledVisual
   return installedFrames.get(sheetId) ?? []
 }
 
+export interface ChartClickFilterBindingState {
+  readonly binding: ChartFilterBinding
+  readonly activeValue: string | null
+}
+
+/// Optional cross-filtering controller wired into floating chart visuals.
+/// When a chart matches a `ChartFilterBinding` and neither the inline editor
+/// nor the Format Pane is open, clicking a bar, slice, or data point writes
+/// that category (or `binding.allValue` on toggle) to the linked filter cell.
+export interface ChartClickFilterController {
+  readonly resolve: (chart: {
+    readonly visualId: string
+    readonly chartPath?: string | undefined
+    readonly sheetId: string
+    readonly title?: string | undefined
+  }) => ChartClickFilterBindingState | null
+  readonly isFormatPaneOpen?: ((() => boolean) | boolean) | undefined
+  readonly onApplyFilter: (binding: ChartFilterBinding, nextValue: string) => void
+  readonly onRequestBind?: ((editKey: string) => void) | undefined
+  readonly onUnbindFilter?: ((binding: ChartFilterBinding) => void) | undefined
+  readonly subscribe?: ((notify: () => void) => () => void) | undefined
+  readonly getVersion?: (() => number) | undefined
+}
+
+export interface ChartClickFilterInteraction {
+  readonly activeCategory: string | null
+  readonly onFilterCategory: (categoryLabel: string) => void
+}
+
+const NOOP_SUBSCRIBE = (): (() => void) => () => undefined
+const ZERO_VERSION = (): number => 0
+
+/// Returns true for categorical chart families that support click cross-filtering
+/// (`column`, `bar`, `pie`, `doughnut`, `line`, `area`, `combo`), excluding
+/// `scatter` and `radar`.
+export function isClickFilterableChart(chart: Pick<ChartMetadata, 'chartTypes'>): boolean {
+  const types = chart.chartTypes
+  if (types.length === 0) return false
+  if (types.includes('pieChart') || types.includes('doughnutChart')) return true
+  if (types.includes('barChart')) return true
+  if (types.includes('scatterChart') || types.includes('radarChart')) return false
+  return types.includes('lineChart') || types.includes('areaChart')
+}
+
+export function isChartFilterActive(
+  binding: Pick<ChartFilterBinding, 'allValue'>,
+  activeValue: string | null | undefined,
+): boolean {
+  const current = (activeValue ?? '').trim()
+  return current.length > 0 && current !== binding.allValue.trim()
+}
+
+/// Computes the next value to write to the filter cell when a category is
+/// clicked: toggles back to `binding.allValue` if that category is already active.
+export function nextChartFilterValue(
+  binding: Pick<ChartFilterBinding, 'allValue'>,
+  activeValue: string | null | undefined,
+  categoryLabel: string,
+): string {
+  const clicked = categoryLabel.trim()
+  if (clicked.length === 0) return binding.allValue
+  const current = (activeValue ?? '').trim()
+  return current === clicked ? binding.allValue : clicked
+}
+
+function filterTargetClass(
+  clickFilter: ChartClickFilterInteraction | undefined,
+  categoryLabel: string | undefined,
+  baseClass?: string,
+): string | undefined {
+  const trimmed = categoryLabel?.trim() ?? ''
+  if (!clickFilter || trimmed.length === 0) return baseClass
+  const classes = baseClass ? [baseClass, 'chart-filter-target'] : ['chart-filter-target']
+  if (clickFilter.activeCategory !== null) {
+    classes.push(
+      trimmed === clickFilter.activeCategory.trim() ? 'chart-filter-active' : 'chart-filter-dimmed',
+    )
+  }
+  return classes.join(' ')
+}
+
+function filterHitProps(
+  clickFilter: ChartClickFilterInteraction | undefined,
+  categoryLabel: string | undefined,
+): { 'data-chart-filter-hit'?: 'true'; 'data-filter-category'?: string } {
+  const trimmed = categoryLabel?.trim() ?? ''
+  if (!clickFilter || trimmed.length === 0) return {}
+  return {
+    'data-chart-filter-hit': 'true',
+    'data-filter-category': trimmed,
+  }
+}
+
 export function installWorkbookVisuals(
   runtime: UniverRuntime,
   file: VisualHost,
   sheetId: string,
   chartEditing?: ChartEditing,
   shapeEditing?: ShapeEditing,
+  chartClickFilter?: ChartClickFilterController,
 ): Disposable[] {
   const workbook = runtime.univerAPI.getActiveWorkbook()
   if (!workbook) return []
@@ -345,6 +443,7 @@ export function installWorkbookVisuals(
                 worksheet={worksheet}
                 allowText={isEditableShape(visual)}
                 chartEditing={chartEditing}
+                chartClickFilter={chartClickFilter}
                 onEdit={shapeEditing.onEdit}
                 frame={frame}
               />
@@ -356,6 +455,7 @@ export function installWorkbookVisuals(
                 file={file}
                 visual={visual}
                 chartEditing={chartEditing}
+                chartClickFilter={chartClickFilter}
                 frame={frame}
               />
             </div>
@@ -578,11 +678,13 @@ function WorkbookVisual({
   file,
   visual,
   chartEditing,
+  chartClickFilter,
   frame,
 }: {
   readonly file: VisualHost
   readonly visual: WorkbookVisualObject
   readonly chartEditing?: ChartEditing | undefined
+  readonly chartClickFilter?: ChartClickFilterController | undefined
   readonly frame?: ShapeFrame | undefined
 }): React.JSX.Element {
   if (visual.kind === 'chart' && visual.chart) {
@@ -591,7 +693,9 @@ function WorkbookVisual({
         chart={visual.chart}
         visualId={visual.id}
         chartPath={visual.chartPath}
+        sheetId={visual.sheetId}
         chartEditing={chartEditing}
+        chartClickFilter={chartClickFilter}
         frame={frame}
       />
     )
@@ -906,6 +1010,7 @@ function EditableShapeVisual({
   worksheet,
   allowText,
   chartEditing,
+  chartClickFilter,
   onEdit,
   frame,
 }: {
@@ -914,6 +1019,7 @@ function EditableShapeVisual({
   readonly worksheet: UniverWorksheet
   readonly allowText: boolean
   readonly chartEditing?: ChartEditing | undefined
+  readonly chartClickFilter?: ChartClickFilterController | undefined
   readonly onEdit: (visualId: string, changes: ShapeEditChanges) => void
   readonly frame?: ShapeFrame | undefined
 }): React.JSX.Element {
@@ -1138,8 +1244,12 @@ function EditableShapeVisual({
       }}
       onPointerDown={(event) => {
         if (textEditing || event.button !== 0) return
-        // Chart editor buttons/inputs keep their own interactions.
-        if ((event.target as HTMLElement).closest('button, .chart-editor')) return
+        // Chart editor buttons/inputs and active click-filter hits keep their own interactions.
+        if (
+          (event.target as Element).closest('button, .chart-editor, [data-chart-filter-hit="true"]')
+        ) {
+          return
+        }
         if (event.shiftKey) {
           event.preventDefault()
           event.stopPropagation()
@@ -1273,7 +1383,9 @@ function EditableShapeVisual({
           chart={visual.chart}
           visualId={visual.id}
           chartPath={visual.chartPath}
+          sheetId={visual.sheetId}
           chartEditing={chartEditing}
+          chartClickFilter={chartClickFilter}
           frame={frame}
           onRemove={() => {
             onEdit(visual.id, { remove: true })
@@ -1883,6 +1995,7 @@ function narrowSelection(
 interface ChartElementProps {
   readonly onElement?: ((element: ChartElementRef) => void) | undefined
   readonly selectedEl?: ChartElementRef | null | undefined
+  readonly clickFilter?: ChartClickFilterInteraction | undefined
 }
 
 function isSelectedPoint(
@@ -1898,11 +2011,14 @@ function isSelectedPoint(
   return false
 }
 
-function ChartVisual({
+export function ChartVisual({
   chart: sourceChart,
   visualId,
   chartPath,
+  sheetId,
   chartEditing,
+  chartClickFilter,
+  formatPaneOpen,
   frame,
   onRemove,
   openEditorSignal = 0,
@@ -1910,7 +2026,10 @@ function ChartVisual({
   readonly chart: ChartMetadata
   readonly visualId: string
   readonly chartPath?: string | undefined
+  readonly sheetId?: string | undefined
   readonly chartEditing?: ChartEditing | undefined
+  readonly chartClickFilter?: ChartClickFilterController | undefined
+  readonly formatPaneOpen?: boolean | undefined
   /// Unzoomed frame size; the rendered figure over it is the sheet zoom.
   readonly frame?: ShapeFrame | undefined
   readonly onRemove?: (() => void) | undefined
@@ -1925,6 +2044,11 @@ function ChartVisual({
   }, [openEditorSignal])
   const selectedEl = useSyncExternalStore(subscribeChartElementSelection, () =>
     selectedChartElement?.visualId === visualId ? selectedChartElement.element : null,
+  )
+  // Re-render when external filter cell values or binding definitions change.
+  useSyncExternalStore(
+    chartClickFilter?.subscribe ?? NOOP_SUBSCRIBE,
+    chartClickFilter?.getVersion ?? ZERO_VERSION,
   )
   // In-memory charts (session adds, demo) bake edits into the visual itself,
   // so only file charts carry a pending overlay.
@@ -2129,9 +2253,48 @@ function ChartVisual({
     titleColor: categoryAxisSide?.titleColor,
   }
   const plotAreaFill = chart.plotAreaFill
+  const supportsClickFilter = isClickFilterableChart(chart)
+  const filterState =
+    supportsClickFilter && chartClickFilter
+      ? chartClickFilter.resolve({
+          visualId,
+          chartPath,
+          sheetId: sheetId ?? '',
+          title: chart.title,
+        })
+      : null
+  const formatPaneActive =
+    formatPaneOpen === true ||
+    (typeof chartClickFilter?.isFormatPaneOpen === 'function'
+      ? chartClickFilter.isFormatPaneOpen()
+      : chartClickFilter?.isFormatPaneOpen === true)
+  const filterModeActive = filterState !== null && !isEditing && !formatPaneActive
+  const activeFilterValue =
+    filterState && isChartFilterActive(filterState.binding, filterState.activeValue)
+      ? (filterState.activeValue ?? '').trim()
+      : null
+  const clickFilterProp: ChartClickFilterInteraction | undefined =
+    filterModeActive && filterState && chartClickFilter
+      ? {
+          activeCategory: activeFilterValue,
+          onFilterCategory: (categoryLabel: string) => {
+            const nextValue = nextChartFilterValue(
+              filterState.binding,
+              filterState.activeValue,
+              categoryLabel,
+            )
+            chartClickFilter.onApplyFilter(filterState.binding, nextValue)
+          },
+        }
+      : undefined
+  const figureClassName = [
+    'xlsx-chart',
+    ...(filterModeActive ? ['xlsx-chart-filterable'] : []),
+    ...(activeFilterValue !== null ? ['xlsx-chart-filtered'] : []),
+  ].join(' ')
   return (
     <figure
-      className="xlsx-chart"
+      className={figureClassName}
       style={areaStyle}
       onClick={() => {
         if (selectedEl) setChartElementSelection(visualId, null)
@@ -2149,6 +2312,20 @@ function ChartVisual({
           : undefined
       }
     >
+      {filterState && (
+        <span
+          className={
+            activeFilterValue !== null
+              ? 'chart-filter-badge chart-filter-badge-active'
+              : 'chart-filter-badge'
+          }
+          data-tip={filterState.binding.target}
+        >
+          {activeFilterValue !== null
+            ? `${t('dlgChartClickFilterBadge')}: ${activeFilterValue}`
+            : t('dlgChartClickFilterBadge')}
+        </span>
+      )}
       {canEdit && !isEditing && (
         <button
           className="chart-edit-button"
@@ -2207,6 +2384,7 @@ function ChartVisual({
             categoryFormat={categoryFormat}
             onElement={selectElement}
             selectedEl={selectedEl}
+            clickFilter={clickFilterProp}
           />
         ) : isRadar ? (
           <RadarChart
@@ -2250,6 +2428,7 @@ function ChartVisual({
             plotAreaFill={plotAreaFill}
             onElement={selectElement}
             selectedEl={selectedEl}
+            clickFilter={clickFilterProp}
           />
         ) : isLine ? (
           <LineChart
@@ -2268,6 +2447,7 @@ function ChartVisual({
             plotAreaFill={plotAreaFill}
             onElement={selectElement}
             selectedEl={selectedEl}
+            clickFilter={clickFilterProp}
           />
         ) : (
           <BarChart
@@ -2296,6 +2476,7 @@ function ChartVisual({
             plotAreaFill={plotAreaFill}
             onElement={selectElement}
             selectedEl={selectedEl}
+            clickFilter={clickFilterProp}
           />
         )}
         {!isPie &&
@@ -2340,6 +2521,31 @@ function ChartVisual({
                         dataLabels: labelsOn ? 'none' : isPie ? 'category-percent' : 'value',
                       }),
                   },
+                ]
+              : []),
+            ...(supportsClickFilter
+              ? [
+                  filterState
+                    ? {
+                        label: t('dlgChartClickFilterUnbind'),
+                        action: () => {
+                          if (chartClickFilter?.onUnbindFilter) {
+                            chartClickFilter.onUnbindFilter(filterState.binding)
+                          } else {
+                            chartDialogListener?.(editKey, 'format')
+                          }
+                        },
+                      }
+                    : {
+                        label: t('dlgChartClickFilterBind'),
+                        action: () => {
+                          if (chartClickFilter?.onRequestBind) {
+                            chartClickFilter.onRequestBind(editKey)
+                          } else {
+                            chartDialogListener?.(editKey, 'format')
+                          }
+                        },
+                      },
                 ]
               : []),
             ...(onRemove
@@ -2419,16 +2625,7 @@ function VisualContextMenu({
   // Outside press / window blur / shell chrome press — the shared dismissal
   // (the click-through backdrop below stays as belt and braces). The menu is
   // portaled to the body, so the inside guard must be its own element.
-  useDismissablePopover(true, onClose, { inside: () => [menuRef.current] })
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') closeRef.current()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  useDismissablePopover(true, onClose, { inside: () => [menuRef.current], escape: true })
   // Portal to the body: the float-DOM container clips overflowing children.
   return createPortal(
     <div
@@ -2942,6 +3139,7 @@ export function BarChart({
   plotAreaFill,
   onElement,
   selectedEl,
+  clickFilter,
 }: {
   readonly seriesList: readonly ChartSeries[]
   /// chart.series index of each seriesList entry (selection targets).
@@ -3039,6 +3237,22 @@ export function BarChart({
         onElement(narrowSelection(selectedEl ?? null, chartIndex(seriesIndex), pointIndex))
       }
     : undefined
+  const categoryLabelAt = (index: number): string =>
+    (categories[index] ?? primary.categories[index] ?? '').trim()
+  const barClickHandler = (
+    seriesIndex: number,
+    pointIndex: number,
+  ): ((event: React.MouseEvent) => void) | undefined => {
+    if (clickFilter) {
+      const label = categoryLabelAt(pointIndex)
+      if (label.length === 0) return undefined
+      return (event) => {
+        event.stopPropagation()
+        clickFilter.onFilterCategory(label)
+      }
+    }
+    return pickBar ? (event) => pickBar(event, seriesIndex, pointIndex) : undefined
+  }
   const barStroke = (seriesIndex: number, pointIndex: number): Record<string, string> =>
     isSelectedPoint(selectedEl, chartIndex(seriesIndex), pointIndex)
       ? { stroke: '#107C41', strokeWidth: '2' }
@@ -3229,8 +3443,10 @@ export function BarChart({
                     width={Math.abs(share) * plotWidth}
                     height={barHeight}
                     fill={seriesColor(series, seriesIndex)}
+                    className={filterTargetClass(clickFilter, categoryLabelAt(index))}
+                    {...filterHitProps(clickFilter, categoryLabelAt(index))}
                     {...barStroke(seriesIndex, index)}
-                    onClick={pickBar ? (event) => pickBar(event, seriesIndex, index) : undefined}
+                    onClick={barClickHandler(seriesIndex, index)}
                   />
                 )
               })}
@@ -3429,8 +3645,10 @@ export function BarChart({
                   width={barWidth}
                   height={height}
                   fill={seriesColor(series, seriesIndex)}
+                  className={filterTargetClass(clickFilter, categoryLabelAt(index))}
+                  {...filterHitProps(clickFilter, categoryLabelAt(index))}
                   {...barStroke(seriesIndex, index)}
-                  onClick={pickBar ? (event) => pickBar(event, seriesIndex, index) : undefined}
+                  onClick={barClickHandler(seriesIndex, index)}
                 />
               )
             })}
@@ -3524,6 +3742,28 @@ export function BarChart({
                   color={line.markerColor}
                 />
               ))}
+          {clickFilter &&
+            line.segments.flat().map((index) => {
+              const label = categoryLabelAt(index)
+              if (label.length === 0) return null
+              const isActive =
+                clickFilter.activeCategory !== null && label === clickFilter.activeCategory.trim()
+              return (
+                <circle
+                  key={`filter-pt-${index}`}
+                  cx={comboX(index)}
+                  cy={line.y(index)}
+                  r={isActive ? 6 : 5}
+                  fill={line.markerColor}
+                  className={filterTargetClass(clickFilter, label, 'chart-filter-point')}
+                  {...filterHitProps(clickFilter, label)}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    clickFilter.onFilterCategory(label)
+                  }}
+                />
+              )
+            })}
         </g>
       ))}
       <CategoryGroupBand
@@ -4110,6 +4350,7 @@ export function LineChart({
   plotAreaFill,
   onElement,
   selectedEl,
+  clickFilter,
 }: {
   readonly seriesList: readonly ChartSeries[]
   readonly axisTitles?: ChartAxisTitles
@@ -4315,6 +4556,38 @@ export function LineChart({
           />
         ) : null,
       )}
+      {clickFilter &&
+        seriesList.map((series, seriesIndex) => {
+          const values = displayValues(seriesIndex)
+          const pointCount = Math.max(1, values.length - 1)
+          const color = lineStroke(series, seriesIndex) ?? seriesColor(series, seriesIndex)
+          return (
+            <g key={`filter-points-${seriesIndex}`} className="chart-filter-points">
+              {values.map((value, index) => {
+                if (isSkippedBlank(series, index)) return null
+                const label = (categories[index] ?? primary.categories[index] ?? '').trim()
+                if (label.length === 0) return null
+                const isActive =
+                  clickFilter.activeCategory !== null && label === clickFilter.activeCategory.trim()
+                return (
+                  <circle
+                    key={index}
+                    cx={60 + (index / pointCount) * 500}
+                    cy={280 - Math.max(0, Math.min(1, (value - bounds.min) / (span || 1))) * 240}
+                    r={isActive ? 6 : 5}
+                    fill={color}
+                    className={filterTargetClass(clickFilter, label, 'chart-filter-point')}
+                    {...filterHitProps(clickFilter, label)}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      clickFilter.onFilterCategory(label)
+                    }}
+                  />
+                )
+              })}
+            </g>
+          )
+        })}
       {!categoryHidden &&
         primary.values.map((_, index) => (
           <CategoryTick
@@ -4403,6 +4676,7 @@ function AreaChart({
   plotAreaFill,
   onElement,
   selectedEl,
+  clickFilter,
 }: {
   readonly seriesList: readonly ChartSeries[]
   readonly axisTitles?: ChartAxisTitles
@@ -4570,6 +4844,39 @@ function AreaChart({
           </g>
         )
       })}
+      {clickFilter &&
+        seriesList.map((series, seriesIndex) => {
+          const upper = isStacked ? (stackBounds[seriesIndex] ?? []) : series.values
+          const color = seriesColor(series, seriesIndex)
+          return (
+            <g key={`filter-points-${seriesIndex}`} className="chart-filter-points">
+              {upper.map((value, index) => {
+                const label = (categories[index] ?? primary.categories[index] ?? '').trim()
+                if (label.length === 0) return null
+                const cy = isStacked
+                  ? stackY(value, index)
+                  : 280 - Math.max(0, Math.min(1, (value - bounds.min) / (axisSpan || 1))) * 240
+                const isActive =
+                  clickFilter.activeCategory !== null && label === clickFilter.activeCategory.trim()
+                return (
+                  <circle
+                    key={index}
+                    cx={60 + (index / count) * 500}
+                    cy={cy}
+                    r={isActive ? 6 : 5}
+                    fill={color}
+                    className={filterTargetClass(clickFilter, label, 'chart-filter-point')}
+                    {...filterHitProps(clickFilter, label)}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      clickFilter.onFilterCategory(label)
+                    }}
+                  />
+                )
+              })}
+            </g>
+          )
+        })}
       {!categoryHidden &&
         primary.values.map((_, index) => (
           <CategoryTick
@@ -5051,6 +5358,7 @@ function PieChart({
   categoryFormat,
   onElement,
   selectedEl,
+  clickFilter,
 }: {
   readonly series: ChartSeries
   readonly isDoughnut: boolean
@@ -5134,6 +5442,23 @@ function PieChart({
           const mid = (slice.start + slice.end) / 2
           const offset = offsets[slice.index] ?? 0
           const selected = isSelectedPoint(selectedEl, 0, slice.index)
+          const sliceLabel = (
+            categories[slice.index] ??
+            series.categories[slice.index] ??
+            ''
+          ).trim()
+          const sliceClick =
+            clickFilter && sliceLabel.length > 0
+              ? (event: React.MouseEvent): void => {
+                  event.stopPropagation()
+                  clickFilter.onFilterCategory(sliceLabel)
+                }
+              : onElement
+                ? (event: React.MouseEvent): void => {
+                    event.stopPropagation()
+                    onElement({ kind: 'point', seriesIndex: 0, pointIndex: slice.index })
+                  }
+                : undefined
           return (
             <path
               key={slice.index}
@@ -5146,14 +5471,9 @@ function PieChart({
               fill={slice.color}
               stroke={selected ? '#107C41' : '#fff'}
               strokeWidth={selected ? 2.5 : 1.5}
-              onClick={
-                onElement
-                  ? (event) => {
-                      event.stopPropagation()
-                      onElement({ kind: 'point', seriesIndex: 0, pointIndex: slice.index })
-                    }
-                  : undefined
-              }
+              className={filterTargetClass(clickFilter, sliceLabel)}
+              {...filterHitProps(clickFilter, sliceLabel)}
+              onClick={sliceClick}
             />
           )
         })}

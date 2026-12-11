@@ -24,6 +24,7 @@ import { useI18n } from '../i18n/locale'
 import type { AgentBridge } from './agent-bridge'
 import type { AiPrefill } from './easy-words'
 import { AiPanel } from './AiPanel'
+import type { BuiltPlacement, BuiltSpot } from './gosu-build-tool'
 
 export interface HwpAiDockProps {
   /** whether the user wants the panel out (a secondary pane still folds it) */
@@ -42,6 +43,20 @@ export interface HwpAiDockProps {
   prefill?: AiPrefill | null
   /** the panel took an `autoRun` request: clear it so it is not sent again */
   onPrefillTaken?: (taken: AiPrefill) => void
+  /** the pages carry marks of the AI's changes now (the plugin's MARKS_EVENT) */
+  marksOnPage?: boolean
+  /** load an externally generated .hwpx/.hwp (e.g. from kordoc MCP) into this blank tab or a new tab */
+  loadGeneratedHwpx?: (
+    path: string,
+  ) => Promise<
+    { ok: true; mode: 'current' | 'new-tab'; title: string } | { ok: false; error: string }
+  >
+  /** put a document the AI built into this empty tab, over its earlier result, or into a new tab */
+  placeBuiltDocument?: (
+    bytes: Uint8Array,
+    name: string,
+    earlier: BuiltSpot | null,
+  ) => Promise<BuiltPlacement>
 }
 
 /** The panel at the right end, or its rail while collapsed; the panel stays mounted either way. */
@@ -53,6 +68,9 @@ export function HwpAiDock({
   templateDocument,
   prefill,
   onPrefillTaken,
+  marksOnPage,
+  loadGeneratedHwpx,
+  placeBuiltDocument,
 }: HwpAiDockProps): ReactElement {
   const { lang, t } = useI18n()
   const { role, requestFocus } = useSplitPaneRole()
@@ -77,6 +95,9 @@ export function HwpAiDock({
         templateDocument={templateDocument}
         prefill={prefill ?? null}
         onPrefillTaken={onPrefillTaken}
+        marksOnPage={marksOnPage}
+        loadGeneratedHwpx={loadGeneratedHwpx}
+        placeBuiltDocument={placeBuiltDocument}
         onSkillHandoff={() => setOpen(true)}
       />
     </div>

@@ -43,11 +43,15 @@ export const ko = {
   meteredMeaning:
     'API 키나 종량제 계정으로 로그인되어 있거나, 로그인 방식을 확인하지 못한 상태입니다. "그래도 사용"을 누르면 이 연결로 AI를 쓰게 되고, 요청할 때마다 그 계정에 요금이 청구됩니다.',
   connectTitle: 'AI를 쓰려면 먼저 연결하세요',
-  connectBody: '이미 쓰고 있는 Claude 또는 ChatGPT 구독으로 AI를 씁니다. API 키는 필요 없습니다.',
+  connectBody:
+    '이미 쓰고 있는 Claude, ChatGPT 또는 Google Antigravity 구독으로 AI를 씁니다. API 키는 필요 없습니다.',
   connectProviderTitle: '{provider} 연결을 지금 쓸 수 없습니다',
+  connectRequestHeld:
+    '연결되면 방금 보낸 요청을 이어서 보냅니다. 입력한 글을 고치면 저절로 보내지 않습니다.',
   connectKeyBody:
     '{provider} 설정이 아직 끝나지 않았습니다. 설정에서 마무리하거나 다른 AI를 선택하세요.',
-  errNotConnected: '연결된 AI가 없습니다. Claude·Codex 구독이나 무료 AI를 먼저 연결하세요.',
+  errNotConnected:
+    '연결된 AI가 없습니다. Claude·ChatGPT·Codex·Antigravity 구독이나 무료 AI를 먼저 연결하세요.',
   errNotInstalled: '이 PC에서 {provider} 프로그램을 찾지 못했습니다.',
   errSignedOut: '{provider} 로그인이 풀렸습니다. 다시 로그인한 뒤 계속하세요.',
   errRateLimit: '{provider} 구독 한도를 모두 썼습니다.',
@@ -63,7 +67,7 @@ export const ko = {
   errHeadlessLimit: '자동 호출의 시간당 한도에 도달했습니다.',
   errHeadlessLimitReset: '자동 호출의 시간당 한도에 도달했습니다. {time}부터 다시 가능합니다.',
   connectFreeHint: '구독이 없어도 설정에서 무료 AI를 1분 안에 연결할 수 있습니다.',
-  actionConnectFree: '무료 AI 연결하기',
+  actionConnectFree: 'API 키로 연결',
   errFreeLimit:
     '오늘 쓸 수 있는 무료 사용량을 다 썼습니다. 내일 다시 쓰거나 설정에서 다른 AI를 고르세요.',
   errFreeLimitReset: '오늘 쓸 수 있는 무료 사용량을 다 썼습니다. {time}부터 다시 쓸 수 있습니다.',
@@ -76,7 +80,7 @@ export const ko = {
   usageWindowSevenDay: '7일 한도',
   noticeTitle: '구독으로 AI를 쓰기 전에',
   noticeSend:
-    '문서 내용과 대화는 사용자 본인 계정으로 Anthropic 또는 OpenAI에 전송됩니다. 요청마다 "스스로 쓰기"로 둔 스킬의 이름·제목·설명이 함께 가고, 쓰는 스킬의 글과 AI가 읽은 스킬 파일도 함께 전송됩니다.',
+    '문서 내용과 대화는 사용자 본인 계정으로 Anthropic, OpenAI 또는 Google에 전송됩니다. 요청마다 "스스로 쓰기"로 둔 스킬의 이름·제목·설명이 함께 가고, 쓰는 스킬의 글과 AI가 읽은 스킬 파일도 함께 전송됩니다.',
   noticeTraining: '그 내용이 AI 학습에 쓰이는지는 해당 회사의 사용자 계정 설정에 따라 정해집니다.',
   noticeCodexHistory:
     '이 앱은 Codex의 대화 기록 저장을 꺼 둡니다. 다만 Codex가 자체 진단 로그를 이 PC에 남길 수 있습니다.',
@@ -112,7 +116,8 @@ export const ko = {
   stepInstall: '프로그램 설치',
   stepLogin: '로그인',
   stepReady: '연결 완료',
-  installReturnNote: '창에서 설치가 끝나면 이 화면으로 돌아오세요. 앱이 저절로 다시 확인합니다.',
+  installReturnNote:
+    '설치 창에는 내려받는 몇 분 동안 아무것도 나오지 않을 수 있습니다. 창을 닫지 말고 기다리세요. 설치가 끝나면 이 화면으로 돌아오세요. 앱이 저절로 다시 확인합니다.',
   loginHowNote:
     '누르면 브라우저가 열립니다. {vendor} 계정으로 로그인하고 허용을 누르면 저절로 연결됩니다.',
   signingInStalledNote:
@@ -182,4 +187,11 @@ export const ko = {
   errOffInApp:
     '{provider}를 이 앱에서 꺼 두어 실행하지 않았습니다. 설정 → AI에서 다시 쓸 수 있습니다.',
   guideBadgeOff: '꺼 둠',
+  guidePathAntigravityTitle: 'Google Antigravity를 써요',
+  guidePathAntigravityBody:
+    'Google 계정으로 Antigravity 프로그램에 로그인해서 Google AI 요금제를 씁니다.',
+  antigravityCardNote:
+    '기본 AI 창과 에이전트 모드에서 Antigravity CLI의 공식 ACP 프로토콜로 동작합니다. Google 약관에 따라 Google 직원과 계약자가 주고받은 내용을 볼 수 있고 제품 개선에 쓰일 수 있으니, 비밀 자료는 보내지 마세요. 제품 개선에 쓸지는 Antigravity 설정에서 정합니다. 18세 이상만 쓸 수 있습니다. 이 앱에서 실행할 때는 요금제 한도를 넘어도 AI 크레딧을 쓰지 않습니다.',
+  errChatOnly:
+    '{provider} 연결은 AI 대화에서만 쓸 수 있습니다. 이 작업에는 설정 → AI에서 다른 AI를 고르세요.',
 } satisfies Record<keyof typeof zh, string>

@@ -25,9 +25,6 @@ export const th = {
   aiWorkedSteps: 'เสร็จสิ้น · {n} ขั้นตอน',
   aiGroupWorking: 'กำลังทำงาน…',
   aiWorking: 'กำลังดำเนินการ…',
-  aiAutoApplied: 'นำการเปลี่ยนแปลง {count} รายการไปใช้แล้ว',
-  aiUndoTitle: 'เลิกทำการเปลี่ยนแปลงของ AI นี้ (เหมือน ⌘Z)',
-  aiUndo: 'เลิกทำ',
   aiPreviewAria: 'ตัวอย่างการเปลี่ยนแปลง',
   aiProposedChanges: 'การเปลี่ยนแปลงที่เสนอ',
   aiChangeStructure: 'โครงสร้าง',
@@ -68,7 +65,7 @@ export const th = {
   aiToolSheetFeatures: 'อ่านสถานะฟีเจอร์ของแผ่นงาน',
   aiToolReadCells: 'อ่านเซลล์',
   aiToolReadCellsCount: 'อ่านเซลล์ {count} เซลล์',
-  aiToolPropose: 'สร้างตัวอย่างการเปลี่ยนแปลง',
+  aiToolPropose: 'ใช้การเปลี่ยนแปลงแผ่นงาน',
   aiToolCreateDocument: 'สร้างไฟล์ใหม่',
   aiToolCreatedDocument: 'สร้าง {name} แล้ว',
   aiToolReadAttachment: 'อ่านสิ่งที่แนบ',
@@ -98,4 +95,13 @@ export const th = {
   aiScopeRangeTip:
     'AI จะตีความ "คอลัมน์นี้ / แถวเหล่านี้ / ส่วนที่เลือก" เป็นช่วงนี้ และจะถูกตรึงไว้ตลอดการทำงานเมื่อคุณส่ง',
   aiScopeClearTitle: 'ยกเลิกขอบเขตช่วงนี้และใช้ทั้งแผ่นงาน',
+  aiDeleteSheetConfirmTitle: 'ยืนยันการลบแผ่นงาน',
+  aiDeleteSheetConfirmBody:
+    'AI ต้องการลบแผ่นงานที่มีข้อมูล ({names}) ซึ่งมี {cells} เซลล์ และวัตถุภาพ {visuals} รายการ อนุญาตให้ลบหรือไม่?',
+  aiDeleteSheetConfirmApprove: 'อนุญาตให้ลบ',
+  aiDeleteSheetConfirmCancel: 'ยกเลิก',
+  aiToolBindChartFilter: 'ผูกตัวกรองเมื่อคลิกแผนภูมิ',
+  aiToolUnbindChartFilter: 'ยกเลิกการผูกตัวกรองเมื่อคลิกแผนภูมิ',
+  aiToolAddSlicer: 'เพิ่มตัวแบ่งส่วนข้อมูล',
+  aiToolRemoveSlicer: 'ลบตัวแบ่งส่วนข้อมูล',
 } satisfies Record<keyof typeof zh, string>

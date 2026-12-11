@@ -5,6 +5,7 @@ import { PdfLoadError } from '@genoffice/pdf2docx'
 import { assertOptionValues, flagBool, flagString, type ParsedArgs } from '../args'
 import { csvToXlsx, sheetNameFromStem } from '../formats/csv'
 import { convertLegacyDoc } from '../formats/legacy-doc'
+import { convertLegacyPpt } from '../formats/legacy-ppt'
 import { convertPdf, type PdfTarget } from '../formats/pdf'
 import { convertLegacyWorkbook, convertToOds, sheetToCsv } from '../formats/xlsx'
 import { exportViaApp, type AppExportTarget } from '../formats/app-export'
@@ -29,6 +30,7 @@ import {
   openDiagramInput,
   planDiagramConvert,
 } from '../formats/diagram'
+import { convertWhiteboard, isWhiteboardPath } from '../formats/whiteboard'
 import {
   decodeText,
   extension,
@@ -51,8 +53,9 @@ const NODE_ROUTES: Record<string, readonly string[]> = {
   ods: ['xlsx'],
   doc: ['docx'],
   dot: ['docx'],
-  md: ['docx', 'html'],
-  markdown: ['docx', 'html'],
+  ppt: ['pptx'],
+  md: ['docx', 'html', 'hwp', 'hwpx'],
+  markdown: ['docx', 'html', 'hwp', 'hwpx'],
   docx: ['md', 'hwp', 'hwpx'],
   xlsx: ['csv', 'ods'],
   xlsm: ['csv', 'ods'],
@@ -117,7 +120,7 @@ export const convertCommand: CommandDef = {
   name: 'convert',
   summary: 'Convert a document to another format using the GenOffice engines.',
   usage:
-    'convert <file> --to <format> [--out <path>] [--force] [--password <pw>] [--sheet <name>] [--pages <list>] [--title <text>] [--author <text>] [--no-cover] [--page-breaks] [--page <id|name>]',
+    'convert <file> --to <format> [--out <path>] [--force] [--password <pw>] [--sheet <name>] [--neutralize-formulas] [--pages <list>] [--title <text>] [--author <text>] [--no-cover] [--page-breaks] [--page <id|name>]',
   options: [
     { name: 'to', value: 'format', description: 'target format: ' + describeRoutes() },
     { name: 'out', value: 'path', description: 'output file (default: same name, new extension)' },
@@ -127,6 +130,11 @@ export const convertCommand: CommandDef = {
       name: 'sheet',
       value: 'name',
       description: 'xlsx→csv: worksheet to export (default: the active one)',
+    },
+    {
+      name: 'neutralize-formulas',
+      description:
+        'xlsx→csv: prefix formula-like cells (a leading =, a function call behind @/+/-, DDE) with a text-marker apostrophe; off by default — ordinary data keeps its bytes',
     },
     {
       name: 'pages',
@@ -159,6 +167,7 @@ export const convertCommand: CommandDef = {
     assertOptionValues(args, convertCommand.options)
     const input = resolveInput(args.positionals[0], ctx)
     if (isDiagramPath(input)) return convertDiagramFile(input, args, ctx)
+    if (isWhiteboardPath(input)) return convertWhiteboard(input, args, ctx, writeOutput)
     const from = extension(input)
     assertNotEmptyPackage(input, from)
     const to = flagString(args, 'to')?.toLowerCase()
@@ -250,14 +259,24 @@ async function run(
     if (to === 'html') {
       return { bytes: Buffer.from(await markdownToHtml(text, title), 'utf-8'), detail: { title } }
     }
-    return { bytes: await markdownToDocx(text, { file: input, ctx }), detail: { title } }
+    const docx = await markdownToDocx(text, { file: input, ctx })
+    if (to === 'hwp' || to === 'hwpx') {
+      // Markdown reaches Hangul through the Word document the docx route writes;
+      // that document has no layout of its own to keep, so the tables get Hangul's
+      const { bytes, hwp_report } = await docxToHangul(docx, to, ctx, 'hangul')
+      return { bytes, detail: { title, hwp_report } }
+    }
+    return { bytes: docx, detail: { title } }
   }
   if (from === 'csv') {
     const sheet = sheetNameFromStem(basename(input, extname(input)))
     return { bytes: await csvToXlsx(readInput(input), sheet), detail: { sheet } }
   }
   if (to === 'csv') {
-    const { csv, ...detail } = await sheetToCsv(input, { sheet: flagString(args, 'sheet') })
+    const { csv, ...detail } = await sheetToCsv(input, {
+      sheet: flagString(args, 'sheet'),
+      neutralizeFormulas: flagBool(args, 'neutralize-formulas'),
+    })
     // UTF-8 BOM, as the app writes it, so Excel opens the file without a wizard
     return { bytes: Buffer.from('\ufeff' + csv, 'utf-8'), detail }
   }
@@ -269,6 +288,10 @@ async function run(
   }
   if (from === 'doc' || from === 'dot') {
     const r = await convertLegacyDoc(readInput(input))
+    return { bytes: r.bytes, detail: r.detail }
+  }
+  if (from === 'ppt') {
+    const r = await convertLegacyPpt(readInput(input))
     return { bytes: r.bytes, detail: r.detail }
   }
   const r = await convertLegacyWorkbook(input, output)

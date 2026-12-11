@@ -7,10 +7,11 @@ L'editor PDF ha cinque schede nella barra multifunzione: **Home / Annota / Modif
 - Barra laterale sinistra: ** miniature** (fai clic per saltare, con l'intervallo visibile evidenziato) oppure **struttura** (segnalibri, quando presenti).
 - Zoom: il controllo del rapporto in basso a destra; ctrl+rotellina cambia lo zoom a scatti.
 - Zoom all’apertura: **All’apertura**, nella scheda Visualizza, sceglie la vista iniziale di un PDF appena aperto: adatta alla larghezza, adatta alla pagina oppure uno zoom dal 50% al 200%. Un PDF di cui hai cambiato lo zoom si riapre con quello zoom.
-- Spostare la vista: attiva lo **Strumento Mano** (schede Home e Visualizza) e trascina per spostare la pagina in ogni direzione. Finché è attivo, il trascinamento non seleziona testo e un semplice clic apre comunque i link. Trascinare tenendo premuto il tasto centrale (rotellina) sposta la vista anche senza lo strumento. Esc o un altro strumento lo disattiva.
+- Spostare la vista: attiva lo **Strumento Mano** (schede Home e Visualizza) e trascina per spostare la pagina in ogni direzione. Finché è attivo, il trascinamento non seleziona testo e un semplice clic apre comunque i link. Trascinare tenendo premuto il tasto centrale (rotellina) sposta la vista anche senza lo strumento. Esc o un altro strumento lo disattiva. Senza testo selezionato, H lo attiva o lo disattiva. Un solo clic con il tasto centrale avvia lo scorrimento automatico.
 - Rotazione: per singola pagina o per tutte dal menu Pagine; le rotazioni vengono riscritte al salvataggio.
 - Ricerca: ctrl+F a testo completo con tutte le occorrenze evidenziate.
 - PDF cifrati: una richiesta della password (in una piccola finestra separata) li apre; la password viene usata solo per questa sessione. Puoi modificare e salvare un documento così; il salvataggio mantiene la password. **Annota → Proteggi** imposta, cambia o rimuove la password e ciò che i lettori possono fare.
+- Nella scheda **Visualizza**, scegli **Presenta** o premi F5 per iniziare a schermo intero dalla prima pagina. Ctrl+F5 inizia dalla pagina corrente. Usa Pag Su (Page Up) e Pag Giù (Page Down) per andare alla pagina precedente o successiva. Premi Esc per uscire.
 
 ## Selezione del testo e marcatura (Annota)
 
@@ -32,10 +33,10 @@ Per sapere cosa aspettarti:
 
 ## Strumenti di disegno (Annota)
 
-Sei strumenti: **inchiostro, rettangolo, ellisse, freccia, nota**, più il **riquadro di oscuramento** nella scheda Annota.
+Strumenti di disegno: **inchiostro, rettangolo, ellisse, linea, freccia, nota**, più il **riquadro di oscuramento** nella scheda Annota.
 
 - Ogni strumento è un interruttore: fai clic per attivarlo; **si disattiva da solo una volta posizionata una forma** (per continuare, fai clic di nuovo sullo strumento); fare clic sullo strumento già attivo lo disattiva comunque.
-- L'inchiostro segue lo spessore del tratto; rettangolo, ellisse e freccia si trascinano; i colori vengono dalla tavolozza di disegno.
+- L'inchiostro segue lo spessore del tratto; rettangolo, ellisse, linea e freccia si trascinano; i colori vengono dalla tavolozza di disegno.
 - Le forme posizionate si possono selezionare, eliminare, trascinare e (rettangolo ed ellisse) ridimensionare.
 - **L'oscuramento, il flusso completo** (per nascondere una riga di testo):
 
@@ -72,6 +73,8 @@ Sei strumenti: **inchiostro, rettangolo, ellisse, freccia, nota**, più il **riq
 
 - **Ruota / elimina / riordina**: trascina le miniature per riordinarle; l'eliminazione chiede conferma.
 - **Più pagine insieme**: fai clic sulle miniature tenendo premuto Ctrl o Maiusc per selezionare più pagine. Canc le elimina; Ctrl+C, Ctrl+X e Ctrl+V le copiano, le tagliano e le incollano. Le pagine copiate si possono incollare anche in un’altra scheda PDF, e l’incolla viene salvato subito nel file. Se le miniature sono chiuse, il pulsante sul bordo sinistro dell’area delle pagine le riapre.
+- **Immagini come pagine**: trascina file immagine (JPG, PNG, WebP, GIF, BMP) dal gestore file. Rilasciati tra le miniature, entrano in quel punto; rilasciati su una pagina della vista principale, entrano prima di essa dalla metà superiore o dopo dalla metà inferiore. Ogni immagine diventa una pagina grande quanto quella accanto, orizzontale se l’immagine è larga. Il risultato viene salvato subito nel file.
+- **PDF come pagine**: trascina file PDF dal gestore file e rilasciali tra le miniature; tutte le pagine di ogni PDF entrano in quel punto con le loro dimensioni originali. Più file insieme, anche PDF e immagini mescolati, entrano nell’ordine in cui sono stati rilasciati (un PDF con tutte le sue pagine, un’immagine come una pagina). Un PDF protetto da password chiede la password; Annulla salta solo quel file e gli altri entrano comunque. Se alcuni file non si sono potuti aggiungere, un avviso dice quanti. Un PDF rilasciato sulla vista principale si apre in una nuova scheda come prima; rilasciato insieme a immagini, le immagini diventano pagine e i PDF si aprono in nuove schede. Se il documento aperto è di sola lettura o protetto da password, non viene aggiunto nulla e un avviso spiega perché. Il risultato viene salvato subito nel file, e un solo Annulla (Ctrl+Z) toglie tutto ciò che quel rilascio ha aggiunto.
 - **Importa pagine**: porta pagine da un altro PDF nel documento. **Inserisci pagina vuota** aggiunge una pagina vuota.
 - **Sostituisci pagine** scambia un intervallo con pagine provenienti da altrove; **Ritaglia pagine** ritaglia i bordi, con l'opzione di applicarlo a tutte le pagine.
 - **Dimensioni pagina** ridimensiona ogni pagina a un unico formato carta; **Inverti ordine** capovolge il documento da fine a inizio.
@@ -85,7 +88,7 @@ Sei strumenti: **inchiostro, rettangolo, ellisse, freccia, nota**, più il **riq
 - **Esporta come Word… / PowerPoint… / Excel…** nel menu File, oppure le stesse tre da **Converti PDF** nella barra multifunzione — tutto in locale, senza caricamenti. Il .pptx esce con una diapositiva per pagina e il .xlsx con un foglio di lavoro per pagina. Ognuno chiede dove salvare.
 - **PDF in HWP**, in **Converti PDF** sulla barra multifunzione, trasforma il PDF in un documento HWP in una nuova scheda HWP. Scegli **Importa** (가져오기) nella finestra di importazione PDF mostrata dalla scheda; il documento viene creato in quella scheda e il primo salvataggio chiede dove mettere il file .hwp o .hwpx. Il PDF resta com'era e la conversione avviene su questo PC. Se il testo entra come paragrafi che scorrono tra le pagine o come caselle di testo fisse si sceglie nelle opzioni (환경 설정) della scheda HWP, alla voce importazione PDF.
 - La stessa conversione si avvia anche da una scheda HWP. Scegli un PDF con **File** ▸ **Importa PDF…**: si apre una nuova scheda HWP con la stessa finestra di importazione PDF. Il documento della scheda in cui è stato usato il menu resta com'era.
-- **Stampa**: ordine e rotazioni correnti tramite la finestra di sistema; sono supportati gli intervalli di pagine.
+- **Stampa**: ordine e rotazioni correnti tramite la finestra di sistema. Puoi stampare un intervallo di pagine o le pagine scelte nelle miniature, e scegliere in **Disposizione delle pagine** più pagine per foglio, opuscolo, scala di grigi e altro.
 
 ## Salvataggio
 

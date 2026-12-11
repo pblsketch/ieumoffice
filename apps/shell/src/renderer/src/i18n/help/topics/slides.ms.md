@@ -2,6 +2,8 @@
 
 Slides ialah editor persembahan. Ia membuka dan menyimpan fail .pptx.
 
+**Semak → Kata laluan untuk membuka** (`.pptx`). Perubahan digunakan apabila disimpan. Salinan yang disimpan sebelum ini mengekalkan kata laluannya.
+
 ## Antara muka
 
 - **Reben**: tab Laman Utama membawa sisip dan pemformatan (kotak teks, bentuk, imej, jadual, carta), fon dan perenggan, penjajaran dan susunan (susunan lapisan, penjajaran, agihan).
@@ -49,10 +51,12 @@ Menu berubah mengikut tempat anda klik kanan:
 
 ## Penjanaan dengan AI
 
-- Kad AI Slides pada Laman Utama: berikan topik atau rangka kerja, dan AI akan menyediakan persembahan tersebut.
-- Tanpa kunci penyedia imej, AI tidak dapat menjana gambar, dan persembahan menggunakan gambar yang ditemui melalui carian imej; lihat [Model AI dan tetapan](help://ai-models).
+- Jubin **Slides** pada Laman Utama: berikan topik atau rangka kerja, dan AI akan menyediakan persembahan tersebut.
+- Jika tiada cara untuk menjana gambar (tiada pelan ChatGPT melalui program Codex dan tiada kunci penyedia imej), AI tidak dapat menjana gambar, dan persembahan menggunakan gambar yang ditemui melalui carian imej; lihat [Model AI dan tetapan](help://ai-models).
 - Anda boleh terus menyelaraskan dengan panel AI, yang mengubah gaya teks melalui skrip dalam persekitaran terkawal, iaitu mekanisme yang sama seperti dalam [Sheets].
 - Klik kanan pada pemilihan teks atau elemen gambar/video/audio ▸ **Sembunyikan pemilihan daripada AI** menjauhkannya daripada mata model (butiran dalam bab panel AI); slaid dengan kandungan tersembunyi melangkau semakan tangkapan skrin automatik.
+
+- Buka **Templat** dalam pembantu AI untuk mencari mengikut nama atau menapis mengikut tujuan. Pratonton muka hadapan, isi dan jadual atau rajah, kemudian pilih **Gunakan gaya ini** untuk slaid seterusnya yang dijana oleh AI.
 
 ## Pertunjukan dan eksport
 

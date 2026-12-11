@@ -215,6 +215,8 @@ export function parseCsv(input: string, delimiter = sniffDelimiter(input)): stri
   }
   let row: string[] = []
   let field = ''
+  let rowHadQuote = false
+  let lastQuotedRow = 0
   const pushField = (): void => {
     row.push(field)
     if (row.length > MAX_CSV_COLS) fail(`too many columns (cap ${MAX_CSV_COLS})`)
@@ -223,7 +225,9 @@ export function parseCsv(input: string, delimiter = sniffDelimiter(input)): stri
   const pushRow = (): void => {
     rows.push(row)
     if (rows.length > MAX_CSV_ROWS) fail(`too many rows (cap ${MAX_CSV_ROWS})`)
+    if (rowHadQuote) lastQuotedRow = rows.length
     row = []
+    rowHadQuote = false
   }
   let quoted = false
   for (let index = 0; index < text.length; index += 1) {
@@ -246,6 +250,7 @@ export function parseCsv(input: string, delimiter = sniffDelimiter(input)): stri
     }
     if (character === '"' && field === '') {
       quoted = true
+      rowHadQuote = true
     } else if (character === delimiter) {
       pushField()
     } else if (character === '\n' || character === '\r') {
@@ -256,12 +261,14 @@ export function parseCsv(input: string, delimiter = sniffDelimiter(input)): stri
       field += character
     }
   }
-  if (field !== '' || row.length > 0) {
+  if (field !== '' || row.length > 0 || rowHadQuote) {
     pushField()
     pushRow()
   }
-  // A trailing newline produces one empty row — drop it.
-  while (rows.length > 0 && rows[rows.length - 1]?.every((cell) => cell === '')) rows.pop()
+  // Drop unquoted trailing blank rows, keeping explicitly quoted empty cells.
+  while (rows.length > lastQuotedRow && rows[rows.length - 1]?.every((cell) => cell === '')) {
+    rows.pop()
+  }
   return rows
 }
 

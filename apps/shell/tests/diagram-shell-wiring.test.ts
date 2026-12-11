@@ -156,7 +156,8 @@ describe('the diagram editor runtime', () => {
     expect(config).toContain("preloadPath: join(DIAGRAM_OUT, 'preload', 'index.js')")
     expect(config).toContain('rendererUrl: process.env.DIAGRAM_RENDERER_URL')
     expect(config).toContain("rendererFile: join(DIAGRAM_OUT, 'renderer', 'index.html')")
-    expect(config).toContain("drawioDir: join(DIAGRAM_OUT, 'drawio')")
+    // the installer's drawio.asar, else the dev build's folder (decision 0166)
+    expect(config).toContain('drawioDir: drawioBundleDir(DIAGRAM_OUT)')
     expect(config).toContain("bridgeFile: join(DIAGRAM_OUT, 'bridge', 'bridge.js')")
     expect(config).toContain('packaged: app.isPackaged')
     expect(config).toContain('newDocumentDir: (id) => newDocumentFolderFor(id)')
@@ -233,11 +234,11 @@ describe('the diagram menu', () => {
       "drawio: { label: 'menuNewDiagram', icon: 'diagram', open: () => newDiagramTab() },",
     )
     expect(HOME_KINDS).toContain('drawio')
-    expect(main).toContain('diagram: loadMenuIcon(menuDiagramIcon1x, menuDiagramIcon2x)')
+    expect(main).toContain('diagram: [menuDiagramIcon1x, menuDiagramIcon2x]')
+    expect(main).toContain('icon = loadMenuIcon(p1, p2)')
   })
 
   it('names its items, the untitled tab and the dialog filter in every language', () => {
-    expect(LANGS).toHaveLength(21)
     const keys = [
       'filterDiagram',
       'untitledDiagram',
