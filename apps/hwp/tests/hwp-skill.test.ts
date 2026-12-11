@@ -12,6 +12,7 @@ import { EXAM_PAPER, examChoiceStops, examColumnWidthMm } from '../studio-plugin
 import type { AgentBridge } from '../src/renderer/ai/agent-bridge'
 import {
   CONTEXT_MAX_CHARS,
+  ONE_BY_ONE_AFTER,
   IMAGE_GEN_OFF_NOTE,
   UNCHANGED_EDIT_NOTE,
   WEB_OFF_NOTE,
@@ -1461,6 +1462,84 @@ describe('format_text', () => {
 })
 
 describe('format_paragraph', () => {
+  it('gives the paragraphs of more_finds the same formatting, one change each', async () => {
+    const { call, changes, bridge } = setup()
+    const result = await call('format_paragraph', {
+      find: '가. 첫째',
+      more_finds: ['나. 둘째', '다. 셋째', '나. 둘째'],
+      indent: 'mark',
+    })
+    expect(vi.mocked(bridge.formatParagraph).mock.calls.map((args) => args[0])).toEqual([
+      '가. 첫째',
+      '나. 둘째',
+      '다. 셋째',
+    ])
+    // occurrence belongs to find only
+    expect(vi.mocked(bridge.formatParagraph).mock.calls[1]![1]).toBeNull()
+    expect(changes).toHaveLength(3)
+    expect(result.mutated).toBe(true)
+    expect(result.output).toContain('Formatted 3 of the 3 paragraphs.')
+  })
+
+  it('formats the paragraphs it can find and names the ones it could not', async () => {
+    const { call, changes } = setup({
+      formatParagraph: vi.fn(async (find: string) =>
+        find === '없는 줄'
+          ? { ok: false as const, reason: 'not_found' as const }
+          : { ok: true as const, inTable: false },
+      ) as never,
+    })
+    const result = await call('format_paragraph', {
+      find: '가. 첫째',
+      more_finds: ['없는 줄', '나. 둘째'],
+      bold: true,
+    })
+    expect(result.mutated).toBe(true)
+    expect(changes).toHaveLength(2)
+    expect(result.output).toContain('Formatted 2 of the 3 paragraphs.')
+    expect(result.output).toContain('Not formatted:')
+    expect(result.output).toContain('없는 줄')
+  })
+
+  it('refuses more_finds that is not a list of strings', async () => {
+    const { call, bridge } = setup()
+    const result = await call('format_paragraph', { find: '가', more_finds: '나', bold: true })
+    expect(result.isError).toBe(true)
+    expect(bridge.formatParagraph).not.toHaveBeenCalled()
+  })
+
+  it('tells the model to name the rest in one call once it formats paragraphs one by one', async () => {
+    const { call, beginRun, bridge } = setup()
+    beginRun()
+    const one = (find: string) => call('format_paragraph', { find, indent: 'mark' })
+    expect((await one('가. 첫째')).output).not.toContain('more_finds')
+    expect((await one('나. 둘째')).output).not.toContain('more_finds')
+    // another formatting is counted apart
+    expect((await call('format_paragraph', { find: '제목', bold: true })).output).not.toContain(
+      'more_finds',
+    )
+    const third = await one('다. 셋째')
+    expect(third.output).toContain(`${ONE_BY_ONE_AFTER} paragraphs have now been given`)
+    expect(third.output).toContain('more_finds')
+    // one more paragraph alone with that formatting is sent back, unformatted
+    const calls = vi.mocked(bridge.formatParagraph).mock.calls.length
+    const fourth = await one('라. 넷째')
+    expect(fourth.isError).toBe(true)
+    expect(fourth.output).toContain('more_finds')
+    expect(vi.mocked(bridge.formatParagraph).mock.calls.length).toBe(calls)
+    // a call that names several paragraphs is the way out
+    const batch = await call('format_paragraph', {
+      find: '라. 넷째',
+      more_finds: ['마. 다섯째'],
+      indent: 'mark',
+    })
+    expect(batch.mutated).toBe(true)
+    expect(batch.output).not.toContain('one call each')
+    // a new request starts counting again
+    beginRun()
+    expect((await one('바. 여섯째')).output).not.toContain('more_finds')
+  })
+
   it('sends alignment and line spacing with the character formatting', async () => {
     const { call, changes, bridge } = setup()
     const result = await call('format_paragraph', {
@@ -4520,7 +4599,7 @@ describe('the skill as the model sees it', () => {
     const tools = new Map(setup().skill.tools.map((tool) => [tool.name, JSON.stringify(tool)]))
     expect(tools.get('insert_paragraphs')).toContain('up to 100 a call')
     expect(tools.get('insert_equations')).toContain('all of them in one call (up to 60)')
-    expect(tools.get('style_paragraphs')).toContain('Up to 12 styles and 40 rules a call.')
+    expect(tools.get('style_paragraphs')).toContain('Up to 12 styles and 200 rules a call.')
     expect(tools.get('insert_table')).toContain('up to 400 cells')
     expect(tools.get('set_header_footer')).toContain('one line of up to 200 characters')
   })
