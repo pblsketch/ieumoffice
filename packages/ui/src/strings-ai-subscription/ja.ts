@@ -211,7 +211,7 @@ export const ja = {
   freeSolarStarting: '開始中…',
   freeSolarQuota: '今日の残り無料会話: {remaining}/{limit}回（韓国時間の午前0時にリセット）',
   freeSolarPrivacy:
-    'オンにすると、会話の内容とこのインストールの無料利用トークンがSolar Free サービスに送信されます。サービスは接続元アドレスから国とネットワークを判断し、会話の内容は保存しません。',
+    'オンにすると、会話の内容とこのインストールの無料利用トークンが Solar Free サービスに送信されます。サービスは接続元アドレスから国とネットワークを判断します。任意の同意をしない場合、会話の内容は保存されません。',
   errSolarDaily: '今日の無料会話をすべて使いました。韓国時間の午前0時にリセットされます。',
   errSolarDailyReset: '今日の無料会話をすべて使いました。{time}から再び使えます。',
   errSolarNetworkDaily:
@@ -264,7 +264,7 @@ export const ja = {
     '今日使える Solar Free の会話 {limit}回を使い切りました。{time}から再び無料で使えます。',
   freeSolarStartTitle: 'Solar Free で始める',
   freeSolarStartBody:
-    'キーも登録も不要で、1日の会話100回まで無料です。AIに送った内容は Upstage に送信され、AIの学習には使われません。',
+    'キーも登録も不要で、1日の会話100回まで無料です。AIに送った内容は Upstage に送信され、任意の同意をしない場合は会話の内容を保存しません。',
   guideOtherFreeTitle: '他の無料AIを接続',
   guideOtherFreeBody: 'OpenRouter または Google Gemini を接続します。',
   freeSolarSectionTitle: '無料で使う',
@@ -273,22 +273,29 @@ export const ja = {
   freeSolarProvidedBy: 'Upstage が提供する無料AI',
   freeSolarOfferTitle: 'Solar Free ですぐに送信しますか？',
   freeSolarOfferBody:
-    'ログインなしで1日の会話100回まで無料です。送信した内容は Upstage に送られ、AI の学習には使われません。',
+    'ログインなしで1日の会話100回まで無料です。送信した内容は Upstage に送られ、任意の同意をしない場合は会話の内容を保存しません。',
   freeSolarOfferSend: 'Solar Free で送信',
   freeSolarOfferOther: '別の AI を接続',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
-  // every language but Korean carries the English text until then
-  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: '収集者：Upstage',
+  freeSolarNoticeLead: 'Solar Free のご利用にあたり、次の情報が自動的に収集されます。',
+  freeSolarNoticeItems:
+    '項目：接続情報（IP）、アプリのインストールトークン、サービス利用記録\n目的：Solar Free の認証、利用上限の管理、不正利用の防止\n保有期間：1年',
+  freeSolarPrivacyPolicy: 'プライバシーポリシー',
   freeSolarDataLead:
-    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
-  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
-  freeSolarDataUse: 'I agree to the use of my data',
-  freeSolarDataDetails: 'Details',
-  freeSolarDataPersonalDetail:
-    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    '下の2つの項目に両方同意した場合にのみ、会話の内容を保存します。同意しない場合、会話の内容は回答の作成にのみ使われ、保存されません。',
+  freeSolarDataAll: '任意項目にすべて同意',
+  freeSolarDataUse: '[任意] 1. 会話内容の活用への同意',
   freeSolarDataUseDetail:
-    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    '会話の内容（リクエストと応答）を保存し、サービスの診断、モデルの評価、モデルの学習に使います。\n保有期間：1年\n学習に反映されたモデルは削除しません。\n同意を拒否でき、拒否しても Solar Free の利用に制限はありません。',
+  freeSolarDataUseTerms: '利用規約 第22条',
+  freeSolarDataPersonal: '[任意] 2. 個人情報の収集・利用への同意',
+  freeSolarDataPersonalDetail:
+    '項目：会話の内容に含まれる個人情報\n目的：サービスの診断、モデルの評価、モデルの学習\n電話番号やメールアドレスなどの個人情報は、伏せてから保存します。\n保有期間：1年\n同意を拒否でき、拒否しても Solar Free の利用に制限はありません。',
+  freeSolarDataDetails: '詳しく',
   freeSolarDataWithdraw:
-    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
-  freeSolarDataTerms: 'Upstage Terms of Service',
+    '設定でいつでもオフにできます。オフにするとそれ以降は保存せず、5日が過ぎると保存された元のデータを削除します。',
+  freeSolarTermsName: 'Upstage 利用規約',
+  freeSolarTermsPress: '[{button}] を押すと、{terms}に同意したものとみなします。',
+  // every language but Korean carries the English text until then
 } satisfies Record<keyof typeof zh, string>

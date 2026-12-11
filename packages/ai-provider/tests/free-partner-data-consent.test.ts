@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { chatForProvider } from '../src/chat'
 import {
+  FREE_PARTNER_CONSENT_VERSION,
   FREE_PARTNER_DATA_HEADER,
   FREE_PARTNER_MODEL_ID,
+  FREE_SOLAR_BRIDGE_KEY,
   freePartnerDataAllowed,
+  freeSolarBridge,
+  nextFreePartnerDataConsent,
   freePartnerDataConsentOf,
   freePartnerStatusOf,
 } from '../src/free-partner'
@@ -21,6 +25,7 @@ const BASE = 'https://free.test/ieum-office'
 const TOKEN = 'ppt1.ieum-office.1.abcdef.1796480000.macmacmac'
 
 afterEach(() => {
+  delete (globalThis as Record<string, unknown>)[FREE_SOLAR_BRIDGE_KEY]
   setFreePartnerClient(null)
   vi.unstubAllGlobals()
 })
@@ -222,5 +227,90 @@ describe('Solar Free data consent: settings and IPC', () => {
     expect(
       freePartnerStatusOf({ on: true, dataConsent: { personal: false, use: false } }).dataConsent,
     ).toBeUndefined()
+  })
+})
+
+describe('Solar Free data consent: from a start screen', () => {
+  it('boxes ticked before turning on put the header on the first chat once on', async () => {
+    const service = fakeService()
+    const c = new FreePartnerClient({
+      store: createFreePartnerTokenMemoryStore({ baseUrl: BASE, token: TOKEN }),
+      baseUrl: BASE,
+      fetch: service.fetch,
+      sleep: async () => true,
+    })
+    // the start screen saves the ticks while Solar Free is still off
+    c.setDataConsent({ personal: true, use: true })
+    await c.setEnabled(true)
+    await c.chat(chatInit())
+    expect(dataHeaderOf(service.calls[0]!)).toBe('allow')
+  })
+
+  it("the window bridge passes the boxes on as booleans and opens only Upstage's two pages", async () => {
+    const raw = {
+      status: vi.fn(async () => ({ on: false, ready: false, busy: false })),
+      setDataConsent: vi.fn(async (consent: unknown) => ({
+        on: false,
+        ready: false,
+        busy: false,
+        dataConsent: consent,
+      })),
+      openPage: vi.fn(async () => undefined),
+    }
+    ;(globalThis as Record<string, unknown>)[FREE_SOLAR_BRIDGE_KEY] = raw
+    const bridge = freeSolarBridge()!
+    const status = await bridge.setDataConsent({ personal: true, use: 'yes' as unknown as boolean })
+    expect(raw.setDataConsent).toHaveBeenCalledWith({ personal: true, use: false })
+    expect(status.dataConsent).toEqual({ personal: true, use: false })
+    await bridge.openPage('privacy')
+    await bridge.openPage('https://elsewhere.test/' as 'terms')
+    expect(raw.openPage.mock.calls).toEqual([['privacy'], ['terms']])
+  })
+})
+
+describe('Solar Free data consent: the record', () => {
+  const t1 = '2026-12-11T01:00:00.000Z'
+  const t2 = '2026-12-12T01:00:00.000Z'
+  const t3 = '2026-12-13T01:00:00.000Z'
+
+  it('a tick stamps the wording version and the time; an untick stamps the withdrawal', () => {
+    const first = nextFreePartnerDataConsent(undefined, { personal: true, use: true }, t1)
+    expect(first).toEqual({
+      personal: true,
+      use: true,
+      at: t1,
+      version: FREE_PARTNER_CONSENT_VERSION,
+      agreedAt: t1,
+    })
+    const off = nextFreePartnerDataConsent(first, { personal: true, use: false }, t2)
+    expect(off).toEqual({
+      personal: true,
+      use: false,
+      at: t2,
+      version: FREE_PARTNER_CONSENT_VERSION,
+      agreedAt: t1,
+      withdrawnAt: t2,
+    })
+    const again = nextFreePartnerDataConsent(off, { personal: true, use: true }, t3)
+    expect(again).toMatchObject({ agreedAt: t3, withdrawnAt: t2 })
+  })
+
+  it('saving the same boxes moves only the time; an old wording version is replaced by a new tick', () => {
+    const old = { personal: true, use: false, version: '2026-01-01', agreedAt: t1, at: t1 }
+    expect(nextFreePartnerDataConsent(old, { personal: true, use: false }, t2)).toEqual({
+      ...old,
+      at: t2,
+    })
+    expect(nextFreePartnerDataConsent(old, { personal: true, use: true }, t2).version).toBe(
+      FREE_PARTNER_CONSENT_VERSION,
+    )
+  })
+
+  it('both off from nothing records no agreement at all', () => {
+    expect(nextFreePartnerDataConsent(undefined, { personal: false, use: false }, t1)).toEqual({
+      personal: false,
+      use: false,
+      at: t1,
+    })
   })
 })

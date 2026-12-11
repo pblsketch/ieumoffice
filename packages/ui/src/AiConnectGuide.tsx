@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import {
   AI_SUBSCRIPTION_PROVIDERS,
+  freeSolarBridge,
   type AiSubscriptionProviderId,
   type AiSubscriptionStatuses,
 } from '@genoffice/ai-provider/browser'
@@ -24,6 +25,7 @@ import {
   type AiConnectPath,
 } from './connect-guide'
 import { aiSubscriptionText } from './strings-ai-subscription'
+import { FreeSolarStartTerms } from './FreeSolarTerms'
 import './ai-subscription.css'
 
 /** How long "copied" stays on the copy button */
@@ -338,6 +340,10 @@ function SolarAnswer({
 }): React.JSX.Element {
   const t = (key: Parameters<typeof aiSubscriptionText>[1]) => aiSubscriptionText(lang, key)
   const badge = solar.busy ? 'freeSolarStarting' : solar.on ? 'guideBadgeReady' : undefined
+  // the answer opens the notice, the optional boxes and the terms line; the button under them starts it
+  const [opened, setOpened] = useState(false)
+  const bridge = freeSolarBridge()
+  const showTerms = opened && !solar.on && bridge !== undefined
   return (
     <>
       <button
@@ -346,9 +352,13 @@ function SolarAnswer({
         data-path="solar"
         data-state={solar.on ? 'on' : 'off'}
         aria-pressed={solar.on}
+        aria-expanded={solar.on || !bridge ? undefined : showTerms}
         disabled={disabled || solar.busy}
         onClick={() => {
-          if (!solar.on) solar.onStart()
+          if (solar.on) return
+          // without a bridge there is nothing to show the terms through: start as before
+          if (!bridge) solar.onStart()
+          else setOpened((open) => !open)
         }}
       >
         <span className="ai-sub-guide-path-text">
@@ -366,6 +376,28 @@ function SolarAnswer({
           </span>
         </span>
       </button>
+      {showTerms && (
+        <div className="ai-sub-guide-solar-start" data-free-solar-start-in="guide">
+          <FreeSolarStartTerms
+            lang={lang}
+            bridge={bridge}
+            button={t('freeSolarStartTitle')}
+            disabled={disabled || solar.busy}
+          />
+          <div className="ai-sub-actions">
+            <button
+              type="button"
+              className="ai-sub-btn primary"
+              data-action="start-solar"
+              aria-busy={solar.busy}
+              disabled={disabled || solar.busy}
+              onClick={solar.onStart}
+            >
+              {t(solar.busy ? 'freeSolarStarting' : 'freeSolarStartTitle')}
+            </button>
+          </div>
+        </div>
+      )}
       {solar.problem && (
         <p className="ai-sub-detail" role="alert">
           {solar.problem}

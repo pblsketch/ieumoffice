@@ -212,7 +212,7 @@ export const ms = {
   freeSolarQuota:
     'Baki perbualan percuma hari ini: {remaining}/{limit} (ditetapkan semula tengah malam waktu Korea)',
   freeSolarPrivacy:
-    'Semasa dihidupkan, perbualan anda dan token penggunaan percuma pemasangan ini dihantar ke perkhidmatan Solar Free. Perkhidmatan menentukan negara dan rangkaian daripada alamat sambungan dan tidak menyimpan perbualan.',
+    'Semasa dihidupkan, perbualan anda dan token penggunaan percuma pemasangan ini dihantar ke perkhidmatan Solar Free. Perkhidmatan menentukan negara dan rangkaian daripada alamat sambungan. Tanpa persetujuan pilihan, perbualan anda tidak disimpan.',
   errSolarDaily:
     'Perbualan percuma hari ini sudah habis. Ditetapkan semula tengah malam waktu Korea.',
   errSolarDailyReset:
@@ -266,7 +266,7 @@ export const ms = {
     '{limit} perbualan Solar Free hari ini sudah habis. Anda boleh menggunakannya secara percuma semula mulai {time}.',
   freeSolarStartTitle: 'Mula dengan Solar Free',
   freeSolarStartBody:
-    'Tanpa kunci dan tanpa daftar, percuma sehingga 100 perbualan sehari. Apa yang anda hantar kepada AI dihantar ke Upstage dan tidak digunakan untuk melatih AI.',
+    'Tanpa kunci dan tanpa daftar, percuma sehingga 100 perbualan sehari. Apa yang anda hantar kepada AI dihantar ke Upstage; tanpa persetujuan pilihan, perbualan anda tidak disimpan.',
   guideOtherFreeTitle: 'Sambung AI percuma lain',
   guideOtherFreeBody: 'Sambung OpenRouter atau Google Gemini.',
   freeSolarSectionTitle: 'Guna secara percuma',
@@ -275,22 +275,30 @@ export const ms = {
   freeSolarProvidedBy: 'AI percuma yang disediakan oleh Upstage',
   freeSolarOfferTitle: 'Hantar sekarang dengan Solar Free?',
   freeSolarOfferBody:
-    'Percuma sehingga 100 perbualan sehari tanpa log masuk. Apa yang anda hantar pergi ke Upstage dan tidak digunakan untuk melatih AI.',
+    'Percuma sehingga 100 perbualan sehari tanpa log masuk. Apa yang anda hantar pergi ke Upstage; tanpa persetujuan pilihan, perbualan anda tidak disimpan.',
   freeSolarOfferSend: 'Hantar dengan Solar Free',
   freeSolarOfferOther: 'Sambungkan AI lain',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
-  // every language but Korean carries the English text until then
-  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: 'Dikumpul oleh: Upstage',
+  freeSolarNoticeLead:
+    'Semasa anda menggunakan Solar Free, maklumat berikut dikumpul secara automatik.',
+  freeSolarNoticeItems:
+    'Item: maklumat sambungan (IP), token pemasangan aplikasi, rekod penggunaan perkhidmatan\nTujuan: pengesahan Solar Free, pengurusan had penggunaan, pencegahan penyalahgunaan\nTempoh simpanan: 1 tahun',
+  freeSolarPrivacyPolicy: 'Dasar Privasi',
   freeSolarDataLead:
-    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
-  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
-  freeSolarDataUse: 'I agree to the use of my data',
-  freeSolarDataDetails: 'Details',
-  freeSolarDataPersonalDetail:
-    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'Perbualan anda hanya disimpan jika anda bersetuju dengan kedua-dua item di bawah. Jika tidak, perbualan anda hanya digunakan untuk menghasilkan jawapan dan tidak disimpan.',
+  freeSolarDataAll: 'Setuju dengan semua item pilihan',
+  freeSolarDataUse: '[Pilihan] 1. Persetujuan penggunaan kandungan perbualan',
   freeSolarDataUseDetail:
-    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'Perbualan anda (permintaan dan jawapan) disimpan dan digunakan untuk diagnosis perkhidmatan, penilaian model dan latihan model.\nTempoh simpanan: 1 tahun\nModel yang telah dilatih dengannya tidak dipadam.\nAnda boleh menolak untuk memberi persetujuan; menolak tidak mengehadkan penggunaan Solar Free.',
+  freeSolarDataUseTerms: 'Terma Perkhidmatan, Perkara 22',
+  freeSolarDataPersonal: '[Pilihan] 2. Persetujuan pengumpulan dan penggunaan maklumat peribadi',
+  freeSolarDataPersonalDetail:
+    'Item: maklumat peribadi dalam perbualan anda\nTujuan: diagnosis perkhidmatan, penilaian model, latihan model\nMaklumat peribadi seperti nombor telefon dan alamat e-mel disembunyikan sebelum disimpan.\nTempoh simpanan: 1 tahun\nAnda boleh menolak untuk memberi persetujuan; menolak tidak mengehadkan penggunaan Solar Free.',
+  freeSolarDataDetails: 'Butiran',
   freeSolarDataWithdraw:
-    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
-  freeSolarDataTerms: 'Upstage Terms of Service',
+    'Anda boleh mematikannya dalam Tetapan pada bila-bila masa. Selepas dimatikan, tiada lagi yang disimpan, dan data asal yang tersimpan dipadam selepas 5 hari.',
+  freeSolarTermsName: 'Terma Perkhidmatan Upstage',
+  freeSolarTermsPress: 'Dengan menekan [{button}], anda bersetuju dengan {terms}.',
+  // every language but Korean carries the English text until then
 } satisfies Record<keyof typeof zh, string>

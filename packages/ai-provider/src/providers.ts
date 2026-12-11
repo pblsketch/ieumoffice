@@ -761,9 +761,19 @@ export function withStoredSubscriptionOff(next: AiSettings, stored: AiSettings):
  */
 export function sanitizeFreePartnerDataConsent(raw: unknown): AiSettings['freePartnerDataConsent'] {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined
-  const value = raw as { personal?: unknown; use?: unknown; at?: unknown }
-  const at = typeof value.at === 'string' && value.at.length <= 40 ? value.at : undefined
-  return { personal: value.personal === true, use: value.use === true, ...(at ? { at } : {}) }
+  const value = raw as Record<string, unknown>
+  const text = (name: string): Record<string, string> => {
+    const v = value[name]
+    return typeof v === 'string' && v.length > 0 && v.length <= 40 ? { [name]: v } : {}
+  }
+  return {
+    personal: value.personal === true,
+    use: value.use === true,
+    ...text('at'),
+    ...text('version'),
+    ...text('agreedAt'),
+    ...text('withdrawnAt'),
+  }
 }
 
 /**

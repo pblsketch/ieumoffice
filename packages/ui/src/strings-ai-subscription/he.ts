@@ -199,7 +199,7 @@ export const he = {
   freeSolarStarting: 'מתחיל…',
   freeSolarQuota: 'שיחות בחינם שנותרו היום: {remaining}/{limit} (מתאפס בחצות לפי שעון קוריאה)',
   freeSolarPrivacy:
-    'כשהוא מופעל, השיחה ואסימון השימוש החינמי של התקנה זו נשלחים לשירות Solar Free. השירות קובע מדינה ורשת לפי כתובת החיבור ואינו שומר את השיחה.',
+    'כשהוא מופעל, השיחה ואסימון השימוש החינמי של התקנה זו נשלחים לשירות Solar Free. השירות קובע מדינה ורשת לפי כתובת החיבור. בלי ההסכמה האופציונלית, השיחות אינן נשמרות.',
   errSolarDaily: 'השיחות בחינם להיום נגמרו. הן מתאפסות בחצות לפי שעון קוריאה.',
   errSolarDailyReset: 'השיחות בחינם להיום נגמרו. אפשר להשתמש שוב החל מ-{time}.',
   errSolarNetworkDaily: 'השימוש החינמי של הרשת הזו להיום נגמר. מתאפס בחצות לפי שעון קוריאה.',
@@ -242,7 +242,7 @@ export const he = {
   freeSolarExhausted: '{limit} שיחות Solar Free של היום נוצלו. אפשר להשתמש בחינם שוב החל מ-{time}.',
   freeSolarStartTitle: 'להתחיל עם Solar Free',
   freeSolarStartBody:
-    'בלי מפתח ובלי הרשמה, עד 100 שיחות בחינם ביום. מה ששולחים ל-AI עובר ל-Upstage ואינו משמש לאימון AI.',
+    'בלי מפתח ובלי הרשמה, עד 100 שיחות בחינם ביום. מה ששולחים ל-AI עובר ל-Upstage; בלי ההסכמה האופציונלית, השיחות אינן נשמרות.',
   guideOtherFreeTitle: 'חיבור AI חינמי אחר',
   guideOtherFreeBody: 'חיבור OpenRouter או Google Gemini.',
   freeSolarSectionTitle: 'שימוש בחינם',
@@ -250,22 +250,29 @@ export const he = {
   freeSolarProvidedBy: 'AI בחינם שמספקת Upstage',
   freeSolarOfferTitle: 'לשלוח עכשיו עם Solar Free?',
   freeSolarOfferBody:
-    'בחינם עד 100 שיחות ביום, בלי התחברות. מה ששולחים עובר אל Upstage ולא משמש לאימון AI.',
+    'בחינם עד 100 שיחות ביום, בלי התחברות. מה ששולחים עובר אל Upstage; בלי ההסכמה האופציונלית, השיחות אינן נשמרות.',
   freeSolarOfferSend: 'לשלוח עם Solar Free',
   freeSolarOfferOther: 'לחבר AI אחר',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
-  // every language but Korean carries the English text until then
-  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: 'הגורם האוסף: Upstage',
+  freeSolarNoticeLead: 'במהלך השימוש ב-Solar Free נאסף המידע הבא באופן אוטומטי.',
+  freeSolarNoticeItems:
+    'פריטים: פרטי חיבור (IP), אסימון התקנה של האפליקציה, רישומי שימוש בשירות\nמטרה: אימות Solar Free, ניהול מגבלת השימוש, מניעת שימוש לרעה\nתקופת שמירה: שנה אחת',
+  freeSolarPrivacyPolicy: 'מדיניות הפרטיות',
   freeSolarDataLead:
-    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
-  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
-  freeSolarDataUse: 'I agree to the use of my data',
-  freeSolarDataDetails: 'Details',
-  freeSolarDataPersonalDetail:
-    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'השיחות נשמרות רק אם מסכימים לשני הסעיפים שלמטה. בלי הסכמה, השיחות משמשות רק להפקת תשובות ואינן נשמרות.',
+  freeSolarDataAll: 'הסכמה לכל הסעיפים האופציונליים',
+  freeSolarDataUse: '[אופציונלי] 1. הסכמה לשימוש בתוכן השיחות',
   freeSolarDataUseDetail:
-    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'השיחות (בקשות ותשובות) נשמרות ומשמשות לאבחון השירות, להערכת מודלים ולאימון מודלים.\nתקופת שמירה: שנה אחת\nמודלים שאומנו בעזרתן אינם נמחקים.\nאפשר לסרב לתת הסכמה, והסירוב אינו מגביל את השימוש ב-Solar Free.',
+  freeSolarDataUseTerms: 'תנאי השירות, סעיף 22',
+  freeSolarDataPersonal: '[אופציונלי] 2. הסכמה לאיסוף מידע אישי ולשימוש בו',
+  freeSolarDataPersonalDetail:
+    'פריטים: מידע אישי שמופיע בשיחות\nמטרה: אבחון השירות, הערכת מודלים, אימון מודלים\nמידע אישי כמו מספרי טלפון וכתובות דוא"ל מוסתר לפני השמירה.\nתקופת שמירה: שנה אחת\nאפשר לסרב לתת הסכמה, והסירוב אינו מגביל את השימוש ב-Solar Free.',
+  freeSolarDataDetails: 'פרטים',
   freeSolarDataWithdraw:
-    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
-  freeSolarDataTerms: 'Upstage Terms of Service',
+    'אפשר לכבות זאת בהגדרות בכל עת. אחרי הכיבוי לא נשמר עוד דבר, והנתונים המקוריים שנשמרו נמחקים אחרי 5 ימים.',
+  freeSolarTermsName: 'תנאי השירות של Upstage',
+  freeSolarTermsPress: 'לחיצה על [{button}] נחשבת להסכמה ל{terms}.',
+  // every language but Korean carries the English text until then
 } satisfies Record<keyof typeof zh, string>

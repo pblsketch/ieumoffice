@@ -11,6 +11,7 @@
 import {
   AI_PROVIDERS,
   FREE_PARTNER_ID,
+  nextFreePartnerDataConsent,
   aiStreamErrorFields,
   isAiOverloadedError,
   isSubscriptionProvider,
@@ -191,21 +192,23 @@ export function withFreePartnerOn(stored: unknown, on: boolean): AiSettings {
 
 /**
  * The stored settings with Solar Free's two consent boxes as the person left
- * them, and when (ISO time). Both off is kept as such, with its time, so the
- * file records the withdrawal.
+ * them: when (ISO time), the wording version a tick was given under, and when
+ * a box was last ticked and last unticked (`nextFreePartnerDataConsent`).
+ * Both off is kept as such, with its times, so the file records the withdrawal.
  */
 export function withFreePartnerDataConsent(
   stored: unknown,
   consent: { personal: boolean; use: boolean },
   at: string,
 ): AiSettings {
+  const settings = normalizeAiSettings(stored)
   return {
-    ...normalizeAiSettings(stored),
-    freePartnerDataConsent: {
-      personal: consent.personal === true,
-      use: consent.use === true,
+    ...settings,
+    freePartnerDataConsent: nextFreePartnerDataConsent(
+      settings.freePartnerDataConsent,
+      consent,
       at,
-    },
+    ),
   }
 }
 

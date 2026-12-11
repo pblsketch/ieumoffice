@@ -75,6 +75,11 @@ function installBridge(opts: { policyOff?: boolean; enable?: () => Promise<unkno
     disconnectKey: vi.fn(async () => undefined),
     openKeyPage: vi.fn(async () => undefined),
     openSettings: vi.fn(async () => undefined),
+    setDataConsent: vi.fn(async (consent: { personal: boolean; use: boolean }) => ({
+      ...OFF,
+      ...(consent.personal || consent.use ? { dataConsent: consent } : {}),
+    })),
+    openPage: vi.fn(async () => undefined),
   }
   ;(globalThis as Record<string, unknown>)[FREE_SOLAR_BRIDGE_KEY] = bridge
   return bridge
@@ -265,7 +270,7 @@ describe('the Solar Free question card', () => {
       'Solar Free로 바로 보낼까요?',
     )
     expect(card.querySelector('.ai-sub-prompt-body')!.textContent).toBe(
-      '로그인 없이 하루 대화 100회까지 무료입니다. 보낸 내용은 Upstage로 전송되며 AI 학습에 쓰이지 않습니다.',
+      '로그인 없이 하루 대화 100회까지 무료입니다. 보낸 내용은 Upstage로 전송되며, 선택 동의를 하지 않으면 대화 내용을 저장하지 않습니다.',
     )
     expect(card.querySelector('[data-note="provided-by"]')!.textContent).toBe(
       'Upstage가 제공하는 무료 AI',
@@ -282,6 +287,50 @@ describe('the Solar Free question card', () => {
     act(() => other.click())
     expect(onSend).toHaveBeenCalledOnce()
     expect(onOther).toHaveBeenCalledOnce()
+  })
+
+  it('with the bridge: the notice, the two optional boxes and the terms line sit above the send button', async () => {
+    const bridge = installBridge()
+    const onSend = vi.fn()
+    act(() =>
+      root.render(
+        createElement(AiConnectPrompt, {
+          choice: {
+            connected: false,
+            selection: 'auto',
+            reason: 'no-subscription',
+            errorKind: 'not-connected',
+            requestHeld: true,
+            freeSolarOffer: { busy: false, onSend, onOther: vi.fn() },
+          },
+          statuses: NOTHING,
+          lang: 'ko',
+        }),
+      ),
+    )
+    await act(async () => await new Promise((r) => setTimeout(r, 0)))
+    const card = host.querySelector<HTMLElement>('[data-reason="free-solar-offer"]')!
+    const start = card.querySelector<HTMLElement>('[data-free-solar-start]')!
+    expect(start.querySelector('[data-free-solar-notice]')!.textContent).toContain(
+      'Solar Free 이용 과정에서 다음 정보가 자동으로 수집됩니다.',
+    )
+    const terms = start.querySelector<HTMLElement>('[data-free-solar-terms]')!
+    expect(terms.textContent).toBe(
+      '[Solar Free로 보내기] 단추를 누르면 업스테이지 이용약관에 동의하는 것으로 봅니다.',
+    )
+    // the terms line is the last thing before the buttons
+    expect(
+      start.nextElementSibling!.querySelector('[data-action="send-with-solar"]'),
+    ).not.toBeNull()
+    const use = start.querySelector<HTMLInputElement>('[data-consent="use"] input')!
+    const personal = start.querySelector<HTMLInputElement>('[data-consent="personal"] input')!
+    expect(use.checked || personal.checked).toBe(false)
+    await act(async () => personal.click())
+    await act(async () => use.click())
+    expect(bridge.setDataConsent).toHaveBeenLastCalledWith({ personal: true, use: true })
+    expect(start.querySelector<HTMLInputElement>('[data-consent="all"] input')!.checked).toBe(true)
+    act(() => card.querySelector<HTMLButtonElement>('[data-action="send-with-solar"]')!.click())
+    expect(onSend).toHaveBeenCalledOnce()
   })
 
   it('says it is starting while busy, and why when it failed', () => {

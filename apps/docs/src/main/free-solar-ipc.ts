@@ -19,6 +19,7 @@ import {
   FREE_PARTNER_IPC_CHANNELS,
   FREE_PARTNER_OFF_STATUS,
   UPSTAGE_KEY_PAGE,
+  UPSTAGE_PRIVACY_URL,
   UPSTAGE_TERMS_URL,
   freePartnerDataConsentOf,
   freePartnerOn,
@@ -147,8 +148,10 @@ export function registerFreeSolarIpc(deps: FreeSolarIpcDeps): FreePartnerClient 
     if (target) await shell.openExternal(target).catch(() => undefined)
   })
 
-  ipcMain.handle(FREE_PARTNER_IPC_CHANNELS.termsPage, async () => {
-    const target = safeExternalUrl(UPSTAGE_TERMS_URL)
+  // `{ page: 'privacy' }` opens the privacy policy; anything else the terms
+  ipcMain.handle(FREE_PARTNER_IPC_CHANNELS.termsPage, async (_event, input: unknown) => {
+    const page = (input as { page?: unknown } | null)?.page
+    const target = safeExternalUrl(page === 'privacy' ? UPSTAGE_PRIVACY_URL : UPSTAGE_TERMS_URL)
     if (target) await shell.openExternal(target).catch(() => undefined)
   })
 

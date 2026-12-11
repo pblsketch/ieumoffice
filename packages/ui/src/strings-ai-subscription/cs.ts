@@ -209,7 +209,7 @@ export const cs = {
   freeSolarQuota:
     'Zbývající konverzace zdarma dnes: {remaining}/{limit} (obnova o půlnoci korejského času)',
   freeSolarPrivacy:
-    'Když je zapnutý, konverzace a token bezplatného použití této instalace se odesílají službě Solar Free. Služba určuje zemi a síť podle adresy připojení a konverzaci neuchovává.',
+    'Když je zapnutý, konverzace a token bezplatného použití této instalace se odesílají službě Solar Free. Služba určuje zemi a síť podle adresy připojení. Bez volitelného souhlasu se konverzace neukládají.',
   errSolarDaily: 'Dnešní konverzace zdarma jsou vyčerpány. Obnoví se o půlnoci korejského času.',
   errSolarDailyReset: 'Dnešní konverzace zdarma jsou vyčerpány. Znovu je můžete použít od {time}.',
   errSolarNetworkDaily:
@@ -260,7 +260,7 @@ export const cs = {
     'Dnešních {limit} konverzací Solar Free je vyčerpáno. Zdarma znovu od {time}.',
   freeSolarStartTitle: 'Začít se Solar Free',
   freeSolarStartBody:
-    'Bez klíče a registrace, až 100 konverzací zdarma denně. Co pošlete AI, jde do Upstage a nepoužívá se k trénování AI.',
+    'Bez klíče a registrace, až 100 konverzací zdarma denně. Co pošlete AI, jde do Upstage; bez volitelného souhlasu se konverzace neukládají.',
   guideOtherFreeTitle: 'Připojit jinou AI zdarma',
   guideOtherFreeBody: 'Připojit OpenRouter nebo Google Gemini.',
   freeSolarSectionTitle: 'Používat zdarma',
@@ -269,22 +269,29 @@ export const cs = {
   freeSolarProvidedBy: 'AI zdarma od společnosti Upstage',
   freeSolarOfferTitle: 'Odeslat hned přes Solar Free?',
   freeSolarOfferBody:
-    'Zdarma až 100 konverzací denně, bez přihlášení. Co odešlete, jde do Upstage a nepoužívá se k trénování AI.',
+    'Zdarma až 100 konverzací denně, bez přihlášení. Co odešlete, jde do Upstage; bez volitelného souhlasu se konverzace neukládají.',
   freeSolarOfferSend: 'Odeslat přes Solar Free',
   freeSolarOfferOther: 'Připojit jinou AI',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
-  // every language but Korean carries the English text until then
-  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: 'Údaje shromažďuje: Upstage',
+  freeSolarNoticeLead: 'Při používání Solar Free se automaticky shromažďují tyto údaje.',
+  freeSolarNoticeItems:
+    'Údaje: informace o připojení (IP), instalační token aplikace, záznamy o používání služby\nÚčel: ověření Solar Free, správa limitu používání, prevence zneužití\nDoba uchování: 1 rok',
+  freeSolarPrivacyPolicy: 'Zásady ochrany osobních údajů',
   freeSolarDataLead:
-    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
-  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
-  freeSolarDataUse: 'I agree to the use of my data',
-  freeSolarDataDetails: 'Details',
-  freeSolarDataPersonalDetail:
-    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'Vaše konverzace se ukládají jen tehdy, když souhlasíte s oběma body níže. Bez souhlasu se konverzace použijí jen k vytvoření odpovědí a neukládají se.',
+  freeSolarDataAll: 'Souhlasím se všemi volitelnými body',
+  freeSolarDataUse: '[Volitelné] 1. Souhlas s využitím konverzací',
   freeSolarDataUseDetail:
-    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'Vaše konverzace (požadavky a odpovědi) se ukládají a používají k diagnostice služby, hodnocení modelů a trénování modelů.\nDoba uchování: 1 rok\nModely, do jejichž trénování se promítly, se nemažou.\nSouhlas můžete odmítnout; odmítnutí nijak neomezuje používání Solar Free.',
+  freeSolarDataUseTerms: 'Podmínky služby, článek 22',
+  freeSolarDataPersonal: '[Volitelné] 2. Souhlas se shromažďováním a využitím osobních údajů',
+  freeSolarDataPersonalDetail:
+    'Údaje: osobní údaje obsažené ve vašich konverzacích\nÚčel: diagnostika služby, hodnocení modelů, trénování modelů\nOsobní údaje jako telefonní čísla a e-mailové adresy se před uložením zakryjí.\nDoba uchování: 1 rok\nSouhlas můžete odmítnout; odmítnutí nijak neomezuje používání Solar Free.',
+  freeSolarDataDetails: 'Podrobnosti',
   freeSolarDataWithdraw:
-    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
-  freeSolarDataTerms: 'Upstage Terms of Service',
+    'V Nastavení to můžete kdykoli vypnout. Poté se už nic neukládá a uložená původní data se po 5 dnech smažou.',
+  freeSolarTermsName: 'podmínkami služby Upstage',
+  freeSolarTermsPress: 'Stisknutím [{button}] souhlasíte s {terms}.',
+  // every language but Korean carries the English text until then
 } satisfies Record<keyof typeof zh, string>

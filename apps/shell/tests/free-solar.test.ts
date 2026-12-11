@@ -89,13 +89,6 @@ describe('FreeSolarSection', () => {
       onFreeSolarChanged: vi.fn(() => () => {}),
       enableFreeSolar: vi.fn(enable),
       disableFreeSolar: vi.fn(async () => OFF),
-      setFreeSolarDataConsent: vi.fn(
-        async (consent: { personal: boolean; use: boolean }): Promise<FreePartnerStatus> => ({
-          ...ON,
-          ...(consent.personal || consent.use ? { dataConsent: consent } : {}),
-        }),
-      ),
-      openFreeSolarTerms: vi.fn(async () => undefined),
     }
     window.aiOffice = api as unknown as HomeApi
     const bridge = {
@@ -105,6 +98,13 @@ describe('FreeSolarSection', () => {
       disconnectKey: vi.fn(async () => undefined),
       openKeyPage: vi.fn(async () => undefined),
       openSettings: vi.fn(async () => undefined),
+      setDataConsent: vi.fn(
+        async (consent: { personal: boolean; use: boolean }): Promise<FreePartnerStatus> => ({
+          ...first,
+          ...(consent.personal || consent.use ? { dataConsent: consent } : {}),
+        }),
+      ),
+      openPage: vi.fn(async () => undefined),
     }
     ;(globalThis as Record<string, unknown>)[FREE_SOLAR_BRIDGE_KEY] = bridge
     return { api, bridge }
@@ -191,7 +191,9 @@ describe('FreeSolarSection', () => {
     expect(source().previousElementSibling!.textContent).toContain(
       card().querySelector('.ai-sub-note')!.textContent!,
     )
-    expect(source().nextElementSibling!.className).toBe('ai-sub-actions')
+    // then the start part every start screen shares, then the button
+    expect(source().nextElementSibling!.hasAttribute('data-free-solar-start')).toBe(true)
+    expect(source().nextElementSibling!.nextElementSibling!.className).toBe('ai-sub-actions')
   })
 
   it('stays off and says why when turning on failed', async () => {
@@ -206,57 +208,96 @@ describe('FreeSolarSection', () => {
     expect(host.querySelector('[role="alert"]')!.textContent).toContain('설치가 너무 많아')
   })
 
-  it('consent to keep requests: folded inside the card only while on, two boxes off by default', async () => {
-    const { api } = install(async () => ({ ok: true, status: ON }))
+  it('before the first turn-on: the notice, two optional boxes off, and the terms line naming [켜기]', async () => {
+    const { bridge, api } = install(async () => ({ ok: true, status: ON }))
     act(() => root.render(createElement(FreeSolarSection, { lang: 'ko', settings: settings() })))
     await flush()
-    // off: no consent part at all
-    expect(host.querySelector('[data-free-solar-data]')).toBeNull()
+    const start = card().querySelector<HTMLElement>('[data-free-solar-start]')!
+    const notice = start.querySelector<HTMLElement>('[data-free-solar-notice]')!
+    expect(notice.tagName).toBe('DIV')
+    expect(notice.textContent).toContain('수집 주체: 업스테이지')
+    expect(notice.textContent).toContain('목적: Solar Free 인증, 사용 한도 관리, 부정 사용 방지')
+    const consent = start.querySelector<HTMLElement>('[data-free-solar-consent]')!
+    expect(consent.textContent).toContain(
+      '아래 두 항목에 모두 동의해야 대화 내용을 저장합니다. 동의하지 않으면 대화 내용은 답을 만드는 데만 쓰고 저장하지 않습니다.',
+    )
+    expect(consent.querySelector('[data-consent="use"]')!.textContent).toContain(
+      '[선택] 1. 대화 내용 활용 동의',
+    )
+    expect(consent.querySelector('[data-consent="use"] details')!.textContent).toContain(
+      '학습에 반영된 모델은 지우지 않습니다.',
+    )
+    expect(consent.querySelector('[data-consent="personal"] details')!.textContent).toContain(
+      '전화번호, 이메일 같은 개인정보는 가린 뒤 저장합니다.',
+    )
+    expect(consent.textContent).toContain(
+      '설정에서 언제든 끌 수 있습니다. 끄면 그 뒤로 저장하지 않고, 5일이 지나면 저장된 원본 데이터를 지웁니다.',
+    )
+    const boxes = [...consent.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    expect(boxes.map((b) => b.checked)).toEqual([false, false, false])
+    expect(start.querySelector('[data-free-solar-terms]')!.textContent).toBe(
+      '[켜기] 단추를 누르면 업스테이지 이용약관에 동의하는 것으로 봅니다.',
+    )
+    // the links: article 22 of the terms, the privacy policy
+    await act(async () =>
+      consent.querySelector<HTMLButtonElement>('[data-consent="use"] [data-page="terms"]')!.click(),
+    )
+    await act(async () => notice.querySelector<HTMLButtonElement>('[data-page="privacy"]')!.click())
+    expect(bridge.openPage.mock.calls).toEqual([['terms'], ['privacy']])
+    // turning on needs no tick
+    await act(async () =>
+      card().querySelector<HTMLButtonElement>('[data-action="turn-on"]')!.click(),
+    )
+    expect(api.enableFreeSolar).toHaveBeenCalledOnce()
+    expect(bridge.setDataConsent).not.toHaveBeenCalled()
+  })
+
+  it('a box ticked before turning on is the same value Settings shows once on', async () => {
+    const { bridge } = install(async () => ({ ok: true, status: ON }))
+    act(() => root.render(createElement(FreeSolarSection, { lang: 'ko', settings: settings() })))
+    await flush()
+    await act(async () =>
+      card().querySelector<HTMLInputElement>('[data-consent="all"] input')!.click(),
+    )
+    expect(bridge.setDataConsent).toHaveBeenLastCalledWith({ personal: true, use: true })
+    // the main process now holds the ticks; the card once on reads them from there
+    bridge.status.mockResolvedValue({ ...ON, dataConsent: { personal: true, use: true } })
     await act(async () =>
       card().querySelector<HTMLButtonElement>('[data-action="turn-on"]')!.click(),
     )
     await flush()
-    const part = card().querySelector<HTMLDetailsElement>('[data-free-solar-data]')!
-    expect(part.tagName).toBe('DETAILS')
-    expect(part.open).toBe(false)
-    expect(part.querySelector('summary')!.textContent).toBe('AI 품질 개선에 내 요청 보태기(선택)')
-    const boxes = part.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
-    expect(boxes).toHaveLength(2)
-    expect([...boxes].map((b) => b.checked)).toEqual([false, false])
-    // each box has its own details
-    for (const which of ['personal', 'use']) {
-      const row = part.querySelector(`[data-consent="${which}"]`)!
-      expect(row.querySelector('details summary')!.textContent).toBe('자세히')
-      expect(row.querySelector('details')!.textContent).toContain('저장일로부터 1년 뒤 파기')
-    }
-    expect(api.setFreeSolarDataConsent).not.toHaveBeenCalled()
+    expect(card().dataset.state).toBe('on')
+    const boxes = card().querySelectorAll<HTMLInputElement>(
+      '[data-free-solar-consent] input[type="checkbox"]',
+    )
+    expect([...boxes].map((b) => b.checked)).toEqual([true, true, true])
   })
 
-  it('consent: a tick is saved through the main process and the boxes show its answer', async () => {
-    const { api } = install(async () => ({ ok: true, status: ON }), ON)
+  it('once on: the notice folds under its first sentence, the boxes stay, unticking is saved', async () => {
+    const { bridge } = install(async () => ({ ok: true, status: ON }), ON)
     act(() => root.render(createElement(FreeSolarSection, { lang: 'en', settings: freeInUse() })))
     await flush()
+    expect(card().querySelector('[data-free-solar-start]')).toBeNull()
+    expect(card().querySelector('[data-free-solar-terms]')).toBeNull()
+    const notice = card().querySelector<HTMLDetailsElement>('details[data-free-solar-notice]')!
+    expect(notice.open).toBe(false)
+    expect(notice.querySelector('summary')!.textContent).toBe(
+      'While you use Solar Free, the following information is collected automatically.',
+    )
+    expect(notice.textContent).toContain('Retention period: 1 year')
     const box = (which: string) =>
       card().querySelector<HTMLInputElement>(`[data-consent="${which}"] input`)!
     await act(async () => box('personal').click())
-    await flush()
-    expect(api.setFreeSolarDataConsent).toHaveBeenLastCalledWith({ personal: true, use: false })
+    expect(bridge.setDataConsent).toHaveBeenLastCalledWith({ personal: true, use: false })
     expect(box('personal').checked).toBe(true)
-    expect(box('use').checked).toBe(false)
+    expect(box('all').checked).toBe(false)
     await act(async () => box('use').click())
-    await flush()
-    expect(api.setFreeSolarDataConsent).toHaveBeenLastCalledWith({ personal: true, use: true })
-    expect([box('personal').checked, box('use').checked]).toEqual([true, true])
+    expect(bridge.setDataConsent).toHaveBeenLastCalledWith({ personal: true, use: true })
+    expect(box('all').checked).toBe(true)
     // unticking is a withdrawal, saved the same way
     await act(async () => box('personal').click())
-    await flush()
-    expect(api.setFreeSolarDataConsent).toHaveBeenLastCalledWith({ personal: false, use: true })
+    expect(bridge.setDataConsent).toHaveBeenLastCalledWith({ personal: false, use: true })
     expect(box('personal').checked).toBe(false)
-    await act(async () => card().querySelector<HTMLButtonElement>('[data-action="terms"]')!.click())
-    expect(api.openFreeSolarTerms).toHaveBeenCalledOnce()
-    // the terms link sits in its own row, left-aligned, not stretched across the column
-    const terms = card().querySelector<HTMLButtonElement>('[data-action="terms"]')!
-    expect(terms.parentElement!.className).toBe('ai-sub-actions')
   })
 
   it('consent: the boxes start as the main process has them', async () => {
@@ -267,9 +308,9 @@ describe('FreeSolarSection', () => {
     act(() => root.render(createElement(FreeSolarSection, { lang: 'ko', settings: freeInUse() })))
     await flush()
     const boxes = card().querySelectorAll<HTMLInputElement>(
-      '[data-free-solar-data] input[type="checkbox"]',
+      '[data-free-solar-consent] input[type="checkbox"]',
     )
-    expect([...boxes].map((b) => b.checked)).toEqual([true, true])
+    expect([...boxes].map((b) => b.checked)).toEqual([true, true, true])
   })
 
   it('never shows a token: the bridge hands none', async () => {

@@ -2,6 +2,7 @@
 // turning off puts a selection of it back to auto, and nothing else moves.
 import { describe, expect, it } from 'vitest'
 import { FREE_PARTNER_ID, normalizeAiSettings } from '@genoffice/ai-provider'
+import { FREE_PARTNER_CONSENT_VERSION } from '@genoffice/ai-provider/browser'
 import { withFreePartnerDataConsent, withFreePartnerOn } from '../src/main/ai-run'
 
 describe('withFreePartnerOn', () => {
@@ -32,26 +33,57 @@ describe('withFreePartnerOn', () => {
 
 describe('withFreePartnerDataConsent', () => {
   const at = '2026-12-11T01:02:03.000Z'
+  const later = '2026-12-12T00:00:00.000Z'
 
-  it('stores both boxes with the time, and nothing else moves', () => {
+  it('a tick stores the boxes, the time, the wording version and when it was agreed', () => {
     const next = withFreePartnerDataConsent(
       { provider: 'openai', providers: {} },
       { personal: true, use: false },
       at,
     )
-    expect(next.freePartnerDataConsent).toEqual({ personal: true, use: false, at })
-    expect(next.provider).toBe('openai')
-    expect(normalizeAiSettings(next).freePartnerDataConsent).toEqual({
+    const record = {
       personal: true,
       use: false,
       at,
+      version: FREE_PARTNER_CONSENT_VERSION,
+      agreedAt: at,
+    }
+    expect(next.freePartnerDataConsent).toEqual(record)
+    expect(next.provider).toBe('openai')
+    expect(normalizeAiSettings(next).freePartnerDataConsent).toEqual(record)
+  })
+
+  it('a withdrawal is kept as both off, with when it was withdrawn and what was agreed before', () => {
+    const on = withFreePartnerDataConsent({ providers: {} }, { personal: true, use: true }, at)
+    const off = withFreePartnerDataConsent(on, { personal: false, use: false }, later)
+    expect(off.freePartnerDataConsent).toEqual({
+      personal: false,
+      use: false,
+      at: later,
+      version: FREE_PARTNER_CONSENT_VERSION,
+      agreedAt: at,
+      withdrawnAt: later,
     })
   })
 
-  it('a withdrawal is kept as both off, with its time', () => {
-    const on = withFreePartnerDataConsent({ providers: {} }, { personal: true, use: true }, at)
-    const later = '2026-12-12T00:00:00.000Z'
-    const off = withFreePartnerDataConsent(on, { personal: false, use: false }, later)
-    expect(off.freePartnerDataConsent).toEqual({ personal: false, use: false, at: later })
+  it('ticking the second box later moves the agreed time; the same boxes again move nothing but the time', () => {
+    const one = withFreePartnerDataConsent({ providers: {} }, { personal: false, use: true }, at)
+    const both = withFreePartnerDataConsent(one, { personal: true, use: true }, later)
+    expect(both.freePartnerDataConsent?.agreedAt).toBe(later)
+    expect(both.freePartnerDataConsent?.withdrawnAt).toBeUndefined()
+    const again = withFreePartnerDataConsent(
+      both,
+      { personal: true, use: true },
+      '2026-12-13T00:00:00Z',
+    )
+    expect(again.freePartnerDataConsent?.agreedAt).toBe(later)
+  })
+
+  it('a stored record that is malformed keeps only well-formed parts', () => {
+    const read = normalizeAiSettings({
+      providers: {},
+      freePartnerDataConsent: { personal: true, use: true, version: 7, agreedAt: 'x'.repeat(41) },
+    })
+    expect(read.freePartnerDataConsent).toEqual({ personal: true, use: true })
   })
 })

@@ -758,17 +758,6 @@ const homeApi: HomeApi = {
     ipcRenderer.on(FREE_PARTNER_IPC_CHANNELS.changed, listener)
     return () => ipcRenderer.removeListener(FREE_PARTNER_IPC_CHANNELS.changed, listener)
   },
-  async setFreeSolarDataConsent(consent) {
-    return freePartnerStatusOf(
-      await ipcRenderer.invoke(FREE_PARTNER_IPC_CHANNELS.dataConsent, {
-        personal: consent.personal === true,
-        use: consent.use === true,
-      }),
-    )
-  },
-  async openFreeSolarTerms() {
-    await ipcRenderer.invoke(FREE_PARTNER_IPC_CHANNELS.termsPage).catch(() => undefined)
-  },
 }
 
 contextBridge.exposeInMainWorld('aiOffice', homeApi)

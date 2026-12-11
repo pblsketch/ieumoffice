@@ -34,6 +34,11 @@ function installBridge(current: FreePartnerStatus, connect = vi.fn(async () => (
     disconnectKey: vi.fn(async () => undefined),
     openKeyPage: vi.fn(async () => undefined),
     openSettings: vi.fn(async () => undefined),
+    setDataConsent: vi.fn(async (consent: { personal: boolean; use: boolean }) => ({
+      ...current,
+      ...(consent.personal || consent.use ? { dataConsent: consent } : {}),
+    })),
+    openPage: vi.fn(async () => undefined),
   }
   ;(globalThis as Record<string, unknown>)[FREE_SOLAR_BRIDGE_KEY] = bridge
   return bridge
@@ -242,23 +247,70 @@ describe("the first-run guide's Solar Free answer", () => {
   const paths = () =>
     [...host.querySelectorAll<HTMLElement>('.ai-sub-guide-path')].map((el) => el.dataset.path)
 
-  it('comes first, turns on only when pressed, and puts the other free AIs last', () => {
+  it('comes first, opens the notice, the boxes and the terms line, and turns on only from its button', async () => {
+    const bridge = installBridge({ on: false, ready: false, busy: false })
     const onStart = vi.fn()
     render({ on: false, busy: false, onStart })
     expect(paths()[0]).toBe('solar')
     expect(paths().at(-1)).toBe('free')
     const solar = host.querySelector<HTMLButtonElement>('[data-path="solar"]')!
     expect(solar.textContent).toContain('Solar Free로 시작')
-    expect(solar.textContent).toContain('Upstage로 전송되며 AI 학습에 쓰이지 않습니다')
+    expect(solar.textContent).toContain('선택 동의를 하지 않으면 대화 내용을 저장하지 않습니다')
+    expect(solar.textContent).not.toContain('학습에 쓰이지 않습니다')
     const source = solar.querySelector<HTMLElement>('[data-note="provided-by"]')!
     expect(source.textContent).toBe('Upstage가 제공하는 무료 AI')
     expect(source.className).toBe('ai-sub-guide-path-body')
-    expect(source.previousElementSibling!.textContent).toContain('AI 학습에 쓰이지 않습니다')
     expect(solar.querySelector('.ai-sub-guide-badge')).toBeNull()
-    expect(onStart).not.toHaveBeenCalled()
+    expect(host.querySelector('[data-free-solar-start]')).toBeNull()
     act(() => solar.click())
+    await flush()
+    expect(onStart).not.toHaveBeenCalled()
+    expect(solar.getAttribute('aria-expanded')).toBe('true')
+    const start = host.querySelector<HTMLElement>('[data-free-solar-start]')!
+    const notice = start.querySelector<HTMLElement>('[data-free-solar-notice]')!
+    expect(notice.textContent).toContain('수집 주체: 업스테이지')
+    expect(notice.textContent).toContain('항목: 접속 정보(IP), 앱 설치 토큰, 서비스 이용 기록')
+    expect(notice.textContent).toContain('보유 기간: 1년')
+    expect(notice.querySelector('input')).toBeNull()
+    const boxes = [...start.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    expect(boxes).toHaveLength(3)
+    expect(boxes.every((box) => !box.checked)).toBe(true)
+    expect(start.querySelector('[data-free-solar-terms]')!.textContent).toBe(
+      '[Solar Free로 시작] 단추를 누르면 업스테이지 이용약관에 동의하는 것으로 봅니다.',
+    )
+    act(() => start.querySelector<HTMLButtonElement>('[data-free-solar-terms] button')!.click())
+    expect(bridge.openPage).toHaveBeenCalledWith('terms')
+    // starting needs no tick
+    act(() => host.querySelector<HTMLButtonElement>('[data-action="start-solar"]')!.click())
     expect(onStart).toHaveBeenCalledOnce()
+    expect(bridge.setDataConsent).not.toHaveBeenCalled()
     expect(host.querySelector('[data-path="free"]')!.textContent).toContain('다른 무료 AI 연결')
+  })
+
+  it('a tick on the start screen is saved through the bridge at once; "all" ticks both', async () => {
+    const bridge = installBridge({ on: false, ready: false, busy: false })
+    render({ on: false, busy: false, onStart: vi.fn() })
+    act(() => host.querySelector<HTMLButtonElement>('[data-path="solar"]')!.click())
+    await flush()
+    const box = (which: string) =>
+      host.querySelector<HTMLInputElement>(`[data-consent="${which}"] input`)!
+    await act(async () => box('use').click())
+    expect(bridge.setDataConsent).toHaveBeenLastCalledWith({ personal: false, use: true })
+    expect(box('use').checked).toBe(true)
+    expect(box('all').checked).toBe(false)
+    await act(async () => box('all').click())
+    expect(bridge.setDataConsent).toHaveBeenLastCalledWith({ personal: true, use: true })
+    expect(box('personal').checked).toBe(true)
+    await act(async () => box('all').click())
+    expect(bridge.setDataConsent).toHaveBeenLastCalledWith({ personal: false, use: false })
+    expect(box('use').checked).toBe(false)
+  })
+
+  it('without a bridge (an older preload) pressing the answer starts it as before', () => {
+    const onStart = vi.fn()
+    render({ on: false, busy: false, onStart })
+    act(() => host.querySelector<HTMLButtonElement>('[data-path="solar"]')!.click())
+    expect(onStart).toHaveBeenCalledOnce()
   })
 
   it('says connected once on, and pressing it again starts nothing', () => {

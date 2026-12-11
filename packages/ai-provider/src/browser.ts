@@ -215,7 +215,10 @@ export {
   FREE_SOLAR_BRIDGE_KEY,
   FREE_SOLAR_NAME,
   UPSTAGE_KEY_PAGE,
+  UPSTAGE_PRIVACY_URL,
   UPSTAGE_TERMS_URL,
+  FREE_PARTNER_CONSENT_VERSION,
+  nextFreePartnerDataConsent,
   freePartnerDataAllowed,
   freePartnerDataConsentOf,
   freePartnerEnableResultOf,
@@ -229,6 +232,8 @@ export {
 } from './free-partner'
 export type {
   FreePartnerDataConsent,
+  StoredFreePartnerDataConsent,
+  UpstagePage,
   FreePartnerEnableResult,
   FreePartnerProviderId,
   FreePartnerQuota,

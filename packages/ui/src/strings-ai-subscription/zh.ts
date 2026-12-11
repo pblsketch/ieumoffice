@@ -185,7 +185,7 @@ export const zh = {
   freeSolarStarting: '正在启动…',
   freeSolarQuota: '今日剩余免费对话：{remaining}/{limit} 次（韩国时间零点重置）',
   freeSolarPrivacy:
-    '开启后，对话内容和本次安装的免费使用令牌会发送到Solar Free 服务。服务根据连接地址判断国家和网络，不保存对话内容。',
+    '开启后，对话内容和本次安装的免费使用令牌会发送到 Solar Free 服务。服务根据连接地址判断国家和网络。如不作可选同意，不会保存对话内容。',
   errSolarDaily: '今日免费对话已用完，将于韩国时间零点重置。',
   errSolarDailyReset: '今日免费对话已用完，{time} 起可再次使用。',
   errSolarNetworkDaily: '此网络今日的免费用量已用完，将于韩国时间零点重置。',
@@ -226,7 +226,7 @@ export const zh = {
   freeSolarExhausted: '今日可用的 Solar Free 对话 {limit} 次已用完。从 {time} 起可再次免费使用。',
   freeSolarStartTitle: '用 Solar Free 开始',
   freeSolarStartBody:
-    '无需密钥和注册，每天最多免费对话 100 次。发送给 AI 的内容会传送到 Upstage，不会用于 AI 训练。',
+    '无需密钥和注册，每天最多免费对话 100 次。发送给 AI 的内容会传送到 Upstage；如不作可选同意，不会保存对话内容。',
   guideOtherFreeTitle: '连接其他免费 AI',
   guideOtherFreeBody: '连接 OpenRouter 或 Google Gemini。',
   freeSolarSectionTitle: '免费使用',
@@ -234,22 +234,28 @@ export const zh = {
   freeSolarProvidedBy: '由 Upstage 提供的免费 AI',
   freeSolarOfferTitle: '现在用 Solar Free 发送吗？',
   freeSolarOfferBody:
-    '无需登录，每天最多免费对话 100 次。发送的内容会传给 Upstage，不会用于训练 AI。',
+    '无需登录，每天最多免费对话 100 次。发送的内容会传给 Upstage；如不作可选同意，不会保存对话内容。',
   freeSolarOfferSend: '用 Solar Free 发送',
   freeSolarOfferOther: '连接其他 AI',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
-  // every language but Korean carries the English text until then
-  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: '收集方：Upstage',
+  freeSolarNoticeLead: '使用 Solar Free 的过程中会自动收集以下信息。',
+  freeSolarNoticeItems:
+    '项目：连接信息（IP）、应用安装令牌、服务使用记录\n目的：Solar Free 认证、使用额度管理、防止滥用\n保存期限：1年',
+  freeSolarPrivacyPolicy: '隐私政策',
   freeSolarDataLead:
-    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
-  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
-  freeSolarDataUse: 'I agree to the use of my data',
-  freeSolarDataDetails: 'Details',
-  freeSolarDataPersonalDetail:
-    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    '只有同意下面两项，才会保存对话内容。如不同意，对话内容只用于生成回答，不会保存。',
+  freeSolarDataAll: '同意全部可选项',
+  freeSolarDataUse: '[可选] 1. 同意使用对话内容',
   freeSolarDataUseDetail:
-    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
-  freeSolarDataWithdraw:
-    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
-  freeSolarDataTerms: 'Upstage Terms of Service',
+    '保存对话内容（请求和回答），用于服务诊断、模型评估和模型训练。\n保存期限：1年\n已用于训练的模型不会删除。\n您可以拒绝同意，拒绝后使用 Solar Free 不受任何限制。',
+  freeSolarDataUseTerms: '服务条款第22条',
+  freeSolarDataPersonal: '[可选] 2. 同意收集和使用个人信息',
+  freeSolarDataPersonalDetail:
+    '项目：对话内容中包含的个人信息\n目的：服务诊断、模型评估、模型训练\n电话号码、电子邮件等个人信息会先遮盖再保存。\n保存期限：1年\n您可以拒绝同意，拒绝后使用 Solar Free 不受任何限制。',
+  freeSolarDataDetails: '详情',
+  freeSolarDataWithdraw: '可以随时在设置中关闭。关闭后不再保存，5天后删除已保存的原始数据。',
+  freeSolarTermsName: 'Upstage 服务条款',
+  freeSolarTermsPress: '按下 [{button}] 即视为同意{terms}。',
+  // every language but Korean carries the English text until then
 }

@@ -210,7 +210,7 @@ export const vi = {
   freeSolarQuota:
     'Số cuộc trò chuyện miễn phí còn lại hôm nay: {remaining}/{limit} (đặt lại lúc nửa đêm giờ Hàn Quốc)',
   freeSolarPrivacy:
-    'Khi bật, nội dung trò chuyện và mã sử dụng miễn phí của bản cài đặt này được gửi tới dịch vụ Solar Free. Dịch vụ xác định quốc gia và mạng từ địa chỉ kết nối và không lưu nội dung trò chuyện.',
+    'Khi bật, nội dung trò chuyện và mã sử dụng miễn phí của bản cài đặt này được gửi tới dịch vụ Solar Free. Dịch vụ xác định quốc gia và mạng từ địa chỉ kết nối. Nếu không đồng ý tùy chọn, nội dung trò chuyện sẽ không được lưu.',
   errSolarDaily:
     'Đã dùng hết lượt trò chuyện miễn phí hôm nay. Sẽ đặt lại lúc nửa đêm giờ Hàn Quốc.',
   errSolarDailyReset:
@@ -260,7 +260,7 @@ export const vi = {
     'Đã dùng hết {limit} cuộc trò chuyện Solar Free hôm nay. Bạn có thể dùng miễn phí lại từ {time}.',
   freeSolarStartTitle: 'Bắt đầu với Solar Free',
   freeSolarStartBody:
-    'Không cần khóa, không cần đăng ký, miễn phí tới 100 cuộc trò chuyện mỗi ngày. Nội dung gửi cho AI được chuyển tới Upstage và không dùng để huấn luyện AI.',
+    'Không cần khóa, không cần đăng ký, miễn phí tới 100 cuộc trò chuyện mỗi ngày. Nội dung gửi cho AI được chuyển tới Upstage; nếu không đồng ý tùy chọn, nội dung trò chuyện sẽ không được lưu.',
   guideOtherFreeTitle: 'Kết nối AI miễn phí khác',
   guideOtherFreeBody: 'Kết nối OpenRouter hoặc Google Gemini.',
   freeSolarSectionTitle: 'Dùng miễn phí',
@@ -269,22 +269,30 @@ export const vi = {
   freeSolarProvidedBy: 'AI miễn phí do Upstage cung cấp',
   freeSolarOfferTitle: 'Gửi ngay bằng Solar Free?',
   freeSolarOfferBody:
-    'Miễn phí tối đa 100 cuộc trò chuyện mỗi ngày, không cần đăng nhập. Nội dung bạn gửi được chuyển đến Upstage và không dùng để huấn luyện AI.',
+    'Miễn phí tối đa 100 cuộc trò chuyện mỗi ngày, không cần đăng nhập. Nội dung bạn gửi được chuyển đến Upstage; nếu không đồng ý tùy chọn, nội dung trò chuyện sẽ không được lưu.',
   freeSolarOfferSend: 'Gửi bằng Solar Free',
   freeSolarOfferOther: 'Kết nối AI khác',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
-  // every language but Korean carries the English text until then
-  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: 'Bên thu thập: Upstage',
+  freeSolarNoticeLead:
+    'Trong quá trình sử dụng Solar Free, các thông tin sau được tự động thu thập.',
+  freeSolarNoticeItems:
+    'Mục: thông tin kết nối (IP), mã cài đặt ứng dụng, lịch sử sử dụng dịch vụ\nMục đích: xác thực Solar Free, quản lý giới hạn sử dụng, ngăn chặn sử dụng gian lận\nThời gian lưu giữ: 1 năm',
+  freeSolarPrivacyPolicy: 'Chính sách quyền riêng tư',
   freeSolarDataLead:
-    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
-  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
-  freeSolarDataUse: 'I agree to the use of my data',
-  freeSolarDataDetails: 'Details',
-  freeSolarDataPersonalDetail:
-    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'Nội dung trò chuyện chỉ được lưu khi bạn đồng ý cả hai mục dưới đây. Nếu không đồng ý, nội dung trò chuyện chỉ được dùng để tạo câu trả lời và không được lưu.',
+  freeSolarDataAll: 'Đồng ý tất cả các mục tùy chọn',
+  freeSolarDataUse: '[Tùy chọn] 1. Đồng ý sử dụng nội dung trò chuyện',
   freeSolarDataUseDetail:
-    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'Nội dung trò chuyện (yêu cầu và phản hồi) được lưu và dùng để chẩn đoán dịch vụ, đánh giá mô hình và huấn luyện mô hình.\nThời gian lưu giữ: 1 năm\nMô hình đã được huấn luyện bằng dữ liệu này sẽ không bị xóa.\nBạn có thể từ chối đồng ý; việc từ chối không hạn chế việc sử dụng Solar Free.',
+  freeSolarDataUseTerms: 'Điều khoản dịch vụ, Điều 22',
+  freeSolarDataPersonal: '[Tùy chọn] 2. Đồng ý thu thập và sử dụng thông tin cá nhân',
+  freeSolarDataPersonalDetail:
+    'Mục: thông tin cá nhân có trong nội dung trò chuyện\nMục đích: chẩn đoán dịch vụ, đánh giá mô hình, huấn luyện mô hình\nThông tin cá nhân như số điện thoại, email được che đi trước khi lưu.\nThời gian lưu giữ: 1 năm\nBạn có thể từ chối đồng ý; việc từ chối không hạn chế việc sử dụng Solar Free.',
+  freeSolarDataDetails: 'Chi tiết',
   freeSolarDataWithdraw:
-    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
-  freeSolarDataTerms: 'Upstage Terms of Service',
+    'Bạn có thể tắt trong Cài đặt bất cứ lúc nào. Khi tắt, sẽ không lưu thêm nữa, và dữ liệu gốc đã lưu sẽ bị xóa sau 5 ngày.',
+  freeSolarTermsName: 'Điều khoản dịch vụ của Upstage',
+  freeSolarTermsPress: 'Khi nhấn [{button}], bạn được xem là đã đồng ý với {terms}.',
+  // every language but Korean carries the English text until then
 } satisfies Record<keyof typeof zh, string>

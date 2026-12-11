@@ -558,6 +558,13 @@ export {
 } from './connect-guide'
 export { AiBlockedNotice } from './AiBlockedNotice'
 export { FreeSolarKeyRow, FREE_SOLAR_KEY_DONE_MS } from './FreeSolarKeyRow'
+export {
+  FreeSolarConsent,
+  FreeSolarNotice,
+  FreeSolarStartTerms,
+  FreeSolarTermsLine,
+  useFreeSolarDataConsent,
+} from './FreeSolarTerms'
 export { FREE_SOLAR_LOW_QUOTA, freeSolarLowRemaining, useFreeSolarStatus } from './use-free-solar'
 export { AiRunStopNotice } from './AiRunStopNotice'
 export {

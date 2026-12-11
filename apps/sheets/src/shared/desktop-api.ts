@@ -2886,7 +2886,14 @@ export const aiSettingsInputSchema = z
     freePartnerOn: z.literal(true).optional(),
     // free Solar's two consent boxes; the main process keeps the stored value on save
     freePartnerDataConsent: z
-      .object({ personal: z.boolean(), use: z.boolean(), at: z.string().max(40).optional() })
+      .object({
+        personal: z.boolean(),
+        use: z.boolean(),
+        at: z.string().max(40).optional(),
+        version: z.string().max(40).optional(),
+        agreedAt: z.string().max(40).optional(),
+        withdrawnAt: z.string().max(40).optional(),
+      })
       .strict()
       .optional(),
     headlessSubscriptionEnabled: z.boolean().optional(),

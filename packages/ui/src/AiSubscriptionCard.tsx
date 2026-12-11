@@ -18,7 +18,9 @@ import {
   isAiSubscriptionAccountAction,
   type AiSubscriptionCardAction,
 } from './ai-subscription'
+import { freeSolarBridge } from '@genoffice/ai-provider/browser'
 import type { AiFreeSolarOffer } from './ai-send-gate'
+import { FreeSolarStartTerms } from './FreeSolarTerms'
 import { AiConnectGuide } from './AiConnectGuide'
 import type { AiConnectPath } from './connect-guide'
 import { AiMark } from './AiMark'
@@ -291,6 +293,7 @@ function FreeSolarOfferCard({
   readonly lang: Lang
   readonly disabled?: boolean | undefined
 }): React.JSX.Element {
+  const bridge = freeSolarBridge()
   return (
     <>
       <h3 className="ai-sub-prompt-title">{aiSubscriptionText(lang, 'freeSolarOfferTitle')}</h3>
@@ -302,6 +305,14 @@ function FreeSolarOfferCard({
         <p className="ai-sub-detail" role="alert">
           {freeSolarStopText(lang, offer.problem)}
         </p>
+      )}
+      {bridge && (
+        <FreeSolarStartTerms
+          lang={lang}
+          bridge={bridge}
+          button={aiSubscriptionText(lang, 'freeSolarOfferSend')}
+          disabled={disabled || offer.busy}
+        />
       )}
       <div className="ai-sub-actions">
         <button

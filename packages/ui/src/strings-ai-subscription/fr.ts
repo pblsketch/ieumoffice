@@ -216,7 +216,7 @@ export const fr = {
   freeSolarQuota:
     "Conversations gratuites restantes aujourd'hui : {remaining}/{limit} (réinitialisation à minuit, heure de Corée)",
   freeSolarPrivacy:
-    "Lorsqu'il est activé, votre conversation et le jeton d'utilisation gratuite de cette installation sont envoyés au service Solar Free. Le service déduit le pays et le réseau de l'adresse de connexion et ne conserve pas la conversation.",
+    "Lorsqu'il est activé, votre conversation et le jeton d'utilisation gratuite de cette installation sont envoyés au service Solar Free. Le service déduit le pays et le réseau de l'adresse de connexion. Sans le consentement facultatif, vos conversations ne sont pas enregistrées.",
   errSolarDaily:
     "Les conversations gratuites d'aujourd'hui sont épuisées. Réinitialisation à minuit, heure de Corée.",
   errSolarDailyReset:
@@ -274,7 +274,7 @@ export const fr = {
     "Les {limit} conversations Solar Free d'aujourd'hui sont épuisées. Vous pourrez l'utiliser gratuitement à nouveau à partir de {time}.",
   freeSolarStartTitle: 'Commencer avec Solar Free',
   freeSolarStartBody:
-    "Sans clé ni inscription, jusqu'à 100 conversations gratuites par jour. Ce que vous envoyez à l'IA est transmis à Upstage et n'est pas utilisé pour entraîner l'IA.",
+    "Sans clé ni inscription, jusqu'à 100 conversations gratuites par jour. Ce que vous envoyez à l'IA est transmis à Upstage ; sans le consentement facultatif, vos conversations ne sont pas enregistrées.",
   guideOtherFreeTitle: 'Connecter une autre IA gratuite',
   guideOtherFreeBody: 'Connecter OpenRouter ou Google Gemini.',
   freeSolarSectionTitle: 'Utiliser gratuitement',
@@ -283,22 +283,31 @@ export const fr = {
   freeSolarProvidedBy: 'IA gratuite fournie par Upstage',
   freeSolarOfferTitle: 'Envoyer maintenant avec Solar Free ?',
   freeSolarOfferBody:
-    "Gratuit jusqu'à 100 conversations par jour, sans connexion. Ce que vous envoyez part chez Upstage et ne sert pas à entraîner une IA.",
+    "Gratuit jusqu'à 100 conversations par jour, sans connexion. Ce que vous envoyez part chez Upstage ; sans le consentement facultatif, vos conversations ne sont pas enregistrées.",
   freeSolarOfferSend: 'Envoyer avec Solar Free',
   freeSolarOfferOther: 'Connecter une autre IA',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
-  // every language but Korean carries the English text until then
-  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: 'Collecte effectuée par : Upstage',
+  freeSolarNoticeLead:
+    "Lors de l'utilisation de Solar Free, les informations suivantes sont collectées automatiquement.",
+  freeSolarNoticeItems:
+    "Données : informations de connexion (IP), jeton d'installation de l'application, historique d'utilisation du service\nFinalité : authentification Solar Free, gestion de la limite d'utilisation, prévention des abus\nDurée de conservation : 1 an",
+  freeSolarPrivacyPolicy: 'Politique de confidentialité',
   freeSolarDataLead:
-    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
-  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
-  freeSolarDataUse: 'I agree to the use of my data',
-  freeSolarDataDetails: 'Details',
-  freeSolarDataPersonalDetail:
-    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    "Vos conversations ne sont enregistrées que si vous acceptez les deux points ci-dessous. Sinon, elles ne servent qu'à produire les réponses et ne sont pas enregistrées.",
+  freeSolarDataAll: 'Tout accepter (points facultatifs)',
+  freeSolarDataUse: "[Facultatif] 1. Consentement à l'utilisation des conversations",
   freeSolarDataUseDetail:
-    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    "Vos conversations (requêtes et réponses) sont enregistrées et utilisées pour le diagnostic du service, l'évaluation des modèles et l'entraînement des modèles.\nDurée de conservation : 1 an\nLes modèles entraînés avec ces données ne sont pas supprimés.\nVous pouvez refuser ; ce refus ne limite en rien l'utilisation de Solar Free.",
+  freeSolarDataUseTerms: "Conditions d'utilisation, article 22",
+  freeSolarDataPersonal:
+    '[Facultatif] 2. Consentement à la collecte et à l’utilisation des données personnelles',
+  freeSolarDataPersonalDetail:
+    "Données : données personnelles contenues dans vos conversations\nFinalité : diagnostic du service, évaluation des modèles, entraînement des modèles\nLes données personnelles comme les numéros de téléphone et les adresses e-mail sont masquées avant l'enregistrement.\nDurée de conservation : 1 an\nVous pouvez refuser ; ce refus ne limite en rien l'utilisation de Solar Free.",
+  freeSolarDataDetails: 'Détails',
   freeSolarDataWithdraw:
-    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
-  freeSolarDataTerms: 'Upstage Terms of Service',
+    "Vous pouvez désactiver ces options à tout moment dans les Paramètres. Ensuite, plus rien n'est enregistré, et les données d'origine enregistrées sont supprimées au bout de 5 jours.",
+  freeSolarTermsName: "les conditions d'utilisation d'Upstage",
+  freeSolarTermsPress: 'En appuyant sur [{button}], vous acceptez {terms}.',
+  // every language but Korean carries the English text until then
 } satisfies Record<keyof typeof zh, string>

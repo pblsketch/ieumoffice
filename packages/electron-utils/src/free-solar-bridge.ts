@@ -18,6 +18,8 @@ export const FREE_SOLAR_BRIDGE_CHANNELS = {
   keyDisconnect: 'ai:upstage-key-disconnect',
   keyPage: 'ai:upstage-key-page',
   openSettings: 'ai:open-model-settings',
+  dataConsent: 'ai:free-partner-data-consent',
+  termsPage: 'ai:upstage-terms-page',
 } as const
 
 export interface RawFreeSolarBridge {
@@ -28,6 +30,8 @@ export interface RawFreeSolarBridge {
   disconnectKey(): Promise<void>
   openKeyPage(): Promise<void>
   openSettings(): Promise<void>
+  setDataConsent(consent: unknown): Promise<unknown>
+  openPage(page: unknown): Promise<void>
 }
 
 export function freeSolarBridge(): RawFreeSolarBridge {
@@ -53,6 +57,17 @@ export function freeSolarBridge(): RawFreeSolarBridge {
     },
     openSettings: async () => {
       await ipcRenderer.invoke(c.openSettings).catch(() => undefined)
+    },
+    setDataConsent: (consent) => {
+      const value = (consent ?? {}) as { personal?: unknown; use?: unknown }
+      return ipcRenderer
+        .invoke(c.dataConsent, { personal: value.personal === true, use: value.use === true })
+        .catch(() => null)
+    },
+    openPage: async (page) => {
+      await ipcRenderer
+        .invoke(c.termsPage, { page: page === 'privacy' ? 'privacy' : 'terms' })
+        .catch(() => undefined)
     },
   }
 }

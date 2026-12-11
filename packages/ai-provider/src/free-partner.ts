@@ -56,20 +56,67 @@ export function freePartnerOn(settings: Pick<AiSettings, 'freePartnerOn'> | null
 export const FREE_PARTNER_DATA_HEADER = 'X-Data-Collection'
 export const FREE_PARTNER_DATA_HEADER_VALUE = 'allow'
 
-/** Upstage's terms, linked from the consent's details (placeholder: the address awaits checking) */
+/** Upstage's terms: pressing a start button accepts them; the use consent points at article 22 */
 export const UPSTAGE_TERMS_URL = 'https://www.upstage.ai/terms-of-service'
 
-/** The two separate agreements; both must be ticked for the header */
+/** Upstage's privacy policy, linked from the collection notice and the personal-information consent */
+export const UPSTAGE_PRIVACY_URL = 'https://www.upstage.ai/privacy-policy'
+
+/** The pages a screen may ask the main process to open in the system browser */
+export type UpstagePage = 'terms' | 'privacy'
+
+/**
+ * The version of the notice and consent wording on screen, saved with a tick
+ * so the settings file says which wording was agreed to. Change it whenever
+ * the `freeSolarNotice*` or `freeSolarData*` wording changes in meaning.
+ */
+export const FREE_PARTNER_CONSENT_VERSION = '2026-12-11'
+
+/** The two separate agreements, both optional; both must be ticked for the header */
 export interface FreePartnerDataConsent {
-  /** collecting and using personal information */
+  /** 2. collecting and using the personal information in conversations */
   personal: boolean
-  /** using the data (service improvement, AI research and training) */
+  /** 1. using the conversations (diagnosis, model evaluation, model training) */
   use: boolean
 }
 
-/** As the settings file keeps it: the two boxes and when they last changed (ISO time) */
+/**
+ * As the settings file keeps it: the two boxes, when they last changed (`at`),
+ * the wording version a box was last ticked under, when a box was last ticked
+ * (`agreedAt`) and when one was last unticked (`withdrawnAt`), all ISO times.
+ * Written by the main process only; never sent anywhere.
+ */
 export interface StoredFreePartnerDataConsent extends FreePartnerDataConsent {
   at?: string | undefined
+  version?: string | undefined
+  agreedAt?: string | undefined
+  withdrawnAt?: string | undefined
+}
+
+/**
+ * The record after the person set the boxes to `next` at `at`: a box going on
+ * stamps the wording version and `agreedAt`, a box going off stamps
+ * `withdrawnAt`; the other stamps are kept.
+ */
+export function nextFreePartnerDataConsent(
+  previous: StoredFreePartnerDataConsent | null | undefined,
+  next: FreePartnerDataConsent,
+  at: string,
+): StoredFreePartnerDataConsent {
+  const before = freePartnerDataConsentOf(previous)
+  const after = freePartnerDataConsentOf(next)
+  const ticked = (!before.personal && after.personal) || (!before.use && after.use)
+  const unticked = (before.personal && !after.personal) || (before.use && !after.use)
+  const version = ticked ? FREE_PARTNER_CONSENT_VERSION : previous?.version
+  const agreedAt = ticked ? at : previous?.agreedAt
+  const withdrawnAt = unticked ? at : previous?.withdrawnAt
+  return {
+    ...after,
+    at,
+    ...(version ? { version } : {}),
+    ...(agreedAt ? { agreedAt } : {}),
+    ...(withdrawnAt ? { withdrawnAt } : {}),
+  }
 }
 
 export const FREE_PARTNER_NO_DATA_CONSENT: FreePartnerDataConsent = { personal: false, use: false }
@@ -476,7 +523,7 @@ export const FREE_PARTNER_IPC_CHANNELS = {
   openSettings: 'ai:open-model-settings',
   /** `{ personal, use }`: the two consent boxes, saved and used from the next request on */
   dataConsent: 'ai:free-partner-data-consent',
-  /** open Upstage's terms, in the system browser */
+  /** `{ page }`: open Upstage's terms or privacy policy (`UpstagePage`), in the system browser */
   termsPage: 'ai:upstage-terms-page',
 } as const
 
@@ -537,6 +584,13 @@ export interface FreeSolarBridge {
   disconnectKey(): Promise<void>
   openKeyPage(): Promise<void>
   openSettings(): Promise<void>
+  /**
+   * The two optional consent boxes, saved by the main process at once (from a
+   * start screen as from Settings); answers the status with them
+   */
+  setDataConsent(consent: FreePartnerDataConsent): Promise<FreePartnerStatus>
+  /** Upstage's terms or privacy policy, in the system browser */
+  openPage(page: UpstagePage): Promise<void>
 }
 
 export const FREE_SOLAR_BRIDGE_KEY = 'ieumFreeSolar'
@@ -575,6 +629,13 @@ export function freeSolarBridge(): FreeSolarBridge | undefined {
     },
     openSettings: async () => {
       await call('openSettings').catch(() => undefined)
+    },
+    setDataConsent: async (consent) =>
+      freePartnerStatusOf(
+        await call('setDataConsent', freePartnerDataConsentOf(consent)).catch(() => null),
+      ),
+    openPage: async (page) => {
+      await call('openPage', page === 'privacy' ? 'privacy' : 'terms').catch(() => undefined)
     },
   }
 }

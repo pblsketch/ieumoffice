@@ -208,7 +208,7 @@ export const hi = {
   freeSolarStarting: 'शुरू हो रहा है…',
   freeSolarQuota: 'आज बची मुफ़्त बातचीत: {remaining}/{limit} (कोरिया समय की आधी रात को रीसेट)',
   freeSolarPrivacy:
-    'चालू रहने पर आपकी बातचीत और इस इंस्टॉलेशन का मुफ़्त उपयोग टोकन Solar Free सेवा को भेजा जाता है। सेवा कनेक्शन के पते से देश और नेटवर्क तय करती है और बातचीत को सहेजती नहीं है।',
+    'चालू रहने पर आपकी बातचीत और इस इंस्टॉलेशन का मुफ़्त उपयोग टोकन Solar Free सेवा को भेजा जाता है। सेवा कनेक्शन के पते से देश और नेटवर्क तय करती है। वैकल्पिक सहमति न देने पर बातचीत सहेजी नहीं जाती।',
   errSolarDaily: 'आज की मुफ़्त बातचीत खत्म हो गई। कोरिया समय की आधी रात को रीसेट होगी।',
   errSolarDailyReset: 'आज की मुफ़्त बातचीत खत्म हो गई। {time} से फिर इस्तेमाल कर सकते हैं।',
   errSolarNetworkDaily:
@@ -256,7 +256,7 @@ export const hi = {
     'आज की {limit} Solar Free बातचीत खत्म हो गईं। {time} से फिर मुफ़्त इस्तेमाल कर सकते हैं।',
   freeSolarStartTitle: 'Solar Free के साथ शुरू करें',
   freeSolarStartBody:
-    'न कुंजी, न साइन-अप, रोज़ 100 बातचीत तक मुफ़्त। AI को भेजी गई सामग्री Upstage को जाती है और AI प्रशिक्षण में इस्तेमाल नहीं होती।',
+    'न कुंजी, न साइन-अप, रोज़ 100 बातचीत तक मुफ़्त। AI को भेजी गई सामग्री Upstage को जाती है; वैकल्पिक सहमति न देने पर बातचीत सहेजी नहीं जाती।',
   guideOtherFreeTitle: 'दूसरा मुफ़्त AI जोड़ें',
   guideOtherFreeBody: 'OpenRouter या Google Gemini जोड़ें।',
   freeSolarSectionTitle: 'मुफ़्त में इस्तेमाल करें',
@@ -265,22 +265,30 @@ export const hi = {
   freeSolarProvidedBy: 'Upstage द्वारा दिया गया मुफ़्त AI',
   freeSolarOfferTitle: 'क्या अभी Solar Free से भेजें?',
   freeSolarOfferBody:
-    'बिना साइन इन के दिन में 100 बातचीत तक मुफ़्त। भेजी गई सामग्री Upstage को जाती है और AI प्रशिक्षण में इस्तेमाल नहीं होती।',
+    'बिना साइन इन के दिन में 100 बातचीत तक मुफ़्त। भेजी गई सामग्री Upstage को जाती है; वैकल्पिक सहमति न देने पर बातचीत सहेजी नहीं जाती।',
   freeSolarOfferSend: 'Solar Free से भेजें',
   freeSolarOfferOther: 'दूसरा AI जोड़ें',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
-  // every language but Korean carries the English text until then
-  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: 'संग्रहकर्ता: Upstage',
+  freeSolarNoticeLead:
+    'Solar Free का इस्तेमाल करते समय नीचे दी गई जानकारी अपने-आप एकत्र की जाती है।',
+  freeSolarNoticeItems:
+    'मद: कनेक्शन जानकारी (IP), ऐप इंस्टॉलेशन टोकन, सेवा उपयोग का रिकॉर्ड\nउद्देश्य: Solar Free प्रमाणीकरण, उपयोग सीमा का प्रबंधन, दुरुपयोग की रोकथाम\nरखने की अवधि: 1 वर्ष',
+  freeSolarPrivacyPolicy: 'गोपनीयता नीति',
   freeSolarDataLead:
-    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
-  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
-  freeSolarDataUse: 'I agree to the use of my data',
-  freeSolarDataDetails: 'Details',
-  freeSolarDataPersonalDetail:
-    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'आपकी बातचीत तभी सहेजी जाती है जब आप नीचे के दोनों मदों पर सहमति दें। सहमति न देने पर बातचीत सिर्फ़ जवाब बनाने में इस्तेमाल होती है और सहेजी नहीं जाती।',
+  freeSolarDataAll: 'सभी वैकल्पिक मदों पर सहमति',
+  freeSolarDataUse: '[वैकल्पिक] 1. बातचीत के उपयोग की सहमति',
   freeSolarDataUseDetail:
-    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'आपकी बातचीत (अनुरोध और जवाब) सहेजी जाती है और सेवा जाँच, मॉडल मूल्यांकन और मॉडल प्रशिक्षण में इस्तेमाल होती है।\nरखने की अवधि: 1 वर्ष\nजिन मॉडलों के प्रशिक्षण में इसका उपयोग हो चुका है, वे हटाए नहीं जाते।\nआप सहमति देने से मना कर सकते हैं; मना करने से Solar Free के उपयोग पर कोई रोक नहीं लगती।',
+  freeSolarDataUseTerms: 'सेवा की शर्तें, अनुच्छेद 22',
+  freeSolarDataPersonal: '[वैकल्पिक] 2. व्यक्तिगत जानकारी के संग्रह और उपयोग की सहमति',
+  freeSolarDataPersonalDetail:
+    'मद: आपकी बातचीत में मौजूद व्यक्तिगत जानकारी\nउद्देश्य: सेवा जाँच, मॉडल मूल्यांकन, मॉडल प्रशिक्षण\nफ़ोन नंबर, ईमेल जैसी व्यक्तिगत जानकारी सहेजने से पहले छिपा दी जाती है।\nरखने की अवधि: 1 वर्ष\nआप सहमति देने से मना कर सकते हैं; मना करने से Solar Free के उपयोग पर कोई रोक नहीं लगती।',
+  freeSolarDataDetails: 'विवरण',
   freeSolarDataWithdraw:
-    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
-  freeSolarDataTerms: 'Upstage Terms of Service',
+    'आप सेटिंग्स में इसे कभी भी बंद कर सकते हैं। बंद करने के बाद आगे कुछ नहीं सहेजा जाता, और सहेजा गया मूल डेटा 5 दिन बाद हटा दिया जाता है।',
+  freeSolarTermsName: 'Upstage की सेवा की शर्तों',
+  freeSolarTermsPress: '[{button}] दबाने पर माना जाएगा कि आप {terms} से सहमत हैं।',
+  // every language but Korean carries the English text until then
 } satisfies Record<keyof typeof zh, string>

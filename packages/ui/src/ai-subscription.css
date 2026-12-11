@@ -597,3 +597,85 @@
 .ai-sub-card-head .ai-sub-guide-badge {
   margin-inline-start: 0;
 }
+
+/* Solar Free's notice, optional consents and terms line (FreeSolarTerms.tsx):
+ * small print above a start button, and in Settings once it is on */
+.ai-sub-start-terms {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-sub-terms {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ai-sub-terms-head {
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ai-sub-terms-text {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ai-sub-terms-list {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.ai-sub-terms-fold > summary {
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ai-sub-terms-fold > summary:hover {
+  color: var(--text);
+}
+
+.ai-sub-terms-fold > .ai-sub-terms {
+  margin-top: 4px;
+}
+
+.ai-sub-consent-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-inline-start: 24px;
+}
+
+.ai-sub-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ai-sub-consent-item > .ai-sub-check {
+  margin-inline-start: -24px;
+}
+
+.ai-sub-check input {
+  margin: 2px 0 0;
+}
+
+/* the first-run guide's Solar Free answer, opened: the terms and the start button under the card */
+.ai-sub-guide-solar-start {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 4px 8px;
+}

@@ -736,8 +736,8 @@ describe("the person's own Upstage key", () => {
     )
     expect(source).toContain(`FREE_SOLAR_BRIDGE_KEY = '${FREE_SOLAR_BRIDGE_KEY}'`)
     for (const [name, channel] of Object.entries(FREE_PARTNER_IPC_CHANNELS)) {
-      // turning off and the consent boxes stay in Settings; turning on is also the AI panel's first-send offer
-      if (name === 'disable' || name === 'dataConsent' || name === 'termsPage') continue
+      // turning off stays in Settings; turning on and the consent boxes are also on the start screens
+      if (name === 'disable') continue
       expect(source, name).toContain(`${name}: '${channel}'`)
     }
   })

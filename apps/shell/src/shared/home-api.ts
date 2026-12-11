@@ -17,7 +17,6 @@ import type {
   FreeAiProviderId,
   FreeAiQuota,
   FreePartnerEnableResult,
-  FreePartnerDataConsent,
   FreePartnerStatus,
 } from '@genoffice/ai-provider'
 import type { UpdateChannel, UpdateUiState } from './update-api'
@@ -517,13 +516,6 @@ export interface HomeApi {
   getFreeSolarStatus(refresh?: boolean): Promise<FreePartnerStatus>
   /** told whenever free Solar's state changes (a chat answer's quota, a stop) */
   onFreeSolarChanged(handler: (status: FreePartnerStatus) => void): () => void
-  /**
-   * Save Solar Free's two consent boxes (Upstage may keep the requests); the
-   * next request follows them. Answers the new status.
-   */
-  setFreeSolarDataConsent(consent: FreePartnerDataConsent): Promise<FreePartnerStatus>
-  /** open Upstage's terms in the system browser */
-  openFreeSolarTerms(): Promise<void>
 }
 
 export interface AiCatalogEntry extends AiProviderMeta {

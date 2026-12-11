@@ -211,7 +211,7 @@ export const ru = {
   freeSolarQuota:
     'Осталось бесплатных диалогов сегодня: {remaining}/{limit} (сброс в полночь по корейскому времени)',
   freeSolarPrivacy:
-    'Пока он включён, ваш диалог и токен бесплатного использования этой установки отправляются в сервис Solar Free. Сервис определяет страну и сеть по адресу подключения и не хранит диалог.',
+    'Пока он включён, ваш диалог и токен бесплатного использования этой установки отправляются в сервис Solar Free. Сервис определяет страну и сеть по адресу подключения. Без необязательного согласия диалоги не сохраняются.',
   errSolarDaily:
     'Бесплатные диалоги на сегодня закончились. Сброс в полночь по корейскому времени.',
   errSolarDailyReset:
@@ -266,7 +266,7 @@ export const ru = {
     'Сегодняшние {limit} диалогов Solar Free закончились. Снова бесплатно можно будет пользоваться с {time}.',
   freeSolarStartTitle: 'Начать с Solar Free',
   freeSolarStartBody:
-    'Без ключа и регистрации, до 100 бесплатных диалогов в день. Отправленное ИИ передаётся в Upstage и не используется для обучения ИИ.',
+    'Без ключа и регистрации, до 100 бесплатных диалогов в день. Отправленное ИИ передаётся в Upstage; без необязательного согласия диалоги не сохраняются.',
   guideOtherFreeTitle: 'Подключить другой бесплатный ИИ',
   guideOtherFreeBody: 'Подключить OpenRouter или Google Gemini.',
   freeSolarSectionTitle: 'Пользоваться бесплатно',
@@ -275,22 +275,29 @@ export const ru = {
   freeSolarProvidedBy: 'Бесплатный ИИ от Upstage',
   freeSolarOfferTitle: 'Отправить сейчас через Solar Free?',
   freeSolarOfferBody:
-    'Бесплатно до 100 диалогов в день, без входа. Отправленное передаётся в Upstage и не используется для обучения ИИ.',
+    'Бесплатно до 100 диалогов в день, без входа. Отправленное передаётся в Upstage; без необязательного согласия диалоги не сохраняются.',
   freeSolarOfferSend: 'Отправить через Solar Free',
   freeSolarOfferOther: 'Подключить другой ИИ',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
-  // every language but Korean carries the English text until then
-  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: 'Сбор осуществляет: Upstage',
+  freeSolarNoticeLead: 'При использовании Solar Free автоматически собираются следующие сведения.',
+  freeSolarNoticeItems:
+    'Данные: сведения о подключении (IP), токен установки приложения, записи об использовании сервиса\nЦель: аутентификация Solar Free, управление лимитом использования, предотвращение злоупотреблений\nСрок хранения: 1 год',
+  freeSolarPrivacyPolicy: 'Политика конфиденциальности',
   freeSolarDataLead:
-    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
-  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
-  freeSolarDataUse: 'I agree to the use of my data',
-  freeSolarDataDetails: 'Details',
-  freeSolarDataPersonalDetail:
-    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'Ваши диалоги сохраняются, только если вы согласны с обоими пунктами ниже. Без согласия диалоги используются только для подготовки ответов и не сохраняются.',
+  freeSolarDataAll: 'Согласиться со всеми необязательными пунктами',
+  freeSolarDataUse: '[Необязательно] 1. Согласие на использование диалогов',
   freeSolarDataUseDetail:
-    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'Ваши диалоги (запросы и ответы) сохраняются и используются для диагностики сервиса, оценки моделей и обучения моделей.\nСрок хранения: 1 год\nМодели, при обучении которых они использовались, не удаляются.\nВы можете отказаться от согласия; отказ не ограничивает использование Solar Free.',
+  freeSolarDataUseTerms: 'Условия использования, статья 22',
+  freeSolarDataPersonal: '[Необязательно] 2. Согласие на сбор и использование персональных данных',
+  freeSolarDataPersonalDetail:
+    'Данные: персональные данные, содержащиеся в ваших диалогах\nЦель: диагностика сервиса, оценка моделей, обучение моделей\nПерсональные данные, такие как номера телефонов и адреса электронной почты, скрываются перед сохранением.\nСрок хранения: 1 год\nВы можете отказаться от согласия; отказ не ограничивает использование Solar Free.',
+  freeSolarDataDetails: 'Подробнее',
   freeSolarDataWithdraw:
-    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
-  freeSolarDataTerms: 'Upstage Terms of Service',
+    'Это можно отключить в Настройках в любой момент. После этого ничего не сохраняется, а сохранённые исходные данные удаляются через 5 дней.',
+  freeSolarTermsName: 'условия использования Upstage',
+  freeSolarTermsPress: 'Нажимая [{button}], вы принимаете {terms}.',
+  // every language but Korean carries the English text until then
 } satisfies Record<keyof typeof zh, string>

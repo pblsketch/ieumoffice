@@ -213,7 +213,7 @@ export const pt = {
   freeSolarQuota:
     'Conversas grátis restantes hoje: {remaining}/{limit} (reinicia à meia-noite, horário da Coreia)',
   freeSolarPrivacy:
-    'Enquanto estiver ligado, a conversa e o token de uso grátis desta instalação são enviados ao serviço Solar Free. O serviço identifica o país e a rede pelo endereço de conexão e não guarda a conversa.',
+    'Enquanto estiver ligado, a conversa e o token de uso grátis desta instalação são enviados ao serviço Solar Free. O serviço identifica o país e a rede pelo endereço de conexão. Sem o consentimento opcional, suas conversas não são guardadas.',
   errSolarDaily:
     'As conversas grátis de hoje acabaram. Elas reiniciam à meia-noite, horário da Coreia.',
   errSolarDailyReset: 'As conversas grátis de hoje acabaram. Você poderá usar de novo às {time}.',
@@ -266,7 +266,7 @@ export const pt = {
     'As {limit} conversas do Solar Free de hoje acabaram. Você poderá usar grátis de novo a partir de {time}.',
   freeSolarStartTitle: 'Começar com o Solar Free',
   freeSolarStartBody:
-    'Sem chave e sem cadastro, até 100 conversas grátis por dia. O que você envia à IA vai para a Upstage e não é usado para treinar IA.',
+    'Sem chave e sem cadastro, até 100 conversas grátis por dia. O que você envia à IA vai para a Upstage; sem o consentimento opcional, suas conversas não são guardadas.',
   guideOtherFreeTitle: 'Conectar outra IA grátis',
   guideOtherFreeBody: 'Conectar OpenRouter ou Google Gemini.',
   freeSolarSectionTitle: 'Usar grátis',
@@ -275,22 +275,30 @@ export const pt = {
   freeSolarProvidedBy: 'IA grátis oferecida pela Upstage',
   freeSolarOfferTitle: 'Enviar agora com o Solar Free?',
   freeSolarOfferBody:
-    'Grátis até 100 conversas por dia, sem login. O que você envia vai para a Upstage e não é usado para treinar IA.',
+    'Grátis até 100 conversas por dia, sem login. O que você envia vai para a Upstage; sem o consentimento opcional, suas conversas não são guardadas.',
   freeSolarOfferSend: 'Enviar com o Solar Free',
   freeSolarOfferOther: 'Conectar outra IA',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
-  // every language but Korean carries the English text until then
-  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: 'Coleta feita por: Upstage',
+  freeSolarNoticeLead:
+    'Ao usar o Solar Free, as seguintes informações são coletadas automaticamente.',
+  freeSolarNoticeItems:
+    'Itens: informações de conexão (IP), token de instalação do app, registros de uso do serviço\nFinalidade: autenticação do Solar Free, gestão do limite de uso, prevenção de uso indevido\nPeríodo de retenção: 1 ano',
+  freeSolarPrivacyPolicy: 'Política de privacidade',
   freeSolarDataLead:
-    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
-  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
-  freeSolarDataUse: 'I agree to the use of my data',
-  freeSolarDataDetails: 'Details',
-  freeSolarDataPersonalDetail:
-    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'Suas conversas só são guardadas se você concordar com os dois itens abaixo. Se não concordar, elas são usadas apenas para gerar as respostas e não são guardadas.',
+  freeSolarDataAll: 'Concordar com todos os itens opcionais',
+  freeSolarDataUse: '[Opcional] 1. Consentimento para o uso das conversas',
   freeSolarDataUseDetail:
-    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'Suas conversas (pedidos e respostas) são guardadas e usadas para diagnóstico do serviço, avaliação de modelos e treinamento de modelos.\nPeríodo de retenção: 1 ano\nModelos treinados com elas não são apagados.\nVocê pode recusar o consentimento; recusar não limita o uso do Solar Free.',
+  freeSolarDataUseTerms: 'Termos de serviço, artigo 22',
+  freeSolarDataPersonal: '[Opcional] 2. Consentimento para a coleta e o uso de dados pessoais',
+  freeSolarDataPersonalDetail:
+    'Itens: dados pessoais contidos nas suas conversas\nFinalidade: diagnóstico do serviço, avaliação de modelos, treinamento de modelos\nDados pessoais como números de telefone e e-mails são ocultados antes de serem guardados.\nPeríodo de retenção: 1 ano\nVocê pode recusar o consentimento; recusar não limita o uso do Solar Free.',
+  freeSolarDataDetails: 'Detalhes',
   freeSolarDataWithdraw:
-    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
-  freeSolarDataTerms: 'Upstage Terms of Service',
+    'Você pode desligar isso em Configurações a qualquer momento. Depois disso nada mais é guardado, e os dados originais guardados são apagados após 5 dias.',
+  freeSolarTermsName: 'os termos de serviço da Upstage',
+  freeSolarTermsPress: 'Ao tocar em [{button}], você concorda com {terms}.',
+  // every language but Korean carries the English text until then
 } satisfies Record<keyof typeof zh, string>

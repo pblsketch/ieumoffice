@@ -303,7 +303,7 @@ export {
 } from './watchdog'
 export type { StreamWatchdog } from './watchdog'
 export * from './user-skills'
-export { FREE_PARTNER_ID, freePartnerOn } from './free-partner'
+export { FREE_PARTNER_ID, freePartnerOn, nextFreePartnerDataConsent } from './free-partner'
 export type {
   FreePartnerDataConsent,
   FreePartnerEnableResult,

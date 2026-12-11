@@ -210,7 +210,7 @@ export const tr = {
   freeSolarQuota:
     'Bugün kalan ücretsiz sohbet: {remaining}/{limit} (Kore saatiyle gece yarısı sıfırlanır)',
   freeSolarPrivacy:
-    'Açıkken sohbetiniz ve bu kurulumun ücretsiz kullanım belirteci Solar Free hizmetine gönderilir. Hizmet ülkeyi ve ağı bağlantı adresinden belirler ve sohbeti saklamaz.',
+    'Açıkken sohbetiniz ve bu kurulumun ücretsiz kullanım belirteci Solar Free hizmetine gönderilir. Hizmet ülkeyi ve ağı bağlantı adresinden belirler. İsteğe bağlı onay vermezseniz sohbetleriniz saklanmaz.',
   errSolarDaily: 'Bugünkü ücretsiz sohbetler bitti. Kore saatiyle gece yarısı sıfırlanır.',
   errSolarDailyReset:
     'Bugünkü ücretsiz sohbetler bitti. {time} itibarıyla yeniden kullanabilirsiniz.',
@@ -260,7 +260,7 @@ export const tr = {
     'Bugünkü {limit} Solar Free sohbeti bitti. {time} itibarıyla yeniden ücretsiz kullanabilirsiniz.',
   freeSolarStartTitle: 'Solar Free ile başlayın',
   freeSolarStartBody:
-    "Anahtar ve kayıt gerekmez, günde 100 sohbete kadar ücretsiz. Yapay zekâya gönderdikleriniz Upstage'e gider ve yapay zekâ eğitiminde kullanılmaz.",
+    "Anahtar ve kayıt gerekmez, günde 100 sohbete kadar ücretsiz. Yapay zekâya gönderdikleriniz Upstage'e gider; isteğe bağlı onay vermezseniz sohbetleriniz saklanmaz.",
   guideOtherFreeTitle: 'Başka bir ücretsiz yapay zekâ bağlayın',
   guideOtherFreeBody: 'OpenRouter veya Google Gemini bağlayın.',
   freeSolarSectionTitle: 'Ücretsiz kullan',
@@ -269,22 +269,29 @@ export const tr = {
   freeSolarProvidedBy: "Upstage'in sunduğu ücretsiz yapay zekâ",
   freeSolarOfferTitle: 'Şimdi Solar Free ile gönderilsin mi?',
   freeSolarOfferBody:
-    "Oturum açmadan günde 100 sohbete kadar ücretsiz. Gönderdikleriniz Upstage'e gider ve yapay zekâ eğitiminde kullanılmaz.",
+    "Oturum açmadan günde 100 sohbete kadar ücretsiz. Gönderdikleriniz Upstage'e gider; isteğe bağlı onay vermezseniz sohbetleriniz saklanmaz.",
   freeSolarOfferSend: 'Solar Free ile gönder',
   freeSolarOfferOther: 'Başka bir yapay zekâ bağla',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
-  // every language but Korean carries the English text until then
-  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: 'Toplayan: Upstage',
+  freeSolarNoticeLead: 'Solar Free kullanılırken aşağıdaki bilgiler otomatik olarak toplanır.',
+  freeSolarNoticeItems:
+    'Öğeler: bağlantı bilgileri (IP), uygulama kurulum belirteci, hizmet kullanım kayıtları\nAmaç: Solar Free kimlik doğrulaması, kullanım sınırı yönetimi, kötüye kullanımın önlenmesi\nSaklama süresi: 1 yıl',
+  freeSolarPrivacyPolicy: 'Gizlilik Politikası',
   freeSolarDataLead:
-    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
-  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
-  freeSolarDataUse: 'I agree to the use of my data',
-  freeSolarDataDetails: 'Details',
-  freeSolarDataPersonalDetail:
-    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'Sohbetleriniz yalnızca aşağıdaki iki maddeye de onay verirseniz saklanır. Onay vermezseniz sohbetleriniz yalnızca yanıt üretmek için kullanılır ve saklanmaz.',
+  freeSolarDataAll: 'Tüm isteğe bağlı maddeleri onaylıyorum',
+  freeSolarDataUse: '[İsteğe bağlı] 1. Sohbetlerin kullanılmasına onay',
   freeSolarDataUseDetail:
-    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    'Sohbetleriniz (istekler ve yanıtlar) saklanır; hizmet teşhisi, model değerlendirmesi ve model eğitimi için kullanılır.\nSaklama süresi: 1 yıl\nEğitimine yansıtıldığı modeller silinmez.\nOnay vermeyi reddedebilirsiniz; reddetmeniz Solar Free kullanımınızı kısıtlamaz.',
+  freeSolarDataUseTerms: 'Hizmet Koşulları, Madde 22',
+  freeSolarDataPersonal: '[İsteğe bağlı] 2. Kişisel verilerin toplanmasına ve kullanılmasına onay',
+  freeSolarDataPersonalDetail:
+    'Öğeler: sohbetlerinizde bulunan kişisel veriler\nAmaç: hizmet teşhisi, model değerlendirmesi, model eğitimi\nTelefon numarası ve e-posta adresi gibi kişisel veriler saklanmadan önce gizlenir.\nSaklama süresi: 1 yıl\nOnay vermeyi reddedebilirsiniz; reddetmeniz Solar Free kullanımınızı kısıtlamaz.',
+  freeSolarDataDetails: 'Ayrıntılar',
   freeSolarDataWithdraw:
-    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
-  freeSolarDataTerms: 'Upstage Terms of Service',
+    'Bunu Ayarlar’dan istediğiniz zaman kapatabilirsiniz. Kapattıktan sonra hiçbir şey saklanmaz ve saklanan özgün veriler 5 gün sonra silinir.',
+  freeSolarTermsName: 'Upstage Hizmet Koşulları',
+  freeSolarTermsPress: '[{button}] düğmesine basarak {terms}nı kabul etmiş sayılırsınız.',
+  // every language but Korean carries the English text until then
 } satisfies Record<keyof typeof zh, string>

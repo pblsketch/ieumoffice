@@ -188,7 +188,7 @@ export const zhTW = {
   freeSolarStarting: '正在啟動…',
   freeSolarQuota: '今日剩餘免費對話：{remaining}/{limit} 次（韓國時間午夜重設）',
   freeSolarPrivacy:
-    '開啟後，對話內容和此安裝的免費使用權杖會傳送到Solar Free 服務。服務依連線位址判斷國家與網路，不保存對話內容。',
+    '開啟後，對話內容和此安裝的免費使用權杖會傳送到 Solar Free 服務。服務依連線位址判斷國家與網路。若未做選擇性同意，不會儲存對話內容。',
   errSolarDaily: '今日免費對話已用完，將於韓國時間午夜重設。',
   errSolarDailyReset: '今日免費對話已用完，{time} 起可再次使用。',
   errSolarNetworkDaily: '此網路今日的免費用量已用完，將於韓國時間午夜重設。',
@@ -229,7 +229,7 @@ export const zhTW = {
   freeSolarExhausted: '今日可用的 Solar Free 對話 {limit} 次已用完。從 {time} 起可再次免費使用。',
   freeSolarStartTitle: '用 Solar Free 開始',
   freeSolarStartBody:
-    '無需金鑰和註冊，每天最多免費對話 100 次。傳給 AI 的內容會傳送到 Upstage，不會用於 AI 訓練。',
+    '無需金鑰和註冊，每天最多免費對話 100 次。傳給 AI 的內容會傳送到 Upstage；若未做選擇性同意，不會儲存對話內容。',
   guideOtherFreeTitle: '連線其他免費 AI',
   guideOtherFreeBody: '連線 OpenRouter 或 Google Gemini。',
   freeSolarSectionTitle: '免費使用',
@@ -237,22 +237,28 @@ export const zhTW = {
   freeSolarProvidedBy: '由 Upstage 提供的免費 AI',
   freeSolarOfferTitle: '現在用 Solar Free 傳送嗎？',
   freeSolarOfferBody:
-    '不需登入，每天最多免費對話 100 次。傳送的內容會傳給 Upstage，不會用於訓練 AI。',
+    '不需登入，每天最多免費對話 100 次。傳送的內容會傳給 Upstage；若未做選擇性同意，不會儲存對話內容。',
   freeSolarOfferSend: '用 Solar Free 傳送',
   freeSolarOfferOther: '連接其他 AI',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;
-  // every language but Korean carries the English text until then
-  freeSolarDataTitle: 'Help improve the AI with my requests (optional)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: '蒐集者：Upstage',
+  freeSolarNoticeLead: '使用 Solar Free 的過程中會自動蒐集以下資訊。',
+  freeSolarNoticeItems:
+    '項目：連線資訊（IP）、應用程式安裝權杖、服務使用紀錄\n目的：Solar Free 驗證、使用額度管理、防止濫用\n保存期間：1年',
+  freeSolarPrivacyPolicy: '隱私權政策',
   freeSolarDataLead:
-    'With both boxes ticked, Upstage keeps the requests you send to Solar Free and the answers you get. Solar Free works the same without them.',
-  freeSolarDataPersonal: 'I agree to the collection and use of my personal information',
-  freeSolarDataUse: 'I agree to the use of my data',
-  freeSolarDataDetails: 'Details',
-  freeSolarDataPersonalDetail:
-    'Collected and used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
+    '必須同意下方兩個項目，才會儲存對話內容。若不同意，對話內容只用於產生回答，不會儲存。',
+  freeSolarDataAll: '同意全部選擇性項目',
+  freeSolarDataUse: '[選擇] 1. 同意運用對話內容',
   freeSolarDataUseDetail:
-    'Used by: Upstage\nPurpose: improving the service, AI research and development (including training)\nWhat: the requests you send to the AI and the answers you get\nKept for: 1 year from the day it is stored, then destroyed\nYou may refuse; Solar Free works the same if you do.',
-  freeSolarDataWithdraw:
-    'Untick a box to withdraw: nothing is collected from the next request on. What was already stored is hard to delete one by one.',
-  freeSolarDataTerms: 'Upstage Terms of Service',
+    '儲存對話內容（請求與回應），用於服務診斷、模型評估與模型訓練。\n保存期間：1年\n已用於訓練的模型不會刪除。\n您可以拒絕同意，拒絕後使用 Solar Free 不受任何限制。',
+  freeSolarDataUseTerms: '服務條款第22條',
+  freeSolarDataPersonal: '[選擇] 2. 同意蒐集及利用個人資料',
+  freeSolarDataPersonalDetail:
+    '項目：對話內容中包含的個人資料\n目的：服務診斷、模型評估、模型訓練\n電話號碼、電子郵件等個人資料會先遮蔽再儲存。\n保存期間：1年\n您可以拒絕同意，拒絕後使用 Solar Free 不受任何限制。',
+  freeSolarDataDetails: '詳細',
+  freeSolarDataWithdraw: '可隨時在設定中關閉。關閉後不再儲存，5天後刪除已儲存的原始資料。',
+  freeSolarTermsName: 'Upstage 服務條款',
+  freeSolarTermsPress: '按下 [{button}] 即視為同意{terms}。',
+  // every language but Korean carries the English text until then
 } satisfies Record<keyof typeof zh, string>

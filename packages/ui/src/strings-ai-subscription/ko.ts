@@ -203,7 +203,7 @@ export const ko = {
   freeSolarStarting: '시작하는 중…',
   freeSolarQuota: '오늘 남은 무료 대화: {remaining}/{limit}회 (한국 시각 자정에 초기화)',
   freeSolarPrivacy:
-    '켜면 대화 내용과 이 설치의 무료 사용 토큰이 Solar Free 서비스로 전송됩니다. 서비스는 접속 주소로 국가와 네트워크를 판단하며, 대화 내용을 보관하지 않습니다.',
+    '켜면 대화 내용과 이 설치의 무료 사용 토큰이 Solar Free 서비스로 전송됩니다. 서비스는 접속 주소로 국가와 네트워크를 판단합니다. 선택 동의를 하지 않으면 대화 내용을 저장하지 않습니다.',
   errSolarDaily: '오늘의 무료 대화를 모두 썼습니다. 한국 시각 자정에 초기화됩니다.',
   errSolarDailyReset: '오늘의 무료 대화를 모두 썼습니다. {time}부터 다시 쓸 수 있습니다.',
   errSolarNetworkDaily:
@@ -250,7 +250,7 @@ export const ko = {
     '오늘 쓸 수 있는 Solar Free 대화 {limit}회를 다 썼습니다. {time}부터 다시 무료로 쓸 수 있습니다.',
   freeSolarStartTitle: 'Solar Free로 시작',
   freeSolarStartBody:
-    '키도 가입도 필요 없고, 하루 대화 100회까지 무료입니다. AI에 보낸 내용은 Upstage로 전송되며 AI 학습에 쓰이지 않습니다.',
+    '키도 가입도 필요 없고, 하루 대화 100회까지 무료입니다. AI에 보낸 내용은 Upstage로 전송되며, 선택 동의를 하지 않으면 대화 내용을 저장하지 않습니다.',
   guideOtherFreeTitle: '다른 무료 AI 연결',
   guideOtherFreeBody: 'OpenRouter나 Google Gemini를 연결합니다.',
   freeSolarSectionTitle: '무료로 쓰기',
@@ -259,21 +259,28 @@ export const ko = {
   freeSolarProvidedBy: 'Upstage가 제공하는 무료 AI',
   freeSolarOfferTitle: 'Solar Free로 바로 보낼까요?',
   freeSolarOfferBody:
-    '로그인 없이 하루 대화 100회까지 무료입니다. 보낸 내용은 Upstage로 전송되며 AI 학습에 쓰이지 않습니다.',
+    '로그인 없이 하루 대화 100회까지 무료입니다. 보낸 내용은 Upstage로 전송되며, 선택 동의를 하지 않으면 대화 내용을 저장하지 않습니다.',
   freeSolarOfferSend: 'Solar Free로 보내기',
   freeSolarOfferOther: '다른 AI 연결',
-  // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives
-  freeSolarDataTitle: 'AI 품질 개선에 내 요청 보태기(선택)',
+  // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
+  freeSolarCollector: '수집 주체: 업스테이지',
+  freeSolarNoticeLead: 'Solar Free 이용 과정에서 다음 정보가 자동으로 수집됩니다.',
+  freeSolarNoticeItems:
+    '항목: 접속 정보(IP), 앱 설치 토큰, 서비스 이용 기록\n목적: Solar Free 인증, 사용 한도 관리, 부정 사용 방지\n보유 기간: 1년',
+  freeSolarPrivacyPolicy: '개인정보처리방침',
   freeSolarDataLead:
-    '두 칸에 모두 동의하면 Solar Free로 보낸 요청과 받은 답을 Upstage가 저장합니다. 동의하지 않아도 Solar Free는 그대로 쓸 수 있습니다.',
-  freeSolarDataPersonal: '개인정보 수집·이용에 동의합니다',
-  freeSolarDataUse: '데이터 활용에 동의합니다',
-  freeSolarDataDetails: '자세히',
-  freeSolarDataPersonalDetail:
-    '수집·이용 주체: Upstage\n목적: 서비스 개선, AI 연구개발(학습 포함)\n항목: AI에 보낸 요청과 받은 답\n보유 기간: 저장일로부터 1년 뒤 파기\n동의를 거부할 수 있으며, 거부해도 Solar Free는 그대로 쓸 수 있습니다.',
+    '아래 두 항목에 모두 동의해야 대화 내용을 저장합니다. 동의하지 않으면 대화 내용은 답을 만드는 데만 쓰고 저장하지 않습니다.',
+  freeSolarDataAll: '선택 항목 모두 동의',
+  freeSolarDataUse: '[선택] 1. 대화 내용 활용 동의',
   freeSolarDataUseDetail:
-    '활용 주체: Upstage\n목적: 서비스 개선, AI 연구개발(학습 포함)\n항목: AI에 보낸 요청과 받은 답\n보유 기간: 저장일로부터 1년 뒤 파기\n동의를 거부할 수 있으며, 거부해도 Solar Free는 그대로 쓸 수 있습니다.',
+    '대화 내용(요청과 응답)을 저장해 서비스 진단, 모델 평가, 모델 학습에 씁니다.\n보유 기간: 1년\n학습에 반영된 모델은 지우지 않습니다.\n동의를 거부할 수 있으며, 거부해도 Solar Free 이용에 제한이 없습니다.',
+  freeSolarDataUseTerms: '이용약관 제22조',
+  freeSolarDataPersonal: '[선택] 2. 개인정보 수집 및 이용 동의',
+  freeSolarDataPersonalDetail:
+    '항목: 대화 내용에 들어 있는 개인정보\n목적: 서비스 진단, 모델 평가, 모델 학습\n전화번호, 이메일 같은 개인정보는 가린 뒤 저장합니다.\n보유 기간: 1년\n동의를 거부할 수 있으며, 거부해도 Solar Free 이용에 제한이 없습니다.',
+  freeSolarDataDetails: '자세히',
   freeSolarDataWithdraw:
-    '체크를 해제하면 철회되고, 다음 요청부터 수집하지 않습니다. 이미 저장된 것은 하나씩 지우기 어렵습니다.',
-  freeSolarDataTerms: 'Upstage 이용약관',
+    '설정에서 언제든 끌 수 있습니다. 끄면 그 뒤로 저장하지 않고, 5일이 지나면 저장된 원본 데이터를 지웁니다.',
+  freeSolarTermsName: '업스테이지 이용약관',
+  freeSolarTermsPress: '[{button}] 단추를 누르면 {terms}에 동의하는 것으로 봅니다.',
 } satisfies Record<keyof typeof zh, string>

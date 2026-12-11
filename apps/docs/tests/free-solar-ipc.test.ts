@@ -1,7 +1,11 @@
 // Solar Free's IPC under the app's AI switch: with AI features off, a window
 // learns it is kept off by policy and turning on asks the service nothing.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { FREE_PARTNER_IPC_CHANNELS } from '@genoffice/ai-provider/browser'
+import {
+  FREE_PARTNER_IPC_CHANNELS,
+  UPSTAGE_PRIVACY_URL,
+  UPSTAGE_TERMS_URL,
+} from '@genoffice/ai-provider/browser'
 import { defaultAiSettings } from '@genoffice/ai-provider'
 import { registerFreeSolarIpc } from '../src/main/free-solar-ipc'
 
@@ -11,12 +15,15 @@ const { handle, aiOn, enable, setDataConsent } = vi.hoisted(() => ({
   enable: vi.fn(),
   setDataConsent: vi.fn(),
 }))
+const { openExternal } = vi.hoisted(() => ({
+  openExternal: vi.fn(async (_url: string) => undefined),
+}))
 vi.mock('electron', () => ({
   ipcMain: { handle },
-  shell: { openExternal: vi.fn() },
+  shell: { openExternal },
   webContents: { getAllWebContents: () => [] },
 }))
-vi.mock('@genoffice/electron-utils', () => ({ safeExternalUrl: vi.fn() }))
+vi.mock('@genoffice/electron-utils', () => ({ safeExternalUrl: (url: string) => url }))
 vi.mock('@genoffice/electron-utils/app-choice', () => ({ aiFeaturesOn: () => aiOn.value }))
 vi.mock('@genoffice/ai-provider/free-partner', () => ({
   FreePartnerClient: class {
@@ -113,5 +120,17 @@ describe('Solar Free IPC and the consent boxes', () => {
     call(FREE_PARTNER_IPC_CHANNELS.dataConsent, { personal: 'yes', use: true })
     expect(saveConsent).toHaveBeenLastCalledWith({ personal: false, use: true })
     expect(setDataConsent).toHaveBeenLastCalledWith({ personal: false, use: true })
+  })
+
+  it("opens Upstage's terms, or its privacy policy when asked, and nothing else", async () => {
+    register()
+    await call(FREE_PARTNER_IPC_CHANNELS.termsPage)
+    await call(FREE_PARTNER_IPC_CHANNELS.termsPage, { page: 'privacy' })
+    await call(FREE_PARTNER_IPC_CHANNELS.termsPage, { page: 'https://elsewhere.test/' })
+    expect(openExternal.mock.calls.map(([url]) => url)).toEqual([
+      UPSTAGE_TERMS_URL,
+      UPSTAGE_PRIVACY_URL,
+      UPSTAGE_TERMS_URL,
+    ])
   })
 })
