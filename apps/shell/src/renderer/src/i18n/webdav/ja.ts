@@ -21,6 +21,8 @@ export const ja = {
   webdavRemoveConfirm:
     'このサーバーの接続情報をこの PC から削除しますか？サーバー上のファイルは削除されません。',
   webdavRemoveYes: '削除',
+  webdavRemoveKept:
+    '{count} 件のファイルのコピーがこの PC に残ります（未アップロードの変更があるか、開いたままのもの）。場所：{folder}。これらはどこにも再送信されません。',
   webdavNeedPassword:
     'この PC ではパスワードを暗号化して保存できませんでした。もう一度入力してください。',
   webdavNotPersisted:

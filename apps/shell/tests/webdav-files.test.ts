@@ -349,3 +349,101 @@ describe('WebDavFiles saves', () => {
     expect(files.snapshot()).toHaveLength(1)
   })
 })
+
+const DAY = 24 * 60 * 60 * 1000
+
+describe('WebDavFiles after a server is removed', () => {
+  it('keeps an unsent edit through the 30-day prune, also after a restart', async () => {
+    server.put('/a.md', 'v1')
+    const files = service({ client: (id) => (id === 's1' && live ? server.client() : null) })
+    await files.start()
+    await files.open('s1', '/a.md')
+    const path = opened[0]!
+    writeFileSync(path, 'work not yet uploaded')
+    live = false
+    await files.forget('s1')
+    files.stop()
+
+    // a month later the app starts again: the copy is old, closed and marked kept-on-this-PC
+    const later = service({ now: () => Date.now() + 40 * DAY })
+    await later.start()
+    expect(existsSync(path)).toBe(true)
+    expect(readFileSync(path, 'utf8')).toBe('work not yet uploaded')
+    expect(later.snapshot()).toMatchObject([{ remotePath: '/a.md', detached: true }])
+  })
+
+  it('keeps a copy the person chose to keep when it is old, if it holds changes', async () => {
+    server.put('/a.md', 'v1')
+    answer = 'local'
+    const files = service()
+    await files.start()
+    await files.open('s1', '/a.md')
+    server.put('/a.md', 'theirs')
+    await save(files, opened[0]!, 'mine')
+    files.stop()
+    const later = service({ now: () => Date.now() + 40 * DAY })
+    await later.start()
+    expect(readFileSync(opened[0]!, 'utf8')).toBe('mine')
+  })
+
+  it('still prunes an old clean copy', async () => {
+    server.put('/a.md', 'v1')
+    const files = service()
+    await files.start()
+    await files.open('s1', '/a.md')
+    const path = opened[0]!
+    files.stop()
+    const later = service({ now: () => Date.now() + 40 * DAY })
+    await later.start()
+    expect(existsSync(path)).toBe(false)
+    expect(later.snapshot()).toEqual([])
+  })
+
+  it('keeps a clean copy that is open in a tab, then removes it once closed', async () => {
+    server.put('/a.md', 'v1')
+    let open = true
+    const files = service({ isOpen: () => open })
+    await files.start()
+    await files.open('s1', '/a.md')
+    const path = opened[0]!
+    await files.forget('s1')
+    expect(existsSync(path)).toBe(true)
+    expect(files.snapshot()).toMatchObject([{ detached: true }])
+    files.stop()
+
+    // the tab is closed by the next start: nothing unsent, so the folder goes with it
+    open = false
+    const later = service({ isOpen: () => open })
+    await later.start()
+    expect(existsSync(path)).toBe(false)
+    expect(later.snapshot()).toEqual([])
+  })
+
+  it('says how many copies stay and where, before the server is removed', async () => {
+    server.put('/a.md', 'v1')
+    server.put('/b.md', 'v1')
+    server.put('/c.md', 'v1')
+    const files = service()
+    await files.start()
+    expect(await files.keptCopies('s1')).toEqual({ count: 0, folder: null })
+    await files.open('s1', '/a.md')
+    const a = opened[0]!
+    await files.open('s1', '/b.md')
+    await files.open('s1', '/c.md')
+    // a has an edit that never went up; b and c are clean and closed
+    writeFileSync(a, 'unsent')
+    const kept = await files.keptCopies('s1')
+    expect(kept.count).toBe(1)
+    expect(kept.folder).not.toBeNull()
+    expect(files.inCache(kept.folder)).toBe(true)
+    expect((await files.keptCopies('other')).count).toBe(0)
+  })
+
+  it('counts an open clean copy as staying', async () => {
+    server.put('/a.md', 'v1')
+    const files = service({ isOpen: () => true })
+    await files.start()
+    await files.open('s1', '/a.md')
+    expect((await files.keptCopies('s1')).count).toBe(1)
+  })
+})

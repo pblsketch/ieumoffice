@@ -17,6 +17,8 @@ export const zh = {
   webdavRemove: '删除服务器',
   webdavRemoveConfirm: '从这台电脑删除此服务器的连接信息？服务器上的文件不会被删除。',
   webdavRemoveYes: '删除',
+  webdavRemoveKept:
+    '{count} 个文件的副本会留在这台电脑上（有未上传的修改，或仍在打开），位置：{folder}。这些副本不会再发送到任何地方。',
   webdavNeedPassword: '此电脑无法加密保存密码，请重新输入。',
   webdavNotPersisted: '此电脑无法加密保存密码，关闭应用后需要重新输入。',
   webdavPrivacy:

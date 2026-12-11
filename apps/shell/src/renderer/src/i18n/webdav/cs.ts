@@ -21,6 +21,8 @@ export const cs = {
   webdavRemoveConfirm:
     'Odebrat z tohoto počítače připojení k tomuto serveru? Soubory na serveru se nesmažou.',
   webdavRemoveYes: 'Odebrat',
+  webdavRemoveKept:
+    'Kopie souborů ({count}) zůstanou v tomto počítači (neodeslané úpravy nebo stále otevřené soubory) ve složce: {folder}. Nikam se už neodešlou.',
   webdavNeedPassword: 'Tento počítač nemohl heslo uložit v zašifrované podobě. Zadejte ho znovu.',
   webdavNotPersisted:
     'Tento počítač neumí heslo uložit zašifrovaně, takže ho po zavření aplikace zadáte znovu.',

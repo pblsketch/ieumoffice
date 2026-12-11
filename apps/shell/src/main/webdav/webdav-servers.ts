@@ -11,6 +11,8 @@ interface StoredServer {
   username: string
   /** base64 of the encrypted password; null when none is kept on disk */
   password: string | null
+  /** the sign-in scheme the server used; 'digest' is never stepped down to Basic over plain http */
+  auth?: 'basic' | 'digest'
 }
 
 interface ServersFile {
@@ -24,6 +26,7 @@ export interface ServerSecrets {
   url: string
   username: string
   password: string
+  auth: 'basic' | 'digest' | null
 }
 
 /**
@@ -65,6 +68,7 @@ export class WebDavServers {
           url: item.url,
           username: item.username,
           password: typeof item.password === 'string' ? item.password : null,
+          ...(item.auth === 'basic' || item.auth === 'digest' ? { auth: item.auth } : {}),
         })
         if (typeof item.password === 'string' && this.cipher.available()) {
           try {
@@ -120,7 +124,16 @@ export class WebDavServers {
       url: server.url,
       username: server.username,
       password: password ?? '',
+      auth: server.auth ?? null,
     }
+  }
+
+  /** The sign-in scheme the server answered with. Digest sticks: nothing writes Basic over it. */
+  async setAuth(id: string, auth: 'basic' | 'digest'): Promise<void> {
+    const server = this.servers.find((s) => s.id === id)
+    if (!server || server.auth === auth || server.auth === 'digest') return
+    server.auth = auth
+    await this.save()
   }
 
   has(id: string): boolean {

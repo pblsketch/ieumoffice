@@ -21,6 +21,8 @@ export const ms = {
   webdavRemoveConfirm:
     'Buang sambungan pelayan ini daripada PC ini? Fail pada pelayan tidak dipadam.',
   webdavRemoveYes: 'Buang',
+  webdavRemoveKept:
+    '{count} salinan fail kekal pada PC ini (perubahan belum dimuat naik, atau masih dibuka), di: {folder}. Salinan ini tidak akan dihantar ke mana-mana lagi.',
   webdavNeedPassword: 'PC ini tidak dapat menyimpan kata laluan secara tersulit. Masukkan semula.',
   webdavNotPersisted:
     'PC ini tidak dapat menyimpan kata laluan secara tersulit, jadi anda perlu memasukkannya semula selepas aplikasi ditutup.',

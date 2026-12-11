@@ -19,6 +19,8 @@ export const zhTW = {
   webdavRemove: '移除伺服器',
   webdavRemoveConfirm: '從這台電腦移除此伺服器的連線資訊？伺服器上的檔案不會被刪除。',
   webdavRemoveYes: '移除',
+  webdavRemoveKept:
+    '{count} 個檔案的副本會留在這台電腦上（有尚未上傳的修改，或仍在開啟），位置：{folder}。這些副本不會再傳送到任何地方。',
   webdavNeedPassword: '這台電腦無法加密保存密碼，請重新輸入。',
   webdavNotPersisted: '這台電腦無法加密保存密碼，關閉應用程式後需要重新輸入。',
   webdavPrivacy:

@@ -1130,8 +1130,14 @@ export function Home({
   const driveOffered = driveState !== null && driveState.state !== 'unavailable'
   // WebDAV servers take over the content area the same way
   const [webdavMode, setWebdavMode] = useState(false)
+  // offered only once a server is added: without one, the home list is unchanged
+  const webdavServers = useWebDavServers()
   const webdavOffered =
-    useWebDavServers() !== null && typeof window.aiOfficeWebDav?.servers === 'function'
+    (webdavServers?.length ?? 0) > 0 && typeof window.aiOfficeWebDav?.servers === 'function'
+  // the last server was removed while its screen was open: back to the normal home
+  useEffect(() => {
+    if (webdavServers !== null && !webdavOffered) setWebdavMode(false)
+  }, [webdavServers, webdavOffered])
   // the project screen (decision 0088) takes over the content area the same way
   const [projectsMode, setProjectsMode] = useState(false)
   const [projectRequest, setProjectRequest] = useState<ProjectScreenRequest | null>(null)

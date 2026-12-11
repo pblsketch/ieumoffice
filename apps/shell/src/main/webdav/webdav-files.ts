@@ -167,9 +167,36 @@ export class WebDavFiles {
   }
 
   /**
-   * A server was removed: a copy with nothing unsent is deleted; a copy with
-   * an edit that never went up, or one kept on this PC by choice, stays on
-   * disk. It is marked kept-on-this-PC so it is never sent anywhere.
+   * What removing a server leaves on this PC: the copies with an edit that
+   * never went up, ones kept here by choice, and ones still open in a tab.
+   * `folder` is where they are.
+   */
+  async keptCopies(serverId: string): Promise<{ count: number; folder: string | null }> {
+    await this.start()
+    let count = 0
+    let folder: string | null = null
+    for (const entry of this.entries.values()) {
+      if (entry.serverId !== serverId) continue
+      if (!(await this.holdsWork(entry)) && !this.deps.isOpen(entry.localPath)) continue
+      count += 1
+      folder ??= dirname(dirname(entry.localPath))
+    }
+    return { count, folder }
+  }
+
+  /** an edit that never went up, or a copy the person chose to keep on this PC */
+  private async holdsWork(entry: WebDavCacheEntry): Promise<boolean> {
+    if (entry.detached) return true
+    const local = await this.localSha(entry)
+    return local !== null && local !== entry.syncedSha
+  }
+
+  /**
+   * A server was removed: a copy with nothing unsent that is not open is
+   * deleted. A copy with an edit that never went up, one kept on this PC by
+   * choice and one still open in a tab stay on disk, marked kept-on-this-PC so
+   * they are never sent anywhere. `prune` deletes what is clean once it is
+   * closed; what holds an unsent edit is never deleted.
    */
   async forget(serverId: string): Promise<void> {
     await this.start()
@@ -178,16 +205,12 @@ export class WebDavFiles {
       clearTimeout(this.timers.get(key))
       this.timers.delete(key)
       this.failures.delete(key)
-      const sha = await this.localSha(entry)
-      const holdsWork = entry.detached || (sha !== null && sha !== entry.syncedSha)
-      if (holdsWork) {
+      if ((await this.holdsWork(entry)) || this.deps.isOpen(entry.localPath)) {
         entry.detached = true
         continue
       }
       this.entries.delete(key)
-      if (!this.deps.isOpen(entry.localPath)) {
-        await rm(dirname(entry.localPath), { recursive: true, force: true }).catch(() => {})
-      }
+      await rm(dirname(entry.localPath), { recursive: true, force: true }).catch(() => {})
     }
     await this.saveIndex()
   }
@@ -220,13 +243,22 @@ export class WebDavFiles {
     }
   }
 
+  /**
+   * Delete the copies nobody needs: gone from disk, not opened for 30 days, or
+   * left over from a removed server (kept-on-this-PC and clean) and closed. A
+   * copy whose bytes differ from what the server last had holds an edit that
+   * never went up: it is kept, whether or not it was marked kept-on-this-PC.
+   */
   private async prune(): Promise<void> {
     const cutoff = this.now() - PRUNE_AFTER_MS
     for (const [key, entry] of [...this.entries]) {
-      const exists = existsSync(entry.localPath)
-      const stale = entry.openedAt < cutoff && !this.deps.isOpen(entry.localPath)
-      if (exists && !stale) continue
-      if (exists && (await this.localSha(entry)) !== entry.syncedSha && !entry.detached) continue
+      if (existsSync(entry.localPath)) {
+        if ((await this.localSha(entry)) !== entry.syncedSha) continue
+        const open = this.deps.isOpen(entry.localPath)
+        const stale = entry.openedAt < cutoff && !open
+        const leftover = entry.detached && !open
+        if (!stale && !leftover) continue
+      }
       this.entries.delete(key)
       await rm(dirname(entry.localPath), { recursive: true, force: true }).catch(() => {})
     }

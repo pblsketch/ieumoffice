@@ -11,7 +11,13 @@ import { join } from 'node:path'
 import { dialog, ipcMain, net, safeStorage, webContents, type BrowserWindow } from 'electron'
 import type { Lang } from '@genoffice/i18n'
 import { openPlan } from '@genoffice/google-drive'
-import { WebDavClient, parseServerUrl, type DavError, type FetchLike } from '@genoffice/webdav'
+import {
+  WebDavClient,
+  hasDotSegment,
+  parseServerUrl,
+  type DavError,
+  type FetchLike,
+} from '@genoffice/webdav'
 import {
   MAX_WEBDAV_SERVERS,
   WEBDAV_CHANNELS,
@@ -19,6 +25,7 @@ import {
   type WebDavAddRequest,
   type WebDavAddResult,
   type WebDavEntry,
+  type WebDavKeptCopies,
   type WebDavListResult,
   type WebDavOpenResult,
   type WebDavServerInfo,
@@ -54,6 +61,8 @@ const MAX_PATH = 2000
 
 function pathOf(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length > MAX_PATH || raw.includes('\0')) return null
+  // a path that climbs out of the connected folder would carry the sign-in elsewhere on the server
+  if (hasDotSegment(raw)) return null
   return raw.startsWith('/') ? raw : `/${raw}`
 }
 
@@ -93,6 +102,8 @@ export function registerWebDavIpc(deps: WebDavIpcDeps): WebDavService {
         ? { username: secrets.username, password: secrets.password }
         : null,
       fetch,
+      knownScheme: secrets.auth,
+      onScheme: (scheme) => void servers.setAuth(id, scheme),
     })
     clients.set(id, client)
     return client
@@ -175,11 +186,15 @@ export function registerWebDavIpc(deps: WebDavIpcDeps): WebDavService {
     url: string,
     username: string,
     password: string,
+    known: { id: string; auth: 'basic' | 'digest' | null } | null = null,
   ): Promise<DavError | null> => {
     const client = new WebDavClient({
       baseUrl: url,
       credentials: username ? { username, password } : null,
       fetch,
+      // a server already known keeps its scheme: a new password is no reason to accept a step down
+      knownScheme: known?.auth ?? null,
+      ...(known ? { onScheme: (scheme) => void servers.setAuth(known.id, scheme) } : {}),
     })
     const result = await client.check()
     return result.ok ? null : result
@@ -214,13 +229,24 @@ export function registerWebDavIpc(deps: WebDavIpcDeps): WebDavService {
       }
       const password = typeof rawPassword === 'string' ? rawPassword.slice(0, 500) : ''
       const known = servers.info().find((s) => s.id === rawId)!
-      const problem = await probe(known.url, known.username, password)
+      const problem = await probe(known.url, known.username, password, {
+        id: rawId,
+        auth: servers.secrets(rawId)?.auth ?? null,
+      })
       if (problem) return { ok: false, reason: addFailure(problem) }
       await servers.setPassword(rawId, password)
       clients.delete(rawId)
       files.reconnected(rawId)
       broadcast()
       return { ok: true, id: rawId }
+    },
+  )
+
+  ipcMain.handle(
+    WEBDAV_CHANNELS.kept,
+    async (_event, rawId: unknown): Promise<WebDavKeptCopies> => {
+      if (typeof rawId !== 'string' || !ID.test(rawId)) return { count: 0, folder: null }
+      return files.keptCopies(rawId)
     },
   )
 

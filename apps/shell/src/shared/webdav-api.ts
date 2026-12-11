@@ -11,6 +11,7 @@ export const WEBDAV_CHANNELS = {
   add: 'webdav:add',
   setPassword: 'webdav:set-password',
   remove: 'webdav:remove',
+  kept: 'webdav:kept',
   list: 'webdav:list',
   open: 'webdav:open',
 } as const
@@ -82,6 +83,16 @@ export interface WebDavEntry {
   openable: boolean
 }
 
+/**
+ * What removing a server leaves on this PC: copies with an edit that never
+ * went up, copies kept here by choice and copies still open. `folder` is
+ * where they are (null when none).
+ */
+export interface WebDavKeptCopies {
+  count: number
+  folder: string | null
+}
+
 export type WebDavListResult =
   { ok: true; entries: WebDavEntry[] } | { ok: false; kind: WebDavErrorKind }
 
@@ -94,6 +105,8 @@ export interface WebDavApi {
   onServersChanged(listener: (servers: WebDavServerInfo[]) => void): () => void
   add(request: WebDavAddRequest): Promise<WebDavAddResult>
   setPassword(id: string, password: string): Promise<WebDavAddResult>
+  /** what removing this server would leave on this PC, to say so before the person confirms */
+  keptCopies(id: string): Promise<WebDavKeptCopies>
   remove(id: string): Promise<void>
   list(id: string, path: string): Promise<WebDavListResult>
   open(id: string, path: string): Promise<WebDavOpenResult>

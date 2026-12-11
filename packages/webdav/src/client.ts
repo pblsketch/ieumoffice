@@ -59,6 +59,12 @@ export interface Validator {
   /** ISO time or '' */
   modified: string
   size?: number
+  /**
+   * The state the copy came from could not be pinned down (the server gave no
+   * strong tag and someone else saved while ours went up). The next write
+   * always counts as changed, so the person is asked.
+   */
+  unverified?: boolean
 }
 
 export interface ServerUrl {
@@ -91,6 +97,14 @@ export interface WebDavClientOptions {
   /** null: the server is open */
   credentials: Credentials | null
   fetch: FetchLike
+  /**
+   * The scheme this server signed in with before, kept by the caller. A server
+   * that once answered with Digest is never stepped down to Basic over plain
+   * http, also not after a restart or a new password.
+   */
+  knownScheme?: AuthScheme | null
+  /** called when a sign-in scheme is learned, so the caller can keep it */
+  onScheme?: (scheme: AuthScheme) => void
 }
 
 function timeout(ms: number, signal?: AbortSignal): AbortSignal {
@@ -118,6 +132,11 @@ function safeDecode(text: string): string {
   }
 }
 
+/** A path that climbs out of the connected folder ("." and ".." segments, either slash) */
+export function hasDotSegment(path: string): boolean {
+  return path.split(/[\\/]/).some((segment) => segment === '.' || segment === '..')
+}
+
 function encodePath(path: string): string {
   return path
     .split('/')
@@ -135,12 +154,15 @@ export class WebDavClient {
   private readonly base: URL
   private readonly basePath: string
   private scheme: AuthScheme | null = null
+  /** Digest was seen on this server, now or in an earlier run */
+  private sawDigest: boolean
   private challenge: DigestChallenge | null = null
   private nc = 0
 
   constructor(private readonly options: WebDavClientOptions) {
     this.base = new URL(options.baseUrl)
     this.basePath = safeDecode(this.base.pathname).replace(/\/+$/, '')
+    this.sawDigest = options.knownScheme === 'digest'
   }
 
   /** the address of a path relative to the connected folder */
@@ -185,16 +207,19 @@ export class WebDavClient {
       const challenge = header ? parseDigestChallenge(header) : null
       if (!challenge) return false
       this.scheme = 'digest'
+      this.sawDigest = true
       this.challenge = challenge
       this.nc = 0
+      this.options.onScheme?.('digest')
       return true
     }
     if (scheme === 'basic') {
       // a Basic retry after a Basic refusal would only repeat the refusal
       if (this.scheme === 'basic') return false
       // over plain http a server that dropped Digest would get the password readable: never step down
-      if (this.scheme === 'digest' && this.base.protocol === 'http:') return false
+      if (this.sawDigest && this.base.protocol === 'http:') return false
       this.scheme = 'basic'
+      if (!this.sawDigest) this.options.onScheme?.('basic')
       return true
     }
     return false
@@ -208,6 +233,8 @@ export class WebDavClient {
     signal: AbortSignal | undefined,
     ms = REQUEST_TIMEOUT_MS,
   ): Promise<Response | DavError> {
+    // never a request outside the folder the person connected, with the sign-in on it
+    if (hasDotSegment(path)) return { ok: false, kind: 'not-found' }
     let url = this.urlFor(path, init.collection)
     let signedIn = false
     for (let hops = 0; hops <= MAX_REDIRECTS;) {
@@ -407,6 +434,14 @@ export class WebDavClient {
     // no strong tag came back: the look afterwards is all this server offers (a small window remains)
     const after = await this.stat(path, signal)
     if (after.ok) {
+      // another size than the one sent: someone saved between our write and this look, so
+      // what the server shows is not ours and must not become the base of the next save
+      if (after.entry.size !== undefined && after.entry.size !== bytes.byteLength) {
+        return {
+          ok: true,
+          validator: { etag: null, modified: '', size: bytes.byteLength, unverified: true },
+        }
+      }
       const validator: Validator = {
         etag: after.entry.etag ?? res.headers.get('ETag'),
         modified: after.entry.modified,
@@ -428,11 +463,14 @@ export function differs(
   expect: Validator,
   entry: { etag: string | null; modified: string; size?: number },
 ): boolean {
+  if (expect.unverified) return true
   if (expect.etag && entry.etag) return weakless(expect.etag) !== weakless(entry.etag)
   if (expect.modified && entry.modified) {
     if (expect.modified !== entry.modified) return true
     return expect.size !== undefined && entry.size !== undefined && expect.size !== entry.size
   }
+  // neither a tag nor a time on both sides: the size is the only thing left to compare
+  if (expect.size !== undefined && entry.size !== undefined) return expect.size !== entry.size
   return false
 }
 

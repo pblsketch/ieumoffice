@@ -76,4 +76,20 @@ describe('WebDavServers', () => {
     expect(existsSync(file)).toBe(true)
     expect(readFileSync(file, 'utf8')).not.toContain(id!)
   })
+
+  it('keeps the sign-in scheme across a restart, and Digest is never overwritten by Basic', async () => {
+    const file = fileIn()
+    const first = new WebDavServers(file, cipher())
+    const id = (await first.add(input))!
+    expect(first.secrets(id)?.auth).toBeNull()
+    await first.setAuth(id, 'digest')
+    await first.setAuth(id, 'basic')
+
+    const second = new WebDavServers(file, cipher())
+    await second.load()
+    expect(second.secrets(id)?.auth).toBe('digest')
+    // a new password does not reset it
+    await second.setPassword(id, 'new-password')
+    expect(second.secrets(id)?.auth).toBe('digest')
+  })
 })

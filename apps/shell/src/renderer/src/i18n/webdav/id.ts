@@ -21,6 +21,8 @@ export const id = {
   webdavRemoveConfirm:
     'Hapus sambungan server ini dari PC ini? File di server tidak ikut terhapus.',
   webdavRemoveYes: 'Hapus',
+  webdavRemoveKept:
+    '{count} salinan berkas tetap ada di PC ini (perubahan belum terunggah, atau masih terbuka), di: {folder}. Salinan ini tidak akan dikirim ke mana pun lagi.',
   webdavNeedPassword: 'PC ini tidak dapat menyimpan kata sandi terenkripsi. Masukkan lagi.',
   webdavNotPersisted:
     'PC ini tidak dapat menyimpan kata sandi terenkripsi, jadi Anda perlu memasukkannya lagi setelah aplikasi ditutup.',

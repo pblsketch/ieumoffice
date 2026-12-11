@@ -21,6 +21,8 @@ export const it = {
   webdavRemoveConfirm:
     'Rimuovere da questo PC la connessione a questo server? I file sul server non vengono eliminati.',
   webdavRemoveYes: 'Rimuovi',
+  webdavRemoveKept:
+    '{count} copie di file restano su questo PC (modifiche non ancora caricate o ancora aperte), in: {folder}. Non saranno più inviate da nessuna parte.',
   webdavNeedPassword:
     'Questo PC non è riuscito a conservare la password cifrata. Inseriscila di nuovo.',
   webdavNotPersisted:

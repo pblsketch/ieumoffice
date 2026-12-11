@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { WebDavClient, differs, parseServerUrl, type FetchLike } from '../src/client'
+import { WebDavClient, differs, hasDotSegment, parseServerUrl, type FetchLike } from '../src/client'
 import { chooseScheme, digestHeader, parseDigestChallenge } from '../src/auth'
 import { parseMultiStatus } from '../src/xml'
 
@@ -135,6 +135,34 @@ describe('differs', () => {
       differs({ etag: null, modified: 't1', size: 1 }, { etag: null, modified: 't1', size: 2 }),
     ).toBe(true)
     expect(differs({ etag: null, modified: '', size: 1 }, { etag: null, modified: '' })).toBe(false)
+  })
+
+  it('falls back to the size when the server gives neither a tag nor a time', () => {
+    expect(
+      differs({ etag: null, modified: '', size: 1 }, { etag: null, modified: '', size: 2 }),
+    ).toBe(true)
+    expect(
+      differs({ etag: null, modified: '', size: 2 }, { etag: null, modified: '', size: 2 }),
+    ).toBe(false)
+  })
+
+  it('always differs for a state that could not be pinned down', () => {
+    expect(
+      differs(
+        { etag: null, modified: '', size: 2, unverified: true },
+        { etag: null, modified: '', size: 2 },
+      ),
+    ).toBe(true)
+  })
+})
+
+describe('hasDotSegment', () => {
+  it('finds a path that climbs out of the folder, in either slash', () => {
+    expect(hasDotSegment('/a/../b')).toBe(true)
+    expect(hasDotSegment('..')).toBe(true)
+    expect(hasDotSegment('/a/./b')).toBe(true)
+    expect(hasDotSegment('/a\\..\\b')).toBe(true)
+    expect(hasDotSegment('/a/b..c/.hidden/..x')).toBe(false)
   })
 })
 
@@ -330,5 +358,94 @@ describe('WebDavClient', () => {
     const second = await client.list('/')
     expect(second.ok).toBe(false)
     expect(round).toBeLessThan(6)
+  })
+  it('sends nothing for a path that leaves the connected folder', async () => {
+    let calls = 0
+    const client = make(async () => {
+      calls += 1
+      return reply(207, MULTISTATUS)
+    })
+    expect(await client.list('/../other')).toEqual({ ok: false, kind: 'not-found' })
+    expect(await client.stat('/a/../../x.docx')).toEqual({ ok: false, kind: 'not-found' })
+    expect(await client.download('/..', 10)).toEqual({ ok: false, kind: 'not-found' })
+    expect(await client.upload('/../x.docx', new Uint8Array(1), 'x/y', { create: true })).toEqual({
+      ok: false,
+      kind: 'not-found',
+    })
+    expect(calls).toBe(0)
+  })
+
+  it('does not trust the look after a write when its size is not what was sent', async () => {
+    const client = make(async (_url, init) => {
+      if (init?.method === 'PUT') return reply(204)
+      // the server shows 2048 bytes, but only 1 was sent: someone saved in between
+      return reply(207, MULTISTATUS)
+    })
+    const done = await client.upload('/한글 문서.docx', new Uint8Array(1), 'x/y', {})
+    expect(done).toMatchObject({ ok: true, validator: { etag: null, size: 1, unverified: true } })
+    if (!done.ok) throw new Error('unreachable')
+    // the next save is then asked about, not sent over their change
+    expect(differs(done.validator, { etag: '"abc&1"', modified: '', size: 2048 })).toBe(true)
+  })
+
+  it('takes the look after a write when its size is what was sent', async () => {
+    const client = make(async (_url, init) => {
+      if (init?.method === 'PUT') return reply(204)
+      return reply(207, MULTISTATUS)
+    })
+    const done = await client.upload('/한글 문서.docx', new Uint8Array(2048), 'x/y', {})
+    expect(done).toMatchObject({ ok: true, validator: { etag: '"abc&1"', size: 2048 } })
+    if (done.ok) expect(done.validator.unverified).toBeUndefined()
+  })
+
+  it('reports the scheme it learned', async () => {
+    const seen: string[] = []
+    let round = 0
+    const client = new WebDavClient({
+      baseUrl: 'https://h.example.com/dav',
+      credentials,
+      onScheme: (scheme) => seen.push(scheme),
+      fetch: async (_url, init) => {
+        round += 1
+        if (!new Headers(init?.headers).get('Authorization')) {
+          return reply(401, '', { 'WWW-Authenticate': 'Basic realm="x"' })
+        }
+        return reply(207, MULTISTATUS)
+      },
+    })
+    expect((await client.check()).ok).toBe(true)
+    expect(seen).toEqual(['basic'])
+    expect(round).toBe(2)
+  })
+
+  it('does not step down from a Digest remembered from an earlier run, over plain http', async () => {
+    let round = 0
+    const client = new WebDavClient({
+      baseUrl: 'http://h.example.com/dav',
+      credentials,
+      knownScheme: 'digest',
+      fetch: async (_url, init) => {
+        round += 1
+        // a server (or someone in the middle) that now offers only Basic
+        return new Headers(init?.headers).get('Authorization')?.startsWith('Basic ')
+          ? reply(207, MULTISTATUS)
+          : reply(401, '', { 'WWW-Authenticate': 'Basic realm="x"' })
+      },
+    })
+    expect((await client.check()).ok).toBe(false)
+    expect(round).toBe(1)
+  })
+
+  it('steps down to Basic over https even when Digest was known', async () => {
+    const client = new WebDavClient({
+      baseUrl: 'https://h.example.com/dav',
+      credentials,
+      knownScheme: 'digest',
+      fetch: async (_url, init) =>
+        new Headers(init?.headers).get('Authorization')?.startsWith('Basic ')
+          ? reply(207, MULTISTATUS)
+          : reply(401, '', { 'WWW-Authenticate': 'Basic realm="x"' }),
+    })
+    expect((await client.check()).ok).toBe(true)
   })
 })

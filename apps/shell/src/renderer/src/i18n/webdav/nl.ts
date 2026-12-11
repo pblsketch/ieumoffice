@@ -21,6 +21,8 @@ export const nl = {
   webdavRemoveConfirm:
     'De koppeling met deze server van deze pc verwijderen? De bestanden op de server worden niet verwijderd.',
   webdavRemoveYes: 'Verwijderen',
+  webdavRemoveKept:
+    '{count} bestandskopieën blijven op deze pc (wijzigingen die nog niet zijn geüpload, of nog geopend) in: {folder}. Ze worden nergens meer naartoe gestuurd.',
   webdavNeedPassword: 'Deze pc kon het wachtwoord niet versleuteld bewaren. Voer het opnieuw in.',
   webdavNotPersisted:
     'Deze pc kan het wachtwoord niet versleuteld bewaren, dus u voert het opnieuw in nadat de app is gesloten.',

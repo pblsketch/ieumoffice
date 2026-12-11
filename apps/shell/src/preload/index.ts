@@ -760,6 +760,7 @@ const webdavApi: WebDavApi = {
   },
   add: (request) => ipcRenderer.invoke(WEBDAV_CHANNELS.add, request),
   setPassword: (id, password) => ipcRenderer.invoke(WEBDAV_CHANNELS.setPassword, id, password),
+  keptCopies: (id) => ipcRenderer.invoke(WEBDAV_CHANNELS.kept, id),
   async remove(id) {
     await ipcRenderer.invoke(WEBDAV_CHANNELS.remove, id)
   },

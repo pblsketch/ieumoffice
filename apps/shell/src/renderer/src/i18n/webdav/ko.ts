@@ -21,6 +21,8 @@ export const ko = {
   webdavRemoveConfirm:
     '이 PC에서 이 서버의 연결 정보를 지울까요? 서버에 있는 파일은 지워지지 않습니다.',
   webdavRemoveYes: '삭제',
+  webdavRemoveKept:
+    '파일 사본 {count}개가 이 PC에 남습니다(아직 올리지 못한 수정이 있거나 열려 있는 것). 위치: {folder}. 이 사본은 어디로도 다시 전송되지 않습니다.',
   webdavNeedPassword: '이 PC에서는 비밀번호를 암호화해 보관하지 못했습니다. 다시 입력하세요.',
   webdavNotPersisted:
     '이 PC에서는 비밀번호를 암호화해 보관할 수 없어서, 앱을 닫으면 다시 입력해야 합니다.',

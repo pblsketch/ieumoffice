@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { WebDavAddFailure, WebDavServerInfo } from '../../shared/webdav-api'
+import type { WebDavAddFailure, WebDavKeptCopies, WebDavServerInfo } from '../../shared/webdav-api'
 import { webdavUiText, type WebDavStringKey } from './i18n/strings-webdav'
 import { useI18n } from './locale'
 import { useWebDavServers } from './WebDavPanel'
@@ -66,7 +66,8 @@ function PasswordAgain({ server }: { server: WebDavServerInfo }) {
  */
 export function WebDavSettingsCard() {
   const { lang } = useI18n()
-  const t = (key: WebDavStringKey) => webdavUiText(lang, key)
+  const t = (key: WebDavStringKey, params?: Record<string, string>) =>
+    webdavUiText(lang, key, params)
   const servers = useWebDavServers()
   const api = window.aiOfficeWebDav
   const [adding, setAdding] = useState(false)
@@ -78,6 +79,8 @@ export function WebDavSettingsCard() {
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<WebDavStringKey | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
+  /** what removing the server being confirmed leaves on this PC */
+  const [kept, setKept] = useState<WebDavKeptCopies | null>(null)
 
   if (!api || !servers) return null
 
@@ -118,7 +121,17 @@ export function WebDavSettingsCard() {
               {server.username ? ` · ${server.username}` : ''}
             </span>
             {removing === server.id ? null : (
-              <button className="set-btn" onClick={() => setRemoving(server.id)}>
+              <button
+                className="set-btn"
+                onClick={() => {
+                  setKept(null)
+                  setRemoving(server.id)
+                  void api.keptCopies(server.id).then(
+                    (found) => setKept(found),
+                    () => {},
+                  )
+                }}
+              >
                 {t('webdavRemove')}
               </button>
             )}
@@ -133,6 +146,11 @@ export function WebDavSettingsCard() {
           {removing === server.id && (
             <div className="set-intg-confirm">
               <div className="set-field-desc">{t('webdavRemoveConfirm')}</div>
+              {kept && kept.count > 0 && kept.folder && (
+                <div className="set-field-desc set-intg-warn" data-testid="webdav-remove-kept">
+                  {t('webdavRemoveKept', { count: String(kept.count), folder: kept.folder })}
+                </div>
+              )}
               <div className="set-drive-row">
                 <button
                   className="set-btn"

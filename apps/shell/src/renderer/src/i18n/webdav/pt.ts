@@ -21,6 +21,8 @@ export const pt = {
   webdavRemoveConfirm:
     'Remover a conexão com este servidor deste PC? Os arquivos no servidor não são apagados.',
   webdavRemoveYes: 'Remover',
+  webdavRemoveKept:
+    '{count} cópias de arquivos ficam neste PC (alterações ainda não enviadas ou ainda abertas), em: {folder}. Elas nunca mais serão enviadas a lugar nenhum.',
   webdavNeedPassword: 'Este PC não conseguiu guardar a senha criptografada. Digite-a novamente.',
   webdavNotPersisted:
     'Este PC não consegue guardar a senha criptografada, então você a digitará de novo depois de fechar o aplicativo.',

@@ -21,6 +21,8 @@ export const vi = {
   webdavRemoveConfirm:
     'Xóa kết nối tới máy chủ này khỏi PC này? Các tệp trên máy chủ không bị xóa.',
   webdavRemoveYes: 'Xóa',
+  webdavRemoveKept:
+    '{count} bản sao tệp sẽ ở lại trên máy này (thay đổi chưa tải lên, hoặc tệp vẫn đang mở), tại: {folder}. Chúng sẽ không bao giờ được gửi đi đâu nữa.',
   webdavNeedPassword: 'PC này không thể lưu mật khẩu ở dạng mã hóa. Hãy nhập lại.',
   webdavNotPersisted:
     'PC này không thể lưu mật khẩu ở dạng mã hóa, nên bạn sẽ phải nhập lại sau khi đóng ứng dụng.',

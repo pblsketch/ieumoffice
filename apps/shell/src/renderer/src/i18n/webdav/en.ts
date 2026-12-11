@@ -21,6 +21,8 @@ export const en = {
   webdavRemoveConfirm:
     'Remove this server’s connection from this PC? The files on the server are not deleted.',
   webdavRemoveYes: 'Remove',
+  webdavRemoveKept:
+    '{count} file copies stay on this PC (edits not yet uploaded, or still open), in: {folder}. They are never sent anywhere again.',
   webdavNeedPassword: 'This PC could not keep the password encrypted. Enter it again.',
   webdavNotPersisted:
     'This PC can’t keep the password encrypted, so you will enter it again after the app closes.',
