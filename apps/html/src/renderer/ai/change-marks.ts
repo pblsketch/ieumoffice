@@ -41,10 +41,14 @@ export function changedElements(
     if (!entry || NOT_DRAWN.has(entry.tag)) return false
     return !ancestorsOf(map, sid).some((a) => HIDDEN_INSIDE.has(a.tag))
   }
-  const textStart = source.search(/\S/)
-  const textEnd = source.trimEnd().length
+  let textStart = 0
+  while (textStart < source.length && /\s/.test(source[textStart]!)) textStart++
+  if (textStart >= source.length) textStart = -1
+  let textEnd = source.length
+  while (textEnd > 0 && /\s/.test(source[textEnd - 1]!)) textEnd--
   const picked = new Set<number>()
   let complete = true
+  const els = map.elements
   for (const range of ranges) {
     let [from, to] = range
     // a range's edge whitespace belongs to no element
@@ -56,13 +60,24 @@ export function changedElements(
       complete = false
       continue
     }
-    const inside = map.elements.filter(
-      (e) => e.range[0] >= from && e.range[1] <= to && drawn(e.sid),
-    )
-    if (inside.length > 0) {
-      for (const e of inside) picked.add(e.sid)
-      continue
+    // Elements are sorted by range[0]: binary search first element with range[0] >= from
+    let lo = 0
+    let hi = els.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (els[mid]!.range[0] < from) lo = mid + 1
+      else hi = mid
     }
+    let foundInside = false
+    for (let i = lo; i < els.length; i++) {
+      const e = els[i]!
+      if (e.range[0] > to) break
+      if (e.range[1] <= to && drawn(e.sid)) {
+        picked.add(e.sid)
+        foundInside = true
+      }
+    }
+    if (foundInside) continue
     const covering = elementCovering(map, from, to)
     if (covering && drawn(covering.sid)) picked.add(covering.sid)
     else complete = false
