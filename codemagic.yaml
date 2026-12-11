@@ -222,6 +222,10 @@ workflows:
           set -euo pipefail
           missing=""
           names="IOS_CERTIFICATE IOS_CERTIFICATE_PASSWORD IOS_MOBILE_PROVISION"
+          if [ "${SUBMIT_APP_STORE:-false}" = "true" ] && [ "${UPLOAD_TESTFLIGHT:-false}" != "true" ]; then
+            echo "SUBMIT_APP_STORE=true needs UPLOAD_TESTFLIGHT=true: review takes the build this run uploads" >&2
+            exit 1
+          fi
           if [ "${UPLOAD_TESTFLIGHT:-false}" = "true" ]; then
             names="$names APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8"
             if [ "${CM_BRANCH:-}" != "main" ]; then
@@ -333,5 +337,21 @@ workflows:
           (umask 077 && printf '%s' "$APP_STORE_CONNECT_KEY_P8" > "$keys/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8")
           xcrun altool --upload-app --type ios --file dist-ipa/IeumOffice.ipa \
             --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+
+      # Off unless SUBMIT_APP_STORE=true. Waits for App Store Connect to process the build just
+      # uploaded, then makes the App Store version, writes "What's New" from
+      # apps/mobile/store/whatsnew, attaches the build and submits it for review. Released when
+      # approved unless APP_STORE_RELEASE=manual. The script has no npm dependencies.
+      - name: Submit to App Store review
+        working_directory: apps/mobile
+        script: |
+          set -euo pipefail
+          if [ "${SUBMIT_APP_STORE:-false}" != "true" ]; then
+            echo "App Store submission off (TestFlight only)."
+            exit 0
+          fi
+          version="$(node -p 'const fs = require("node:fs"); const base = require("./src-tauri/tauri.conf.json"); (fs.existsSync("./src-tauri/tauri.ios.conf.json") && require("./src-tauri/tauri.ios.conf.json").version) || base.version')"
+          node scripts/app-store-submit.mjs --version "$version" --build "$BUILD_VERSION" \
+            --release "${APP_STORE_RELEASE:-after-approval}"
     artifacts:
       - apps/mobile/dist-ipa/IeumOffice.ipa

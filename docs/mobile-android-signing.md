@@ -1,4 +1,4 @@
-# 모바일 Android 고정 서명 및 Google Play 내부 테스트 안내
+# 모바일 Android 고정 서명 및 Google Play 올리기 안내
 
 이음오피스 모바일(`com.ieumoffice.mobile`)의 Android 빌드(`.apk` / `.aab`)는 GitHub Actions(`.github/workflows/mobile-build.yml`)에서 고정 업로드 키스토어로 자동 서명됩니다.
 
@@ -18,17 +18,30 @@
 - 버전 이름(`versionName`)은 `apps/mobile/src-tauri/tauri.conf.json`의 `version`입니다. iOS 버전(`tauri.ios.conf.json`)과 같은 값으로 함께 올립니다.
 - 원본 키스토어 파일과 비밀번호는 저장소에 절대 커밋하지 않고, 오프라인 암호화 백업으로만 보관합니다.
 
-## 2. Google Play 내부 테스트 연결 절차
+## 2. Google Play 자동 업로드
 
-1. [Google Play Console](https://play.google.com/console)에서 앱을 새로 만들고 패키지 이름 `com.ieumoffice.mobile`에 GitHub Actions 아티팩트 **`ieumoffice-mobile-android-aab`**(`ieumoffice-mobile-arm64.aab`)를 **최초 1회 수동 업로드**합니다. (Google Play 정책상 앱의 첫 AAB 업로드는 콘솔에서 직접 해야 합니다.)
-2. 내부 테스트 트랙에 테스터 이메일 목록을 등록하고 초대 링크로 폰에 설치합니다.
-3. 이후 자동 업로드를 켜려면:
-   - Google Cloud에서 서비스 계정을 만들고 JSON 키를 발급합니다.
-   - Play Console → **사용자 및 권한**에서 해당 서비스 계정에 앱 출시 관리 권한을 부여합니다.
-   - GitHub 저장소 Secrets에 `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` 이름으로 JSON 전문을 등록합니다.
-4. GitHub Actions → **Mobile Build** → **Run workflow**에서 `publish_play_internal: true`를 선택해 실행하면 서명된 AAB가 내부 테스트 트랙으로 자동 업로드됩니다.
-   - 앱이 아직 Play Console에 정식 등록되기 전(초안 상태)이면 `release_status`를 `draft`로 두고, 등록 완료 뒤에는 `completed`로 선택합니다.
-   - 올리기는 `refs/heads/main`에서만 되고, 묶음의 식별자가 `com.ieumoffice.mobile`인지 확인한 뒤에만 올라간다(아래 3절).
+앱의 첫 AAB는 Play Console에서 손으로 올렸다(Play 정책). 그 뒤로는 빌드가 올린다. 출시 절차 전체는 `mobile-store-release.md`에 있다.
+
+### 서비스 계정 연결 (한 번)
+
+1. [Google Cloud 콘솔](https://console.cloud.google.com/)에서 프로젝트를 고르고(없으면 만든다) **Google Play Android Developer API**를 사용 설정한다.
+2. IAM 및 관리자 → 서비스 계정 → **서비스 계정 만들기**. 이름은 `ieumoffice-play-upload`처럼 정한다. 프로젝트 역할은 주지 않는다.
+3. 그 서비스 계정 → 키 → 키 추가 → **JSON**. 내려받은 파일은 한 번만 받을 수 있다. 저장소나 대화에 붙이지 않는다.
+4. [Play Console](https://play.google.com/console) → **사용자 및 권한** → 새 사용자 초대에 서비스 계정 이메일(`…@….iam.gserviceaccount.com`)을 넣는다. 앱 권한에서 이음오피스만 고르고 **"테스트 트랙에 앱 출시"**를 켠다. 프로덕션까지 낼 때는 **"프로덕션에 앱 출시, 기기 제외, Play 앱 서명 사용"**도 켠다.
+5. 비밀값을 등록하고, 내려받은 JSON 파일은 지운다.
+
+   ```bash
+   gh secret set GOOGLE_PLAY_SERVICE_ACCOUNT_JSON --repo pblsketch/ieumoffice < <내려받은 JSON 경로>
+   ```
+
+### 올리기
+
+GitHub Actions → **Mobile Build** → **Run workflow**(main)에서 `publish_play: true`를 고른다. 또는 `node tools/mobile-store-release.mjs --android-only`.
+
+- `play_track`: `internal`, `alpha`(테스터가 있는 비공개 테스트, 기본), `beta`, `production`.
+- `release_status`: `completed`(기본)면 바로 검토로 보낸다. 관리형 게시가 꺼져 있어 통과하면 나간다. `draft`면 Play Console에 임시로 남는다.
+- 출시 노트는 `apps/mobile/store/whatsnew/whatsnew-<언어>`를 그대로 쓴다.
+- 올리기는 `refs/heads/main`에서만 되고, 묶음의 식별자가 `com.ieumoffice.mobile`인지 확인한 뒤에만 올라간다(아래 3절).
 
 ## 3. 2판 시험 앱과 Play 막기
 

@@ -300,13 +300,13 @@ describe('mobile-build workflow for the v2 line', () => {
     expect(run(undefined, 'true')).toBe(false)
   })
 
-  describe('Play internal testing', () => {
+  describe('Play upload', () => {
     const CHECK = 'Verify AAB application identifier'
-    const UPLOAD = 'Upload signed AAB to Google Play Internal Testing'
+    const UPLOAD = 'Upload signed AAB to Google Play'
     const allowed: Record<string, Value> = {
       'github.event_name': 'workflow_dispatch',
       'github.ref': 'refs/heads/main',
-      'inputs.publish_play_internal': true,
+      'inputs.publish_play': true,
       'env.IEUM_MOBILE_V2_REF': 'false',
       'steps.android_build.outputs.has_aab': 'true',
       'steps.android_build.outputs.has_play_sa': 'true',
@@ -333,7 +333,7 @@ describe('mobile-build workflow for the v2 line', () => {
         expect(evaluate(upload, { ...allowed, 'github.event_name': event })).toBe(false)
       }
       for (const [key, value] of [
-        ['inputs.publish_play_internal', false],
+        ['inputs.publish_play', false],
         ['env.IEUM_MOBILE_V2_REF', 'true'],
         ['steps.android_build.outputs.has_aab', 'false'],
         ['steps.android_build.outputs.has_play_sa', 'false'],
