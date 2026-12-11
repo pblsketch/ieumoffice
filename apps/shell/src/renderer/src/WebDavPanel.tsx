@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Lang } from '@genoffice/i18n'
-import type {
-  WebDavEntry,
-  WebDavEntryType,
-  WebDavErrorKind,
-} from '../../shared/webdav-api'
+import type { WebDavEntry, WebDavEntryType, WebDavErrorKind } from '../../shared/webdav-api'
 import { webdavUiText, type WebDavStringKey } from './i18n/strings-webdav'
 import { useWebDavServers } from './webdav-state'
 import iconDocx from './assets/file-docx.svg'

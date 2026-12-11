@@ -92,9 +92,7 @@ const SettingsModal = lazy(() =>
 )
 const KbAskPanel = lazy(() => import('./KbAskPanel').then((m) => ({ default: m.KbAskPanel })))
 const DrivePanel = lazy(() => import('./DrivePanel').then((m) => ({ default: m.DrivePanel })))
-const WebDavPanel = lazy(() =>
-  import('./WebDavPanel').then((m) => ({ default: m.WebDavPanel })),
-)
+const WebDavPanel = lazy(() => import('./WebDavPanel').then((m) => ({ default: m.WebDavPanel })))
 const ProjectsPanel = lazy(() =>
   import('./ProjectsPanel').then((m) => ({ default: m.ProjectsPanel })),
 )

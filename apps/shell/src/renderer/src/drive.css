@@ -316,7 +316,7 @@
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
-  gap: 10px;
+  gap: 12px;
 }
 
 .set-webdav-form label.set-field-desc {

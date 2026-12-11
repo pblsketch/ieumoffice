@@ -285,7 +285,9 @@ involved: folder lists, files and the sign-in go directly between this PC and
 that server. The password is kept on this PC only, encrypted by the operating
 system; where the system cannot encrypt it, the password is kept until the app
 closes and asked for again. Removing a server deletes its saved entry from this
-PC and leaves its files on the server untouched.
+PC and leaves its files on the server untouched. Copies of its files that hold edits
+not yet uploaded, or that are still open, stay on this PC (the confirmation says
+how many and where) and are never sent anywhere again.
 
 The app does only what you ask: listing a folder you open, downloading a file
 you open, and uploading a document you saved. Before replacing a file it checks
