@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.11" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>오픈소스 공동체는 어떻게 움직이는가</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">오픈소스 공동체는 어떻게 움직이는가</h1>
+</header>
+<h1 id="오픈소스-공동체는-어떻게-움직이는가">오픈소스 공동체는 어떻게
+움직이는가</h1>
+<p>오픈소스 공동체는 누구의 명령도 받지 않는 사람들이 모여 함께
+소프트웨어를 만드는 독특한 조직이다. 회사처럼 월급을 주는 사람도 없고
+정해진 출근 시간도 없지만, 수많은 프로젝트가 수십 년 동안 꾸준히 성장해
+왔다. 이 글은 그런 공동체가 어떻게 움직이는지, 무엇이 사람들을 모이게
+하고 무엇이 그들을 지치게 만드는지를 살펴본다.</p>
+<p>가장 먼저 눈에 띄는 것은 스스로 일을 찾아서 하는 문화다. 누군가
+버그를 발견하면 보고서를 쓰고, 고칠 줄 아는 사람은 직접 고쳐서 제안한다.
+허락을 기다리기보다 먼저 만들어 보이는 것이 존중받는다. 이런 문화 덕분에
+작은 기여가 쌓여 큰 변화가 된다. 반대로 말만 하고 손을 움직이지 않는
+사람은 금방 영향력을 잃는다.</p>
+<p>공동체는 다양한 배경을 가진 사람을 받아들이려고 노력한다. 사는 나라와
+쓰는 언어, 나이와 경력이 모두 다른 사람들이 같은 코드를 고친다. 많은
+프로젝트가 행동 강령을 두고 새로 온 사람을 돕는 안내서를 만든다. 처음
+기여하는 사람을 위한 쉬운 과제를 따로 표시해 두는 곳도 많다. 이런 노력은
+공동체를 넓히고 새로운 생각을 들여오는 통로가 된다.</p>
+<p>오픈소스에서 비판은 일상이다. 코드 검토에서 다른 사람의 작업을 꼼꼼히
+따지고, 더 나은 방법을 제안한다. 좋은 공동체에서는 비판이 사람을 향하지
+않고 결과물을 향한다. 비판을 받은 사람도 그것을 공격으로 받아들이지 않고
+배움의 기회로 삼는다. 하지만 이런 균형은 저절로 생기지 않는다. 날카로운
+말이 반복되면 사람들은 조용히 떠난다.</p>
+<p>물론 오픈소스 모델에도 분명한 한계가 있다. 중요한 기반 소프트웨어가
+소수의 자원봉사자에게 기대고 있는 경우가 많다. 그들이 손을 놓으면 그
+위에 서 있는 수많은 서비스가 함께 흔들린다. 보안 문제가 생겼을 때 빠르게
+대응할 사람이 없어서 큰 사고로 이어진 사례도 있다. 누가 책임을 지는지
+분명하지 않다는 점도 오래된 과제다.</p>
+<p>많은 관리자가 지쳐 간다. 이슈는 끝없이 쌓이고, 사용자들은 무료로 받은
+소프트웨어에 대해 당연하다는 듯 요구한다. 관리자는 퇴근 뒤와 주말을
+쪼개서 일하지만 대가는 거의 없다. 감사 인사보다 불평을 더 많이 듣는 날이
+이어지면 열정은 빠르게 식는다. 이런 무보수 노동 위에 거대한 산업이 서
+있다는 사실은 불편한 진실이다.</p>
+<p>참여의 기회도 고르게 나뉘어 있지 않다. 시간이 많은 사람, 영어를
+잘하는 사람, 안정된 직장이 있는 사람이 더 쉽게 기여한다. 돌봄 책임이
+있거나 인터넷 환경이 좋지 않은 사람은 같은 열정이 있어도 참여하기
+어렵다. 그 결과 공동체의 목소리는 특정 집단에 치우치기 쉽다. 다양성을
+말하면서도 실제 참여자는 비슷한 사람들로 채워지는 모순이 생긴다.</p>
+<p>기업과의 관계도 복잡하다. 많은 회사가 오픈소스를 가져다 제품을 만들고
+큰돈을 번다. 일부 회사는 개발자를 고용해 프로젝트에 기여하게 하지만,
+받기만 하고 돌려주지 않는 회사도 많다. 기업이 프로젝트의 방향을 좌우하기
+시작하면 공동체의 자율성이 흔들린다. 반대로 기업의 지원이 끊기면
+프로젝트가 멈추기도 한다. 공동체와 상업 사이의 긴장은 쉽게 풀리지
+않는다.</p>
+<p>그럼에도 오픈소스 공동체는 여전히 놀라운 성과를 내고 있다. 세계의
+서버 대부분이 오픈소스 운영체제로 돌아가고, 인공지능 연구도 공개된 도구
+위에서 빠르게 발전한다. 이 공동체가 앞으로도 건강하게 이어지려면
+기여자를 지치게 하지 않는 구조, 더 많은 사람이 참여할 수 있는 길,
+기업과의 공정한 관계가 필요하다. 그것은 개발자만의 숙제가 아니라
+오픈소스의 혜택을 누리는 모두의 숙제다.</p>
+</body>
+</html>

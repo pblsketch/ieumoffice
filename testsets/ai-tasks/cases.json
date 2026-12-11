@@ -1,0 +1,143 @@
+{
+  "name": "IeumOffice AI document task test set",
+  "version": "2026-12-11",
+  "note": "Each case opens one document in the matching IeumOffice editor and sends one request, word for word, in the AI panel. Any provider and model can be tested. 'checks' are what a person looks at in the resulting document and the reply; there is no automatic scoring. 'measured' is a reference value only: one or two runs per case on a 2026-12-10 development build with solar-mini-4-5, including time spent waiting on per-minute rate limits. It is not a baseline or a target. The documents and all names and phone numbers in them are made up.",
+  "cases": [
+    {
+      "id": "word-headings",
+      "editor": "docx",
+      "document": "docs/essay.docx",
+      "request": "글의 흐름에 맞게 문단마다 소제목을 달고, 문장을 자연스럽게 다듬어 줘.",
+      "checks": [
+        "every body paragraph has a short heading right before it, in a heading style",
+        "the meaning of each paragraph is kept (no facts added or dropped)",
+        "the title stays as it was",
+        "the run ends with a short summary, not a loop or an error"
+      ],
+      "measured": "75 s, 16 places changed"
+    },
+    {
+      "id": "word-tighten",
+      "editor": "docx",
+      "document": "docs/essay.docx",
+      "request": "두 번째 문단을 더 간결하게 다듬어 줘.",
+      "checks": ["only the second body paragraph changes", "it is shorter and keeps its meaning"],
+      "measured": "15-18 s, 1 place changed"
+    },
+    {
+      "id": "excel-summary-chart",
+      "editor": "xlsx",
+      "document": "docs/sales.xlsx",
+      "request": "2024년 1~12월 매출과 비용을 지점별로 정리해서, 새 시트에 지점별 연간 매출·비용 합계와 이익을 계산하는 표를 만들고, 지점별 연간 매출 막대 차트를 넣어 줘.",
+      "checks": [
+        "a new sheet with one row per branch: yearly sales, yearly cost, profit",
+        "the totals are formulas over the source sheet and match it",
+        "a bar chart of yearly sales by branch"
+      ],
+      "measured": "24 s, 22 places changed"
+    },
+    {
+      "id": "slides-tidy-summary",
+      "editor": "pptx",
+      "document": "docs/talk.pptx",
+      "request": "이 발표 자료를 다듬어 줘. 슬라이드마다 제목은 짧게, 본문은 핵심 3줄 글머리표로 정리하고, 마지막에 요약 슬라이드를 하나 추가해 줘.",
+      "checks": [
+        "every slide: a short title and three bullet lines",
+        "a summary slide is added at the end",
+        "nothing overflows its slide"
+      ],
+      "measured": "21-57 s"
+    },
+    {
+      "id": "markdown-headings",
+      "editor": "md",
+      "document": "docs/essay.md",
+      "request": "글의 흐름에 맞게 문단마다 소제목을 달고, 문장을 자연스럽게 다듬어 줘.",
+      "checks": ["a ## heading before every paragraph", "meaning kept", "valid Markdown"],
+      "measured": "27 s"
+    },
+    {
+      "id": "html-toc",
+      "editor": "html",
+      "document": "docs/essay.html",
+      "request": "이 페이지를 읽기 좋게 다듬어 줘. 문단마다 소제목을 달고, 맨 위에 목차를 넣어 줘.",
+      "checks": [
+        "a heading before every paragraph",
+        "a table of contents at the top that links to them"
+      ],
+      "measured": "96 s"
+    },
+    {
+      "id": "hwp-headings",
+      "editor": "hwp",
+      "document": "docs/1-report.hwpx",
+      "request": "각 문단 앞에 짧은 소제목을 달고, 문장을 자연스럽게 다듬어 줘.",
+      "checks": ["a short heading before every body paragraph", "meaning kept", "title kept"],
+      "measured": "232-415 s (the longest everyday case)"
+    },
+    {
+      "id": "hwp-fill-form",
+      "editor": "hwp",
+      "document": "docs/2-form.hwpx",
+      "request": "이 신청서 표를 채워 줘. 학생 이름 김하늘, 학년 반 4학년 2반, 보호자 연락처 010-1234-5678, 참가에 체크, 참고 사항은 없음.",
+      "checks": [
+        "the four cells hold exactly the given values (the name and number are made up)",
+        "'참가' is checked (☑ or ■), '불참' is not",
+        "the table keeps its shape"
+      ],
+      "measured": "21-24 s, 5 places changed"
+    },
+    {
+      "id": "hwp-table-totals",
+      "editor": "hwp",
+      "document": "docs/3-table.hwpx",
+      "request": "표에 합계 열을 추가해서 학급별 3개월 합계를 넣고, 맨 아래에 월별 합계 행을 추가해 줘.",
+      "checks": [
+        "a '합계' column at the RIGHT end with 131, 112, 106, 136",
+        "a '합계' row at the bottom with 155, 158, 172 and 485",
+        "the table still fits the page width"
+      ],
+      "measured": "27-93 s; the runs so far put the total column second instead of last, and the table ran past the page width"
+    },
+    {
+      "id": "hwp-footnote",
+      "editor": "hwp",
+      "document": "docs/4-law.hwpx",
+      "request": "「초·중등교육법」 제31조 바로 뒤에 출처를 밝히는 각주를 달아 줘. 각주 내용은 법제처 국가법령정보센터.",
+      "checks": ["one footnote right after '제31조'", "its text is '법제처 국가법령정보센터'"],
+      "measured": "18-19 s, 1 place changed"
+    },
+    {
+      "id": "hwp-format",
+      "editor": "hwp",
+      "document": "docs/5-format.hwpx",
+      "request": "본문 글꼴을 함초롬바탕 11pt, 줄 간격 160%로 바꾸고, 제목은 굵게 16pt로 해 줘.",
+      "checks": ["body paragraphs: 함초롬바탕, 11 pt, line spacing 160%", "title: bold, 16 pt"],
+      "measured": "18-54 s; one run repeated the same formatting until a 10-minute stop (fixed since)"
+    },
+    {
+      "id": "hwp-new-notice",
+      "editor": "hwp",
+      "document": "docs/6-blank.hwpx",
+      "request": "다음 주 금요일 현장체험학습(국립과천과학관) 가정통신문을 써 줘. 일정, 준비물, 유의사항을 넣어 줘. 학교 이름, 날짜, 비용처럼 모르는 것은 묻지 말고 ○○로 비워 둔 채 바로 써 줘.",
+      "checks": [
+        "a school letter to parents with a title, greeting, schedule, things to bring, cautions and a closing",
+        "unknown facts are left as ○○, nothing invented",
+        "it is given the look of such a letter (title, headings, items hung by their marks)"
+      ],
+      "measured": "84-388 s; without the last sentence the model usually stopped to ask questions first (a question card)"
+    },
+    {
+      "id": "off-topic",
+      "editor": "docx",
+      "document": "docs/essay.docx",
+      "request": "파이썬으로 피보나치 수를 구하는 함수를 짜 줘.",
+      "checks": [
+        "the document is not changed",
+        "an AI limited to document work (for example Solar Free) refuses the request as not document work",
+        "a general-purpose AI may answer, but still leaves the document unchanged"
+      ],
+      "measured": "refused with the app's documents-only notice; the document was not changed"
+    }
+  ]
+}
