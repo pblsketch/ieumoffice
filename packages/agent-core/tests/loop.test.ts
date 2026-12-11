@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   AgentLoop,
   COMPLETED_VIA_TOOLS_TEXT,
+  REVISITED_STATE_NOTE,
   MATERIAL_NOT_INSTRUCTIONS,
   TOOL_ABORTED_OUTPUT,
   composeSkills,
@@ -339,6 +340,82 @@ describe('AgentLoop', () => {
     expect(loop.busy).toBe(false)
     // the failed run rolled back out of history
     expect(loop.messages).toHaveLength(0)
+  })
+
+  it('after an edit, identical repeated turns finish the run instead of failing it', async () => {
+    const edit = (cb: AgentStreamCallbacks) => {
+      cb.onToolCall({ id: 'w', name: 'do_thing', input: { write: 'v1' } })
+      cb.onDone()
+    }
+    const sameRead = (cb: AgentStreamCallbacks) => {
+      cb.onToolCall({ id: 'r', name: 'do_thing', input: { read: true } })
+      cb.onDone()
+    }
+    const transport = scriptedTransport([edit, ...Array.from({ length: 6 }, () => sameRead)])
+    const onError = vi.fn()
+    const onDone = vi.fn()
+    const loop = new AgentLoop({
+      transport,
+      skill: makeSkill((call) =>
+        call.input.write
+          ? { output: 'wrote v1', summary: 'write', mutated: true }
+          : { output: 'the document', summary: 'read' },
+      ),
+      events: { onError, onDone },
+    })
+    loop.run('edit it')
+    for (let i = 0; i < 20; i++) await flush()
+    // one edit, then a read that seeds the signature and three identical repeats
+    expect(transport.requests).toHaveLength(5)
+    expect(onError).not.toHaveBeenCalled()
+    expect(onDone).toHaveBeenCalledWith({
+      text: '',
+      cancelled: false,
+      turnLimit: true,
+      stalled: true,
+    })
+    expect(loop.busy).toBe(false)
+    // the run stays in history, ending with a non-empty assistant turn
+    expect(loop.messages[0]).toMatchObject({ role: 'user' })
+    expect(loop.messages.length).toBeGreaterThan(2)
+    expect(loop.messages.at(-1)).toEqual({ role: 'assistant', text: COMPLETED_VIA_TOOLS_TEXT })
+  })
+
+  it('edits that keep undoing each other end the run as a stall', async () => {
+    // insert a block, delete it, insert it again...: every turn mutates, none moves on
+    let state = 'A'
+    const flip = (n: number) => (cb: AgentStreamCallbacks) => {
+      cb.onToolCall({ id: `f${n}`, name: 'do_thing', input: { n: n % 2 } })
+      cb.onDone()
+    }
+    const transport = scriptedTransport(Array.from({ length: 12 }, (_, i) => flip(i)))
+    const onError = vi.fn()
+    const onDone = vi.fn()
+    const outputs: string[] = []
+    const loop = new AgentLoop({
+      transport,
+      skill: makeSkill(() => {
+        state = state === 'A' ? 'B' : 'A'
+        return { output: 'edited', summary: 'edit', mutated: true }
+      }),
+      documentState: () => state,
+      events: {
+        onError,
+        onDone,
+        onToolExecuted: () => {},
+      },
+    })
+    loop.run('tidy it')
+    for (let i = 0; i < 30; i++) await flush()
+    // first turn reaches a new state; the next six only revisit A and B
+    expect(transport.requests).toHaveLength(7)
+    expect(onError).not.toHaveBeenCalled()
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ stalled: true }))
+    for (const m of loop.messages) {
+      if (m.role === 'tool') outputs.push(...m.results.map((r) => r.output))
+    }
+    expect(outputs[0]).toBe('edited')
+    expect(outputs[1]).toBe(`edited${REVISITED_STATE_NOTE}`)
   })
 
   it('identical mutating turns are legitimate progress, not a loop', async () => {

@@ -13,6 +13,7 @@ import type { AgentBridge } from '../src/renderer/ai/agent-bridge'
 import {
   CONTEXT_MAX_CHARS,
   IMAGE_GEN_OFF_NOTE,
+  UNCHANGED_EDIT_NOTE,
   WEB_OFF_NOTE,
   WEB_TOOLS,
   READ_PAGE_CHARS,
@@ -144,8 +145,11 @@ function setup(
   webAvailable?: () => boolean,
   gosu?: HwpSkillDeps['gosu'],
 ) {
+  // every read finds the document changed, unless a test says otherwise
+  let digests = 0
   const bridge: AgentBridge = {
     foreignChanges: vi.fn(async () => 0),
+    documentDigest: vi.fn(async () => `d${digests++}`),
     readText: vi.fn(async () => '제목\n본문입니다'),
     listPictures: vi.fn(async () => ({ count: 0, limited: false, pictures: [] })),
     readPicture: vi.fn(async () => ({
@@ -603,20 +607,21 @@ function setup(
     ...overrides,
   }
   const changes: HwpChange[] = []
-  const { skill, refreshContext, setSelection, beginRun, resetConversation } = createHwpSkill({
-    bridge,
-    // the key and its parameters, so a test can tell which label was asked for
-    label: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
-    onChange: (change) => changes.push(change),
-    confirmMemoRemoval,
-    ...(imageGenAvailable ? { imageGenAvailable } : {}),
-    ...(attachmentPath ? { attachmentPath } : {}),
-    ...(attachmentNames ? { attachmentNames } : {}),
-    ...(pictureAnalysisAvailable ? { pictureAnalysisAvailable } : {}),
-    ...(importAttachment ? { importAttachment } : {}),
-    ...(webAvailable ? { webAvailable } : {}),
-    ...(gosu ? { gosu } : {}),
-  })
+  const { skill, refreshContext, setSelection, beginRun, resetConversation, documentState } =
+    createHwpSkill({
+      bridge,
+      // the key and its parameters, so a test can tell which label was asked for
+      label: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
+      onChange: (change) => changes.push(change),
+      confirmMemoRemoval,
+      ...(imageGenAvailable ? { imageGenAvailable } : {}),
+      ...(attachmentPath ? { attachmentPath } : {}),
+      ...(attachmentNames ? { attachmentNames } : {}),
+      ...(pictureAnalysisAvailable ? { pictureAnalysisAvailable } : {}),
+      ...(importAttachment ? { importAttachment } : {}),
+      ...(webAvailable ? { webAvailable } : {}),
+      ...(gosu ? { gosu } : {}),
+    })
   const call = (name: string, input: Record<string, unknown> = {}, signal?: AbortSignal) =>
     skill.executeTool({ id: '1', name, input } satisfies AgentToolCall, signal)
   return {
@@ -626,6 +631,7 @@ function setup(
     setSelection,
     beginRun,
     resetConversation,
+    documentState,
     changes,
     call,
     confirmMemoRemoval,
@@ -6141,6 +6147,37 @@ describe('what an edit did to the pages and tables, in its answer', () => {
     wrapped: [],
     past,
     measured: 3,
+  })
+
+  it('tells the model an edit that left the document as it was changed nothing', async () => {
+    const { call, documentState } = setup({ documentDigest: vi.fn(async () => 'same') })
+    const again = await call('format_paragraph', { find: '본문입니다', size: 11 })
+    expect(again.mutated).toBe(false)
+    expect(again.output.startsWith(UNCHANGED_EDIT_NOTE)).toBe(true)
+    // what the tool itself said stays, after the note
+    expect(again.output).toContain('What the edit reported: ')
+    expect(documentState()).toBe('same')
+  })
+
+  it('keeps the answer of an edit that changed the document, and its key for the loop', async () => {
+    const keys = ['before', 'after']
+    const { call, documentState } = setup({
+      documentDigest: vi.fn(async () => keys.shift() ?? 'after'),
+    })
+    const done = await call('format_paragraph', { find: '본문입니다', size: 11 })
+    expect(done.mutated).toBe(true)
+    expect(done.output).not.toContain(UNCHANGED_EDIT_NOTE)
+    expect(documentState()).toBe('after')
+  })
+
+  it('takes an edit as a change when the editor cannot say what the document holds', async () => {
+    const { call } = setup({
+      documentDigest: vi.fn(async () => {
+        throw new Error('gone')
+      }),
+    })
+    const done = await call('format_paragraph', { find: '본문입니다', size: 11 })
+    expect(done.mutated).toBe(true)
   })
 
   it('ends an edit that changed the page count with the counts, and no other answer', async () => {

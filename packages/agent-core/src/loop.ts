@@ -92,6 +92,14 @@ export interface AgentLoopOptions<TSnapshot = unknown> {
   compaction?: CompactionOptions | false
   /** capture rollback state; invoked right before tools run (see snapshotBefore) */
   captureSnapshot?(): TSnapshot
+  /**
+   * A key of the artifact's current content (equal keys = equal content).
+   * Read at the start of a run and after each turn that changed the artifact:
+   * a turn that brings it back to a state already seen in this run made no
+   * progress (edits undoing each other, such as inserting and deleting the
+   * same block), so it does not reset the stall guard and the model is told.
+   */
+  documentState?(): string | undefined
   /** wrap instruction + skill context into the user message text */
   formatUserMessage?(instruction: string, context: string): string
   /** appended to the system prompt each turn (e.g. reply-language directive following the UI language) */
@@ -442,6 +450,25 @@ export function walkArgumentFields(
  * a large turn budget these must abort early instead of burning it.
  */
 const MAX_IDENTICAL_TURNS = 3
+
+/** 53-bit string hash (cyrb53) for documentState keys */
+function stateHash(text: string): string {
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ ch, 2654435761)
+    h2 = Math.imul(h2 ^ ch, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return `${text.length}:${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`
+}
+
+/** told to the model when its edits brought the artifact back to an earlier state of this run */
+export const REVISITED_STATE_NOTE =
+  '\n\nNote: after this edit the document is exactly as it was earlier in this request, so the recent edits undid each other and made no progress. Do not repeat them. If the request is done, reply with a short summary instead of calling more tools.'
+
 const MAX_ALL_ERROR_TURNS = 8
 
 /**
@@ -730,6 +757,8 @@ export class AgentLoop<TSnapshot = unknown> {
   /** Finalizing turn after hitting the turn limit: no tools, let the model answer from what it has read */
   private finalizing = false
   private mutationSeen = false
+  /** documentState keys seen in this run */
+  private seenStates = new Set<string>()
   private stallTurns = 0
   private inputParseFails = 0
   /** the faults of the unusable turns in the current streak */
@@ -874,6 +903,8 @@ export class AgentLoop<TSnapshot = unknown> {
     this.turns = 0
     this.finalizing = false
     this.mutationSeen = false
+    this.seenStates = new Set()
+    this.recordDocumentState()
     this.stallTurns = 0
     this.inputParseFails = 0
     this.inputFaults = []
@@ -951,6 +982,22 @@ export class AgentLoop<TSnapshot = unknown> {
       executed: this.executedCalls.filter((call) => call.ok).length,
       mutated: this.mutationSeen,
     }
+  }
+
+  /** 'revisited' when the artifact is back in a state already seen this run */
+  private recordDocumentState(): 'new' | 'revisited' | undefined {
+    let key: string | undefined
+    try {
+      key = this.options.documentState?.()
+    } catch {
+      return undefined
+    }
+    if (key === undefined) return undefined
+    // a hash, not the content: a long document's states would otherwise pile up in memory
+    const h = stateHash(key)
+    if (this.seenStates.has(h)) return 'revisited'
+    this.seenStates.add(h)
+    return 'new'
   }
 
   private rollbackFailedRun(): void {
@@ -1732,6 +1779,12 @@ export class AgentLoop<TSnapshot = unknown> {
         ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
       })
     }
+    // edits that undo each other change the artifact every turn yet go nowhere
+    if (turnMutated && this.recordDocumentState() === 'revisited') {
+      turnSubstantive = false
+      const last = results.at(-1)
+      if (last && !last.isError) last.output += REVISITED_STATE_NOTE
+    }
     this.history.push({ role: 'tool', results })
     if (executedInTurn) {
       this.inputParseFails = 0
@@ -1789,6 +1842,24 @@ export class AgentLoop<TSnapshot = unknown> {
     ])
     if (turnSig === this.lastTurnSig && !turnMutated) {
       if (++this.identicalTurns >= MAX_IDENTICAL_TURNS) {
+        // Once the run has changed the artifact, a model stuck re-reading it
+        // has usually finished and fails to say so: keep the work and the
+        // conversation and end like a stall, instead of reporting an error
+        // and dropping the run from history.
+        if (this.mutationSeen) {
+          this.history.push({ role: 'assistant', text: this.turnText || COMPLETED_VIA_TOOLS_TEXT })
+          this.running = false
+          this.runUserMsg = null
+          this.mergeRunUsage()
+          events?.onDone?.({
+            text: this.turnText,
+            cancelled: false,
+            turnLimit: true,
+            stalled: true,
+            ...(this.runUsage ? { usage: this.runUsage } : {}),
+          })
+          return
+        }
         this.running = false
         this.rollbackFailedRun()
         events?.onError?.(

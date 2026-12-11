@@ -268,6 +268,12 @@ export interface HwpSkill {
    */
   beginRun(): void
   /**
+   * The key of what the document held when the skill last read it (refreshContext, and
+   * before and after each edit), for the loop to see a run come back to a state it was
+   * in. Undefined before the first read or when the editor could not say.
+   */
+  documentState(): string | undefined
+  /**
    * A new conversation starts: the picture ids and the place of the last built document
    * belong to the one before and are forgotten.
    */
@@ -293,6 +299,13 @@ export const OPEN_GENERATED_HWP_NOTE = [
   '- For ordinary writing, tables, and formatting in this open Hangul document, prefer the built-in Hangul editor tools (insert_paragraphs, insert_table, style_paragraphs, etc.) so changes happen live with Undo support.',
   '- When the user explicitly asks to use an external generator such as kordoc (e.g. generate_document, fill_form, patch_document, place_seal), save the output .hwpx file inside the system temp folder (never invent arbitrary drive paths) and immediately call open_generated_hwp with that exact file path so the result appears directly in the Hangul editor (loaded into this tab if blank, or opened in a new tab if this tab already has content).',
 ].join('\n')
+
+/**
+ * Told to the model for an edit that left the document holding what it held (the same look
+ * given again, a text put back as it was), in place of the tool's own "done".
+ */
+export const UNCHANGED_EDIT_NOTE =
+  'Nothing changed: the document already looked exactly like this, so this edit did nothing. Do not send this edit again. Go on with what is still left of the request (read the document if you need to see where it stands), or answer if nothing is left.'
 
 /** Hidden from the tool list while no image provider is reachable (see `createHwpSkill`). */
 export const IMAGE_GEN_OFF_NOTE =
@@ -4399,6 +4412,20 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
     try {
       const pages = await bridge.pageCount()
       return Number.isInteger(pages) ? pages : null
+    } catch {
+      return null
+    }
+  }
+
+  // the key of the document as the last read of it found it, for the loop's documentState
+  let digestKnown: string | undefined
+  /** The key of what the document holds now; null when the editor cannot say. */
+  const digestNow = async (): Promise<string | null> => {
+    try {
+      const digest = await bridge.documentDigest()
+      if (typeof digest !== 'string') return null
+      digestKnown = digest
+      return digest
     } catch {
       return null
     }
@@ -9562,10 +9589,24 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
             cutAtStart = (await cutCellsNow())?.length ?? 'unknown'
           }
           const pagesBefore = tool.edits ? await pagesNow() : null
+          const digestBefore = tool.edits ? await digestNow() : null
           tallerRows = []
           removedAppMarks = []
           const done = await run(withDoubledEscapesUndone(call), signal)
           if (done.isError) return done
+          if (done.mutated) {
+            const digestAfter = await digestNow()
+            // the same look given again, a text put back as it was: the document holds what it
+            // held, so the model is told so instead of "done" and does not send it again
+            if (digestBefore !== null && digestAfter === digestBefore) {
+              return {
+                ...done,
+                output: `${UNCHANGED_EDIT_NOTE}
+What the edit reported: ${done.output}`,
+                mutated: false,
+              }
+            }
+          }
           const output =
             done.output +
             unusedNote(tool, prepared) +
@@ -9591,6 +9632,7 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
       pictureIds.reset()
       builds.earlier = null
     },
+    documentState: () => digestKnown,
     beginRun: () => {
       addedThisRun = []
       refusedDeletes = new Set()
@@ -9612,6 +9654,8 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
             // which document fonts this PC has, for a look the AI picks; unknown says nothing
             bridge.documentFonts().catch(() => null),
             bridge.documentShape().catch(() => null),
+            // where the run starts, for the loop to see the run come back to it
+            digestNow(),
           ])
         const footnotes = notes?.notes.filter((note) => note.kind === 'footnote').length ?? 0
         // numbered: the number is what fill_field takes, and names repeat
