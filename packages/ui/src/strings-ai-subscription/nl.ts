@@ -276,4 +276,5 @@ export const nl = {
   freeSolarSectionTitle: 'Gratis gebruiken',
   freeSolarSectionBody:
     'Ook zonder abonnement kun je een gratis AI verbinden en meteen gebruiken. Er geldt een daglimiet.',
+  freeSolarProvidedBy: 'Gratis AI aangeboden door Upstage',
 } satisfies Record<keyof typeof zh, string>

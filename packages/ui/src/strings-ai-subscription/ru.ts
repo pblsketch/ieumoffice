@@ -271,4 +271,5 @@ export const ru = {
   freeSolarSectionTitle: 'Пользоваться бесплатно',
   freeSolarSectionBody:
     'Даже без подписки можно подключить бесплатный ИИ и сразу им пользоваться. Есть дневной лимит.',
+  freeSolarProvidedBy: 'Бесплатный ИИ от Upstage',
 } satisfies Record<keyof typeof zh, string>

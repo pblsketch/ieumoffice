@@ -3,7 +3,7 @@
  * work, the chat requests' answers and today's quota. One per process
  * (`setFreePartnerClient`); the Word main process makes it on the data folder.
  *
- * Rules it keeps (the service's contract):
+ * Rules it keeps (the service's API rules):
  * - Nothing is sent while the person has not turned it on (`setEnabled`).
  * - One token per installation, asked for when the person turns it on. It is
  *   asked for again only on `token_invalid`/`token_revoked`, once in a row: a
@@ -51,9 +51,9 @@ export interface FreePartnerClientDeps {
   onChange?: ((status: FreePartnerStatus) => void) | undefined
 }
 
-/** proof-of-work rounds after the first request (the contract allows 3) */
+/** proof-of-work rounds after the first request (the API allows 3) */
 const MAX_POW_ROUNDS = 3
-/** pauses before sending again after `upstream_unavailable` (the contract: at most 2 more) */
+/** pauses before sending again after `upstream_unavailable` (the API: at most 2 more) */
 const UPSTREAM_BACKOFF_MS: readonly number[] = [1000, 2000]
 const REQUEST_TIMEOUT_MS = 30_000
 /** the longest token request: three proofs of work on a slow PC */
@@ -375,7 +375,7 @@ export class FreePartnerClient {
 
   /**
    * One chat request to `<base>/v1/chat/completions`, with the token put in
-   * and every answer code handled as the contract says. Resolves with a
+   * and every answer code handled as the API says. Resolves with a
    * successful response for the protocol to read; throws `AiRunError`
    * ('free-ai') for a stop, and a busy error once the waits are spent.
    */

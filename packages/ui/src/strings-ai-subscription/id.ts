@@ -262,4 +262,5 @@ export const id = {
   freeSolarSectionTitle: 'Pakai gratis',
   freeSolarSectionBody:
     'Tanpa langganan pun Anda bisa menghubungkan AI gratis dan langsung memakainya. Ada batas harian.',
+  freeSolarProvidedBy: 'AI gratis yang disediakan Upstage',
 } satisfies Record<keyof typeof zh, string>

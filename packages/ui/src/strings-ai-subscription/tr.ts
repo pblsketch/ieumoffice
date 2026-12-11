@@ -265,4 +265,5 @@ export const tr = {
   freeSolarSectionTitle: 'Ücretsiz kullan',
   freeSolarSectionBody:
     'Abonelik olmadan da ücretsiz bir yapay zekâ bağlayıp hemen kullanabilirsiniz. Günlük bir sınır vardır.',
+  freeSolarProvidedBy: "Upstage'in sunduğu ücretsiz yapay zekâ",
 } satisfies Record<keyof typeof zh, string>

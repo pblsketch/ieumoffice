@@ -262,4 +262,5 @@ export const en = {
   freeSolarSectionTitle: 'Use for free',
   freeSolarSectionBody:
     'Without a subscription you can connect a free AI and use it right away. There is a daily limit.',
+  freeSolarProvidedBy: 'Free AI provided by Upstage',
 } satisfies Record<keyof typeof zh, string>

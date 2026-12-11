@@ -247,4 +247,5 @@ export const he = {
   guideOtherFreeBody: 'חיבור OpenRouter או Google Gemini.',
   freeSolarSectionTitle: 'שימוש בחינם',
   freeSolarSectionBody: 'גם בלי מינוי אפשר לחבר AI בחינם ולהשתמש בו מיד. יש מגבלה יומית.',
+  freeSolarProvidedBy: 'AI בחינם שמספקת Upstage',
 } satisfies Record<keyof typeof zh, string>

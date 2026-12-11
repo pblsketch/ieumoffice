@@ -250,6 +250,10 @@ describe("the first-run guide's Solar Free answer", () => {
     const solar = host.querySelector<HTMLButtonElement>('[data-path="solar"]')!
     expect(solar.textContent).toContain('Solar Free로 무료로 시작')
     expect(solar.textContent).toContain('Upstage로 전송되며 AI 학습에 쓰이지 않습니다')
+    const source = solar.querySelector<HTMLElement>('[data-note="provided-by"]')!
+    expect(source.textContent).toBe('Upstage가 제공하는 무료 AI')
+    expect(source.className).toBe('ai-sub-guide-path-body')
+    expect(source.previousElementSibling!.textContent).toContain('AI 학습에 쓰이지 않습니다')
     expect(solar.querySelector('.ai-sub-guide-badge')).toBeNull()
     expect(onStart).not.toHaveBeenCalled()
     act(() => solar.click())

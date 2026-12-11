@@ -133,6 +133,9 @@ describe('FreeSolarSection', () => {
     expect(card().querySelector('[data-note="quota"]')!.textContent).toBe(
       '오늘 무료 요청 100번 중 90번 남음',
     )
+    const source = card().querySelector<HTMLElement>('[data-note="provided-by"]')!
+    expect(source.textContent).toBe('Upstage가 제공하는 무료 AI')
+    expect(source.previousElementSibling!.getAttribute('data-note')).toBe('quota')
     expect(card().querySelector('.ai-sub-key')!.textContent).toContain('Upstage API 키')
     expect(card().querySelector('[data-action="turn-off"]')).not.toBeNull()
   })
@@ -146,10 +149,25 @@ describe('FreeSolarSection', () => {
       '내 Upstage 키 · 하루 한도 없음, Upstage 계정에 요금이 나갑니다',
     )
     expect(card().querySelector('[data-note="quota"]')).toBeNull()
+    expect(card().querySelectorAll('[data-note="provided-by"]')).toHaveLength(1)
     await act(async () =>
       card().querySelector<HTMLButtonElement>('[data-action="disconnect-key"]')!.click(),
     )
     expect(bridge.disconnectKey).toHaveBeenCalledOnce()
+  })
+
+  it('names Upstage under the description as a plain note, before the button', async () => {
+    const source = () => card().querySelector<HTMLElement>('[data-note="provided-by"]')!
+    install(async () => ({ ok: true, status: ON }))
+    act(() => root.render(createElement(FreeSolarSection, { lang: 'ko', settings: settings() })))
+    await flush()
+    expect(source().textContent).toBe('Upstage가 제공하는 무료 AI')
+    expect(source().className).toBe('ai-sub-note')
+    // right after the description, before the button
+    expect(source().previousElementSibling!.textContent).toContain(
+      card().querySelector('.ai-sub-note')!.textContent!,
+    )
+    expect(source().nextElementSibling!.className).toBe('ai-sub-actions')
   })
 
   it('stays off and says why when turning on failed', async () => {
@@ -168,6 +186,10 @@ describe('FreeSolarSection', () => {
     install(async () => ({ ok: true, status: ON }), ON)
     act(() => root.render(createElement(FreeSolarSection, { lang: 'en', settings: freeInUse() })))
     await flush()
+    // the source line is in English too, with Upstage untranslated
+    expect(card().querySelector('[data-note="provided-by"]')!.textContent).toBe(
+      'Free AI provided by Upstage',
+    )
     expect(host.innerHTML).not.toMatch(/ppt1\.|Bearer/)
   })
 })

@@ -1,6 +1,6 @@
 /**
- * Free Solar: Upstage's free AI with no sign-in and no key, a partner service
- * the person turns on in Settings with one press. Browser-safe: the constants, the error table,
+ * Solar Free: the free Solar AI Upstage provides, with no sign-in and no key,
+ * that the person turns on in Settings with one press. Browser-safe: the constants, the error table,
  * what the settings say and what crosses IPC. The install token, the requests
  * and the proof of work live in the main process (`./free-partner/`).
  *

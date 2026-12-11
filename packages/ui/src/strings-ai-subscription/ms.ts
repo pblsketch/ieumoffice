@@ -271,4 +271,5 @@ export const ms = {
   freeSolarSectionTitle: 'Guna secara percuma',
   freeSolarSectionBody:
     'Tanpa langganan pun anda boleh menyambung AI percuma dan terus menggunakannya. Ada had harian.',
+  freeSolarProvidedBy: 'AI percuma yang disediakan oleh Upstage',
 } satisfies Record<keyof typeof zh, string>

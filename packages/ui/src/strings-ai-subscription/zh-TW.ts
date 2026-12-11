@@ -233,4 +233,5 @@ export const zhTW = {
   guideOtherFreeBody: '連線 OpenRouter 或 Google Gemini。',
   freeSolarSectionTitle: '免費使用',
   freeSolarSectionBody: '即使沒有訂閱，也可以連線免費 AI 立即使用。每天的用量有上限。',
+  freeSolarProvidedBy: '由 Upstage 提供的免費 AI',
 } satisfies Record<keyof typeof zh, string>

@@ -230,4 +230,5 @@ export const zh = {
   guideOtherFreeBody: '连接 OpenRouter 或 Google Gemini。',
   freeSolarSectionTitle: '免费使用',
   freeSolarSectionBody: '即使没有订阅，也可以连接免费 AI 立即使用。每天的用量有上限。',
+  freeSolarProvidedBy: '由 Upstage 提供的免费 AI',
 }

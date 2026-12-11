@@ -361,6 +361,9 @@ function SolarAnswer({
             )}
           </span>
           <span className="ai-sub-guide-path-body">{t('freeSolarStartBody')}</span>
+          <span className="ai-sub-guide-path-body" data-note="provided-by">
+            {t('freeSolarProvidedBy')}
+          </span>
         </span>
       </button>
       {solar.problem && (

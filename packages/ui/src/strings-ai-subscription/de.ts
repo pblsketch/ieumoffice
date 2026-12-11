@@ -281,4 +281,5 @@ export const de = {
   freeSolarSectionTitle: 'Kostenlos nutzen',
   freeSolarSectionBody:
     'Auch ohne Abonnement können Sie eine kostenlose KI verbinden und sofort nutzen. Es gibt ein Tageslimit.',
+  freeSolarProvidedBy: 'Kostenlose KI, bereitgestellt von Upstage',
 } satisfies Record<keyof typeof zh, string>

@@ -255,4 +255,5 @@ export const ar = {
   freeSolarSectionTitle: 'الاستخدام مجانًا',
   freeSolarSectionBody:
     'حتى بلا اشتراك يمكنك ربط ذكاء اصطناعي مجاني واستخدامه فورًا. هناك حد يومي.',
+  freeSolarProvidedBy: 'ذكاء اصطناعي مجاني تقدّمه Upstage',
 } satisfies Record<keyof typeof zh, string>

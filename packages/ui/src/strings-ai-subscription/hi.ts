@@ -261,4 +261,5 @@ export const hi = {
   freeSolarSectionTitle: 'मुफ़्त में इस्तेमाल करें',
   freeSolarSectionBody:
     'सदस्यता के बिना भी आप मुफ़्त AI जोड़कर तुरंत इस्तेमाल कर सकते हैं। रोज़ की एक सीमा है।',
+  freeSolarProvidedBy: 'Upstage द्वारा दिया गया मुफ़्त AI',
 } satisfies Record<keyof typeof zh, string>

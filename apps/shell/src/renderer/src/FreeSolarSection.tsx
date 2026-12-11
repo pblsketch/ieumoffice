@@ -110,6 +110,9 @@ export function FreeSolarSection({
         {view.ownKey ? (
           <>
             <p className="ai-sub-note">{t('freeSolarKeyInUse')}</p>
+            <p className="ai-sub-note" data-note="provided-by">
+              {t('freeSolarProvidedBy')}
+            </p>
             {bridge && (
               <div className="ai-sub-actions">
                 <button
@@ -130,6 +133,9 @@ export function FreeSolarSection({
                 {t('freeSolarQuotaLine', view.quota)}
               </p>
             )}
+            <p className="ai-sub-note" data-note="provided-by">
+              {t('freeSolarProvidedBy')}
+            </p>
             {bridge && <FreeSolarKeyRow lang={lang} bridge={bridge} />}
             <button
               type="button"
@@ -144,6 +150,9 @@ export function FreeSolarSection({
         ) : (
           <>
             <p className="ai-sub-note">{t('freeSolarDesc')}</p>
+            <p className="ai-sub-note" data-note="provided-by">
+              {t('freeSolarProvidedBy')}
+            </p>
             <div className="ai-sub-actions">
               <button
                 type="button"

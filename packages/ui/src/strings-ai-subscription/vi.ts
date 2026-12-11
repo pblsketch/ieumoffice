@@ -265,4 +265,5 @@ export const vi = {
   freeSolarSectionTitle: 'Dùng miễn phí',
   freeSolarSectionBody:
     'Không cần gói đăng ký, bạn vẫn có thể kết nối AI miễn phí và dùng ngay. Có giới hạn mỗi ngày.',
+  freeSolarProvidedBy: 'AI miễn phí do Upstage cung cấp',
 } satisfies Record<keyof typeof zh, string>

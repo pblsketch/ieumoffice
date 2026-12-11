@@ -269,4 +269,5 @@ export const ja = {
   freeSolarSectionTitle: '無料で使う',
   freeSolarSectionBody:
     'サブスクリプションがなくても、無料のAIを接続してすぐに使えます。1日に使える量には上限があります。',
+  freeSolarProvidedBy: 'Upstage が提供する無料AI',
 } satisfies Record<keyof typeof zh, string>

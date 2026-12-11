@@ -265,4 +265,5 @@ export const cs = {
   freeSolarSectionTitle: 'Používat zdarma',
   freeSolarSectionBody:
     'I bez předplatného můžete připojit AI zdarma a hned ji používat. Platí denní limit.',
+  freeSolarProvidedBy: 'AI zdarma od společnosti Upstage',
 } satisfies Record<keyof typeof zh, string>
