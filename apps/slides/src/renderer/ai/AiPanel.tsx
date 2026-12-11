@@ -781,7 +781,7 @@ export function AiPanel({
   const [templateGallery, setTemplateGallery] = useState<{ initialTemplateId?: string } | null>(
     null,
   )
-  const [templateNotice, setTemplateNotice] = useState(false)
+  const [templateNotice, setTemplateNotice] = useState<'empty' | 'existing' | null>(null)
   const focusInputAfterGallery = useRef(false)
   const browseTemplates = (initialTemplateId?: string) => setTemplateGallery({ initialTemplateId })
   useEffect(() => {
@@ -2270,6 +2270,7 @@ export function AiPanel({
       return
     }
     streamErrorRef.current = null
+    setTemplateNotice(null)
     setInputTruncated(false)
     runStartingRef.current = true
     setInput('')
@@ -3159,7 +3160,15 @@ export function AiPanel({
           galleryOpen={templateGallery !== null}
           appliesNotice={templateNotice}
           onBrowse={browseTemplates}
-          onRemove={() => setTemplateNotice(false)}
+          onRemove={() => setTemplateNotice(null)}
+          applyDisabled={busy}
+          onApplyExisting={
+            !deckEmpty
+              ? () => {
+                  runWith(t('aiTplApplyExistingPrompt'))
+                }
+              : undefined
+          }
         />
         <DeckOptionsBar
           lang={lang}
@@ -3381,7 +3390,7 @@ export function AiPanel({
             selectionReady={templateSelectionReady}
             onDismiss={() => setTemplateGallery(null)}
             onPicked={(changed) => {
-              if (changed) setTemplateNotice(!deckEmpty)
+              if (changed) setTemplateNotice(deckEmpty ? 'empty' : 'existing')
               focusInputAfterGallery.current = true
               setTemplateGallery(null)
             }}
