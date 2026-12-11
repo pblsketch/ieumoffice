@@ -23,16 +23,19 @@ interface NameRec {
   encoding?: number
   lang?: number
   id: number
-  text: string
+  text?: string
+  /** the string's bytes as they sit in the file, for a code page the helper does not write */
+  raw?: Buffer
 }
 
 function nameTable(records: NameRec[]): Buffer {
   const strings = records.map((r) => {
+    if (r.raw) return r.raw
     const platform = r.platform ?? 3
     if (platform === 0 || platform === 3) {
-      return Buffer.from(r.text, 'utf16le').swap16()
+      return Buffer.from(r.text ?? '', 'utf16le').swap16()
     }
-    return Buffer.from(r.text, 'latin1')
+    return Buffer.from(r.text ?? '', 'latin1')
   })
   const header = Buffer.alloc(6 + 12 * records.length)
   header.writeUInt16BE(records.length, 2)
@@ -175,6 +178,95 @@ describe('parseLocalFontMeta', () => {
   })
 })
 
+/** Bytes of a Korean string in EUC-KR (Wansung): the code page of old Hancom and Hanyang fonts. */
+const EUC_KR = new Map<string, number[]>([
+  ['#', [0x23]],
+  ['\uc2e0', [0xbd, 0xc5]],
+  ['\ubb38', [0xb9, 0xae]],
+  ['\ud0dc', [0xc5, 0xc2]],
+  ['\uba85', [0xb8, 0xed]],
+  ['\uc870', [0xc1, 0xb6]],
+])
+const eucKr = (text: string): Buffer =>
+  Buffer.from([...text].flatMap((ch) => EUC_KR.get(ch) ?? [0x3f]))
+
+describe('legacy Korean name records', () => {
+  it('reads Windows Wansung names (platform 3, encoding 5) of old Hancom fonts', () => {
+    const parsed = parseLocalFontMeta(
+      nameTable([
+        { platform: 3, encoding: 5, id: 1, raw: eucKr('#\uc2e0\ubb38\ud0dc\uba85') },
+        { platform: 3, encoding: 5, id: 4, raw: eucKr('#\uc2e0\ubb38\ud0dc\uba85') },
+        { platform: 3, encoding: 1, id: 6, text: 'HCENSMTM' },
+      ]),
+      os2Table(400, 0),
+      null,
+    )
+    expect(parsed.meta.families).toEqual(['#\uc2e0\ubb38\ud0dc\uba85'])
+    expect(parsed.meta.fullNames).toEqual(['#\uc2e0\ubb38\ud0dc\uba85'])
+    expect(parsed.meta.postscriptNames).toEqual(['HCENSMTM'])
+    const [hit] = resolveLocalFontNames(
+      [{ family: '#\ud0dc\uba85\uc870' }, { family: '#\uc2e0\ubb38\ud0dc\uba85' }],
+      buildLocalFontNameIndex([parsed]),
+    )
+    expect(hit).toBeNull()
+    expect(
+      resolveLocalFontNames(
+        [{ family: '#\uc2e0\ubb38\ud0dc\uba85' }],
+        buildLocalFontNameIndex([parsed]),
+      )[0]?.postscriptNames,
+    ).toEqual(['HCENSMTM'])
+  })
+
+  it('reads Mac Korean names (platform 1, encoding 3) only when they read as Hangul', () => {
+    const parsed = parseLocalFontMeta(
+      nameTable([
+        { platform: 1, encoding: 3, id: 1, raw: eucKr('\ud0dc\uba85\uc870') },
+        { platform: 1, encoding: 3, id: 4, raw: Buffer.from('PlainAscii', 'latin1') },
+        { platform: 1, encoding: 3, id: 6, raw: eucKr('\ud0dc\uba85\uc870') },
+      ]),
+      null,
+      null,
+    )
+    expect(parsed.meta.families).toEqual(['\ud0dc\uba85\uc870'])
+    expect(parsed.meta.fullNames).toEqual([])
+    expect(parsed.meta.postscriptNames).toEqual([])
+    expect(parsed.lookupPostscriptNames).toEqual([])
+  })
+
+  it('does not read a name that is not valid in the code page', () => {
+    const parsed = parseLocalFontMeta(
+      nameTable([{ platform: 3, encoding: 5, id: 1, raw: Buffer.from([0xff, 0xfe, 0xfd]) }]),
+      null,
+      null,
+    )
+    expect(parsed.meta.families).toEqual([])
+  })
+
+  it('keeps Mac Roman family names for lookup only', () => {
+    const parsed = parseLocalFontMeta(
+      nameTable([{ platform: 1, encoding: 0, id: 1, text: 'RomanFamily' }]),
+      null,
+      null,
+    )
+    expect(parsed.meta.families).toEqual([])
+    expect(parsed.lookupFamilies).toEqual(['RomanFamily'])
+    const [hit] = resolveLocalFontNames(
+      [{ family: 'romanfamily' }],
+      buildLocalFontNameIndex([
+        parseLocalFontMeta(
+          nameTable([
+            { platform: 1, encoding: 0, id: 1, text: 'RomanFamily' },
+            { platform: 3, encoding: 1, id: 1, lang: KO, text: '\ub85c\ub9c8' },
+          ]),
+          null,
+          null,
+        ),
+      ]),
+    )
+    expect(hit?.families).toEqual(['\ub85c\ub9c8'])
+  })
+})
+
 describe('resolveLocalFontNames', () => {
   const regular = parseLocalFontMeta(
     nameTable([
@@ -275,6 +367,55 @@ describe('resolveLocalFontNames', () => {
       buildLocalFontNameIndex([a, b]),
     )
     expect(hit?.families).toEqual(['함초롬바탕', 'HCR Batang'])
+  })
+})
+
+describe('resolveLocalFontNames beyond exact names', () => {
+  const face = (ps: string, family: string, style: string, weight: number) =>
+    parseLocalFontMeta(
+      nameTable([
+        { id: 1, lang: EN, text: family },
+        { id: 2, lang: EN, text: style },
+        { id: 4, lang: EN, text: `${family} ${style}` },
+        { id: 6, lang: EN, text: ps },
+      ]),
+      os2Table(weight, 0),
+      null,
+    )
+
+  it('matches a PostScript name that differs by spaces, hyphens or underscores only', () => {
+    const index = buildLocalFontNameIndex([
+      face('Haansoft Batang', 'Haansoft Batang', 'Regular', 400),
+    ])
+    const [hit] = resolveLocalFontNames([{ postscriptName: 'HaansoftBatang' }], index)
+    expect(hit?.families).toEqual(['Haansoft Batang'])
+  })
+
+  it('treats a font installed twice as one face, and still refuses several styles', () => {
+    const regular = face('Gulim', 'Gulim', 'Regular', 400)
+    const copy = face('Gulim', 'Gulim', 'Regular', 400)
+    const bold = face('GulimBold', 'Gulim', 'Bold', 700)
+    const twice = buildLocalFontNameIndex([regular, copy])
+    expect(resolveLocalFontNames([{ family: 'Gulim' }], twice)[0]?.weightClass).toBe(400)
+    expect(resolveLocalFontNames([{ fullName: 'Gulim Regular' }], twice)[0]).not.toBeNull()
+    const styles = buildLocalFontNameIndex([regular, bold])
+    expect(resolveLocalFontNames([{ family: 'Gulim' }], styles)[0]).toBeNull()
+  })
+
+  it("matches the style names of a PC's language", () => {
+    const index = buildLocalFontNameIndex([
+      face('MalgunGothic', 'Malgun Gothic', 'Regular', 400),
+      face('MalgunGothicBold', 'Malgun Gothic', 'Bold', 700),
+    ])
+    const [regular, bold] = resolveLocalFontNames(
+      [
+        { family: 'Malgun Gothic', style: '\ubcf4\ud1b5' },
+        { family: 'Malgun Gothic', style: '\uad75\uac8c' },
+      ],
+      index,
+    )
+    expect(regular?.weightClass).toBe(400)
+    expect(bold?.weightClass).toBe(700)
   })
 })
 
