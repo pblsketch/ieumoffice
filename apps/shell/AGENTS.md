@@ -52,7 +52,7 @@
 - 한글 고수 만들기 실행부(결정 0234, `src/main/gosu-build/`): 설계서 검사와 고쳐 쓰기(그림 번호만, 경로 거절), 고정 명령으로 `build.py` 실행, 최소 환경, 멈춤·탭 닫기·종료 때 하위 프로세스까지 끝내기, 임시 폴더 지우기. 한글 편집기 뒷단에 `setHwpGosuBuilder`로 넘긴다.
 - 에이전트 세션의 환경 더하기(결정 0232, `src/main/agent/agent-command-env.ts`): 점검을 통과한 Python 폴더를 PATH 맨 앞에, `PYTHONDONTWRITEBYTECODE`, `GOSU_RENDER_CMD`, Codex 읽기 폴더(Python 폴더, 앱 설치 폴더). 통과하지 못하면 아무것도 더하지 않는다.
 - 기본 스킬 `hangeul-gosu`(결정 0233, `resources/builtin-skills/hangeul-gosu`): 원 저장소 커밋 `c048840`에 이음오피스 변경을 얹은 사본. 다시 맞추는 법은 `docs/operations.md`의 "한글 고수 사본 다시 맞추기".
-- 설정 → AI의 첫 항목은 "무료로 쓰기" 구획의 Solar Free 카드다(결정 0239, `src/renderer/src/FreeSolarSection.tsx`, 보이는 규칙은 `free-solar.ts`의 `freeSolarRowView`). 구독 카드와 같은 `ai-sub-card` 부품: 켜기 전에는 설명과 [켜기], 켠 뒤에는 "무료" 배지·오른쪽 위 연결 상태·"오늘 무료 요청 N번 중 M번 남음"·Upstage 키 입력줄·[끄기], 사람의 키가 있으면 "키 사용" 배지·요금 안내·[키 연결 해제]. 설정을 열 때 `getFreeSolarStatus(true)`로 남은 대화를 한 번 묻는다. 카드 안 설명(켠 뒤에는 남은 횟수, 키가 있으면 요금 안내) 바로 아래에 출처 한 줄 "Upstage가 제공하는 무료 AI"(`freeSolarProvidedBy`, `ai-sub-note`)를 둔다. 첫 실행 답에도 같은 문구를 설명 아래 둔다. 첫 실행 'AI 연결' 단계는 `AiConnectGuide`에 `solar`를 넘겨 "Solar Free로 무료로 시작"을 첫 답으로 둔다.
+- 설정 → AI의 첫 항목은 "무료로 쓰기" 구획의 Solar Free 카드다(결정 0239, `src/renderer/src/FreeSolarSection.tsx`, 보이는 규칙은 `free-solar.ts`의 `freeSolarRowView`). 구독 카드와 같은 `ai-sub-card` 부품: 켜기 전에는 설명과 [켜기], 켠 뒤에는 "무료" 배지·오른쪽 위 연결 상태·"오늘 무료 요청 N번 중 M번 남음"·Upstage 키 입력줄·[끄기], 사람의 키가 있으면 "키 사용" 배지·요금 안내·[키 연결 해제]. 설정을 열 때 `getFreeSolarStatus(true)`로 남은 대화를 한 번 묻는다. 카드 안 설명(켠 뒤에는 남은 횟수, 키가 있으면 요금 안내) 바로 아래에 출처 한 줄 "Upstage가 제공하는 무료 AI"(`freeSolarProvidedBy`, `ai-sub-note`)를 둔다. 첫 실행 답에도 같은 문구를 설명 아래 둔다. 첫 실행 'AI 연결' 단계는 `AiConnectGuide`에 `solar`를 넘겨 "Solar Free로 시작"을 첫 답으로 둔다.
 
 ## 맡지 않는 것 (경계)
 

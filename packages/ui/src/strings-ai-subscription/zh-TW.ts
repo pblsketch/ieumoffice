@@ -226,7 +226,7 @@ export const zhTW = {
   freeSolarKeyNetwork: '無法驗證金鑰。請確認網路連線後再按一次。',
   freeSolarOtherAi: '其他 AI 設定',
   freeSolarExhausted: '今日可用的 Solar Free {limit} 次已用完。從 {time} 起可再次免費使用。',
-  freeSolarStartTitle: '用 Solar Free 免費開始',
+  freeSolarStartTitle: '用 Solar Free 開始',
   freeSolarStartBody:
     '無需金鑰和註冊，每天最多免費 100 次。傳給 AI 的內容會傳送到 Upstage，不會用於 AI 訓練。',
   guideOtherFreeTitle: '連線其他免費 AI',

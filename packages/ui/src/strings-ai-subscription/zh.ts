@@ -223,7 +223,7 @@ export const zh = {
   freeSolarKeyNetwork: '无法验证密钥。请检查网络连接后再按一次。',
   freeSolarOtherAi: '其他 AI 设置',
   freeSolarExhausted: '今日可用的 Solar Free {limit} 次已用完。从 {time} 起可再次免费使用。',
-  freeSolarStartTitle: '用 Solar Free 免费开始',
+  freeSolarStartTitle: '用 Solar Free 开始',
   freeSolarStartBody:
     '无需密钥和注册，每天最多免费 100 次。发送给 AI 的内容会传送到 Upstage，不会用于 AI 训练。',
   guideOtherFreeTitle: '连接其他免费 AI',

@@ -240,7 +240,7 @@ export const he = {
   freeSolarOtherAi: 'הגדרות AI אחרות',
   freeSolarExhausted:
     '{limit} בקשות Solar Free בחינם של היום נוצלו. אפשר להשתמש בחינם שוב החל מ-{time}.',
-  freeSolarStartTitle: 'להתחיל בחינם עם Solar Free',
+  freeSolarStartTitle: 'להתחיל עם Solar Free',
   freeSolarStartBody:
     'בלי מפתח ובלי הרשמה, עד 100 בקשות בחינם ביום. מה ששולחים ל-AI עובר ל-Upstage ואינו משמש לאימון AI.',
   guideOtherFreeTitle: 'חיבור AI חינמי אחר',

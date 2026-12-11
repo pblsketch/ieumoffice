@@ -268,7 +268,7 @@ export const nl = {
   freeSolarOtherAi: 'Andere AI-instellingen',
   freeSolarExhausted:
     'De {limit} gratis Solar Free-verzoeken van vandaag zijn op. Vanaf {time} kun je het weer gratis gebruiken.',
-  freeSolarStartTitle: 'Gratis beginnen met Solar Free',
+  freeSolarStartTitle: 'Beginnen met Solar Free',
   freeSolarStartBody:
     'Zonder sleutel en zonder aanmelden, tot 100 gratis verzoeken per dag. Wat je naar de AI stuurt, gaat naar Upstage en wordt niet gebruikt om AI te trainen.',
   guideOtherFreeTitle: 'Andere gratis AI verbinden',

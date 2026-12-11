@@ -254,7 +254,7 @@ export const id = {
   freeSolarOtherAi: 'Pengaturan AI lain',
   freeSolarExhausted:
     '{limit} permintaan gratis Solar Free hari ini sudah habis. Anda bisa memakainya gratis lagi mulai {time}.',
-  freeSolarStartTitle: 'Mulai gratis dengan Solar Free',
+  freeSolarStartTitle: 'Mulai dengan Solar Free',
   freeSolarStartBody:
     'Tanpa kunci dan tanpa daftar, gratis hingga 100 permintaan sehari. Yang Anda kirim ke AI dikirim ke Upstage dan tidak dipakai untuk melatih AI.',
   guideOtherFreeTitle: 'Hubungkan AI gratis lain',

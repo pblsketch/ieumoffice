@@ -247,7 +247,7 @@ export const ar = {
   freeSolarOtherAi: 'إعدادات ذكاء اصطناعي أخرى',
   freeSolarExhausted:
     'انتهت طلبات Solar Free المجانية لليوم وعددها {limit}. يمكنك استخدامه مجانًا مجددًا من {time}.',
-  freeSolarStartTitle: 'ابدأ مجانًا مع Solar Free',
+  freeSolarStartTitle: 'ابدأ مع Solar Free',
   freeSolarStartBody:
     'بلا مفتاح ولا تسجيل، حتى 100 طلب مجانًا يوميًا. ما ترسله إلى الذكاء الاصطناعي يُرسل إلى Upstage ولا يُستخدم لتدريب الذكاء الاصطناعي.',
   guideOtherFreeTitle: 'اتصال ذكاء اصطناعي مجاني آخر',

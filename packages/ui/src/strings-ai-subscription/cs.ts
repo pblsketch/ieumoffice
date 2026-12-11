@@ -257,7 +257,7 @@ export const cs = {
   freeSolarOtherAi: 'Jiné nastavení AI',
   freeSolarExhausted:
     'Dnešních {limit} požadavků Solar Free zdarma je vyčerpáno. Zdarma znovu od {time}.',
-  freeSolarStartTitle: 'Začít zdarma se Solar Free',
+  freeSolarStartTitle: 'Začít se Solar Free',
   freeSolarStartBody:
     'Bez klíče a registrace, až 100 požadavků zdarma denně. Co pošlete AI, jde do Upstage a nepoužívá se k trénování AI.',
   guideOtherFreeTitle: 'Připojit jinou AI zdarma',

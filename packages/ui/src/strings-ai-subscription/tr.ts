@@ -257,7 +257,7 @@ export const tr = {
   freeSolarOtherAi: 'Diğer yapay zekâ ayarları',
   freeSolarExhausted:
     'Bugünkü {limit} ücretsiz Solar Free isteği bitti. {time} itibarıyla yeniden ücretsiz kullanabilirsiniz.',
-  freeSolarStartTitle: 'Solar Free ile ücretsiz başlayın',
+  freeSolarStartTitle: 'Solar Free ile başlayın',
   freeSolarStartBody:
     "Anahtar ve kayıt gerekmez, günde 100 isteğe kadar ücretsiz. Yapay zekâya gönderdikleriniz Upstage'e gider ve yapay zekâ eğitiminde kullanılmaz.",
   guideOtherFreeTitle: 'Başka bir ücretsiz yapay zekâ bağlayın',

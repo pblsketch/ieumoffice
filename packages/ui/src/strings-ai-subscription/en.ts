@@ -254,7 +254,7 @@ export const en = {
   freeSolarOtherAi: 'Other AI settings',
   freeSolarExhausted:
     "Today's {limit} free Solar Free requests are used up. You can use it free again from {time}.",
-  freeSolarStartTitle: 'Start free with Solar Free',
+  freeSolarStartTitle: 'Start with Solar Free',
   freeSolarStartBody:
     'No key and no sign-up, free up to 100 requests a day. What you send to the AI goes to Upstage and is not used to train AI.',
   guideOtherFreeTitle: 'Connect another free AI',

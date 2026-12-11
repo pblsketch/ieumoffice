@@ -261,7 +261,7 @@ export const ja = {
   freeSolarOtherAi: '他のAIを設定',
   freeSolarExhausted:
     '今日使える Solar Free {limit}回を使い切りました。{time}から再び無料で使えます。',
-  freeSolarStartTitle: 'Solar Free で無料で始める',
+  freeSolarStartTitle: 'Solar Free で始める',
   freeSolarStartBody:
     'キーも登録も不要で、1日100回まで無料です。AIに送った内容は Upstage に送信され、AIの学習には使われません。',
   guideOtherFreeTitle: '他の無料AIを接続',

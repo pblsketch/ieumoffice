@@ -263,7 +263,7 @@ export const ru = {
   freeSolarOtherAi: 'Другие настройки ИИ',
   freeSolarExhausted:
     'Сегодняшние {limit} бесплатных запросов Solar Free закончились. Снова бесплатно можно будет пользоваться с {time}.',
-  freeSolarStartTitle: 'Начать бесплатно с Solar Free',
+  freeSolarStartTitle: 'Начать с Solar Free',
   freeSolarStartBody:
     'Без ключа и регистрации, до 100 бесплатных запросов в день. Отправленное ИИ передаётся в Upstage и не используется для обучения ИИ.',
   guideOtherFreeTitle: 'Подключить другой бесплатный ИИ',

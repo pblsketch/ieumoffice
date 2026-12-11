@@ -273,7 +273,7 @@ export const de = {
   freeSolarOtherAi: 'Andere KI einstellen',
   freeSolarExhausted:
     'Die {limit} kostenlosen Solar-Free-Anfragen für heute sind aufgebraucht. Ab {time} können Sie es wieder kostenlos nutzen.',
-  freeSolarStartTitle: 'Kostenlos mit Solar Free starten',
+  freeSolarStartTitle: 'Mit Solar Free starten',
   freeSolarStartBody:
     'Ohne Schlüssel und ohne Anmeldung, bis zu 100 Anfragen pro Tag kostenlos. Was Sie an die KI senden, geht an Upstage und wird nicht zum KI-Training verwendet.',
   guideOtherFreeTitle: 'Andere kostenlose KI verbinden',

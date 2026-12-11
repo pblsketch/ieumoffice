@@ -257,7 +257,7 @@ export const vi = {
   freeSolarOtherAi: 'Cài đặt AI khác',
   freeSolarExhausted:
     'Đã dùng hết {limit} yêu cầu Solar Free miễn phí hôm nay. Bạn có thể dùng miễn phí lại từ {time}.',
-  freeSolarStartTitle: 'Bắt đầu miễn phí với Solar Free',
+  freeSolarStartTitle: 'Bắt đầu với Solar Free',
   freeSolarStartBody:
     'Không cần khóa, không cần đăng ký, miễn phí tới 100 yêu cầu mỗi ngày. Nội dung gửi cho AI được chuyển tới Upstage và không dùng để huấn luyện AI.',
   guideOtherFreeTitle: 'Kết nối AI miễn phí khác',

@@ -253,7 +253,7 @@ export const hi = {
   freeSolarOtherAi: 'दूसरी AI सेटिंग',
   freeSolarExhausted:
     'आज के {limit} मुफ़्त Solar Free अनुरोध खत्म हो गए। {time} से फिर मुफ़्त इस्तेमाल कर सकते हैं।',
-  freeSolarStartTitle: 'Solar Free के साथ मुफ़्त शुरू करें',
+  freeSolarStartTitle: 'Solar Free के साथ शुरू करें',
   freeSolarStartBody:
     'न कुंजी, न साइन-अप, रोज़ 100 अनुरोध तक मुफ़्त। AI को भेजी गई सामग्री Upstage को जाती है और AI प्रशिक्षण में इस्तेमाल नहीं होती।',
   guideOtherFreeTitle: 'दूसरा मुफ़्त AI जोड़ें',

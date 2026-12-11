@@ -263,7 +263,7 @@ export const ms = {
   freeSolarOtherAi: 'Tetapan AI lain',
   freeSolarExhausted:
     '{limit} permintaan percuma Solar Free hari ini sudah habis. Anda boleh menggunakannya secara percuma semula mulai {time}.',
-  freeSolarStartTitle: 'Mula percuma dengan Solar Free',
+  freeSolarStartTitle: 'Mula dengan Solar Free',
   freeSolarStartBody:
     'Tanpa kunci dan tanpa daftar, percuma sehingga 100 permintaan sehari. Apa yang anda hantar kepada AI dihantar ke Upstage dan tidak digunakan untuk melatih AI.',
   guideOtherFreeTitle: 'Sambung AI percuma lain',

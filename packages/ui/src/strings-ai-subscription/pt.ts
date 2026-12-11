@@ -263,7 +263,7 @@ export const pt = {
   freeSolarOtherAi: 'Outras configurações de IA',
   freeSolarExhausted:
     'Os {limit} pedidos grátis do Solar Free de hoje acabaram. Você poderá usar grátis de novo a partir de {time}.',
-  freeSolarStartTitle: 'Começar grátis com o Solar Free',
+  freeSolarStartTitle: 'Começar com o Solar Free',
   freeSolarStartBody:
     'Sem chave e sem cadastro, até 100 pedidos grátis por dia. O que você envia à IA vai para a Upstage e não é usado para treinar IA.',
   guideOtherFreeTitle: 'Conectar outra IA grátis',

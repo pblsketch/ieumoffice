@@ -263,7 +263,7 @@ export const pl = {
   freeSolarOtherAi: 'Inne ustawienia AI',
   freeSolarExhausted:
     'Dzisiejsze {limit} darmowych zapytań Solar Free się skończyło. Znów za darmo od {time}.',
-  freeSolarStartTitle: 'Zacznij za darmo z Solar Free',
+  freeSolarStartTitle: 'Zacznij z Solar Free',
   freeSolarStartBody:
     'Bez klucza i rejestracji, do 100 darmowych zapytań dziennie. To, co wysyłasz do AI, trafia do Upstage i nie jest używane do trenowania AI.',
   guideOtherFreeTitle: 'Połącz inną darmową AI',

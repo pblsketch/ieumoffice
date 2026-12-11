@@ -247,7 +247,7 @@ export const th = {
   freeSolarOtherAi: 'ตั้งค่า AI อื่น',
   freeSolarExhausted:
     'ใช้คำขอ Solar Free ฟรี {limit} ครั้งของวันนี้หมดแล้ว ใช้ฟรีได้อีกครั้งตั้งแต่ {time}',
-  freeSolarStartTitle: 'เริ่มใช้ฟรีด้วย Solar Free',
+  freeSolarStartTitle: 'เริ่มใช้ด้วย Solar Free',
   freeSolarStartBody:
     'ไม่ต้องใช้คีย์และไม่ต้องสมัคร ใช้ฟรีได้สูงสุดวันละ 100 ครั้ง เนื้อหาที่ส่งให้ AI จะถูกส่งไปยัง Upstage และไม่ถูกใช้ฝึก AI',
   guideOtherFreeTitle: 'เชื่อมต่อ AI ฟรีอื่น',

@@ -247,7 +247,7 @@ export const ko = {
   freeSolarOtherAi: '다른 AI 설정',
   freeSolarExhausted:
     '오늘 쓸 수 있는 Solar Free {limit}번을 다 썼습니다. {time}부터 다시 무료로 쓸 수 있습니다.',
-  freeSolarStartTitle: 'Solar Free로 무료로 시작',
+  freeSolarStartTitle: 'Solar Free로 시작',
   freeSolarStartBody:
     '키도 가입도 필요 없고, 하루 100번까지 무료입니다. AI에 보낸 내용은 Upstage로 전송되며 AI 학습에 쓰이지 않습니다.',
   guideOtherFreeTitle: '다른 무료 AI 연결',
