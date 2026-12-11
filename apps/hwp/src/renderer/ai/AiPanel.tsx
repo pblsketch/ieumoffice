@@ -92,11 +92,7 @@ import {
   wrapSkillWithPseudonym,
   type HwpPrivacyMode,
 } from './privacy-layer'
-import type {
-  AiSettings,
-  AiSubscriptionProviderId,
-  AiSubscriptionUsage,
-} from '@genoffice/ai-provider/browser'
+import type { AiSettings, AiProviderId, AiSubscriptionUsage } from '@genoffice/ai-provider/browser'
 import { localModelCapabilities } from '@genoffice/ai-provider/browser'
 import { aiLangDirective, t as tGlobal, useI18n } from '../i18n/locale'
 import { ATTACHMENT_IMAGE_EXTS } from '../../shared/ipc'
@@ -1457,8 +1453,7 @@ export function AiPanel({
   }
 
   /** "Continue with …" on a blocked run: that provider becomes the selection, then the request reruns */
-  const continueWith = (provider: AiSubscriptionProviderId): void =>
-    sendGate.continueWith(provider, retry)
+  const continueWith = (provider: AiProviderId): void => sendGate.continueWith(provider, retry)
 
   // the editor's history is one stack: only the newest run still in the document can be taken back
   const revertableIdx = revertableIndex(chat.map((entry) => entry.changes?.state))
@@ -1821,6 +1816,7 @@ export function AiPanel({
                   kind={blocked.kind}
                   provider={blocked.provider}
                   resetsAt={blocked.resetsAt}
+                  freeCode={blocked.freeCode}
                   message={entry.text}
                   settings={aiSettings ?? {}}
                   // the continue button belongs to the run that just stopped, not to older replies

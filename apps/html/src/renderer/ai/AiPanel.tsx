@@ -98,11 +98,7 @@ import type {
   ProjectNotice,
   ProjectScreenSection,
 } from '@genoffice/project-store'
-import type {
-  AiSettings,
-  AiSubscriptionProviderId,
-  AiSubscriptionUsage,
-} from '@genoffice/ai-provider'
+import type { AiSettings, AiProviderId, AiSubscriptionUsage } from '@genoffice/ai-provider'
 import { chatOnlyProviderSelected, localModelCapabilities } from '@genoffice/ai-provider/browser'
 import { ATTACHMENT_IMAGE_EXTS } from '../../shared/ipc'
 import type { AttachmentAddResult, AttachmentMeta } from '../../shared/ipc'
@@ -1909,7 +1905,7 @@ export const AiPanel = memo(function AiPanel({
   }
 
   /** "Continue with …" on a blocked run: that provider becomes the selection (the picker shows it) and the request runs again */
-  const continueWith = (provider: AiSubscriptionProviderId): void => {
+  const continueWith = (provider: AiProviderId): void => {
     // the blocked request again, with the attachments and scope it was sent with
     const last = [...chat].reverse().find((entry) => entry.role === 'user')
     sendGate.continueWith(provider, () => {
@@ -2594,6 +2590,7 @@ export const AiPanel = memo(function AiPanel({
                   kind={entry.blocked.kind}
                   provider={entry.blocked.provider}
                   resetsAt={entry.blocked.resetsAt}
+                  freeCode={entry.blocked.freeCode}
                   message={entry.text}
                   settings={aiSettings ?? {}}
                   // only the run that just stopped offers "continue with …": it reruns the last request

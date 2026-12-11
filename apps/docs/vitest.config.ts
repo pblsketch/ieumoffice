@@ -101,6 +101,9 @@ export default defineConfig({
       '@genoffice/ai-provider/free-connect': local(
         '../../packages/ai-provider/src/free-connect.ts',
       ),
+      '@genoffice/ai-provider/free-partner': local(
+        '../../packages/ai-provider/src/free-partner/index.ts',
+      ),
       '@genoffice/ai-provider/subscription': local(
         '../../packages/ai-provider/src/subscription.ts',
       ),

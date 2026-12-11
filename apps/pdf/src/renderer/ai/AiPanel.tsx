@@ -28,7 +28,7 @@ import {
   localModelCapabilities,
   selectAiProvider,
   type AiSettings,
-  type AiSubscriptionProviderId,
+  type AiProviderId,
   type AiSubscriptionUsage,
 } from '@genoffice/ai-provider/browser'
 import {
@@ -1162,7 +1162,7 @@ export function AiPanel({
   }
 
   /** "Continue with <provider>" on a blocked run: select that provider and rerun the request */
-  const continueWith = (provider: AiSubscriptionProviderId): void => {
+  const continueWith = (provider: AiProviderId): void => {
     if (loopRef.current?.busy) return
     const request = [...chat].reverse().find((entry) => entry.role === 'user')
     sendGate.continueWith(provider, () => {
@@ -1450,6 +1450,7 @@ export function AiPanel({
                   kind={entry.blocked.kind}
                   provider={entry.blocked.provider}
                   resetsAt={entry.blocked.resetsAt}
+                  freeCode={entry.blocked.freeCode}
                   message={entry.text}
                   settings={aiSettings ?? {}}
                   // only the run that just stopped can be continued on another connection

@@ -78,7 +78,7 @@ import {
   type MindMapTreeNode,
   toolStepLabel,
 } from '@genoffice/agent-core'
-import type { AiSubscriptionProviderId, AiSubscriptionUsage } from '@genoffice/ai-provider/browser'
+import type { AiProviderId, AiSubscriptionUsage } from '@genoffice/ai-provider/browser'
 import { chatOnlyProviderSelected, localModelCapabilities } from '@genoffice/ai-provider/browser'
 import type {
   AiSettings,
@@ -1845,8 +1845,7 @@ function AiPanelInner({
 
   /** "continue with ..." on a blocked run: that provider becomes the selection (the picker and
       the other windows follow the settings file's change event), then the request runs again */
-  const continueWith = (provider: AiSubscriptionProviderId) =>
-    sendGate.continueWith(provider, retry)
+  const continueWith = (provider: AiProviderId) => sendGate.continueWith(provider, retry)
 
   /** Enter while a reply runs: the draft joins the queue above the composer */
   const enqueueDraft = () => {
@@ -2301,6 +2300,7 @@ function AiPanelInner({
                   kind={blockedCause.kind}
                   provider={blockedCause.provider}
                   resetsAt={blockedCause.resetsAt}
+                  freeCode={blockedCause.freeCode}
                   message={entry.error}
                   settings={liveSettings}
                   // only the run that just stopped can be continued on another connection

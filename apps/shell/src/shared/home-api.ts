@@ -16,6 +16,8 @@ import type {
   FreeAiConnectResult,
   FreeAiProviderId,
   FreeAiQuota,
+  FreePartnerEnableResult,
+  FreePartnerStatus,
 } from '@genoffice/ai-provider'
 import type { UpdateChannel, UpdateUiState } from './update-api'
 import type { RecentFileSettings } from './recent-file-settings'
@@ -502,6 +504,18 @@ export interface HomeApi {
   getFreeAiQuota(provider: FreeAiProviderId): Promise<FreeAiQuota | null>
   /** open the provider's page where a key is made */
   openFreeAiKeyPage(provider: FreeAiProviderId): Promise<void>
+  /**
+   * Turn free Solar on: the main process asks for its install token (with the
+   * proof of work when asked) and saves the switch only when that worked.
+   * The token itself never comes back here.
+   */
+  enableFreeSolar(): Promise<FreePartnerEnableResult>
+  /** turn free Solar off; the token is kept for the next time */
+  disableFreeSolar(): Promise<FreePartnerStatus>
+  /** where free Solar stands; `refresh` asks the service for today's quota */
+  getFreeSolarStatus(refresh?: boolean): Promise<FreePartnerStatus>
+  /** told whenever free Solar's state changes (a chat answer's quota, a stop) */
+  onFreeSolarChanged(handler: (status: FreePartnerStatus) => void): () => void
 }
 
 export interface AiCatalogEntry extends AiProviderMeta {

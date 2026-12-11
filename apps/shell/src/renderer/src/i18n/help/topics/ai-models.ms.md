@@ -38,6 +38,13 @@ Untuk mereka yang lebih suka membayar terus kepada penyedia, atau menjalankan mo
 
 Di bawah **Lanjutan ▸ Media & Carian AI**, kunci dan URL asas sesebuah penyedia dimasukkan sekali sahaja dan dikongsi oleh setiap ciri yang menggunakan penyedia itu.
 
+## Solar Free (AI percuma)
+
+- Tekan **Hidupkan** pada kad Solar Free di bahagian atas **Tetapan** ▸ **AI** untuk menggunakannya tanpa log masuk dan tanpa kunci API. Ia disediakan oleh Upstage, percuma sehingga 100 perbualan sehari, dan ditetapkan semula pada tengah malam waktu Korea.
+- Skrin tempat anda menghidupkannya menyenaraikan apa yang dikumpul oleh Upstage secara automatik (maklumat sambungan (IP), token pemasangan aplikasi dan rekod penggunaan perkhidmatan, disimpan 1 tahun). Perbualan anda hanya disimpan jika anda menandakan kedua-dua persetujuan pilihan; jika tidak, ia hanya digunakan untuk menghasilkan jawapan dan tidak disimpan. Anda boleh menyahtandanya pada kad pada bila-bila masa: selepas itu tiada lagi yang disimpan, dan data asal yang tersimpan dipadam selepas 5 hari. Menekan butang mula bermakna anda bersetuju dengan Terma Perkhidmatan Upstage.
+- Satu permintaan biasanya satu perbualan. Tetapi meringkaskan perbualan panjang, menyemak semula selepas pembetulan dan membuat slaid (setiap slaid) masing-masing menggunakan satu perbualan lagi. Permintaan yang menggunakan banyak alat boleh mengurangkan baki sebanyak 2 atau lebih sekali gus.
+- Untuk terus menggunakannya selepas perbualan hari ini habis, tekan **Guna kunci Upstage saya sendiri** pada kad dan masukkan kunci API Upstage. Permintaan dengan kunci itu dicaj ke akaun Upstage anda.
+
 ## Bila perubahan berkuat kuasa
 
 - Perubahan pada model dan titik akhir berkuat kuasa serta-merta. Perbualan yang sedang berjalan akan menggunakan konfigurasi lama sehingga pusingan seterusnya.

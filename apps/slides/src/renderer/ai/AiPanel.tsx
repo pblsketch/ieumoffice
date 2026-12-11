@@ -81,7 +81,7 @@ import {
   toolStepLabel,
 } from '@genoffice/agent-core'
 import type { RenderSlide } from '@genoffice/pptx-render'
-import type { AiSubscriptionProviderId, AiSubscriptionUsage } from '@genoffice/ai-provider/browser'
+import type { AiProviderId, AiSubscriptionUsage } from '@genoffice/ai-provider/browser'
 import {
   chatOnlyProviderSelected,
   localContextLimit,
@@ -1402,6 +1402,7 @@ export function AiPanel({
                       kind: chunk.errorCode,
                       provider: chunk.errorProvider,
                       resetsAt: chunk.errorResetsAt,
+                      freeCode: chunk.errorFreeCode,
                     })
                   : undefined) ??
                 chunk.error ??
@@ -2635,8 +2636,7 @@ export function AiPanel({
 
   /** "Continue with …" on a blocked run: that provider becomes the stored selection (the model
       picker shows it) and the last request runs again on it */
-  const continueWith = (provider: AiSubscriptionProviderId) =>
-    sendGate.continueWith(provider, retry)
+  const continueWith = (provider: AiProviderId) => sendGate.continueWith(provider, retry)
 
   /** "New chat": a new project chat when a project is chosen, else the reset as before */
   const newChat = () => {
@@ -3023,6 +3023,7 @@ export function AiPanel({
                     kind={entry.blocked.kind}
                     provider={entry.blocked.provider}
                     resetsAt={entry.blocked.resetsAt}
+                    freeCode={entry.blocked.freeCode}
                     message={entry.error}
                     settings={liveSettings}
                     // only the run that just stopped can be continued

@@ -22,6 +22,8 @@ by that service's own terms and by your account settings there.
 | You use AI with a free connection (Settings → AI → Use for free)                                                                                                                                 | The same content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | **OpenRouter**, which passes it to the company that runs the free model, or **Google** (Gemini). On free plans these companies may use what you send to improve their AI                                                                                                                                                                                          |
 | You press Connect in browser on the OpenRouter card                                                                                                                                              | Your browser opens OpenRouter's sign-in page. After you allow access, the app sends OpenRouter the one-time code it got back, to receive a key                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | **OpenRouter**. The app also asks OpenRouter for its list of free models (no key) and, while connected, how many free requests are left today (with your key)                                                                                                                                                                                                     |
 | You paste a Gemini key and press Connect                                                                                                                                                         | The key, to check it by listing models (no free requests are used)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | **Google** (`generativelanguage.googleapis.com`)                                                                                                                                                                                                                                                                                                                  |
+| You turn on Solar Free and use it (Settings → AI → Use for free, the first-run guide, or the first-send question)                                                                                | Your conversation (what you typed and the document content the request works on), the app install token, and your connection information (IP address)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | **Upstage**. Upstage keeps the conversations (1 year) only if you ticked both optional consents; otherwise it does not store them. Upstage keeps the connection information, the install token and service usage records for 1 year                                                                                                                               |
+| You paste an Upstage API key on the Solar Free card and press Connect                                                                                                                            | The key, to check it by listing models (no model is called)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | **Upstage**                                                                                                                                                                                                                                                                                                                                                       |
 | The app starts, you save a new key for an API-key provider (Settings → AI → Advanced, or a free connection), or the app has stayed open for a day since it last asked                            | The key, to ask that provider which models it offers to the key (no model is called, nothing you wrote is sent, and it costs nothing). Only providers that have a key are asked: once per start, again when the key changes, and once a day while the app stays open. The same answer tells the app which thinking-effort levels each model takes; for xAI the app also reads its full model list for that                                                                                                                                                                                                                                                                                                                                                                                                                                      | **The provider that key belongs to**, at the same address the chat uses                                                                                                                                                                                                                                                                                           |
 | You start **AI page reading** in the PDF editor and confirm it                                                                                                                                   | An image of each page you chose, one page per request, with the reading instruction                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | The AI provider in use, as for chat                                                                                                                                                                                                                                                                                                                               |
 | You start **Translate Document** in the PDF editor and confirm it                                                                                                                                | The whole text of the pages you chose (the whole document by default), in batches; link addresses stay on your PC                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | The AI provider in use, as for chat                                                                                                                                                                                                                                                                                                                               |
@@ -104,6 +106,90 @@ address, the Local AI card says where documents go: over `http://` it warns
 that they are sent without encryption, and for a public IP address over
 `https://` it notes that they are sent to that server. It only tells you; the
 address is saved either way.
+
+## Solar Free
+
+Solar Free is a free AI run by **Upstage**, with no sign-in and no API key. It
+is off until you turn it on under **Settings → AI**, and it is used only while
+it is on and chosen as the AI. No other connection switches to it by itself.
+
+- **When you turn it on**, the app asks Upstage's service once for an
+  installation token. If the service asks for a proof of work, your PC
+  computes it locally first. The token is kept in the app's data folder
+  (`free-partner-token.json`), sealed the same way as API keys, and only the
+  part of the app that sends requests reads it. It never appears in a window,
+  a log or an error report. Turning Solar Free off keeps the token, so turning
+  it on again does not ask for a new one.
+- **Before you start**, every screen that turns it on (Settings, the first-run
+  guide, the question on your first request) shows Upstage's notice and the
+  two optional consents above its start button, and says that pressing that
+  button accepts Upstage's Terms of Service
+  (<https://www.upstage.ai/terms-of-service>).
+- **Collected automatically by Upstage (a notice, not a consent):** connection
+  information (IP), the app install token, and service usage records, for
+  Solar Free authentication, managing the usage limit and preventing misuse,
+  kept for 1 year. See Upstage's privacy policy
+  (<https://www.upstage.ai/privacy-policy>). Once Solar Free is on, the notice
+  stays in its card, folded.
+- **When you use it**, the same content as any AI request goes to Upstage over
+  HTTPS: your conversation, the parts of the document the request works on,
+  and the token. Pictures are not sent on this path. Without the optional
+  consents below, Upstage uses the conversation only to produce the answer
+  and does not store it.
+- **Only if you agree: Upstage may store your conversations.** Two optional
+  boxes, both unticked at first, with a box that ticks both; starting never
+  needs them. Your conversations are stored only with both ticked; then each
+  Solar Free chat request carries the header `X-Data-Collection: allow`.
+  Without both, no such header is sent at all. The quota check below never
+  carries it.
+  - [Optional] 1. Consent to the use of conversations: your conversations
+    (requests and responses) are stored and used for service diagnosis, model
+    evaluation and model training, for 1 year. Models the conversations were
+    used to train are not deleted. See article 22 of Upstage's Terms of
+    Service.
+  - [Optional] 2. Consent to the collection and use of personal information:
+    the personal information in your conversations, for service diagnosis,
+    model evaluation and model training, for 1 year. Personal information such
+    as phone numbers and email addresses is masked before it is stored.
+  - You may refuse either; refusing does not limit your use of Solar Free. You
+    can turn them off in Settings at any time: from then on nothing is stored,
+    and the stored original data is deleted after 5 days.
+  - **When you untick a box after both were ticked**, the app tells Upstage
+    once that you withdrew (`POST /v1/data-collection/withdrawals`, with the
+    install token and nothing else). This request uses none of today's free
+    conversations. If it cannot be sent (no network, a server error), the app
+    remembers it in its settings file and sends it again at the next start or
+    before the next Solar Free request, until Upstage takes it. Nothing is sent
+    if you never ticked both, if Solar Free never had a token, or when you
+    only turn Solar Free off. The card then says that nothing is stored from
+    now on and that the stored original data will be deleted in 5 days; while
+    both are ticked it shows the day you agreed.
+  - If the consent wording changes, earlier ticks no longer count: the boxes
+    show unticked and nothing is stored until you tick them again.
+  - While both consents are on, Google Drive files are not sent to Solar Free
+    (see Google Drive below): attaching from Drive and the AI's Drive reading
+    do not run, and a request from a document opened from Drive is refused.
+    Turning either consent off allows them again from the next request.
+  - The boxes ticked on a start screen are the same ones Settings shows. The
+    app's settings file keeps the choice (`freePartnerDataConsent`: the two
+    boxes, the version of the wording, when a box was last ticked and last
+    unticked). It is never sent anywhere else and never applies to your own
+    Upstage key.
+- **Your own Upstage key.** When today's free conversations are used up, or in
+  Settings, you can paste an Upstage API key of your own. The app checks it by
+  asking Upstage for its list of models (no model is called), then saves it
+  like any other API key and uses it as the AI in use. Requests on it go to
+  Upstage under your own account and are billed to it. Disconnecting the key
+  removes it and goes back to Solar Free.
+- **What the service sees about your connection:** like any web service, it
+  sees the address you connect from. It uses that address to tell the country
+  and whether the network is a cloud or hosting network, and to count use per
+  network.
+- **What the app asks besides requests:** today's remaining free conversations
+  (`GET /v1/quota`, with the token) when the app starts with Solar Free on and
+  when you open Settings. Each answer also reports the remaining count.
+- **Nothing is sent while it is off**, and nothing is sent while AI features
+  are turned off in the app.
 
 ## How far hiding reaches
 
@@ -249,6 +335,9 @@ where to turn it off (Claude: Settings → Privacy; ChatGPT and Codex: Settings
 (Gemini, OpenRouter free models) cannot turn training off, so they are never
 given Drive files: attaching from Drive and the AI's Drive reading do not run,
 and an AI request from a tab holding a document opened from Drive is refused.
+Solar Free is treated the same way while both of its optional data consents
+are on, since Upstage then keeps the conversations to train models; with
+either consent off, nothing is stored and Drive files may go to it.
 
 Things the app does with Drive only because you asked: opening a file you
 picked, saving a document you opened from Drive, and, while the AI switch is
