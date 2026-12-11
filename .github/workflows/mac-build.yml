@@ -37,8 +37,10 @@ jobs:
   build:
     # Apple Silicon runner. Both packages are built here: the xlsx sidecar and
     # the OCR helper are lipo fat binaries (arm64 + x86_64) shared by the two,
-    # and the Intel app is smoke-tested under Rosetta
-    runs-on: macos-15
+    # and the Intel app is smoke-tested under Rosetta. macos-26 rather than
+    # macos-15: from 2026-12-08 the macos-15 arm64 pool often handed out no
+    # runner within 15 minutes ("job was not acquired"), failing the check
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       # package the Intel dmg/zip beside the arm64 ones (decision 0065)
@@ -92,7 +94,7 @@ jobs:
       - name: Build apps
         run: npm run build:all
         # the Google Drive client (decisions 0033, 0085) goes into the shell build;
-        # without it the build ships without Drive. macos-15 has 7 GB RAM so Node
+        # without it the build ships without Drive. the arm64 runner has 7 GB RAM so Node
         # defaults V8 heap to 2 GB, which @genoffice/shell electron-vite build exceeds.
         env:
           NODE_OPTIONS: --max-old-space-size=4096
