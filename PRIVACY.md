@@ -126,18 +126,19 @@ it is on and chosen as the AI. No other connection switches to it by itself.
   card (shown while it is on) there is an optional part, "Help improve the AI
   with my requests", with two boxes: the collection and use of personal
   information, and the use of the data. Both start unticked. Only with both
-  ticked does each Solar Free request carry the header
+  ticked does each Solar Free chat request carry the header
   `X-Data-Collection: allow`; then Upstage keeps the requests you send and the
   answers you get, and uses them to improve the service and for AI research
   and development, including training. Upstage destroys them one year after
   they are stored. Without both boxes ticked no such header is sent at all,
-  and what is said above holds: nothing is kept. Unticking a box withdraws
+  and what is said above holds: nothing is kept. The quota check below never
+  carries the header. Unticking a box withdraws
   consent from the very next request; what was already stored is hard to
   delete one by one. Refusing changes nothing about using Solar Free. The
   choice is saved in the app's settings file (`freePartnerDataConsent`, with
   the time it last changed), never sent anywhere else, and never applies to
   your own Upstage key.
-- **Your own Upstage key.** When today's free requests are used up, or in
+- **Your own Upstage key.** When today's free conversations are used up, or in
   Settings, you can paste an Upstage API key of your own. The app checks it by
   asking Upstage for its list of models (no model is called), then saves it
   like any other API key and uses it as the AI in use. Requests on it go to

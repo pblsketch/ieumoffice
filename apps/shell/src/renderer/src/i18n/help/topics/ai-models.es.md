@@ -38,6 +38,12 @@ Para quien prefiera pagar directamente a un proveedor o ejecutar un modelo propi
 
 En **Avanzado ▸ Medios de IA y búsqueda**, la clave y la URL base de un proveedor se introducen una vez y las comparten todas las funciones que usan ese proveedor.
 
+## Solar Free (IA gratuita)
+
+- Pulse **Activar** en la tarjeta de Solar Free, arriba en **Configuración** ▸ **IA**, para usarla sin iniciar sesión ni clave API. La ofrece Upstage, es gratis hasta 100 conversaciones al día y se restablece a medianoche, hora de Corea.
+- Una solicitud suele ser una conversación. Pero resumir una conversación larga, volver a comprobar tras una corrección y crear diapositivas (cada diapositiva) gastan una conversación más cada uno. Una solicitud que usa muchas herramientas puede bajar el recuento en 2 o más de una vez.
+- Para seguir cuando se agoten las conversaciones de hoy, pulse **Usar mi propia clave de Upstage** en la tarjeta e introduzca una clave API de Upstage. Las solicitudes con esa clave se cobran a su cuenta de Upstage.
+
 ## Cuándo se aplican los cambios
 
 - Los cambios de modelo y de endpoint se aplican de inmediato; una conversación en curso mantiene la configuración anterior hasta su siguiente vuelta.

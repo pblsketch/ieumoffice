@@ -239,13 +239,14 @@ export const tr = {
   connectFreeSolarTitle: 'Solar Free kapalı',
   connectFreeSolarBody:
     "Oturum açmadan hemen kullanmak için Ayarlar → Yapay Zekâ bölümünden Solar Free'yi açın. Başka bir yapay zekâ da seçebilirsiniz.",
-  freeSolarQuotaLine: 'Bugün {limit} ücretsiz isteğin {remaining} tanesi kaldı',
-  freeSolarQuotaTip: 'Bugün {remaining} ücretsiz istek kaldı',
+  freeSolarQuotaLine: 'Bugün {limit} ücretsiz sohbetin {remaining} tanesi kaldı',
+  freeSolarQuotaTip: 'Bugün {remaining} ücretsiz sohbet kaldı',
   freeSolarStatusOn: 'Bağlı',
   freeSolarStatusInUse: 'Bağlı · kullanımda',
   freeSolarStatusOff: 'Bağlı değil',
   freeSolarBadgeFree: 'Ücretsiz',
   freeSolarBadgeKey: 'Kendi anahtarı',
+  freeSolarKeyOpen: 'Kendi Upstage anahtarımı kullan',
   freeSolarKeyTitle: 'Upstage API anahtarı',
   freeSolarKeyMake: 'Anahtar oluştur',
   freeSolarKeyConnect: 'Bağlan',
@@ -256,10 +257,10 @@ export const tr = {
   freeSolarKeyNetwork: 'Anahtar denetlenemedi. İnternet bağlantınızı denetleyip yeniden basın.',
   freeSolarOtherAi: 'Diğer yapay zekâ ayarları',
   freeSolarExhausted:
-    'Bugünkü {limit} Solar Free isteği bitti. {time} itibarıyla yeniden ücretsiz kullanabilirsiniz.',
+    'Bugünkü {limit} Solar Free sohbeti bitti. {time} itibarıyla yeniden ücretsiz kullanabilirsiniz.',
   freeSolarStartTitle: 'Solar Free ile başlayın',
   freeSolarStartBody:
-    "Anahtar ve kayıt gerekmez, günde 100 isteğe kadar ücretsiz. Yapay zekâya gönderdikleriniz Upstage'e gider ve yapay zekâ eğitiminde kullanılmaz.",
+    "Anahtar ve kayıt gerekmez, günde 100 sohbete kadar ücretsiz. Yapay zekâya gönderdikleriniz Upstage'e gider ve yapay zekâ eğitiminde kullanılmaz.",
   guideOtherFreeTitle: 'Başka bir ücretsiz yapay zekâ bağlayın',
   guideOtherFreeBody: 'OpenRouter veya Google Gemini bağlayın.',
   freeSolarSectionTitle: 'Ücretsiz kullan',
@@ -268,7 +269,7 @@ export const tr = {
   freeSolarProvidedBy: "Upstage'in sunduğu ücretsiz yapay zekâ",
   freeSolarOfferTitle: 'Şimdi Solar Free ile gönderilsin mi?',
   freeSolarOfferBody:
-    "Oturum açmadan günde 100 kereye kadar ücretsiz. Gönderdikleriniz Upstage'e gider ve yapay zekâ eğitiminde kullanılmaz.",
+    "Oturum açmadan günde 100 sohbete kadar ücretsiz. Gönderdikleriniz Upstage'e gider ve yapay zekâ eğitiminde kullanılmaz.",
   freeSolarOfferSend: 'Solar Free ile gönder',
   freeSolarOfferOther: 'Başka bir yapay zekâ bağla',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

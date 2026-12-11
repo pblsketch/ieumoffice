@@ -38,6 +38,12 @@ Dla osób, które wolą płacić dostawcy bezpośrednio albo uruchamiają własn
 
 W części **Zaawansowane ▸ Media i wyszukiwanie AI** klucz i bazowy adres URL dostawcy wpisuje się raz i są one wspólne dla wszystkich funkcji, które z tego dostawcy korzystają.
 
+## Solar Free (darmowa AI)
+
+- Naciśnij **Włącz** na karcie Solar Free u góry **Ustawienia** ▸ **AI**, aby korzystać bez logowania i bez klucza API. Usługę zapewnia Upstage, jest darmowa do 100 rozmów dziennie i resetuje się o północy czasu koreańskiego.
+- Jedno zapytanie to zwykle jedna rozmowa. Jednak streszczenie długiej rozmowy, ponowne sprawdzenie po poprawce i tworzenie slajdów (każdy slajd) zużywają po jednej rozmowie więcej. Zapytanie korzystające z wielu narzędzi może naraz zmniejszyć licznik o 2 lub więcej.
+- Aby korzystać dalej po wyczerpaniu dzisiejszych rozmów, naciśnij na karcie **Użyj własnego klucza Upstage** i wpisz klucz API Upstage. Zapytania z tym kluczem są rozliczane na Twoim koncie Upstage.
+
 ## Kiedy zmiany zaczynają obowiązywać
 
 - Zmiany modelu i punktu końcowego działają natychmiast; trwająca rozmowa zachowuje poprzednią konfigurację do swojej następnej tury.

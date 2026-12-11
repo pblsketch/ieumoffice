@@ -27,7 +27,7 @@ export function useFreeSolarStatus(enabled = true): FreePartnerStatus | null {
   return status
 }
 
-/** Under this many requests left the model chip shows the count (design: "Solar Free · 18") */
+/** Under this many conversations left the model chip shows the count (design: "Solar Free · 18") */
 export const FREE_SOLAR_LOW_QUOTA = 20
 
 /** The count the chip shows, when it is low enough to show */

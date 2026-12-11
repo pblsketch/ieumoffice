@@ -235,13 +235,14 @@ export const en = {
   connectFreeSolarTitle: 'Solar Free is turned off',
   connectFreeSolarBody:
     'Turn on Solar Free in Settings → AI to use it right away, with no sign-in. You can also choose another AI.',
-  freeSolarQuotaLine: '{remaining} of {limit} free requests left today',
-  freeSolarQuotaTip: '{remaining} free requests left today',
+  freeSolarQuotaLine: '{remaining} of {limit} free conversations left today',
+  freeSolarQuotaTip: '{remaining} free conversations left today',
   freeSolarStatusOn: 'Connected',
   freeSolarStatusInUse: 'Connected · in use',
   freeSolarStatusOff: 'Not connected',
   freeSolarBadgeFree: 'Free',
   freeSolarBadgeKey: 'Own key',
+  freeSolarKeyOpen: 'Use my own Upstage key',
   freeSolarKeyTitle: 'Upstage API key',
   freeSolarKeyMake: 'Make a key',
   freeSolarKeyConnect: 'Connect',
@@ -253,10 +254,10 @@ export const en = {
     'The key could not be checked. Check your internet connection and press again.',
   freeSolarOtherAi: 'Other AI settings',
   freeSolarExhausted:
-    "Today's {limit} Solar Free requests are used up. You can use it free again from {time}.",
+    "Today's {limit} Solar Free conversations are used up. You can use it free again from {time}.",
   freeSolarStartTitle: 'Start with Solar Free',
   freeSolarStartBody:
-    'No key and no sign-up, free up to 100 requests a day. What you send to the AI goes to Upstage and is not used to train AI.',
+    'No key and no sign-up, free up to 100 conversations a day. What you send to the AI goes to Upstage and is not used to train AI.',
   guideOtherFreeTitle: 'Connect another free AI',
   guideOtherFreeBody: 'Connect OpenRouter or Google Gemini.',
   freeSolarSectionTitle: 'Use for free',
@@ -265,7 +266,7 @@ export const en = {
   freeSolarProvidedBy: 'Free AI provided by Upstage',
   freeSolarOfferTitle: 'Send it with Solar Free now?',
   freeSolarOfferBody:
-    'Free up to 100 times a day, with no sign-in. What you send goes to Upstage and is not used to train AI.',
+    'Free up to 100 conversations a day, with no sign-in. What you send goes to Upstage and is not used to train AI.',
   freeSolarOfferSend: 'Send with Solar Free',
   freeSolarOfferOther: 'Connect another AI',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

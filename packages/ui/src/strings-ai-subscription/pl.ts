@@ -244,13 +244,14 @@ export const pl = {
   connectFreeSolarTitle: 'Solar Free jest wyłączony',
   connectFreeSolarBody:
     'Włącz Solar Free w Ustawienia → AI, aby od razu z niego korzystać bez logowania. Możesz też wybrać inną AI.',
-  freeSolarQuotaLine: 'Dziś zostało {remaining} z {limit} darmowych zapytań',
-  freeSolarQuotaTip: 'Dziś zostało darmowych zapytań: {remaining}',
+  freeSolarQuotaLine: 'Dziś zostało {remaining} z {limit} darmowych rozmów',
+  freeSolarQuotaTip: 'Dziś zostało darmowych rozmów: {remaining}',
   freeSolarStatusOn: 'Połączono',
   freeSolarStatusInUse: 'Połączono · w użyciu',
   freeSolarStatusOff: 'Nie połączono',
   freeSolarBadgeFree: 'Darmowe',
   freeSolarBadgeKey: 'Własny klucz',
+  freeSolarKeyOpen: 'Użyj własnego klucza Upstage',
   freeSolarKeyTitle: 'Klucz API Upstage',
   freeSolarKeyMake: 'Utwórz klucz',
   freeSolarKeyConnect: 'Połącz',
@@ -262,10 +263,10 @@ export const pl = {
     'Nie udało się sprawdzić klucza. Sprawdź połączenie z internetem i naciśnij ponownie.',
   freeSolarOtherAi: 'Inne ustawienia AI',
   freeSolarExhausted:
-    'Dzisiejsze {limit} zapytań Solar Free się skończyło. Znów za darmo od {time}.',
+    'Dzisiejsze {limit} rozmów Solar Free się skończyło. Znów za darmo od {time}.',
   freeSolarStartTitle: 'Zacznij z Solar Free',
   freeSolarStartBody:
-    'Bez klucza i rejestracji, do 100 darmowych zapytań dziennie. To, co wysyłasz do AI, trafia do Upstage i nie jest używane do trenowania AI.',
+    'Bez klucza i rejestracji, do 100 darmowych rozmów dziennie. To, co wysyłasz do AI, trafia do Upstage i nie jest używane do trenowania AI.',
   guideOtherFreeTitle: 'Połącz inną darmową AI',
   guideOtherFreeBody: 'Połącz OpenRouter lub Google Gemini.',
   freeSolarSectionTitle: 'Korzystaj za darmo',
@@ -274,7 +275,7 @@ export const pl = {
   freeSolarProvidedBy: 'Darmowa AI udostępniana przez Upstage',
   freeSolarOfferTitle: 'Wysłać teraz przez Solar Free?',
   freeSolarOfferBody:
-    'Za darmo do 100 razy dziennie, bez logowania. To, co wyślesz, trafia do Upstage i nie służy do trenowania AI.',
+    'Za darmo do 100 rozmów dziennie, bez logowania. To, co wyślesz, trafia do Upstage i nie służy do trenowania AI.',
   freeSolarOfferSend: 'Wyślij przez Solar Free',
   freeSolarOfferOther: 'Połącz inną AI',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

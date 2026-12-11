@@ -222,13 +222,14 @@ export const he = {
   connectFreeSolarTitle: 'Solar Free כבוי',
   connectFreeSolarBody:
     'הפעילו את Solar Free בהגדרות ← AI כדי להשתמש בו מיד, בלי התחברות. אפשר גם לבחור AI אחר.',
-  freeSolarQuotaLine: 'נותרו היום {remaining} מתוך {limit} בקשות בחינם',
-  freeSolarQuotaTip: 'נותרו היום {remaining} בקשות בחינם',
+  freeSolarQuotaLine: 'נותרו היום {remaining} מתוך {limit} שיחות בחינם',
+  freeSolarQuotaTip: 'נותרו היום {remaining} שיחות בחינם',
   freeSolarStatusOn: 'מחובר',
   freeSolarStatusInUse: 'מחובר · בשימוש',
   freeSolarStatusOff: 'לא מחובר',
   freeSolarBadgeFree: 'בחינם',
   freeSolarBadgeKey: 'מפתח אישי',
+  freeSolarKeyOpen: 'שימוש במפתח Upstage שלי',
   freeSolarKeyTitle: 'מפתח API של Upstage',
   freeSolarKeyMake: 'יצירת מפתח',
   freeSolarKeyConnect: 'חיבור',
@@ -238,10 +239,10 @@ export const he = {
   freeSolarKeyInvalid: 'אי אפשר להשתמש במפתח הזה. בדקו שהעתקתם את כל המפתח.',
   freeSolarKeyNetwork: 'לא ניתן היה לבדוק את המפתח. בדקו את החיבור לאינטרנט ולחצו שוב.',
   freeSolarOtherAi: 'הגדרות AI אחרות',
-  freeSolarExhausted: '{limit} בקשות Solar Free של היום נוצלו. אפשר להשתמש בחינם שוב החל מ-{time}.',
+  freeSolarExhausted: '{limit} שיחות Solar Free של היום נוצלו. אפשר להשתמש בחינם שוב החל מ-{time}.',
   freeSolarStartTitle: 'להתחיל עם Solar Free',
   freeSolarStartBody:
-    'בלי מפתח ובלי הרשמה, עד 100 בקשות בחינם ביום. מה ששולחים ל-AI עובר ל-Upstage ואינו משמש לאימון AI.',
+    'בלי מפתח ובלי הרשמה, עד 100 שיחות בחינם ביום. מה ששולחים ל-AI עובר ל-Upstage ואינו משמש לאימון AI.',
   guideOtherFreeTitle: 'חיבור AI חינמי אחר',
   guideOtherFreeBody: 'חיבור OpenRouter או Google Gemini.',
   freeSolarSectionTitle: 'שימוש בחינם',
@@ -249,7 +250,7 @@ export const he = {
   freeSolarProvidedBy: 'AI בחינם שמספקת Upstage',
   freeSolarOfferTitle: 'לשלוח עכשיו עם Solar Free?',
   freeSolarOfferBody:
-    'בחינם עד 100 פעמים ביום, בלי התחברות. מה ששולחים עובר אל Upstage ולא משמש לאימון AI.',
+    'בחינם עד 100 שיחות ביום, בלי התחברות. מה ששולחים עובר אל Upstage ולא משמש לאימון AI.',
   freeSolarOfferSend: 'לשלוח עם Solar Free',
   freeSolarOfferOther: 'לחבר AI אחר',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

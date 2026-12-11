@@ -38,6 +38,12 @@ Untuk yang lebih suka membayar penyedia secara langsung, atau menjalankan model 
 
 Di **Lanjutan ▸ Media & Pencarian AI**, kunci dan base URL sebuah penyedia cukup diisi sekali dan dipakai bersama oleh setiap fitur yang memakai penyedia itu.
 
+## Solar Free (AI gratis)
+
+- Tekan **Nyalakan** pada kartu Solar Free di bagian atas **Pengaturan** ▸ **AI** untuk memakainya tanpa masuk dan tanpa kunci API. Disediakan oleh Upstage, gratis hingga 100 percakapan sehari, dan diatur ulang tengah malam waktu Korea.
+- Satu permintaan biasanya satu percakapan. Namun meringkas percakapan panjang, memeriksa ulang setelah perbaikan, dan membuat slide (tiap slide) masing-masing memakai satu percakapan lagi. Permintaan yang memakai banyak alat bisa mengurangi sisa sebanyak 2 atau lebih sekaligus.
+- Untuk tetap lanjut setelah percakapan hari ini habis, tekan **Pakai kunci Upstage saya sendiri** pada kartu lalu masukkan kunci API Upstage. Permintaan dengan kunci itu ditagihkan ke akun Upstage Anda.
+
 ## Kapan perubahan berlaku
 
 - Perubahan model dan endpoint berlaku seketika; percakapan yang sedang berjalan memakai konfigurasi lama sampai putaran berikutnya.

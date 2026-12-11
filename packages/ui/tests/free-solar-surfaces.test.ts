@@ -125,8 +125,8 @@ describe('the model chip', () => {
     installBridge(status(18))
     const chip = await render()
     expect(chip.textContent).toBe('Solar Free · 18')
-    expect(chip.getAttribute('data-tip')).toBe('오늘 무료 요청 18번 남음')
-    expect(chip.getAttribute('aria-label')).toContain('Solar Free, 오늘 무료 요청 18번 남음')
+    expect(chip.getAttribute('data-tip')).toBe('오늘 무료 대화 18회 남음')
+    expect(chip.getAttribute('aria-label')).toContain('Solar Free, 오늘 무료 대화 18회 남음')
   })
 })
 
@@ -165,7 +165,7 @@ describe('the day-over notice', () => {
     render()
     await flush()
     expect(host.querySelector('.ai-sub-blocked-reason')!.textContent).toMatch(
-      /^오늘 쓸 수 있는 Solar Free 100번을 다 썼습니다\. .+부터 다시 무료로 쓸 수 있습니다\.$/,
+      /^오늘 쓸 수 있는 Solar Free 대화 100회를 다 썼습니다\. .+부터 다시 무료로 쓸 수 있습니다\.$/,
     )
     expect(host.textContent).toContain('Upstage API 키')
     expect(host.textContent).toContain('Upstage 계정에 요금이 나갑니다')

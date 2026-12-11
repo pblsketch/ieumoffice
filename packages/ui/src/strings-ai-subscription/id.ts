@@ -236,13 +236,14 @@ export const id = {
   connectFreeSolarTitle: 'Solar Free sedang mati',
   connectFreeSolarBody:
     'Nyalakan Solar Free di Pengaturan → AI untuk langsung memakainya tanpa masuk. Anda juga bisa memilih AI lain.',
-  freeSolarQuotaLine: 'Sisa {remaining} dari {limit} permintaan gratis hari ini',
-  freeSolarQuotaTip: 'Sisa {remaining} permintaan gratis hari ini',
+  freeSolarQuotaLine: 'Sisa {remaining} dari {limit} percakapan gratis hari ini',
+  freeSolarQuotaTip: 'Sisa {remaining} percakapan gratis hari ini',
   freeSolarStatusOn: 'Terhubung',
   freeSolarStatusInUse: 'Terhubung · dipakai',
   freeSolarStatusOff: 'Tidak terhubung',
   freeSolarBadgeFree: 'Gratis',
   freeSolarBadgeKey: 'Kunci sendiri',
+  freeSolarKeyOpen: 'Pakai kunci Upstage saya sendiri',
   freeSolarKeyTitle: 'Kunci API Upstage',
   freeSolarKeyMake: 'Buat kunci',
   freeSolarKeyConnect: 'Hubungkan',
@@ -253,10 +254,10 @@ export const id = {
   freeSolarKeyNetwork: 'Kunci tidak bisa diperiksa. Periksa koneksi internet lalu tekan lagi.',
   freeSolarOtherAi: 'Pengaturan AI lain',
   freeSolarExhausted:
-    '{limit} permintaan Solar Free hari ini sudah habis. Anda bisa memakainya gratis lagi mulai {time}.',
+    '{limit} percakapan Solar Free hari ini sudah habis. Anda bisa memakainya gratis lagi mulai {time}.',
   freeSolarStartTitle: 'Mulai dengan Solar Free',
   freeSolarStartBody:
-    'Tanpa kunci dan tanpa daftar, gratis hingga 100 permintaan sehari. Yang Anda kirim ke AI dikirim ke Upstage dan tidak dipakai untuk melatih AI.',
+    'Tanpa kunci dan tanpa daftar, gratis hingga 100 percakapan sehari. Yang Anda kirim ke AI dikirim ke Upstage dan tidak dipakai untuk melatih AI.',
   guideOtherFreeTitle: 'Hubungkan AI gratis lain',
   guideOtherFreeBody: 'Hubungkan OpenRouter atau Google Gemini.',
   freeSolarSectionTitle: 'Pakai gratis',
@@ -265,7 +266,7 @@ export const id = {
   freeSolarProvidedBy: 'AI gratis yang disediakan Upstage',
   freeSolarOfferTitle: 'Kirim sekarang dengan Solar Free?',
   freeSolarOfferBody:
-    'Gratis hingga 100 kali sehari tanpa masuk akun. Yang Anda kirim diteruskan ke Upstage dan tidak dipakai untuk melatih AI.',
+    'Gratis hingga 100 percakapan sehari tanpa masuk akun. Yang Anda kirim diteruskan ke Upstage dan tidak dipakai untuk melatih AI.',
   freeSolarOfferSend: 'Kirim dengan Solar Free',
   freeSolarOfferOther: 'Hubungkan AI lain',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

@@ -38,6 +38,12 @@ Para quem prefere pagar diretamente a um fornecedor, ou executar um modelo próp
 
 Em **Avançado ▸ Mídia e busca de IA**, a chave e o URL base de um fornecedor são introduzidos uma vez e partilhados por todas as funcionalidades que usam esse fornecedor.
 
+## Solar Free (IA grátis)
+
+- Toque em **Ligar** no cartão do Solar Free, no topo de **Configurações** ▸ **IA**, para usar sem login e sem chave de API. É oferecido pela Upstage, grátis até 100 conversas por dia, e reinicia à meia-noite, horário da Coreia.
+- Um pedido costuma ser uma conversa. Mas resumir uma conversa longa, verificar de novo após uma correção e criar slides (cada slide) gastam uma conversa a mais cada um. Um pedido que usa muitas ferramentas pode baixar o saldo em 2 ou mais de uma vez.
+- Para continuar depois que as conversas de hoje acabarem, toque em **Usar minha própria chave da Upstage** no cartão e informe uma chave de API da Upstage. Os pedidos com essa chave são cobrados na sua conta da Upstage.
+
 ## Quando as alterações passam a vigorar
 
 - As alterações de modelo e de endpoint aplicam-se de imediato; uma conversa em curso mantém a configuração antiga até ao turno seguinte.

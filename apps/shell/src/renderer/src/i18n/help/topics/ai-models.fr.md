@@ -38,6 +38,12 @@ Pour ceux qui préfèrent payer directement un fournisseur, ou faire tourner leu
 
 Sous **Avancé ▸ Médias IA et recherche**, la clé et l’URL de base d’un fournisseur sont saisies une seule fois et partagées par toutes les fonctions qui utilisent ce fournisseur.
 
+## Solar Free (IA gratuite)
+
+- Appuyez sur **Activer** sur la carte Solar Free en haut de **Paramètres** ▸ **IA** pour l’utiliser sans connexion ni clé API. Elle est fournie par Upstage, gratuite jusqu’à 100 conversations par jour, et se réinitialise à minuit, heure de Corée.
+- Une requête correspond en général à une conversation. Mais résumer une longue conversation, vérifier à nouveau après une correction et créer des diapositives (chaque diapositive) consomment chacun une conversation de plus. Une requête qui utilise beaucoup d’outils peut faire baisser le compte de 2 ou plus d’un coup.
+- Pour continuer une fois les conversations du jour épuisées, appuyez sur **Utiliser ma propre clé Upstage** sur la carte et saisissez une clé API Upstage. Les requêtes faites avec cette clé sont facturées sur votre compte Upstage.
+
 ## Quand les changements s’appliquent
 
 - Les changements de modèle et de point de terminaison s’appliquent immédiatement ; une conversation en cours conserve l’ancienne configuration jusqu’à son tour suivant.

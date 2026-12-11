@@ -242,13 +242,14 @@ export const ja = {
   connectFreeSolarTitle: 'Solar Free はオフになっています',
   connectFreeSolarBody:
     '設定 → AI でSolar Free をオンにすると、ログインなしですぐに使えます。他のAIを選ぶこともできます。',
-  freeSolarQuotaLine: '今日の無料リクエスト残り {remaining}/{limit}回',
-  freeSolarQuotaTip: '今日の無料リクエスト残り {remaining}回',
+  freeSolarQuotaLine: '今日の無料会話 残り {remaining}/{limit}回',
+  freeSolarQuotaTip: '今日の無料会話 残り {remaining}回',
   freeSolarStatusOn: '接続済み',
   freeSolarStatusInUse: '接続済み · 使用中',
   freeSolarStatusOff: '未接続',
   freeSolarBadgeFree: '無料',
   freeSolarBadgeKey: '自分のキー',
+  freeSolarKeyOpen: '自分の Upstage キーで使う',
   freeSolarKeyTitle: 'Upstage API キー',
   freeSolarKeyMake: 'キーを作成',
   freeSolarKeyConnect: '接続',
@@ -260,10 +261,10 @@ export const ja = {
     'キーを確認できませんでした。インターネット接続を確認してから、もう一度押してください。',
   freeSolarOtherAi: '他のAIを設定',
   freeSolarExhausted:
-    '今日使える Solar Free {limit}回を使い切りました。{time}から再び無料で使えます。',
+    '今日使える Solar Free の会話 {limit}回を使い切りました。{time}から再び無料で使えます。',
   freeSolarStartTitle: 'Solar Free で始める',
   freeSolarStartBody:
-    'キーも登録も不要で、1日100回まで無料です。AIに送った内容は Upstage に送信され、AIの学習には使われません。',
+    'キーも登録も不要で、1日の会話100回まで無料です。AIに送った内容は Upstage に送信され、AIの学習には使われません。',
   guideOtherFreeTitle: '他の無料AIを接続',
   guideOtherFreeBody: 'OpenRouter または Google Gemini を接続します。',
   freeSolarSectionTitle: '無料で使う',
@@ -272,7 +273,7 @@ export const ja = {
   freeSolarProvidedBy: 'Upstage が提供する無料AI',
   freeSolarOfferTitle: 'Solar Free ですぐに送信しますか？',
   freeSolarOfferBody:
-    'ログインなしで1日100回まで無料です。送信した内容は Upstage に送られ、AI の学習には使われません。',
+    'ログインなしで1日の会話100回まで無料です。送信した内容は Upstage に送られ、AI の学習には使われません。',
   freeSolarOfferSend: 'Solar Free で送信',
   freeSolarOfferOther: '別の AI を接続',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

@@ -229,13 +229,14 @@ export const ar = {
   connectFreeSolarTitle: 'Solar Free متوقف',
   connectFreeSolarBody:
     'فعّل Solar Free من الإعدادات ← الذكاء الاصطناعي لاستخدامه فورًا دون تسجيل دخول. يمكنك أيضًا اختيار ذكاء اصطناعي آخر.',
-  freeSolarQuotaLine: 'تبقّى اليوم {remaining} من {limit} طلبًا مجانيًا',
-  freeSolarQuotaTip: 'تبقّى اليوم {remaining} طلبًا مجانيًا',
+  freeSolarQuotaLine: 'تبقّى اليوم {remaining} من {limit} محادثة مجانية',
+  freeSolarQuotaTip: 'تبقّى اليوم {remaining} محادثة مجانية',
   freeSolarStatusOn: 'متصل',
   freeSolarStatusInUse: 'متصل · قيد الاستخدام',
   freeSolarStatusOff: 'غير متصل',
   freeSolarBadgeFree: 'مجاني',
   freeSolarBadgeKey: 'مفتاحك',
+  freeSolarKeyOpen: 'استخدام مفتاح Upstage الخاص بي',
   freeSolarKeyTitle: 'مفتاح Upstage API',
   freeSolarKeyMake: 'إنشاء مفتاح',
   freeSolarKeyConnect: 'اتصال',
@@ -246,10 +247,10 @@ export const ar = {
   freeSolarKeyNetwork: 'تعذّر التحقق من المفتاح. تحقّق من الاتصال بالإنترنت واضغط مرة أخرى.',
   freeSolarOtherAi: 'إعدادات ذكاء اصطناعي أخرى',
   freeSolarExhausted:
-    'انتهت طلبات Solar Free لليوم وعددها {limit}. يمكنك استخدامه مجانًا مجددًا من {time}.',
+    'انتهت محادثات Solar Free لليوم وعددها {limit}. يمكنك استخدامه مجانًا مجددًا من {time}.',
   freeSolarStartTitle: 'ابدأ مع Solar Free',
   freeSolarStartBody:
-    'بلا مفتاح ولا تسجيل، حتى 100 طلب مجانًا يوميًا. ما ترسله إلى الذكاء الاصطناعي يُرسل إلى Upstage ولا يُستخدم لتدريب الذكاء الاصطناعي.',
+    'بلا مفتاح ولا تسجيل، حتى 100 محادثة مجانًا يوميًا. ما ترسله إلى الذكاء الاصطناعي يُرسل إلى Upstage ولا يُستخدم لتدريب الذكاء الاصطناعي.',
   guideOtherFreeTitle: 'اتصال ذكاء اصطناعي مجاني آخر',
   guideOtherFreeBody: 'اتصل بـ OpenRouter أو Google Gemini.',
   freeSolarSectionTitle: 'الاستخدام مجانًا',
@@ -258,7 +259,7 @@ export const ar = {
   freeSolarProvidedBy: 'ذكاء اصطناعي مجاني تقدّمه Upstage',
   freeSolarOfferTitle: 'هل تُرسله الآن عبر Solar Free؟',
   freeSolarOfferBody:
-    'مجاني حتى 100 مرة يوميًا دون تسجيل دخول. ما ترسله يذهب إلى Upstage ولا يُستخدم لتدريب الذكاء الاصطناعي.',
+    'مجاني حتى 100 محادثة يوميًا دون تسجيل دخول. ما ترسله يذهب إلى Upstage ولا يُستخدم لتدريب الذكاء الاصطناعي.',
   freeSolarOfferSend: 'إرسال عبر Solar Free',
   freeSolarOfferOther: 'ربط ذكاء اصطناعي آخر',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

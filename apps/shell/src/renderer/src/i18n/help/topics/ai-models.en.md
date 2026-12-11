@@ -38,6 +38,12 @@ For people who would rather pay a provider directly, or run a model of their own
 
 Under **Advanced ▸ AI Media & Search**, a provider's key and base URL are entered once and shared by every feature that uses that provider.
 
+## Solar Free (free AI)
+
+- Press **Turn on** on the Solar Free card at the top of **Settings** ▸ **AI** to use it with no sign-in and no API key. It is provided by Upstage, free for up to 100 conversations a day, and resets at midnight Korea time.
+- One request is usually one conversation. Summarizing a long conversation, checking again after a fix, and making slides (each slide) each use one more conversation. A request that uses many tools can lower the count by 2 or more at once.
+- To keep going after today's conversations are used up, press **Use my own Upstage key** on the card and enter an Upstage API key. Requests on that key are billed to your Upstage account.
+
 ## When changes apply
 
 - Model and endpoint changes apply immediately; an in-flight conversation keeps the old configuration until its next turn.

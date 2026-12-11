@@ -38,6 +38,12 @@ Pro ty, kdo chtějí platit poskytovateli přímo nebo provozují vlastní model
 
 V části **Pokročilé ▸ AI média a vyhledávání** se klíč a základní URL poskytovatele zadávají jednou a sdílí je každá funkce, která tohoto poskytovatele používá.
 
+## Solar Free (AI zdarma)
+
+- Stiskněte **Zapnout** na kartě Solar Free nahoře v **Nastavení** ▸ **AI** a používejte ji bez přihlášení a bez klíče API. Poskytuje ji Upstage, je zdarma až pro 100 konverzací denně a obnovuje se o půlnoci korejského času.
+- Jeden požadavek je obvykle jedna konverzace. Shrnutí dlouhé konverzace, nová kontrola po opravě a tvorba snímků (každý snímek) ale spotřebují vždy jednu konverzaci navíc. Požadavek s mnoha nástroji může zbývající počet snížit naráz o 2 i více.
+- Chcete-li pokračovat i po vyčerpání dnešních konverzací, stiskněte na kartě **Použít vlastní klíč Upstage** a zadejte API klíč Upstage. Požadavky s tímto klíčem se účtují na váš účet Upstage.
+
 ## Kdy se změny projeví
 
 - Změny modelu a koncového bodu působí okamžitě; probíhající konverzace si drží původní nastavení až do svého dalšího kroku.

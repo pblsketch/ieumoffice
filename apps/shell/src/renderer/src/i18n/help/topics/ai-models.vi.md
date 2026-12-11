@@ -38,6 +38,12 @@ Dành cho những ai muốn trả tiền trực tiếp cho nhà cung cấp, ho�
 
 Trong **Nâng cao ▸ Phương tiện AI & Tìm kiếm**, khóa và URL cơ sở của một nhà cung cấp chỉ cần nhập một lần và được dùng chung cho mọi tính năng dùng nhà cung cấp đó.
 
+## Solar Free (AI miễn phí)
+
+- Nhấn **Bật** trên thẻ Solar Free ở đầu **Cài đặt** ▸ **AI** để dùng mà không cần đăng nhập hay khóa API. Dịch vụ do Upstage cung cấp, miễn phí tối đa 100 cuộc trò chuyện mỗi ngày và đặt lại lúc nửa đêm giờ Hàn Quốc.
+- Thường mỗi yêu cầu là một cuộc trò chuyện. Nhưng tóm tắt cuộc trò chuyện dài, kiểm tra lại sau khi sửa và tạo trang chiếu (mỗi trang) đều dùng thêm một cuộc trò chuyện. Yêu cầu dùng nhiều công cụ có thể làm số còn lại giảm 2 hoặc hơn trong một lần.
+- Để tiếp tục sau khi đã dùng hết cuộc trò chuyện hôm nay, nhấn **Dùng khóa Upstage của tôi** trên thẻ và nhập khóa API Upstage. Yêu cầu dùng khóa đó sẽ tính phí vào tài khoản Upstage của bạn.
+
 ## Thay đổi có hiệu lực khi nào
 
 - Thay đổi mô hình và điểm cuối có hiệu lực ngay lập tức; một cuộc trò chuyện đang diễn ra vẫn dùng cấu hình cũ cho tới lượt kế tiếp của nó.

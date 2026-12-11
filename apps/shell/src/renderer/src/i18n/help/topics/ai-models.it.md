@@ -38,6 +38,12 @@ Per chi preferisce pagare direttamente un provider o far girare un proprio model
 
 In **Avanzate ▸ Media e ricerca IA**, la chiave e l'URL di base di un provider si inseriscono una volta sola e sono condivisi da tutte le funzioni che usano quel provider.
 
+## Solar Free (IA gratuita)
+
+- Premi **Attiva** sulla scheda Solar Free in cima a **Impostazioni** ▸ **IA** per usarla senza accesso né chiave API. È offerta da Upstage, gratuita fino a 100 conversazioni al giorno, e si azzera a mezzanotte, ora coreana.
+- Una richiesta di solito è una conversazione. Però riassumere una conversazione lunga, ricontrollare dopo una correzione e creare diapositive (ogni diapositiva) usano ciascuno una conversazione in più. Una richiesta che usa molti strumenti può ridurre il conteggio di 2 o più in una volta.
+- Per continuare dopo aver esaurito le conversazioni di oggi, premi **Usa la mia chiave Upstage** sulla scheda e inserisci una chiave API Upstage. Le richieste con quella chiave sono addebitate al tuo account Upstage.
+
 ## Quando hanno effetto le modifiche
 
 - Le modifiche a modello ed endpoint hanno effetto immediato; una conversazione in corso mantiene la vecchia configurazione fino al turno successivo.

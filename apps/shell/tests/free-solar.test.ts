@@ -138,13 +138,29 @@ describe('FreeSolarSection', () => {
     expect(card().querySelector('.ai-sub-guide-badge')!.textContent).toBe('무료')
     expect(card().querySelector('.ai-sub-card-status')!.textContent).toBe('연결됨 · 사용 중')
     expect(card().querySelector('[data-note="quota"]')!.textContent).toBe(
-      '오늘 무료 요청 100번 중 90번 남음',
+      '오늘 무료 대화 100회 중 90회 남음',
     )
     const source = card().querySelector<HTMLElement>('[data-note="provided-by"]')!
     expect(source.textContent).toBe('Upstage가 제공하는 무료 AI')
     expect(source.previousElementSibling!.getAttribute('data-note')).toBe('quota')
     expect(card().querySelector('.ai-sub-key')!.textContent).toContain('Upstage API 키')
     expect(card().querySelector('[data-action="turn-off"]')).not.toBeNull()
+  })
+
+  it('the key field starts folded behind one press, the billing line inside it', async () => {
+    install(async () => ({ ok: true, status: ON }), ON)
+    act(() => root.render(createElement(FreeSolarSection, { lang: 'ko', settings: freeInUse() })))
+    await flush()
+    const fold = card().querySelector<HTMLDetailsElement>('details[data-free-solar-key]')!
+    expect(fold.open).toBe(false)
+    expect(fold.querySelector(':scope > summary')!.textContent).toBe('내 Upstage 키로 쓰기')
+    const key = fold.querySelector('.ai-sub-key')!
+    expect(key.querySelector('input')).not.toBeNull()
+    expect(key.textContent).toContain('내 Upstage 키로 쓰면 Upstage 계정에 요금이 나갑니다.')
+    act(() => {
+      fold.open = true
+    })
+    expect(fold.open).toBe(true)
   })
 
   it('with the own key: the key badge, the billing line, and disconnecting the key', async () => {
@@ -156,6 +172,7 @@ describe('FreeSolarSection', () => {
       '내 Upstage 키 · 하루 한도 없음, Upstage 계정에 요금이 나갑니다',
     )
     expect(card().querySelector('[data-note="quota"]')).toBeNull()
+    expect(card().querySelector('details[data-free-solar-key]')).toBeNull()
     expect(card().querySelectorAll('[data-note="provided-by"]')).toHaveLength(1)
     await act(async () =>
       card().querySelector<HTMLButtonElement>('[data-action="disconnect-key"]')!.click(),

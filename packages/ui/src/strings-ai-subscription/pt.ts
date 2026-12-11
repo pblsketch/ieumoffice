@@ -244,13 +244,14 @@ export const pt = {
   connectFreeSolarTitle: 'O Solar Free está desligado',
   connectFreeSolarBody:
     'Ligue o Solar Free em Configurações → IA para usar na hora, sem login. Você também pode escolher outra IA.',
-  freeSolarQuotaLine: 'Restam {remaining} de {limit} pedidos grátis hoje',
-  freeSolarQuotaTip: 'Restam {remaining} pedidos grátis hoje',
+  freeSolarQuotaLine: 'Restam {remaining} de {limit} conversas grátis hoje',
+  freeSolarQuotaTip: 'Restam {remaining} conversas grátis hoje',
   freeSolarStatusOn: 'Conectado',
   freeSolarStatusInUse: 'Conectado · em uso',
   freeSolarStatusOff: 'Não conectado',
   freeSolarBadgeFree: 'Grátis',
   freeSolarBadgeKey: 'Chave própria',
+  freeSolarKeyOpen: 'Usar minha própria chave da Upstage',
   freeSolarKeyTitle: 'Chave de API da Upstage',
   freeSolarKeyMake: 'Criar chave',
   freeSolarKeyConnect: 'Conectar',
@@ -262,10 +263,10 @@ export const pt = {
     'Não foi possível verificar a chave. Verifique a conexão com a internet e pressione de novo.',
   freeSolarOtherAi: 'Outras configurações de IA',
   freeSolarExhausted:
-    'Os {limit} pedidos do Solar Free de hoje acabaram. Você poderá usar grátis de novo a partir de {time}.',
+    'As {limit} conversas do Solar Free de hoje acabaram. Você poderá usar grátis de novo a partir de {time}.',
   freeSolarStartTitle: 'Começar com o Solar Free',
   freeSolarStartBody:
-    'Sem chave e sem cadastro, até 100 pedidos grátis por dia. O que você envia à IA vai para a Upstage e não é usado para treinar IA.',
+    'Sem chave e sem cadastro, até 100 conversas grátis por dia. O que você envia à IA vai para a Upstage e não é usado para treinar IA.',
   guideOtherFreeTitle: 'Conectar outra IA grátis',
   guideOtherFreeBody: 'Conectar OpenRouter ou Google Gemini.',
   freeSolarSectionTitle: 'Usar grátis',
@@ -274,7 +275,7 @@ export const pt = {
   freeSolarProvidedBy: 'IA grátis oferecida pela Upstage',
   freeSolarOfferTitle: 'Enviar agora com o Solar Free?',
   freeSolarOfferBody:
-    'Grátis até 100 vezes por dia, sem login. O que você envia vai para a Upstage e não é usado para treinar IA.',
+    'Grátis até 100 conversas por dia, sem login. O que você envia vai para a Upstage e não é usado para treinar IA.',
   freeSolarOfferSend: 'Enviar com o Solar Free',
   freeSolarOfferOther: 'Conectar outra IA',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

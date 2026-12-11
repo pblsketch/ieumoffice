@@ -248,13 +248,14 @@ export const nl = {
   connectFreeSolarTitle: 'Solar Free staat uit',
   connectFreeSolarBody:
     'Zet Solar Free aan via Instellingen → AI om het meteen te gebruiken, zonder inloggen. Je kunt ook een andere AI kiezen.',
-  freeSolarQuotaLine: 'Vandaag nog {remaining} van {limit} gratis verzoeken',
-  freeSolarQuotaTip: 'Vandaag nog {remaining} gratis verzoeken',
+  freeSolarQuotaLine: 'Vandaag nog {remaining} van {limit} gratis gesprekken',
+  freeSolarQuotaTip: 'Vandaag nog {remaining} gratis gesprekken',
   freeSolarStatusOn: 'Verbonden',
   freeSolarStatusInUse: 'Verbonden · in gebruik',
   freeSolarStatusOff: 'Niet verbonden',
   freeSolarBadgeFree: 'Gratis',
   freeSolarBadgeKey: 'Eigen sleutel',
+  freeSolarKeyOpen: 'Mijn eigen Upstage-sleutel gebruiken',
   freeSolarKeyTitle: 'Upstage-API-sleutel',
   freeSolarKeyMake: 'Sleutel maken',
   freeSolarKeyConnect: 'Verbinden',
@@ -267,10 +268,10 @@ export const nl = {
     'De sleutel kon niet worden gecontroleerd. Controleer je internetverbinding en druk nogmaals.',
   freeSolarOtherAi: 'Andere AI-instellingen',
   freeSolarExhausted:
-    'De {limit} Solar Free-verzoeken van vandaag zijn op. Vanaf {time} kun je het weer gratis gebruiken.',
+    'De {limit} Solar Free-gesprekken van vandaag zijn op. Vanaf {time} kun je het weer gratis gebruiken.',
   freeSolarStartTitle: 'Beginnen met Solar Free',
   freeSolarStartBody:
-    'Zonder sleutel en zonder aanmelden, tot 100 gratis verzoeken per dag. Wat je naar de AI stuurt, gaat naar Upstage en wordt niet gebruikt om AI te trainen.',
+    'Zonder sleutel en zonder aanmelden, tot 100 gratis gesprekken per dag. Wat je naar de AI stuurt, gaat naar Upstage en wordt niet gebruikt om AI te trainen.',
   guideOtherFreeTitle: 'Andere gratis AI verbinden',
   guideOtherFreeBody: 'OpenRouter of Google Gemini verbinden.',
   freeSolarSectionTitle: 'Gratis gebruiken',
@@ -279,7 +280,7 @@ export const nl = {
   freeSolarProvidedBy: 'Gratis AI aangeboden door Upstage',
   freeSolarOfferTitle: 'Nu met Solar Free versturen?',
   freeSolarOfferBody:
-    'Tot 100 keer per dag gratis, zonder inloggen. Wat je verstuurt gaat naar Upstage en wordt niet gebruikt om AI te trainen.',
+    'Tot 100 gesprekken per dag gratis, zonder inloggen. Wat je verstuurt gaat naar Upstage en wordt niet gebruikt om AI te trainen.',
   freeSolarOfferSend: 'Versturen met Solar Free',
   freeSolarOfferOther: 'Andere AI koppelen',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

@@ -38,6 +38,12 @@ Voor wie liever rechtstreeks aan een provider betaalt of een eigen model draait.
 
 Onder **Geavanceerd ▸ AI-media en zoeken** vul je de sleutel en de basis-URL van een provider één keer in; elke functie die die provider gebruikt, deelt ze.
 
+## Solar Free (gratis AI)
+
+- Druk op **Aanzetten** op de Solar Free-kaart bovenaan **Instellingen** ▸ **AI** om het te gebruiken zonder inloggen en zonder API-sleutel. Het wordt aangeboden door Upstage, is gratis tot 100 gesprekken per dag en wordt om middernacht Koreaanse tijd gereset.
+- Eén verzoek is meestal één gesprek. Maar een lang gesprek samenvatten, na een correctie opnieuw controleren en dia's maken (per dia) kosten elk één gesprek extra. Een verzoek dat veel hulpmiddelen gebruikt, kan het aantal in één keer met 2 of meer verlagen.
+- Wil je doorgaan als de gesprekken van vandaag op zijn, druk dan op de kaart op **Mijn eigen Upstage-sleutel gebruiken** en voer een Upstage-API-sleutel in. Verzoeken met die sleutel worden op je Upstage-account in rekening gebracht.
+
 ## Wanneer wijzigingen ingaan
 
 - Wijzigingen aan model en eindpunt gaan meteen in; een lopend gesprek houdt de oude configuratie aan tot de volgende beurt.

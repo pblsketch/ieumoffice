@@ -253,13 +253,14 @@ export const de = {
   connectFreeSolarTitle: 'Solar Free ist ausgeschaltet',
   connectFreeSolarBody:
     'Schalten Sie Solar Free unter Einstellungen → KI ein, um es sofort ohne Anmeldung zu nutzen. Sie können auch eine andere KI wählen.',
-  freeSolarQuotaLine: 'Heute noch {remaining} von {limit} kostenlosen Anfragen',
-  freeSolarQuotaTip: 'Heute noch {remaining} kostenlose Anfragen',
+  freeSolarQuotaLine: 'Heute noch {remaining} von {limit} kostenlosen Unterhaltungen',
+  freeSolarQuotaTip: 'Heute noch {remaining} kostenlose Unterhaltungen',
   freeSolarStatusOn: 'Verbunden',
   freeSolarStatusInUse: 'Verbunden · in Verwendung',
   freeSolarStatusOff: 'Nicht verbunden',
   freeSolarBadgeFree: 'Kostenlos',
   freeSolarBadgeKey: 'Eigener Schlüssel',
+  freeSolarKeyOpen: 'Eigenen Upstage-Schlüssel verwenden',
   freeSolarKeyTitle: 'Upstage-API-Schlüssel',
   freeSolarKeyMake: 'Schlüssel erstellen',
   freeSolarKeyConnect: 'Verbinden',
@@ -272,10 +273,10 @@ export const de = {
     'Der Schlüssel konnte nicht geprüft werden. Prüfen Sie die Internetverbindung und drücken Sie erneut.',
   freeSolarOtherAi: 'Andere KI einstellen',
   freeSolarExhausted:
-    'Die {limit} Solar-Free-Anfragen für heute sind aufgebraucht. Ab {time} können Sie es wieder kostenlos nutzen.',
+    'Die {limit} Solar-Free-Unterhaltungen für heute sind aufgebraucht. Ab {time} können Sie es wieder kostenlos nutzen.',
   freeSolarStartTitle: 'Mit Solar Free starten',
   freeSolarStartBody:
-    'Ohne Schlüssel und ohne Anmeldung, bis zu 100 Anfragen pro Tag kostenlos. Was Sie an die KI senden, geht an Upstage und wird nicht zum KI-Training verwendet.',
+    'Ohne Schlüssel und ohne Anmeldung, bis zu 100 Unterhaltungen pro Tag kostenlos. Was Sie an die KI senden, geht an Upstage und wird nicht zum KI-Training verwendet.',
   guideOtherFreeTitle: 'Andere kostenlose KI verbinden',
   guideOtherFreeBody: 'OpenRouter oder Google Gemini verbinden.',
   freeSolarSectionTitle: 'Kostenlos nutzen',
@@ -284,7 +285,7 @@ export const de = {
   freeSolarProvidedBy: 'Kostenlose KI, bereitgestellt von Upstage',
   freeSolarOfferTitle: 'Jetzt mit Solar Free senden?',
   freeSolarOfferBody:
-    'Ohne Anmeldung bis zu 100-mal am Tag kostenlos. Was Sie senden, geht an Upstage und wird nicht zum Trainieren von KI verwendet.',
+    'Ohne Anmeldung bis zu 100 Unterhaltungen am Tag kostenlos. Was Sie senden, geht an Upstage und wird nicht zum Trainieren von KI verwendet.',
   freeSolarOfferSend: 'Mit Solar Free senden',
   freeSolarOfferOther: 'Andere KI verbinden',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

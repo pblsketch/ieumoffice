@@ -146,7 +146,14 @@ export function FreeSolarSection({
               consent={status.dataConsent ?? FREE_PARTNER_NO_DATA_CONSENT}
               onStatus={setStatus}
             />
-            {bridge && <FreeSolarKeyRow lang={lang} bridge={bridge} />}
+            {bridge && (
+              // folded at first: a key bills the person's own account, so the
+              // free card leads and the key field waits for a press
+              <details className="set-intg-details" data-free-solar-key="">
+                <summary>{t('freeSolarKeyOpen')}</summary>
+                <FreeSolarKeyRow lang={lang} bridge={bridge} />
+              </details>
+            )}
             <button
               type="button"
               className="ai-sub-link"

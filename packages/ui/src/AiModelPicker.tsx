@@ -227,7 +227,7 @@ export function AiModelPicker({
           (current.provider !== FREE_PARTNER_ID && current.model) || (currentGroup?.label ?? '')
   // The composer footer is narrow: under automatic the chip names the model and leaves the
   // provider to the tooltip and the list, so the model is not the part that gets cut off.
-  // Solar Free: the count of today's free requests once it runs low, the full sentence on hover
+  // Solar Free: the count of today's free conversations once it runs low, the full sentence on hover
   const freeLow =
     usable && current?.provider === FREE_PARTNER_ID
       ? freeSolarLowRemaining(freeSolarStatus)

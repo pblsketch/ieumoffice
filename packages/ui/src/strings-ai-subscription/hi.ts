@@ -235,13 +235,14 @@ export const hi = {
   connectFreeSolarTitle: 'Solar Free बंद है',
   connectFreeSolarBody:
     'बिना साइन-इन तुरंत इस्तेमाल करने के लिए सेटिंग → AI में Solar Free चालू करें। आप कोई दूसरा AI भी चुन सकते हैं।',
-  freeSolarQuotaLine: 'आज {limit} में से {remaining} मुफ़्त अनुरोध बचे हैं',
-  freeSolarQuotaTip: 'आज {remaining} मुफ़्त अनुरोध बचे हैं',
+  freeSolarQuotaLine: 'आज {limit} में से {remaining} मुफ़्त बातचीत बची हैं',
+  freeSolarQuotaTip: 'आज {remaining} मुफ़्त बातचीत बची हैं',
   freeSolarStatusOn: 'जुड़ा है',
   freeSolarStatusInUse: 'जुड़ा है · इस्तेमाल में',
   freeSolarStatusOff: 'जुड़ा नहीं',
   freeSolarBadgeFree: 'मुफ़्त',
   freeSolarBadgeKey: 'अपनी कुंजी',
+  freeSolarKeyOpen: 'अपनी Upstage कुंजी इस्तेमाल करें',
   freeSolarKeyTitle: 'Upstage API कुंजी',
   freeSolarKeyMake: 'कुंजी बनाएँ',
   freeSolarKeyConnect: 'जोड़ें',
@@ -252,10 +253,10 @@ export const hi = {
   freeSolarKeyNetwork: 'कुंजी जाँची नहीं जा सकी। इंटरनेट कनेक्शन जाँचकर फिर दबाएँ।',
   freeSolarOtherAi: 'दूसरी AI सेटिंग',
   freeSolarExhausted:
-    'आज के {limit} Solar Free अनुरोध खत्म हो गए। {time} से फिर मुफ़्त इस्तेमाल कर सकते हैं।',
+    'आज की {limit} Solar Free बातचीत खत्म हो गईं। {time} से फिर मुफ़्त इस्तेमाल कर सकते हैं।',
   freeSolarStartTitle: 'Solar Free के साथ शुरू करें',
   freeSolarStartBody:
-    'न कुंजी, न साइन-अप, रोज़ 100 अनुरोध तक मुफ़्त। AI को भेजी गई सामग्री Upstage को जाती है और AI प्रशिक्षण में इस्तेमाल नहीं होती।',
+    'न कुंजी, न साइन-अप, रोज़ 100 बातचीत तक मुफ़्त। AI को भेजी गई सामग्री Upstage को जाती है और AI प्रशिक्षण में इस्तेमाल नहीं होती।',
   guideOtherFreeTitle: 'दूसरा मुफ़्त AI जोड़ें',
   guideOtherFreeBody: 'OpenRouter या Google Gemini जोड़ें।',
   freeSolarSectionTitle: 'मुफ़्त में इस्तेमाल करें',
@@ -264,7 +265,7 @@ export const hi = {
   freeSolarProvidedBy: 'Upstage द्वारा दिया गया मुफ़्त AI',
   freeSolarOfferTitle: 'क्या अभी Solar Free से भेजें?',
   freeSolarOfferBody:
-    'बिना साइन इन के दिन में 100 बार तक मुफ़्त। भेजी गई सामग्री Upstage को जाती है और AI प्रशिक्षण में इस्तेमाल नहीं होती।',
+    'बिना साइन इन के दिन में 100 बातचीत तक मुफ़्त। भेजी गई सामग्री Upstage को जाती है और AI प्रशिक्षण में इस्तेमाल नहीं होती।',
   freeSolarOfferSend: 'Solar Free से भेजें',
   freeSolarOfferOther: 'दूसरा AI जोड़ें',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

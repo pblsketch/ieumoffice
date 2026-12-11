@@ -246,13 +246,14 @@ export const it = {
   connectFreeSolarTitle: 'Solar Free è disattivato',
   connectFreeSolarBody:
     "Attiva Solar Free in Impostazioni → IA per usarlo subito, senza accesso. Puoi anche scegliere un'altra IA.",
-  freeSolarQuotaLine: 'Oggi restano {remaining} richieste gratuite su {limit}',
-  freeSolarQuotaTip: 'Oggi restano {remaining} richieste gratuite',
+  freeSolarQuotaLine: 'Oggi restano {remaining} conversazioni gratuite su {limit}',
+  freeSolarQuotaTip: 'Oggi restano {remaining} conversazioni gratuite',
   freeSolarStatusOn: 'Connesso',
   freeSolarStatusInUse: 'Connesso · in uso',
   freeSolarStatusOff: 'Non connesso',
   freeSolarBadgeFree: 'Gratis',
   freeSolarBadgeKey: 'Chiave propria',
+  freeSolarKeyOpen: 'Usa la mia chiave Upstage',
   freeSolarKeyTitle: 'Chiave API Upstage',
   freeSolarKeyMake: 'Crea una chiave',
   freeSolarKeyConnect: 'Connetti',
@@ -266,10 +267,10 @@ export const it = {
     'Impossibile verificare la chiave. Controlla la connessione a Internet e premi di nuovo.',
   freeSolarOtherAi: 'Altre impostazioni IA',
   freeSolarExhausted:
-    'Le {limit} richieste di Solar Free di oggi sono esaurite. Potrai usarlo gratis di nuovo dalle {time}.',
+    'Le {limit} conversazioni di Solar Free di oggi sono esaurite. Potrai usarlo gratis di nuovo dalle {time}.',
   freeSolarStartTitle: 'Inizia con Solar Free',
   freeSolarStartBody:
-    "Senza chiave né registrazione, fino a 100 richieste gratuite al giorno. Ciò che invii all'IA va a Upstage e non viene usato per addestrare l'IA.",
+    "Senza chiave né registrazione, fino a 100 conversazioni gratuite al giorno. Ciò che invii all'IA va a Upstage e non viene usato per addestrare l'IA.",
   guideOtherFreeTitle: "Connetti un'altra IA gratuita",
   guideOtherFreeBody: 'Connetti OpenRouter o Google Gemini.',
   freeSolarSectionTitle: 'Usa gratis',
@@ -278,7 +279,7 @@ export const it = {
   freeSolarProvidedBy: 'IA gratuita offerta da Upstage',
   freeSolarOfferTitle: 'Inviarlo ora con Solar Free?',
   freeSolarOfferBody:
-    'Gratis fino a 100 volte al giorno, senza accesso. Ciò che invii va a Upstage e non viene usato per addestrare IA.',
+    'Gratis fino a 100 conversazioni al giorno, senza accesso. Ciò che invii va a Upstage e non viene usato per addestrare IA.',
   freeSolarOfferSend: 'Invia con Solar Free',
   freeSolarOfferOther: "Collega un'altra IA",
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

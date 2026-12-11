@@ -229,13 +229,14 @@ export const th = {
   connectFreeSolarTitle: 'Solar Free ปิดอยู่',
   connectFreeSolarBody:
     'เปิด Solar Free ใน การตั้งค่า → AI เพื่อใช้ได้ทันทีโดยไม่ต้องลงชื่อเข้าใช้ หรือจะเลือก AI อื่นก็ได้',
-  freeSolarQuotaLine: 'วันนี้เหลือคำขอฟรี {remaining} จาก {limit} ครั้ง',
-  freeSolarQuotaTip: 'วันนี้เหลือคำขอฟรี {remaining} ครั้ง',
+  freeSolarQuotaLine: 'วันนี้เหลือบทสนทนาฟรี {remaining} จาก {limit} ครั้ง',
+  freeSolarQuotaTip: 'วันนี้เหลือบทสนทนาฟรี {remaining} ครั้ง',
   freeSolarStatusOn: 'เชื่อมต่อแล้ว',
   freeSolarStatusInUse: 'เชื่อมต่อแล้ว · กำลังใช้',
   freeSolarStatusOff: 'ยังไม่เชื่อมต่อ',
   freeSolarBadgeFree: 'ฟรี',
   freeSolarBadgeKey: 'คีย์ของตัวเอง',
+  freeSolarKeyOpen: 'ใช้คีย์ Upstage ของฉันเอง',
   freeSolarKeyTitle: 'คีย์ API ของ Upstage',
   freeSolarKeyMake: 'สร้างคีย์',
   freeSolarKeyConnect: 'เชื่อมต่อ',
@@ -246,10 +247,10 @@ export const th = {
   freeSolarKeyNetwork: 'ตรวจสอบคีย์ไม่ได้ โปรดตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วกดอีกครั้ง',
   freeSolarOtherAi: 'ตั้งค่า AI อื่น',
   freeSolarExhausted:
-    'ใช้คำขอ Solar Free {limit} ครั้งของวันนี้หมดแล้ว ใช้ฟรีได้อีกครั้งตั้งแต่ {time}',
+    'ใช้บทสนทนา Solar Free {limit} ครั้งของวันนี้หมดแล้ว ใช้ฟรีได้อีกครั้งตั้งแต่ {time}',
   freeSolarStartTitle: 'เริ่มใช้ด้วย Solar Free',
   freeSolarStartBody:
-    'ไม่ต้องใช้คีย์และไม่ต้องสมัคร ใช้ฟรีได้สูงสุดวันละ 100 ครั้ง เนื้อหาที่ส่งให้ AI จะถูกส่งไปยัง Upstage และไม่ถูกใช้ฝึก AI',
+    'ไม่ต้องใช้คีย์และไม่ต้องสมัคร สนทนาฟรีได้สูงสุดวันละ 100 ครั้ง เนื้อหาที่ส่งให้ AI จะถูกส่งไปยัง Upstage และไม่ถูกใช้ฝึก AI',
   guideOtherFreeTitle: 'เชื่อมต่อ AI ฟรีอื่น',
   guideOtherFreeBody: 'เชื่อมต่อ OpenRouter หรือ Google Gemini',
   freeSolarSectionTitle: 'ใช้ฟรี',
@@ -257,7 +258,7 @@ export const th = {
   freeSolarProvidedBy: 'AI ฟรีที่ให้บริการโดย Upstage',
   freeSolarOfferTitle: 'ส่งด้วย Solar Free เลยไหม',
   freeSolarOfferBody:
-    'ใช้ฟรีได้วันละสูงสุด 100 ครั้งโดยไม่ต้องลงชื่อเข้าใช้ เนื้อหาที่ส่งจะไปที่ Upstage และไม่ถูกใช้ฝึก AI',
+    'สนทนาฟรีได้วันละสูงสุด 100 ครั้งโดยไม่ต้องลงชื่อเข้าใช้ เนื้อหาที่ส่งจะไปที่ Upstage และไม่ถูกใช้ฝึก AI',
   freeSolarOfferSend: 'ส่งด้วย Solar Free',
   freeSolarOfferOther: 'เชื่อมต่อ AI อื่น',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

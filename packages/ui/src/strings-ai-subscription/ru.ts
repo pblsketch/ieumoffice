@@ -243,13 +243,14 @@ export const ru = {
   connectFreeSolarTitle: 'Solar Free выключен',
   connectFreeSolarBody:
     'Включите Solar Free в разделе «Настройки → ИИ», чтобы сразу пользоваться им без входа. Можно также выбрать другой ИИ.',
-  freeSolarQuotaLine: 'Сегодня осталось {remaining} из {limit} бесплатных запросов',
-  freeSolarQuotaTip: 'Сегодня осталось бесплатных запросов: {remaining}',
+  freeSolarQuotaLine: 'Сегодня осталось {remaining} из {limit} бесплатных диалогов',
+  freeSolarQuotaTip: 'Сегодня осталось бесплатных диалогов: {remaining}',
   freeSolarStatusOn: 'Подключено',
   freeSolarStatusInUse: 'Подключено · используется',
   freeSolarStatusOff: 'Не подключено',
   freeSolarBadgeFree: 'Бесплатно',
   freeSolarBadgeKey: 'Свой ключ',
+  freeSolarKeyOpen: 'Использовать свой ключ Upstage',
   freeSolarKeyTitle: 'API-ключ Upstage',
   freeSolarKeyMake: 'Создать ключ',
   freeSolarKeyConnect: 'Подключить',
@@ -262,10 +263,10 @@ export const ru = {
     'Не удалось проверить ключ. Проверьте подключение к интернету и нажмите ещё раз.',
   freeSolarOtherAi: 'Другие настройки ИИ',
   freeSolarExhausted:
-    'Сегодняшние {limit} запросов Solar Free закончились. Снова бесплатно можно будет пользоваться с {time}.',
+    'Сегодняшние {limit} диалогов Solar Free закончились. Снова бесплатно можно будет пользоваться с {time}.',
   freeSolarStartTitle: 'Начать с Solar Free',
   freeSolarStartBody:
-    'Без ключа и регистрации, до 100 бесплатных запросов в день. Отправленное ИИ передаётся в Upstage и не используется для обучения ИИ.',
+    'Без ключа и регистрации, до 100 бесплатных диалогов в день. Отправленное ИИ передаётся в Upstage и не используется для обучения ИИ.',
   guideOtherFreeTitle: 'Подключить другой бесплатный ИИ',
   guideOtherFreeBody: 'Подключить OpenRouter или Google Gemini.',
   freeSolarSectionTitle: 'Пользоваться бесплатно',
@@ -274,7 +275,7 @@ export const ru = {
   freeSolarProvidedBy: 'Бесплатный ИИ от Upstage',
   freeSolarOfferTitle: 'Отправить сейчас через Solar Free?',
   freeSolarOfferBody:
-    'Бесплатно до 100 раз в день, без входа. Отправленное передаётся в Upstage и не используется для обучения ИИ.',
+    'Бесплатно до 100 диалогов в день, без входа. Отправленное передаётся в Upstage и не используется для обучения ИИ.',
   freeSolarOfferSend: 'Отправить через Solar Free',
   freeSolarOfferOther: 'Подключить другой ИИ',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

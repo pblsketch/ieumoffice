@@ -244,13 +244,14 @@ export const ms = {
   connectFreeSolarTitle: 'Solar Free dimatikan',
   connectFreeSolarBody:
     'Hidupkan Solar Free di Tetapan → AI untuk terus menggunakannya tanpa log masuk. Anda juga boleh memilih AI lain.',
-  freeSolarQuotaLine: 'Baki {remaining} daripada {limit} permintaan percuma hari ini',
-  freeSolarQuotaTip: 'Baki {remaining} permintaan percuma hari ini',
+  freeSolarQuotaLine: 'Baki {remaining} daripada {limit} perbualan percuma hari ini',
+  freeSolarQuotaTip: 'Baki {remaining} perbualan percuma hari ini',
   freeSolarStatusOn: 'Disambungkan',
   freeSolarStatusInUse: 'Disambungkan · digunakan',
   freeSolarStatusOff: 'Tidak disambungkan',
   freeSolarBadgeFree: 'Percuma',
   freeSolarBadgeKey: 'Kunci sendiri',
+  freeSolarKeyOpen: 'Guna kunci Upstage saya sendiri',
   freeSolarKeyTitle: 'Kunci API Upstage',
   freeSolarKeyMake: 'Buat kunci',
   freeSolarKeyConnect: 'Sambung',
@@ -262,10 +263,10 @@ export const ms = {
   freeSolarKeyNetwork: 'Kunci tidak dapat disemak. Semak sambungan internet dan tekan sekali lagi.',
   freeSolarOtherAi: 'Tetapan AI lain',
   freeSolarExhausted:
-    '{limit} permintaan Solar Free hari ini sudah habis. Anda boleh menggunakannya secara percuma semula mulai {time}.',
+    '{limit} perbualan Solar Free hari ini sudah habis. Anda boleh menggunakannya secara percuma semula mulai {time}.',
   freeSolarStartTitle: 'Mula dengan Solar Free',
   freeSolarStartBody:
-    'Tanpa kunci dan tanpa daftar, percuma sehingga 100 permintaan sehari. Apa yang anda hantar kepada AI dihantar ke Upstage dan tidak digunakan untuk melatih AI.',
+    'Tanpa kunci dan tanpa daftar, percuma sehingga 100 perbualan sehari. Apa yang anda hantar kepada AI dihantar ke Upstage dan tidak digunakan untuk melatih AI.',
   guideOtherFreeTitle: 'Sambung AI percuma lain',
   guideOtherFreeBody: 'Sambung OpenRouter atau Google Gemini.',
   freeSolarSectionTitle: 'Guna secara percuma',
@@ -274,7 +275,7 @@ export const ms = {
   freeSolarProvidedBy: 'AI percuma yang disediakan oleh Upstage',
   freeSolarOfferTitle: 'Hantar sekarang dengan Solar Free?',
   freeSolarOfferBody:
-    'Percuma sehingga 100 kali sehari tanpa log masuk. Apa yang anda hantar pergi ke Upstage dan tidak digunakan untuk melatih AI.',
+    'Percuma sehingga 100 perbualan sehari tanpa log masuk. Apa yang anda hantar pergi ke Upstage dan tidak digunakan untuk melatih AI.',
   freeSolarOfferSend: 'Hantar dengan Solar Free',
   freeSolarOfferOther: 'Sambungkan AI lain',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

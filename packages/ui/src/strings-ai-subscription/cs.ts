@@ -238,13 +238,14 @@ export const cs = {
   connectFreeSolarTitle: 'Solar Free je vypnutý',
   connectFreeSolarBody:
     'Zapněte Solar Free v Nastavení → AI a hned ho používejte bez přihlášení. Můžete také zvolit jinou AI.',
-  freeSolarQuotaLine: 'Dnes zbývá {remaining} z {limit} požadavků zdarma',
-  freeSolarQuotaTip: 'Dnes zbývá požadavků zdarma: {remaining}',
+  freeSolarQuotaLine: 'Dnes zbývá {remaining} z {limit} konverzací zdarma',
+  freeSolarQuotaTip: 'Dnes zbývá konverzací zdarma: {remaining}',
   freeSolarStatusOn: 'Připojeno',
   freeSolarStatusInUse: 'Připojeno · používá se',
   freeSolarStatusOff: 'Nepřipojeno',
   freeSolarBadgeFree: 'Zdarma',
   freeSolarBadgeKey: 'Vlastní klíč',
+  freeSolarKeyOpen: 'Použít vlastní klíč Upstage',
   freeSolarKeyTitle: 'API klíč Upstage',
   freeSolarKeyMake: 'Vytvořit klíč',
   freeSolarKeyConnect: 'Připojit',
@@ -255,10 +256,11 @@ export const cs = {
   freeSolarKeyNetwork:
     'Klíč se nepodařilo ověřit. Zkontrolujte připojení k internetu a stiskněte znovu.',
   freeSolarOtherAi: 'Jiné nastavení AI',
-  freeSolarExhausted: 'Dnešních {limit} požadavků Solar Free je vyčerpáno. Zdarma znovu od {time}.',
+  freeSolarExhausted:
+    'Dnešních {limit} konverzací Solar Free je vyčerpáno. Zdarma znovu od {time}.',
   freeSolarStartTitle: 'Začít se Solar Free',
   freeSolarStartBody:
-    'Bez klíče a registrace, až 100 požadavků zdarma denně. Co pošlete AI, jde do Upstage a nepoužívá se k trénování AI.',
+    'Bez klíče a registrace, až 100 konverzací zdarma denně. Co pošlete AI, jde do Upstage a nepoužívá se k trénování AI.',
   guideOtherFreeTitle: 'Připojit jinou AI zdarma',
   guideOtherFreeBody: 'Připojit OpenRouter nebo Google Gemini.',
   freeSolarSectionTitle: 'Používat zdarma',
@@ -267,7 +269,7 @@ export const cs = {
   freeSolarProvidedBy: 'AI zdarma od společnosti Upstage',
   freeSolarOfferTitle: 'Odeslat hned přes Solar Free?',
   freeSolarOfferBody:
-    'Zdarma až 100krát denně, bez přihlášení. Co odešlete, jde do Upstage a nepoužívá se k trénování AI.',
+    'Zdarma až 100 konverzací denně, bez přihlášení. Co odešlete, jde do Upstage a nepoužívá se k trénování AI.',
   freeSolarOfferSend: 'Odeslat přes Solar Free',
   freeSolarOfferOther: 'Připojit jinou AI',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

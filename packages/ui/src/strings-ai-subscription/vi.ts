@@ -238,13 +238,14 @@ export const vi = {
   connectFreeSolarTitle: 'Solar Free đang tắt',
   connectFreeSolarBody:
     'Bật Solar Free trong Cài đặt → AI để dùng ngay mà không cần đăng nhập. Bạn cũng có thể chọn AI khác.',
-  freeSolarQuotaLine: 'Hôm nay còn {remaining}/{limit} yêu cầu miễn phí',
-  freeSolarQuotaTip: 'Hôm nay còn {remaining} yêu cầu miễn phí',
+  freeSolarQuotaLine: 'Hôm nay còn {remaining}/{limit} cuộc trò chuyện miễn phí',
+  freeSolarQuotaTip: 'Hôm nay còn {remaining} cuộc trò chuyện miễn phí',
   freeSolarStatusOn: 'Đã kết nối',
   freeSolarStatusInUse: 'Đã kết nối · đang dùng',
   freeSolarStatusOff: 'Chưa kết nối',
   freeSolarBadgeFree: 'Miễn phí',
   freeSolarBadgeKey: 'Khóa riêng',
+  freeSolarKeyOpen: 'Dùng khóa Upstage của tôi',
   freeSolarKeyTitle: 'Khóa API Upstage',
   freeSolarKeyMake: 'Tạo khóa',
   freeSolarKeyConnect: 'Kết nối',
@@ -256,10 +257,10 @@ export const vi = {
   freeSolarKeyNetwork: 'Không kiểm tra được khóa. Hãy kiểm tra kết nối Internet rồi bấm lại.',
   freeSolarOtherAi: 'Cài đặt AI khác',
   freeSolarExhausted:
-    'Đã dùng hết {limit} yêu cầu Solar Free hôm nay. Bạn có thể dùng miễn phí lại từ {time}.',
+    'Đã dùng hết {limit} cuộc trò chuyện Solar Free hôm nay. Bạn có thể dùng miễn phí lại từ {time}.',
   freeSolarStartTitle: 'Bắt đầu với Solar Free',
   freeSolarStartBody:
-    'Không cần khóa, không cần đăng ký, miễn phí tới 100 yêu cầu mỗi ngày. Nội dung gửi cho AI được chuyển tới Upstage và không dùng để huấn luyện AI.',
+    'Không cần khóa, không cần đăng ký, miễn phí tới 100 cuộc trò chuyện mỗi ngày. Nội dung gửi cho AI được chuyển tới Upstage và không dùng để huấn luyện AI.',
   guideOtherFreeTitle: 'Kết nối AI miễn phí khác',
   guideOtherFreeBody: 'Kết nối OpenRouter hoặc Google Gemini.',
   freeSolarSectionTitle: 'Dùng miễn phí',
@@ -268,7 +269,7 @@ export const vi = {
   freeSolarProvidedBy: 'AI miễn phí do Upstage cung cấp',
   freeSolarOfferTitle: 'Gửi ngay bằng Solar Free?',
   freeSolarOfferBody:
-    'Miễn phí tối đa 100 lần mỗi ngày, không cần đăng nhập. Nội dung bạn gửi được chuyển đến Upstage và không dùng để huấn luyện AI.',
+    'Miễn phí tối đa 100 cuộc trò chuyện mỗi ngày, không cần đăng nhập. Nội dung bạn gửi được chuyển đến Upstage và không dùng để huấn luyện AI.',
   freeSolarOfferSend: 'Gửi bằng Solar Free',
   freeSolarOfferOther: 'Kết nối AI khác',
   // Solar Free's consent to keep requests: placeholder wording until the final consent text arrives;

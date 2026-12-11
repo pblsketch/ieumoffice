@@ -38,6 +38,12 @@ Für alle, die lieber direkt bei einem Anbieter bezahlen oder ein eigenes Modell
 
 Unter **Erweitert ▸ KI-Medien & Suche** werden Schlüssel und Basis-URL eines Anbieters einmal eingetragen und von jeder Funktion gemeinsam genutzt, die diesen Anbieter verwendet.
 
+## Solar Free (kostenlose KI)
+
+- Tippen Sie auf der Solar-Free-Karte oben in **Einstellungen** ▸ **KI** auf **Einschalten**, um sie ohne Anmeldung und ohne API-Schlüssel zu nutzen. Sie wird von Upstage bereitgestellt, ist für bis zu 100 Unterhaltungen pro Tag kostenlos und wird um Mitternacht koreanischer Zeit zurückgesetzt.
+- Eine Anfrage ist meist eine Unterhaltung. Das Zusammenfassen einer langen Unterhaltung, das erneute Prüfen nach einer Korrektur und das Erstellen von Folien (je Folie) verbrauchen aber jeweils eine weitere Unterhaltung. Eine Anfrage mit vielen Werkzeugen kann den Rest auf einmal um 2 oder mehr senken.
+- Um nach den heutigen Unterhaltungen weiterzumachen, tippen Sie auf der Karte auf **Eigenen Upstage-Schlüssel verwenden** und geben einen Upstage-API-Schlüssel ein. Anfragen mit diesem Schlüssel werden Ihrem Upstage-Konto berechnet.
+
 ## Wann Änderungen wirksam werden
 
 - Änderungen an Modell und Endpunkt gelten sofort; eine laufende Unterhaltung behält die alte Konfiguration bis zu ihrem nächsten Durchgang.
