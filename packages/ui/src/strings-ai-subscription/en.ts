@@ -272,7 +272,7 @@ export const en = {
   // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
   freeSolarCollector: 'Collected by: Upstage',
   freeSolarNoticeLead:
-    'While you use Solar Free, the following information is collected automatically.',
+    'To provide Solar Free, the following information is collected automatically, whether or not you consent.',
   freeSolarNoticeItems:
     'Items: connection information (IP), app install token, service usage records\nPurpose: Solar Free authentication, usage limit management, prevention of misuse\nRetention period: 1 year',
   freeSolarPrivacyPolicy: 'Privacy Policy',
@@ -289,6 +289,9 @@ export const en = {
   freeSolarDataDetails: 'Details',
   freeSolarDataWithdraw:
     'You can turn these off in Settings at any time. Once off, nothing more is stored, and the stored original data is deleted after 5 days.',
+  freeSolarDataAgreedOn: 'Agreed on {date}',
+  freeSolarDataWithdrawn:
+    'From now on nothing is stored. The stored original data will be deleted in 5 days.',
   freeSolarTermsName: "Upstage's Terms of Service",
   freeSolarTermsPress: 'By pressing [{button}], you agree to {terms}.',
   // every language but Korean carries the English text until then

@@ -20,6 +20,7 @@ import { FreeSolarSection } from '../src/renderer/src/FreeSolarSection'
 import { freeSolarRowView } from '../src/renderer/src/free-solar'
 
 const OFF: FreePartnerStatus = { on: false, ready: false, busy: false }
+const AGREED = '2026-12-12T03:00:00.000Z'
 const ON: FreePartnerStatus = {
   on: true,
   ready: true,
@@ -102,6 +103,7 @@ describe('FreeSolarSection', () => {
         async (consent: { personal: boolean; use: boolean }): Promise<FreePartnerStatus> => ({
           ...first,
           ...(consent.personal || consent.use ? { dataConsent: consent } : {}),
+          ...(consent.personal && consent.use ? { dataConsentAgreedAt: AGREED } : {}),
         }),
       ),
       openPage: vi.fn(async () => undefined),
@@ -282,7 +284,7 @@ describe('FreeSolarSection', () => {
     const notice = card().querySelector<HTMLDetailsElement>('details[data-free-solar-notice]')!
     expect(notice.open).toBe(false)
     expect(notice.querySelector('summary')!.textContent).toBe(
-      'While you use Solar Free, the following information is collected automatically.',
+      'To provide Solar Free, the following information is collected automatically, whether or not you consent.',
     )
     expect(notice.textContent).toContain('Retention period: 1 year')
     const box = (which: string) =>
@@ -291,13 +293,48 @@ describe('FreeSolarSection', () => {
     expect(bridge.setDataConsent).toHaveBeenLastCalledWith({ personal: true, use: false })
     expect(box('personal').checked).toBe(true)
     expect(box('all').checked).toBe(false)
+    const note = (which: string) => card().querySelector(`[data-consent-note="${which}"]`)
+    expect(note('agreed')).toBeNull()
     await act(async () => box('use').click())
     expect(bridge.setDataConsent).toHaveBeenLastCalledWith({ personal: true, use: true })
     expect(box('all').checked).toBe(true)
-    // unticking is a withdrawal, saved the same way
+    // both ticked: the day it was agreed, in the screen language's date form
+    expect(note('agreed')!.textContent).toBe('Agreed on December 12, 2026')
+    expect(note('withdrawn')).toBeNull()
+    // unticking is a withdrawal, saved the same way, and the card says what it means
     await act(async () => box('personal').click())
     expect(bridge.setDataConsent).toHaveBeenLastCalledWith({ personal: false, use: true })
     expect(box('personal').checked).toBe(false)
+    expect(note('agreed')).toBeNull()
+    expect(note('withdrawn')!.textContent).toBe(
+      'From now on nothing is stored. The stored original data will be deleted in 5 days.',
+    )
+    // ticked again: the line goes
+    await act(async () => box('personal').click())
+    expect(note('withdrawn')).toBeNull()
+  })
+
+  it('the agreed date in Korean, and no withdrawal line before Solar Free ever had a token', async () => {
+    install(async () => ({ ok: true, status: ON }), {
+      ...ON,
+      dataConsent: { personal: true, use: true },
+      dataConsentAgreedAt: AGREED,
+    })
+    act(() => root.render(createElement(FreeSolarSection, { lang: 'ko', settings: freeInUse() })))
+    await flush()
+    expect(card().querySelector('[data-consent-note="agreed"]')!.textContent).toBe(
+      '2026년 12월 12일에 동의함',
+    )
+    act(() => root.unmount())
+    root = createRoot(host)
+    // before the first turn-on (no token): ticking both and unticking says nothing about stored data
+    install(async () => ({ ok: true, status: ON }))
+    act(() => root.render(createElement(FreeSolarSection, { lang: 'ko', settings: settings() })))
+    await flush()
+    const all = () => card().querySelector<HTMLInputElement>('[data-consent="all"] input')!
+    await act(async () => all().click())
+    await act(async () => all().click())
+    expect(card().querySelector('[data-consent-note="withdrawn"]')).toBeNull()
   })
 
   it('consent: the boxes start as the main process has them', async () => {

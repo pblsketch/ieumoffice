@@ -57,6 +57,11 @@ export interface FreePartnerClientDeps {
   sleep?: ((ms: number, signal?: AbortSignal) => Promise<boolean>) | undefined
   /** told after every change of `status()` */
   onChange?: ((status: FreePartnerStatus) => void) | undefined
+  /**
+   * A pending withdrawal is settled: the service took it (204), it can never
+   * take it (400), or there is no token to send it with. The caller forgets it.
+   */
+  onWithdrawalSettled?: (() => void) | undefined
 }
 
 /** proof-of-work rounds after the first request (the API allows 3) */
@@ -153,6 +158,11 @@ export class FreePartnerClient {
   private installing: Promise<string> | null = null
   /** the two consent boxes as the settings file has them; both off until told */
   private dataConsent: FreePartnerDataConsent = FREE_PARTNER_NO_DATA_CONSENT
+  /** when both were last ticked, for the screens */
+  private dataConsentAgreedAt: string | undefined
+  /** the person withdrew consent and the service has not taken the notice yet */
+  private withdrawalPending = false
+  private withdrawing: Promise<void> | null = null
 
   constructor(deps: FreePartnerClientDeps) {
     this.deps = deps
@@ -190,6 +200,9 @@ export class FreePartnerClient {
       ready: this.hasToken,
       busy: this.busy,
       ...(consent.personal || consent.use ? { dataConsent: { ...consent } } : {}),
+      ...(freePartnerDataAllowed(consent) && this.dataConsentAgreedAt
+        ? { dataConsentAgreedAt: this.dataConsentAgreedAt }
+        : {}),
       ...(quota ? { quota } : {}),
       ...(hold
         ? {
@@ -210,9 +223,91 @@ export class FreePartnerClient {
    * The two consent boxes as saved. Takes effect from the next request sent:
    * a box unticked mid-conversation drops the header from the very next one.
    */
-  setDataConsent(consent: FreePartnerDataConsent): void {
+  setDataConsent(consent: FreePartnerDataConsent, agreedAt?: string): void {
     this.dataConsent = { personal: consent.personal === true, use: consent.use === true }
+    this.dataConsentAgreedAt = agreedAt
     this.changed()
+  }
+
+  // ── the withdrawal notice ──
+
+  /**
+   * Whether the service still has to hear that consent was withdrawn (the
+   * settings file's `withdrawalPending`). When set, it is sent now; a failed
+   * send is tried again before the next request to the service.
+   */
+  setWithdrawalPending(pending: boolean): Promise<void> {
+    this.withdrawalPending = pending
+    return pending ? this.flushWithdrawal() : Promise.resolve()
+  }
+
+  /** Send a pending withdrawal notice; one at a time, and nothing when none is pending */
+  flushWithdrawal(): Promise<void> {
+    if (!this.withdrawalPending) return Promise.resolve()
+    this.withdrawing ??= this.sendWithdrawal().finally(() => {
+      this.withdrawing = null
+    })
+    return this.withdrawing
+  }
+
+  private settleWithdrawal(): void {
+    this.withdrawalPending = false
+    this.deps.onWithdrawalSettled?.()
+  }
+
+  /**
+   * `POST /v1/data-collection/withdrawals` with the token and no body. 204
+   * settles it, and so does 400 (the service takes no withdrawals) and having
+   * no token at all (nothing was ever sent under this install). A network
+   * error, a 5xx or any other answer keeps it for the next try. A token the
+   * service no longer knows (`token_invalid`) is replaced once in a row, as
+   * for chat, and the notice sent again with the new one.
+   */
+  private async sendWithdrawal(): Promise<void> {
+    let token = await this.deps.store.read(this.baseUrl)
+    if (!token) {
+      this.settleWithdrawal()
+      return
+    }
+    for (let reissued = false; ;) {
+      let response: Response
+      try {
+        response = await this.fetch(
+          `${this.baseUrl}/v1/data-collection/withdrawals`,
+          withBearer(
+            { method: 'POST', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+            token,
+            false,
+          ),
+        )
+      } catch {
+        return
+      }
+      if (response.ok) {
+        this.reissuedSinceSuccess = false
+        this.settleWithdrawal()
+        return
+      }
+      const text = await response.text().catch(() => '')
+      if (response.status === 400) {
+        this.settleWithdrawal()
+        return
+      }
+      const code = freePartnerErrorCodeOf(text)
+      if (response.status !== 401 || code !== 'token_invalid') return
+      if (reissued || this.reissuedSinceSuccess) {
+        await this.dropToken()
+        return
+      }
+      reissued = true
+      this.reissuedSinceSuccess = true
+      await this.dropToken()
+      try {
+        token = await this.install()
+      } catch {
+        return
+      }
+    }
   }
 
   /**
@@ -375,6 +470,7 @@ export class FreePartnerClient {
    */
   async refreshQuota(signal?: AbortSignal): Promise<FreePartnerQuota | null> {
     if (!this.enabled && !this.busy) return null
+    await this.flushWithdrawal()
     const token = await this.deps.store.read(this.baseUrl)
     if (!token) return null
     const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
@@ -416,6 +512,8 @@ export class FreePartnerClient {
     if (!this.enabled) throw new AiRunError('not-connected', 'The free AI is turned off.')
     const hold = this.activeHold(this.chatHold)
     if (hold) throw freePartnerStop(hold.code, hold.until)
+    // a withdrawal that could not be sent before goes first
+    await this.flushWithdrawal()
     let token = await this.deps.store.read(this.baseUrl)
     if (!token) {
       // the token went away (the file was removed): one new one, as after token_invalid

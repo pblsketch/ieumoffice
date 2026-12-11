@@ -312,7 +312,7 @@ describe('the Solar Free question card', () => {
     const card = host.querySelector<HTMLElement>('[data-reason="free-solar-offer"]')!
     const start = card.querySelector<HTMLElement>('[data-free-solar-start]')!
     expect(start.querySelector('[data-free-solar-notice]')!.textContent).toContain(
-      'Solar Free 이용 과정에서 다음 정보가 자동으로 수집됩니다.',
+      'Solar Free 제공을 위해 다음 정보가 동의 여부와 관계없이 자동으로 수집됩니다.',
     )
     const terms = start.querySelector<HTMLElement>('[data-free-solar-terms]')!
     expect(terms.textContent).toBe(

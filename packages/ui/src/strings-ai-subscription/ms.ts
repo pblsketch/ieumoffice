@@ -281,7 +281,7 @@ export const ms = {
   // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
   freeSolarCollector: 'Dikumpul oleh: Upstage',
   freeSolarNoticeLead:
-    'Semasa anda menggunakan Solar Free, maklumat berikut dikumpul secara automatik.',
+    'Untuk menyediakan Solar Free, maklumat berikut dikumpul secara automatik, sama ada anda bersetuju atau tidak.',
   freeSolarNoticeItems:
     'Item: maklumat sambungan (IP), token pemasangan aplikasi, rekod penggunaan perkhidmatan\nTujuan: pengesahan Solar Free, pengurusan had penggunaan, pencegahan penyalahgunaan\nTempoh simpanan: 1 tahun',
   freeSolarPrivacyPolicy: 'Dasar Privasi',
@@ -298,6 +298,9 @@ export const ms = {
   freeSolarDataDetails: 'Butiran',
   freeSolarDataWithdraw:
     'Anda boleh mematikannya dalam Tetapan pada bila-bila masa. Selepas dimatikan, tiada lagi yang disimpan, dan data asal yang tersimpan dipadam selepas 5 hari.',
+  freeSolarDataAgreedOn: 'Dipersetujui pada {date}',
+  freeSolarDataWithdrawn:
+    'Mulai sekarang tiada apa-apa disimpan. Data asal yang tersimpan akan dipadam dalam 5 hari.',
   freeSolarTermsName: 'Terma Perkhidmatan Upstage',
   freeSolarTermsPress: 'Dengan menekan [{button}], anda bersetuju dengan {terms}.',
   // every language but Korean carries the English text until then

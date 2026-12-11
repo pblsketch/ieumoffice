@@ -212,6 +212,15 @@ export function withFreePartnerDataConsent(
   }
 }
 
+/** The stored settings once the service took the withdrawal notice: nothing pending any more */
+export function withoutFreePartnerWithdrawal(stored: unknown): AiSettings {
+  const settings = normalizeAiSettings(stored)
+  const record = settings.freePartnerDataConsent
+  if (!record?.withdrawalPending) return settings
+  const { withdrawalPending: _sent, ...rest } = record
+  return { ...settings, freePartnerDataConsent: rest }
+}
+
 /** The stored settings with one vendor CLI turned off in this app, or back on (decision 0114) */
 export function withSubscriptionOff(
   stored: unknown,

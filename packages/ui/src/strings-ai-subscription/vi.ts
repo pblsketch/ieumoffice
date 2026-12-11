@@ -275,7 +275,7 @@ export const vi = {
   // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
   freeSolarCollector: 'Bên thu thập: Upstage',
   freeSolarNoticeLead:
-    'Trong quá trình sử dụng Solar Free, các thông tin sau được tự động thu thập.',
+    'Để cung cấp Solar Free, các thông tin sau được tự động thu thập, dù bạn có đồng ý hay không.',
   freeSolarNoticeItems:
     'Mục: thông tin kết nối (IP), mã cài đặt ứng dụng, lịch sử sử dụng dịch vụ\nMục đích: xác thực Solar Free, quản lý giới hạn sử dụng, ngăn chặn sử dụng gian lận\nThời gian lưu giữ: 1 năm',
   freeSolarPrivacyPolicy: 'Chính sách quyền riêng tư',
@@ -292,6 +292,8 @@ export const vi = {
   freeSolarDataDetails: 'Chi tiết',
   freeSolarDataWithdraw:
     'Bạn có thể tắt trong Cài đặt bất cứ lúc nào. Khi tắt, sẽ không lưu thêm nữa, và dữ liệu gốc đã lưu sẽ bị xóa sau 5 ngày.',
+  freeSolarDataAgreedOn: 'Đã đồng ý ngày {date}',
+  freeSolarDataWithdrawn: 'Từ giờ sẽ không lưu nữa. Dữ liệu gốc đã lưu sẽ bị xóa sau 5 ngày.',
   freeSolarTermsName: 'Điều khoản dịch vụ của Upstage',
   freeSolarTermsPress: 'Khi nhấn [{button}], bạn được xem là đã đồng ý với {terms}.',
   // every language but Korean carries the English text until then

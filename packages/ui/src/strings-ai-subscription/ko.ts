@@ -264,7 +264,8 @@ export const ko = {
   freeSolarOfferOther: '다른 AI 연결',
   // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
   freeSolarCollector: '수집 주체: 업스테이지',
-  freeSolarNoticeLead: 'Solar Free 이용 과정에서 다음 정보가 자동으로 수집됩니다.',
+  freeSolarNoticeLead:
+    'Solar Free 제공을 위해 다음 정보가 동의 여부와 관계없이 자동으로 수집됩니다.',
   freeSolarNoticeItems:
     '항목: 접속 정보(IP), 앱 설치 토큰, 서비스 이용 기록\n목적: Solar Free 인증, 사용 한도 관리, 부정 사용 방지\n보유 기간: 1년',
   freeSolarPrivacyPolicy: '개인정보처리방침',
@@ -281,6 +282,8 @@ export const ko = {
   freeSolarDataDetails: '자세히',
   freeSolarDataWithdraw:
     '설정에서 언제든 끌 수 있습니다. 끄면 그 뒤로 저장하지 않고, 5일이 지나면 저장된 원본 데이터를 지웁니다.',
+  freeSolarDataAgreedOn: '{date}에 동의함',
+  freeSolarDataWithdrawn: '지금부터 저장하지 않습니다. 저장된 원본 데이터는 5일 뒤 지웁니다.',
   freeSolarTermsName: '업스테이지 이용약관',
   freeSolarTermsPress: '[{button}] 단추를 누르면 {terms}에 동의하는 것으로 봅니다.',
 } satisfies Record<keyof typeof zh, string>

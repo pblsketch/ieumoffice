@@ -3,7 +3,11 @@
 import { describe, expect, it } from 'vitest'
 import { FREE_PARTNER_ID, normalizeAiSettings } from '@genoffice/ai-provider'
 import { FREE_PARTNER_CONSENT_VERSION } from '@genoffice/ai-provider/browser'
-import { withFreePartnerDataConsent, withFreePartnerOn } from '../src/main/ai-run'
+import {
+  withFreePartnerDataConsent,
+  withFreePartnerOn,
+  withoutFreePartnerWithdrawal,
+} from '../src/main/ai-run'
 
 describe('withFreePartnerOn', () => {
   it('turning on stores the switch and makes it the AI in use', () => {
@@ -57,6 +61,16 @@ describe('withFreePartnerDataConsent', () => {
     const on = withFreePartnerDataConsent({ providers: {} }, { personal: true, use: true }, at)
     const off = withFreePartnerDataConsent(on, { personal: false, use: false }, later)
     expect(off.freePartnerDataConsent).toEqual({
+      personal: false,
+      use: false,
+      at: later,
+      version: FREE_PARTNER_CONSENT_VERSION,
+      agreedAt: at,
+      withdrawnAt: later,
+      withdrawalPending: true,
+    })
+    // once the service took the notice, the file forgets it and keeps the rest
+    expect(withoutFreePartnerWithdrawal(off).freePartnerDataConsent).toEqual({
       personal: false,
       use: false,
       at: later,

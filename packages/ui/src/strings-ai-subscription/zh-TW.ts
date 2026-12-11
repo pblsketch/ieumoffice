@@ -242,7 +242,7 @@ export const zhTW = {
   freeSolarOfferOther: '連接其他 AI',
   // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
   freeSolarCollector: '蒐集者：Upstage',
-  freeSolarNoticeLead: '使用 Solar Free 的過程中會自動蒐集以下資訊。',
+  freeSolarNoticeLead: '為提供 Solar Free，無論是否同意，都會自動蒐集以下資訊。',
   freeSolarNoticeItems:
     '項目：連線資訊（IP）、應用程式安裝權杖、服務使用紀錄\n目的：Solar Free 驗證、使用額度管理、防止濫用\n保存期間：1年',
   freeSolarPrivacyPolicy: '隱私權政策',
@@ -258,6 +258,8 @@ export const zhTW = {
     '項目：對話內容中包含的個人資料\n目的：服務診斷、模型評估、模型訓練\n電話號碼、電子郵件等個人資料會先遮蔽再儲存。\n保存期間：1年\n您可以拒絕同意，拒絕後使用 Solar Free 不受任何限制。',
   freeSolarDataDetails: '詳細',
   freeSolarDataWithdraw: '可隨時在設定中關閉。關閉後不再儲存，5天後刪除已儲存的原始資料。',
+  freeSolarDataAgreedOn: '已於{date}同意',
+  freeSolarDataWithdrawn: '從現在起不再儲存。已儲存的原始資料將在5天後刪除。',
   freeSolarTermsName: 'Upstage 服務條款',
   freeSolarTermsPress: '按下 [{button}] 即視為同意{terms}。',
   // every language but Korean carries the English text until then

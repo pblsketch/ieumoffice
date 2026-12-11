@@ -255,7 +255,8 @@ export const he = {
   freeSolarOfferOther: 'לחבר AI אחר',
   // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
   freeSolarCollector: 'הגורם האוסף: Upstage',
-  freeSolarNoticeLead: 'במהלך השימוש ב-Solar Free נאסף המידע הבא באופן אוטומטי.',
+  freeSolarNoticeLead:
+    'לצורך מתן Solar Free נאסף המידע הבא באופן אוטומטי, בין אם הסכמתם ובין אם לא.',
   freeSolarNoticeItems:
     'פריטים: פרטי חיבור (IP), אסימון התקנה של האפליקציה, רישומי שימוש בשירות\nמטרה: אימות Solar Free, ניהול מגבלת השימוש, מניעת שימוש לרעה\nתקופת שמירה: שנה אחת',
   freeSolarPrivacyPolicy: 'מדיניות הפרטיות',
@@ -272,6 +273,8 @@ export const he = {
   freeSolarDataDetails: 'פרטים',
   freeSolarDataWithdraw:
     'אפשר לכבות זאת בהגדרות בכל עת. אחרי הכיבוי לא נשמר עוד דבר, והנתונים המקוריים שנשמרו נמחקים אחרי 5 ימים.',
+  freeSolarDataAgreedOn: 'ההסכמה ניתנה ב-{date}',
+  freeSolarDataWithdrawn: 'מעכשיו לא נשמר דבר. הנתונים המקוריים שנשמרו יימחקו בעוד 5 ימים.',
   freeSolarTermsName: 'תנאי השירות של Upstage',
   freeSolarTermsPress: 'לחיצה על [{button}] נחשבת להסכמה ל{terms}.',
   // every language but Korean carries the English text until then

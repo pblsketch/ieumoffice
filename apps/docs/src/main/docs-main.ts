@@ -220,6 +220,7 @@ import {
   subscriptionStreamCallbacks,
   withMeteredAccepted,
   withFreePartnerDataConsent,
+  withoutFreePartnerWithdrawal,
   withFreePartnerOn,
   withSubscriptionOff,
   type AiRunTexts,
@@ -4616,13 +4617,17 @@ export function registerAiIpc(): void {
       broadcastAiSettingsChanged()
     },
     setDataConsent: (consent) => {
-      writeAiSettingsFile(
-        withFreePartnerDataConsent(
-          readJson<unknown>(SETTINGS_PATH(), {}),
-          consent,
-          new Date().toISOString(),
-        ),
+      const next = withFreePartnerDataConsent(
+        readJson<unknown>(SETTINGS_PATH(), {}),
+        consent,
+        new Date().toISOString(),
       )
+      writeAiSettingsFile(next)
+      broadcastAiSettingsChanged()
+      return next.freePartnerDataConsent
+    },
+    clearWithdrawalPending: () => {
+      writeAiSettingsFile(withoutFreePartnerWithdrawal(readJson<unknown>(SETTINGS_PATH(), {})))
       broadcastAiSettingsChanged()
     },
     writeSettings: writeRendererAiSettings,

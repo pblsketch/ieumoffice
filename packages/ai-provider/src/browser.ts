@@ -219,6 +219,7 @@ export {
   UPSTAGE_TERMS_URL,
   FREE_PARTNER_CONSENT_VERSION,
   nextFreePartnerDataConsent,
+  freePartnerDataConsentInForce,
   freePartnerDataAllowed,
   freePartnerDataConsentOf,
   freePartnerEnableResultOf,

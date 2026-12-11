@@ -9,7 +9,10 @@
  *   the app starts with it on, and when Settings asks (`refresh`), never on a
  *   timer.
  * - The two consent boxes (Upstage may keep the requests) are saved here and
- *   handed to the client at once: the next request follows them.
+ *   handed to the client at once: the next request follows them. Unticking
+ *   from both ticked tells the service once (the withdrawal notice); one that
+ *   could not be sent is kept in the settings file and sent again at the next
+ *   start or the next request.
  */
 import { ipcMain, shell, webContents } from 'electron'
 import { safeExternalUrl } from '@genoffice/electron-utils'
@@ -21,6 +24,7 @@ import {
   UPSTAGE_KEY_PAGE,
   UPSTAGE_PRIVACY_URL,
   UPSTAGE_TERMS_URL,
+  freePartnerDataConsentInForce,
   freePartnerDataConsentOf,
   freePartnerOn,
   withUpstageKey,
@@ -31,6 +35,7 @@ import type {
   FreePartnerDataConsent,
   FreePartnerEnableResult,
   FreePartnerStatus,
+  StoredFreePartnerDataConsent,
   UpstageKeyResult,
 } from '@genoffice/ai-provider/browser'
 import {
@@ -46,8 +51,10 @@ export interface FreeSolarIpcDeps {
   readSettings: () => AiSettings
   /** saves the switch (and the selection with it) and tells every window */
   setOn: (on: boolean) => void
-  /** saves the two consent boxes (with the time) and tells every window */
-  setDataConsent: (consent: FreePartnerDataConsent) => void
+  /** saves the two consent boxes (with the times) and tells every window; answers the stored record */
+  setDataConsent: (consent: FreePartnerDataConsent) => StoredFreePartnerDataConsent | undefined
+  /** the service took the withdrawal notice (or never can): forget that it is pending */
+  clearWithdrawalPending?: (() => void) | undefined
   /** checks, writes and announces new settings; false when they were refused */
   writeSettings: (settings: AiSettings) => boolean
   /** checks a pasted Upstage key; the real check unless a test hands in its own */
@@ -64,12 +71,17 @@ export function registerFreeSolarIpc(deps: FreeSolarIpcDeps): FreePartnerClient 
   const client = new FreePartnerClient({
     store: createFreePartnerTokenFileStore(deps.dataDir),
     onChange: broadcast,
+    onWithdrawalSettled: () => deps.clearWithdrawalPending?.(),
   })
   setFreePartnerClient(client)
 
   // the switch and the consent boxes as the file has them; the first quota look waits for the app to be up
   const startSettings = deps.readSettings()
-  client.setDataConsent(freePartnerDataConsentOf(startSettings.freePartnerDataConsent))
+  const startConsent = startSettings.freePartnerDataConsent
+  // ticks under another wording version count as off until ticked again
+  client.setDataConsent(freePartnerDataConsentInForce(startConsent), startConsent?.agreedAt)
+  // a withdrawal that could not be sent last time goes at start, unless AI features are off
+  if (startConsent?.withdrawalPending && aiFeaturesOn()) void client.setWithdrawalPending(true)
   const startOn = freePartnerOn(startSettings)
   void client.setEnabled(startOn).then(() => {
     if (startOn && aiFeaturesOn()) void client.refreshQuota().catch(() => undefined)
@@ -107,8 +119,10 @@ export function registerFreeSolarIpc(deps: FreeSolarIpcDeps): FreePartnerClient 
     FREE_PARTNER_IPC_CHANNELS.dataConsent,
     (_event, input: unknown): FreePartnerStatus => {
       const consent = freePartnerDataConsentOf(input)
-      deps.setDataConsent(consent)
-      client.setDataConsent(consent)
+      const record = deps.setDataConsent(consent)
+      client.setDataConsent(consent, record?.agreedAt)
+      // from both ticked to not: tell the service once (kept and sent later if this fails)
+      if (record?.withdrawalPending && aiFeaturesOn()) void client.setWithdrawalPending(true)
       return client.status()
     },
   )

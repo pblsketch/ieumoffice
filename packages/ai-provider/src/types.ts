@@ -474,6 +474,8 @@ export interface AiSettings {
         version?: string | undefined
         agreedAt?: string | undefined
         withdrawnAt?: string | undefined
+        /** the service has not taken the withdrawal notice yet */
+        withdrawalPending?: true | undefined
       }
     | undefined
   /**

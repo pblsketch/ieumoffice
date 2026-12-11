@@ -278,7 +278,8 @@ export const ja = {
   freeSolarOfferOther: '別の AI を接続',
   // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
   freeSolarCollector: '収集者：Upstage',
-  freeSolarNoticeLead: 'Solar Free のご利用にあたり、次の情報が自動的に収集されます。',
+  freeSolarNoticeLead:
+    'Solar Free の提供のため、同意の有無にかかわらず次の情報が自動的に収集されます。',
   freeSolarNoticeItems:
     '項目：接続情報（IP）、アプリのインストールトークン、サービス利用記録\n目的：Solar Free の認証、利用上限の管理、不正利用の防止\n保有期間：1年',
   freeSolarPrivacyPolicy: 'プライバシーポリシー',
@@ -295,6 +296,8 @@ export const ja = {
   freeSolarDataDetails: '詳しく',
   freeSolarDataWithdraw:
     '設定でいつでもオフにできます。オフにするとそれ以降は保存せず、5日が過ぎると保存された元のデータを削除します。',
+  freeSolarDataAgreedOn: '{date}に同意済み',
+  freeSolarDataWithdrawn: '今後は保存しません。保存された元のデータは5日後に削除します。',
   freeSolarTermsName: 'Upstage 利用規約',
   freeSolarTermsPress: '[{button}] を押すと、{terms}に同意したものとみなします。',
   // every language but Korean carries the English text until then

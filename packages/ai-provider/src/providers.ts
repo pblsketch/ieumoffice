@@ -773,6 +773,7 @@ export function sanitizeFreePartnerDataConsent(raw: unknown): AiSettings['freePa
     ...text('version'),
     ...text('agreedAt'),
     ...text('withdrawnAt'),
+    ...(value.withdrawalPending === true ? { withdrawalPending: true as const } : {}),
   }
 }
 

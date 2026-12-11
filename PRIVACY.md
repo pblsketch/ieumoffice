@@ -154,6 +154,18 @@ it is on and chosen as the AI. No other connection switches to it by itself.
   - You may refuse either; refusing does not limit your use of Solar Free. You
     can turn them off in Settings at any time: from then on nothing is stored,
     and the stored original data is deleted after 5 days.
+  - **When you untick a box after both were ticked**, the app tells Upstage
+    once that you withdrew (`POST /v1/data-collection/withdrawals`, with the
+    install token and nothing else). This request uses none of today's free
+    conversations. If it cannot be sent (no network, a server error), the app
+    remembers it in its settings file and sends it again at the next start or
+    before the next Solar Free request, until Upstage takes it. Nothing is sent
+    if you never ticked both, if Solar Free never had a token, or when you
+    only turn Solar Free off. The card then says that nothing is stored from
+    now on and that the stored original data will be deleted in 5 days; while
+    both are ticked it shows the day you agreed.
+  - If the consent wording changes, earlier ticks no longer count: the boxes
+    show unticked and nothing is stored until you tick them again.
   - The boxes ticked on a start screen are the same ones Settings shows. The
     app's settings file keeps the choice (`freePartnerDataConsent`: the two
     boxes, the version of the wording, when a box was last ticked and last

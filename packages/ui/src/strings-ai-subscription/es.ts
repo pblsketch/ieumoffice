@@ -282,7 +282,8 @@ export const es = {
   freeSolarOfferOther: 'Conectar otra IA',
   // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
   freeSolarCollector: 'Recopila: Upstage',
-  freeSolarNoticeLead: 'Al usar Solar Free se recopila automáticamente la siguiente información.',
+  freeSolarNoticeLead:
+    'Para prestar Solar Free, la siguiente información se recopila automáticamente, con independencia de su consentimiento.',
   freeSolarNoticeItems:
     'Datos: información de conexión (IP), token de instalación de la aplicación, registros de uso del servicio\nFinalidad: autenticación de Solar Free, gestión del límite de uso, prevención del uso indebido\nPlazo de conservación: 1 año',
   freeSolarPrivacyPolicy: 'Política de privacidad',
@@ -300,6 +301,9 @@ export const es = {
   freeSolarDataDetails: 'Detalles',
   freeSolarDataWithdraw:
     'Puede desactivarlo en Configuración en cualquier momento. Después ya no se guarda nada y los datos originales guardados se eliminan a los 5 días.',
+  freeSolarDataAgreedOn: 'Aceptado el {date}',
+  freeSolarDataWithdrawn:
+    'A partir de ahora no se guarda nada. Los datos originales guardados se eliminarán en 5 días.',
   freeSolarTermsName: 'los términos de servicio de Upstage',
   freeSolarTermsPress: 'Al pulsar [{button}], acepta {terms}.',
   // every language but Korean carries the English text until then

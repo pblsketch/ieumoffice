@@ -274,7 +274,8 @@ export const tr = {
   freeSolarOfferOther: 'Başka bir yapay zekâ bağla',
   // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
   freeSolarCollector: 'Toplayan: Upstage',
-  freeSolarNoticeLead: 'Solar Free kullanılırken aşağıdaki bilgiler otomatik olarak toplanır.',
+  freeSolarNoticeLead:
+    'Solar Free hizmetinin sunulması için aşağıdaki bilgiler, onay verip vermemenizden bağımsız olarak otomatik toplanır.',
   freeSolarNoticeItems:
     'Öğeler: bağlantı bilgileri (IP), uygulama kurulum belirteci, hizmet kullanım kayıtları\nAmaç: Solar Free kimlik doğrulaması, kullanım sınırı yönetimi, kötüye kullanımın önlenmesi\nSaklama süresi: 1 yıl',
   freeSolarPrivacyPolicy: 'Gizlilik Politikası',
@@ -291,6 +292,9 @@ export const tr = {
   freeSolarDataDetails: 'Ayrıntılar',
   freeSolarDataWithdraw:
     'Bunu Ayarlar’dan istediğiniz zaman kapatabilirsiniz. Kapattıktan sonra hiçbir şey saklanmaz ve saklanan özgün veriler 5 gün sonra silinir.',
+  freeSolarDataAgreedOn: '{date} tarihinde onaylandı',
+  freeSolarDataWithdrawn:
+    'Bundan sonra hiçbir şey saklanmaz. Saklanan özgün veriler 5 gün sonra silinir.',
   freeSolarTermsName: 'Upstage Hizmet Koşulları',
   freeSolarTermsPress: '[{button}] düğmesine basarak {terms}nı kabul etmiş sayılırsınız.',
   // every language but Korean carries the English text until then

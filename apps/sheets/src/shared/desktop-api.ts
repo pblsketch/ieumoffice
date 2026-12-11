@@ -2893,6 +2893,7 @@ export const aiSettingsInputSchema = z
         version: z.string().max(40).optional(),
         agreedAt: z.string().max(40).optional(),
         withdrawnAt: z.string().max(40).optional(),
+        withdrawalPending: z.literal(true).optional(),
       })
       .strict()
       .optional(),

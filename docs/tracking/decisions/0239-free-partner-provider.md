@@ -43,6 +43,12 @@
     - 약관 줄: "[단추 이름] 단추를 누르면 업스테이지 이용약관에 동의하는 것으로 봅니다."(`freeSolarTermsPress`, 이용약관은 링크). 단추 이름은 그 화면의 실제 단추 문구를 넣는다.
     - 링크는 창마다 `window.ieumFreeSolar.openPage('terms' | 'privacy')`로 뒷단이 정해 둔 두 주소만 시스템 브라우저로 연다.
     - 창에 Solar Free 브리지가 없으면(옛 preload) 시작 내용을 보이지 못하므로 첫 실행 답은 예전처럼 누르면 켠다. 브리지는 모든 앱 창에 있다.
+13. **동의를 끄면 서버에 철회를 알린다.** 서버 연동 문서의 `POST /v1/data-collection/withdrawals`(설치 토큰, body 없음, 성공 204, 하루 횟수에서 빼지 않음)를 쓴다.
+    - 부르는 때: 두 칸이 모두 켜져 있던(대화 요청에 헤더를 붙이던) 상태에서 하나라도 꺼질 때 한 번. 처음부터 둘 다 켜지 않았으면 부르지 않는다. Solar Free를 끄기만 하면 부르지 않는다. 토큰이 없으면(발급받은 적이 없으면) 부르지 않고 남겨 두지도 않는다.
+    - 기록: `freePartnerDataConsent.withdrawalPending`(뒷단만 씀, `nextFreePartnerDataConsent`가 켬). 클라이언트(`FreePartnerClient.setWithdrawalPending`·`flushWithdrawal`)가 보내고, 204·400·토큰 없음이면 `onWithdrawalSettled`로 지운다(`withoutFreePartnerWithdrawal`). 네트워크 오류·5xx·그 밖의 답은 남겨 두고 다음 앱 시작(AI 기능이 켜져 있을 때)이나 다음 Solar Free 요청(대화, 남은 횟수 조회) 전에 다시 보낸다. `401 token_invalid`면 대화와 같은 재발급 규칙(연속 1회)으로 새 토큰을 받아 다시 보낸다.
+    - 화면: 두 칸이 모두 켜져 있으면 칸 아래에 "〈날짜〉에 동의함"(`agreedAt`, 화면 언어의 날짜 꼴), 끈 직후에는 "지금부터 저장하지 않습니다. 저장된 원본 데이터는 5일 뒤 지웁니다."를 그 화면에 있는 동안 보인다. 토큰이 없을 때(켜기 전 시작 화면)는 이 줄을 보이지 않는다.
+    - 고지의 첫 문장은 "Solar Free 제공을 위해 다음 정보가 동의 여부와 관계없이 자동으로 수집됩니다."로, 고지와 선택 동의가 다르다는 뜻을 22개 언어 모두에 넣는다.
+    - 문구 판: 저장된 `version`이 `FREE_PARTNER_CONSENT_VERSION`(한 곳, 지금 `2026-12-11`)과 다르면 두 칸을 꺼진 것으로 다룬다(`freePartnerDataConsentInForce`: 헤더 없음, 칸은 꺼짐으로 보임). 다시 체크하면 새 판으로 기록한다. 판이 달라 꺼진 것으로 다룬 칸은 철회 알림을 부르지 않는다.
 
 ## 버린 대안
 

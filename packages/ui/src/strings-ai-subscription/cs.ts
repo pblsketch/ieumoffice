@@ -274,7 +274,8 @@ export const cs = {
   freeSolarOfferOther: 'Připojit jinou AI',
   // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
   freeSolarCollector: 'Údaje shromažďuje: Upstage',
-  freeSolarNoticeLead: 'Při používání Solar Free se automaticky shromažďují tyto údaje.',
+  freeSolarNoticeLead:
+    'K poskytování Solar Free se tyto údaje shromažďují automaticky bez ohledu na váš souhlas.',
   freeSolarNoticeItems:
     'Údaje: informace o připojení (IP), instalační token aplikace, záznamy o používání služby\nÚčel: ověření Solar Free, správa limitu používání, prevence zneužití\nDoba uchování: 1 rok',
   freeSolarPrivacyPolicy: 'Zásady ochrany osobních údajů',
@@ -291,6 +292,8 @@ export const cs = {
   freeSolarDataDetails: 'Podrobnosti',
   freeSolarDataWithdraw:
     'V Nastavení to můžete kdykoli vypnout. Poté se už nic neukládá a uložená původní data se po 5 dnech smažou.',
+  freeSolarDataAgreedOn: 'Souhlas udělen {date}',
+  freeSolarDataWithdrawn: 'Od teď se nic neukládá. Uložená původní data se smažou za 5 dní.',
   freeSolarTermsName: 'podmínkami služby Upstage',
   freeSolarTermsPress: 'Stisknutím [{button}] souhlasíte s {terms}.',
   // every language but Korean carries the English text until then

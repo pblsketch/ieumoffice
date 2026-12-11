@@ -2,7 +2,10 @@ import React, { useEffect, useRef, useState } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import {
   FREE_PARTNER_NO_DATA_CONSENT,
+  FREE_PARTNER_OFF_STATUS,
+  freePartnerDataAllowed,
   type FreePartnerDataConsent,
+  type FreePartnerStatus,
   type FreeSolarBridge,
 } from '@genoffice/ai-provider/browser'
 import { aiSubscriptionText, type AiSubscriptionStringKey } from './strings-ai-subscription'
@@ -24,13 +27,22 @@ import './ai-subscription.css'
  *   Upstage's terms.
  */
 
-/** The boxes as the main process has them; a tick is saved at once and the answer shown */
+/**
+ * The boxes as the main process has them; a tick is saved at once and the
+ * answer shown. Also when both were ticked (`agreedAt`, while both are), and
+ * whether the person just unticked from both on this screen with a token in
+ * place (`withdrawn`): the main process then tells the service, and the
+ * screen says what that means until both are ticked again.
+ */
 export function useFreeSolarDataConsent(bridge: FreeSolarBridge | undefined): {
   readonly consent: FreePartnerDataConsent
+  readonly agreedAt: string | undefined
+  readonly withdrawn: boolean
   readonly saving: boolean
   readonly save: (next: FreePartnerDataConsent) => void
 } {
-  const [consent, setConsent] = useState<FreePartnerDataConsent>(FREE_PARTNER_NO_DATA_CONSENT)
+  const [status, setStatus] = useState<FreePartnerStatus>(FREE_PARTNER_OFF_STATUS)
+  const [withdrawn, setWithdrawn] = useState(false)
   const [saving, setSaving] = useState(false)
   const latest = useRef(0)
   // a window's bridge is a new object on every call: hold the latest, subscribe once
@@ -41,31 +53,54 @@ export function useFreeSolarDataConsent(bridge: FreeSolarBridge | undefined): {
     const bridge = held.current
     if (!bridge) return
     let live = true
-    void bridge.status().then((status) => {
-      if (live && latest.current === 0)
-        setConsent(status.dataConsent ?? FREE_PARTNER_NO_DATA_CONSENT)
+    void bridge.status().then((next) => {
+      if (live && latest.current === 0) setStatus(next)
     })
-    const off = bridge.onChanged((status) => {
-      if (live) setConsent(status.dataConsent ?? FREE_PARTNER_NO_DATA_CONSENT)
+    const off = bridge.onChanged((next) => {
+      if (live) setStatus(next)
     })
     return () => {
       live = false
       off()
     }
   }, [present])
+  const consent = status.dataConsent ?? FREE_PARTNER_NO_DATA_CONSENT
   const save = (next: FreePartnerDataConsent) => {
     const bridge = held.current
     if (!bridge) return
     const ticket = ++latest.current
-    setConsent(next)
+    const before = status
+    if (freePartnerDataAllowed(consent) && !freePartnerDataAllowed(next) && before.ready) {
+      setWithdrawn(true)
+    } else if (freePartnerDataAllowed(next)) setWithdrawn(false)
+    setStatus({ ...before, dataConsent: next, dataConsentAgreedAt: undefined })
     setSaving(true)
-    void bridge.setDataConsent(next).then((status) => {
+    void bridge.setDataConsent(next).then((answer) => {
       if (ticket !== latest.current) return
-      setConsent(status.dataConsent ?? FREE_PARTNER_NO_DATA_CONSENT)
+      setStatus(answer)
       setSaving(false)
     })
   }
-  return { consent, saving, save }
+  return {
+    consent,
+    agreedAt: freePartnerDataAllowed(consent) ? status.dataConsentAgreedAt : undefined,
+    withdrawn,
+    saving,
+    save,
+  }
+}
+
+/** An ISO time as the screen language writes a date; the text itself when it does not read */
+export function freeSolarConsentDate(lang: Lang, iso: string): string {
+  const time = Date.parse(iso)
+  if (Number.isNaN(time)) return iso
+  try {
+    return new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'long', day: 'numeric' }).format(
+      time,
+    )
+  } catch {
+    return iso.slice(0, 10)
+  }
 }
 
 function lines(text: string): React.JSX.Element {
@@ -151,7 +186,7 @@ export function FreeSolarConsent({
   readonly disabled?: boolean | undefined
 }): React.JSX.Element {
   const t = (k: AiSubscriptionStringKey) => aiSubscriptionText(lang, k)
-  const { consent, saving, save } = useFreeSolarDataConsent(bridge)
+  const { consent, agreedAt, withdrawn, saving, save } = useFreeSolarDataConsent(bridge)
   const both = consent.personal && consent.use
   const off = disabled || saving
   const item = (
@@ -207,6 +242,18 @@ export function FreeSolarConsent({
         <PageLink bridge={bridge} page="privacy">
           {t('freeSolarPrivacyPolicy')}
         </PageLink>,
+      )}
+      {agreedAt && (
+        <p className="ai-sub-terms-text" data-consent-note="agreed">
+          {aiSubscriptionText(lang, 'freeSolarDataAgreedOn', {
+            date: freeSolarConsentDate(lang, agreedAt),
+          })}
+        </p>
+      )}
+      {withdrawn && (
+        <p className="ai-sub-terms-text" data-consent-note="withdrawn" role="status">
+          {t('freeSolarDataWithdrawn')}
+        </p>
       )}
       <p className="ai-sub-terms-text">{t('freeSolarDataWithdraw')}</p>
     </div>

@@ -66,9 +66,12 @@ export const UPSTAGE_PRIVACY_URL = 'https://www.upstage.ai/privacy-policy'
 export type UpstagePage = 'terms' | 'privacy'
 
 /**
- * The version of the notice and consent wording on screen, saved with a tick
- * so the settings file says which wording was agreed to. Change it whenever
- * the `freeSolarNotice*` or `freeSolarData*` wording changes in meaning.
+ * The version of the notice and consent wording on screen (the server
+ * integration document's version), saved with a tick so the settings file
+ * says which wording was agreed to. The one place it is set: change it
+ * whenever the `freeSolarNotice*` or `freeSolarData*` wording changes in
+ * meaning, and every stored tick under another version reads as off until
+ * the person ticks again (`freePartnerDataConsentInForce`).
  */
 export const FREE_PARTNER_CONSENT_VERSION = '2026-12-11'
 
@@ -83,39 +86,59 @@ export interface FreePartnerDataConsent {
 /**
  * As the settings file keeps it: the two boxes, when they last changed (`at`),
  * the wording version a box was last ticked under, when a box was last ticked
- * (`agreedAt`) and when one was last unticked (`withdrawnAt`), all ISO times.
- * Written by the main process only; never sent anywhere.
+ * (`agreedAt`) and when one was last unticked (`withdrawnAt`), all ISO times,
+ * and whether the service still has to be told of a withdrawal
+ * (`withdrawalPending`). Written by the main process only; never sent anywhere.
  */
 export interface StoredFreePartnerDataConsent extends FreePartnerDataConsent {
   at?: string | undefined
   version?: string | undefined
   agreedAt?: string | undefined
   withdrawnAt?: string | undefined
+  withdrawalPending?: true | undefined
+}
+
+/**
+ * The boxes as they count now: what was ticked under another wording version
+ * (or none) is off, so no header is sent and the boxes show unticked until the
+ * person ticks them again under the current wording.
+ */
+export function freePartnerDataConsentInForce(
+  stored: StoredFreePartnerDataConsent | null | undefined,
+): FreePartnerDataConsent {
+  return stored?.version === FREE_PARTNER_CONSENT_VERSION
+    ? freePartnerDataConsentOf(stored)
+    : FREE_PARTNER_NO_DATA_CONSENT
 }
 
 /**
  * The record after the person set the boxes to `next` at `at`: a box going on
  * stamps the wording version and `agreedAt`, a box going off stamps
- * `withdrawnAt`; the other stamps are kept.
+ * `withdrawnAt`; the other stamps are kept. Going from both ticked (requests
+ * carried the header) to not both marks a withdrawal for the service
+ * (`withdrawalPending`), kept until the main process clears it once told.
  */
 export function nextFreePartnerDataConsent(
   previous: StoredFreePartnerDataConsent | null | undefined,
   next: FreePartnerDataConsent,
   at: string,
 ): StoredFreePartnerDataConsent {
-  const before = freePartnerDataConsentOf(previous)
+  const before = freePartnerDataConsentInForce(previous)
   const after = freePartnerDataConsentOf(next)
   const ticked = (!before.personal && after.personal) || (!before.use && after.use)
   const unticked = (before.personal && !after.personal) || (before.use && !after.use)
+  const withdrew = freePartnerDataAllowed(before) && !freePartnerDataAllowed(after)
   const version = ticked ? FREE_PARTNER_CONSENT_VERSION : previous?.version
   const agreedAt = ticked ? at : previous?.agreedAt
   const withdrawnAt = unticked ? at : previous?.withdrawnAt
+  const pending = withdrew || previous?.withdrawalPending === true
   return {
     ...after,
     at,
     ...(version ? { version } : {}),
     ...(agreedAt ? { agreedAt } : {}),
     ...(withdrawnAt ? { withdrawnAt } : {}),
+    ...(pending ? { withdrawalPending: true as const } : {}),
   }
 }
 
@@ -654,6 +677,8 @@ export interface FreePartnerStatus {
   policyOff?: true | undefined
   /** the two consent boxes, when either is ticked; absent = both off */
   dataConsent?: FreePartnerDataConsent | undefined
+  /** when the boxes were last ticked (ISO time), while both are; for "agreed on <date>" */
+  dataConsentAgreedAt?: string | undefined
 }
 
 export const FREE_PARTNER_OFF_STATUS: FreePartnerStatus = { on: false, ready: false, busy: false }
@@ -686,12 +711,19 @@ export function freePartnerStatusOf(raw: unknown): FreePartnerStatus {
       ? { code: stoppedRaw.code, ...(until !== undefined ? { until } : {}) }
       : undefined
   const consent = freePartnerDataConsentOf(raw.dataConsent)
+  const agreedAt =
+    freePartnerDataAllowed(consent) &&
+    typeof raw.dataConsentAgreedAt === 'string' &&
+    raw.dataConsentAgreedAt.length <= 40
+      ? raw.dataConsentAgreedAt
+      : undefined
   return {
     on: raw.on === true,
     ready: raw.ready === true,
     busy: raw.busy === true,
     ...(raw.policyOff === true ? { policyOff: true as const } : {}),
     ...(consent.personal || consent.use ? { dataConsent: consent } : {}),
+    ...(agreedAt ? { dataConsentAgreedAt: agreedAt } : {}),
     ...(quota ? { quota } : {}),
     ...(stopped ? { stopped } : {}),
   }

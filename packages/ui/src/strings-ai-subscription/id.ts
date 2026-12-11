@@ -272,7 +272,7 @@ export const id = {
   // Solar Free's start screens: the collection notice, the two optional consents and the terms line (wording version FREE_PARTNER_CONSENT_VERSION)
   freeSolarCollector: 'Dikumpulkan oleh: Upstage',
   freeSolarNoticeLead:
-    'Saat Anda memakai Solar Free, informasi berikut dikumpulkan secara otomatis.',
+    'Untuk menyediakan Solar Free, informasi berikut dikumpulkan secara otomatis, terlepas dari persetujuan Anda.',
   freeSolarNoticeItems:
     'Item: informasi koneksi (IP), token instalasi aplikasi, catatan penggunaan layanan\nTujuan: autentikasi Solar Free, pengelolaan batas penggunaan, pencegahan penyalahgunaan\nMasa simpan: 1 tahun',
   freeSolarPrivacyPolicy: 'Kebijakan Privasi',
@@ -289,6 +289,9 @@ export const id = {
   freeSolarDataDetails: 'Detail',
   freeSolarDataWithdraw:
     'Anda bisa mematikannya kapan saja di Pengaturan. Setelah dimatikan, tidak ada lagi yang disimpan, dan data asli yang tersimpan dihapus setelah 5 hari.',
+  freeSolarDataAgreedOn: 'Disetujui pada {date}',
+  freeSolarDataWithdrawn:
+    'Mulai sekarang tidak ada yang disimpan. Data asli yang tersimpan akan dihapus dalam 5 hari.',
   freeSolarTermsName: 'Ketentuan Layanan Upstage',
   freeSolarTermsPress: 'Dengan menekan [{button}], Anda menyetujui {terms}.',
   // every language but Korean carries the English text until then

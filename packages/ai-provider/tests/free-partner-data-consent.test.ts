@@ -7,6 +7,7 @@ import {
   FREE_SOLAR_BRIDGE_KEY,
   freePartnerDataAllowed,
   freeSolarBridge,
+  freePartnerDataConsentInForce,
   nextFreePartnerDataConsent,
   freePartnerDataConsentOf,
   freePartnerStatusOf,
@@ -290,20 +291,54 @@ describe('Solar Free data consent: the record', () => {
       version: FREE_PARTNER_CONSENT_VERSION,
       agreedAt: t1,
       withdrawnAt: t2,
+      withdrawalPending: true,
     })
+    // ticking again later does not take back a withdrawal the service has not heard yet
     const again = nextFreePartnerDataConsent(off, { personal: true, use: true }, t3)
-    expect(again).toMatchObject({ agreedAt: t3, withdrawnAt: t2 })
+    expect(again).toMatchObject({ agreedAt: t3, withdrawnAt: t2, withdrawalPending: true })
   })
 
-  it('saving the same boxes moves only the time; an old wording version is replaced by a new tick', () => {
-    const old = { personal: true, use: false, version: '2026-01-01', agreedAt: t1, at: t1 }
-    expect(nextFreePartnerDataConsent(old, { personal: true, use: false }, t2)).toEqual({
-      ...old,
+  it('only going from both ticked to not marks a withdrawal for the service', () => {
+    const one = nextFreePartnerDataConsent(undefined, { personal: true, use: false }, t1)
+    const none = nextFreePartnerDataConsent(one, { personal: false, use: false }, t2)
+    expect(none.withdrawnAt).toBe(t2)
+    expect(none.withdrawalPending).toBeUndefined()
+    const both = nextFreePartnerDataConsent(undefined, { personal: true, use: true }, t1)
+    expect(
+      nextFreePartnerDataConsent(both, { personal: false, use: false }, t2).withdrawalPending,
+    ).toBe(true)
+  })
+
+  it('saving the same boxes moves only the time', () => {
+    const current = {
+      personal: true,
+      use: false,
+      version: FREE_PARTNER_CONSENT_VERSION,
+      agreedAt: t1,
+      at: t1,
+    }
+    expect(nextFreePartnerDataConsent(current, { personal: true, use: false }, t2)).toEqual({
+      ...current,
       at: t2,
     })
-    expect(nextFreePartnerDataConsent(old, { personal: true, use: true }, t2).version).toBe(
-      FREE_PARTNER_CONSENT_VERSION,
-    )
+  })
+
+  it('ticks under another wording version count as off: no header, and ticking again is a new agreement', () => {
+    const old = { personal: true, use: true, version: '2026-01-01', agreedAt: t1, at: t1 }
+    expect(freePartnerDataConsentInForce(old)).toEqual({ personal: false, use: false })
+    expect(freePartnerDataConsentInForce({ personal: true, use: true })).toEqual({
+      personal: false,
+      use: false,
+    })
+    expect(
+      freePartnerDataConsentInForce({ ...old, version: FREE_PARTNER_CONSENT_VERSION }),
+    ).toEqual({ personal: true, use: true })
+    const again = nextFreePartnerDataConsent(old, { personal: true, use: true }, t2)
+    expect(again).toMatchObject({ version: FREE_PARTNER_CONSENT_VERSION, agreedAt: t2 })
+    // the old ticks were not in force, so leaving them is no withdrawal
+    expect(
+      nextFreePartnerDataConsent(old, { personal: false, use: false }, t2).withdrawalPending,
+    ).toBeUndefined()
   })
 
   it('both off from nothing records no agreement at all', () => {
@@ -312,5 +347,144 @@ describe('Solar Free data consent: the record', () => {
       use: false,
       at: t1,
     })
+  })
+})
+
+describe('Solar Free data consent: the withdrawal notice', () => {
+  const WITHDRAW = `${BASE}/v1/data-collection/withdrawals`
+  const NEW_TOKEN = 'ppt1.ieum-office.1.ghijkl.1796480000.macmacmac'
+
+  /** a service whose withdrawal answers come from `answers` in turn (then 204) */
+  function withdrawalService(answers: Array<number | 'network' | 'token_invalid'> = []) {
+    const urls: string[] = []
+    const calls: RequestInit[] = []
+    const fetch = vi.fn(async (url: string, init: RequestInit) => {
+      urls.push(url)
+      calls.push(init)
+      if (url.endsWith('/v1/installs')) {
+        return new Response(JSON.stringify({ token: NEW_TOKEN }), { status: 200 })
+      }
+      if (url === WITHDRAW) {
+        const answer = answers.shift() ?? 204
+        if (answer === 'network') throw new TypeError('fetch failed')
+        if (answer === 'token_invalid') {
+          return new Response(
+            JSON.stringify({ error: { code: 'token_invalid', message: 'x', type: 'x' } }),
+            { status: 401 },
+          )
+        }
+        return new Response(answer === 204 ? null : '{}', { status: answer })
+      }
+      return url.endsWith('/v1/quota') ? quotaBody() : sse('ok')
+    })
+    return { urls, calls, fetch }
+  }
+
+  async function clientOn(
+    service: ReturnType<typeof withdrawalService>,
+    token: string | null = TOKEN,
+  ) {
+    const settled = vi.fn()
+    const c = new FreePartnerClient({
+      store: createFreePartnerTokenMemoryStore(token ? { baseUrl: BASE, token } : undefined),
+      baseUrl: BASE,
+      fetch: service.fetch,
+      sleep: async () => true,
+      onWithdrawalSettled: settled,
+    })
+    await c.setEnabled(true)
+    return { c, settled }
+  }
+  const withdrawals = (urls: string[]) => urls.filter((u) => u === WITHDRAW).length
+
+  it('sends one POST with the token, no body and no consent header; 204 settles it', async () => {
+    const service = withdrawalService()
+    const { c, settled } = await clientOn(service)
+    c.setDataConsent({ personal: true, use: true })
+    await c.setWithdrawalPending(true)
+    expect(service.urls).toEqual([WITHDRAW])
+    const init = service.calls[0]!
+    expect(init.method).toBe('POST')
+    expect(init.body).toBeUndefined()
+    expect(new Headers(init.headers as HeadersInit).get('authorization')).toBe(`Bearer ${TOKEN}`)
+    expect(dataHeaderOf(init)).toBeUndefined()
+    expect(settled).toHaveBeenCalledOnce()
+    // settled: chats and quota looks send no more notices
+    await c.chat(chatInit())
+    await c.chat(chatInit())
+    await c.refreshQuota()
+    expect(withdrawals(service.urls)).toBe(1)
+  })
+
+  it('a network error or a 5xx keeps it; the next Solar Free request sends it first', async () => {
+    const service = withdrawalService(['network', 503])
+    const { c, settled } = await clientOn(service)
+    await c.setWithdrawalPending(true)
+    expect(settled).not.toHaveBeenCalled()
+    await c.refreshQuota()
+    expect(settled).not.toHaveBeenCalled()
+    await c.chat(chatInit())
+    expect(settled).toHaveBeenCalledOnce()
+    expect(service.urls).toEqual([
+      WITHDRAW,
+      WITHDRAW,
+      `${BASE}/v1/quota`,
+      WITHDRAW,
+      `${BASE}/v1/chat/completions`,
+    ])
+  })
+
+  it('400 (the service takes no withdrawals) settles it without trying again', async () => {
+    const service = withdrawalService([400])
+    const { c, settled } = await clientOn(service)
+    await c.setWithdrawalPending(true)
+    expect(settled).toHaveBeenCalledOnce()
+    await c.chat(chatInit())
+    expect(withdrawals(service.urls)).toBe(1)
+  })
+
+  it('with no token nothing is sent, and there is nothing left to send', async () => {
+    const service = withdrawalService()
+    const { c, settled } = await clientOn(service, null)
+    await c.setWithdrawalPending(true)
+    expect(service.urls).toEqual([])
+    expect(settled).toHaveBeenCalledOnce()
+  })
+
+  it('token_invalid: one new token, then the notice again with it', async () => {
+    const service = withdrawalService(['token_invalid', 204])
+    const { c, settled } = await clientOn(service)
+    await c.setWithdrawalPending(true)
+    expect(service.urls).toEqual([WITHDRAW, `${BASE}/v1/installs`, WITHDRAW])
+    expect(new Headers(service.calls[2]!.headers as HeadersInit).get('authorization')).toBe(
+      `Bearer ${NEW_TOKEN}`,
+    )
+    expect(settled).toHaveBeenCalledOnce()
+  })
+
+  it('token_invalid twice in a row: no second new token, kept for later', async () => {
+    const service = withdrawalService(['token_invalid', 'token_invalid'])
+    const { c, settled } = await clientOn(service)
+    await c.setWithdrawalPending(true)
+    expect(service.urls.filter((u) => u.endsWith('/v1/installs'))).toHaveLength(1)
+    expect(settled).not.toHaveBeenCalled()
+  })
+
+  it('nothing pending: requests carry on with no notice at all', async () => {
+    const service = withdrawalService()
+    const { c } = await clientOn(service)
+    await c.chat(chatInit())
+    await c.refreshQuota()
+    expect(withdrawals(service.urls)).toBe(0)
+  })
+
+  it('the status carries the agreed date only while both boxes are ticked', async () => {
+    const service = withdrawalService()
+    const { c } = await clientOn(service)
+    c.setDataConsent({ personal: true, use: true }, '2026-12-12T01:00:00.000Z')
+    expect(c.status().dataConsentAgreedAt).toBe('2026-12-12T01:00:00.000Z')
+    expect(freePartnerStatusOf(c.status()).dataConsentAgreedAt).toBe('2026-12-12T01:00:00.000Z')
+    c.setDataConsent({ personal: true, use: false }, '2026-12-12T01:00:00.000Z')
+    expect(c.status().dataConsentAgreedAt).toBeUndefined()
   })
 })
