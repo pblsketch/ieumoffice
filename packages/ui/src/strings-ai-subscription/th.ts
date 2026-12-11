@@ -281,6 +281,7 @@ export const th = {
   freeSolarDataDetails: 'รายละเอียด',
   freeSolarDataWithdraw:
     'ปิดได้ทุกเมื่อในการตั้งค่า เมื่อปิดแล้วจะไม่เก็บอีก และจะลบข้อมูลต้นฉบับที่เก็บไว้เมื่อครบ 5 วัน',
+  freeSolarDataNoDrive: 'ระหว่างที่ให้ความยินยอม จะไม่ส่งไฟล์ Google ไดรฟ์ไปยัง Solar Free',
   freeSolarDataAgreedOn: 'ยินยอมเมื่อ {date}',
   freeSolarDataWithdrawn: 'นับจากนี้จะไม่เก็บอีก ข้อมูลต้นฉบับที่เก็บไว้จะถูกลบใน 5 วัน',
   freeSolarTermsName: 'ข้อกำหนดการให้บริการของ Upstage',

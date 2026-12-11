@@ -304,6 +304,8 @@ export const nl = {
   freeSolarDataDetails: 'Meer details',
   freeSolarDataWithdraw:
     'Je kunt dit altijd uitzetten in Instellingen. Daarna wordt niets meer opgeslagen en worden de opgeslagen oorspronkelijke gegevens na 5 dagen verwijderd.',
+  freeSolarDataNoDrive:
+    'Zolang de toestemming aanstaat, worden Google Drive-bestanden niet naar Solar Free gestuurd.',
   freeSolarDataAgreedOn: 'Ingestemd op {date}',
   freeSolarDataWithdrawn:
     'Vanaf nu wordt niets meer opgeslagen. De opgeslagen oorspronkelijke gegevens worden over 5 dagen verwijderd.',

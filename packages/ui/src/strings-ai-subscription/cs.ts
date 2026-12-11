@@ -292,6 +292,8 @@ export const cs = {
   freeSolarDataDetails: 'Podrobnosti',
   freeSolarDataWithdraw:
     'V Nastavení to můžete kdykoli vypnout. Poté se už nic neukládá a uložená původní data se po 5 dnech smažou.',
+  freeSolarDataNoDrive:
+    'Dokud je souhlas zapnutý, soubory z Disku Google se do Solar Free neposílají.',
   freeSolarDataAgreedOn: 'Souhlas udělen {date}',
   freeSolarDataWithdrawn: 'Od teď se nic neukládá. Uložená původní data se smažou za 5 dní.',
   freeSolarTermsName: 'podmínkami služby Upstage',

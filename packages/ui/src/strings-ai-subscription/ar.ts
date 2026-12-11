@@ -282,6 +282,7 @@ export const ar = {
   freeSolarDataDetails: 'التفاصيل',
   freeSolarDataWithdraw:
     'يمكنك إيقاف ذلك من الإعدادات في أي وقت. بعد الإيقاف لا يُحفظ شيء، وتُحذف البيانات الأصلية المحفوظة بعد 5 أيام.',
+  freeSolarDataNoDrive: 'ما دامت موافقتك مفعّلة، لا تُرسل ملفات Google Drive إلى Solar Free.',
   freeSolarDataAgreedOn: 'تمت الموافقة في {date}',
   freeSolarDataWithdrawn: 'من الآن لا يُحفظ شيء. ستُحذف البيانات الأصلية المحفوظة خلال 5 أيام.',
   freeSolarTermsName: 'شروط خدمة Upstage',

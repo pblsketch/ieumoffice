@@ -273,6 +273,7 @@ export const he = {
   freeSolarDataDetails: 'פרטים',
   freeSolarDataWithdraw:
     'אפשר לכבות זאת בהגדרות בכל עת. אחרי הכיבוי לא נשמר עוד דבר, והנתונים המקוריים שנשמרו נמחקים אחרי 5 ימים.',
+  freeSolarDataNoDrive: 'כל עוד ההסכמה מופעלת, קבצי Google Drive לא נשלחים ל-Solar Free.',
   freeSolarDataAgreedOn: 'ההסכמה ניתנה ב-{date}',
   freeSolarDataWithdrawn: 'מעכשיו לא נשמר דבר. הנתונים המקוריים שנשמרו יימחקו בעוד 5 ימים.',
   freeSolarTermsName: 'תנאי השירות של Upstage',

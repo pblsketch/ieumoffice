@@ -255,6 +255,7 @@ export const zh = {
     '项目：对话内容中包含的个人信息\n目的：服务诊断、模型评估、模型训练\n电话号码、电子邮件等个人信息会先遮盖再保存。\n保存期限：1年\n您可以拒绝同意，拒绝后使用 Solar Free 不受任何限制。',
   freeSolarDataDetails: '详情',
   freeSolarDataWithdraw: '可以随时在设置中关闭。关闭后不再保存，5天后删除已保存的原始数据。',
+  freeSolarDataNoDrive: '同意开启期间，不会将 Google 云端硬盘文件发送给 Solar Free。',
   freeSolarDataAgreedOn: '已于{date}同意',
   freeSolarDataWithdrawn: '从现在起不再保存。已保存的原始数据将在5天后删除。',
   freeSolarTermsName: 'Upstage 服务条款',

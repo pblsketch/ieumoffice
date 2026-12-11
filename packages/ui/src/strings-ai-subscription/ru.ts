@@ -298,6 +298,7 @@ export const ru = {
   freeSolarDataDetails: 'Подробнее',
   freeSolarDataWithdraw:
     'Это можно отключить в Настройках в любой момент. После этого ничего не сохраняется, а сохранённые исходные данные удаляются через 5 дней.',
+  freeSolarDataNoDrive: 'Пока согласие включено, файлы Google Диска не отправляются в Solar Free.',
   freeSolarDataAgreedOn: 'Согласие дано {date}',
   freeSolarDataWithdrawn:
     'С этого момента ничего не сохраняется. Сохранённые исходные данные будут удалены через 5 дней.',

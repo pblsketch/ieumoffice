@@ -256,6 +256,9 @@ export function FreeSolarConsent({
         </p>
       )}
       <p className="ai-sub-terms-text">{t('freeSolarDataWithdraw')}</p>
+      <p className="ai-sub-terms-text" data-consent-note="drive">
+        {t('freeSolarDataNoDrive')}
+      </p>
     </div>
   )
 }

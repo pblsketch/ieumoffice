@@ -235,6 +235,9 @@ describe('FreeSolarSection', () => {
     expect(consent.textContent).toContain(
       '설정에서 언제든 끌 수 있습니다. 끄면 그 뒤로 저장하지 않고, 5일이 지나면 저장된 원본 데이터를 지웁니다.',
     )
+    expect(consent.querySelector('[data-consent-note="drive"]')!.textContent).toBe(
+      '동의를 켠 동안에는 Google 드라이브 파일을 Solar Free로 보내지 않습니다.',
+    )
     const boxes = [...consent.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
     expect(boxes.map((b) => b.checked)).toEqual([false, false, false])
     expect(start.querySelector('[data-free-solar-terms]')!.textContent).toBe(

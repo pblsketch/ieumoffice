@@ -302,6 +302,8 @@ export const it = {
   freeSolarDataDetails: 'Dettagli',
   freeSolarDataWithdraw:
     'Puoi disattivarlo in qualsiasi momento nelle Impostazioni. Da quel momento non viene salvato più nulla e i dati originali salvati vengono eliminati dopo 5 giorni.',
+  freeSolarDataNoDrive:
+    'Finché il consenso è attivo, i file di Google Drive non vengono inviati a Solar Free.',
   freeSolarDataAgreedOn: 'Accettato il {date}',
   freeSolarDataWithdrawn:
     'Da ora non viene salvato più nulla. I dati originali salvati verranno eliminati tra 5 giorni.',

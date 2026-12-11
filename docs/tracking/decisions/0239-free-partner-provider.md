@@ -49,6 +49,11 @@
     - 화면: 두 칸이 모두 켜져 있으면 칸 아래에 "〈날짜〉에 동의함"(`agreedAt`, 화면 언어의 날짜 꼴), 끈 직후에는 "지금부터 저장하지 않습니다. 저장된 원본 데이터는 5일 뒤 지웁니다."를 그 화면에 있는 동안 보인다. 토큰이 없을 때(켜기 전 시작 화면)는 이 줄을 보이지 않는다.
     - 고지의 첫 문장은 "Solar Free 제공을 위해 다음 정보가 동의 여부와 관계없이 자동으로 수집됩니다."로, 고지와 선택 동의가 다르다는 뜻을 22개 언어 모두에 넣는다.
     - 문구 판: 저장된 `version`이 `FREE_PARTNER_CONSENT_VERSION`(한 곳, 지금 `2026-12-11`)과 다르면 두 칸을 꺼진 것으로 다룬다(`freePartnerDataConsentInForce`: 헤더 없음, 칸은 꺼짐으로 보임). 다시 체크하면 새 판으로 기록한다. 판이 달라 꺼진 것으로 다룬 칸은 철회 알림을 부르지 않는다.
+14. **두 데이터 동의를 켠 Solar Free는 드라이브 규칙에서 무료 연결과 같다(결정 0085).** 두 칸이 모두 켜져 있고 문구 판이 지금 판이면 Upstage가 대화 내용을 저장해 모델 학습에 쓴다. Google Workspace API 정책상 드라이브 자료를 학습하는 서비스에 넘기지 않으므로, 그동안 Solar Free에는 드라이브 파일을 주지 않는다.
+    - 판정은 헤더를 붙이는 조건과 같은 함수(`freePartnerDataConsentInForce` + `freePartnerDataAllowed`)를 쓴 `solarFreeTrains`다(`apps/shell/src/main/drive/drive-consent.ts`). `freeAiInUse`는 사용할 AI가 `upstage-free`이면 이것을 따르고, `createDriveRunGuard.check`는 보낼 때마다 저장된 설정을 다시 읽는다. 동의를 끄면 다음 요청부터 바로 허용된다.
+    - 막는 것은 무료 연결과 같다: 드라이브에서 첨부(이유 `solar-free`), AI의 드라이브 찾기·읽기 도구, 드라이브에서 연 문서나 드라이브 자료가 든 탭의 요청. 거절 문구는 Solar Free 전용이다("Solar Free의 데이터 활용 동의를 켠 동안에는 … 동의를 끄거나 다른 AI를 고르세요", 22개 언어, `solarFreeDocRefusal`·`solarFree`).
+    - 둘 중 하나라도 꺼져 있으면 헤더가 없고 저장하지 않으므로 지금처럼 허용한다. 사람의 Upstage 키(`upstage`)는 이 규칙과 무관하다.
+    - 동의 칸 아래에 "동의를 켠 동안에는 Google 드라이브 파일을 Solar Free로 보내지 않습니다." 한 줄을 둔다(`freeSolarDataNoDrive`, 22개 언어). 동의를 켤 때 따로 묻지는 않는다.
 
 ## 버린 대안
 

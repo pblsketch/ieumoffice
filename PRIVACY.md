@@ -166,6 +166,10 @@ it is on and chosen as the AI. No other connection switches to it by itself.
     both are ticked it shows the day you agreed.
   - If the consent wording changes, earlier ticks no longer count: the boxes
     show unticked and nothing is stored until you tick them again.
+  - While both consents are on, Google Drive files are not sent to Solar Free
+    (see Google Drive below): attaching from Drive and the AI's Drive reading
+    do not run, and a request from a document opened from Drive is refused.
+    Turning either consent off allows them again from the next request.
   - The boxes ticked on a start screen are the same ones Settings shows. The
     app's settings file keeps the choice (`freePartnerDataConsent`: the two
     boxes, the version of the wording, when a box was last ticked and last
@@ -331,6 +335,9 @@ where to turn it off (Claude: Settings → Privacy; ChatGPT and Codex: Settings
 (Gemini, OpenRouter free models) cannot turn training off, so they are never
 given Drive files: attaching from Drive and the AI's Drive reading do not run,
 and an AI request from a tab holding a document opened from Drive is refused.
+Solar Free is treated the same way while both of its optional data consents
+are on, since Upstage then keeps the conversations to train models; with
+either consent off, nothing is stored and Drive files may go to it.
 
 Things the app does with Drive only because you asked: opening a file you
 picked, saving a document you opened from Drive, and, while the AI switch is

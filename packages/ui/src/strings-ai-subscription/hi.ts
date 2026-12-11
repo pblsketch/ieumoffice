@@ -288,6 +288,8 @@ export const hi = {
   freeSolarDataDetails: 'विवरण',
   freeSolarDataWithdraw:
     'आप सेटिंग्स में इसे कभी भी बंद कर सकते हैं। बंद करने के बाद आगे कुछ नहीं सहेजा जाता, और सहेजा गया मूल डेटा 5 दिन बाद हटा दिया जाता है।',
+  freeSolarDataNoDrive:
+    'जब तक सहमति चालू है, Google Drive की फ़ाइलें Solar Free को नहीं भेजी जातीं।',
   freeSolarDataAgreedOn: '{date} को सहमति दी',
   freeSolarDataWithdrawn:
     'अब से कुछ नहीं सहेजा जाएगा। सहेजा गया मूल डेटा 5 दिन में हटा दिया जाएगा।',

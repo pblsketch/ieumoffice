@@ -296,6 +296,7 @@ export const ja = {
   freeSolarDataDetails: '詳しく',
   freeSolarDataWithdraw:
     '設定でいつでもオフにできます。オフにするとそれ以降は保存せず、5日が過ぎると保存された元のデータを削除します。',
+  freeSolarDataNoDrive: '同意している間は、Google ドライブのファイルを Solar Free に送りません。',
   freeSolarDataAgreedOn: '{date}に同意済み',
   freeSolarDataWithdrawn: '今後は保存しません。保存された元のデータは5日後に削除します。',
   freeSolarTermsName: 'Upstage 利用規約',

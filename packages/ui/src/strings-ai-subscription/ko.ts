@@ -282,6 +282,7 @@ export const ko = {
   freeSolarDataDetails: '자세히',
   freeSolarDataWithdraw:
     '설정에서 언제든 끌 수 있습니다. 끄면 그 뒤로 저장하지 않고, 5일이 지나면 저장된 원본 데이터를 지웁니다.',
+  freeSolarDataNoDrive: '동의를 켠 동안에는 Google 드라이브 파일을 Solar Free로 보내지 않습니다.',
   freeSolarDataAgreedOn: '{date}에 동의함',
   freeSolarDataWithdrawn: '지금부터 저장하지 않습니다. 저장된 원본 데이터는 5일 뒤 지웁니다.',
   freeSolarTermsName: '업스테이지 이용약관',

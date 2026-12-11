@@ -298,6 +298,8 @@ export const ms = {
   freeSolarDataDetails: 'Butiran',
   freeSolarDataWithdraw:
     'Anda boleh mematikannya dalam Tetapan pada bila-bila masa. Selepas dimatikan, tiada lagi yang disimpan, dan data asal yang tersimpan dipadam selepas 5 hari.',
+  freeSolarDataNoDrive:
+    'Selagi persetujuan dihidupkan, fail Google Drive tidak dihantar ke Solar Free.',
   freeSolarDataAgreedOn: 'Dipersetujui pada {date}',
   freeSolarDataWithdrawn:
     'Mulai sekarang tiada apa-apa disimpan. Data asal yang tersimpan akan dipadam dalam 5 hari.',

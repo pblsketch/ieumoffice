@@ -307,6 +307,8 @@ export const fr = {
   freeSolarDataDetails: 'Détails',
   freeSolarDataWithdraw:
     "Vous pouvez désactiver ces options à tout moment dans les Paramètres. Ensuite, plus rien n'est enregistré, et les données d'origine enregistrées sont supprimées au bout de 5 jours.",
+  freeSolarDataNoDrive:
+    'Tant que vous consentez, les fichiers Google Drive ne sont pas envoyés à Solar Free.',
   freeSolarDataAgreedOn: 'Accepté le {date}',
   freeSolarDataWithdrawn:
     "Désormais, plus rien n'est enregistré. Les données d'origine enregistrées seront supprimées dans 5 jours.",

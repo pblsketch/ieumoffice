@@ -298,6 +298,8 @@ export const pl = {
   freeSolarDataDetails: 'Szczegóły',
   freeSolarDataWithdraw:
     'Możesz to wyłączyć w Ustawieniach w dowolnej chwili. Potem nic więcej nie jest zapisywane, a zapisane dane źródłowe są usuwane po 5 dniach.',
+  freeSolarDataNoDrive:
+    'Dopóki zgoda jest włączona, pliki z Dysku Google nie są wysyłane do Solar Free.',
   freeSolarDataAgreedOn: 'Zgoda wyrażona {date}',
   freeSolarDataWithdrawn:
     'Od teraz nic nie jest zapisywane. Zapisane dane źródłowe zostaną usunięte za 5 dni.',

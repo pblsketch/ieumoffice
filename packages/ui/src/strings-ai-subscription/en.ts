@@ -289,6 +289,7 @@ export const en = {
   freeSolarDataDetails: 'Details',
   freeSolarDataWithdraw:
     'You can turn these off in Settings at any time. Once off, nothing more is stored, and the stored original data is deleted after 5 days.',
+  freeSolarDataNoDrive: 'While you consent, Google Drive files are not sent to Solar Free.',
   freeSolarDataAgreedOn: 'Agreed on {date}',
   freeSolarDataWithdrawn:
     'From now on nothing is stored. The stored original data will be deleted in 5 days.',

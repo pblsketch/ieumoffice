@@ -292,6 +292,7 @@ export const tr = {
   freeSolarDataDetails: 'Ayrıntılar',
   freeSolarDataWithdraw:
     'Bunu Ayarlar’dan istediğiniz zaman kapatabilirsiniz. Kapattıktan sonra hiçbir şey saklanmaz ve saklanan özgün veriler 5 gün sonra silinir.',
+  freeSolarDataNoDrive: 'Onay açıkken Google Drive dosyaları Solar Free’ye gönderilmez.',
   freeSolarDataAgreedOn: '{date} tarihinde onaylandı',
   freeSolarDataWithdrawn:
     'Bundan sonra hiçbir şey saklanmaz. Saklanan özgün veriler 5 gün sonra silinir.',

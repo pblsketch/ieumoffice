@@ -182,7 +182,7 @@ import {
 } from '../shared/editor-choice'
 import { startMcpHub } from './mcp-client/hub-app'
 import type { McpHub } from './mcp-client/hub'
-import { freeAiInUse } from './drive/drive-consent'
+import { freeAiInUse, solarFreeTrains } from './drive/drive-consent'
 import { registerOutboundIpc } from './outbound-confirm'
 import { projectSkillsAllowed, projectSkillsView, setProjectSkills } from './agent/project-skills'
 import {
@@ -724,6 +724,7 @@ import {
 } from '@genoffice/ai-provider/agent-session'
 import { normalizeAgentPrefs } from '../shared/agent-api'
 import {
+  FREE_PARTNER_ID,
   droppedSkillSourceOf,
   normalizeAiSettings,
   setAiProxyRouteResolver,
@@ -11522,6 +11523,10 @@ app.whenReady().then(async () => {
       ),
     parse: (path) => parseFileToText(path),
     freeAi: () => freeAiInUse(readStoredAiSettings()),
+    solarFreeTrains: () => {
+      const settings = readStoredAiSettings()
+      return settings.provider === FREE_PARTNER_ID && solarFreeTrains(settings)
+    },
     documentOf: (id) =>
       (tabManager?.describeWebContents(id) ?? detachedDocumentFor(id))?.filePath ?? null,
   })

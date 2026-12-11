@@ -292,6 +292,7 @@ export const vi = {
   freeSolarDataDetails: 'Chi tiết',
   freeSolarDataWithdraw:
     'Bạn có thể tắt trong Cài đặt bất cứ lúc nào. Khi tắt, sẽ không lưu thêm nữa, và dữ liệu gốc đã lưu sẽ bị xóa sau 5 ngày.',
+  freeSolarDataNoDrive: 'Trong khi bạn đồng ý, tệp Google Drive sẽ không được gửi tới Solar Free.',
   freeSolarDataAgreedOn: 'Đã đồng ý ngày {date}',
   freeSolarDataWithdrawn: 'Từ giờ sẽ không lưu nữa. Dữ liệu gốc đã lưu sẽ bị xóa sau 5 ngày.',
   freeSolarTermsName: 'Điều khoản dịch vụ của Upstage',

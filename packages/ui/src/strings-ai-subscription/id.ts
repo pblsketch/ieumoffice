@@ -289,6 +289,7 @@ export const id = {
   freeSolarDataDetails: 'Detail',
   freeSolarDataWithdraw:
     'Anda bisa mematikannya kapan saja di Pengaturan. Setelah dimatikan, tidak ada lagi yang disimpan, dan data asli yang tersimpan dihapus setelah 5 hari.',
+  freeSolarDataNoDrive: 'Selama Anda menyetujui, file Google Drive tidak dikirim ke Solar Free.',
   freeSolarDataAgreedOn: 'Disetujui pada {date}',
   freeSolarDataWithdrawn:
     'Mulai sekarang tidak ada yang disimpan. Data asli yang tersimpan akan dihapus dalam 5 hari.',
