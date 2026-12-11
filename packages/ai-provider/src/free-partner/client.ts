@@ -215,7 +215,10 @@ export class FreePartnerClient {
     this.changed()
   }
 
-  /** the request's headers with the token, and the consent header only when both boxes are ticked */
+  /**
+   * A chat request's headers with the token, and the consent header only when
+   * both boxes are ticked. Only chat requests carry it: the quota check never does.
+   */
   private authorized(init: RequestInit, token: string): RequestInit {
     return withBearer(init, token, freePartnerDataAllowed(this.dataConsent))
   }
@@ -377,9 +380,10 @@ export class FreePartnerClient {
     const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     const response = await this.fetch(
       `${this.baseUrl}/v1/quota`,
-      this.authorized(
+      withBearer(
         { method: 'GET', signal: signal ? AbortSignal.any([signal, timeout]) : timeout },
         token,
+        false,
       ),
     )
     const text = await response.text().catch(() => '')

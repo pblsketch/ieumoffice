@@ -43,11 +43,13 @@ function quotaBody(): Response {
 /** a fake service that answers every chat and quota request and keeps what was sent */
 function fakeService() {
   const calls: RequestInit[] = []
+  const urls: string[] = []
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
     calls.push(init)
+    urls.push(url)
     return url.endsWith('/v1/quota') ? quotaBody() : sse('ok')
   })
-  return { calls, fetch }
+  return { calls, urls, fetch }
 }
 
 /** the header's value on a request, whatever its case; undefined when absent */
@@ -87,14 +89,30 @@ describe('Solar Free data consent: the request header', () => {
     expect(c.status().dataConsent).toBeUndefined()
   })
 
-  it('sends X-Data-Collection: allow only with both boxes ticked', async () => {
+  it('sends X-Data-Collection: allow on a chat request only with both boxes ticked', async () => {
     const service = fakeService()
     const c = await onClient(service)
     c.setDataConsent({ personal: true, use: true })
     await c.chat(chatInit())
     await c.refreshQuota()
-    for (const init of service.calls) expect(dataHeaderOf(init)).toBe('allow')
+    expect(service.urls).toEqual([`${BASE}/v1/chat/completions`, `${BASE}/v1/quota`])
+    expect(dataHeaderOf(service.calls[0]!)).toBe('allow')
     expect(c.status().dataConsent).toEqual({ personal: true, use: true })
+  })
+
+  it.each([
+    { personal: false, use: false },
+    { personal: true, use: false },
+    { personal: false, use: true },
+    { personal: true, use: true },
+  ])('never sends the header with the quota check: %o', async (consent) => {
+    const service = fakeService()
+    const c = await onClient(service)
+    c.setDataConsent(consent)
+    await c.refreshQuota()
+    expect(service.urls).toEqual([`${BASE}/v1/quota`])
+    expect(dataHeaderOf(service.calls[0]!)).toBeUndefined()
+    expect(service.calls[0]!.headers).toHaveProperty('Authorization', `Bearer ${TOKEN}`)
   })
 
   it.each([
