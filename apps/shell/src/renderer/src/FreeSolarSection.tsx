@@ -26,8 +26,9 @@ import { freeSolarRowView } from './free-solar'
  * on the subscription cards' own parts. Turned on only by the person's press;
  * the main process asks for the install token then and never hands it here.
  * Once on, the card shows today's free requests and the row for the person's
- * own Upstage key; with that key connected, it says the key bills their
- * account and offers to disconnect it (back to Solar Free). Before the first
+ * own Upstage key. A connected key sits under the free part, not in its place:
+ * it says the key bills their account and offers to disconnect it, while the
+ * free part keeps its own [Turn on]/[Turn off], so both can be picked. Before the first
  * turn-on the card shows the start part every start screen shares (the
  * collection notice, the two optional boxes, the terms line naming [Turn on]);
  * once on, the notice folds and the boxes stay, both off unless ticked.
@@ -92,6 +93,17 @@ export function FreeSolarSection({
     : connected
       ? t(view.inUse ? 'freeSolarStatusInUse' : 'freeSolarStatusOn')
       : t('freeSolarStatusOff')
+  const turnOff = (
+    <button
+      type="button"
+      className="ai-sub-link"
+      data-action="turn-off"
+      disabled={view.busy}
+      onClick={() => void press(false)}
+    >
+      {t('freeSolarTurnOff')}
+    </button>
+  )
   return (
     <>
       <h4 className="set-pane-subtitle set-sub-title">{t('freeSolarSectionTitle')}</h4>
@@ -100,42 +112,26 @@ export function FreeSolarSection({
         className="ai-sub-card"
         data-free-solar=""
         data-tone={connected && !view.busy ? 'ok' : 'neutral'}
-        data-state={view.ownKey ? 'own-key' : view.on ? 'on' : 'off'}
+        data-state={view.on ? 'on' : 'off'}
+        data-own-key={view.ownKey ? '' : undefined}
       >
         <div className="ai-sub-card-head">
           <span className="ai-sub-card-name">{FREE_SOLAR_NAME}</span>
-          {connected && (
-            <span
-              className="ai-sub-guide-badge"
-              data-badge={view.ownKey ? 'own-key' : 'guideBadgeReady'}
-            >
-              {t(view.ownKey ? 'freeSolarBadgeKey' : 'freeSolarBadgeFree')}
+          {view.on && (
+            <span className="ai-sub-guide-badge" data-badge="guideBadgeReady">
+              {t('freeSolarBadgeFree')}
+            </span>
+          )}
+          {view.ownKey && (
+            <span className="ai-sub-guide-badge" data-badge="own-key">
+              {t('freeSolarBadgeKey')}
             </span>
           )}
           <span className="ai-sub-card-status" role="status" data-note="state">
             {statusText}
           </span>
         </div>
-        {view.ownKey ? (
-          <>
-            <p className="ai-sub-note">{t('freeSolarKeyInUse')}</p>
-            <p className="ai-sub-note" data-note="provided-by">
-              {t('freeSolarProvidedBy')}
-            </p>
-            {bridge && (
-              <div className="ai-sub-actions">
-                <button
-                  type="button"
-                  className="ai-sub-btn"
-                  data-action="disconnect-key"
-                  onClick={() => void bridge.disconnectKey()}
-                >
-                  {t('freeSolarKeyDisconnect')}
-                </button>
-              </div>
-            )}
-          </>
-        ) : view.on ? (
+        {view.on ? (
           <>
             {view.quota && (
               <p className="ai-sub-note" data-note="quota">
@@ -151,23 +147,8 @@ export function FreeSolarSection({
                 <FreeSolarConsent lang={lang} bridge={bridge} />
               </>
             )}
-            {bridge && (
-              // folded at first: a key bills the person's own account, so the
-              // free card leads and the key field waits for a press
-              <details className="set-intg-details" data-free-solar-key="">
-                <summary>{t('freeSolarKeyOpen')}</summary>
-                <FreeSolarKeyRow lang={lang} bridge={bridge} />
-              </details>
-            )}
-            <button
-              type="button"
-              className="ai-sub-link"
-              data-action="turn-off"
-              disabled={view.busy}
-              onClick={() => void press(false)}
-            >
-              {t('freeSolarTurnOff')}
-            </button>
+            {/* with a key below, [Turn off] stays with the free part it turns off */}
+            {view.ownKey && turnOff}
           </>
         ) : (
           <>
@@ -197,6 +178,35 @@ export function FreeSolarSection({
             </div>
           </>
         )}
+        {view.ownKey ? (
+          // the person's own key sits beside the free part, so both can be picked
+          <div className="ai-sub-own-key" data-free-solar-key="connected">
+            <p className="ai-sub-note">{t('freeSolarKeyInUse')}</p>
+            {bridge && (
+              <div className="ai-sub-actions">
+                <button
+                  type="button"
+                  className="ai-sub-btn"
+                  data-action="disconnect-key"
+                  onClick={() => void bridge.disconnectKey()}
+                >
+                  {t('freeSolarKeyDisconnect')}
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          view.on &&
+          bridge && (
+            // folded at first: a key bills the person's own account, so the
+            // free card leads and the key field waits for a press
+            <details className="set-intg-details" data-free-solar-key="">
+              <summary>{t('freeSolarKeyOpen')}</summary>
+              <FreeSolarKeyRow lang={lang} bridge={bridge} />
+            </details>
+          )
+        )}
+        {view.on && !view.ownKey && turnOff}
       </div>
       {view.problem && (
         <div className="set-sub-failed" role="alert" data-provider="upstage-free">
