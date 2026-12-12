@@ -538,6 +538,17 @@
   align-self: stretch;
 }
 
+/* the person's own Upstage key, under Solar Free's free part on the same card */
+.ai-sub-own-key {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: stretch;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
 .ai-sub-key-head {
   display: flex;
   align-items: baseline;

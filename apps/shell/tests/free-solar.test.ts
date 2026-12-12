@@ -40,18 +40,27 @@ const ownKey = () => {
 }
 
 describe('the Solar Free card', () => {
-  it('shows today’s requests only while on and without an own key', () => {
+  it('shows today’s requests while on, with or without an own key', () => {
     expect(freeSolarRowView('ko', ON, null, false, freeInUse())).toEqual({
       on: true,
       busy: false,
       ownKey: false,
+      freeInUse: true,
+      keyInUse: false,
       inUse: true,
       quota: { remaining: 90, limit: 100 },
     })
     expect(freeSolarRowView('ko', { ...ON, on: false }, null, false).quota).toBeUndefined()
+    // the own key sits beside Solar Free: the free count stays
     const keyed = freeSolarRowView('ko', ON, null, false, ownKey())
-    expect(keyed).toMatchObject({ ownKey: true, inUse: true })
-    expect(keyed.quota).toBeUndefined()
+    expect(keyed).toMatchObject({ ownKey: true, freeInUse: false, keyInUse: true, inUse: true })
+    expect(keyed.quota).toEqual({ remaining: 90, limit: 100 })
+    // with a key and Solar Free picked, the free connection is the one in use
+    const both = freeSolarRowView('ko', ON, null, false, {
+      ...ownKey(),
+      provider: FREE_PARTNER_ID,
+    })
+    expect(both).toMatchObject({ ownKey: true, freeInUse: true, keyInUse: false })
   })
 
   it('words a failed turn-on and a stop in the screen language', () => {
@@ -169,17 +178,42 @@ describe('FreeSolarSection', () => {
     const { bridge } = install(async () => ({ ok: true, status: ON }), ON)
     act(() => root.render(createElement(FreeSolarSection, { lang: 'ko', settings: ownKey() })))
     await flush()
-    expect(card().querySelector('.ai-sub-guide-badge')!.textContent).toBe('키 사용')
+    const badges = [...card().querySelectorAll('.ai-sub-guide-badge')].map((b) => b.textContent)
+    expect(badges).toEqual(['무료', '키 사용'])
     expect(card().textContent).toContain(
       '내 Upstage 키 · 하루 한도 없음, Upstage 계정에 요금이 나갑니다',
     )
-    expect(card().querySelector('[data-note="quota"]')).toBeNull()
+    // Solar Free stays on beside the key: its count and its [Turn off]
+    expect(card().querySelector('[data-note="quota"]')).not.toBeNull()
+    const off = card().querySelector('[data-action="turn-off"]')!
+    const keyPart = card().querySelector('.ai-sub-own-key')!
+    // [Turn off] belongs to the free part: it comes before the key block, not after it
+    expect(off.compareDocumentPosition(keyPart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(card().querySelector('details[data-free-solar-key]')).toBeNull()
     expect(card().querySelectorAll('[data-note="provided-by"]')).toHaveLength(1)
     await act(async () =>
       card().querySelector<HTMLButtonElement>('[data-action="disconnect-key"]')!.click(),
     )
     expect(bridge.disconnectKey).toHaveBeenCalledOnce()
+  })
+
+  it('with the own key and Solar Free off: [Turn on] is still there', async () => {
+    install(async () => ({ ok: true, status: ON }))
+    const keyOnly = ownKey()
+    act(() =>
+      root.render(
+        createElement(FreeSolarSection, {
+          lang: 'ko',
+          settings: { ...keyOnly, freePartnerOn: false },
+        }),
+      ),
+    )
+    await flush()
+    expect(card().querySelector('[data-action="turn-on"]')).not.toBeNull()
+    expect(card().querySelector('[data-action="disconnect-key"]')).not.toBeNull()
+    expect(card().querySelector('[data-free-solar-start]')).not.toBeNull()
+    const badges = [...card().querySelectorAll('.ai-sub-guide-badge')].map((b) => b.textContent)
+    expect(badges).toEqual(['키 사용'])
   })
 
   it('names Upstage under the description as a plain note, before the button', async () => {
