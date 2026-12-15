@@ -47,7 +47,7 @@ jobs:
     # run on the Intel pool instead (input runner): the same two packages,
     # cross-built, but only the Intel app is launched
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 90
+    timeout-minutes: 210
     env:
       # package the Intel dmg/zip beside the arm64 ones (decision 0065)
       GENOFFICE_MAC_X64: '1'
