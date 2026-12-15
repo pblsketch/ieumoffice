@@ -123,7 +123,7 @@ describe('BUILTIN_SKILL_STRINGS', () => {
     const notice = readFileSync(join(__dirname, '../../../NOTICE'), 'utf8')
     const commit = notice
       .split('- hangeul-gosu: https://github.com/yoorrard/hangeul-gosu, repository root,\n')[1]
-      ?.match(/^  based on commit ([0-9a-f]{40}) \(/)?.[1]
+      ?.match(/^ {2}based on commit ([0-9a-f]{40}) \(/)?.[1]
     expect(commit).toBeDefined()
     expect(byName('hangeul-gosu')).toEqual({
       name: 'hangeul-gosu',
