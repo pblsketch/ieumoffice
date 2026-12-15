@@ -842,3 +842,5 @@ export {
   type StalledRunSummaryLabels,
   type StalledRunSummaryTool,
 } from './strings-stalled-summary'
+
+export { usePanelDocuments } from './use-panel-documents'
