@@ -66,6 +66,7 @@ jobs:
         if: steps.candidate.outputs.tree
         run: |
           npm ci --ignore-scripts
+          npm test -w packages/ui -- tests/builtin-skills-strings.test.ts
           npm test -w apps/shell -- tests/user-skills-gosu-builtin.test.ts tests/gosu-build.test.ts
       - name: Generate and check three HWPX documents with the bundled Python
         id: documents
