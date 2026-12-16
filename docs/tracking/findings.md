@@ -1,5 +1,12 @@
 # 풀리지 않은 문제
 
+## 슬라이드 AI: 표나 차트를 넣은 직후 "문서가 실행 전과 같다"는 잘못된 안내가 붙는다
+
+- **조건.** 2026-12-17 슬라이드 인포그래픽 가짜 모델 실기기 시험. 한 실행의 첫 편집이 `apply_ops`의 `addTable`이거나 `insert_infographic`의 예시 도넛 차트였을 때.
+- **보이는 것.** 도구 결과 끝에 "after this edit the document is exactly as it was earlier in this request … Do not repeat them"가 붙었다. 덱은 실제로 바뀌었다. 같은 시험의 다른 넣기(묶음 넣기, 표를 차트로 바꾸기)에는 붙지 않았다.
+- **왜 중요한가.** 실제 모델은 이 안내를 믿고 표 칸 채우기 같은 다음 걸음을 멈추거나, 넣기가 실패했다고 사용자에게 말할 수 있다.
+- **지금 못 푸는 이유.** 원인은 인포그래픽이 아니라 맴돌기 막기(#858)의 문서 상태 읽기로 보인다. 슬라이드 AI 창의 `documentState`가 `access.getSlides()`, 곧 화면이 다시 그려질 때만 바뀌는 `slidesRef`를 읽는다. 도구가 `applyDeck`으로 새 덱을 넘긴 직후 화면이 아직 다시 그려지지 않았으면 실행 전 덱을 읽는다. 고치려면 `AiPanel.tsx`의 `applyDeck`·`applySlide`가 덱을 바로 기억하게 바꿔야 하는데, 모든 슬라이드 AI 도구의 읽기에 닿으므로 이번 작업 범위 밖으로 남긴다.
+
 ## HTML: AI의 인쇄 쪽 측정(`check_pages`)이 자동 시험 실행에서 매번 실패했다
 
 - **조건.** 2026-12-16 HTML 인포그래픽 실기기 시험. 빌드한 앱을 Playwright `_electron`과 격리한 데이터 폴더(`GENOFFICE_USER_DATA`, `GENOFFICE_E2E=1`)로 띄우고 실제 Claude 구독으로 A4 보고서를 만들게 했다.

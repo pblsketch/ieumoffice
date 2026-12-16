@@ -17,6 +17,7 @@ import {
   type SlideInfographicResult,
 } from '../src/renderer/ai/infographics'
 import { contrastRatio } from '../src/renderer/ai/infographics/color'
+import { estimateSlideTextWidth } from '../src/renderer/ai/infographics/text'
 import { GROUP_NAME_LANGS } from '../src/renderer/ai/infographics/names'
 
 const EMU_PER_PT = 12700
@@ -429,6 +430,41 @@ describe('placeSlideInfographic: content rules', () => {
       expectInside(result, box)
       expectNoTextOverlap(result)
     }
+  })
+
+  it('never breaks a number or its unit over two lines: it steps down a size instead', () => {
+    // two headline numbers beside the text of a page: the cards are narrow
+    const box = { x: 640, y: 150, w: 560, h: 500 }
+    const result = place(
+      req('kpi', [
+        row({ label: '연간 방문자', value: 128400, unit: '명' }),
+        row({ label: '신규 회원', value: 3250, unit: '명' }),
+      ]),
+      {},
+      box,
+    )
+    expect(result.ok).toBe(true)
+    for (const element of elementsOf(result)) {
+      const insetPt = (element.bodyPr?.insetsEmu.l ?? 0) / EMU_PER_PT
+      const widthPt = element.offset.cx / EMU_PER_PT - 2 * insetPt
+      for (const para of element.paragraphs ?? [])
+        for (const run of para.runs)
+          for (const word of run.text.split(/\s+/).filter((w) => /\d/.test(w)))
+            expect(
+              estimateSlideTextWidth(word, run.fontSize, '', run.bold),
+              `"${word}" at ${run.fontSize}pt in ${Math.round(widthPt)}pt`,
+            ).toBeLessThanOrEqual(widthPt)
+    }
+    expectInside(result, box)
+  })
+
+  it('refuses a number too wide for its column at 14pt rather than breaking it', () => {
+    const result = place(
+      req('kpi', [row({ label: '예산', value: 123456789012, unit: '원' })]),
+      {},
+      { x: 0, y: 0, w: 120, h: 400 },
+    )
+    expect(result.ok).toBe(false)
   })
 
   it('refuses content that does not fit at 14pt and says how much room it needs', () => {

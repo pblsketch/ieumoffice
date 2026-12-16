@@ -60,7 +60,9 @@ export interface WrapResult {
 /**
  * Breaks a text into lines no wider than `maxWidthPt`, the way a slide text
  * box wraps: at spaces first, inside a word only when the word alone is wider
- * than a line. Line breaks in the text start a new line.
+ * than a line. Line breaks in the text start a new line. A word holding a
+ * digit (a value with its unit, a year) is never broken: one that is wider
+ * than a line does not fit, so the layout takes a smaller size or refuses.
  */
 export function wrapSlideText(
   text: string,
@@ -83,6 +85,8 @@ export function wrapSlideText(
         line = word
         continue
       }
+      // "128,4" over "00명" reads as two numbers
+      if (/\p{Nd}/u.test(word)) fits = false
       for (const char of word) {
         if (line && width(line + char) > maxWidthPt) {
           lines.push(line)

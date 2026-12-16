@@ -459,6 +459,32 @@ function elementOp(
   return { op: 'addElement', target, ...body, ...(paragraphs ? { paragraphs } : {}) }
 }
 
+/** Text compared without white space: a laid-out line drops the space it wrapped at. */
+const squash = (text: string) => text.replace(/\s+/g, '')
+
+/** The text of a laid-out element. */
+function bodyText(body: InfographicElementBody): string {
+  return squash((body.paragraphs ?? []).map((p) => p.runs.map((r) => r.text).join('')).join(''))
+}
+
+/** The durable id of the last top-level text element on a slide with this text, skipping `taken`. */
+function textNodeId(
+  slide: RenderSlide | undefined,
+  text: string,
+  taken: ReadonlySet<string>,
+): string | null {
+  const nodes = slide?.nodes ?? []
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const node = nodes[i]!
+    if (node.type !== 'shape' && node.type !== 'text') continue
+    const id = node.durableId ?? node.sourceId
+    if (taken.has(id)) continue
+    const own = (node.text?.lines ?? []).map((line) => line.runs.map((r) => r.text).join(''))
+    if (squash(own.join('')) === text) return id
+  }
+  return null
+}
+
 export type InsertResult =
   | { ok: true; created: string[]; slides: RenderSlide[] | null }
   | {
@@ -468,12 +494,35 @@ export type InsertResult =
       restored: boolean
     }
 
+/** The durable id of the element an id names among these nodes; null when none has one. */
+function durableIdIn(nodes: readonly RenderNode[], id: string): string | null {
+  for (const node of nodes) {
+    if (node.sourceId === id || node.durableId === id) return node.durableId ?? null
+    if (node.type === 'group') {
+      const hit = durableIdIn(node.children, id)
+      if (hit) return hit
+    }
+  }
+  return null
+}
+
+/**
+ * The ids to hold an element by across transactions: its durable id where it
+ * has one. A parse-time id changes whenever the page is parsed again (a chart
+ * insert does that), so the ids of elements inserted or named earlier would
+ * no longer find them.
+ */
+export function durableIds(slide: RenderSlide | undefined, ids: readonly string[]): string[] {
+  return ids.map((id) => (slide ? durableIdIn(slide.nodes, id) : null) ?? id)
+}
+
 /**
  * Inserts prepared infographics on one slide: a group's shapes (batches of
  * at most 50 ops), then the group of the returned ids, then its name; a
  * chart with its style and the caption under it. With `replace`, those
- * elements are deleted last. When a step fails, everything inserted so far is
- * deleted again, so the deck is left as it was.
+ * elements are deleted last; name them by durable id (`durableIds`). When a
+ * step fails, everything inserted so far is deleted again, so the deck is
+ * left as it was. Elements are held by durable id between transactions.
  */
 export async function insertInfographics(args: {
   slideIndex: number
@@ -494,7 +543,10 @@ export async function insertInfographics(args: {
       slides = r.slides
       args.onDeck?.(r.slides)
     }
-    return r.records ?? []
+    const page = r.slides?.[slideIndex]
+    return (r.records ?? []).map((rec) =>
+      rec.created ? { ...rec, created: durableIds(page, rec.created) } : rec,
+    )
   }
   try {
     for (const item of args.items) {
@@ -519,7 +571,14 @@ export async function insertInfographics(args: {
         }
         await run([{ op: 'renameElement', target: { ...target, el: top }, name: placed.groupName }])
       } else {
+        // The caption goes in before the chart: inserting the chart parses the page
+        // again, and only a parsed text box carries the insets it was written with
+        // (a fresh one is laid out with the default insets until then, which the
+        // layout check reads as overflow). The parse renumbers the caption, so it is
+        // found again by its text.
+        const caption = placed.caption
         const ops: unknown[] = [
+          ...(caption ? [elementOp(target, caption)] : []),
           {
             op: 'addChart',
             target,
@@ -528,9 +587,19 @@ export async function insertInfographics(args: {
             textSizePt: MIN_TEXT_PT,
           },
         ]
-        if (placed.caption) ops.push(elementOp(target, placed.caption))
         const records = await run(ops)
-        created.push(...records.flatMap((rec) => rec.created ?? []))
+        const chartIds = records.at(-1)?.created ?? []
+        created.push(...chartIds)
+        if (caption) {
+          const found = slides
+            ? textNodeId(
+                (slides as RenderSlide[])[slideIndex],
+                bodyText(caption),
+                new Set([...created, ...chartIds]),
+              )
+            : null
+          created.push(...(found ? [found] : (records[0]?.created ?? [])))
+        }
       }
     }
     if (args.replace?.length)

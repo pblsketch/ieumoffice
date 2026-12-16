@@ -19,6 +19,7 @@ import {
 import { conversationInfographicSources } from '../src/renderer/ai/infographic-conversation'
 import {
   detachInfographics,
+  insertInfographics,
   prepareInfographic,
   type InfographicKit,
 } from '../src/renderer/ai/infographic-writes'
@@ -99,10 +100,36 @@ interface FakeDeck {
   /** ops (by name) that fail, counted from the first one sent */
   failOn: Set<string>
   names: Map<string, string>
+  /**
+   * ops after which the page is parsed again, as the engine does after a
+   * chart insert: every element of it gets a new parse-time id, while its
+   * durable id stays
+   */
+  reparseOn: Set<string>
+}
+
+/** The ids an op may name an element by: the parse-time id or the durable one. */
+const matches = (n: RenderNode, id: string) => n.sourceId === id || n.durableId === id
+
+let reparses = 0
+/** New parse-time ids for every element of a page, durable ids kept. */
+function reparse(nodes: RenderNode[], renamed: Map<string, string>): void {
+  reparses++
+  const walk = (list: RenderNode[]) => {
+    for (const n of list) {
+      const next = `${n.sourceId.split('~')[0]}~${reparses}`
+      renamed.set(n.sourceId, next)
+      n.durableId ??= `e_${n.sourceId.split('~')[0]}`
+      n.sourceId = next
+      n.id = next
+      if (n.type === 'group') walk(n.children)
+    }
+  }
+  walk(nodes)
 }
 
 function removeNode(nodes: RenderNode[], id: string): RenderNode | null {
-  const at = nodes.findIndex((n) => n.sourceId === id)
+  const at = nodes.findIndex((n) => matches(n, id))
   if (at >= 0) return nodes.splice(at, 1)[0]!
   for (const n of nodes)
     if (n.type === 'group') {
@@ -125,18 +152,19 @@ function applyOp(deck: FakeDeck, raw: Record<string, unknown>): string[] {
       const paragraphs = (
         raw.paragraphs as Array<{ runs: Array<{ text: string }> }> | undefined
       )?.map((p) => p.runs.map((r) => r.text).join(''))
-      slide.nodes.push(paragraphs?.length ? textNode(id, paragraphs) : textNode(id, []))
+      const node = paragraphs?.length ? textNode(id, paragraphs) : textNode(id, [])
+      slide.nodes.push({ ...node, durableId: `e_${id}` } as RenderNode)
       return [id]
     }
     case 'addChart': {
       const id = `c${nextId++}`
-      slide.nodes.push(chartNode(id))
+      slide.nodes.push({ ...chartNode(id), durableId: `e_${id}` } as RenderNode)
       return [id]
     }
     case 'groupElements': {
       const id = `g${nextId++}`
       const children = (raw.els as string[]).map((el) => removeNode(slide.nodes, el)!)
-      slide.nodes.push(groupNode(id, children))
+      slide.nodes.push({ ...groupNode(id, children), durableId: `e_${id}` } as RenderNode)
       return [id]
     }
     case 'renameElement':
@@ -164,9 +192,18 @@ function fakeTxn(deck: FakeDeck) {
     const before = clone(deck.slides)
     const records: NonNullable<ApplyTxnResult['records']> = []
     try {
+      const renamed = new Map<string, string>()
       for (const raw of req.ops as Array<Record<string, unknown>>) {
         if (deck.failOn.has(String(raw.op))) throw new Error(`op "${String(raw.op)}" failed`)
-        records.push({ op: String(raw.op), created: applyOp(deck, raw) })
+        const created = applyOp(deck, raw)
+        if (deck.reparseOn.has(String(raw.op))) {
+          const slide = deck.slides[(raw.target as { slide: number }).slide]!
+          reparse(slide.nodes, renamed)
+        }
+        // the op that parsed the page reports its element's new id; ids reported
+        // by earlier ops of the transaction are stale from then on, as in the engine
+        records.push({ op: String(raw.op), created: created.map((id) => renamed.get(id) ?? id) })
+        renamed.clear()
       }
     } catch (err) {
       deck.slides = before
@@ -219,7 +256,13 @@ let conv: Conversation
 let removedPages: number[] = []
 
 async function setup(slides: RenderSlide[] = [richSlide()], extra: Partial<DeckAccess> = {}) {
-  deck = { slides: clone(slides), sent: [], failOn: new Set(), names: new Map() }
+  deck = {
+    slides: clone(slides),
+    sent: [],
+    failOn: new Set(),
+    names: new Map(),
+    reparseOn: new Set(),
+  }
   conv = {
     start: await captureDeckStart(deck.slides),
     userTexts: [],
@@ -317,7 +360,7 @@ describe('evidence', () => {
     expect(text.join('|')).not.toContain('999')
     expect(text.join('|')).not.toContain(WITHHELD_MARK)
     const kit = kitFor(
-      { slides: [slide], sent: [], failOn: new Set(), names: new Map() },
+      { slides: [slide], sent: [], failOn: new Set(), names: new Map(), reparseOn: new Set() },
       { start, userTexts: [], messages: [], confirm: vi.fn() },
     )
     const hidden = await prepareInfographic(kit, {
@@ -498,6 +541,94 @@ describe('insert_infographic', () => {
     })
     expect(r.isError).toBe(true)
     expect(deck.slides).toEqual(before)
+  })
+
+  it('replaces an element by the id it was named by, after a chart insert renumbered the page', async () => {
+    const { call } = await setup()
+    conv.userTexts.push('Seoul had 40 stores and Busan had 25 stores')
+    // every element read from a file has a durable id beside its parse-time one
+    for (const n of deck.slides[0]!.nodes) n.durableId = `e_${n.sourceId}`
+    deck.reparseOn.add('addChart')
+    const r = await call('insert_infographic', {
+      slideIndex: 0,
+      box: BOX,
+      request: bar(),
+      replace: ['t3'],
+    })
+    expect(r.isError).toBeFalsy()
+    expect(deck.slides[0]!.nodes.some((n) => n.durableId === 'e_t3' || n.sourceId === 't3')).toBe(
+      false,
+    )
+    expect(deck.slides[0]!.nodes.some((n) => n.type === 'chart')).toBe(true)
+  })
+
+  it('takes out every figure of a page when a later chart insert renumbered the earlier ones', async () => {
+    await setup()
+    conv.userTexts.push('Seoul had 40 stores and Busan had 25 stores')
+    deck.reparseOn.add('addChart')
+    const before = clone(deck.slides)
+    const kit = kitFor(deck, conv)
+    const items = []
+    for (const request of [kpi(), bar(), bar()]) {
+      const r = await prepareInfographic(kit, { request, box: BOX, emuPerPx: 9525, langText: '' })
+      if (!r.ok) throw new Error(r.reason)
+      items.push(r.item)
+    }
+    // the second chart fails after the first one renumbered the page
+    let charts = 0
+    const txn = (window as any).slidesApi.applyTxn
+    const r = await insertInfographics({
+      slideIndex: 0,
+      items,
+      applyTxn: async (req: ApplyTxnOp) => {
+        const ops = req.ops as Array<{ op: string }>
+        if (ops.some((op) => op.op === 'addChart') && ++charts === 2)
+          return { applied: false, failures: [{ index: 0, error: 'chart failed' }] }
+        return txn(req)
+      },
+    })
+    expect(r.ok).toBe(false)
+    expect(r.ok ? null : r.restored).toBe(true)
+    expect(deck.slides[0]!.nodes.map((n) => n.durableId ?? `e_${n.sourceId}`)).toEqual(
+      before[0]!.nodes.map((n) => `e_${n.sourceId}`),
+    )
+  })
+
+  it('sends a chart caption before the chart, so the chart insert parses it with the page', async () => {
+    const { call } = await setup()
+    conv.userTexts.push('Seoul had 40 stores and Busan had 25 stores')
+    // a donut's caption carries the shares
+    const r = await call('insert_infographic', {
+      slideIndex: 0,
+      box: BOX,
+      request: { ...bar(), kind: 'donut' },
+    })
+    expect(r.isError).toBeFalsy()
+    const txn = deck.sent.find((ops) => ops.some((op) => (op as { op: string }).op === 'addChart'))!
+    expect(txn.map((op) => (op as { op: string }).op)).toEqual(['addElement', 'addChart'])
+  })
+
+  it('takes a chart and its caption out again after the chart insert renumbered the page', async () => {
+    await setup()
+    conv.userTexts.push('Seoul had 40 stores and Busan had 25 stores')
+    for (const n of deck.slides[0]!.nodes) n.durableId = `e_${n.sourceId}`
+    deck.reparseOn.add('addChart')
+    deck.failOn.add('groupElements')
+    const before = deck.slides[0]!.nodes.map((n) => n.durableId)
+    const kit = kitFor(deck, conv)
+    const items = []
+    for (const request of [{ ...bar(), kind: 'donut' }, kpi()]) {
+      const r = await prepareInfographic(kit, { request, box: BOX, emuPerPx: 9525, langText: '' })
+      if (!r.ok) throw new Error(r.reason)
+      items.push(r.item)
+    }
+    const r = await insertInfographics({
+      slideIndex: 0,
+      items,
+      applyTxn: (req) => (window as any).slidesApi.applyTxn(req),
+    })
+    expect(r.ok ? null : r.restored).toBe(true)
+    expect(deck.slides[0]!.nodes.map((n) => n.durableId)).toEqual(before)
   })
 
   it('is refused on a blank deck like the other inserts', async () => {
