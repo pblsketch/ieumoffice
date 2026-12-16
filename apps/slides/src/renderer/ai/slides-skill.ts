@@ -62,6 +62,8 @@ import {
 } from './deck-writer'
 import { buildPageSystemPrompt } from './page-system-prompt'
 import { STYLE_SKILL_STRUCTURE } from './style-skill-prompt'
+import { INFOGRAPHIC_CHAT_RULES, INFOGRAPHIC_DRAWING_NOTE } from './infographic-guide'
+import { INFOGRAPHIC_KINDS } from '@genoffice/pipelines/infographics'
 import type { SlidesAiFontRoles } from '@genoffice/ui/slides-ai-fonts'
 
 /**
@@ -358,6 +360,89 @@ export function attachmentRefName(url: string): string | null {
   }
 }
 
+const INFOGRAPHIC_TEXT_FIELD = (what: string) => ({
+  type: 'string',
+  description: `${what}; "" when it does not apply`,
+})
+
+/**
+ * Adds one infographic to an existing page, or puts it in place of elements
+ * the user pointed at (decision 0241, PPTX side). The request is the shared
+ * shape of `@genoffice/pipelines/infographics`; the app checks it against the
+ * conversation's material and draws it.
+ */
+export const INSERT_INFOGRAPHIC_TOOL: AgentToolDef = {
+  name: 'insert_infographic',
+  description:
+    'Add an infographic (a chart or diagram of data; kinds and request format under Infographics) to an existing page, or put one in place of existing elements. ' +
+    'Without replace it is added in box and every other element of the page stays as it is: pick an empty area, or the place the user pointed at. ' +
+    'With replace (element ids from read_slide or the outline) those elements are removed in the same edit, one undo step, e.g. "make this table a graph"; nothing else is removed. ' +
+    'Only when the user clearly asks for a chart, a diagram or an infographic: "make it prettier", a redesign, a restyle or fixing typos are not such a request. When several elements or pages fit and you cannot tell which one is meant, ask with ask_questions first. ' +
+    'The app checks every row against the material of this conversation (evidence quoted word for word). ' +
+    INFOGRAPHIC_DRAWING_NOTE +
+    " A refused request changes nothing. A sample request needs the person's confirmation.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      slideIndex: { type: 'integer', description: 'Page number (0-based)' },
+      box: {
+        type: 'object',
+        description:
+          'Where the infographic goes, in px like read_slide reports (origin top-left). With replace, usually the box of the replaced elements',
+        properties: {
+          x: { type: 'number' },
+          y: { type: 'number' },
+          w: { type: 'number' },
+          h: { type: 'number' },
+        },
+        required: ['x', 'y', 'w', 'h'],
+      },
+      request: {
+        type: 'object',
+        description: 'One infographic request (format under Infographics)',
+        properties: {
+          kind: { type: 'string', enum: [...INFOGRAPHIC_KINDS] },
+          title: { type: 'string', description: 'What the figure shows' },
+          sample: {
+            type: 'boolean',
+            description:
+              'true only when the user explicitly asked for illustrative figures (every evidence ""); the app asks the person to confirm',
+          },
+          rows: {
+            type: 'array',
+            description: 'The rows in the layout the kind prescribes',
+            items: {
+              type: 'object',
+              properties: {
+                label: INFOGRAPHIC_TEXT_FIELD('Item, category, subject or series name'),
+                text: INFOGRAPHIC_TEXT_FIELD('Explanation or description'),
+                value: {
+                  type: ['number', 'null'],
+                  description: 'A finite number, or null where the kind takes none',
+                },
+                unit: INFOGRAPHIC_TEXT_FIELD('Unit of value as the material writes it'),
+                period: INFOGRAPHIC_TEXT_FIELD('Time or period of the row'),
+                evidence: INFOGRAPHIC_TEXT_FIELD(
+                  'The passage that states this row, copied word for word from the material of this conversation, holding the label and the value together with unit and period',
+                ),
+              },
+              required: ['label', 'text', 'value', 'unit', 'period', 'evidence'],
+            },
+          },
+        },
+        required: ['kind', 'title', 'sample', 'rows'],
+      },
+      replace: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'Optional: ids of the elements on this page the infographic takes the place of (the table, chart or text it converts); they are removed in the same edit. Omit to add without removing anything',
+      },
+    },
+    required: ['slideIndex', 'box', 'request'],
+  },
+}
+
 const TOOLS: AgentToolDef[] = [
   {
     name: 'read_slide',
@@ -588,7 +673,7 @@ const TOOLS: AgentToolDef[] = [
               brief: {
                 type: 'string',
                 description:
-                  'Page content description (use real data/facts; say what goes in each region)',
+                  'Page content description (use real data/facts; say what goes in each region). An infographic goes on its own line, "Infographic: <kind> — what it shows", followed by the verbatim source quotes its rows need',
               },
               layout: {
                 type: 'string',
@@ -625,7 +710,7 @@ const TOOLS: AgentToolDef[] = [
         brief: {
           type: 'string',
           description:
-            'Content and layout brief for the new page: what goes in each region (copy the real copy/data to keep into the brief), and the layout to use (e.g. three_column_cards/hero_big_number/two_column/timeline).',
+            'Content and layout brief for the new page: what goes in each region (copy the real copy/data to keep into the brief), and the layout to use (e.g. three_column_cards/hero_big_number/two_column/timeline). An infographic goes on its own line, "Infographic: <kind> — what it shows", followed by the verbatim source quotes its rows need (label and value together, with unit and period); the page writer quotes them as evidence.',
         },
         title: { type: 'string', description: 'Page title' },
         layout: { type: 'string', description: 'Layout intent name (optional)' },
@@ -669,7 +754,7 @@ const TOOLS: AgentToolDef[] = [
         context: {
           type: 'string',
           description:
-            'Optional: real material/data/questionnaire answers from web_search, so internal planning uses real content',
+            'Optional: real material/data/questionnaire answers from web_search, so internal planning uses real content. Copy the passages that hold figures word for word (label and value together, with unit and period): infographic evidence is quoted from them and checked against the original material',
         },
         core_hook: {
           type: 'string',
@@ -692,7 +777,8 @@ const TOOLS: AgentToolDef[] = [
               type: { type: 'string', description: 'cover|content|data|closing' },
               brief: {
                 type: 'string',
-                description: 'Page content description (use real data/facts)',
+                description:
+                  'Page content description (use real data/facts). An infographic goes on its own line, "Infographic: <kind> — what it shows", followed by the verbatim source quotes its rows need',
               },
               layout: { type: 'string', description: 'Layout (content pages must not repeat)' },
               image_queries: {
@@ -749,7 +835,8 @@ const TOOLS: AgentToolDef[] = [
   {
     name: 'edit_chart',
     description:
-      'Modify a chart (including charts from imported files; first edit converts it to editable automatically): change type/data/colors/chart elements. kind options: bar/barStacked/line/area/pie/doughnut. colorScheme: default/colorful/colorful2/mono-accent1..6 (theme-derived); legacy keys blue/warm/cool/mono still work.',
+      'Modify a chart (including charts from imported files; first edit converts it to editable automatically): change type/data/colors/chart elements. kind options: bar/barStacked/line/area/pie/doughnut. colorScheme: default/colorful/colorful2/mono-accent1..6 (theme-derived); legacy keys blue/warm/cool/mono still work. ' +
+      'New or changed values are checked against the material of this conversation (see Infographics): give each series evidence, one verbatim quote per value holding the category and the value (and the series name when the chart has two or more series). A value the chart already held for the same category and series needs no quote.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -772,6 +859,12 @@ const TOOLS: AgentToolDef[] = [
             properties: {
               name: { type: 'string' },
               values: { type: 'array', items: { type: 'number' } },
+              evidence: {
+                type: 'array',
+                items: { type: 'string' },
+                description:
+                  'Parallel to values: for each value, the passage that states it, copied word for word from the material of this conversation, holding the category and the value (and the series name when the chart has two or more series). "" for a value the chart already held for the same category and series; all "" with dataSource "sample"',
+              },
             },
             required: ['name', 'values'],
           },
@@ -781,7 +874,7 @@ const TOOLS: AgentToolDef[] = [
           type: 'string',
           enum: ['user', 'document', 'search', 'sample'],
           description:
-            "Required when passing series: provenance of the values ('user'/'document'/'search'/'sample'; 'search' needs a prior web_search or read_url, 'sample' must be disclosed to the user)",
+            "Required when passing series: provenance of the values ('user'/'document'/'search'/'sample'; 'search' needs a prior web_search or read_url; 'sample' only when the user explicitly asked for illustrative figures, the app asks the person to confirm it and it must be disclosed)",
         },
         colorScheme: {
           type: 'string',
@@ -803,6 +896,7 @@ const TOOLS: AgentToolDef[] = [
       required: ['slideIndex', 'sourceId'],
     },
   },
+  INSERT_INFOGRAPHIC_TOOL,
   {
     name: 'apply_ops',
     description:
@@ -811,7 +905,7 @@ const TOOLS: AgentToolDef[] = [
       'Units are document-space EMU. read_slide reports px and its exact "1 px = N EMU" factor — convert with that N (9525 only on a standard 16:9 deck; other page sizes differ). Font sizes are pt.\n' +
       'Full op reference (the same executor every editing surface uses), one signature per op; ? marks optional fields:\n' +
       opSignatureIndex() +
-      '\naddChart additionally takes dataSource:"user"|"document"|"search"|"sample" (figure provenance, checked before the batch runs; "search" needs a web_search or read_url in this conversation).' +
+      '\naddChart additionally takes dataSource:"user"|"document"|"search"|"sample" (figure provenance, checked before the batch runs; "search" needs a web_search or read_url in this conversation; "sample" only when the user explicitly asked for illustrative figures, and the app asks the person to confirm it), and each series takes evidence: string[] parallel to values — one passage per value, copied word for word from the material of this conversation, holding the category and the value (and the series name when the chart has two or more series); all "" with dataSource "sample". The values are checked against those quotes before the batch runs.' +
       '\nFor field tables, runnable JSON examples and common mistakes call load_guide with the group name(s) above before a batch you have not done before. ' +
       "A failing op's error also returns its exact one-line signature, and dry_run rehearses the whole batch without touching the deck. An unknown op name returns the full vocabulary.",
     inputSchema: {
@@ -1193,6 +1287,7 @@ export function createSlidesSkill(access: DeckAccess): AgentSkill {
       return (
         brandText(systemPrompt, 'en') +
         (access.modelWritesSlides?.() ? DECK_WRITER_NOTE : '') +
+        `\n\n${INFOGRAPHIC_CHAT_RULES}` +
         mediaToolsOffNote(hiddenMediaTools(access)) +
         attached +
         redact +
