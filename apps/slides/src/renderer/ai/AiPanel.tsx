@@ -103,6 +103,7 @@ import type { QualityFinding } from '@genoffice/agent-core'
 import { extractJsonObject, parseOutlineJson } from './outline-json'
 import { createDeckContextGate } from './deck-context-gate'
 import { buildPageSystemPrompt } from './page-system-prompt'
+import { INFOGRAPHIC_OUTLINE_RULES } from './infographic-guide'
 import { defaultFontsPageNote, defaultFontsStyleNote } from './default-fonts'
 import { slidesAiFontRoles } from '@genoffice/ui/slides-ai-fonts'
 import { createWindowTemplateSelectionState } from './template-selection-state'
@@ -1685,7 +1686,9 @@ export function AiPanel({
           'The deck is projected, with body text at 20pt or more: plan each content page to hold about six short lines or three to four cards, and give dense material more pages rather than more words per page.\n' +
           '\n' +
           '## image_queries\n' +
-          'Array: one entry per photo slot on the page. If the reference material contains ready image URLs (starting with http), use them directly; otherwise put English image-search keywords (describing a concrete scene, e.g. "summer palace kunming lake", not generic words like "park") — the system auto-searches and fills real URLs back. Travel/product/people/brand pages get images by default; give [] only when the page truly needs no photos (fill with typography/icons; never count on CSS-drawn fake images).'
+          'Array: one entry per photo slot on the page. If the reference material contains ready image URLs (starting with http), use them directly; otherwise put English image-search keywords (describing a concrete scene, e.g. "summer palace kunming lake", not generic words like "park") — the system auto-searches and fills real URLs back. Travel/product/people/brand pages get images by default; give [] only when the page truly needs no photos (fill with typography/icons; never count on CSS-drawn fake images).\n' +
+          '\n' +
+          INFOGRAPHIC_OUTLINE_RULES
         const styleBlock = a.styleSkill
           ? `\n[Confirmed design style Style Skill; choose layout accordingly while planning]:\n${a.styleSkill}`
           : ''
