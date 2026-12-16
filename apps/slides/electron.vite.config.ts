@@ -46,6 +46,10 @@ const workspaceAlias = {
     '../../packages/pipelines/src/slides/templates/index.ts',
   ),
   '@genoffice/pipelines/slides': resolve(here, '../../packages/pipelines/src/slides/index.ts'),
+  '@genoffice/pipelines/infographics': resolve(
+    here,
+    '../../packages/pipelines/src/infographics/index.ts',
+  ),
   // Metafile (EMF/WMF) rasterizer shared with the docs engine (renderer-only: needs canvas)
   '@genoffice/docx-engine/metafile': resolve(here, '../../packages/docx-engine/src/metafile.ts'),
   '@genoffice/docx-engine/math': resolve(here, '../../packages/docx-engine/src/math.ts'),
