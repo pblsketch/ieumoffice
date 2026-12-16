@@ -70,6 +70,11 @@ export const zhTW = {
   aiQueueHint: '在各頁標註要修改的地方,然後一次送出。',
   aiQueueSend: '送出 {count} 處編輯',
   aiQueueDiscard: '捨棄',
+  aiSampleTitle: '用範例數字做圖表嗎？',
+  aiSampleBody:
+    'AI 想用虛構的範例數字（不是真實資料）在投影片上做 {n} 個圖表或圖解。每個都會註明是範例資料。',
+  aiSampleAllow: '用範例資料',
+  aiSampleDecline: '不加入',
   aiQueueDiscardConfirm: '捨棄全部 {count} 處編輯?',
   aiQueueRowEdit: '編輯',
   aiQueuePending: '還有 {count} 處編輯尚未送出',

@@ -69,6 +69,11 @@ export const zh = {
   aiQueueHint: '在各页标注要改的地方,然后一次性发出。',
   aiQueueSend: '发送 {count} 处编辑',
   aiQueueDiscard: '放弃',
+  aiSampleTitle: '用示例数字做图表吗？',
+  aiSampleBody:
+    'AI 想用编造的示例数字（不是真实数据）在幻灯片上做 {n} 个图表或图解。每个都会注明是示例数据。',
+  aiSampleAllow: '用示例数据',
+  aiSampleDecline: '不添加',
   aiQueueDiscardConfirm: '放弃全部 {count} 处编辑?',
   aiQueueRowEdit: '编辑',
   aiQueuePending: '还有 {count} 处编辑未发送',

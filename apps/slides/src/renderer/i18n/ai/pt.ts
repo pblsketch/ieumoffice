@@ -73,6 +73,11 @@ export const pt = {
   aiQueueHint: 'Marque o que mudar em qualquer slide e envie tudo de uma vez.',
   aiQueueSend: 'Enviar edições ({count})',
   aiQueueDiscard: 'Descartar',
+  aiSampleTitle: 'Usar números de exemplo em um gráfico?',
+  aiSampleBody:
+    'A IA quer colocar nos slides {n} gráfico(s) ou diagrama(s) com números de exemplo inventados em vez de dados reais. Cada um vai indicar que os dados são de exemplo.',
+  aiSampleAllow: 'Usar exemplos',
+  aiSampleDecline: 'Não adicionar',
   aiQueueDiscardConfirm: 'Descartar todas as edições na fila ({count})?',
   aiQueueRowEdit: 'Editar',
   aiQueuePending: 'Edições não enviadas: {count}',

@@ -73,6 +73,11 @@ export const ms = {
   aiQueueHint: 'Tandakan apa yang hendak diubah pada mana-mana slaid, kemudian hantar sekali gus.',
   aiQueueSend: 'Hantar {count} suntingan',
   aiQueueDiscard: 'Buang',
+  aiSampleTitle: 'Guna angka contoh dalam carta?',
+  aiSampleBody:
+    'AI mahu meletakkan {n} carta atau rajah dengan angka contoh rekaan, bukan data sebenar, pada slaid. Setiap satu akan ditanda sebagai data contoh.',
+  aiSampleAllow: 'Guna contoh',
+  aiSampleDecline: 'Jangan tambah',
   aiQueueDiscardConfirm: 'Buang semua {count} suntingan?',
   aiQueueRowEdit: 'Sunting',
   aiQueuePending: 'Masih ada {count} suntingan yang belum dihantar',

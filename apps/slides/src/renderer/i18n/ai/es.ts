@@ -74,6 +74,11 @@ export const es = {
   aiQueueHint: 'Marca lo que quieras cambiar en cualquier diapositiva y envíalo todo de una vez.',
   aiQueueSend: 'Enviar ediciones ({count})',
   aiQueueDiscard: 'Descartar',
+  aiSampleTitle: '¿Usar cifras de ejemplo en un gráfico?',
+  aiSampleBody:
+    'La IA quiere poner en las diapositivas {n} gráfico(s) o diagrama(s) con cifras de ejemplo inventadas en lugar de datos reales. Cada uno indicará que son datos de ejemplo.',
+  aiSampleAllow: 'Usar ejemplos',
+  aiSampleDecline: 'No añadir',
   aiQueueDiscardConfirm: '¿Descartar todas las ediciones en cola ({count})?',
   aiQueueRowEdit: 'Editar',
   aiQueuePending: 'Ediciones sin enviar: {count}',

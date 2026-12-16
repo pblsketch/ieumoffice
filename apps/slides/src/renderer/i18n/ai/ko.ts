@@ -73,6 +73,11 @@ export const ko = {
   aiQueueHint: '여러 페이지에서 고칠 곳을 표시한 뒤 한 번에 보낼 수 있습니다.',
   aiQueueSend: '{count}개 편집 보내기',
   aiQueueDiscard: '버리기',
+  aiSampleTitle: '예시 수치로 차트를 넣을까요?',
+  aiSampleBody:
+    'AI가 실제 자료가 아닌 꾸며 낸 예시 수치로 차트나 도해 {n}개를 슬라이드에 넣으려 합니다. 하나하나에 예시 자료라고 표시됩니다.',
+  aiSampleAllow: '예시로 넣기',
+  aiSampleDecline: '넣지 않기',
   aiQueueDiscardConfirm: '편집 {count}개를 모두 버릴까요?',
   aiQueueRowEdit: '편집',
   aiQueuePending: '아직 보내지 않은 편집이 {count}개 있습니다',

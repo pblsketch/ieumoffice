@@ -71,6 +71,11 @@ export const ar = {
   aiQueueHint: 'حدِّد ما تريد تغييره في أي شريحة ثم أرسلها دفعة واحدة.',
   aiQueueSend: 'إرسال التعديلات ({count})',
   aiQueueDiscard: 'تجاهل',
+  aiSampleTitle: 'هل تريد استخدام أرقام توضيحية في رسم بياني؟',
+  aiSampleBody:
+    'يريد الذكاء الاصطناعي وضع {n} رسم بياني أو مخطط بأرقام توضيحية مختلقة بدل البيانات الحقيقية على الشرائح. سيُكتب على كل منها أن بياناته توضيحية.',
+  aiSampleAllow: 'استخدم الأمثلة',
+  aiSampleDecline: 'لا تضف',
   aiQueueDiscardConfirm: 'تجاهل كل التعديلات في القائمة ({count})؟',
   aiQueueRowEdit: 'تعديل',
   aiQueuePending: 'تعديلات لم تُرسل: {count}',
