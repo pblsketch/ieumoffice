@@ -45,6 +45,7 @@
 
 - 앱에서 열면 같은 변환기로 바꾼 `.pptx` 사본을 이름 없는 새 문서로 연다. 원본은 읽기만 하고, 처음 저장할 때 원본 옆의 같은 이름 `.pptx`를 제안한다(결정 0139).
 - `convert <file.ppt> --to pptx`만 받는다. 앱을 띄우지 않고 `@genoffice/ppt2pptx`로 바꾼다. 슬라이드 순서와 크기, 글자와 서식, 도형·채우기·그림·배경, 마스터에서 이어받는 모양을 옮긴다. 슬라이드 노트, 애니메이션, 하이퍼링크, 표(칸 도형만 옮긴다)는 빠진다. 빠진 것은 `detail.warnings`에, 슬라이드 수는 `detail.slides`에 온다. `.ppt`로 다시 쓰는 길은 없다.
+- 슬라이드 op `addChart`는 고를 수 있는 모양 칸을 받는다(결정 0242): `textSizePt`(1~400pt), `textColor`(`#RRGGBB`), `dataLabelFormat`(64자 이하 숫자 형식), `legendPos`(`b`·`t`·`r`·`l`·`none`), `dataLabels`, `gridlines`, `catAxisTitle`, `valAxisTitle`, `pointColors`. 주지 않으면 결과는 전과 같다. 전에는 이 칸들을 읽지 않고 넘겼으므로, 틀린 값(예: `legendPos: "tr"`, `#RRGGBB`가 아닌 색)을 넣던 호출은 이제 그 op에서 거절된다. 칸 설명은 `ieumoffice guide`가 읽는 `packages/pptx-ops/src/prompts/ops/insert.md`에 있다.
 - 암호가 걸린 문서, PowerPoint 97보다 오래된 판, 깨진 파일은 종료 코드 3으로 끝나고, `detail.reason`에 `ppt2pptx`의 이유 코드(`encrypted`, `unsupported_version`, `not_cfb`, `corrupt` 등)가 온다.
 
 **워드 문서를 한글 문서로(`.docx` → `.hwp`·`.hwpx`, 결정 0121).**

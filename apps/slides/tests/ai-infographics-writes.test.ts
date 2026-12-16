@@ -7,7 +7,11 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentMessage } from '@genoffice/agent-core'
-import { INFOGRAPHIC_PHRASES, WITHHELD_MARK } from '@genoffice/pipelines/infographics'
+import {
+  hasInfographicSampleNotice,
+  INFOGRAPHIC_PHRASES,
+  WITHHELD_MARK,
+} from '@genoffice/pipelines/infographics'
 import type { RenderNode, RenderSlide } from '@genoffice/pptx-render'
 import type { AgentToolCall, ApplyTxnOp, ApplyTxnResult } from '../src/shared/ipc'
 import { createSlidesSkill, type DeckAccess } from '../src/renderer/ai/slides-skill'
@@ -16,7 +20,10 @@ import {
   deckInfographicSources,
   type DeckStart,
 } from '../src/renderer/ai/infographic-evidence'
-import { conversationInfographicSources } from '../src/renderer/ai/infographic-conversation'
+import {
+  conversationInfographicSources,
+  textCardEvidence,
+} from '../src/renderer/ai/infographic-conversation'
 import {
   detachInfographics,
   insertInfographics,
@@ -1110,6 +1117,21 @@ describe('apply_ops addChart', () => {
     expect(conv.confirm).toHaveBeenCalledOnce()
   })
 
+  it('marks an allowed example chart in its title', async () => {
+    const { call } = await setup()
+    conv.confirm.mockResolvedValueOnce(true)
+    const r = await call(
+      'apply_ops',
+      addChart([{ name: 'S', values: [1, 2] }], { dataSource: 'sample', title: 'Visitors' }),
+    )
+    expect(r.isError).toBeFalsy()
+    const chart = deck.sent.flat().find((op) => (op as { op: string }).op === 'addChart') as {
+      title: string
+    }
+    expect(hasInfographicSampleNotice(chart.title)).toBe(true)
+    expect(chart.title.startsWith('Visitors (')).toBe(true)
+  })
+
   it('does not let setChart change data around the check', async () => {
     const { call } = await setup()
     const r = await call('apply_ops', {
@@ -1185,6 +1207,21 @@ describe('edit_chart', () => {
     expect((window as any).slidesApi.editChart).not.toHaveBeenCalled()
   })
 
+  it('marks example values put into a chart in its title', async () => {
+    const { call } = await chartSetup()
+    conv.confirm.mockResolvedValueOnce(true)
+    const r = await call('edit_chart', {
+      slideIndex: 0,
+      sourceId: 'c1',
+      series: [{ name: 'Stores', values: [7, 9] }],
+      dataSource: 'sample',
+    })
+    expect(r.isError).toBeFalsy()
+    const op = (window as any).slidesApi.editChart.mock.calls[0][0] as { title: string }
+    expect(op.title.startsWith('Stores (')).toBe(true)
+    expect(hasInfographicSampleNotice(op.title)).toBe(true)
+  })
+
   it('checks a rename of the categories alone', async () => {
     const { call } = await chartSetup()
     const r = await call('edit_chart', {
@@ -1255,5 +1292,31 @@ describe('the example-data notice of a figure from the conversation start', () =
     const r = await call('execute_slide_script', { slideIndex: 0, code: "setText('gn', 'real')" })
     expect(r.isError).toBe(true)
     expect((window as any).slidesApi.applyEditScript).not.toHaveBeenCalled()
+  })
+})
+
+describe('textCardEvidence', () => {
+  const view = {
+    surfaceId: 's',
+    title: 'Chart for 2023',
+    inputs: [
+      {
+        kind: 'CheckBox' as const,
+        id: 'q1',
+        label: 'Draw sales of 120 billion won for 2023?',
+      },
+      { kind: 'TextField' as const, id: 'q2', label: 'Anything to add?' },
+    ],
+  }
+
+  it('keeps the answers and drops the numbers the AI wrote into the questions', () => {
+    const text = textCardEvidence('en', view as never, {
+      kind: 'submit',
+      answers: { q1: true, q2: 'Busan had 25 stores' },
+      decideForMe: [],
+    })
+    expect(text).not.toContain('120')
+    expect(text).not.toContain('2023')
+    expect(text).toContain('Busan had 25 stores')
   })
 })

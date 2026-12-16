@@ -111,7 +111,7 @@ import {
   sampleNoticeGroups,
   type DeckStart,
 } from './infographic-evidence'
-import { conversationInfographicSources } from './infographic-conversation'
+import { conversationInfographicSources, textCardEvidence } from './infographic-conversation'
 import {
   deckText,
   dominantDeckFonts,
@@ -1335,6 +1335,8 @@ export function AiPanel({
   const deckStartRef = useRef<DeckStart | null>(null)
   /** What the person wrote in this conversation, in the order sent */
   const userTextsRef = useRef<string[]>([])
+  /** the last message's own infographic material (a question card answer without the AI's numbers) */
+  const lastEvidenceTextRef = useRef<string | undefined>(undefined)
   /**
    * The tools this run executed, as messages. A connection that runs the tools
    * itself (Antigravity) hands the loop its records only when the run ends, so
@@ -2414,6 +2416,8 @@ export function AiPanel({
       scope?: AiScopeQuoteData
       /** resend of the last message: quote what it quoted */
       retry?: boolean
+      /** what the message adds to the infographic material, when not the message itself */
+      evidenceText?: string
     },
     /** the chosen skills: their text goes to the model, their chips onto the bubble */
     skillUse: SkillUse = NO_SKILL_USE,
@@ -2462,10 +2466,11 @@ export function AiPanel({
     instructionRef.current = instruction
     lastInstructionRef.current = instruction
     lastDisplayTextRef.current = displayText
+    lastEvidenceTextRef.current = opts?.evidenceText
     lastTurnToolsRef.current = []
     runToolsRef.current = []
     runToolMessagesRef.current = []
-    userTextsRef.current = [...userTextsRef.current, instruction]
+    userTextsRef.current = [...userTextsRef.current, opts?.evidenceText ?? instruction]
     streamedTextRef.current = ''
     runSnapshotIdRef.current = null
     runUsageRef.current = undefined
@@ -2803,6 +2808,9 @@ export function AiPanel({
       {
         attachments: lastAttachmentsRef.current,
         retry: true,
+        ...(lastEvidenceTextRef.current !== undefined
+          ? { evidenceText: lastEvidenceTextRef.current }
+          : {}),
       },
       lastSkillUseRef.current,
     )
@@ -3166,11 +3174,19 @@ export function AiPanel({
                       questionAnswer={inlineQuestions.textCardStates[`m-${i}`]?.answer}
                       onQuestionSubmit={(view, answer) => {
                         inlineQuestions.markTextCard(`m-${i}`, 'submitted', answer)
-                        runWith(inlineQuestions.formatFollowUp(lang, view, answer))
+                        runWith(inlineQuestions.formatFollowUp(lang, view, answer), undefined, {
+                          evidenceText: textCardEvidence(lang, view, answer),
+                        })
                       }}
                       onQuestionSkip={(view) => {
                         inlineQuestions.markTextCard(`m-${i}`, 'skipped')
-                        runWith(inlineQuestions.formatFollowUp(lang, view, { kind: 'skip' }))
+                        runWith(
+                          inlineQuestions.formatFollowUp(lang, view, { kind: 'skip' }),
+                          undefined,
+                          {
+                            evidenceText: '',
+                          },
+                        )
                       }}
                     />
                   </div>

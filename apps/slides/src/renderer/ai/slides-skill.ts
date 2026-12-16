@@ -77,6 +77,7 @@ import {
   durableIds,
   insertInfographics,
   noticeChartTitleProblem,
+  withSampleNotice,
   noticeOpProblem,
   noticeScriptProblem,
   prepareInfographic,
@@ -1792,8 +1793,15 @@ function preflightOps(
     if (name === 'addChart') {
       const gateErr = dataSourceGateErrorForInput(op, state)
       if (gateErr) return fail(t('aiFailApplyOps'), `ops[${i}] ${name}: ${gateErr}`)
-      if (op.dataSource === 'sample') sampleData++
-      else {
+      if (op.dataSource === 'sample') {
+        sampleData++
+        const categories = Array.isArray(op.categories) ? op.categories.map(String) : []
+        op.title = withSampleNotice(
+          typeof op.title === 'string' ? op.title : '',
+          kit.uiLang(),
+          categories.join(' '),
+        )
+      } else {
         const categories = Array.isArray(op.categories) ? op.categories.map(String) : []
         const problems = chartCellProblems(
           {
@@ -3766,6 +3774,20 @@ async function executeTool(
       }
       if (call.input.colorScheme != null) op.colorScheme = String(call.input.colorScheme)
       if (call.input.title != null) op.title = String(call.input.title)
+      if (sample) {
+        // the examples stay marked: the notice goes into the title, kept or given
+        const before =
+          op.title === undefined
+            ? await window.slidesApi
+                .getChartData?.(idx, chartNode?.sourceId ?? sourceId)
+                ?.catch(() => null)
+            : null
+        op.title = withSampleNotice(
+          op.title ?? before?.title ?? '',
+          kit.uiLang(),
+          (op.categories ?? before?.categories ?? []).join(' '),
+        )
+      }
       if (call.input.legendPos != null)
         op.legendPos = String(
           call.input.legendPos,

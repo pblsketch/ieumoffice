@@ -13,6 +13,7 @@ import {
   formatInfographicProblems,
   hasInfographicSampleNotice,
   INFOGRAPHIC_PHRASE_LANGS,
+  INFOGRAPHIC_PHRASES,
   verifyInfographicChart,
   verifyInfographicRequest,
   WITHHELD_MARK,
@@ -856,6 +857,17 @@ export function noticeScriptProblem(
     if (hit && !hit.isGroup) return NOTICE_PROBLEM
   }
   return null
+}
+
+/**
+ * A chart title carrying the example-data notice in the deck's language, the
+ * way an infographic chart carries it, so the chart stays marked as examples
+ * in the saved deck and in a later conversation.
+ */
+export function withSampleNotice(title: string, uiLang: string, deckText = ''): string {
+  if (hasInfographicSampleNotice(title)) return title
+  const notice = INFOGRAPHIC_PHRASES[deckLanguage(`${deckText} ${title}`, uiLang)].sample
+  return title.trim() ? `${title.trim()} (${notice})` : notice
 }
 
 /** Whether a chart title edit drops the notice of a chart that was an example when the conversation started. */

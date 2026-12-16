@@ -114,4 +114,58 @@ describe('data label number format', () => {
     expect(chartOf(chartOn((await openPptx(saved)).deck)).dataLabelFmt).toBe('#,##0')
     if (schemaGate) expect(await validatePptx(saved)).toEqual([])
   })
+
+  it('a rebuild does not turn the value axis format into a label format', async () => {
+    // Source-linked labels are drawn with the axis format; that is not the labels' own
+    const opened = await openPptx(await createBlankPptx())
+    addChart(opened, 0, { ...DATA, dataLabels: true })
+    const path = [...opened.archive.entries.keys()].find((k) =>
+      /^ppt\/charts\/chart\d+\.xml$/.test(k),
+    )!
+    const xml = Buffer.from(opened.archive.entries.get(path)!).toString('utf8')
+    opened.archive.entries.set(
+      path,
+      Buffer.from(
+        xml.replace(
+          '<c:axPos val="l"/>',
+          '<c:axPos val="l"/><c:numFmt formatCode="0%" sourceLinked="1"/>',
+        ),
+        'utf8',
+      ),
+    )
+    const reopened = await openPptx(await savePptx(opened))
+    const el = chartOn(reopened.deck)
+    expect(chartOf(el).dataLabelFmt).toBe('0%')
+    expect(editChartElement(reopened, 0, el.id, { kind: 'line' })).toBe(true)
+    const rebuilt = Buffer.from(reopened.archive.entries.get(path)!).toString('utf8')
+    expect(rebuilt).toContain('<c:dLbls><c:showLegendKey')
+    expect(rebuilt).not.toMatch(/<c:dLbls><c:numFmt/)
+  })
+})
+
+describe('rebuild of a theme-colored chart text', () => {
+  it('keeps no fixed color for a chart-wide theme color', async () => {
+    const opened = await openPptx(await createBlankPptx())
+    addChart(opened, 0, { ...DATA, textSizePt: 14 })
+    const path = [...opened.archive.entries.keys()].find((k) =>
+      /^ppt\/charts\/chart\d+\.xml$/.test(k),
+    )!
+    const xml = Buffer.from(opened.archive.entries.get(path)!).toString('utf8')
+    opened.archive.entries.set(
+      path,
+      Buffer.from(
+        xml.replace(
+          '<a:defRPr sz="1400"/>',
+          '<a:defRPr sz="1400"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill></a:defRPr>',
+        ),
+        'utf8',
+      ),
+    )
+    const reopened = await openPptx(await savePptx(opened))
+    const el = chartOn(reopened.deck)
+    expect(editChartElement(reopened, 0, el.id, { gridlines: true })).toBe(true)
+    const rebuilt = Buffer.from(reopened.archive.entries.get(path)!).toString('utf8')
+    expect(rebuilt).toContain('<a:defRPr sz="1400"/>')
+    expect(rebuilt).not.toContain('<a:srgbClr val=')
+  })
 })

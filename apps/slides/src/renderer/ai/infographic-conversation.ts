@@ -9,10 +9,12 @@ import {
   DRIVE_READ_TOOL,
   readQuestionRecord,
   type AgentMessage,
+  type QuestionCardAnswer,
+  type QuestionSurfaceView,
 } from '@genoffice/agent-core'
 import type { Lang } from '@genoffice/i18n'
 import type { InfographicSourceText } from '@genoffice/pipelines/infographics'
-import { questionRecordText, recordedAnswerText } from '@genoffice/ui'
+import { questionAnswerText, questionRecordText, recordedAnswerText } from '@genoffice/ui'
 
 /** Tools whose result starts with "<name> — …" on its first line, then the text read. */
 const READ_TOOLS: ReadonlySet<string> = new Set([
@@ -57,6 +59,28 @@ function withoutNumbers(text: string): string {
     .replace(/[0-9０-９]+(?:[.,][0-9０-９]+)*/g, '')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/**
+ * What a text-block question card answer adds to the material: the person's
+ * answers under the AI's questions with the numbers taken out of the title and
+ * the questions, as for an `ask_questions` card. The message the model gets
+ * keeps the questions as they were.
+ */
+export function textCardEvidence(
+  lang: Lang,
+  view: QuestionSurfaceView,
+  answer: QuestionCardAnswer,
+): string {
+  return questionAnswerText(
+    lang,
+    {
+      ...view,
+      ...(view.title !== undefined ? { title: withoutNumbers(view.title) } : {}),
+      inputs: view.inputs.map((input) => ({ ...input, label: withoutNumbers(input.label) })),
+    },
+    answer,
+  )
 }
 
 /**

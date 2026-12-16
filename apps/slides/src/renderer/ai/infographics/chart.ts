@@ -1,7 +1,7 @@
 /**
  * Bar, line and donut infographics become native PowerPoint charts: the body
- * of an `apply_ops` `addChart` op, a `setChart` style patch for what the
- * insert op cannot set yet (data labels, axis titles, slice colors), and a
+ * of an `apply_ops` `addChart` op, its style fields (data labels, axis
+ * titles, slice colors, text color, label number format), and a
  * separate caption text box right under the chart with the source line and,
  * for a donut, the computed shares.
  */
@@ -43,7 +43,7 @@ export interface InfographicChartBody {
   barDir?: 'col' | 'bar'
 }
 
-/** A `setChart` patch for the inserted chart: the parts `addChart` does not take. */
+/** The style fields of the inserted chart, written by the same `addChart` op. */
 export interface InfographicChartStyle {
   legendPos: 'b' | 'r' | 'none'
   dataLabels: boolean
