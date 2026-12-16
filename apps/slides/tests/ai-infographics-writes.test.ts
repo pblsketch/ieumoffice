@@ -360,7 +360,7 @@ describe('evidence', () => {
     expect(text.join('|')).not.toContain('999')
     expect(text.join('|')).not.toContain(WITHHELD_MARK)
     const kit = kitFor(
-      { slides: [slide], sent: [], failOn: new Set(), names: new Map() },
+      { slides: [slide], sent: [], failOn: new Set(), names: new Map(), reparseOn: new Set() },
       { start, userTexts: [], messages: [], confirm: vi.fn() },
     )
     const hidden = await prepareInfographic(kit, {
