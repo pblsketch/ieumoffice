@@ -468,12 +468,35 @@ export type InsertResult =
       restored: boolean
     }
 
+/** The durable id of the element an id names among these nodes; null when none has one. */
+function durableIdIn(nodes: readonly RenderNode[], id: string): string | null {
+  for (const node of nodes) {
+    if (node.sourceId === id || node.durableId === id) return node.durableId ?? null
+    if (node.type === 'group') {
+      const hit = durableIdIn(node.children, id)
+      if (hit) return hit
+    }
+  }
+  return null
+}
+
+/**
+ * The ids to hold an element by across transactions: its durable id where it
+ * has one. A parse-time id changes whenever the page is parsed again (a chart
+ * insert does that), so the ids of elements inserted or named earlier would
+ * no longer find them.
+ */
+export function durableIds(slide: RenderSlide | undefined, ids: readonly string[]): string[] {
+  return ids.map((id) => (slide ? durableIdIn(slide.nodes, id) : null) ?? id)
+}
+
 /**
  * Inserts prepared infographics on one slide: a group's shapes (batches of
  * at most 50 ops), then the group of the returned ids, then its name; a
  * chart with its style and the caption under it. With `replace`, those
- * elements are deleted last. When a step fails, everything inserted so far is
- * deleted again, so the deck is left as it was.
+ * elements are deleted last; name them by durable id (`durableIds`). When a
+ * step fails, everything inserted so far is deleted again, so the deck is
+ * left as it was. Elements are held by durable id between transactions.
  */
 export async function insertInfographics(args: {
   slideIndex: number
@@ -494,7 +517,10 @@ export async function insertInfographics(args: {
       slides = r.slides
       args.onDeck?.(r.slides)
     }
-    return r.records ?? []
+    const page = r.slides?.[slideIndex]
+    return (r.records ?? []).map((rec) =>
+      rec.created ? { ...rec, created: durableIds(page, rec.created) } : rec,
+    )
   }
   try {
     for (const item of args.items) {

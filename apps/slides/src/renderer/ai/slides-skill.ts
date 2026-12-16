@@ -74,6 +74,7 @@ import {
   chartSeriesOf,
   deckText,
   detachInfographics,
+  durableIds,
   insertInfographics,
   noticeChartTitleProblem,
   noticeOpProblem,
@@ -3851,7 +3852,8 @@ async function executeTool(
       const inserted = await insertInfographics({
         slideIndex: idx,
         items: [prepared.item],
-        replace,
+        // inserting may parse the page again and renumber it; durable ids still find them
+        replace: durableIds(slide, replace),
         applyTxn,
         onDeck: (all) => access.applyDeck(all, idx),
       })
