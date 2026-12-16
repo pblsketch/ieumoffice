@@ -74,6 +74,11 @@ export interface NewChartOptions extends ChartStyleOptions {
   colorScheme?: string[]
   /** Doughnut hole size (percent, c:holeSize, default 50) */
   holeSizePct?: number
+  /**
+   * Default text size of the chart in points (chartSpace c:txPr), 1..400. Unset or out of
+   * range writes no c:txPr, so the chart keeps PowerPoint's default size as before.
+   */
+  textSizePt?: number
 }
 
 const CHART_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml'
@@ -125,6 +130,16 @@ function scatterXValues(categories: string[]): number[] {
     const v = Number(c)
     return c.trim() !== '' && Number.isFinite(v) ? v : i + 1
   })
+}
+
+/** chartSpace-level default text run (schema position: after c:chart and c:spPr, before c:externalData). */
+function chartTextXml(sizePt: number | undefined): string {
+  if (sizePt == null || !Number.isFinite(sizePt) || sizePt < 1 || sizePt > 400) return ''
+  return (
+    '<c:txPr><a:bodyPr/><a:lstStyle/>' +
+    `<a:p><a:pPr><a:defRPr sz="${Math.round(sizePt * 100)}"/></a:pPr><a:endParaRPr lang="en-US"/></a:p>` +
+    '</c:txPr>'
+  )
 }
 
 /**
@@ -309,6 +324,7 @@ export function buildChartSpaceXml(opts: NewChartOptions, externalDataRId?: stri
     `<c:chart>${title}${view3D}<c:plotArea><c:layout/>${plot}</c:plotArea>` +
     legend +
     '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>' +
+    chartTextXml(opts.textSizePt) +
     (externalDataRId
       ? `<c:externalData r:id="${externalDataRId}"><c:autoUpdate val="0"/></c:externalData>`
       : '') +

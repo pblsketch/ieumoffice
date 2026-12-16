@@ -3059,6 +3059,8 @@ export function editChartElement(
   // A plain pie parses as holePct 0 — forwarding that would clamp a pie→doughnut
   // switch to a 1% hole, so only a real (nonzero) hole is preserved.
   const holeSizePct = patch.holeSizePct ?? (existing.holePct || undefined)
+  // A chart-wide text size (chartSpace c:txPr) is kept through the rebuild
+  const textSizePt = existing.defaultTextPt
 
   const opts: NewChartOptions = {
     kind,
@@ -3076,6 +3078,7 @@ export function editChartElement(
     ...(pointColors.some((row) => row?.some((c) => c != null)) ? { pointColors } : {}),
     ...(colorScheme ? { colorScheme } : {}),
     ...(holeSizePct != null ? { holeSizePct } : {}),
+    ...(textSizePt != null ? { textSizePt } : {}),
   }
   const workbookRId = writeChartWorkbook(opened, chartPath, opts)
   archive.entries.set(chartPath, Buffer.from(buildChartSpaceXml(opts, workbookRId), 'utf8'))
