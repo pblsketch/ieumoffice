@@ -172,6 +172,7 @@ import { renderSlidesToPngBase64 } from '../export-render'
 import {
   isQcEnabled,
   isUnsupportedImageInputError,
+  dropQcPage,
   mergeQcPages,
   NO_SCREENSHOT_NOTE,
   qcSlidePage,
@@ -1361,8 +1362,8 @@ export function AiPanel({
   if (!infographicKitRef.current) {
     const measureText = canvasMeasureText()
     infographicKitRef.current = {
-      sources: () => [
-        ...deckInfographicSources(deckStartRef.current, slidesRef.current),
+      sources: (deck) => [
+        ...deckInfographicSources(deckStartRef.current, deck ?? slidesRef.current),
         ...conversationInfographicSources(
           userTextsRef.current,
           [...(loopRef.current?.messages ?? []), ...runToolMessagesRef.current],
@@ -1772,7 +1773,9 @@ export function AiPanel({
                 prepare: (items, spec) =>
                   preparePageInfographics(kit, items, {
                     emuPerPx: SPEC_EMU_WIDTH / args.canvasW,
-                    langText: `${deckText(slidesRef.current)} ${args.title} ${args.brief}`,
+                    // the deck the tool call started on, not one its earlier pages replaced
+                    ...(args.evidenceDeck ? { deck: args.evidenceDeck } : {}),
+                    langText: `${deckText(args.evidenceDeck ?? slidesRef.current)} ${args.title} ${args.brief}`,
                     ...(specBackground(spec) ? { background: specBackground(spec)! } : {}),
                   }),
               }
@@ -1865,6 +1868,10 @@ export function AiPanel({
         return { ok: false, error: lastErr }
       },
       infographics: infographicKitRef.current ?? undefined,
+      // a page removed after landing leaves the post-run layout check, later pages shift back
+      pageRemoved: (index) => {
+        qcPagesRef.current = dropQcPage(qcPagesRef.current, index)
+      },
       generationStopped: () => generationStoppedRef.current ?? undefined,
       markGenerationStopped: (kind) => {
         generationStoppedRef.current = kind

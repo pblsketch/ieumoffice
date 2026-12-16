@@ -70,6 +70,7 @@ import {
 import {
   axisTitleUnit,
   chartCellProblems,
+  chartUnitOf,
   chartSeriesOf,
   deckText,
   detachInfographics,
@@ -246,6 +247,8 @@ export interface DeckAccess {
     templateEffects?: readonly SlideTemplateEffect[]
     /** Settings › General fonts, present only when they apply to this deck (default-fonts.ts) */
     defaultFonts?: SlidesAiFontRoles
+    /** the deck the tool call started on: the deck text the page's infographics may quote */
+    evidenceDeck?: readonly RenderSlide[]
     signal?: AbortSignal
   }): Promise<{
     ok: boolean
@@ -379,6 +382,8 @@ export interface DeckAccess {
    * value can only be one the chart already held.
    */
   infographics?: InfographicKit
+  /** A page left the deck after landing (its infographics failed, or a redone page's original): pending page lists shift */
+  pageRemoved?(index: number): void
   /** Build one page spec into a one-slide pptx; the marker goes into landGeneratedPages / regenerateSlide */
   buildPageSpec?(args: {
     specJson: string
@@ -873,7 +878,7 @@ const TOOLS: AgentToolDef[] = [
     name: 'edit_chart',
     description:
       'Modify a chart (including charts from imported files; first edit converts it to editable automatically): change type/data/colors/chart elements. kind options: bar/barStacked/line/area/pie/doughnut. colorScheme: default/colorful/colorful2/mono-accent1..6 (theme-derived); legacy keys blue/warm/cool/mono still work. ' +
-      'New or changed values are checked against the material of this conversation (see Infographics): give each series evidence, one verbatim quote per value holding the category and the value (and the series name when the chart has two or more series). A value the chart already held for the same category and series needs no quote.',
+      'New or changed values are checked against the material of this conversation (see Infographics): give each series evidence, one verbatim quote per value holding the category and the value (and the series name when the chart has two or more series). A value the chart already held for the same category and series needs no quote. When the quotes write a unit right after the number ("120억원"), pass it as written in unit.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -906,6 +911,11 @@ const TOOLS: AgentToolDef[] = [
             required: ['name', 'values'],
           },
           description: 'Data series (optional)',
+        },
+        unit: {
+          type: 'string',
+          description:
+            'The unit the evidence quotes write right after each number, exactly as written (e.g. "억원", "%"); applies to every series. Omit when the quotes write none',
         },
         dataSource: {
           type: 'string',
@@ -942,7 +952,7 @@ const TOOLS: AgentToolDef[] = [
       'Units are document-space EMU. read_slide reports px and its exact "1 px = N EMU" factor — convert with that N (9525 only on a standard 16:9 deck; other page sizes differ). Font sizes are pt.\n' +
       'Full op reference (the same executor every editing surface uses), one signature per op; ? marks optional fields:\n' +
       opSignatureIndex() +
-      '\naddChart additionally takes dataSource:"user"|"document"|"search"|"sample" (figure provenance, checked before the batch runs; "search" needs a web_search or read_url in this conversation; "sample" only when the user explicitly asked for illustrative figures, and the app asks the person to confirm it), and each series takes evidence: string[] parallel to values — one passage per value, copied word for word from the material of this conversation, holding the category and the value (and the series name when the chart has two or more series); all "" with dataSource "sample". The values are checked against those quotes before the batch runs.' +
+      '\naddChart additionally takes dataSource:"user"|"document"|"search"|"sample" (figure provenance, checked before the batch runs; "search" needs a web_search or read_url in this conversation; "sample" only when the user explicitly asked for illustrative figures, and the app asks the person to confirm it), and each series takes evidence: string[] parallel to values — one passage per value, copied word for word from the material of this conversation, holding the category and the value (and the series name when the chart has two or more series); all "" with dataSource "sample". When the quotes write a unit right after the number ("120억원"), pass it as written in unit (op-level, or series[i].unit when series differ). The values are checked against those quotes before the batch runs.' +
       '\nFor field tables, runnable JSON examples and common mistakes call load_guide with the group name(s) above before a batch you have not done before. ' +
       "A failing op's error also returns its exact one-line signature, and dry_run rehearses the whole batch without touching the deck. An unknown op name returns the full vocabulary.",
     inputSchema: {
@@ -1705,12 +1715,12 @@ interface OpPreflight {
   sampleData: number
 }
 
-/** A chart series without the AI-layer `evidence` field. */
+/** A chart series without the AI-layer `evidence` and `unit` fields. */
 function seriesForEngine(raw: unknown): unknown {
   if (!Array.isArray(raw)) return raw
   return raw.map((s) => {
     if (!s || typeof s !== 'object') return s
-    const { evidence: _evidence, ...rest } = s as Record<string, unknown>
+    const { evidence: _evidence, unit: _unit, ...rest } = s as Record<string, unknown>
     return rest
   })
 }
@@ -1720,7 +1730,7 @@ function seriesForEngine(raw: unknown): unknown {
  * reaches the executor: the anti-scratch-build guard for inserts on a blank
  * deck, figure provenance and the cell check for chart data, and the notice
  * of example figures that were in the deck when the conversation started.
- * `dataSource` and the series' `evidence` are AI-layer fields the registry
+ * `dataSource`, `unit` and the series' `evidence` and `unit` are AI-layer fields the registry
  * does not know; they are checked here and stripped before the ops cross the
  * IPC, so they never reach the deck or the journal. Malformed entries pass
  * through untouched so the executor returns its own guided error for them.
@@ -1731,6 +1741,9 @@ function preflightOps(
   state: SkillState | undefined,
   kit: InfographicKit,
 ): OpPreflight | ReturnType<typeof fail> {
+  // the material is read once, against the deck this call started on
+  let material: ReturnType<InfographicKit['sources']> | null = null
+  const sources = () => (material ??= kit.sources(slides))
   const ops: unknown[] = []
   let sampleData = 0
   for (const [i, raw] of opsIn.entries()) {
@@ -1782,12 +1795,17 @@ function preflightOps(
       else {
         const categories = Array.isArray(op.categories) ? op.categories.map(String) : []
         const problems = chartCellProblems(
-          { categories, series: chartSeriesOf(op.series), unit: axisTitleUnit(op.valAxisTitle) },
-          kit.sources(),
+          {
+            categories,
+            series: chartSeriesOf(op.series),
+            unit: chartUnitOf(op.unit) || axisTitleUnit(op.valAxisTitle),
+          },
+          sources(),
         )
         if (problems) return fail(t('aiFailApplyOps'), `ops[${i}] ${name}:\n${problems}`)
       }
       delete op.dataSource
+      delete op.unit
       op.series = seriesForEngine(op.series)
     }
     ops.push(op)
@@ -1878,6 +1896,7 @@ async function redoPageWithInfographics(
     const removed = await removeLandedPage(at, landed.pages ?? 2, applyTxn, (all) =>
       access.applyDeck(all, idx),
     )
+    if (removed) access.pageRemoved?.(at)
     return {
       ok: false,
       error: `its infographics could not be inserted (${inserted.error}); ${removed ? 'the new page was removed and the original page is unchanged' : `the new page could not be removed and is page ${at + 1}, right after the unchanged original`}`,
@@ -1892,6 +1911,7 @@ async function redoPageWithInfographics(
       note: ` The original page could not be removed (${r?.failures?.[0]?.error ?? 'unknown'}): the new page is page ${at + 1}, right after it; delete the original with apply_ops deleteSlide.`,
     }
   access.applyDeck(r.slides, idx)
+  access.pageRemoved?.(idx)
   return {
     ok: true,
     slide: r.slides[idx],
@@ -1918,6 +1938,8 @@ async function landInfographics(
   const removed = await removeLandedPage(at, pageCount, applyTxn, (all) =>
     access.applyDeck(all, Math.max(0, Math.min(at, all.length - 1))),
   )
+  // a blank page left in its place needs no layout check either
+  if (removed) access.pageRemoved?.(at)
   return {
     ok: false,
     error: `its infographics could not be inserted (${inserted.error}); ${removed ? (pageCount <= 1 ? 'the page was removed and a blank page left in its place' : 'the page was removed') : `the page could not be removed and is page ${at + 1} without its infographics`}`,
@@ -2415,6 +2437,8 @@ async function executeTool(
         ...(regenBasedOn ? { templateDevices: true } : {}),
         ...(regenEffects?.length ? { templateEffects: regenEffects } : {}),
         ...(regenFonts ? { defaultFonts: regenFonts } : {}),
+        // the page's figures quote the deck as this call found it
+        evidenceDeck: slides,
         // the run's signal: Stop ends the redo, and its two attempts share one context check
         ...(signal ? { signal } : {}),
       }
@@ -3033,6 +3057,9 @@ async function executeTool(
           ...(effects?.length ? { templateEffects: effects } : {}),
           ...(defaultFonts ? { defaultFonts } : {}),
           ...(signal ? { signal } : {}),
+          // every page's figures quote the deck as this call found it, also after
+          // earlier pages of the call replaced it
+          evidenceDeck: slides,
         }
         const local = await tryGenerate(access.generatePageLocal!, pageArgs, pageIndex)
         pageErrors[pageIndex - 1] = local.marker ? undefined : local.err
@@ -3527,6 +3554,7 @@ async function executeTool(
           prepared.push(
             await preparePageInfographics(kit, d.items, {
               emuPerPx: specEmuPerPx(1280),
+              deck: slides,
               langText: `${deckWords} ${texts[i]}`,
               ...(specBackground(d.spec) ? { background: specBackground(d.spec)! } : {}),
             }),
@@ -3717,7 +3745,11 @@ async function executeTool(
             : (current?.series ?? []).map((s) => ({ name: s.name, values: [...s.values] })),
         }
         if (call.input.switchRowCol === true) data = transposeChart(data)
-        const problems = chartCellProblems({ ...data, unit: '' }, kit.sources(), start)
+        const problems = chartCellProblems(
+          { ...data, unit: chartUnitOf(call.input.unit) },
+          kit.sources(slides),
+          start,
+        )
         if (problems) {
           const renamed = !op.series
             ? '\nRenaming categories puts the values under new (series, category) pairs; a pair the chart did not hold when this conversation started needs its quote: pass series with evidence together with the new categories.'
@@ -3806,6 +3838,7 @@ async function executeTool(
       const prepared = await prepareInfographic(kit, {
         request: call.input.request,
         box,
+        deck: slides,
         emuPerPx: 9525 / (slide.scale || 1),
         langText: deckText(slides),
         ...(solidBackground(slide) ? { background: solidBackground(slide)! } : {}),

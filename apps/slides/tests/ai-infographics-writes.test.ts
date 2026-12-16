@@ -187,8 +187,8 @@ interface Conversation {
 
 function kitFor(deck: FakeDeck, conv: Conversation): InfographicKit {
   return {
-    sources: () => [
-      ...deckInfographicSources(conv.start, deck.slides),
+    sources: (now) => [
+      ...deckInfographicSources(conv.start, now ?? deck.slides),
       ...conversationInfographicSources(conv.userTexts, conv.messages, 'en'),
     ],
     chartStart: (ids) => {
@@ -215,6 +215,8 @@ const richSlide = () =>
 
 let deck: FakeDeck
 let conv: Conversation
+/** pages the skill reported removed, for the post-run layout check */
+let removedPages: number[] = []
 
 async function setup(slides: RenderSlide[] = [richSlide()], extra: Partial<DeckAccess> = {}) {
   deck = { slides: clone(slides), sent: [], failOn: new Set(), names: new Map() }
@@ -241,6 +243,7 @@ async function setup(slides: RenderSlide[] = [richSlide()], extra: Partial<DeckA
     fitWidthPx: 1280,
     retryBackoffMs: 0,
     infographics: kitFor(deck, conv),
+    pageRemoved: (index: number) => removedPages.push(index),
     ...extra,
   } as unknown as DeckAccess
   // the fake page writers read the kit from the access they were built in
@@ -297,6 +300,7 @@ const opNames = () => deck.sent.flat().map((op) => (op as { op: string }).op)
 
 beforeEach(() => {
   nextId = 100
+  removedPages = []
 })
 
 // ── Evidence ──
@@ -608,7 +612,12 @@ function pageWriterAccess(
               prepare: async (items) => {
                 const { preparePageInfographics } =
                   await import('../src/renderer/ai/infographic-writes')
-                return preparePageInfographics(kit, items, { emuPerPx: 9525, langText: '' })
+                return preparePageInfographics(kit, items, {
+                  emuPerPx: 9525,
+                  langText: '',
+                  // as the panel does: the deck the tool call started on
+                  ...(args.evidenceDeck ? { deck: args.evidenceDeck } : {}),
+                })
               },
             }
           : {}),
@@ -637,6 +646,37 @@ function pageWriterAccess(
 }
 
 describe('generate_deck with infographics', () => {
+  it('checks every page against the deck as the call found it, also after a replace landed', async () => {
+    const counts = new Map<number, number>()
+    const { access } = pageWriterAccess(() => spec(kpi()), counts)
+    const { call } = await setup([richSlide()], access)
+    const r = await call('generate_deck', {
+      core_hook: 'h',
+      style: 's',
+      pages: [1, 2, 3].map((n) => ({ title: `P${n}`, brief: 'b', layout: 'x' })),
+    })
+    expect(r.isError).toBeFalsy()
+    // page 3 is written after page 1 replaced the deck: the old deck's text still backs it
+    expect(counts.get(3)).toBe(1)
+    expect(deck.slides).toHaveLength(3)
+    expect(deck.slides.every((s) => s.nodes.some((n) => n.type === 'group'))).toBe(true)
+  })
+
+  it('reports a removed page so the layout check list follows the shift', async () => {
+    const counts = new Map<number, number>()
+    const { access } = pageWriterAccess(() => spec(kpi()), counts)
+    const { call } = await setup([richSlide()], access)
+    deck.failOn.add('groupElements')
+    await call('generate_deck', {
+      core_hook: 'h',
+      style: 's',
+      insert_mode: 'append',
+      pages: [{ title: 'One', brief: 'b', layout: 'x' }],
+    })
+    expect(removedPages).toEqual([1])
+    expect(deck.slides).toHaveLength(1)
+  })
+
   it('rewrites a refused page once, then leaves that page out without retrying it', async () => {
     const counts = new Map<number, number>()
     const { access } = pageWriterAccess(
@@ -713,8 +753,6 @@ describe('generate_deck with infographics', () => {
       counts,
     )
     const { call } = await setup([richSlide()], access)
-    // the first page replaces the deck, so the figures quote the user's words
-    conv.userTexts.push('Revenue in 2024 was 120')
     conv.confirm.mockResolvedValue(false)
     const r = await call('generate_deck', {
       core_hook: 'h',
@@ -739,6 +777,7 @@ describe('regenerate_slide with infographics', () => {
     expect(r.isError).toBe(true)
     expect(r.output).toContain('original page is unchanged')
     expect(deck.slides).toEqual(before)
+    expect(removedPages).toEqual([1])
   })
 
   it('lands the new page after the original, adds its figures, then removes the original', async () => {
@@ -748,6 +787,8 @@ describe('regenerate_slide with infographics', () => {
     const r = await call('regenerate_slide', { slideIndex: 0, brief: 'Redo it' })
     expect(r.isError).toBeFalsy()
     expect(deck.slides).toHaveLength(2)
+    // the original at 0 went: the new page moved from 1 to 0
+    expect(removedPages).toEqual([0])
     expect(JSON.stringify(deck.slides[0])).toContain('PAGE1')
     expect(deck.slides[0]!.nodes.some((n) => n.type === 'group')).toBe(true)
   })
@@ -838,6 +879,61 @@ const addChart = (series: unknown[], extra: Record<string, unknown> = {}) => ({
       ...extra,
     },
   ],
+})
+
+describe('chart units', () => {
+  const unitChart = (
+    extra: Record<string, unknown> = {},
+    series: Record<string, unknown> = {},
+  ) => ({
+    ops: [
+      {
+        op: 'addChart',
+        target: { slide: 0 },
+        kind: 'bar',
+        categories: ['2023년'],
+        series: [{ name: '매출', values: [120], evidence: ['2023년 매출 120억원'], ...series }],
+        offset: { x: 0, y: 0, cx: 1, cy: 1 },
+        dataSource: 'user',
+        ...extra,
+      },
+    ],
+  })
+
+  it('addChart reads the unit its quotes write from the op or a series, and strips it', async () => {
+    const { call } = await setup()
+    conv.userTexts.push('2023년 매출 120억원')
+    const without = await call('apply_ops', unitChart())
+    expect(without.isError).toBe(true)
+    expect(without.output).toContain('unit')
+    const op = await call('apply_ops', unitChart({ unit: '억원' }))
+    expect(op.isError).toBeFalsy()
+    const series = await call('apply_ops', unitChart({}, { unit: '억원' }))
+    expect(series.isError).toBeFalsy()
+    const axis = await call('apply_ops', unitChart({ valAxisTitle: '매출 (억원)' }))
+    expect(axis.isError).toBeFalsy()
+    const sent = JSON.stringify(deck.sent)
+    expect(sent).not.toContain('"unit"')
+    expect(sent).not.toContain('evidence')
+  })
+
+  it('edit_chart takes one unit for all its series', async () => {
+    const slide = slideOf([...richSlide().nodes, chartNode('c1')])
+    const { call } = await setup([slide])
+    conv.userTexts.push('2023년 매출 120억원')
+    const editChart = vi.fn(async () => ({ slide: deck.slides[0], sourceId: 'c1' }))
+    ;(window as any).slidesApi.editChart = editChart
+    const input = {
+      slideIndex: 0,
+      sourceId: 'c1',
+      categories: ['2023년'],
+      series: [{ name: '매출', values: [120], evidence: ['2023년 매출 120억원'] }],
+      dataSource: 'user',
+    }
+    expect((await call('edit_chart', input)).isError).toBe(true)
+    expect((await call('edit_chart', { ...input, unit: '억원' })).isError).toBeFalsy()
+    expect(JSON.stringify(editChart.mock.calls)).not.toContain('"unit"')
+  })
 })
 
 describe('apply_ops addChart', () => {

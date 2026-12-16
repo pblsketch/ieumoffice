@@ -41,8 +41,13 @@ import {
  * Absent on a surface that does not offer infographics.
  */
 export interface InfographicKit {
-  /** the conversation's material and the deck text that still stands since the conversation started */
-  sources(): InfographicSourceText[]
+  /**
+   * The conversation's material and the deck text that still stands since
+   * the conversation started. `deck` is the deck to align with: the one a
+   * tool call started on, so pages it lands do not take evidence away from
+   * its later pages; absent, the deck as it is now.
+   */
+  sources(deck?: readonly RenderSlide[]): InfographicSourceText[]
   /** a chart's data when the conversation started, by any of its ids; null when unknown */
   chartStart(ids: readonly string[]): ChartStartData | null
   /** groups that showed an example-data notice when the conversation started */
@@ -215,6 +220,8 @@ export interface PlacementInput {
   /** text of the deck or page the figure joins, for its language */
   langText: string
   background?: string
+  /** the deck the tool call started on (see `InfographicKit.sources`) */
+  deck?: readonly RenderSlide[]
 }
 
 /**
@@ -225,7 +232,7 @@ export interface PlacementInput {
 export async function prepareInfographic(
   kit: InfographicKit,
   input: PlacementInput,
-  sources: readonly InfographicSourceText[] = splitSources(kit.sources()),
+  sources: readonly InfographicSourceText[] = splitSources(kit.sources(input.deck)),
 ): Promise<PrepareResult> {
   const verified = verifyInfographicRequest(input.request, sources, { sampleAllowed: true })
   if (!verified.ok) {
@@ -366,9 +373,15 @@ export function detachInfographics(spec: unknown): DetachResult {
 export async function preparePageInfographics(
   kit: InfographicKit,
   items: readonly DetachedInfographic[],
-  page: { emuPerPx: number; langText: string; background?: string },
+  page: {
+    emuPerPx: number
+    langText: string
+    background?: string
+    /** the deck the tool call started on (see `InfographicKit.sources`) */
+    deck?: readonly RenderSlide[]
+  },
 ): Promise<{ ok: true; items: PreparedInfographic[] } | { ok: false; reason: string }> {
-  const sources = splitSources(kit.sources())
+  const sources = splitSources(kit.sources(page.deck))
   const prepared: PreparedInfographic[] = []
   const failures: string[] = []
   for (const [n, item] of items.entries()) {
@@ -563,6 +576,11 @@ export async function removeLandedPage(
 
 // ── Chart cells ───────────────────────────────────────────────────────
 
+/** The unit an AI-layer `unit` field gives; '' when it gives none. */
+export function chartUnitOf(raw: unknown): string {
+  return typeof raw === 'string' ? raw.trim() : ''
+}
+
 /** The unit a value-axis title names in its last parentheses ("Revenue (억원)" → "억원"); '' when none. */
 export function axisTitleUnit(title: unknown): string {
   if (typeof title !== 'string') return ''
@@ -571,7 +589,7 @@ export function axisTitleUnit(title: unknown): string {
 }
 
 const CHART_ADVICE =
-  "Nothing was changed. Give each series evidence: one quote per value, copied word for word from the material of this conversation (the user's messages and answers, attachments, read_url and web_search results, text already in the deck when the conversation started), holding the category and the value, and the series name when the chart has two or more series. Numbers of other charts in the deck are not evidence. When a quote writes a unit right after the number, name that unit in valAxisTitle in parentheses (apply_ops addChart), or quote a passage without it. When a value is missing, ask the user with ask_questions."
+  'Nothing was changed. Give each series evidence: one quote per value, copied word for word from the material of this conversation (the user\'s messages and answers, attachments, read_url and web_search results, text already in the deck when the conversation started), holding the category and the value, and the series name when the chart has two or more series. Numbers of other charts in the deck are not evidence. When a quote writes a unit right after the number ("120억원"), pass that unit as written in unit (edit_chart: unit; apply_ops addChart: unit, or series[i].unit when the series differ). When a value is missing, ask the user with ask_questions.'
 
 /** Null when every cell is backed; else the problems and what to do, for the model. */
 export function chartCellProblems(
@@ -590,10 +608,11 @@ export function chartSeriesOf(raw: unknown): Array<{
   name: string
   values: Array<number | null>
   evidence?: string[]
+  unit?: string
 }> {
   if (!Array.isArray(raw)) return []
   return raw.map((s) => {
-    const r = (s ?? {}) as { name?: unknown; values?: unknown; evidence?: unknown }
+    const r = (s ?? {}) as { name?: unknown; values?: unknown; evidence?: unknown; unit?: unknown }
     const values = Array.isArray(r.values)
       ? r.values.map((v) => (v === null ? null : typeof v === 'number' ? v : Number(v)))
       : []
@@ -601,6 +620,7 @@ export function chartSeriesOf(raw: unknown): Array<{
       name: String(r.name ?? ''),
       values,
       ...(Array.isArray(r.evidence) ? { evidence: r.evidence.map((e) => String(e ?? '')) } : {}),
+      ...(typeof r.unit === 'string' && r.unit.trim() ? { unit: r.unit.trim() } : {}),
     }
   })
 }
