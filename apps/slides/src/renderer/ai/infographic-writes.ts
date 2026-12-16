@@ -459,6 +459,32 @@ function elementOp(
   return { op: 'addElement', target, ...body, ...(paragraphs ? { paragraphs } : {}) }
 }
 
+/** Text compared without white space: a laid-out line drops the space it wrapped at. */
+const squash = (text: string) => text.replace(/\s+/g, '')
+
+/** The text of a laid-out element. */
+function bodyText(body: InfographicElementBody): string {
+  return squash((body.paragraphs ?? []).map((p) => p.runs.map((r) => r.text).join('')).join(''))
+}
+
+/** The durable id of the last top-level text element on a slide with this text, skipping `taken`. */
+function textNodeId(
+  slide: RenderSlide | undefined,
+  text: string,
+  taken: ReadonlySet<string>,
+): string | null {
+  const nodes = slide?.nodes ?? []
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const node = nodes[i]!
+    if (node.type !== 'shape' && node.type !== 'text') continue
+    const id = node.durableId ?? node.sourceId
+    if (taken.has(id)) continue
+    const own = (node.text?.lines ?? []).map((line) => line.runs.map((r) => r.text).join(''))
+    if (squash(own.join('')) === text) return id
+  }
+  return null
+}
+
 export type InsertResult =
   | { ok: true; created: string[]; slides: RenderSlide[] | null }
   | {
@@ -545,7 +571,14 @@ export async function insertInfographics(args: {
         }
         await run([{ op: 'renameElement', target: { ...target, el: top }, name: placed.groupName }])
       } else {
+        // The caption goes in before the chart: inserting the chart parses the page
+        // again, and only a parsed text box carries the insets it was written with
+        // (a fresh one is laid out with the default insets until then, which the
+        // layout check reads as overflow). The parse renumbers the caption, so it is
+        // found again by its text.
+        const caption = placed.caption
         const ops: unknown[] = [
+          ...(caption ? [elementOp(target, caption)] : []),
           {
             op: 'addChart',
             target,
@@ -554,9 +587,19 @@ export async function insertInfographics(args: {
             textSizePt: MIN_TEXT_PT,
           },
         ]
-        if (placed.caption) ops.push(elementOp(target, placed.caption))
         const records = await run(ops)
-        created.push(...records.flatMap((rec) => rec.created ?? []))
+        const chartIds = records.at(-1)?.created ?? []
+        created.push(...chartIds)
+        if (caption) {
+          const found = slides
+            ? textNodeId(
+                (slides as RenderSlide[])[slideIndex],
+                bodyText(caption),
+                new Set([...created, ...chartIds]),
+              )
+            : null
+          created.push(...(found ? [found] : (records[0]?.created ?? [])))
+        }
       }
     }
     if (args.replace?.length)
