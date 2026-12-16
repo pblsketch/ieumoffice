@@ -488,6 +488,8 @@ describe('insert_infographic', () => {
     >
     expect(chart.textSizePt).toBeGreaterThanOrEqual(14)
     expect(chart.categories).toEqual(['Seoul', 'Busan'])
+    expect(chart.textColor).toMatch(/^#[0-9A-Fa-f]{6}$/)
+    expect(chart.dataLabelFormat).toBe('#,##0')
     expect(opNames()).not.toContain('groupElements')
   })
 

@@ -52,6 +52,7 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`가 zip 전체를 �
 - **`buSzPct` `%` 표기와 빈 `<p:ph/>`·`<a:buAutoNum/>` 파싱.** `parse.ts`·`placeholder.ts`가 `<a:buSzPct val="100%"/>`를 `percentPoints()`로 읽어 0.1% 축소를 막고, `fast-xml-parser`가 `""`로 파싱하는 속성 없는 `<p:ph/>`·`<a:buAutoNum/>`을 `!== undefined`로 판정한다. 시험: `tests/bullet-percent-and-empty-ph.test.ts`.
 - **비어 있는 자기 placeholder는 형제 스타일을 빌리지 않는다.** `findStyleInMap`은 상속받는 placeholder(같은 idx)가 그 층에 있으면 lstStyle이 없어도 형제(같은 type의 다른 idx)로 넘어가지 않고 다음 층(마스터)으로 간다. 아무것도 정하지 않은 placeholder는 `entries`에 없으므로 `parsePlaceholderMap`이 `present`에 모든 placeholder를 따로 적는다. Keynote가 내보낸 pptx(본문 idx 1은 비어 있고 idx 21 소제목이 buNone)에서 글머리표가 사라지던 문제. 시험: `tests/placeholder-unstyled-own-entry.test.ts`.
 - **새 차트의 글자 크기(결정 0242).** `NewChartOptions.textSizePt`(1~400pt)를 주면 `buildChartSpaceXml`이 차트 전체 글자 크기를 `c:chartSpace`의 `c:txPr`(`c:chart`·`c:spPr` 뒤, `c:externalData` 앞)로 쓴다. 주지 않거나 범위 밖이면 아무것도 쓰지 않아 파트가 전과 바이트까지 같다. 값을 바꾸는 편집이 차트를 다시 만들 때(`editChartElement`)는 차트에 이미 있던 크기(`defaultTextPt`)를 지킨다. 슬라이드 AI의 인포그래픽 차트가 14pt를 쓰려고 더했다. 시험: `tests/chart-text-size.test.ts`.
+- **새 차트의 글자색과 데이터 표시 숫자 형식(결정 0242).** `NewChartOptions.textColor`(`#RRGGBB`)는 같은 `c:txPr`의 `a:defRPr`에 단색 채우기로, `dataLabelFormat`(64자 이하, `General` 아님)은 데이터 표시가 켜졌을 때 `c:dLbls` 맨 앞의 `<c:numFmt sourceLinked="0">`로 쓴다. 주지 않거나 형식이 맞지 않으면 아무것도 쓰지 않는다. 다시 만들 때는 파트가 스스로 적은 글자색만 지킨다(옛 `c:style` 41~48의 흰 글자는 지키지 않는다. 그 검은 바탕은 다시 만들 때 사라지기 때문이다). 데이터 표시 형식(`dataLabelFmt`)도 지킨다. 시험: `tests/chart-text-color-format.test.ts`.
 
 ## 테스트
 

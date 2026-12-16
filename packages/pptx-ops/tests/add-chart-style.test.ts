@@ -43,6 +43,17 @@ describe('addChart style fields', () => {
     ])
   })
 
+  it('writes the text color and the data-label number format it is given', async () => {
+    const opened = await openPptx(await createBlankPptx())
+    const r = runTxn(opened, {
+      ops: [{ ...BASE, dataLabels: true, textColor: '#D4CFBF', dataLabelFormat: '#,##0' }],
+    })
+    expect(r.applied).toBe(true)
+    const chart = await chartOf(await savePptx(opened))
+    expect(chart.defaultTextColor?.toUpperCase()).toBe('#D4CFBF')
+    expect(chart.dataLabelFmt).toBe('#,##0')
+  })
+
   it('without the new fields the chart is written as before', async () => {
     const opened = await openPptx(await createBlankPptx())
     expect(runTxn(opened, { ops: [BASE] }).applied).toBe(true)
@@ -56,6 +67,9 @@ describe('addChart style fields', () => {
     [{ textSizePt: 'big' }, 'textSizePt'],
     [{ legendPos: 'middle' }, 'legendPos'],
     [{ pointColors: [['red']] }, 'pointColors'],
+    [{ textColor: 'white' }, 'textColor'],
+    [{ dataLabelFormat: '' }, 'dataLabelFormat'],
+    [{ dataLabelFormat: 7 }, 'dataLabelFormat'],
   ])('refuses %j', async (extra, field) => {
     const opened = await openPptx(await createBlankPptx())
     const r = runTxn(opened, { ops: [{ ...BASE, ...extra }] })

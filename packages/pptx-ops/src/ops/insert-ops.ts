@@ -284,6 +284,17 @@ register({
         throw new GuidedError('op "addChart": "textSizePt" must be between 1 and 400 (points).')
       }
     }
+    if (op.textColor !== undefined) requireHexColor(op.textColor, 'addChart', 'textColor')
+    if (
+      op.dataLabelFormat !== undefined &&
+      (typeof op.dataLabelFormat !== 'string' ||
+        !op.dataLabelFormat.trim() ||
+        op.dataLabelFormat.length > 64)
+    ) {
+      throw new GuidedError(
+        'op "addChart": "dataLabelFormat" must be a number format code of at most 64 characters, e.g. "#,##0".',
+      )
+    }
     if (
       op.legendPos !== undefined &&
       !['b', 't', 'r', 'l', 'none'].includes(op.legendPos as string)
@@ -317,6 +328,8 @@ register({
       ...(op.colorScheme ? { colorScheme: op.colorScheme as string[] } : {}),
       ...(typeof op.holeSizePct === 'number' ? { holeSizePct: op.holeSizePct } : {}),
       ...(typeof op.textSizePt === 'number' ? { textSizePt: op.textSizePt } : {}),
+      ...(typeof op.textColor === 'string' ? { textColor: op.textColor } : {}),
+      ...(typeof op.dataLabelFormat === 'string' ? { dataLabelFormat: op.dataLabelFormat } : {}),
       ...(op.legendPos ? { legendPos: op.legendPos as NewChartOptions['legendPos'] } : {}),
       ...(typeof op.dataLabels === 'boolean' ? { dataLabels: op.dataLabels } : {}),
       ...(typeof op.gridlines === 'boolean' ? { gridlines: op.gridlines } : {}),

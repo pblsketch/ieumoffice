@@ -42,7 +42,7 @@
 
 - **강조 색·문자 간격(결정 0094).** `EditRun`에 `highlight`(`null`은 없음)·`letterSpacing`(pt)이 있고, `applyEditParagraphs`는 값이 실제로 바뀐 런에만 `highlightEdited`·`letterSpacingEdited`를 세운다(문자 간격은 0.05pt 미만 차이를 같은 값으로 본다). `setFont`가 `font.highlight`·`font.letterSpacingPt`를 검증해 받는다. 시험: `tests/selection-pane-ops.test.ts`.
 - **`setElementHidden`·`renameElement`(결정 0094).** 최상위 요소의 `p:cNvPr`만 고친다. `setElementHidden`은 적용 끝에 슬라이드를 다시 읽어(`materializeSlide`) 그 슬라이드의 요소 id가 모두 바뀐다. 문서는 `prompts/ops/element.md`. 시험: 같은 파일.
-- **`addChart`의 글자 크기와 모양 칸(결정 0242).** `addChart`가 고를 수 있는 칸으로 `textSizePt`(1~400pt, 차트 전체 글자 크기), `legendPos`(`b`·`t`·`r`·`l`·`none`), `dataLabels`, `gridlines`, `catAxisTitle`, `valAxisTitle`, `pointColors`(계열별 점 색, `#RRGGBB`나 `null`)를 받아 엔진의 `NewChartOptions`로 넘긴다. 주지 않으면 결과는 전과 같다. 문서는 `prompts/ops/insert.md`. 슬라이드 AI의 인포그래픽 차트가 한 번에 모양을 갖추고 들어가게 하려고 더했다. 시험: `tests/add-chart-style.test.ts`.
+- **`addChart`의 글자 크기와 모양 칸(결정 0242).** `addChart`가 고를 수 있는 칸으로 `textSizePt`(1~400pt, 차트 전체 글자 크기), `legendPos`(`b`·`t`·`r`·`l`·`none`), `dataLabels`, `gridlines`, `catAxisTitle`, `valAxisTitle`, `pointColors`(계열별 점 색, `#RRGGBB`나 `null`), `textColor`(`#RRGGBB`, 차트 전체 글자색), `dataLabelFormat`(데이터 표시 숫자 형식, 64자 이하)을 받아 엔진의 `NewChartOptions`로 넘긴다. 주지 않으면 결과는 전과 같다. 문서는 `prompts/ops/insert.md`. 슬라이드 AI의 인포그래픽 차트가 한 번에 모양을 갖추고 들어가게 하려고 더했다. 시험: `tests/add-chart-style.test.ts`.
 
 ## 테스트
 

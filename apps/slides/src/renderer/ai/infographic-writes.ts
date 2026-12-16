@@ -435,6 +435,8 @@ export function chartStyleFields(style: InfographicChartStyle): Record<string, u
   if (style.gridlines !== undefined) out.gridlines = style.gridlines
   if (style.valAxisTitle) out.valAxisTitle = style.valAxisTitle
   if (style.catAxisTitle) out.catAxisTitle = style.catAxisTitle
+  if (style.textColor) out.textColor = style.textColor
+  if (style.dataLabelFormat && style.dataLabels) out.dataLabelFormat = style.dataLabelFormat
   if (style.pointColors) {
     const rows: Array<Array<string | null> | null> = []
     for (const [series, points] of Object.entries(style.pointColors)) {

@@ -16,6 +16,7 @@ import {
   type SlideInfographicDeck,
   type SlideInfographicResult,
 } from '../src/renderer/ai/infographics'
+import { dataLabelFormatFor } from '../src/renderer/ai/infographics/chart'
 import { contrastRatio } from '../src/renderer/ai/infographics/color'
 import { estimateSlideTextWidth } from '../src/renderer/ai/infographics/text'
 import { GROUP_NAME_LANGS } from '../src/renderer/ai/infographics/names'
@@ -317,6 +318,24 @@ describe('placeSlideInfographic: every kind', () => {
   })
 })
 
+describe('dataLabelFormatFor', () => {
+  it('separates thousands and keeps the decimals the values have, at most three', () => {
+    expect(dataLabelFormatFor([18200, 9400])).toBe('#,##0')
+    expect(dataLabelFormatFor([1.5, 2, null])).toBe('#,##0.0')
+    expect(dataLabelFormatFor([0.125, 3.25])).toBe('#,##0.000')
+    expect(dataLabelFormatFor([0.12345])).toBe('#,##0.000')
+    expect(dataLabelFormatFor([])).toBe('#,##0')
+  })
+
+  it('goes into the style of every chart kind', () => {
+    for (const kind of ['bar', 'line', 'donut'] as const) {
+      const result = place(FIXTURES[kind])
+      if (!result.ok || result.type !== 'chart') throw new Error('expected a chart')
+      expect(result.chartStyle.dataLabelFormat).toMatch(/^#,##0/)
+    }
+  })
+})
+
 describe('placeSlideInfographic: content rules', () => {
   it('keeps negative and zero bars', () => {
     const result = place(FIXTURES.bar)
@@ -600,6 +619,17 @@ describe('placeSlideInfographic: dark deck', () => {
       if (!result.ok || result.type !== 'chart') throw new Error('expected a chart')
       expect(contrastRatio(result.chart.colorScheme![0]!, DARK.background)).toBeGreaterThanOrEqual(
         3,
+      )
+    },
+  )
+
+  it.each(['bar', 'line', 'donut'] as const)(
+    '%s writes its chart text in a color that reads on the background',
+    (kind) => {
+      const result = place(FIXTURES[kind], DARK)
+      if (!result.ok || result.type !== 'chart') throw new Error('expected a chart')
+      expect(contrastRatio(result.chartStyle.textColor!, DARK.background)).toBeGreaterThanOrEqual(
+        4.5,
       )
     },
   )

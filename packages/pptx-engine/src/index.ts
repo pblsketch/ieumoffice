@@ -3061,6 +3061,13 @@ export function editChartElement(
   const holeSizePct = patch.holeSizePct ?? (existing.holePct || undefined)
   // A chart-wide text size (chartSpace c:txPr) is kept through the rebuild
   const textSizePt = existing.defaultTextPt
+  // So is a chart-wide text color the part spells out itself (not the legacy
+  // c:style 41-48 white, which belongs to a dark chart area the rebuild drops)
+  const textColor = chartSpaceTextColorIsExplicit(archive.entries.get(chartPath))
+    ? existing.defaultTextColor
+    : undefined
+  // and a data-label number format of the labels themselves
+  const dataLabelFormat = dataLabels ? existing.dataLabelFmt : undefined
 
   const opts: NewChartOptions = {
     kind,
@@ -3079,11 +3086,24 @@ export function editChartElement(
     ...(colorScheme ? { colorScheme } : {}),
     ...(holeSizePct != null ? { holeSizePct } : {}),
     ...(textSizePt != null ? { textSizePt } : {}),
+    ...(textColor ? { textColor } : {}),
+    ...(dataLabelFormat ? { dataLabelFormat } : {}),
   }
   const workbookRId = writeChartWorkbook(opened, chartPath, opts)
   archive.entries.set(chartPath, Buffer.from(buildChartSpaceXml(opts, workbookRId), 'utf8'))
   slide.structureDirty = true
   return true
+}
+
+/** Whether a chart part's chartSpace-level c:txPr names its own text fill. */
+function chartSpaceTextColorIsExplicit(part: Buffer | Uint8Array | undefined): boolean {
+  if (!part) return false
+  const xml = Buffer.from(part).toString('utf8')
+  const end = xml.lastIndexOf('</c:chart>')
+  if (end < 0) return false
+  const tail = xml.slice(end)
+  const m = /<c:txPr>[\s\S]*?<\/c:txPr>/.exec(tail)
+  return !!m && /<a:defRPr\b[^>]*>\s*<a:solidFill>/.test(m[0])
 }
 
 /**

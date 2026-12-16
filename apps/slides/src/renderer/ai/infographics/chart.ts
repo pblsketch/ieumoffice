@@ -52,6 +52,10 @@ export interface InfographicChartStyle {
   catAxisTitle?: string
   /** Donut slice colors, series 0 by point index. */
   pointColors?: Record<number, Record<number, string>>
+  /** Chart text color (title, axes, legend, labels): the deck text that reads on the slide. */
+  textColor?: string
+  /** Data-label number format with thousands separators and the values' own decimals. */
+  dataLabelFormat?: string
 }
 
 export interface ChartPlan {
@@ -85,8 +89,36 @@ function labelsFitColumns(kit: Kit, labels: readonly string[], slotPx: number): 
   })
 }
 
+/**
+ * Format code for data labels: thousands separators, and as many decimals as
+ * the most precise value has (at most three), so "18200" reads "18,200".
+ */
+export function dataLabelFormatFor(values: readonly (number | null)[]): string {
+  let decimals = 0
+  for (const v of values) {
+    if (v == null || !Number.isFinite(v)) continue
+    const text = String(Math.abs(v))
+    const dot = text.indexOf('.')
+    if (dot >= 0 && !text.includes('e')) decimals = Math.max(decimals, text.length - dot - 1)
+  }
+  decimals = Math.min(decimals, 3)
+  return decimals ? `#,##0.${'0'.repeat(decimals)}` : '#,##0'
+}
+
 /** The chart, its style and its caption for these rows in a column `w` px wide. */
 export function planChart(
+  ctx: KindContext,
+  rows: readonly InfographicRow[],
+  sources: readonly string[],
+  w: number,
+): ChartPlan {
+  const plan = planChartBody(ctx, rows, sources, w)
+  plan.style.textColor = ctx.kit.dark
+  plan.style.dataLabelFormat = dataLabelFormatFor(rows.map((row) => row.value))
+  return plan
+}
+
+function planChartBody(
   ctx: KindContext,
   rows: readonly InfographicRow[],
   sources: readonly string[],

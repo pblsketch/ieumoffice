@@ -79,6 +79,16 @@ export interface NewChartOptions extends ChartStyleOptions {
    * range writes no c:txPr, so the chart keeps PowerPoint's default size as before.
    */
   textSizePt?: number
+  /**
+   * Default text color of the chart (#RRGGBB, chartSpace c:txPr solid fill). Unset or not a
+   * hex color writes no color, so chart text keeps PowerPoint's default color as before.
+   */
+  textColor?: string
+  /**
+   * Number format of the data labels (c:dLbls/c:numFmt formatCode, not linked to the source,
+   * e.g. "#,##0"). Only written when data labels are on; unset keeps the source format.
+   */
+  dataLabelFormat?: string
 }
 
 const CHART_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml'
@@ -115,6 +125,24 @@ const DLBLS_XML =
   '<c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/>' +
   '<c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>'
 
+/** A data-label format code worth writing: non-empty, at most 64 characters, not "General". */
+function dataLabelFormatCode(code: string | undefined): string | undefined {
+  if (typeof code !== 'string') return undefined
+  const trimmed = code.trim()
+  if (!trimmed || trimmed.length > 64 || trimmed.toLowerCase() === 'general') return undefined
+  return trimmed
+}
+
+/** Data labels with an optional number format (numFmt leads the dLbls group in the schema). */
+function dLblsXml(formatCode: string | undefined): string {
+  const code = dataLabelFormatCode(formatCode)
+  if (!code) return DLBLS_XML
+  return DLBLS_XML.replace(
+    '<c:dLbls>',
+    `<c:dLbls><c:numFmt formatCode="${escapeXmlAttr(code)}" sourceLinked="0"/>`,
+  )
+}
+
 /** Axis title fragment (value axis vertical, rot=-5400000). */
 function axTitleXml(text: string, vertical: boolean): string {
   return (
@@ -133,11 +161,22 @@ function scatterXValues(categories: string[]): number[] {
 }
 
 /** chartSpace-level default text run (schema position: after c:chart and c:spPr, before c:externalData). */
-function chartTextXml(sizePt: number | undefined): string {
-  if (sizePt == null || !Number.isFinite(sizePt) || sizePt < 1 || sizePt > 400) return ''
+function chartTextXml(sizePt: number | undefined, color: string | undefined): string {
+  const size =
+    sizePt != null && Number.isFinite(sizePt) && sizePt >= 1 && sizePt <= 400
+      ? ` sz="${Math.round(sizePt * 100)}"`
+      : ''
+  const hex =
+    typeof color === 'string' && /^#?[0-9a-fA-F]{6}$/.test(color)
+      ? color.replace('#', '').toUpperCase()
+      : ''
+  if (!size && !hex) return ''
+  const defRPr = hex
+    ? `<a:defRPr${size}><a:solidFill><a:srgbClr val="${hex}"/></a:solidFill></a:defRPr>`
+    : `<a:defRPr${size}/>`
   return (
     '<c:txPr><a:bodyPr/><a:lstStyle/>' +
-    `<a:p><a:pPr><a:defRPr sz="${Math.round(sizePt * 100)}"/></a:pPr><a:endParaRPr lang="en-US"/></a:p>` +
+    `<a:p><a:pPr>${defRPr}</a:pPr><a:endParaRPr lang="en-US"/></a:p>` +
     '</c:txPr>'
   )
 }
@@ -148,7 +187,7 @@ function chartTextXml(sizePt: number | undefined): string {
  */
 export function buildChartSpaceXml(opts: NewChartOptions, externalDataRId?: string): string {
   const rows = opts.categories.length
-  const dLbls = opts.dataLabels ? DLBLS_XML : ''
+  const dLbls = opts.dataLabels ? dLblsXml(opts.dataLabelFormat) : ''
   const grid = opts.gridlines ? '<c:majorGridlines/>' : ''
   const catTitle = opts.catAxisTitle ? axTitleXml(opts.catAxisTitle, false) : ''
   const valTitle = opts.valAxisTitle ? axTitleXml(opts.valAxisTitle, true) : ''
@@ -324,7 +363,7 @@ export function buildChartSpaceXml(opts: NewChartOptions, externalDataRId?: stri
     `<c:chart>${title}${view3D}<c:plotArea><c:layout/>${plot}</c:plotArea>` +
     legend +
     '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>' +
-    chartTextXml(opts.textSizePt) +
+    chartTextXml(opts.textSizePt, opts.textColor) +
     (externalDataRId
       ? `<c:externalData r:id="${externalDataRId}"><c:autoUpdate val="0"/></c:externalData>`
       : '') +
