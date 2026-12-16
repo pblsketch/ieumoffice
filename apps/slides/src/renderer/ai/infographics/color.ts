@@ -70,9 +70,25 @@ export const READABLE_CONTRAST = 4.5
 
 /**
  * `preferred` when it reads on `fill`; otherwise whichever of `dark` and
- * white contrasts more with it.
+ * white contrasts more with it, or black when neither of them reads.
  */
 export function readableOn(fill: string, preferred: string, dark: string): string {
   if (contrastRatio(fill, preferred) >= READABLE_CONTRAST) return preferred
-  return contrastRatio(fill, dark) >= contrastRatio(fill, '#FFFFFF') ? dark : '#FFFFFF'
+  const pick = contrastRatio(fill, dark) >= contrastRatio(fill, '#FFFFFF') ? dark : '#FFFFFF'
+  if (contrastRatio(fill, pick) >= READABLE_CONTRAST) return pick
+  // a dark deck's text color is light, so on a light fill neither it nor white reads
+  return contrastRatio(fill, '#000000') > contrastRatio(fill, pick) ? '#000000' : pick
+}
+
+/** Contrast a shape or chart series needs against what is around it (WCAG non-text). */
+export const GRAPHIC_CONTRAST = 3
+
+/**
+ * The palette with the colors that show on `background` first, order kept
+ * within each part. A template palette can start with its own background
+ * color, which would draw an invisible first series or card edge.
+ */
+export function paletteOn(palette: readonly string[], background: string): string[] {
+  const shows = palette.filter((c) => contrastRatio(c, background) >= GRAPHIC_CONTRAST)
+  return [...shows, ...palette.filter((c) => !shows.includes(c))]
 }

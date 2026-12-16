@@ -3,7 +3,7 @@
  * measured at a type tier, and the conversion of each shape into the body of
  * an `apply_ops` `addElement` op (EMU geometry, paragraphs of runs).
  */
-import { mix, readableOn } from './color'
+import { contrastRatio, mix, READABLE_CONTRAST, readableOn } from './color'
 import { wrapSlideText, type MeasureSlideText } from './text'
 
 /** Text sizes in pt of one attempt; every one is at least 14 (decision 0222). */
@@ -103,9 +103,17 @@ export function ruleColor(kit: Kit): string {
   return mix(kit.dark, kit.background, 0.65)
 }
 
-/** Text color for text set on `fill`: the deck's text color when it reads, else black or white. */
+/**
+ * Text color for text set on `fill`: the preferred color when it reads, then
+ * the deck's text color, then (a dark deck's light tints) the slide
+ * background, else black or white.
+ */
 export function textOn(kit: Kit, fill: string, preferred = kit.dark): string {
-  return readableOn(fill, preferred, kit.dark)
+  // readableOn ends in black only when neither the deck text nor white reads;
+  // a dark deck's own background is the better dark ink there
+  const ink = readableOn(fill, preferred, kit.dark)
+  if (ink !== '#000000' || [preferred, kit.dark].includes('#000000')) return ink
+  return contrastRatio(fill, kit.background) >= READABLE_CONTRAST ? kit.background : ink
 }
 
 export interface ParaStyle {

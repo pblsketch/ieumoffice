@@ -571,3 +571,58 @@ describe('placeSlideInfographic: page size', () => {
     }
   })
 })
+
+// A dark template whose palette starts with its own background color (seen with
+// the "Grove" template on a real Antigravity run, 2026-12-17): the deck text is
+// light, the tints of the palette are light, and palette[0] is the background.
+describe('placeSlideInfographic: dark deck', () => {
+  const DARK = {
+    background: '#192B1B',
+    textColor: '#D4CFBF',
+    palette: ['#192B1B', '#1E3221', '#E8E4D6', '#DEDAD0'],
+  }
+
+  it.each(GROUP_KINDS)('%s keeps text readable on its fills and on the background', (kind) => {
+    const result = place(FIXTURES[kind], DARK)
+    for (const element of elementsOf(result))
+      for (const p of element.paragraphs ?? [])
+        for (const run of p.runs)
+          expect(
+            contrastRatio(run.color, element.fill ?? DARK.background),
+            `${run.text} ${run.color} on ${element.fill ?? DARK.background}`,
+          ).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each(['bar', 'line'] as const)(
+    '%s draws its series in a color that shows on the background',
+    (kind) => {
+      const result = place(FIXTURES[kind], DARK)
+      if (!result.ok || result.type !== 'chart') throw new Error('expected a chart')
+      expect(contrastRatio(result.chart.colorScheme![0]!, DARK.background)).toBeGreaterThanOrEqual(
+        3,
+      )
+    },
+  )
+
+  it('keeps the palette order on a light deck', () => {
+    const result = place(FIXTURES.kpi, { palette: ['#112233', '#445566'] })
+    const cards = elementsOf(result).filter((e) => e.kind === 'roundRect')
+    expect(cards.map((c) => c.stroke?.color)).toEqual(['#112233', '#445566', '#112233'])
+  })
+})
+
+describe('placeSlideInfographic: dark deck ink', () => {
+  it('writes on a light card in the dark background color, not in black', () => {
+    const result = place(FIXTURES.kpi, {
+      background: '#192B1B',
+      textColor: '#D4CFBF',
+      palette: ['#192B1B', '#1E3221', '#E8E4D6', '#DEDAD0'],
+    })
+    const colors = elementsOf(result)
+      .filter((e) => e.fill && contrastRatio(e.fill, '#FFFFFF') < 1.5)
+      .flatMap((e) => (e.paragraphs ?? []).flatMap((p) => p.runs.map((r) => r.color)))
+    expect(colors.length).toBeGreaterThan(0)
+    expect(colors).not.toContain('#000000')
+    expect(colors).not.toContain('#FFFFFF')
+  })
+})

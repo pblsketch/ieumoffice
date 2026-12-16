@@ -24,7 +24,7 @@ import {
   type InfographicChartBody,
   type InfographicChartStyle,
 } from './chart'
-import { normalizeHex, readableOn, usablePalette } from './color'
+import { normalizeHex, paletteOn, readableOn, usablePalette } from './color'
 import { valueFormatter } from './format'
 import { KIND_LAYOUTS, type KindContext } from './kinds'
 import {
@@ -166,7 +166,7 @@ function setup(input: PlaceSlideInfographicInput): Setup | SlideInfographicFailu
       bodyFont: deck.bodyFont || deck.titleFont,
       dark: readableOn(background, textColor, textColor),
       background,
-      palette: usablePalette(deck.palette),
+      palette: paletteOn(usablePalette(deck.palette), background),
     },
   }
 }
