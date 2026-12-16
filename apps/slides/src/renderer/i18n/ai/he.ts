@@ -71,6 +71,11 @@ export const he = {
   aiQueueHint: 'סמן מה לשנות בכל שקופית ושלח הכול בבת אחת.',
   aiQueueSend: 'שליחת עריכות ({count})',
   aiQueueDiscard: 'בטל',
+  aiSampleTitle: 'להשתמש במספרים לדוגמה בתרשים?',
+  aiSampleBody:
+    'ה-AI רוצה לשים בשקופיות {n} תרשימים או דיאגרמות עם מספרים לדוגמה מומצאים במקום נתונים אמיתיים. בכל אחד יצוין שהנתונים הם לדוגמה.',
+  aiSampleAllow: 'להשתמש בדוגמה',
+  aiSampleDecline: 'לא להוסיף',
   aiQueueDiscardConfirm: 'לבטל את כל העריכות בתור ({count})?',
   aiQueueRowEdit: 'ערוך',
   aiQueuePending: 'עריכות שלא נשלחו: {count}',

@@ -71,6 +71,11 @@ export const th = {
   aiQueueHint: 'ทำเครื่องหมายจุดที่ต้องแก้ในทุกหน้า แล้วส่งทีเดียว',
   aiQueueSend: 'ส่ง {count} รายการ',
   aiQueueDiscard: 'ทิ้ง',
+  aiSampleTitle: 'ใช้ตัวเลขตัวอย่างในแผนภูมิไหม',
+  aiSampleBody:
+    'AI ต้องการใส่แผนภูมิหรือแผนภาพ {n} รายการลงในสไลด์ด้วยตัวเลขตัวอย่างที่แต่งขึ้นแทนข้อมูลจริง ทุกรายการจะระบุว่าเป็นข้อมูลตัวอย่าง',
+  aiSampleAllow: 'ใช้ตัวอย่าง',
+  aiSampleDecline: 'ไม่เพิ่ม',
   aiQueueDiscardConfirm: 'ทิ้งการแก้ไขทั้ง {count} รายการหรือไม่?',
   aiQueueRowEdit: 'แก้ไข',
   aiQueuePending: 'ยังมีการแก้ไข {count} รายการที่ยังไม่ได้ส่ง',

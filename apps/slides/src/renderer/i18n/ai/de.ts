@@ -75,6 +75,11 @@ export const de = {
     'Markieren Sie auf allen Folien, was geändert werden soll, und senden Sie alles auf einmal.',
   aiQueueSend: 'Änderungen senden ({count})',
   aiQueueDiscard: 'Verwerfen',
+  aiSampleTitle: 'Beispielzahlen in einem Diagramm verwenden?',
+  aiSampleBody:
+    'Die KI möchte {n} Diagramm(e) oder Grafik(en) mit erfundenen Beispielzahlen statt echter Daten auf die Folien setzen. Jedes wird als Beispieldaten gekennzeichnet.',
+  aiSampleAllow: 'Beispiele verwenden',
+  aiSampleDecline: 'Nicht hinzufügen',
   aiQueueDiscardConfirm: 'Alle vorgemerkten Änderungen verwerfen ({count})?',
   aiQueueRowEdit: 'Bearbeiten',
   aiQueuePending: 'Nicht gesendete Änderungen: {count}',

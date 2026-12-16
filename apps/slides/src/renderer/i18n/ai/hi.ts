@@ -73,6 +73,11 @@ export const hi = {
   aiQueueHint: 'किसी भी स्लाइड पर बदलाव चिह्नित करें, फिर सब एक साथ भेजें।',
   aiQueueSend: 'संपादन भेजें ({count})',
   aiQueueDiscard: 'छोड़ें',
+  aiSampleTitle: 'क्या चार्ट में उदाहरण वाले अंक इस्तेमाल करें?',
+  aiSampleBody:
+    'AI असली डेटा के बजाय गढ़े हुए उदाहरण अंकों से {n} चार्ट या आरेख स्लाइडों पर लगाना चाहता है। हर एक पर लिखा होगा कि डेटा उदाहरण है।',
+  aiSampleAllow: 'उदाहरण इस्तेमाल करें',
+  aiSampleDecline: 'न जोड़ें',
   aiQueueDiscardConfirm: 'कतार के सभी संपादन छोड़ दें ({count})?',
   aiQueueRowEdit: 'संपादित करें',
   aiQueuePending: 'न भेजे गए संपादन: {count}',

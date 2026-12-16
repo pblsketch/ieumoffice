@@ -74,6 +74,11 @@ export const id = {
   aiQueueHint: 'Tandai bagian yang ingin diubah di setiap slide, lalu kirim sekaligus.',
   aiQueueSend: 'Kirim {count} suntingan',
   aiQueueDiscard: 'Buang',
+  aiSampleTitle: 'Pakai angka contoh dalam grafik?',
+  aiSampleBody:
+    'AI ingin menaruh {n} grafik atau diagram dengan angka contoh rekaan, bukan data sebenarnya, di slide. Masing-masing akan ditandai sebagai data contoh.',
+  aiSampleAllow: 'Pakai contoh',
+  aiSampleDecline: 'Jangan tambahkan',
   aiQueueDiscardConfirm: 'Buang semua {count} suntingan?',
   aiQueueRowEdit: 'Edit',
   aiQueuePending: 'Masih ada {count} suntingan yang belum dikirim',

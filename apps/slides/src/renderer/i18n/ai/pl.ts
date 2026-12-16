@@ -72,6 +72,11 @@ export const pl = {
   aiQueueHint: 'Zaznacz na dowolnych slajdach, co zmienić, a potem wyślij wszystko naraz.',
   aiQueueSend: 'Wyślij zmiany ({count})',
   aiQueueDiscard: 'Odrzuć',
+  aiSampleTitle: 'Użyć przykładowych liczb na wykresie?',
+  aiSampleBody:
+    'AI chce umieścić na slajdach wykresy lub diagramy ({n}) ze zmyślonymi przykładowymi liczbami zamiast prawdziwych danych. Każdy zostanie oznaczony jako dane przykładowe.',
+  aiSampleAllow: 'Użyj przykładów',
+  aiSampleDecline: 'Nie dodawaj',
   aiQueueDiscardConfirm: 'Odrzucić wszystkie zmiany ({count})?',
   aiQueueRowEdit: 'Edytuj',
   aiQueuePending: 'Niewysłane zmiany: {count}',

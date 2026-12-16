@@ -41,6 +41,8 @@ function skillFor(patch: Partial<DeckAccess> = {}) {
     applySlide: () => {},
     applyDeck: () => {},
     fitWidthPx: 1280,
+    // the panel wires infographics; without them insert_infographic is not offered
+    infographics: {},
     ...patch,
   } as unknown as DeckAccess)
 }

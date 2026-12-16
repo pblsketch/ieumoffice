@@ -62,7 +62,34 @@ import {
 } from './deck-writer'
 import { buildPageSystemPrompt } from './page-system-prompt'
 import { STYLE_SKILL_STRUCTURE } from './style-skill-prompt'
-import { INFOGRAPHIC_CHAT_RULES, INFOGRAPHIC_DRAWING_NOTE } from './infographic-guide'
+import {
+  INFOGRAPHIC_CHAT_RULES,
+  INFOGRAPHIC_DRAWING_NOTE,
+  infographicPageRules,
+} from './infographic-guide'
+import {
+  axisTitleUnit,
+  chartCellProblems,
+  chartUnitOf,
+  chartSeriesOf,
+  deckText,
+  detachInfographics,
+  insertInfographics,
+  noticeChartTitleProblem,
+  noticeOpProblem,
+  noticeScriptProblem,
+  prepareInfographic,
+  preparePageInfographics,
+  removeLandedPage,
+  sampleCount,
+  solidBackground,
+  specBackground,
+  SPEC_EMU_WIDTH,
+  TXN_MAX_OPS,
+  transposeChart,
+  type InfographicKit,
+  type PreparedInfographic,
+} from './infographic-writes'
 import { INFOGRAPHIC_KINDS } from '@genoffice/pipelines/infographics'
 import type { SlidesAiFontRoles } from '@genoffice/ui/slides-ai-fonts'
 
@@ -220,6 +247,8 @@ export interface DeckAccess {
     templateEffects?: readonly SlideTemplateEffect[]
     /** Settings › General fonts, present only when they apply to this deck (default-fonts.ts) */
     defaultFonts?: SlidesAiFontRoles
+    /** the deck the tool call started on: the deck text the page's infographics may quote */
+    evidenceDeck?: readonly RenderSlide[]
     signal?: AbortSignal
   }): Promise<{
     ok: boolean
@@ -228,6 +257,10 @@ export interface DeckAccess {
     imageFailures?: string[]
     /** the run cannot go on (rate limit, signed out, credits, …): stop generating */
     stopKind?: string
+    /** the page's infographics, checked and laid out: inserted right after the page lands */
+    infographics?: PreparedInfographic[]
+    /** the page writer's second answer was refused for its infographics: the page is not retried */
+    infographicFailure?: true
   }>
   /**
    * In-tool Style Skill generation:
@@ -342,6 +375,15 @@ export interface DeckAccess {
    * pages itself.
    */
   modelWritesSlides?(): boolean
+  /**
+   * Infographics and the chart-value check (decision 0241, PPTX side): the
+   * conversation's material, the starting deck, the deck's look and the
+   * example-data confirmation. Absent: infographics are off, and an AI chart
+   * value can only be one the chart already held.
+   */
+  infographics?: InfographicKit
+  /** A page left the deck after landing (its infographics failed, or a redone page's original): pending page lists shift */
+  pageRemoved?(index: number): void
   /** Build one page spec into a one-slide pptx; the marker goes into landGeneratedPages / regenerateSlide */
   buildPageSpec?(args: {
     specJson: string
@@ -836,7 +878,7 @@ const TOOLS: AgentToolDef[] = [
     name: 'edit_chart',
     description:
       'Modify a chart (including charts from imported files; first edit converts it to editable automatically): change type/data/colors/chart elements. kind options: bar/barStacked/line/area/pie/doughnut. colorScheme: default/colorful/colorful2/mono-accent1..6 (theme-derived); legacy keys blue/warm/cool/mono still work. ' +
-      'New or changed values are checked against the material of this conversation (see Infographics): give each series evidence, one verbatim quote per value holding the category and the value (and the series name when the chart has two or more series). A value the chart already held for the same category and series needs no quote.',
+      'New or changed values are checked against the material of this conversation (see Infographics): give each series evidence, one verbatim quote per value holding the category and the value (and the series name when the chart has two or more series). A value the chart already held for the same category and series needs no quote. When the quotes write a unit right after the number ("120억원"), pass it as written in unit.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -869,6 +911,11 @@ const TOOLS: AgentToolDef[] = [
             required: ['name', 'values'],
           },
           description: 'Data series (optional)',
+        },
+        unit: {
+          type: 'string',
+          description:
+            'The unit the evidence quotes write right after each number, exactly as written (e.g. "억원", "%"); applies to every series. Omit when the quotes write none',
         },
         dataSource: {
           type: 'string',
@@ -905,7 +952,7 @@ const TOOLS: AgentToolDef[] = [
       'Units are document-space EMU. read_slide reports px and its exact "1 px = N EMU" factor — convert with that N (9525 only on a standard 16:9 deck; other page sizes differ). Font sizes are pt.\n' +
       'Full op reference (the same executor every editing surface uses), one signature per op; ? marks optional fields:\n' +
       opSignatureIndex() +
-      '\naddChart additionally takes dataSource:"user"|"document"|"search"|"sample" (figure provenance, checked before the batch runs; "search" needs a web_search or read_url in this conversation; "sample" only when the user explicitly asked for illustrative figures, and the app asks the person to confirm it), and each series takes evidence: string[] parallel to values — one passage per value, copied word for word from the material of this conversation, holding the category and the value (and the series name when the chart has two or more series); all "" with dataSource "sample". The values are checked against those quotes before the batch runs.' +
+      '\naddChart additionally takes dataSource:"user"|"document"|"search"|"sample" (figure provenance, checked before the batch runs; "search" needs a web_search or read_url in this conversation; "sample" only when the user explicitly asked for illustrative figures, and the app asks the person to confirm it), and each series takes evidence: string[] parallel to values — one passage per value, copied word for word from the material of this conversation, holding the category and the value (and the series name when the chart has two or more series); all "" with dataSource "sample". When the quotes write a unit right after the number ("120억원"), pass it as written in unit (op-level, or series[i].unit when series differ). The values are checked against those quotes before the batch runs.' +
       '\nFor field tables, runnable JSON examples and common mistakes call load_guide with the group name(s) above before a batch you have not done before. ' +
       "A failing op's error also returns its exact one-line signature, and dry_run rehearses the whole batch without touching the deck. An unknown op name returns the full vocabulary.",
     inputSchema: {
@@ -1299,6 +1346,8 @@ export function createSlidesSkill(access: DeckAccess): AgentSkill {
     get tools() {
       const hidden = hiddenMediaTools(access)
       if (!access.replyComment) hidden.add(REPLY_COMMENT_TOOL.name)
+      // infographics are offered only where the panel wires them (not on mobile)
+      if (!access.infographics) hidden.add(INSERT_INFOGRAPHIC_TOOL.name)
       const writes = access.modelWritesSlides?.() === true
       if (writes) for (const name of PIPELINE_TOOLS) hidden.add(name)
       const tools = hidden.size ? TOOLS.filter((t) => !hidden.has(t.name)) : TOOLS
@@ -1629,28 +1678,74 @@ function applyOpsSummary(ops: unknown[], count: number): string {
 /** Insert ops subject to the anti-scratch-build guard when the deck is still blank. */
 const SCRATCH_GUARDED_OPS = new Set(['addElement', 'addSmartArt', 'addTable', 'addChart'])
 
+/** A kit that offers nothing: no material, no figures, no confirmation (infographics off). */
+const NO_KIT: InfographicKit = {
+  sources: () => [],
+  chartStart: () => null,
+  sampleGroups: () => [],
+  look: async () => ({ palette: [], titleFont: '', bodyFont: '' }),
+  uiLang: () => 'en',
+}
+
+const kitOf = (access: DeckAccess): InfographicKit => access.infographics ?? NO_KIT
+
+/** Sent back when the person declined example figures (or closed the card). */
+const SAMPLE_DECLINED =
+  'The person declined the example figures, so they were not added. Do not add example data again unless the user asks; ask for the real figures instead.'
+
+/** Asks the person once whether `count` example figures may go in; no card means no. */
+async function confirmSamples(
+  access: DeckAccess,
+  count: number,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  if (count <= 0) return true
+  if (signal?.aborted) return false
+  const ask = access.infographics?.confirmSamples
+  return ask ? ask(count, signal).catch(() => false) : false
+}
+
+/** apply_ops through the panel's IPC, for the infographic inserts. */
+const applyTxn = (op: import('../../shared/ipc').ApplyTxnOp) => window.slidesApi.applyTxn?.(op)
+
 interface OpPreflight {
   /** ops to send over the IPC (AI-layer fields stripped) */
   ops: unknown[]
-  /** an addChart declared its figures illustrative — the output must say so */
-  sampleData: boolean
+  /** addChart ops that declared their figures illustrative: the person confirms them, the output says so */
+  sampleData: number
+}
+
+/** A chart series without the AI-layer `evidence` and `unit` fields. */
+function seriesForEngine(raw: unknown): unknown {
+  if (!Array.isArray(raw)) return raw
+  return raw.map((s) => {
+    if (!s || typeof s !== 'object') return s
+    const { evidence: _evidence, unit: _unit, ...rest } = s as Record<string, unknown>
+    return rest
+  })
 }
 
 /**
  * apply_ops runs the same policy gates the dedicated tools run before an op
  * reaches the executor: the anti-scratch-build guard for inserts on a blank
- * deck, and figure provenance for chart data. `dataSource` is an AI-layer
- * field the registry does not know; it is checked here and stripped before the
- * ops cross the IPC. Malformed entries pass through untouched so the executor
- * returns its own guided error for them.
+ * deck, figure provenance and the cell check for chart data, and the notice
+ * of example figures that were in the deck when the conversation started.
+ * `dataSource`, `unit` and the series' `evidence` and `unit` are AI-layer fields the registry
+ * does not know; they are checked here and stripped before the ops cross the
+ * IPC, so they never reach the deck or the journal. Malformed entries pass
+ * through untouched so the executor returns its own guided error for them.
  */
 function preflightOps(
   opsIn: unknown[],
   slides: RenderSlide[],
   state: SkillState | undefined,
+  kit: InfographicKit,
 ): OpPreflight | ReturnType<typeof fail> {
+  // the material is read once, against the deck this call started on
+  let material: ReturnType<InfographicKit['sources']> | null = null
+  const sources = () => (material ??= kit.sources(slides))
   const ops: unknown[] = []
-  let sampleData = false
+  let sampleData = 0
   for (const [i, raw] of opsIn.entries()) {
     if (
       typeof raw !== 'object' ||
@@ -1670,6 +1765,13 @@ function preflightOps(
     if (guard) {
       return fail(t('aiFailApplyOps'), `ops[${i}] ${name}: ${guard.reason}`)
     }
+    const notice = noticeOpProblem(
+      op,
+      slides,
+      kit.sampleGroups(),
+      (ids) => kit.chartStart(ids)?.sample === true,
+    )
+    if (notice) return fail(t('aiFailApplyOps'), `ops[${i}] ${name}: ${notice}`)
     if (SCRATCH_GUARDED_OPS.has(name)) {
       const blocked = blockScratchBuild(
         name === 'addSmartArt' ? 'smartart' : 'element',
@@ -1678,11 +1780,33 @@ function preflightOps(
       )
       if (blocked) return { ...blocked, output: `ops[${i}] ${name}: ${blocked.output}` }
     }
+    if (name === 'setChart') {
+      const patch = (op.patch ?? {}) as Record<string, unknown>
+      if (patch.series !== undefined || patch.categories !== undefined)
+        return fail(
+          t('aiFailApplyOps'),
+          `ops[${i}] setChart: chart data (series, categories) changes only through edit_chart, which checks each value against the material of this conversation. Nothing was applied.`,
+        )
+    }
     if (name === 'addChart') {
       const gateErr = dataSourceGateErrorForInput(op, state)
       if (gateErr) return fail(t('aiFailApplyOps'), `ops[${i}] ${name}: ${gateErr}`)
-      if (op.dataSource === 'sample') sampleData = true
+      if (op.dataSource === 'sample') sampleData++
+      else {
+        const categories = Array.isArray(op.categories) ? op.categories.map(String) : []
+        const problems = chartCellProblems(
+          {
+            categories,
+            series: chartSeriesOf(op.series),
+            unit: chartUnitOf(op.unit) || axisTitleUnit(op.valAxisTitle),
+          },
+          sources(),
+        )
+        if (problems) return fail(t('aiFailApplyOps'), `ops[${i}] ${name}:\n${problems}`)
+      }
       delete op.dataSource
+      delete op.unit
+      op.series = seriesForEngine(op.series)
     }
     ops.push(op)
   }
@@ -1742,6 +1866,84 @@ function readUrlModelText(result: Extract<ReadUrlResult, { ok: true }>): string 
     (result.truncated ? ' (continue with offset)' : ' (end)') +
     `\n${result.url}\n\n${result.text}`
   )
+}
+
+/** EMU per px of a page writer's canvas on the deck it lands in. */
+const specEmuPerPx = (canvasW: number) => SPEC_EMU_WIDTH / canvasW
+
+/**
+ * Redo one page that carries infographics: the new page lands right after
+ * the original, its infographics go in, and only then is the original
+ * removed. When the infographics cannot go in, the new page is removed and
+ * the original stays as it was.
+ */
+async function redoPageWithInfographics(
+  access: DeckAccess,
+  idx: number,
+  marker: string,
+  items: readonly PreparedInfographic[],
+): Promise<
+  | { ok: true; slide?: RenderSlide; imageFailures?: { page: number; url: string }[]; note: string }
+  | { ok: false; error: string }
+> {
+  if (!access.landGeneratedPages) return { ok: false, error: 'Landing pages is not available here' }
+  const landed = await access.landGeneratedPages([marker], 'insert_at', undefined, idx + 1)
+  if (!landed.ok) return { ok: false, error: landed.error ?? t('aiErrUnknown') }
+  const at = landed.insertedIndex ?? idx + 1
+  const onDeck = (all: RenderSlide[]) => access.applyDeck(all, at)
+  const inserted = await insertInfographics({ slideIndex: at, items, applyTxn, onDeck })
+  if (!inserted.ok) {
+    const removed = await removeLandedPage(at, landed.pages ?? 2, applyTxn, (all) =>
+      access.applyDeck(all, idx),
+    )
+    if (removed) access.pageRemoved?.(at)
+    return {
+      ok: false,
+      error: `its infographics could not be inserted (${inserted.error}); ${removed ? 'the new page was removed and the original page is unchanged' : `the new page could not be removed and is page ${at + 1}, right after the unchanged original`}`,
+    }
+  }
+  const r = await applyTxn({ ops: [{ op: 'deleteSlide', target: { slide: idx } }] })
+  if (!r?.applied || !r.slides)
+    return {
+      ok: true,
+      slide: landed.slide,
+      ...(landed.imageFailures ? { imageFailures: landed.imageFailures } : {}),
+      note: ` The original page could not be removed (${r?.failures?.[0]?.error ?? 'unknown'}): the new page is page ${at + 1}, right after it; delete the original with apply_ops deleteSlide.`,
+    }
+  access.applyDeck(r.slides, idx)
+  access.pageRemoved?.(idx)
+  return {
+    ok: true,
+    slide: r.slides[idx],
+    ...(landed.imageFailures ? { imageFailures: landed.imageFailures } : {}),
+    note: '',
+  }
+}
+
+/** Inserts the infographics of a page that just landed at `at`; removes the page again when they cannot go in. */
+async function landInfographics(
+  access: DeckAccess,
+  at: number,
+  pageCount: number,
+  items: readonly PreparedInfographic[] | undefined,
+): Promise<{ ok: true; slides?: RenderSlide[] | null } | { ok: false; error: string }> {
+  if (!items?.length) return { ok: true }
+  const inserted = await insertInfographics({
+    slideIndex: at,
+    items,
+    applyTxn,
+    onDeck: (all) => access.applyDeck(all, at),
+  })
+  if (inserted.ok) return { ok: true, slides: inserted.slides }
+  const removed = await removeLandedPage(at, pageCount, applyTxn, (all) =>
+    access.applyDeck(all, Math.max(0, Math.min(at, all.length - 1))),
+  )
+  // a blank page left in its place needs no layout check either
+  if (removed) access.pageRemoved?.(at)
+  return {
+    ok: false,
+    error: `its infographics could not be inserted (${inserted.error}); ${removed ? (pageCount <= 1 ? 'the page was removed and a blank page left in its place' : 'the page was removed') : `the page could not be removed and is page ${at + 1} without its infographics`}`,
+  }
 }
 
 async function executeTool(
@@ -1815,6 +2017,15 @@ async function executeTool(
           summary: t('aiSumScriptNoop', { n: idx + 1 }),
         }
       }
+      // the example-data notice of a figure that was there when the conversation started stays
+      const notice = noticeScriptProblem(
+        idx,
+        [...r.ops.map((o) => o.id), ...r.edits.map((e) => e.id)],
+        slides,
+        kitOf(access).sampleGroups(),
+      )
+      if (notice)
+        return fail(t('aiFailScript'), `The script was not run: ${notice} The page is unchanged.`)
       // ── Dispatch: the whole script is ONE transaction — the collected primitives go
       //   to the main process in a single IPC and apply atomically through the op
       //   executor (any failure rolls the deck back there and returns a guided error).
@@ -2188,6 +2399,8 @@ async function executeTool(
       let genImageFails: string[] = []
       let lastErr = ''
       let regenStopKind: string | undefined
+      let regenInfographics: PreparedInfographic[] = []
+      let regenInfographicFailure = false
       // The document's design template and its added requests when one is selected;
       // otherwise the last style this window generated with.
       const selected = await selectedTemplateOf(access)
@@ -2224,6 +2437,8 @@ async function executeTool(
         ...(regenBasedOn ? { templateDevices: true } : {}),
         ...(regenEffects?.length ? { templateEffects: regenEffects } : {}),
         ...(regenFonts ? { defaultFonts: regenFonts } : {}),
+        // the page's figures quote the deck as this call found it
+        evidenceDeck: slides,
         // the run's signal: Stop ends the redo, and its two attempts share one context check
         ...(signal ? { signal } : {}),
       }
@@ -2233,6 +2448,7 @@ async function executeTool(
           const res = await gen(regenArgs)
           if (res.ok && res.marker) {
             marker = res.marker
+            regenInfographics = res.infographics ?? []
             if ('imageFailures' in res && Array.isArray(res.imageFailures))
               genImageFails = res.imageFailures
           } else {
@@ -2242,11 +2458,21 @@ async function executeTool(
               access.markGenerationStopped?.(res.stopKind)
               break
             }
+            // the page writer already had its one rewrite for the infographics
+            if (res.infographicFailure) {
+              regenInfographicFailure = true
+              break
+            }
           }
         }
       }
       await runRegen(access.generatePageLocal)
       if (!marker) {
+        if (regenInfographicFailure)
+          return fail(
+            t('aiFailRegen'),
+            `The new page's infographics were refused, so the page was not modified:\n${lastErr.slice(0, 4000)}\nTell the user why. Ask for missing or conflicting figures with ask_questions before trying again; do not send the same brief again.`,
+          )
         if (regenStopKind)
           return fail(
             t('aiFailRegen'),
@@ -2257,12 +2483,30 @@ async function executeTool(
           `Page generation failed (2 attempts): ${lastErr}. This is usually a temporary service error — do not keep calling regenerate_slide in a loop. Instead, make the requested changes in place with execute_slide_script / set_element_* (group children are editable too), or tell the user to retry in a few minutes. The page was not modified.`,
         )
       }
-      const r = await access.regenerateSlide(idx, marker)
-      if (!r.ok)
-        return fail(
-          t('aiFailRegen'),
-          `${r.error || 'Redo failed'} (the page was not modified; retry once, or edit it in place with execute_slide_script)`,
-        )
+      let redoNote = ''
+      let sampleNote = ''
+      let r: { ok: boolean; error?: string; imageFailures?: { page: number; url: string }[] }
+      if (regenInfographics.length > 0) {
+        // example figures go in only with the person's own yes
+        if (sampleCount(regenInfographics) > 0) {
+          if (!(await confirmSamples(access, sampleCount(regenInfographics), signal)))
+            return fail(t('aiFailRegen'), `${SAMPLE_DECLINED} The page was not modified.`)
+          sampleNote = SAMPLE_DATA_NOTE
+        }
+        if (signal?.aborted)
+          return fail(t('aiFailRegen'), 'The user stopped; the page was not modified.')
+        const redone = await redoPageWithInfographics(access, idx, marker, regenInfographics)
+        if (!redone.ok) return fail(t('aiFailRegen'), `The page was not modified: ${redone.error}.`)
+        redoNote = redone.note
+        r = { ok: true, ...(redone.imageFailures ? { imageFailures: redone.imageFailures } : {}) }
+      } else {
+        r = await access.regenerateSlide(idx, marker)
+        if (!r.ok)
+          return fail(
+            t('aiFailRegen'),
+            `${r.error || 'Redo failed'} (the page was not modified; retry once, or edit it in place with execute_slide_script)`,
+          )
+      }
       if (state) state.htmlGenerated = true
       const allImageFails = [
         ...(r.imageFailures ?? []),
@@ -2271,6 +2515,8 @@ async function executeTool(
       return {
         output:
           `Redid page ${idx + 1} in place from the brief (other pages untouched; the user can undo). Fine-tune afterwards with execute_slide_script / set_element_* tools.` +
+          redoNote +
+          sampleNote +
           imageFailNote(allImageFails.length ? allImageFails : undefined),
         mutated: true,
         summary: t('aiSumRegen', { n: idx + 1 }),
@@ -2691,6 +2937,20 @@ async function executeTool(
       let firstDone = false
       let baseOffset = 0 // Number of existing pages before generated page 0 in the deck (>0 in append mode); used to re-insert retries at their original position
       let nextToLand = 0 // Index of the next page to land (0-based)
+      // Infographics of each page, inserted right after the page lands (decision 0241)
+      const placementsByIndex: (PreparedInfographic[] | undefined)[] = new Array(total).fill(
+        undefined,
+      )
+      // Pages whose infographics were refused after the page writer's one rewrite, or
+      // could not be inserted after landing: never retried, reported with their reason
+      const infoFailed = new Set<number>()
+      // Example figures: landing waits from the first page that holds some until every
+      // page is written, then one card asks the person (undefined = not asked yet)
+      let holdFrom: number | null = null
+      const held = new Set<number>()
+      let samplesAllowed: boolean | undefined
+      const declined: number[] = []
+      const holdsSamples = (idx: number) => sampleCount(placementsByIndex[idx] ?? []) > 0
 
       // Initialize per-page progress state (all pages pending)
       const pageProgressItems: PageProgressItem[] = pages.map((p) => ({
@@ -2715,7 +2975,12 @@ async function executeTool(
         gen: PageGen,
         pageArgs: Parameters<PageGen>[0],
         pageIndex: number,
-      ): Promise<{ marker: string | null; err: string }> => {
+      ): Promise<{
+        marker: string | null
+        err: string
+        infographics?: PreparedInfographic[]
+        infographicFailure?: boolean
+      }> => {
         let lastErr = ''
         for (let attempt = 0; attempt < 2; attempt++) {
           if (cancelled()) return { marker: null, err: lastErr }
@@ -2724,7 +2989,11 @@ async function executeTool(
           if (res.ok && res.marker) {
             if ('imageFailures' in res && Array.isArray(res.imageFailures))
               deckImageFails.push(...res.imageFailures.map((url) => ({ page: pageIndex, url })))
-            return { marker: res.marker, err: '' }
+            return {
+              marker: res.marker,
+              err: '',
+              ...(res.infographics?.length ? { infographics: res.infographics } : {}),
+            }
           }
           lastErr = res.error ?? t('aiErrUnknown')
           if (isGenerationStopKind(res.stopKind)) {
@@ -2733,6 +3002,10 @@ async function executeTool(
             access.markGenerationStopped?.(res.stopKind)
             return { marker: null, err: lastErr }
           }
+          // the page writer already had its one rewrite for the infographics: asking
+          // again would only repeat the refused figures
+          if (res.infographicFailure)
+            return { marker: null, err: lastErr, infographicFailure: true }
         }
         return { marker: null, err: lastErr }
       }
@@ -2784,21 +3057,64 @@ async function executeTool(
           ...(effects?.length ? { templateEffects: effects } : {}),
           ...(defaultFonts ? { defaultFonts } : {}),
           ...(signal ? { signal } : {}),
+          // every page's figures quote the deck as this call found it, also after
+          // earlier pages of the call replaced it
+          evidenceDeck: slides,
         }
         const local = await tryGenerate(access.generatePageLocal!, pageArgs, pageIndex)
         pageErrors[pageIndex - 1] = local.marker ? undefined : local.err
+        placementsByIndex[pageIndex - 1] = local.infographics
+        if (local.infographicFailure) infoFailed.add(pageIndex - 1)
         return local.marker
+      }
+
+      /**
+       * Lands one written page and inserts its infographics. A page whose
+       * infographics cannot go in is removed again and reported, not retried.
+       */
+      const landOne = async (
+        idx: number,
+        marker: string,
+        how: { mode: 'replace' | 'append' } | { insertAt: number },
+      ): Promise<
+        | { ok: true; r: Awaited<ReturnType<NonNullable<DeckAccess['landGeneratedPages']>>> }
+        | { ok: false; error: string; infographic?: true }
+      > => {
+        const r =
+          'insertAt' in how
+            ? await access.landGeneratedPages!([marker], 'insert_at', deckName, how.insertAt)
+            : await access.landGeneratedPages!([marker], how.mode, deckName)
+        if (!r.ok) return { ok: false, error: r.error ?? t('aiErrUnknown') }
+        const at = 'insertAt' in how ? (r.insertedIndex ?? how.insertAt) : (r.appendedFrom ?? 0)
+        const placed = await landInfographics(access, at, r.pages ?? 1, placementsByIndex[idx])
+        if (!placed.ok) return { ok: false, error: placed.error, infographic: true }
+        return { ok: true, r }
+      }
+
+      /** Marks a page whose infographics failed after it was written: no retry. */
+      const failInfographic = (idx: number, error: string) => {
+        infoFailed.add(idx)
+        pageErrors[idx] = error
+        pageProgressItems[idx] = { ...pageProgressItems[idx]!, status: 'error', error }
       }
 
       // Land in page order: starting from nextToLand, land as many as possible (stop at a gap and wait for it to generate).
       const flushLanded = async () => {
         while (nextToLand < total && markerByIndex[nextToLand] !== null) {
           if (cancelled()) return
+          // from the first page with example figures on, landing waits for the card
+          if (holdFrom !== null) return
           const marker = markerByIndex[nextToLand] as string
+          if (marker.length > 0 && samplesAllowed === undefined && holdsSamples(nextToLand)) {
+            holdFrom = nextToLand
+            return
+          }
           if (marker.length > 0) {
             const m: 'replace' | 'append' = firstDone ? 'append' : insertMode
-            const r = await access.landGeneratedPages!([marker], m, deckName)
-            if (r.ok) {
+            const landed = await landOne(nextToLand, marker, { mode: m })
+            const r = landed.ok ? landed.r : { ok: false as const, error: landed.error }
+            if (!landed.ok && landed.infographic) failInfographic(nextToLand, landed.error)
+            else if (r.ok) {
               if (r.fallbackReason) {
                 degraded.push(nextToLand)
                 pageErrors[nextToLand] = r.fallbackReason
@@ -2866,8 +3182,60 @@ async function executeTool(
       //   Landing-failed pages re-land (cheap: the one-slide pptx already exists). Pages whose
       //   generation failed get one more attempt here (LLM calls are the user's own quota, and
       //   a JSON spec retry is cheap).
+      // Lands a written page at its original position (after the pages that landed
+      // before it); the first page to land at all takes the run's insert mode.
+      const landAtPosition = async (idx: number, marker: string) => {
+        const isFirstLand = !firstDone
+        const landed = await landOne(
+          idx,
+          marker,
+          isFirstLand
+            ? { mode: insertMode }
+            : { insertAt: baseOffset + doneFlags.slice(0, idx).filter(Boolean).length },
+        )
+        if (!landed.ok && landed.infographic) {
+          failInfographic(idx, landed.error)
+          return
+        }
+        if (landed.ok) {
+          const r = landed.r
+          if (isFirstLand) {
+            baseOffset = r.appendedFrom ?? 0
+            firstDone = true
+          }
+          landedPages += 1
+          doneFlags[idx] = true
+          pageErrors[idx] = r.fallbackReason
+          if (r.fallbackReason) degraded.push(idx)
+          if (r.imageFailures) deckImageFails.push(...r.imageFailures)
+          pageProgressItems[idx] = {
+            ...pageProgressItems[idx]!,
+            status: 'done',
+            error: undefined,
+          }
+          access.onProgress?.({
+            stage: 'pages',
+            label: t('aiStagePages'),
+            done: landedPages,
+            total,
+            status: 'running',
+            summary: t('aiStagePageRestored', { n: idx + 1 }),
+            pages: [...pageProgressItems],
+          })
+        } else {
+          pageErrors[idx] = t('aiErrReinsertFailed', { err: landed.error })
+          pageProgressItems[idx] = {
+            ...pageProgressItems[idx]!,
+            status: 'error',
+            error: pageErrors[idx],
+          }
+        }
+      }
+
       if (!cancelled() && !stopKind) {
-        const retryIdxs = [...new Set([...genFailed, ...landFailed])].sort((a, b) => a - b)
+        const retryIdxs = [...new Set([...genFailed, ...landFailed])]
+          .filter((idx) => !infoFailed.has(idx))
+          .sort((a, b) => a - b)
         for (const idx of retryIdxs) {
           if (cancelled() || stopKind) break
           let marker = markerByIndex[idx]
@@ -2881,49 +3249,73 @@ async function executeTool(
             }
             continue
           }
-          const isFirstLand = !firstDone
-          const r = isFirstLand
-            ? await access.landGeneratedPages!([marker], insertMode, deckName)
-            : await access.landGeneratedPages!(
-                [marker],
-                'insert_at',
-                deckName,
-                baseOffset + doneFlags.slice(0, idx).filter(Boolean).length,
-              )
-          if (r.ok) {
-            if (isFirstLand) {
-              baseOffset = r.appendedFrom ?? 0
-              firstDone = true
-            }
-            landedPages += 1
-            doneFlags[idx] = true
-            pageErrors[idx] = r.fallbackReason
-            if (r.fallbackReason) degraded.push(idx)
-            if (r.imageFailures) deckImageFails.push(...r.imageFailures)
-            pageProgressItems[idx] = {
-              ...pageProgressItems[idx]!,
-              status: 'done',
-              error: undefined,
-            }
-            access.onProgress?.({
-              stage: 'pages',
-              label: t('aiStagePages'),
-              done: landedPages,
-              total,
-              status: 'running',
-              summary: t('aiStagePageRestored', { n: idx + 1 }),
-              pages: [...pageProgressItems],
-            })
-          } else {
-            pageErrors[idx] = t('aiErrReinsertFailed', { err: r.error ?? t('aiErrUnknown') })
+          // a page behind the held ones, or one that now holds example figures, waits for the card
+          if (
+            (holdFrom !== null && idx > holdFrom) ||
+            (samplesAllowed === undefined && holdsSamples(idx))
+          ) {
+            markerByIndex[idx] = marker
+            held.add(idx)
+            continue
+          }
+          await landAtPosition(idx, marker)
+        }
+      }
+
+      // ── Example figures: every page is written now. One card for all of them, then
+      //   the held pages land in page order; declined, the pages with example figures fail.
+      if (!cancelled() && (holdFrom !== null || held.size > 0)) {
+        const pending = [
+          ...new Set([
+            ...held,
+            ...(holdFrom !== null
+              ? Array.from({ length: total - holdFrom }, (_, k) => holdFrom! + k)
+              : []),
+          ]),
+        ]
+          .filter((idx) => !!markerByIndex[idx] && !doneFlags[idx] && !infoFailed.has(idx))
+          .sort((a, b) => a - b)
+        const figures = pending.reduce(
+          (sum, idx) => sum + sampleCount(placementsByIndex[idx] ?? []),
+          0,
+        )
+        samplesAllowed = await confirmSamples(access, figures, signal)
+        holdFrom = null
+        for (const idx of pending) {
+          if (cancelled()) break
+          if (!samplesAllowed && holdsSamples(idx)) {
+            declined.push(idx)
+            pageErrors[idx] = 'the person declined its example figures'
             pageProgressItems[idx] = {
               ...pageProgressItems[idx]!,
               status: 'error',
               error: pageErrors[idx],
             }
+            continue
           }
+          await landAtPosition(idx, markerByIndex[idx]!)
         }
       }
+
+      // Pages left out for their infographics, with the full reason (the page writer
+      // already had its one rewrite), and pages whose example figures were declined
+      const pageTitle = (i: number) => String(pages[i]?.title ?? '').trim()
+      const infoMsg = infoFailed.size
+        ? `\n⚠️ Left out because their infographics were refused or could not be inserted (not retried):\n${[
+            ...infoFailed,
+          ]
+            .sort((a, b) => a - b)
+            .map(
+              (i) => `- page ${i + 1} "${pageTitle(i)}": ${(pageErrors[i] ?? '').slice(0, 2000)}`,
+            )
+            .join(
+              '\n',
+            )}\nTell the user which pages are missing and why. Ask for missing or conflicting figures with ask_questions, then add those pages with generate_deck(pages, insert_mode:"append"); do not send the same brief again.`
+        : ''
+      const declinedMsg = declined.length
+        ? `\n⚠️ The person declined example figures, so page(s) ${declined.map((i) => i + 1).join(', ')} were not added. Do not add example data again unless the user asks; ask for the real figures instead.`
+        : ''
+      const sampleMsg = samplesAllowed === true ? SAMPLE_DATA_NOTE : ''
 
       // Connection lost mid-deck (limit used up, signed out, …): stop here with
       // whatever landed. The tool result says not to call generate_deck again in
@@ -2942,7 +3334,7 @@ async function executeTool(
             ? `${landedPages} of ${total} page(s) landed and remain on the canvas.`
             : 'No page landed.'
         return {
-          output: `Generation stopped early: ${why} ${landedNote} Do not call generate_deck again in this turn; tell the user the connection cannot continue right now and that the remaining pages can be generated after it recovers.`,
+          output: `Generation stopped early: ${why} ${landedNote} Do not call generate_deck again in this turn; tell the user the connection cannot continue right now and that the remaining pages can be generated after it recovers.${infoMsg}${declinedMsg}`,
           isError: true,
           mutated: landedPages > 0,
           summary: landedPages > 0 ? t('aiSumStoppedKept', { n: landedPages }) : t('aiFailGenDeck'),
@@ -2985,7 +3377,7 @@ async function executeTool(
         })
         return fail(
           t('aiFailGenDeck'),
-          `All ${total} pages failed to generate; retry or check the AI model configuration.${templateNote}`,
+          `All ${total} pages failed to generate; retry or check the AI model configuration.${infoMsg}${declinedMsg}${templateNote}`,
         )
       }
 
@@ -3000,7 +3392,8 @@ async function executeTool(
       const progressTail = note ? `\n${note}` : ''
       // Faithfully report all unfinished pages (both HTML generation failures and conversion/landing failures; all already retried once)
       const stillFailed: number[] = []
-      for (let i = 0; i < total; i++) if (!doneFlags[i]) stillFailed.push(i + 1)
+      for (let i = 0; i < total; i++)
+        if (!doneFlags[i] && !infoFailed.has(i) && !declined.includes(i)) stillFailed.push(i + 1)
       const briefErr = (s?: string) => (s ? (s.length > 80 ? `${s.slice(0, 80)}…` : s) : '')
       const okMsg = `Self-driven generation produced ${landedPages}/${total} pages (HTML written page by page, displayed as generated; failed pages were auto-retried).`
       const failDetail = stillFailed
@@ -3025,6 +3418,9 @@ async function executeTool(
         output:
           okMsg +
           failMsg +
+          infoMsg +
+          declinedMsg +
+          sampleMsg +
           degradedMsg +
           imageFailNote(deckImageFails) +
           templateNote +
@@ -3095,7 +3491,7 @@ async function executeTool(
           'Every page you pass to write_slides follows this sheet. Where it says to output one JSON object, pass that object as the page spec instead of writing it in your reply. "Available images" are the URLs image_search returned.',
           `## Deck style (the same on every page)\n${deckStyle}${settingFonts ? defaultFontsPageNote(settingFonts) : ''}`,
           ...skeletons,
-          `## Page spec\n${buildPageSystemPrompt({ canvasW: 1280, canvasH: 720, templateDevices: template?.basedOn !== undefined, templateEffects: effects })}`,
+          `## Page spec\n${buildPageSystemPrompt({ canvasW: 1280, canvasH: 720, templateDevices: template?.basedOn !== undefined, templateEffects: effects })}${access.infographics ? `\n\n${infographicPageRules('sheet')}` : ''}`,
           'Content pages of one deck do not repeat a layout. Use only real names, figures and facts from the conversation, the attachments and your searches.' +
             note,
         ].join('\n\n'),
@@ -3127,15 +3523,50 @@ async function executeTool(
         if (!access.regenerateSlide)
           return fail(t('aiFailRegen'), 'Redoing a page is not available here')
       }
-      const texts = pages.map((p) => {
-        const spec =
-          typeof p.spec === 'string' ? safeJson(p.spec) : (p.spec as Record<string, unknown>)
-        return specText(spec)
+      // Infographic elements come out of each page spec: checked and laid out before
+      // anything lands, inserted once their page has landed (decision 0241)
+      const kit = access.infographics
+      const detached = pages.map((p) => {
+        const spec = typeof p.spec === 'string' ? (safeJson(p.spec) ?? p.spec) : (p.spec as unknown)
+        return kit
+          ? detachInfographics(spec)
+          : { ok: true as const, specJson: specJsonOf(p.spec), spec, items: [] }
+      })
+      // the figure check counts what the page itself shows; infographic rows are
+      // checked against the material instead
+      const texts = detached.map((d, i) => {
+        const p = pages[i]!
+        if (d.ok) return specText(d.spec)
+        return specText(typeof p.spec === 'string' ? safeJson(p.spec) : p.spec)
       })
       if (countSpecificFigures(texts.join('\n')) >= 2) {
         const gateErr = dataSourceGateError(call, state)
         if (gateErr) return fail(t('aiFailGenDeck'), gateErr)
       }
+      const deckWords = deckText(slides)
+      const prepared: Array<
+        { ok: true; items: PreparedInfographic[] } | { ok: false; reason: string }
+      > = []
+      for (const [i, d] of detached.entries()) {
+        if (!d.ok) prepared.push({ ok: false, reason: d.error })
+        else if (!kit || d.items.length === 0) prepared.push({ ok: true, items: [] })
+        else
+          prepared.push(
+            await preparePageInfographics(kit, d.items, {
+              emuPerPx: specEmuPerPx(1280),
+              deck: slides,
+              langText: `${deckWords} ${texts[i]}`,
+              ...(specBackground(d.spec) ? { background: specBackground(d.spec)! } : {}),
+            }),
+          )
+      }
+      // one card for every example figure of this call, up to the first page that is refused
+      // (the pages after it are not processed)
+      const firstRefused = prepared.findIndex((p) => !p.ok)
+      const figures = prepared
+        .slice(0, firstRefused < 0 ? prepared.length : firstRefused)
+        .reduce((sum, p) => sum + (p.ok ? sampleCount(p.items) : 0), 0)
+      const samplesAllowed = figures > 0 ? await confirmSamples(access, figures, signal) : true
       const fonts =
         !(await selectedTemplateOf(access)) && access.getAiDefaultFonts
           ? await access.getAiDefaultFonts().catch(() => null)
@@ -3151,42 +3582,71 @@ async function executeTool(
       const imageFails: { page: number; url: string }[] = []
       let landed = 0
       let failed = 0
+      let samplesLanded = false
       for (const [i, page] of pages.entries()) {
         if (signal?.aborted) break
         const title = String(page.title ?? '').trim() || t('aiPageN', { n: i + 1 })
         let error: string | undefined
         let slide: RenderSlide | undefined
         let at = -1
+        const ready = prepared[i]!
+        const items = ready.ok ? ready.items : []
         try {
-          const built = await access.buildPageSpec({
-            specJson: specJsonOf(page.spec),
-            ...(defaultFonts ? { defaultFonts } : {}),
-          })
-          if (signal?.aborted) break
-          if (!built.ok || !built.marker) error = built.error ?? t('aiErrUnknown')
-          else if (redoIndex !== null) {
-            const r = await access.regenerateSlide!(redoIndex, built.marker)
-            if (r.ok) {
-              at = redoIndex
-              slide = r.slide
-            } else error = r.error ?? t('aiErrUnknown')
-          } else {
-            const mode = replaceDeck && !state.deckStarted ? 'replace' : 'append'
-            const r = await access.landGeneratedPages([built.marker], mode, deckName)
-            if (r.ok) {
-              if (mode === 'replace') state.deckStarted = true
-              at = r.appendedFrom ?? 0
-              slide = r.slide
-              if (r.fallbackReason) error = `landed as plain text only (${r.fallbackReason})`
-            } else error = r.error ?? t('aiErrUnknown')
+          if (!ready.ok) error = ready.reason
+          else if (!samplesAllowed && sampleCount(items) > 0)
+            error =
+              'the person declined its example figures; do not send it with example data again'
+          else {
+            const built = await access.buildPageSpec({
+              specJson: (detached[i] as { specJson: string }).specJson,
+              ...(defaultFonts ? { defaultFonts } : {}),
+            })
+            if (signal?.aborted) break
+            if (!built.ok || !built.marker) error = built.error ?? t('aiErrUnknown')
+            else if (redoIndex !== null) {
+              if (items.length > 0) {
+                const redone = await redoPageWithInfographics(
+                  access,
+                  redoIndex,
+                  built.marker,
+                  items,
+                )
+                if (redone.ok) {
+                  at = redoIndex
+                  slide = redone.slide
+                  if (redone.note) error = redone.note.trim()
+                } else error = redone.error
+              } else {
+                const r = await access.regenerateSlide!(redoIndex, built.marker)
+                if (r.ok) {
+                  at = redoIndex
+                  slide = r.slide
+                } else error = r.error ?? t('aiErrUnknown')
+              }
+            } else {
+              const mode = replaceDeck && !state.deckStarted ? 'replace' : 'append'
+              const r = await access.landGeneratedPages([built.marker], mode, deckName)
+              if (r.ok) {
+                if (mode === 'replace') state.deckStarted = true
+                const landedAt = r.appendedFrom ?? 0
+                const placed = await landInfographics(access, landedAt, r.pages ?? 1, items)
+                if (placed.ok) {
+                  at = landedAt
+                  slide = placed.slides?.[landedAt] ?? r.slide
+                  if (r.fallbackReason) error = `landed as plain text only (${r.fallbackReason})`
+                } else error = placed.error
+              } else error = r.error ?? t('aiErrUnknown')
+            }
+            if (at >= 0 && built.imageFailures)
+              imageFails.push(...built.imageFailures.map((url) => ({ page: at + 1, url })))
           }
-          if (at >= 0 && built.imageFailures)
-            imageFails.push(...built.imageFailures.map((url) => ({ page: at + 1, url })))
         } catch (err) {
           error = err instanceof Error ? err.message : String(err)
         }
-        if (at >= 0) landed++
-        else {
+        if (at >= 0) {
+          landed++
+          if (sampleCount(items) > 0) samplesLanded = true
+        } else {
           failed++
           lines.push(`"${title}" did not build: ${error}. Fix its spec and send it again.`)
           // the pages after it must not land in front of it
@@ -3218,7 +3678,7 @@ async function executeTool(
             .catch(() => undefined)
       }
       const stoppedNote = signal?.aborted ? ' The user stopped; do not continue.' : ''
-      const sample = call.input.dataSource === 'sample' ? SAMPLE_DATA_NOTE : ''
+      const sample = call.input.dataSource === 'sample' || samplesLanded ? SAMPLE_DATA_NOTE : ''
       return {
         output:
           lines.join('\n') +
@@ -3241,18 +3701,67 @@ async function executeTool(
       const sourceId = String(call.input.sourceId ?? '')
       if (!slides[idx])
         return fail(t('aiFailChartEdit'), `slideIndex out of range (0-${slides.length - 1})`)
+      const kit = kitOf(access)
+      const chartNode = findNodeById(slides[idx]!.nodes, sourceId)
+      const chartIds = chartNode
+        ? [chartNode.durableId, chartNode.sourceId].filter((id): id is string => !!id)
+        : [sourceId]
+      const start = kit.chartStart(chartIds)
+      const titleNotice = noticeChartTitleProblem(call.input.title ?? undefined, start)
+      if (titleNotice) return fail(t('aiFailChartEdit'), `${titleNotice} Nothing was changed.`)
       const op: import('../../shared/ipc').EditChartOp = { slideIndex: idx, sourceId }
       if (call.input.kind != null)
         op.kind = String(call.input.kind) as import('../../shared/ipc').EditChartOp['kind']
       if (Array.isArray(call.input.categories))
         op.categories = (call.input.categories as unknown[]).map(String)
+      let sample = false
       if (Array.isArray(call.input.series)) {
         const gateErr = dataSourceGateError(call, state)
         if (gateErr) return fail(t('aiFailChartEdit'), gateErr)
+        sample = call.input.dataSource === 'sample'
         op.series = (call.input.series as Array<{ name: unknown; values: unknown[] }>).map((s) => ({
           name: String(s.name ?? ''),
           values: (Array.isArray(s.values) ? s.values : []).map(Number),
         }))
+      }
+      // New values and renamed categories are checked on the data as it will
+      // be after every requested change; style-only edits are not checked.
+      if ((op.series || op.categories) && !sample) {
+        const current =
+          !op.series || !op.categories
+            ? await window.slidesApi
+                .getChartData?.(idx, chartNode?.sourceId ?? sourceId)
+                ?.catch(() => null)
+            : null
+        if ((!op.series || !op.categories) && !current)
+          return fail(
+            t('aiFailChartEdit'),
+            `The current data of chart ${sourceId} could not be read, so the change cannot be checked; pass both categories and series (with evidence). Nothing was changed.`,
+          )
+        let data: Parameters<typeof transposeChart>[0] = {
+          categories: op.categories ?? current?.categories ?? [],
+          series: op.series
+            ? chartSeriesOf(call.input.series)
+            : (current?.series ?? []).map((s) => ({ name: s.name, values: [...s.values] })),
+        }
+        if (call.input.switchRowCol === true) data = transposeChart(data)
+        const problems = chartCellProblems(
+          { ...data, unit: chartUnitOf(call.input.unit) },
+          kit.sources(slides),
+          start,
+        )
+        if (problems) {
+          const renamed = !op.series
+            ? '\nRenaming categories puts the values under new (series, category) pairs; a pair the chart did not hold when this conversation started needs its quote: pass series with evidence together with the new categories.'
+            : ''
+          return fail(t('aiFailChartEdit'), `${problems}${renamed}`)
+        }
+      }
+      if (sample) {
+        if (!(await confirmSamples(access, 1, signal)))
+          return fail(t('aiFailChartEdit'), `${SAMPLE_DECLINED} The chart was not changed.`)
+        if (signal?.aborted)
+          return fail(t('aiFailChartEdit'), 'The user stopped; the chart was not changed.')
       }
       if (call.input.colorScheme != null) op.colorScheme = String(call.input.colorScheme)
       if (call.input.title != null) op.title = String(call.input.title)
@@ -3270,7 +3779,9 @@ async function executeTool(
           `Operation failed (element ${sourceId} does not exist or is not a chart)`,
         )
       access.applySlide(idx, updated.slide)
-      const sampleNote = op.series && call.input.dataSource === 'sample' ? SAMPLE_DATA_NOTE : ''
+      // a chart without a durable id comes back under a new id: its starting data follows it
+      if (updated.sourceId && start) kit.chartMoved?.(chartIds, updated.sourceId)
+      const sampleNote = op.series && sample ? SAMPLE_DATA_NOTE : ''
       return {
         output: `Updated chart ${sourceId} on page ${idx + 1}.${sampleNote}`,
         mutated: true,
@@ -3278,12 +3789,103 @@ async function executeTool(
       }
     }
 
+    case 'insert_infographic': {
+      const label = t('aiOpInsertChart')
+      const kit = access.infographics
+      if (!kit) return fail(label, 'insert_infographic is not available here')
+      const idx = Number(call.input.slideIndex)
+      const slide = slides[idx]
+      if (!Number.isInteger(idx) || !slide)
+        return fail(label, `slideIndex out of range (0-${slides.length - 1})`)
+      const blocked = blockScratchBuild('element', slides, state)
+      if (blocked) return blocked
+      const rawBox = (call.input.box ?? {}) as Record<string, unknown>
+      const box = {
+        x: Number(rawBox.x),
+        y: Number(rawBox.y),
+        w: Number(rawBox.w),
+        h: Number(rawBox.h),
+      }
+      if (![box.x, box.y, box.w, box.h].every(Number.isFinite) || box.w <= 0 || box.h <= 0)
+        return fail(
+          label,
+          'box needs finite x, y and a positive w, h in px (as read_slide reports).',
+        )
+      const replace = Array.isArray(call.input.replace)
+        ? [...new Set((call.input.replace as unknown[]).map(String).filter(Boolean))]
+        : []
+      if (replace.length > TXN_MAX_OPS)
+        return fail(label, `replace takes at most ${TXN_MAX_OPS} element ids.`)
+      for (const id of replace) {
+        if (!findNodeById(slide.nodes, id))
+          return fail(
+            label,
+            `replace: element ${id} is not on page ${idx + 1}. Elements on this page: [${availableIdList(slide)}]. Nothing was inserted.`,
+          )
+        const guard = redactGuardFor(
+          { op: 'deleteElement', slideIndex: idx, elementId: id },
+          slides,
+        )
+        if (guard) return fail(label, `replace ${id}: ${guard.reason} Nothing was inserted.`)
+        const notice = noticeOpProblem(
+          { op: 'deleteElement', target: { slide: idx, el: id } },
+          slides,
+          kit.sampleGroups(),
+          (ids) => kit.chartStart(ids)?.sample === true,
+        )
+        if (notice) return fail(label, `replace ${id}: ${notice} Nothing was inserted.`)
+      }
+      const prepared = await prepareInfographic(kit, {
+        request: call.input.request,
+        box,
+        deck: slides,
+        emuPerPx: 9525 / (slide.scale || 1),
+        langText: deckText(slides),
+        ...(solidBackground(slide) ? { background: solidBackground(slide)! } : {}),
+      })
+      if (!prepared.ok)
+        return fail(label, `${prepared.reason}\nNothing was inserted; the page is unchanged.`)
+      if (prepared.item.sample && !(await confirmSamples(access, 1, signal)))
+        return fail(label, `${SAMPLE_DECLINED} The page is unchanged.`)
+      if (signal?.aborted) return fail(label, 'The user stopped; nothing was inserted.')
+      const inserted = await insertInfographics({
+        slideIndex: idx,
+        items: [prepared.item],
+        replace,
+        applyTxn,
+        onDeck: (all) => access.applyDeck(all, idx),
+      })
+      if (!inserted.ok)
+        return fail(
+          label,
+          `The infographic could not be inserted: ${inserted.error}. ${inserted.restored ? 'The page is unchanged.' : 'Part of it may still be on the page: check with read_slide and delete what is left.'}`,
+        )
+      const now = inserted.slides?.[idx]
+      return {
+        output:
+          `Inserted the ${prepared.item.placed.type === 'chart' ? 'chart' : 'diagram'} "${prepared.item.title}" on page ${idx + 1}` +
+          (replace.length ? `, in place of ${replace.join(', ')} (removed)` : '') +
+          `. New element ids: ${inserted.created.join(', ')}.` +
+          (prepared.item.sample ? SAMPLE_DATA_NOTE : '') +
+          (now ? formatAudit(auditSlideLayout(now)) : ''),
+        mutated: true,
+        summary: label,
+      }
+    }
+
     case 'apply_ops': {
       const opsIn = Array.isArray(call.input.ops) ? (call.input.ops as unknown[]) : null
       if (!opsIn || opsIn.length === 0)
         return fail(t('aiFailApplyOps'), 'ops must be a non-empty array')
-      const pre = preflightOps(opsIn, slides, state)
+      const pre = preflightOps(opsIn, slides, state, kitOf(access))
       if (!('ops' in pre)) return pre
+      // example figures go in only with the person's own yes, one card per call
+      if (pre.sampleData > 0 && call.input.dry_run !== true) {
+        if (!(await confirmSamples(access, pre.sampleData, signal)))
+          return fail(t('aiFailApplyOps'), `${SAMPLE_DECLINED} Nothing was applied.`)
+        if (signal?.aborted)
+          return fail(t('aiFailApplyOps'), 'The user stopped; nothing was applied.')
+      }
       const r = await window.slidesApi.applyTxn?.({
         ops: pre.ops,
         ...(call.input.dry_run === true ? { dryRun: true } : {}),
@@ -3321,7 +3923,7 @@ async function executeTool(
           `Applied ${r.records?.length ?? 0} op(s): ${doneStr}.` +
           (created.length ? ` New element ids: ${created.join(', ')}.` : '') +
           (failLines ? `\nSkipped (per_op):\n${failLines}` : '') +
-          (pre.sampleData ? SAMPLE_DATA_NOTE : '') +
+          (pre.sampleData > 0 ? SAMPLE_DATA_NOTE : '') +
           auditTouchedPages(r.records, r.slides!),
         mutated: true,
         summary: applyOpsSummary(pre.ops, r.records?.length ?? 0),

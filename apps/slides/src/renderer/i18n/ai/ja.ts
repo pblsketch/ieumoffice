@@ -72,6 +72,11 @@ export const ja = {
   aiQueueHint: '各ページで直したい箇所に印を付け、まとめて送信できます。',
   aiQueueSend: '{count} 件を送信',
   aiQueueDiscard: '破棄',
+  aiSampleTitle: '例の数値でグラフを入れますか？',
+  aiSampleBody:
+    'AI が実際のデータではなく架空の例の数値で、グラフや図解を {n} 個スライドに入れようとしています。どれにも例のデータであることが表示されます。',
+  aiSampleAllow: '例として入れる',
+  aiSampleDecline: '入れない',
   aiQueueDiscardConfirm: '{count} 件の編集をすべて破棄しますか?',
   aiQueueRowEdit: '編集',
   aiQueuePending: '{count} 件の編集が未送信です',

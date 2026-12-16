@@ -205,7 +205,19 @@ describe('apply_ops', () => {
         slides: [richSlide],
       }
     })
-    const r = await createSlidesSkill(access()).executeTool!(
+    // example figures need the person's yes on the card (decision 0241)
+    const confirmSamples = vi.fn(async () => true)
+    const r = await createSlidesSkill({
+      ...access(),
+      infographics: {
+        sources: () => [],
+        chartStart: () => null,
+        sampleGroups: () => [],
+        look: async () => ({ palette: [], titleFont: '', bodyFont: '' }),
+        uiLang: () => 'en',
+        confirmSamples,
+      },
+    }).executeTool!(
       call({
         ops: [
           {
@@ -221,6 +233,7 @@ describe('apply_ops', () => {
       }),
     )
     expect((r as any).isError).toBeFalsy()
+    expect(confirmSamples).toHaveBeenCalledOnce()
     expect(sent.ops[0]).not.toHaveProperty('dataSource')
     expect(sent.ops[0].kind).toBe('pie')
     expect(r.output).toContain('illustrative')

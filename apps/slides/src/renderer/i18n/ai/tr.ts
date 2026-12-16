@@ -74,6 +74,11 @@ export const tr = {
     'Herhangi bir sayfada değiştirilecekleri işaretleyin, sonra hepsini birden gönderin.',
   aiQueueSend: 'Düzenlemeleri gönder ({count})',
   aiQueueDiscard: 'Vazgeç',
+  aiSampleTitle: 'Grafikte örnek rakamlar kullanılsın mı?',
+  aiSampleBody:
+    'Yapay zekâ slaytlara gerçek veriler yerine uydurma örnek rakamlarla {n} grafik veya diyagram koymak istiyor. Her birinde verilerin örnek olduğu yazacak.',
+  aiSampleAllow: 'Örnek kullan',
+  aiSampleDecline: 'Ekleme',
   aiQueueDiscardConfirm: 'Kuyrukdaki tüm düzenlemeler ({count}) atılsın mı?',
   aiQueueRowEdit: 'Düzenle',
   aiQueuePending: 'Gönderilmemiş düzenlemeler: {count}',
