@@ -87,6 +87,8 @@ import type { QuickLookPayload } from '../../shared/quick-look-api'
 import { agentText } from './i18n/strings-agent'
 import { DriveNavIcon, useDriveState } from './drive-state'
 import { driveUiText } from './i18n/strings-drive'
+import { WebDavNavIcon, useWebDavServers } from './webdav-state'
+import { webdavUiText } from './i18n/strings-webdav'
 import { subscribeProjectScreen, type ProjectScreenRequest } from './project-screen-events'
 import { projectsText } from './i18n/strings-projects'
 import { skillsText } from './i18n/strings-skills'
@@ -96,6 +98,7 @@ const SettingsModal = lazy(() =>
 )
 const KbAskPanel = lazy(() => import('./KbAskPanel').then((m) => ({ default: m.KbAskPanel })))
 const DrivePanel = lazy(() => import('./DrivePanel').then((m) => ({ default: m.DrivePanel })))
+const WebDavPanel = lazy(() => import('./WebDavPanel').then((m) => ({ default: m.WebDavPanel })))
 const ProjectsPanel = lazy(() =>
   import('./ProjectsPanel').then((m) => ({ default: m.ProjectsPanel })),
 )
@@ -1272,6 +1275,16 @@ export function Home({
   const [driveMode, setDriveMode] = useState(false)
   const driveState = useDriveState()
   const driveOffered = driveState !== null && driveState.state !== 'unavailable'
+  // WebDAV servers take over the content area the same way
+  const [webdavMode, setWebdavMode] = useState(false)
+  // offered only once a server is added: without one, the home list is unchanged
+  const webdavServers = useWebDavServers()
+  const webdavOffered =
+    (webdavServers?.length ?? 0) > 0 && typeof window.aiOfficeWebDav?.servers === 'function'
+  // the last server was removed while its screen was open: back to the normal home
+  useEffect(() => {
+    if (webdavServers !== null && !webdavOffered) setWebdavMode(false)
+  }, [webdavServers, webdavOffered])
   // the project screen (decision 0088) takes over the content area the same way
   const [projectsMode, setProjectsMode] = useState(false)
   const [projectRequest, setProjectRequest] = useState<ProjectScreenRequest | null>(null)
@@ -1284,6 +1297,7 @@ export function Home({
     setProjectsMode(true)
     setAskMode(false)
     setDriveMode(false)
+    setWebdavMode(false)
     setSelectedFolder(null)
     setProjectRequest(initialProjectRequest)
   }, [initialProjectRequest])
@@ -1293,6 +1307,7 @@ export function Home({
         setProjectsMode(true)
         setAskMode(false)
         setDriveMode(false)
+        setWebdavMode(false)
         setSelectedFolder(null)
         setProjectRequest(request)
       }),
@@ -1789,6 +1804,7 @@ export function Home({
     setSelectedFolder(null)
     setAskMode(false)
     setDriveMode(false)
+    setWebdavMode(false)
     setProjectsMode(false)
     setSelected(new Set())
     setRowMenu(null)
@@ -1811,6 +1827,7 @@ export function Home({
     setSelectedFolder(dir)
     setAskMode(false)
     setDriveMode(false)
+    setWebdavMode(false)
     setProjectsMode(false)
     setSelected(new Set())
     setRowMenu(null)
@@ -3190,7 +3207,7 @@ export function Home({
           }
           return
         }
-      } else if (event.key === ' ' && !askMode && !driveMode && !projectsMode) {
+      } else if (event.key === ' ' && !askMode && !driveMode && !webdavMode && !projectsMode) {
         const checkedPath = selectedFolder ? folderSelectedPaths[0] : selectedPaths[0]
         const candidate = hoveredFilePathRef.current ?? checkedPath ?? null
         if (candidate) {
@@ -3507,7 +3524,13 @@ export function Home({
     })
 
   const activeNav =
-    !selectedFolder && !driveMode ? (projectsMode ? 'projects' : askMode ? 'ask' : view) : null
+    !selectedFolder && !driveMode && !webdavMode
+      ? projectsMode
+        ? 'projects'
+        : askMode
+          ? 'ask'
+          : view
+      : null
 
   const onSidebarResizeStart = (e: ReactPointerEvent<HTMLDivElement>) => {
     const startX = e.clientX
@@ -3594,6 +3617,7 @@ export function Home({
               onClick={() => {
                 setAskMode(true)
                 setDriveMode(false)
+                setWebdavMode(false)
                 setProjectsMode(false)
                 setSelectedFolder(null)
                 setSelected(new Set())
@@ -3626,6 +3650,7 @@ export function Home({
                 setProjectsMode(true)
                 setAskMode(false)
                 setDriveMode(false)
+                setWebdavMode(false)
                 setSelectedFolder(null)
                 setSelected(new Set())
                 setRowMenu(null)
@@ -3687,6 +3712,7 @@ export function Home({
               data-testid="home-drive-nav"
               onClick={() => {
                 setDriveMode(true)
+                setWebdavMode(false)
                 setAskMode(false)
                 setProjectsMode(false)
                 setSelectedFolder(null)
@@ -3696,6 +3722,24 @@ export function Home({
             >
               <DriveNavIcon />
               <span className="nav-label">{driveUiText(lang, 'driveNav')}</span>
+            </button>
+          )}
+          {webdavOffered && (
+            <button
+              className={`nav-item${webdavMode && !selectedFolder ? ' active' : ''}`}
+              data-testid="home-webdav-nav"
+              onClick={() => {
+                setWebdavMode(true)
+                setDriveMode(false)
+                setAskMode(false)
+                setProjectsMode(false)
+                setSelectedFolder(null)
+                setSelected(new Set())
+                setRowMenu(null)
+              }}
+            >
+              <WebDavNavIcon />
+              <span className="nav-label">{webdavUiText(lang, 'webdavNav')}</span>
             </button>
           )}
         </nav>
@@ -3714,6 +3758,14 @@ export function Home({
       <div className="sidebar-resizer" onPointerDown={onSidebarResizeStart} />
       {selectedFolder && rootOf(selectedFolder, roots)?.readable ? (
         renderFolderContent()
+      ) : webdavMode && webdavOffered ? (
+        <Suspense fallback={null}>
+          <WebDavPanel
+            lang={lang}
+            dateLocale={i18n.dateLocale}
+            onOpenSettings={() => setSettingsRequest({ section: 'integrations' })}
+          />
+        </Suspense>
       ) : driveMode && driveOffered ? (
         <Suspense fallback={null}>
           <DrivePanel

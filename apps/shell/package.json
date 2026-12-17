@@ -38,6 +38,7 @@
     "@genoffice/sheets": "*",
     "@genoffice/slides": "*",
     "@genoffice/ui": "*",
+    "@genoffice/webdav": "*",
     "@genoffice/whiteboard": "*",
     "@genoffice/whiteboard-engine": "*",
     "@genoffice/xlsx-gateway": "*",
