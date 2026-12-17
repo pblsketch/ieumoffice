@@ -3059,6 +3059,19 @@ export function editChartElement(
   // A plain pie parses as holePct 0 — forwarding that would clamp a pie→doughnut
   // switch to a 1% hole, so only a real (nonzero) hole is preserved.
   const holeSizePct = patch.holeSizePct ?? (existing.holePct || undefined)
+  // A chart-wide text size (chartSpace c:txPr) is kept through the rebuild
+  const textSizePt = existing.defaultTextPt
+  // So is a chart-wide RGB text color the part spells out itself (not the legacy
+  // c:style 41-48 white, which belongs to a dark chart area the rebuild drops,
+  // and not a theme color, which a fixed color would stop following)
+  const part = archive.entries.get(chartPath)
+  const textColor = chartSpaceTextColorIsExplicit(part) ? existing.defaultTextColor : undefined
+  // and a number format the data labels name themselves (not the value axis's
+  // format the parser lends source-linked labels for drawing)
+  const dataLabelFormat =
+    dataLabels && existing.dataLabelFmt && chartLabelsNameFormat(part, existing.dataLabelFmt)
+      ? existing.dataLabelFmt
+      : undefined
 
   const opts: NewChartOptions = {
     kind,
@@ -3076,11 +3089,36 @@ export function editChartElement(
     ...(pointColors.some((row) => row?.some((c) => c != null)) ? { pointColors } : {}),
     ...(colorScheme ? { colorScheme } : {}),
     ...(holeSizePct != null ? { holeSizePct } : {}),
+    ...(textSizePt != null ? { textSizePt } : {}),
+    ...(textColor ? { textColor } : {}),
+    ...(dataLabelFormat ? { dataLabelFormat } : {}),
   }
   const workbookRId = writeChartWorkbook(opened, chartPath, opts)
   archive.entries.set(chartPath, Buffer.from(buildChartSpaceXml(opts, workbookRId), 'utf8'))
   slide.structureDirty = true
   return true
+}
+
+/** Whether a chart part's chartSpace-level c:txPr names its own RGB text fill. */
+function chartSpaceTextColorIsExplicit(part: Buffer | Uint8Array | undefined): boolean {
+  if (!part) return false
+  const xml = Buffer.from(part).toString('utf8')
+  const end = xml.lastIndexOf('</c:chart>')
+  if (end < 0) return false
+  const m = /<c:txPr>[\s\S]*?<\/c:txPr>/.exec(xml.slice(end))
+  return !!m && /<a:defRPr\b[^>]*>\s*<a:solidFill>\s*<a:srgbClr\b/.test(m[0])
+}
+
+/** Whether a data-labels block of the chart part names this number format itself. */
+function chartLabelsNameFormat(part: Buffer | Uint8Array | undefined, code: string): boolean {
+  if (!part) return false
+  const xml = Buffer.from(part).toString('utf8')
+  const attr = escapeXmlAttr(code)
+  for (const m of xml.matchAll(/<c:dLbls>([\s\S]*?)<\/c:dLbls>/g)) {
+    const fmt = /<c:numFmt\b[^>]*formatCode="([^"]*)"/.exec(m[1]!)
+    if (fmt && (fmt[1] === attr || fmt[1] === code)) return true
+  }
+  return false
 }
 
 /**

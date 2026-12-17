@@ -74,6 +74,11 @@ export const cs = {
   aiQueueHint: 'Označte, co změnit na kterékoli stránce, a pak vše odešlete najednou.',
   aiQueueSend: 'Odeslat úpravy ({count})',
   aiQueueDiscard: 'Zahodit',
+  aiSampleTitle: 'Použít v grafu ukázková čísla?',
+  aiSampleBody:
+    'AI chce na snímky vložit grafy nebo diagramy ({n}) s vymyšlenými ukázkovými čísly místo skutečných dat. Každý bude označen jako ukázková data.',
+  aiSampleAllow: 'Použít ukázku',
+  aiSampleDecline: 'Nepřidávat',
   aiQueueDiscardConfirm: 'Zahodit všechny úpravy ve frontě ({count})?',
   aiQueueRowEdit: 'Upravit',
   aiQueuePending: 'Neodeslané úpravy: {count}',

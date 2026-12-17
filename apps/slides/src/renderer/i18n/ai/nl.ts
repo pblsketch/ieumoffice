@@ -74,6 +74,11 @@ export const nl = {
   aiQueueHint: 'Markeer op elke dia wat er moet veranderen en verstuur alles in één keer.',
   aiQueueSend: 'Bewerkingen versturen ({count})',
   aiQueueDiscard: 'Weggooien',
+  aiSampleTitle: 'Voorbeeldcijfers in een grafiek gebruiken?',
+  aiSampleBody:
+    "De AI wil {n} grafiek(en) of diagram(men) met verzonnen voorbeeldcijfers in plaats van echte gegevens op de dia's zetten. Elk wordt gemarkeerd als voorbeeldgegevens.",
+  aiSampleAllow: 'Voorbeelden gebruiken',
+  aiSampleDecline: 'Niet toevoegen',
   aiQueueDiscardConfirm: 'Alle bewerkingen in de wachtrij weggooien ({count})?',
   aiQueueRowEdit: 'Bewerken',
   aiQueuePending: 'Niet-verstuurde bewerkingen: {count}',

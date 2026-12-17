@@ -52,6 +52,10 @@ export default defineConfig({
         '../../packages/pipelines/src/slides/templates/index.ts',
       ),
       '@genoffice/pipelines/slides': resolve(here, '../../packages/pipelines/src/slides/index.ts'),
+      '@genoffice/pipelines/infographics': resolve(
+        here,
+        '../../packages/pipelines/src/infographics/index.ts',
+      ),
       '@genoffice/docx-engine/metafile': resolve(
         here,
         '../../packages/docx-engine/src/metafile.ts',

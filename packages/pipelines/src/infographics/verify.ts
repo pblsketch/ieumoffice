@@ -121,14 +121,41 @@ function rowProblems(row: InfographicRow, evidence: string, found: boolean): str
     return [
       "The evidence is not found in any material of this conversation; quote it word for word from the user's messages, a document read, an attachment or a search result.",
     ]
+  return quoteProblems(row, evidence, ROW_TERMS)
+}
+
+/** What the reasons call the parts of the thing checked: a request's row, or a chart's cell. */
+export interface EvidenceTerms {
+  /** The thing whose value is checked: "row", "cell". */
+  item: string
+  /** The field read as the label: "label", "category". */
+  label: string
+  /** The field read as the period: "period", "series name". */
+  period: string
+  /** Where a unit written after the value belongs: "unit". */
+  unitHome: string
+}
+
+const ROW_TERMS: EvidenceTerms = { item: 'row', label: 'label', period: 'period', unitHome: 'unit' }
+
+/**
+ * The problems of a quote already found in the material: the rules of
+ * `verifyInfographicRequest` after "the evidence must occur in one of the
+ * sources". `evidence` is in `matchForm`; `row.evidence` is not read.
+ */
+export function quoteProblems(
+  row: InfographicRow,
+  evidence: string,
+  terms: EvidenceTerms,
+): string[] {
   const out: string[] = []
   const label = matchForm(row.label)
   const period = matchForm(row.period)
   const unit = matchForm(row.unit)
   if (label && !evidence.includes(label))
-    out.push(`The evidence does not contain the label "${row.label}".`)
+    out.push(`The evidence does not contain the ${terms.label} "${row.label}".`)
   if (period && !evidence.includes(period))
-    out.push(`The evidence does not contain the period "${row.period}".`)
+    out.push(`The evidence does not contain the ${terms.period} "${row.period}".`)
   // without both anchors in the passage there is nothing to pair the value with
   const anchored = out.length === 0
   if (unit && !evidence.includes(unit))
@@ -136,9 +163,9 @@ function rowProblems(row: InfographicRow, evidence: string, found: boolean): str
 
   const statedValues = numberTokens(evidence).map((t) => t.value)
   const fields = [
-    ['label', row.label],
+    [terms.label, row.label],
     ['text', row.text],
-    ['period', row.period],
+    [terms.period, row.period],
     ['unit', row.unit],
   ] as const
   for (const [field, text] of fields)
@@ -149,7 +176,7 @@ function rowProblems(row: InfographicRow, evidence: string, found: boolean): str
         )
 
   if (anchored && row.value !== null) {
-    const issue = pairingProblem(evidence, label, period, unit, row.value)
+    const issue = pairingProblem(evidence, label, period, unit, row.value, terms)
     if (issue) out.push(issue)
   }
   return out
@@ -166,6 +193,7 @@ function pairingProblem(
   period: string,
   unit: string,
   value: number,
+  terms: EvidenceTerms,
 ): string | null {
   let anchors = [label, period].filter((text) => text !== '')
   if (anchors.length === 2) {
@@ -173,7 +201,7 @@ function pairingProblem(
     else if (anchors[1]!.includes(anchors[0]!)) anchors = [anchors[1]!]
   }
   if (anchors.length === 0)
-    return 'The row needs a label or a period to find its value in the evidence.'
+    return `The ${terms.item} needs a ${terms.label} or a ${terms.period} to find its value in the evidence.`
 
   const masks = [...anchors, unit].flatMap((text) => occurrences(evidence, text))
   const tokens = numberTokens(evidence).filter(
@@ -204,11 +232,11 @@ function pairingProblem(
 
   const values = [...new Set(paired.map((token) => token.value))]
   if (values.length === 0)
-    return 'The evidence states no number right after the label or period; quote the passage in which the value follows its label or period.'
+    return `The evidence states no number right after the ${terms.label} or ${terms.period}; quote the passage in which the value follows its ${terms.label} or ${terms.period}.`
   if (!values.includes(value))
-    return `The evidence gives ${values.join(', ')} for this row, not ${value}.`
+    return `The evidence gives ${values.join(', ')} for this ${terms.item}, not ${value}.`
   if (values.length > 1)
-    return `The evidence pairs this row with more than one number (${values.join(', ')}); quote only the passage that states this row's value.`
+    return `The evidence pairs this ${terms.item} with more than one number (${values.join(', ')}); quote only the passage that states this ${terms.item}'s value.`
 
   for (const token of paired) {
     const rest = evidence.slice(token.end)
@@ -222,7 +250,7 @@ function pairingProblem(
       if (attached && !squash(rest).startsWith(squash(unit)))
         return `The evidence writes the value as "${written}", not with the unit "${unit}".`
     } else if (attached) {
-      return `The evidence writes a unit right after the value ("${written}"); put it in unit.`
+      return `The evidence writes a unit right after the value ("${written}"); put it in ${terms.unitHome}.`
     }
   }
   return null

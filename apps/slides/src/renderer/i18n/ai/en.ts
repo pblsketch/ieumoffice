@@ -73,6 +73,11 @@ export const en = {
   aiQueueHint: 'Mark what to change on any page, then send them all at once.',
   aiQueueSend: 'Send edits ({count})',
   aiQueueDiscard: 'Discard',
+  aiSampleTitle: 'Use example figures in a chart?',
+  aiSampleBody:
+    'The AI wants to put {n} chart(s) or diagram(s) with made-up example figures, not real data, on the slides. Each one will be labeled as example data.',
+  aiSampleAllow: 'Use examples',
+  aiSampleDecline: "Don't add",
   aiQueueDiscardConfirm: 'Discard all queued edits ({count})?',
   aiQueueRowEdit: 'Edit',
   aiQueuePending: 'Unsent edits: {count}',

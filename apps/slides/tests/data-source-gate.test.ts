@@ -57,8 +57,19 @@ const richDeck = {
   nodes: [textNode('a', 'Title'), textNode('b', 'P1'), textNode('c', 'P2'), textNode('d', 'P3')],
 } as unknown as RenderSlide
 
+/** The material the chart values below are quoted from, and a yes on the example-data card */
+const kit = {
+  sources: () => [{ name: '', text: 'Sales in Q1 were 12.5 and in Q2 48.2.' }],
+  chartStart: () => null,
+  sampleGroups: () => [],
+  look: async () => ({ palette: [], titleFont: '', bodyFont: '' }),
+  uiLang: () => 'en',
+  confirmSamples: async () => true,
+}
+
 function mkAccess(extra: Record<string, unknown> = {}): DeckAccess {
   return {
+    infographics: kit,
     getSlides: () => [richDeck],
     getCurrent: () => 0,
     getSelectedIds: () => [],
@@ -81,7 +92,7 @@ const chartCall = (extra: Record<string, unknown> = {}): AgentToolCall => ({
         target: { slide: 0 },
         kind: 'bar',
         categories: ['Q1', 'Q2'],
-        series: [{ name: 'Sales', values: [12.5, 48.2] }],
+        series: [{ name: 'Sales', values: [12.5, 48.2], evidence: ['Q1 were 12.5', 'Q2 48.2'] }],
         offset: { x: 0, y: 0, cx: 1, cy: 1 },
         ...extra,
       },

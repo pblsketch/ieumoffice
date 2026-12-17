@@ -73,6 +73,11 @@ export const it = {
   aiQueueHint: 'Segna che cosa cambiare in qualsiasi diapositiva, poi invia tutto insieme.',
   aiQueueSend: 'Invia modifiche ({count})',
   aiQueueDiscard: 'Scarta',
+  aiSampleTitle: 'Usare cifre di esempio in un grafico?',
+  aiSampleBody:
+    "L'IA vuole inserire nelle diapositive {n} grafico/i o diagramma/i con cifre di esempio inventate invece di dati reali. Ognuno sarà indicato come dati di esempio.",
+  aiSampleAllow: 'Usa esempi',
+  aiSampleDecline: 'Non aggiungere',
   aiQueueDiscardConfirm: 'Scartare tutte le modifiche in coda ({count})?',
   aiQueueRowEdit: 'Modifica',
   aiQueuePending: 'Modifiche non inviate: {count}',

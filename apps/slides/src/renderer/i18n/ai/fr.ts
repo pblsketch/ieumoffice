@@ -74,6 +74,11 @@ export const fr = {
   aiQueueHint: 'Marquez ce qui doit changer sur chaque page, puis envoyez tout en une fois.',
   aiQueueSend: 'Envoyer les modifications ({count})',
   aiQueueDiscard: 'Abandonner',
+  aiSampleTitle: 'Utiliser des chiffres d’exemple dans un graphique ?',
+  aiSampleBody:
+    'L’IA veut placer sur les diapositives {n} graphique(s) ou diagramme(s) avec des chiffres d’exemple inventés au lieu de données réelles. Chacun indiquera qu’il s’agit de données d’exemple.',
+  aiSampleAllow: 'Utiliser des exemples',
+  aiSampleDecline: 'Ne pas ajouter',
   aiQueueDiscardConfirm: 'Abandonner toutes les modifications en attente ({count}) ?',
   aiQueueRowEdit: 'Modifier',
   aiQueuePending: 'Modifications non envoyées : {count}',

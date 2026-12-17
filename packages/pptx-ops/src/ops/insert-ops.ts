@@ -278,6 +278,43 @@ register({
     if (op.holeSizePct !== undefined) {
       requireFinite(op.holeSizePct, 'addChart', 'holeSizePct')
     }
+    if (op.textSizePt !== undefined) {
+      requireFinite(op.textSizePt, 'addChart', 'textSizePt')
+      if ((op.textSizePt as number) < 1 || (op.textSizePt as number) > 400) {
+        throw new GuidedError('op "addChart": "textSizePt" must be between 1 and 400 (points).')
+      }
+    }
+    if (op.textColor !== undefined) requireHexColor(op.textColor, 'addChart', 'textColor')
+    if (
+      op.dataLabelFormat !== undefined &&
+      (typeof op.dataLabelFormat !== 'string' ||
+        !op.dataLabelFormat.trim() ||
+        op.dataLabelFormat.length > 64)
+    ) {
+      throw new GuidedError(
+        'op "addChart": "dataLabelFormat" must be a number format code of at most 64 characters, e.g. "#,##0".',
+      )
+    }
+    if (
+      op.legendPos !== undefined &&
+      !['b', 't', 'r', 'l', 'none'].includes(op.legendPos as string)
+    ) {
+      throw new GuidedError('op "addChart": "legendPos" must be "b", "t", "r", "l" or "none".')
+    }
+    if (op.pointColors !== undefined) {
+      if (!Array.isArray(op.pointColors)) {
+        throw new GuidedError(
+          'op "addChart": "pointColors" must be an array (per series) of arrays (per point) of "#RRGGBB" or null.',
+        )
+      }
+      for (const row of op.pointColors as unknown[]) {
+        if (row == null) continue
+        if (!Array.isArray(row)) {
+          throw new GuidedError('op "addChart": each "pointColors" entry must be an array or null.')
+        }
+        for (const c of row) if (c != null) requireHexColor(c, 'addChart', 'pointColors[][]')
+      }
+    }
   },
   apply(op, ctx): OpRecord {
     const { index } = resolveSlide(ctx, op)
@@ -290,6 +327,21 @@ register({
       offset: reqRect(op),
       ...(op.colorScheme ? { colorScheme: op.colorScheme as string[] } : {}),
       ...(typeof op.holeSizePct === 'number' ? { holeSizePct: op.holeSizePct } : {}),
+      ...(typeof op.textSizePt === 'number' ? { textSizePt: op.textSizePt } : {}),
+      ...(typeof op.textColor === 'string' ? { textColor: op.textColor } : {}),
+      ...(typeof op.dataLabelFormat === 'string' ? { dataLabelFormat: op.dataLabelFormat } : {}),
+      ...(op.legendPos ? { legendPos: op.legendPos as NewChartOptions['legendPos'] } : {}),
+      ...(typeof op.dataLabels === 'boolean' ? { dataLabels: op.dataLabels } : {}),
+      ...(typeof op.gridlines === 'boolean' ? { gridlines: op.gridlines } : {}),
+      ...(typeof op.catAxisTitle === 'string' && op.catAxisTitle
+        ? { catAxisTitle: op.catAxisTitle }
+        : {}),
+      ...(typeof op.valAxisTitle === 'string' && op.valAxisTitle
+        ? { valAxisTitle: op.valAxisTitle }
+        : {}),
+      ...(Array.isArray(op.pointColors)
+        ? { pointColors: op.pointColors as NewChartOptions['pointColors'] }
+        : {}),
     })
     if (!r) throw new GuidedError('op "addChart": the chart could not be inserted.')
     return { op, created: [r.elementId] }
