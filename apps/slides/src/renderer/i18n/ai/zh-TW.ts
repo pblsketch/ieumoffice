@@ -240,6 +240,9 @@ export const zhTW = {
   aiTplSavedOn: '儲存於 {date}',
   aiTplPreviewAlt: '{name} 封面預覽',
   aiTplAppliesToNew: '現有的投影片維持不變。此範本會套用到 AI 之後製作的投影片。',
+  aiTplAppliesOnGenerate: '已選取此範本。在下方輸入主題，AI 將依此樣式製作投影片。',
+  aiTplApplyToExisting: '套用到目前投影片',
+  aiTplApplyExistingPrompt: '請將所選範本套用到目前所有投影片，並保留原有文字與資料。',
   aiTplFontsNotice:
     '範本字型已內含於此應用程式。在 PowerPoint 等其他程式開啟時，可能會顯示為其他字型。',
   aiTplOpenFonts: '開啟字型資料夾',

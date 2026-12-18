@@ -249,6 +249,11 @@ export const pt = {
   aiTplPreviewAlt: 'Prévia da capa: {name}',
   aiTplAppliesToNew:
     'Seus slides atuais continuam como estão. Este modelo vale para os slides que a IA criar daqui em diante.',
+  aiTplAppliesOnGenerate:
+    'Modelo selecionado. Digite um tema abaixo e a IA criará slides neste estilo.',
+  aiTplApplyToExisting: 'Aplicar aos slides atuais',
+  aiTplApplyExistingPrompt:
+    'Aplique o modelo selecionado a todos os slides existentes mantendo todo o texto e os dados atuais.',
   aiTplFontsNotice:
     'As fontes do modelo já vêm neste aplicativo. Outros programas, como o PowerPoint, podem mostrar uma fonte diferente.',
   aiTplOpenFonts: 'Abrir pasta de fontes',

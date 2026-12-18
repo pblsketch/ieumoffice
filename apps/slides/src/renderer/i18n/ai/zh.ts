@@ -239,6 +239,9 @@ export const zh = {
   aiTplSavedOn: '保存于 {date}',
   aiTplPreviewAlt: '{name} 封面预览',
   aiTplAppliesToNew: '现有的幻灯片保持不变。此模板会应用到 AI 之后制作的幻灯片。',
+  aiTplAppliesOnGenerate: '已选择此模板。在下方输入主题，AI 将按此样式制作幻灯片。',
+  aiTplApplyToExisting: '应用到当前幻灯片',
+  aiTplApplyExistingPrompt: '请将所选模板应用到当前所有幻灯片，并保留原有文字和数据。',
   aiTplFontsNotice:
     '模板字体已包含在此应用中。在 PowerPoint 等其他程序中打开时，可能会显示为其他字体。',
   aiTplOpenFonts: '打开字体文件夹',

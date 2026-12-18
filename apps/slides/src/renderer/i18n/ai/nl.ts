@@ -250,6 +250,11 @@ export const nl = {
   aiTplPreviewAlt: 'Voorbeeld van voorblad: {name}',
   aiTplAppliesToNew:
     "Je bestaande dia's blijven zoals ze zijn. Dit sjabloon geldt voor dia's die de AI vanaf nu maakt.",
+  aiTplAppliesOnGenerate:
+    "Sjabloon geselecteerd. Vul hieronder een onderwerp in en de AI maakt dia's in deze stijl.",
+  aiTplApplyToExisting: "Toepassen op huidige dia's",
+  aiTplApplyExistingPrompt:
+    "Pas het geselecteerde sjabloon toe op alle bestaande dia's en behoud alle bestaande tekst en gegevens.",
   aiTplFontsNotice:
     "De lettertypen van het sjabloon zitten in deze app. Andere programma's, zoals PowerPoint, tonen mogelijk een ander lettertype.",
   aiTplOpenFonts: 'Lettertypemap openen',

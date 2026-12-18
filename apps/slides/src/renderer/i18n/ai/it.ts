@@ -250,6 +250,11 @@ export const it = {
   aiTplPreviewAlt: 'Anteprima della copertina: {name}',
   aiTplAppliesToNew:
     "Le diapositive esistenti restano come sono. Questo modello si applica alle diapositive che l'IA creerà d'ora in poi.",
+  aiTplAppliesOnGenerate:
+    "Modello selezionato. Inserisci un argomento qui sotto e l'IA creerà le diapositive in questo stile.",
+  aiTplApplyToExisting: 'Applica alle diapositive attuali',
+  aiTplApplyExistingPrompt:
+    'Applica il modello selezionato a tutte le diapositive esistenti mantenendo tutto il testo e i dati attuali.',
   aiTplFontsNotice:
     'I caratteri del modello sono inclusi in questa app. Altri programmi, come PowerPoint, potrebbero mostrare un carattere diverso.',
   aiTplOpenFonts: 'Apri la cartella dei caratteri',

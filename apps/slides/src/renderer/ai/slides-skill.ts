@@ -1334,7 +1334,8 @@ function buildTemplateNote(access: DeckAccess): string {
       `<design-template>\n` +
       `The user chose a design template for this document: ${what}. design_deck returns it; this overrides any instruction to define a style.\n` +
       `- Do not ask the user about style (colors, fonts, tone, look). Questions about content are still fine.\n` +
-      `- Leave design_deck's style_template empty unless the user names another template or saved style, and its style empty unless the user explicitly asks for a look that differs from the template; then pass just that request in the user's own terms.` +
+      `- Leave design_deck's style_template empty unless the user names another template or saved style, and its style empty unless the user explicitly asks for a look that differs from the template; then pass just that request in the user's own terms.\n` +
+      `- When the user asks to apply this template to existing slide(s), read each target slide with read_slide to keep its real text and data, call design_deck first to load the template's design sheet, and rewrite them with write_slides (replace_slide_index per slide, or insert_mode:"replace" for the whole deck). Do not guess the template's colors or fonts with execute_slide_script or apply_ops.` +
       requests +
       `\n</design-template>`
     )
@@ -1343,7 +1344,8 @@ function buildTemplateNote(access: DeckAccess): string {
     `The user chose a design template for this document: ${what}. generate_deck and regenerate_slide apply it automatically; this overrides any instruction to define or pass a style.\n` +
     `- The deck's visual style is settled. Do not ask the user about style (colors, fonts, tone, look), neither in ask_questions nor in text. Questions about content (audience, scenario, focus) are still fine.\n` +
     `- Leave generate_deck's style_template empty unless the user names another template or saved style in this conversation and asks to use it; naming one switches the document to it.\n` +
-    `- Leave generate_deck's style empty, also when you pass pages, add pages with insert_mode:"append", or follow a plan_deck plan. Never describe or invent a style yourself. Pass style only when the user explicitly asks for a look that differs from the template (e.g. "make it mostly blue"), and then pass just that request in the user's own terms. It is kept with the document as a request added on top of the template.` +
+    `- Leave generate_deck's style empty, also when you pass pages, add pages with insert_mode:"append", or follow a plan_deck plan. Never describe or invent a style yourself. Pass style only when the user explicitly asks for a look that differs from the template (e.g. "make it mostly blue"), and then pass just that request in the user's own terms. It is kept with the document as a request added on top of the template.\n` +
+    `- When the user asks to apply this template to existing slide(s), read each target slide with read_slide to keep its real text and data, and redo them with regenerate_slide (for specific pages) or generate_deck with insert_mode:"replace" (for the whole deck, passing every page's brief). Do not guess the template's colors or fonts with execute_slide_script or apply_ops.` +
     requests +
     `\n</design-template>`
   )

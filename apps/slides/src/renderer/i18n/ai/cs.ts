@@ -249,6 +249,10 @@ export const cs = {
   aiTplPreviewAlt: 'Náhled titulního snímku: {name}',
   aiTplAppliesToNew:
     'Stávající snímky zůstanou beze změny. Tato šablona se použije na snímky, které AI vytvoří od této chvíle.',
+  aiTplAppliesOnGenerate: 'Šablona vybrána. Níže zadejte téma a AI vytvoří snímky v tomto stylu.',
+  aiTplApplyToExisting: 'Použít na aktuální snímky',
+  aiTplApplyExistingPrompt:
+    'Použijte vybranou šablonu na všechny stávající snímky a zachovejte veškerý stávající text a data.',
   aiTplFontsNotice:
     'Písma šablony jsou součástí této aplikace. Jiné programy, například PowerPoint, mohou zobrazit jiné písmo.',
   aiTplOpenFonts: 'Otevřít složku s písmy',

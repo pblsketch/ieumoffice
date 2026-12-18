@@ -250,6 +250,11 @@ export const fr = {
   aiTplPreviewAlt: 'Aperçu de la couverture : {name}',
   aiTplAppliesToNew:
     "Vos diapositives existantes restent telles quelles. Ce modèle s'applique aux diapositives que l'IA créera désormais.",
+  aiTplAppliesOnGenerate:
+    "Modèle sélectionné. Saisissez un sujet ci-dessous et l'IA créera les diapositives dans ce style.",
+  aiTplApplyToExisting: 'Appliquer aux diapositives actuelles',
+  aiTplApplyExistingPrompt:
+    'Appliquez le modèle sélectionné à toutes les diapositives existantes tout en conservant le texte et les données actuels.',
   aiTplFontsNotice:
     "Les polices du modèle sont incluses dans cette application. D'autres logiciels, comme PowerPoint, peuvent afficher une police différente.",
   aiTplOpenFonts: 'Ouvrir le dossier des polices',
