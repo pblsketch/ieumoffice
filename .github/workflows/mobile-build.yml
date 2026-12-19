@@ -33,16 +33,26 @@ on:
       - '.github/workflows/mobile-build.yml'
   workflow_dispatch:
     inputs:
-      publish_play_internal:
-        description: 'Upload signed AAB to Google Play Internal Testing track (requires GOOGLE_PLAY_SERVICE_ACCOUNT_JSON)'
+      publish_play:
+        description: 'Upload the signed AAB to Google Play (main only, requires GOOGLE_PLAY_SERVICE_ACCOUNT_JSON)'
         required: false
         type: boolean
         default: false
-      release_status:
-        description: 'Google Play release status (use draft until the Play Console app is published)'
+      play_track:
+        description: 'Google Play track (alpha = the closed test testers use)'
         required: false
         type: choice
-        default: draft
+        default: alpha
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+      release_status:
+        description: 'completed = send for review (released when approved, managed publishing is off); draft = leave it in Play Console'
+        required: false
+        type: choice
+        default: completed
         options:
           - draft
           - completed
@@ -278,7 +288,7 @@ jobs:
           github.event_name == 'workflow_dispatch' &&
           github.ref == 'refs/heads/main' &&
           env.IEUM_MOBILE_V2_REF == 'false' &&
-          inputs.publish_play_internal == true &&
+          inputs.publish_play == true &&
           steps.android_build.outputs.has_aab == 'true' &&
           steps.android_build.outputs.has_play_sa == 'true'
         env:
@@ -304,12 +314,13 @@ jobs:
           fi
           echo "verified=true" >> "$GITHUB_OUTPUT"
 
-      - name: Upload signed AAB to Google Play Internal Testing
+      # Release notes come from apps/mobile/store/whatsnew/whatsnew-<locale> (500 characters each).
+      - name: Upload signed AAB to Google Play
         if: >-
           github.event_name == 'workflow_dispatch' &&
           github.ref == 'refs/heads/main' &&
           env.IEUM_MOBILE_V2_REF == 'false' &&
-          inputs.publish_play_internal == true &&
+          inputs.publish_play == true &&
           steps.android_build.outputs.has_aab == 'true' &&
           steps.android_build.outputs.has_play_sa == 'true' &&
           steps.aab_identifier.outputs.verified == 'true'
@@ -318,8 +329,9 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.ieumoffice.mobile
           releaseFiles: apps/mobile/dist-aab/ieumoffice-mobile-arm64.aab
-          track: internal
+          track: ${{ inputs.play_track }}
           status: ${{ inputs.release_status }}
+          whatsNewDirectory: apps/mobile/store/whatsnew
 
   ios-build:
     # GitHub's hosted macOS runners often go unassigned until the job is cancelled
