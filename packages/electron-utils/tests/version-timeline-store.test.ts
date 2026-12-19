@@ -110,4 +110,23 @@ describe('VersionTimelineStore', () => {
     store.clearAll()
     expect(store.getStats()).toEqual({ totalBytes: 0, docCount: 0, entryCount: 0 })
   })
+
+  it('supports non-blocking async record, list, readSnapshot, deleteEntry, getStats, and clearAll', async () => {
+    const key = docKeyFromPath('/docs/async-report.html')
+    const res = await store.recordAsync({
+      docKey: key,
+      editorKind: 'html',
+      source: 'save',
+      content: '<h1>async</h1>',
+      ext: 'html',
+    })
+    expect(res.ok).toBe(true)
+    const list = await store.listAsync(key)
+    expect(list).toHaveLength(1)
+    expect(await store.readSnapshotAsync(key, list[0]!.id, true)).toBe('<h1>async</h1>')
+    expect((await store.getStatsAsync()).entryCount).toBe(1)
+    expect(await store.deleteEntryAsync(key, list[0]!.id)).toBe(true)
+    expect(await store.listAsync(key)).toEqual([])
+    expect(await store.clearAllAsync()).toBe(true)
+  })
 })
