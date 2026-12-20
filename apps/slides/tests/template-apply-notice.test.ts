@@ -286,6 +286,8 @@ describe('AI template apply notice and existing-slide apply button', () => {
     const userMessage = fake.streamRequests[0]!.messages.find((m) => m.role === 'user')
     expect(userMessage?.text).toContain(str('en', 'aiTplApplyExistingPrompt'))
     expect(userMessage?.text).toContain('<design-template>')
+    // an ordinary run: it opens the history batch that the reply's changes card rolls back
+    expect(fake.api.beginHistoryBatch).toHaveBeenCalledTimes(1)
   })
 
   it('offers the apply action once the deck picked on empty has slides', async () => {
