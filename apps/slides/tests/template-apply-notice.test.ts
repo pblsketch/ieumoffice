@@ -5,6 +5,10 @@
  * - On a non-empty deck, picking a template shows `aiTplAppliesToNew` with the
  *   inline `[data-template-apply-existing]` button; clicking it starts an AI run
  *   with `aiTplApplyExistingPrompt` and clears the notice.
+ * - The wording and the button follow the deck as it is now, not as it was when
+ *   the template was picked.
+ * - The notice is hidden while a request runs and comes back when the request
+ *   failed, so the apply action is not lost to a failure.
  * - Removing the template chip clears the notice in both modes.
  */
 import { act, createElement, type ReactElement } from 'react'
@@ -55,6 +59,8 @@ const str = (lang: Lang, key: keyof Dict): string => (strings[lang] as Dict)[key
 interface FakeSlidesApi {
   api: Record<string, ReturnType<typeof vi.fn>>
   streamRequests: AiStreamRequest[]
+  /** the next request ends in an error instead of an answer */
+  fails: boolean
 }
 
 let fake: FakeSlidesApi
@@ -64,6 +70,7 @@ function installSlidesApi(): FakeSlidesApi {
   let clock = 1
   const streamListeners = new Set<(chunk: AiStreamChunk) => void>()
   const streamRequests: AiStreamRequest[] = []
+  const state = { fails: false }
 
   const api: Record<string, ReturnType<typeof vi.fn>> = {
     getTemplateSelection: vi.fn(async () => stored),
@@ -95,8 +102,17 @@ function installSlidesApi(): FakeSlidesApi {
     }),
     aiStream: vi.fn(async (req: AiStreamRequest) => {
       streamRequests.push(req)
+      const fails = state.fails
       queueMicrotask(() => {
         for (const listener of streamListeners) {
+          if (fails) {
+            listener({
+              requestId: req.requestId,
+              type: 'error',
+              error: 'The request could not be sent.',
+            })
+            continue
+          }
           listener({ requestId: req.requestId, type: 'delta', text: 'Done.' })
           listener({ requestId: req.requestId, type: 'done', stopReason: 'end_turn' })
         }
@@ -106,7 +122,16 @@ function installSlidesApi(): FakeSlidesApi {
   }
 
   Object.defineProperty(window, 'slidesApi', { configurable: true, value: api })
-  return { api, streamRequests }
+  return {
+    api,
+    streamRequests,
+    get fails() {
+      return state.fails
+    },
+    set fails(value: boolean) {
+      state.fails = value
+    },
+  }
 }
 
 const mounted: Array<{ root: Root; container: HTMLElement }> = []
@@ -118,6 +143,12 @@ function mount(element: ReactElement, lang: Lang = 'en'): HTMLElement {
   act(() => root.render(createElement(LocaleProvider, { initial: lang, children: element })))
   mounted.push({ root, container })
   return container
+}
+
+/** The same panel with other props: its state is kept, as when the deck changes under it */
+function rerender(container: HTMLElement, element: ReactElement, lang: Lang = 'en'): void {
+  const entry = mounted.find((m) => m.container === container)!
+  act(() => entry.root.render(createElement(LocaleProvider, { initial: lang, children: element })))
 }
 
 async function flush(): Promise<void> {
@@ -255,6 +286,100 @@ describe('AI template apply notice and existing-slide apply button', () => {
     const userMessage = fake.streamRequests[0]!.messages.find((m) => m.role === 'user')
     expect(userMessage?.text).toContain(str('en', 'aiTplApplyExistingPrompt'))
     expect(userMessage?.text).toContain('<design-template>')
+  })
+
+  it('offers the apply action once the deck picked on empty has slides', async () => {
+    const props = panelProps({ deckEmpty: true })
+    const root = mount(createElement(AiPanel, props))
+    await flush()
+    await click(chip(root))
+    await click(builtinCards(gallery()!)[2])
+    await click(applyButton(gallery()!))
+    expect(notice(root)?.textContent).toContain(str('en', 'aiTplAppliesOnGenerate'))
+
+    // the user wrote slides by hand; nothing was sent to the AI
+    rerender(root, createElement(AiPanel, { ...props, deckEmpty: false }))
+    await flush()
+
+    expect(notice(root)?.textContent).toContain(str('en', 'aiTplAppliesToNew'))
+    expect(notice(root)?.textContent).not.toContain(str('en', 'aiTplAppliesOnGenerate'))
+    expect(applyExistingButton(root)).toBeTruthy()
+  })
+
+  it('stops speaking of existing slides once the deck is emptied', async () => {
+    const props = panelProps({ deckEmpty: false })
+    const root = mount(createElement(AiPanel, props))
+    await flush()
+    await click(chip(root))
+    await click(builtinCards(gallery()!)[2])
+    await click(applyButton(gallery()!))
+    expect(applyExistingButton(root)).toBeTruthy()
+
+    rerender(root, createElement(AiPanel, { ...props, deckEmpty: true }))
+    await flush()
+
+    expect(notice(root)?.textContent).toContain(str('en', 'aiTplAppliesOnGenerate'))
+    expect(notice(root)?.textContent).not.toContain(str('en', 'aiTplAppliesToNew'))
+    expect(applyExistingButton(root)).toBeNull()
+  })
+
+  it('keeps the apply action after a request that failed, and sends it again', async () => {
+    const root = mount(createElement(AiPanel, panelProps({ deckEmpty: false })))
+    await flush()
+    await click(chip(root))
+    await click(builtinCards(gallery()!)[1])
+    await click(applyButton(gallery()!))
+
+    fake.fails = true
+    await click(applyExistingButton(root))
+    await vi.waitFor(() => expect(fake.streamRequests).toHaveLength(1))
+    await flush()
+    expect(root.querySelector('.ai-msg-error')?.textContent).toContain(
+      'The request could not be sent.',
+    )
+
+    // the slides are as they were: the offer to restyle them is still there
+    expect(notice(root)?.textContent).toContain(str('en', 'aiTplAppliesToNew'))
+    const again = applyExistingButton(root)
+    expect(again).toBeTruthy()
+    expect(again?.disabled).toBe(false)
+
+    fake.fails = false
+    await click(again)
+    await vi.waitFor(() => expect(fake.streamRequests).toHaveLength(2))
+    await flush()
+    const sent = fake.streamRequests[1]!.messages.filter((m) => m.role === 'user').at(-1)
+    expect(sent?.text).toContain(str('en', 'aiTplApplyExistingPrompt'))
+    // the request went through: the notice has done its job
+    expect(notice(root)).toBeNull()
+  })
+
+  it('hides the notice while a request is running', async () => {
+    let finish: (() => void) | undefined
+    const root = mount(createElement(AiPanel, panelProps({ deckEmpty: false })))
+    await flush()
+    await click(chip(root))
+    await click(builtinCards(gallery()!)[1])
+    await click(applyButton(gallery()!))
+
+    const listeners: Array<(chunk: AiStreamChunk) => void> = []
+    for (const call of fake.api.onAiStream!.mock.calls) listeners.push(call[0] as never)
+    fake.api.aiStream!.mockImplementationOnce(async (req: AiStreamRequest) => {
+      fake.streamRequests.push(req)
+      finish = () => {
+        for (const listener of listeners) {
+          listener({ requestId: req.requestId, type: 'delta', text: 'Done.' })
+          listener({ requestId: req.requestId, type: 'done', stopReason: 'end_turn' })
+        }
+      }
+    })
+    await click(applyExistingButton(root))
+    await vi.waitFor(() => expect(fake.streamRequests).toHaveLength(1))
+    expect(notice(root)).toBeNull()
+
+    await act(async () => finish!())
+    await flush()
+    expect(notice(root)).toBeNull()
   })
 
   it.each([true, false])(

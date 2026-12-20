@@ -11,8 +11,8 @@ interface TemplatePickerProps {
   appliesNotice: 'empty' | 'existing' | null
   onBrowse: () => void
   onRemove: () => void
-  onApplyExisting?: () => void
-  applyDisabled?: boolean
+  /** restyle the slides the deck already has; offered on the 'existing' notice */
+  onApplyExisting: () => void
 }
 
 export function TemplatePicker({
@@ -22,7 +22,6 @@ export function TemplatePicker({
   onBrowse,
   onRemove,
   onApplyExisting,
-  applyDisabled = false,
 }: TemplatePickerProps) {
   const { t } = useI18n()
   const selection = useTemplateSelection(state)
@@ -39,12 +38,11 @@ export function TemplatePicker({
           <span>
             {t(appliesNotice === 'empty' ? 'aiTplAppliesOnGenerate' : 'aiTplAppliesToNew')}
           </span>
-          {appliesNotice === 'existing' && onApplyExisting && (
+          {appliesNotice === 'existing' && (
             <button
               type="button"
               className="ai-tpl-notice-action"
               data-template-apply-existing
-              disabled={applyDisabled}
               onClick={onApplyExisting}
             >
               {t('aiTplApplyToExisting')}

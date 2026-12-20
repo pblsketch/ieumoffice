@@ -3492,13 +3492,8 @@ body.vib .slide-list {
   cursor: pointer;
 }
 
-.ai-tpl-notice-action:hover:not(:disabled) {
+.ai-tpl-notice-action:hover {
   text-decoration: underline;
-}
-
-.ai-tpl-notice-action:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* ── AI element edit queue ─────────────────────────────────────────────── */
