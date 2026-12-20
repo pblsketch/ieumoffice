@@ -64,6 +64,7 @@ GitHub의 macOS 실행기가 몇 시간씩 배정되지 않을 때는 같은 빌
 2. 앱 설정의 Environment variables에 `ios_signing` 그룹을 만들고 1절의 여섯 값을 같은 이름으로 넣는다. 모두 Secure로 둔다.
 3. 빌드는 Codemagic 화면의 "Start new build"나 API(`POST https://api.codemagic.io/builds`, 머리글 `x-auth-token`)로 시작한다. 푸시나 풀 리퀘스트로는 돌지 않는다.
 4. TestFlight에 올리려면 main에서 시작하고 변수 `UPLOAD_TESTFLIGHT=true`를 준다. 다른 가지는 IPA만 만들어 산출물로 남긴다.
+5. App Store 심사까지 내려면 `SUBMIT_APP_STORE=true`도 준다(`APP_STORE_RELEASE=manual`이면 통과 뒤 손으로 출시). 마지막 단계 `Submit to App Store review`가 `apps/mobile/scripts/app-store-submit.mjs`로 처리 완료를 기다려 버전을 만들고 `apps/mobile/store/whatsnew` 문구를 넣어 제출한다. 보통은 `node tools/mobile-store-release.mjs`로 시작한다(`mobile-store-release.md`).
 
 - 서명 값은 그룹째 모든 단계에 들어오므로, 의존성 설치·웹 빌드·iOS 프로젝트 만들기 단계는 `env -u`로 여섯 값을 빼고 실행한다. 빌드 단계는 App Store Connect 키를 빼고, 올리기 단계만 키를 쓴다.
 - 빌드 번호(`CFBundleVersion`)는 Codemagic 빌드 번호에 100을 더한다. GitHub Actions에서 이미 올린 번호보다 커야 하기 때문이다.
