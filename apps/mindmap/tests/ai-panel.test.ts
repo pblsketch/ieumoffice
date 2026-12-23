@@ -259,6 +259,8 @@ describe('the panel side (Settings → General → AI sidebar position)', () => 
       ...patch,
     }))
     Object.assign(fake.api, { setAiPanelPrefs })
+    // a panel never opened starts collapsed; this one was opened before
+    localStorage.setItem('mindmapapp.showAi', '1')
     await mountApp(fake)
     expect(container.querySelector('.ai-dock')!.classList.contains('collapsed')).toBe(false)
 

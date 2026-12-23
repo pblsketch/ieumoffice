@@ -7,15 +7,22 @@ export async function openSource(
   enabled: boolean,
   rebase = false,
   text = source,
+  /** the remembered AI panel state (`mdapp.showAi`); null = never opened in this app */
+  showAi: '0' | '1' | null = '0',
 ): Promise<void> {
   page.on('pageerror', (error) => console.log('[browser-error]', error.message))
   page.on('console', (message) => {
     if (message.type() === 'error') console.log('[browser-console]', message.text())
   })
   await page.addInitScript(
-    ({ text, enabled, rebase }) => {
+    ({ text, enabled, rebase, showAi }) => {
       if (enabled) localStorage.setItem('mdapp.experimentalRoundTrip', '1')
-      localStorage.setItem('mdapp.showAi', '0')
+      // only the first load seeds it, so a reload sees what the app remembered
+      if (!sessionStorage.getItem('test:seeded')) {
+        sessionStorage.setItem('test:seeded', '1')
+        if (showAi === null) localStorage.removeItem('mdapp.showAi')
+        else localStorage.setItem('mdapp.showAi', showAi)
+      }
       const off = () => {}
       window.markdownApi = {
         getLanguage: async () => 'en',
@@ -98,7 +105,7 @@ export async function openSource(
         aiGenerateImage: async () => ({ error: 'not used in renderer coverage' }),
       }
     },
-    { text: rebase ? rebaseSource : text, enabled, rebase },
+    { text: rebase ? rebaseSource : text, enabled, rebase, showAi },
   )
   await page.goto(`http://localhost:${Number(process.env.MARKDOWN_DEV_PORT) || 5177}`)
   await expect(page.locator('.doc-editor')).toBeVisible()

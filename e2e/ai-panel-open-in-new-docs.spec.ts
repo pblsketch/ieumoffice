@@ -60,11 +60,13 @@ test.describe('#1589 the AI panel start setting', () => {
     }
   })
 
-  test('the same new document still opens with the panel when the setting is left on', async () => {
+  test('the same new document starts collapsed until the panel is opened once', async () => {
     // The other half, and the reason the fix is not `setShowAi(false)`: the
     // opening document and a *new* document have to agree. This one goes
     // through newFile too — a test that opened an existing file instead would
-    // never run the line under test and would pass either way.
+    // never run the line under test and would pass either way. With the
+    // setting left on ("Last state") and nothing remembered yet, the document
+    // comes first: the panel waits on its rail and one press opens it.
     test.setTimeout(300_000)
     const launched = await launchShell({ onboardingSeen: true, videoDir: 'ai-panel-1589-on-new' })
     try {
@@ -72,8 +74,10 @@ test.describe('#1589 the AI panel start setting', () => {
       await launched.page.locator('.quick-card').first().click()
       const editor = await waitForPageWithUrl(launched.app, '://docs/')
       await expect(editor.locator('.ProseMirror').first()).toBeVisible({ timeout: 30_000 })
-      expect(await aiPanelState(editor)).toBe('expanded')
+      expect(await aiPanelState(editor)).toBe('collapsed')
+      await editor.getByRole('button', { name: 'Open AI assistant' }).first().click()
       await expect(editor.locator('.ai-composer textarea')).toBeVisible()
+      expect(await aiPanelState(editor)).toBe('expanded')
     } finally {
       await closeAndSaveVideo(launched, 'ai-panel-1589-on-new')
     }

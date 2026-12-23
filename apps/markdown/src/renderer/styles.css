@@ -638,12 +638,13 @@ html.markdown-graph-open .ribbon-tabs {
   /* stretch like the docs ribbon: groups fill the band and the tall AI
      buttons top-align at the same size/position as docs */
   align-items: stretch;
-  /* band metrics shared with the docs/slides/pdf ribbons; no row gap — groups
-     own their spacing (2px 4px padding) exactly like the docs/slides ribbons */
-  padding: 6px 12px;
-  /* HARD-fixed height like the other editors' ribbons, so switching shell tabs
-     never shifts the toolbar's bottom edge (no wrap-driven growth) */
-  height: 80px;
+  /* no row gap — groups own their spacing (2px 4px padding) exactly like the
+     docs/slides ribbons */
+  padding: 5px 12px;
+  /* HARD-fixed height (no wrap-driven growth). Lower than the other editors'
+     80px band on purpose: the AI entries sit in one line as small buttons, so
+     the document starts right under two short rows (QAT + this band) */
+  height: 40px;
   /* groups never shrink, so a narrow window scrolls the row inside the ribbon
      instead of spilling controls out of reach (matching the docs ribbon). The
      .rb-link-pop dropdown is position: fixed + anchor-positioned, so this
@@ -821,13 +822,16 @@ html.markdown-graph-open .ribbon-tabs {
 
 .rb-big {
   display: flex;
-  flex-direction: column;
+  /* one line: icon then label, 26px tall like the band's other small controls */
+  flex-direction: row;
   align-items: center;
+  align-self: center;
   gap: 4px;
+  height: 26px;
   border: none;
   background: none;
   border-radius: 4px;
-  padding: 4px 8px 6px;
+  padding: 0 6px;
   font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
@@ -835,17 +839,11 @@ html.markdown-graph-open .ribbon-tabs {
 }
 
 .rb-big-icon {
-  min-height: 28px;
-  flex: 1;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--text-primary);
-  /* same icon-row box as docs: full button width with horizontal bleed */
-  align-self: stretch;
-  border-radius: 4px;
-  padding: 4px 4px;
-  margin: 0 -4px;
 }
 
 .rb-big:disabled {
@@ -859,8 +857,12 @@ html.markdown-graph-open .ribbon-tabs {
 }
 
 /* a band too narrow even with the view tools folded shows the entry's icon
-   alone. The label is clipped, not removed: it keeps its line, so the icon
+   alone. The label is clipped, not removed: it keeps its place, so the icon
    sits level with its labelled neighbours, and it still names the button. */
+.rb-big.ai-entry.compact {
+  gap: 0;
+}
+
 .rb-big.ai-entry.compact > :not(.rb-big-icon) {
   width: 0;
   overflow: hidden;
@@ -881,14 +883,14 @@ html.markdown-graph-open .ribbon-tabs {
 .ai-feature-icon {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 18px;
+  height: 18px;
   color: var(--accent);
 }
 
 .ai-feature-icon svg {
-  width: 24px;
-  height: 24px;
+  width: 16px;
+  height: 16px;
 }
 
 /* typographic letterform glyphs (B/I/U/S): 15px/600 like the docs inline row */

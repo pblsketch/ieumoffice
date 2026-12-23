@@ -762,7 +762,7 @@ export function Ribbon({
                   onClick={onToggleAi}
                 >
                   <span className="rb-big-icon">
-                    <AiMark size={26} />
+                    <AiMark size={18} />
                   </span>
                   <span>{aiSubscriptionText(lang, 'aiAssistant')}</span>
                 </button>
