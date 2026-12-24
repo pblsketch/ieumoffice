@@ -15,7 +15,7 @@ export async function openSource(
   await page.addInitScript(
     ({ text, enabled, rebase }) => {
       if (enabled) localStorage.setItem('mdapp.experimentalRoundTrip', '1')
-      localStorage.setItem('mdapp.showAi', '0')
+      localStorage.setItem('mdapp.aiPanelOpen', '0')
       const off = () => {}
       window.markdownApi = {
         getLanguage: async () => 'en',

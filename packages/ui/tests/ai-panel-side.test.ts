@@ -80,18 +80,7 @@ describe('AI panel start choice', () => {
 describe('AI panel initial open state', () => {
   afterEach(() => localStorage.clear())
 
-  it('starts collapsed in an app whose panel was never opened, then remembers per app', () => {
-    applyAiPanelPrefs({ openInNewDocs: true })
-    // the document comes first: nothing remembered yet means collapsed
-    expect(aiPanelInitiallyOpen('k')).toBe(false)
-    rememberAiPanelOpen('k', true)
-    expect(aiPanelInitiallyOpen('k')).toBe(true)
-    // another document type keeps its own memory
-    expect(aiPanelInitiallyOpen('other')).toBe(false)
-  })
-
   it('never opens when the AI sidebar is disabled outright', () => {
-    localStorage.setItem('k', '1')
     applyAiPanelPrefs({ showAiSidebar: true })
     expect(aiPanelInitiallyOpen('k')).toBe(true)
     applyAiPanelPrefs({ showAiSidebar: false })
@@ -103,7 +92,6 @@ describe('AI panel initial open state', () => {
 
   it('follows the remembered per-app state while the setting is on', () => {
     applyAiPanelPrefs({ openInNewDocs: true })
-    localStorage.setItem('k', '1')
     expect(aiPanelInitiallyOpen('k')).toBe(true)
     localStorage.setItem('k', '0')
     expect(aiPanelInitiallyOpen('k')).toBe(false)

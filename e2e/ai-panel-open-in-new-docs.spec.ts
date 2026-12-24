@@ -60,13 +60,11 @@ test.describe('#1589 the AI panel start setting', () => {
     }
   })
 
-  test('the same new document starts collapsed until the panel is opened once', async () => {
+  test('the same new document still opens with the panel when the setting is left on', async () => {
     // The other half, and the reason the fix is not `setShowAi(false)`: the
     // opening document and a *new* document have to agree. This one goes
     // through newFile too — a test that opened an existing file instead would
-    // never run the line under test and would pass either way. With the
-    // setting left on ("Last state") and nothing remembered yet, the document
-    // comes first: the panel waits on its rail and one press opens it.
+    // never run the line under test and would pass either way.
     test.setTimeout(300_000)
     const launched = await launchShell({ onboardingSeen: true, videoDir: 'ai-panel-1589-on-new' })
     try {
@@ -74,10 +72,8 @@ test.describe('#1589 the AI panel start setting', () => {
       await launched.page.locator('.quick-card').first().click()
       const editor = await waitForPageWithUrl(launched.app, '://docs/')
       await expect(editor.locator('.ProseMirror').first()).toBeVisible({ timeout: 30_000 })
-      expect(await aiPanelState(editor)).toBe('collapsed')
-      await editor.getByRole('button', { name: 'Open AI assistant' }).first().click()
-      await expect(editor.locator('.ai-composer textarea')).toBeVisible()
       expect(await aiPanelState(editor)).toBe('expanded')
+      await expect(editor.locator('.ai-composer textarea')).toBeVisible()
     } finally {
       await closeAndSaveVideo(launched, 'ai-panel-1589-on-new')
     }
@@ -107,6 +103,53 @@ test.describe('#1589 the AI panel start setting', () => {
       await expect(editor.getByRole('button', { name: 'Open AI assistant' })).toHaveCount(0)
     } finally {
       await closeAndSaveVideo(restarted, 'ai-panel-1951-new-doc')
+    }
+  })
+})
+
+/** 홈 화면에서 새 마크다운 문서를 만들고, 그때 새로 생긴 편집기 창을 돌려준다(먼저 연 문서 창은 건너뛴다). */
+async function newMarkdownFromHome(
+  app: import('@playwright/test').ElectronApplication,
+  shell: import('@playwright/test').Page,
+): Promise<import('@playwright/test').Page> {
+  const before = new Set(app.windows())
+  if ((await shell.locator('.tab-bar .tab-home').count()) > 0) {
+    await shell.locator('.tab-bar .tab-home').click()
+  }
+  await shell.locator('.quick-card', { hasText: 'Markdown' }).click()
+  const deadline = Date.now() + 60_000
+  for (;;) {
+    for (const candidate of app.windows()) {
+      if (before.has(candidate)) continue
+      const href = await candidate.evaluate(() => window.location.href).catch(() => '')
+      if (href.includes('://markdown/')) return candidate
+    }
+    if (Date.now() > deadline) throw new Error('새 마크다운 창이 열리지 않았다')
+    await app.waitForEvent('window', { timeout: 1_000 }).catch(() => {})
+  }
+}
+
+test.describe('AKR-20261215-01 마크다운은 한 번 펼칠 때까지 AI 창을 접어 둔다', () => {
+  test('첫 마크다운 문서는 접힌 채 시작하고, 한 번 펼친 뒤 만든 새 문서는 펼친 채 시작한다', async () => {
+    test.setTimeout(300_000)
+    const launched = await launchShell({ onboardingSeen: true, videoDir: 'ai-panel-md-first-open' })
+    try {
+      const first = await newMarkdownFromHome(launched.app, launched.page)
+      await expect(first.locator('.ProseMirror').first()).toBeVisible({ timeout: 60_000 })
+      expect(await aiPanelState(first)).toBe('collapsed')
+      // 마크다운 접힌 레일 단추의 실제 접근성 이름은 'Open AI assistant'(i18n aiOpenAssistant)다.
+      // 이름이 바뀌어도 깨지지 않게 레일 클래스로 고른다.
+      await first.locator('.ai-dock.collapsed .ai-rail').click()
+      await expect(first.locator('.ai-composer textarea')).toBeVisible()
+      expect(await aiPanelState(first)).toBe('expanded')
+
+      // 한 번 펼쳤으니 다음 새 문서는 펼친 채 시작한다(newFile 경로를 다시 지난다)
+      const second = await newMarkdownFromHome(launched.app, launched.page)
+      await expect(second.locator('.ProseMirror').first()).toBeVisible({ timeout: 60_000 })
+      expect(await aiPanelState(second)).toBe('expanded')
+      await expect(second.locator('.ai-composer textarea')).toBeVisible()
+    } finally {
+      await closeAndSaveVideo(launched, 'ai-panel-md-first-open')
     }
   })
 })

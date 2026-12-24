@@ -44,16 +44,13 @@ export function aiPanelWidthAtPointer(clientX: number): number {
 
 /**
  * Initial open state of an app's AI panel: the app's remembered last state,
- * unless the user turned off "open the AI panel in new documents". An app whose
- * panel was never opened starts collapsed, so a first document shows its body
- * at full width; one press opens it and that choice is remembered per app
- * (each app passes its own `storageKey`). Call after the shell prefs have been
- * applied (the apps await them before first render).
+ * unless the user turned off "open the AI panel in new documents". Call after
+ * the shell prefs have been applied (the apps await them before first render).
  */
 export function aiPanelInitiallyOpen(storageKey: string): boolean {
   if (!current.showAiSidebar) return false
   if (!current.openInNewDocs) return false
-  return localStorage.getItem(storageKey) === '1'
+  return localStorage.getItem(storageKey) !== '0'
 }
 
 /** Persist the panel state for `aiPanelInitiallyOpen`; a no-op while the setting is off so the memory survives */

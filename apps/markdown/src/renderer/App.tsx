@@ -6,14 +6,13 @@ import {
   type MarkdownSourceSnapshot,
 } from './markdown/roundtripSerializer'
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { markdownAiInitiallyOpen, rememberMarkdownAiOpen } from './ai-panel-start'
 import {
   AiMark,
   ImageViewer,
-  aiPanelInitiallyOpen,
   effectiveAiPanelOpen,
   onAiRailClick,
   presentationKeyOf,
-  rememberAiPanelOpen,
   shortcutLetterOf,
   useAutoSavePref,
   skillTemplateText,
@@ -229,7 +228,8 @@ export default function App() {
   const [fmOpen, setFmOpen] = useState(false)
   const [fmText, setFmText] = useState('')
   // Persisted so a closed AI panel stays closed on next launch (docs/slides parity)
-  const [aiOpen, setAiOpen] = useState(() => aiPanelInitiallyOpen('mdapp.showAi'))
+  // 한 번도 펼친 적 없으면 접힌 채 시작한다(마크다운만, ai-panel-start.ts)
+  const [aiOpen, setAiOpen] = useState(markdownAiInitiallyOpen)
   // In a split, a secondary pane's panel is forced to the rail; the focus pane keeps its own state
   const { role: paneRole, requestFocus } = useSplitPaneRole()
   const aiPanelOpen = effectiveAiPanelOpen(aiOpen, paneRole)
@@ -1425,7 +1425,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    rememberAiPanelOpen('mdapp.showAi', aiOpen)
+    rememberMarkdownAiOpen(aiOpen)
   }, [aiOpen])
 
   // autosave: every 30s and on window blur, silently persist pending changes

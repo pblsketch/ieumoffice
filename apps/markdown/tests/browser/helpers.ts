@@ -7,7 +7,7 @@ export async function openSource(
   enabled: boolean,
   rebase = false,
   text = source,
-  /** the remembered AI panel state (`mdapp.showAi`); null = never opened in this app */
+  /** the remembered AI panel state (`mdapp.aiPanelOpen`); null = never opened in this app */
   showAi: '0' | '1' | null = '0',
 ): Promise<void> {
   page.on('pageerror', (error) => console.log('[browser-error]', error.message))
@@ -20,8 +20,8 @@ export async function openSource(
       // only the first load seeds it, so a reload sees what the app remembered
       if (!sessionStorage.getItem('test:seeded')) {
         sessionStorage.setItem('test:seeded', '1')
-        if (showAi === null) localStorage.removeItem('mdapp.showAi')
-        else localStorage.setItem('mdapp.showAi', showAi)
+        if (showAi === null) localStorage.removeItem('mdapp.aiPanelOpen')
+        else localStorage.setItem('mdapp.aiPanelOpen', showAi)
       }
       const off = () => {}
       window.markdownApi = {
