@@ -26,6 +26,11 @@
 - 남용 금지 조항("Do not abuse, harm, …")이 고치지 않은 `agy`를 ACP로 감싸는 제3자 UI를 여전히 허용하는지 봅니다. 이 조항은 2026-11-30과 12-01 사이에 금지에서 허용으로 바뀐 적이 있습니다(결정 0192).
 - 달라졌으면 여기서 멈추고 결정 0192와 견줍니다.
 
+### GitHub Copilot 연결을 배포해도 되는지 확인
+
+- 처음 배포하기 전에 저장소 주인이 [GitHub Copilot 약관](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features)과 [Copilot CLI 문서](https://docs.github.com/en/copilot)를 읽고, 고치지 않은 CLI를 다른 프로그램이 ACP로 부르는 것이 여전히 되는지 봅니다(결정 0267).
+- 달라졌으면 여기서 멈춥니다.
+
 ## 2. 준비물 확인 (처음 한 번, 그리고 PC가 바뀌었을 때)
 
 | 필요한 것          | 확인 방법                                                                                 |

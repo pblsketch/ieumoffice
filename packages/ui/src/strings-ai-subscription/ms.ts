@@ -202,6 +202,8 @@ export const ms = {
     'Log masuk ke program Antigravity daripada Google dengan akaun Google anda untuk menggunakan pelan Google AI anda.',
   antigravityCardNote:
     'Berjalan dalam panel AI dan mod Ejen melalui protokol ACP rasmi Antigravity CLI. Menurut terma Google, pekerja dan kontraktor Google boleh melihat kandungan yang ditukar, dan kandungan itu boleh digunakan untuk menambah baik produk Google, jadi jangan hantar bahan sulit. Penggunaan untuk penambahbaikan ditetapkan dalam tetapan Antigravity. Hanya untuk umur 18 tahun ke atas. Apabila dijalankan daripada aplikasi ini, kredit AI tidak digunakan selepas had pelan dicapai.',
+  copilotCardNote:
+    'Sambungan ini masih dalam percubaan. “Automatik” tidak memilihnya, jadi pilih sendiri untuk menggunakannya. Ia hanya berfungsi dalam panel AI. Setiap permintaan menggunakan kredit AI pelan Copilot anda, dan pelan percuma boleh cepat mencapai hadnya. Bagi pelan individu, kandungan yang anda hantar dan terima mungkin digunakan untuk melatih model melainkan anda mematikannya dalam tetapan GitHub, jadi jangan hantar bahan sulit. Jika anda telah log masuk ke GitHub CLI, log masuk itu digunakan. Dokumen Google Drive tidak dihantar melalui sambungan ini.',
   errChatOnly:
     'Sambungan {provider} hanya berfungsi dalam sembang AI. Untuk tugas ini, pilih AI lain di Tetapan → AI.',
   freeSolarDesc:

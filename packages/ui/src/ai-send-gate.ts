@@ -23,7 +23,7 @@
  */
 import {
   AI_SUBSCRIPTION_NOTICE_VERSION,
-  AI_SUBSCRIPTION_PROVIDERS,
+  AI_AUTO_SUBSCRIPTION_PROVIDERS,
   FREE_PARTNER_ID,
   freePartnerOn,
   isSubscriptionProvider,
@@ -108,7 +108,7 @@ function connectionStillChecking(
     return isSubscriptionProvider(choice.provider) && statuses[choice.provider]?.rechecking === true
   }
   if (choice.reason !== 'no-subscription') return false
-  return AI_SUBSCRIPTION_PROVIDERS.some(
+  return AI_AUTO_SUBSCRIPTION_PROVIDERS.some(
     (id) => subscriptionStateOf(statuses, id) === 'checking' || statuses[id]?.rechecking === true,
   )
 }
@@ -128,7 +128,7 @@ export function aiFailedCheckProviders(
     reason === 'error' && provider && isSubscriptionProvider(provider)
       ? [provider]
       : reason === 'no-subscription'
-        ? AI_SUBSCRIPTION_PROVIDERS
+        ? AI_AUTO_SUBSCRIPTION_PROVIDERS
         : []
   return asked.filter((id) => {
     const status = statuses?.[id]

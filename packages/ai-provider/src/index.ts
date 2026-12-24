@@ -46,6 +46,7 @@ export type {
 export {
   AI_BATCH_SUBSCRIPTION_PROVIDERS,
   AI_BRAIN_SUBSCRIPTION_PROVIDERS,
+  AI_AUTO_SUBSCRIPTION_PROVIDERS,
   AI_SUBSCRIPTION_PROVIDERS,
   isKeyProviderConfigured,
   isSubscriptionProvider,
@@ -296,6 +297,8 @@ export {
   matchPanelMcpTool,
   streamAntigravityPanel,
 } from './antigravity-panel'
+export { closeAcpPanelSessions } from './acp-panel'
+export { streamCopilotPanel } from './copilot-panel'
 export {
   AI_CHAT_RESPONSE_TIMEOUT_MS,
   AI_CONNECT_TIMEOUT_MS,

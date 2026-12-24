@@ -13,6 +13,7 @@ export type AiProtocol =
   | 'claude-code-cli'
   | 'chatgpt-responses'
   | 'antigravity-acp'
+  | 'copilot-acp'
   | 'upstage-free'
 
 export interface ProviderCapabilities {
@@ -23,6 +24,7 @@ export interface ProviderCapabilities {
     | 'claude-subscription'
     | 'chatgpt-plan'
     | 'antigravity-subscription'
+    | 'copilot-subscription'
     | 'free-partner-token'
   /** chat models accept image input (declarative; for custom endpoints it is assumed, not known) */
   vision: boolean
@@ -262,6 +264,13 @@ export const AI_PROVIDER_ADAPTERS: Record<AiProviderId, ProviderAdapter> = {
     capabilities: { auth: 'antigravity-subscription', vision: true },
     resolveEndpoint() {
       return { protocol: 'antigravity-acp', baseUrl: '' }
+    },
+  },
+  copilot: {
+    meta: metaOf('copilot'),
+    capabilities: { auth: 'copilot-subscription', vision: true },
+    resolveEndpoint() {
+      return { protocol: 'copilot-acp', baseUrl: '' }
     },
   },
   anthropic: {

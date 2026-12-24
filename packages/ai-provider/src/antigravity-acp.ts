@@ -21,7 +21,7 @@ import { subscriptionModelsOf } from './subscription/contract'
 import {
   onSubscriptionLoginChange,
   onSubscriptionOffChange,
-  setAntigravityLogoutSource,
+  setSubscriptionLogoutSource,
 } from './subscription/launch'
 import { locateSubscriptionProgram, type SubscriptionProgram } from './subscription/locate'
 import { setSubscriptionModelSource } from './subscription/models'
@@ -32,7 +32,7 @@ import {
   type SubscriptionChildRegistry,
   type SubscriptionSpawn,
 } from './subscription/process'
-import { setAntigravityStatusSource, type SubscriptionLogin } from './subscription/status'
+import { setSubscriptionStatusSource, type SubscriptionLogin } from './subscription/status'
 import { createTrackedTempDir, removeTrackedTempDir } from './subscription/temp-dirs'
 
 export const ANTIGRAVITY_TEMP_PREFIX = 'genoffice-antigravity-acp-'
@@ -352,8 +352,13 @@ export async function writeAntigravityPanelAgent(geminiDir: string): Promise<str
 export function attachAcpClient(
   child: ChildProcessWithoutNullStreams,
   handlers: AcpClientHandlers = {},
-  deps: { killTree?: ((child: SubscriptionChildLike) => void) | undefined } = {},
+  deps: {
+    killTree?: ((child: SubscriptionChildLike) => void) | undefined
+    /** the program's name in error messages */
+    label?: string | undefined
+  } = {},
 ): AcpClient {
+  const label = deps.label ?? 'Antigravity'
   const pending = new Map<number, PendingRpc>()
   let nextId = 1
   let closed = false
@@ -461,7 +466,7 @@ export function attachAcpClient(
     failAll(
       new AcpRpcRejection(
         'process',
-        `Antigravity ACP exited${code !== null ? ` with code ${code}` : ''}`,
+        `${label} ACP exited${code !== null ? ` with code ${code}` : ''}`,
       ),
     )
     handlers.onClose?.(code, signal)
@@ -471,13 +476,13 @@ export function attachAcpClient(
     child,
     request(method, params, timeoutMs = 20_000) {
       if (closed || killed) {
-        return Promise.reject(new AcpRpcRejection(method, 'Antigravity ACP is not running'))
+        return Promise.reject(new AcpRpcRejection(method, `${label} ACP is not running`))
       }
       const id = nextId++
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           pending.delete(id)
-          reject(new AcpRpcRejection(method, `Antigravity ACP timed out on ${method}`))
+          reject(new AcpRpcRejection(method, `${label} ACP timed out on ${method}`))
         }, timeoutMs)
         timer.unref?.()
         pending.set(id, { method, resolve, reject, timer })
@@ -744,12 +749,12 @@ export async function listAntigravitySubscriptionModels(
 }
 
 // Register sources for the subscription status service, model lister, and logout
-setAntigravityStatusSource(async ({ program, signal, timeoutMs }) => {
+setSubscriptionStatusSource('antigravity', async ({ program, signal, timeoutMs }) => {
   const result = await probeAntigravityAcp(program, { signal, timeoutMs })
   return result ? result.login : null
 })
 
-setAntigravityLogoutSource(({ program, timeoutMs, baseEnv, spawn }) =>
+setSubscriptionLogoutSource('antigravity', ({ program, timeoutMs, baseEnv, spawn }) =>
   logoutAntigravityAcp(program, { timeoutMs, baseEnv }, { spawn }),
 )
 

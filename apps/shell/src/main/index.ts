@@ -593,7 +593,7 @@ import {
   subscriptionConnectHelpUrl,
   trackedSubscriptionChildCount,
 } from '@genoffice/ai-provider/subscription'
-import { closeAllAntigravityPanelSessions } from '@genoffice/ai-provider'
+import { closeAcpPanelSessions } from '@genoffice/ai-provider'
 import { showErrorDialog } from './error-dialog'
 import { startRendererWatchdog } from './renderer-watchdog'
 import { crashLogPath, memoryFigures, startCrashWatch, startLowMemoryWatch } from './crash-watch'
@@ -13088,7 +13088,7 @@ function releaseAppResources(): void {
   // a second instance that lost the lock quits too; it must not delete the running editor's list
   if (ownsOpenDocumentsRegistry) clearOpenDocuments(OPEN_DOCUMENTS_PATH())
   stopAgentSessions()
-  void closeAllAntigravityPanelSessions()
+  void closeAcpPanelSessions()
   driveService?.stop()
   void mcpHub?.stopAll()
   stopQuickLookRuntime()

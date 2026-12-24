@@ -164,6 +164,7 @@ describe('normalizeAiSettings', () => {
       'claude-code': false,
       codex: false,
       antigravity: false,
+      copilot: false,
     })
     expect(settings.headlessSubscriptionEnabled).toBe(false)
     expect(settings.subscriptionNoticeSeen).toBe(false)
@@ -181,6 +182,7 @@ describe('normalizeAiSettings', () => {
       'claude-code': true,
       codex: false,
       antigravity: false,
+      copilot: false,
     })
     expect(kept.headlessSubscriptionEnabled).toBe(true)
     expect(kept.subscriptionNoticeSeen).toBe(true)
@@ -195,6 +197,7 @@ describe('normalizeAiSettings', () => {
       'claude-code': false,
       codex: false,
       antigravity: false,
+      copilot: false,
     })
     expect(malformed.headlessSubscriptionEnabled).toBe(false)
     expect(malformed.subscriptionNoticeSeen).toBe(false)

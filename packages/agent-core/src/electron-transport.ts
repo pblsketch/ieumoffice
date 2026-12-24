@@ -53,7 +53,8 @@ export type IpcStreamErrorKind =
   | 'free-ai'
 
 /** Subscription providers (ai-provider's AiSubscriptionProviderId): vendor CLIs and ChatGPT reached directly */
-export type IpcSubscriptionProviderId = 'claude-code' | 'codex' | 'chatgpt' | 'antigravity'
+export type IpcSubscriptionProviderId =
+  'claude-code' | 'codex' | 'chatgpt' | 'antigravity' | 'copilot'
 
 /** What an error chunk says about its cause, without the message */
 export interface IpcStreamErrorCause {

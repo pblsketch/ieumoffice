@@ -8,6 +8,7 @@ import { streamCodexAppServer } from './codex-app-server'
 import { streamClaudeCodeCli } from './claude-code-cli'
 import { streamChatGpt } from './chatgpt/responses'
 import { streamAntigravityPanel } from './antigravity-panel'
+import { streamCopilotPanel } from './copilot-panel'
 import { streamFreePartner } from './free-partner/stream'
 import type { StreamCallbacks } from './protocols/shared'
 import { keyEffortBody } from './key-effort'
@@ -74,6 +75,16 @@ export async function streamForProvider(
     }
     return streamAntigravityPanel(config, system, messages, tools, cb)
   }
+  if (endpoint.protocol === 'copilot-acp') {
+    // the same rule as Antigravity's: a turn of the person's conversation only
+    // (decision 0267), which also keeps the app's own requests off a small allowance
+    if (!cb.onAcpNativeDone && !cb.onAcpToolCall) {
+      throw new AiRunError('chat-only', 'GitHub Copilot runs only in a conversation via ACP', {
+        provider: 'copilot',
+      })
+    }
+    return streamCopilotPanel(config, system, messages, tools, cb)
+  }
   if (endpoint.protocol === 'upstage-free') {
     return streamFreePartner(config, system, messages, tools, maxTokens, cb)
   }
@@ -83,6 +94,7 @@ export async function streamForProvider(
     | 'claude-code-cli'
     | 'chatgpt-responses'
     | 'antigravity-acp'
+    | 'copilot-acp'
     | 'upstage-free'
   > = endpoint.protocol
   return withOutputCapFallback(baseUrl, config.model, maxTokens, (cap) => {

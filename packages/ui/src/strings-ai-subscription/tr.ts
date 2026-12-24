@@ -200,6 +200,8 @@ export const tr = {
     'Google AI planınızı kullanmak için Google hesabınızla Google’ın Antigravity programında oturum açın.',
   antigravityCardNote:
     'AI panelinde ve Ajan modunda resmi Antigravity CLI ACP protokolü üzerinden çalışır. Google’ın şartlarına göre Google çalışanları ve yüklenicileri paylaşılan içeriği görebilir ve içerik Google ürünlerini geliştirmek için kullanılabilir; bu yüzden gizli materyal göndermeyin. Geliştirme için kullanılıp kullanılmayacağı Antigravity ayarlarından belirlenir. Yalnızca 18 yaş ve üzeri içindir. Bu uygulamadan çalıştırıldığında plan sınırı aşılsa da AI kredisi harcanmaz.',
+  copilotCardNote:
+    'Bu bağlantı deneme aşamasındadır. “Otomatik” bunu seçmez; kullanmak için kendiniz seçin. Yalnızca yapay zekâ panelinde çalışır. Her istek Copilot planınızın yapay zekâ kredilerinden harcar ve ücretsiz plan sınırına çabuk ulaşabilir. Bireysel planlarda, GitHub ayarlarından kapatmadığınız sürece paylaştıklarınız modelleri eğitmek için kullanılabilir; bu nedenle gizli belgeler göndermeyin. GitHub CLI’de oturumunuz açıksa o oturum kullanılır. Google Drive belgeleri bu bağlantı üzerinden gönderilmez.',
   errChatOnly:
     '{provider} bağlantısı yalnızca AI sohbetinde çalışır. Bu iş için Ayarlar → AI bölümünden başka bir AI seçin.',
   freeSolarDesc:

@@ -46,6 +46,7 @@ function statuses(claude: AiSubscriptionState, codex: AiSubscriptionState): Subs
     chatgpt: { provider: 'chatgpt', state: 'signed-out', meteredAccepted: false },
     codex: { provider: 'codex', state: codex, meteredAccepted: false },
     antigravity: { provider: 'antigravity', state: 'signed-out', meteredAccepted: false },
+    copilot: { provider: 'copilot', state: 'signed-out', meteredAccepted: false },
   }
 }
 

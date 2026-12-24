@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import {
-  AI_SUBSCRIPTION_PROVIDERS,
+  AI_AUTO_SUBSCRIPTION_PROVIDERS,
   freeSolarBridge,
   type AiSubscriptionProviderId,
   type AiSubscriptionStatuses,
@@ -80,7 +80,7 @@ export function AiConnectGuide({
   const view = aiConnectGuideView(statuses, chosen, freeConnected)
   const connected =
     freeConnected ||
-    AI_SUBSCRIPTION_PROVIDERS.some(
+    AI_AUTO_SUBSCRIPTION_PROVIDERS.some(
       (provider) => aiSubscriptionStatusOf(statuses, provider).state === 'ready',
     )
   const t = (key: Parameters<typeof aiSubscriptionText>[1], params?: Record<string, string>) =>
@@ -202,7 +202,7 @@ function GuidePath({
   needKey,
   onAlternate,
 }: {
-  readonly provider: AiSubscriptionProviderId
+  readonly provider: Exclude<AiConnectPath, 'free'>
   readonly statuses: AiSubscriptionStatuses
   readonly lang: Lang
   readonly disabled?: boolean | undefined

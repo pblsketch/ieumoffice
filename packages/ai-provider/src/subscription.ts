@@ -30,3 +30,5 @@ export {
   parseAntigravityTier,
   probeAntigravityAcp,
 } from './antigravity-acp'
+// and of the GitHub Copilot ones
+export { probeCopilot } from './copilot-cli'

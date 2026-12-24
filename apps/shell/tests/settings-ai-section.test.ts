@@ -328,7 +328,7 @@ describe('the default view', () => {
 
     expect(card('claude-code').dataset.state).toBe('ready')
     expect(card('codex').dataset.state).toBe('signed-out')
-    expect(host.querySelectorAll('.set-sub-cards .ai-sub-card')).toHaveLength(4)
+    expect(host.querySelectorAll('.set-sub-cards .ai-sub-card')).toHaveLength(5)
     expect(host.querySelector('.free-ai-card')).toBeNull()
 
     expect(host.querySelector('input[type="password"]:not(.free-ai-key)')).toBeNull()
@@ -459,12 +459,13 @@ describe('the default view', () => {
       'ChatGPTNot signed in',
       'CodexNot installed',
       'AntigravityNot signed in',
+      'GitHub CopilotNot signed in',
     ])
     expect(host.textContent).not.toMatch(/credits/i)
 
     await click(button('Manage connections'))
     expect(nav('AI')?.classList.contains('active')).toBe(true)
-    expect(host.querySelectorAll('.set-sub-cards .ai-sub-card')).toHaveLength(4)
+    expect(host.querySelectorAll('.set-sub-cards .ai-sub-card')).toHaveLength(5)
   })
 })
 
@@ -1390,9 +1391,9 @@ describe('without the main-process handlers', () => {
     installHome(defaultAiSettings())
     delete window.aiOfficeSubscription
     await openModal()
-    expect(host.querySelectorAll('.set-field[data-provider]')).toHaveLength(4)
+    expect(host.querySelectorAll('.set-field[data-provider]')).toHaveLength(5)
     await openAiSection()
-    expect(host.querySelectorAll('.ai-sub-card[data-state="checking"]')).toHaveLength(4)
+    expect(host.querySelectorAll('.ai-sub-card[data-state="checking"]')).toHaveLength(5)
     await settle()
     expect(unhandled).toEqual([])
   })
@@ -1417,7 +1418,7 @@ describe('without the main-process handlers', () => {
     installSubscription(statusMap('ready', 'ready'))
     await openModal()
     await openAiSection()
-    expect(host.querySelectorAll('.set-sub-cards .ai-sub-card')).toHaveLength(4)
+    expect(host.querySelectorAll('.set-sub-cards .ai-sub-card')).toHaveLength(5)
     expect(dropdown('AI to use')).toBeNull()
     await settle()
     expect(unhandled).toEqual([])

@@ -207,6 +207,8 @@ export const de = {
     'Melden Sie sich mit Ihrem Google-Konto im Antigravity-Programm von Google an, um Ihren Google-AI-Tarif zu nutzen.',
   antigravityCardNote:
     'Läuft im AI-Bereich und im Agentenmodus über das offizielle Antigravity-CLI-ACP-Protokoll. Nach den Bedingungen von Google können Mitarbeitende und Auftragnehmer von Google die ausgetauschten Inhalte einsehen, und sie können zur Verbesserung von Google-Produkten verwendet werden. Senden Sie daher keine vertraulichen Unterlagen. Ob sie zur Verbesserung genutzt werden, legen Sie in den Antigravity-Einstellungen fest. Nur ab 18 Jahren. Aus dieser App gestartet werden nach Erreichen des Tariflimits keine KI-Guthaben verbraucht.',
+  copilotCardNote:
+    'Diese Verbindung ist ein Test. „Automatisch“ wählt sie nicht; wählen Sie sie selbst aus, um sie zu nutzen. Sie funktioniert nur im KI-Bereich. Jede Anfrage verbraucht KI-Guthaben Ihres Copilot-Tarifs, und ein kostenloser Tarif kann schnell ausgeschöpft sein. Bei Einzeltarifen können die ausgetauschten Inhalte zum Training von Modellen verwendet werden, sofern Sie das nicht in den GitHub-Einstellungen abschalten. Senden Sie daher nichts Vertrauliches. Wenn Sie in der GitHub CLI angemeldet sind, wird diese Anmeldung verwendet. Google-Drive-Dokumente werden über diese Verbindung nicht gesendet.',
   errChatOnly:
     'Die Verbindung zu {provider} funktioniert nur im KI-Chat. Wählen Sie für diese Aufgabe unter Einstellungen → KI eine andere KI.',
   freeSolarDesc:

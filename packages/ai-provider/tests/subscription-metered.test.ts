@@ -131,6 +131,7 @@ function harness(): Harness {
       codex: { provider: 'codex', state: 'not-installed' },
       chatgpt: { provider: 'chatgpt', state: 'signed-out' },
       antigravity: { provider: 'antigravity', state: 'not-installed' },
+      copilot: { provider: 'copilot', state: 'not-installed' },
     },
     changes: [],
   }
@@ -160,6 +161,7 @@ describe('the status service', () => {
       chatgpt: { provider: 'chatgpt', state: 'checking', meteredAccepted: false },
       codex: { provider: 'codex', state: 'checking', meteredAccepted: false },
       antigravity: { provider: 'antigravity', state: 'checking', meteredAccepted: false },
+      copilot: { provider: 'copilot', state: 'checking', meteredAccepted: false },
     })
     const statuses = await h.service.check()
     expect(statuses['claude-code'].state).toBe('metered')
@@ -316,6 +318,7 @@ describe('the status service', () => {
       'claude-code': false,
       codex: true,
       antigravity: false,
+      copilot: false,
     })
     expect(h.record).toEqual({ codex: 'metered:unknown' })
     expect(h.changes).toHaveLength(before + 1)
@@ -394,7 +397,7 @@ describe('the status service', () => {
     const [first, second] = await Promise.all([service.check(), service.check()])
     expect(first).toEqual(second)
     // one detection per provider, shared by both callers
-    expect(detections).toBe(4)
+    expect(detections).toBe(5)
   })
 
   it('a fresh check does not share one already under way: it waits for that one, then asks again', async () => {
@@ -455,6 +458,7 @@ describe('the status service', () => {
       // all CLIs have a path field, so untouched slots send an empty one
       ['claude-code', ''],
       ['codex', 'D:\\tools\\codex.exe'],
+      ['copilot', ''],
     ])
   })
 })

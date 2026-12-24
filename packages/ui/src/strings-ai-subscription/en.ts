@@ -198,6 +198,8 @@ export const en = {
     "Sign in to Google's Antigravity program with your Google account to use your Google AI plan.",
   antigravityCardNote:
     'Runs in the AI panel and Agent mode through the official Antigravity CLI ACP protocol. Under Google’s terms, Google employees and contractors may view what you exchange, and it may be used to improve Google products, so do not send confidential material. Whether it is used for improvement is set in Antigravity settings. For ages 18 and over. Runs from this app do not spend AI credits after your plan limit is reached.',
+  copilotCardNote:
+    'This connection is a trial. “Automatic” does not choose it, so select it yourself to use it. It works in the AI panel only. Each request spends the AI credits of your Copilot plan, and a free plan can reach its limit quickly. On individual plans, what you exchange may be used to train models unless you turn that off in GitHub settings, so do not send confidential material. If you are signed in to the GitHub CLI, that sign-in is used. Google Drive documents are not sent over this connection.',
   errChatOnly:
     'The {provider} connection works only in the AI chat. For this task, choose another AI in Settings → AI.',
   freeSolarDesc:

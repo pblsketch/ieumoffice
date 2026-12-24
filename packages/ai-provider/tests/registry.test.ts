@@ -392,6 +392,7 @@ describe('provider registry', () => {
       'claude-code': 'claude-subscription',
       chatgpt: 'chatgpt-plan',
       antigravity: 'antigravity-subscription',
+      copilot: 'copilot-subscription',
       // the app's own install token, held in the main process
       'upstage-free': 'free-partner-token',
     }

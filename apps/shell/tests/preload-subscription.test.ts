@@ -40,6 +40,7 @@ const READY = {
   chatgpt: { provider: 'chatgpt', state: 'signed-out', meteredAccepted: false },
   codex: { provider: 'codex', state: 'signed-out', meteredAccepted: false },
   antigravity: { provider: 'antigravity', state: 'signed-out', meteredAccepted: false },
+  copilot: { provider: 'copilot', state: 'signed-out', meteredAccepted: false },
 }
 
 beforeEach(() => {
@@ -62,6 +63,7 @@ describe('subscription preload API', () => {
       chatgpt: READY.chatgpt,
       codex: checkingSubscriptionStatuses().codex,
       antigravity: READY.antigravity,
+      copilot: READY.copilot,
     })
     expect(electronMocks.invoke).toHaveBeenLastCalledWith(SUBSCRIPTION_IPC_CHANNELS.statuses)
   })

@@ -5,6 +5,7 @@
  * The `AiConnectGuide` component only lays these out.
  */
 import {
+  AI_AUTO_SUBSCRIPTION_PROVIDERS,
   AI_SUBSCRIPTION_PROVIDERS,
   subscriptionLoginFailureOf,
   subscriptionStatusErrorKind,
@@ -15,8 +16,11 @@ import {
 import { aiSubscriptionStatusOf } from './ai-subscription'
 import type { AiSubscriptionStringKey } from './strings-ai-subscription'
 
-/** A way to connect: one of the subscriptions, or the free connections */
-export type AiConnectPath = AiSubscriptionProviderId | 'free'
+/**
+ * A way to connect: one of the subscriptions, or the free connections. Copilot
+ * is a trial and is connected from its card in Settings only (decision 0267).
+ */
+export type AiConnectPath = Exclude<AiSubscriptionProviderId, 'copilot'> | 'free'
 
 /**
  * The answers to the question. ChatGPT is one answer: its path connects
@@ -107,15 +111,16 @@ export function aiConnectGuideView(
   chosen: AiConnectChoice,
   freeConnected = false,
 ): AiConnectGuideView {
-  const all = AI_SUBSCRIPTION_PROVIDERS.map((provider) =>
-    aiSubscriptionStatusOf(statuses, provider),
-  )
+  const where = (test: (status: AiSubscriptionStatus) => boolean) =>
+    AI_AUTO_SUBSCRIPTION_PROVIDERS.find((provider) =>
+      test(aiSubscriptionStatusOf(statuses, provider)),
+    )
   const open =
     chosen === 'ask'
       ? null
       : (chosen ??
-        all.find((status) => status.signingIn)?.provider ??
-        all.find((status) => status.state === 'ready')?.provider ??
+        where((status) => !!status.signingIn) ??
+        where((status) => status.state === 'ready') ??
         (freeConnected ? 'free' : null))
   const options = AI_CONNECT_PATHS.map((path): AiConnectPathOption => {
     const badgeKey =

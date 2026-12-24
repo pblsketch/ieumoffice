@@ -14,10 +14,12 @@ import type { HandoffWebContents } from '@genoffice/electron-utils/generate-hand
  * to turn that off, and Google's Workspace policy forbids handing Drive data
  * to a service that trains on it, so Drive files are not given to them.
  * OpenRouter counts only on a `:free` model; a Gemini key carries no free
- * marker, so Gemini always counts.
+ * marker, so Gemini always counts. So does Copilot (decision 0267): its
+ * individual plans train on what they receive until the person turns that off
+ * at GitHub, which the Drive consent did not ask about.
  */
 export function isFreeAi(provider: string, model: string | undefined): boolean {
-  if (provider === 'gemini') return true
+  if (provider === 'gemini' || provider === 'copilot') return true
   return provider === 'openrouter' && isOpenRouterFreeModel(model)
 }
 
@@ -41,6 +43,7 @@ export function freeAiInUse(
 ): boolean {
   const provider = settings.provider
   if (provider === FREE_PARTNER_ID) return solarFreeTrains(settings)
+  if (provider === 'copilot') return true
   if (provider !== 'gemini' && provider !== 'openrouter') return false
   return isFreeAi(provider, settings.providers[provider]?.model)
 }
