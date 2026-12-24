@@ -100,6 +100,7 @@ describe('aiSettingsFromStored (ai:get-settings)', () => {
       'claude-code': false,
       codex: true,
       antigravity: false,
+      copilot: false,
     })
     expect(parsed.subscriptionNoticeSeen).toBe(true)
     expect(parsed.headlessSubscriptionEnabled).toBe(false)
@@ -449,6 +450,7 @@ describe('withMeteredAccepted', () => {
       'claude-code': true,
       codex: true,
       antigravity: false,
+      copilot: false,
     })
     expect(next.provider).toBe('codex')
     expect(next.providers.codex.model).toBe('gpt-5')
@@ -461,6 +463,7 @@ describe('withMeteredAccepted', () => {
       'claude-code': false,
       codex: false,
       antigravity: false,
+      copilot: false,
     })
   })
 
@@ -471,6 +474,7 @@ describe('withMeteredAccepted', () => {
         'claude-code': true,
         codex: false,
         antigravity: false,
+        copilot: false,
       })
       // and the strict save schema of the settings channel takes them
       expect(() => aiSettingsInputSchema.parse(written)).not.toThrow()
