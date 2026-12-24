@@ -313,6 +313,19 @@ describe('provider registry', () => {
     expect(resolve('gemini-3.7-flash').protocol).toBe('openai-compatible')
   })
 
+  it('sends every Vercel AI Gateway id to chat-completions, keeping fixed sampling', () => {
+    const resolve = (model: string) => AI_PROVIDER_ADAPTERS.vercel.resolveEndpoint(config(model))
+    const chat = {
+      protocol: 'openai-compatible',
+      baseUrl: 'https://ai-gateway.vercel.sh/v1',
+    }
+    expect(resolve('zai/glm-5.3')).toEqual(chat)
+    expect(resolve('anthropic/claude-sonnet-5.6').baseUrl).toBe(chat.baseUrl)
+    expect(resolve('moonshotai/kimi-k3.1-pro')).toEqual({ ...chat, omitTemperature: true })
+    expect(modelLacksVision('zai/glm-5.3')).toBe(true)
+    expect(modelLacksVision('zai/glm-5.3-flash')).toBe(false)
+  })
+
   it('routes Command Code Claude ids onto Messages and the rest onto chat-completions', () => {
     const resolve = (model: string) =>
       AI_PROVIDER_ADAPTERS.commandcode.resolveEndpoint(config(model))
