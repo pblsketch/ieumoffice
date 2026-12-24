@@ -69,7 +69,7 @@ export function headlessSubscriptionBlocked(
  */
 function routingStatuses(settings: AiSettings, context: AiToolCallContext): AiSubscriptionStatuses {
   const statuses: AiSubscriptionStatuses = { ...context.statuses }
-  for (const id of ['claude-code', 'codex', 'antigravity'] as const) {
+  for (const id of ['claude-code', 'codex', 'antigravity', 'copilot'] as const) {
     if (subscriptionOffIn(settings, id)) statuses[id] = offSubscriptionStatus(id)
   }
   if (!headlessSubscriptionBlocked(settings, context)) return statuses

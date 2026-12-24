@@ -5,6 +5,9 @@
  */
 import type { AiRunErrorKind, AiSubscriptionCliId } from '../types'
 
+/** The programs agent mode runs; Copilot works in the AI panel only (decision 0267) */
+export type AgentCliId = Exclude<AiSubscriptionCliId, 'copilot'>
+
 /**
  * When the app asks the person before the program acts.
  * - `ask-commands`: file edits inside the project folder go ahead; every command asks.
@@ -81,7 +84,7 @@ export interface AgentAction {
 /** A request shown to the person; `id` is answered with `AgentPermissionAnswer` */
 export interface AgentPermissionRequest extends AgentAction {
   id: string
-  provider: AiSubscriptionCliId
+  provider: AgentCliId
 }
 
 /**
@@ -122,7 +125,7 @@ export type AgentSessionEvent =
   /** the program reported what it runs with; the session checked it */
   | {
       type: 'started'
-      provider: AiSubscriptionCliId
+      provider: AgentCliId
       model?: string | undefined
       skills: string[]
     }
@@ -213,7 +216,7 @@ export interface AgentSessionOptions {
 }
 
 export interface AgentSession {
-  readonly provider: AiSubscriptionCliId
+  readonly provider: AgentCliId
   /** send the person's next message; resolves when the program accepted it */
   send(text: string): Promise<void>
   /** answer a pending permission request */

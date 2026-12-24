@@ -15,6 +15,7 @@ const CONNECT_HELP_SECTIONS: Record<SubscriptionConnectHelpPath, string> = {
   codex: 'codex',
   chatgpt: 'chatgpt',
   antigravity: 'antigravity',
+  copilot: 'copilot',
   free: 'free',
 }
 

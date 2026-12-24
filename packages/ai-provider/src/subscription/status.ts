@@ -96,12 +96,17 @@ export type CodexAccountSource = (context: {
   signal: AbortSignal
 }) => Promise<unknown>
 
+/** The CLIs whose login a module of their own reads, for want of a status command */
+export type SourcedStatusCliId = 'antigravity' | 'copilot'
+
+const hasStatusSource = (provider: AiSubscriptionCliId): provider is SourcedStatusCliId =>
+  provider === 'antigravity' || provider === 'copilot'
+
 /**
- * Antigravity login check supplied by the ACP module (`antigravity-acp.ts`).
- * Runs `agy acp` initialize + session/new (no model call) to read login state
- * and tier without invoking a separate unsupported CLI subcommand.
+ * A login check that starts the program and asks over its protocol, without a
+ * model call (`antigravity-acp.ts`, `copilot-cli.ts`).
  */
-export type AntigravityStatusSource = (context: {
+export type SubscriptionStatusSource = (context: {
   program: SubscriptionProgram
   signal: AbortSignal
   timeoutMs: number
@@ -115,8 +120,8 @@ export interface SubscriptionDetectOptions {
   run?: SubscriptionRunner | undefined
   /** overrides the source set with `setCodexAccountSource`; null turns it off */
   codexAccount?: CodexAccountSource | null | undefined
-  /** overrides the source set with `setAntigravityStatusSource`; null turns it off */
-  antigravityStatus?: AntigravityStatusSource | null | undefined
+  /** overrides the source set with `setSubscriptionStatusSource`; null turns it off */
+  statusSource?: SubscriptionStatusSource | null | undefined
 }
 
 export type SubscriptionDetector = (
@@ -165,11 +170,13 @@ const ANTIGRAVITY_LOGIN_KINDS = [
   'no-account',
 ] as const
 
+const COPILOT_LOGIN_KINDS = ['copilot-plan', 'copilot-overage'] as const
+
 type CodexLoginKind = (typeof CODEX_LOGIN_KINDS)[number]
 
 /**
  * Every value a `loginKind` can take. Claude: `<authMethod>/<apiProvider>`, each
- * half from its list above or `unknown`. Codex and Antigravity: one of their
+ * half from its list above or `unknown`. The other CLIs: one of their
  * listed constants. None is built from what a CLI printed.
  */
 export const SUBSCRIPTION_LOGIN_KINDS: readonly string[] = [
@@ -179,6 +186,7 @@ export const SUBSCRIPTION_LOGIN_KINDS: readonly string[] = [
   ),
   ...CODEX_LOGIN_KINDS,
   ...ANTIGRAVITY_LOGIN_KINDS,
+  ...COPILOT_LOGIN_KINDS,
 ]
 
 /** `value` when it is one of the listed kinds, the fixed token `unknown` otherwise */
@@ -317,7 +325,7 @@ export function codexAccountInfo(accountRead: unknown): SubscriptionLogin | null
 }
 
 let codexAccountSource: CodexAccountSource | null = null
-let antigravityStatusSource: AntigravityStatusSource | null = null
+const statusSources: Partial<Record<SourcedStatusCliId, SubscriptionStatusSource>> = {}
 
 /**
  * Let the Codex bridge supply `account/read` to the status check (plan name,
@@ -328,12 +336,13 @@ export function setCodexAccountSource(source: CodexAccountSource | null): void {
   codexAccountSource = source
 }
 
-/**
- * Let the Antigravity ACP bridge supply the sign-in and tier status check
- * (`initialize` + `session/new`, no model call). Pass null to remove it.
- */
-export function setAntigravityStatusSource(source: AntigravityStatusSource | null): void {
-  antigravityStatusSource = source
+/** Let the module that speaks to a program supply its login check. Pass null to remove it. */
+export function setSubscriptionStatusSource(
+  provider: SourcedStatusCliId,
+  source: SubscriptionStatusSource | null,
+): void {
+  if (source) statusSources[provider] = source
+  else delete statusSources[provider]
 }
 
 /**
@@ -414,13 +423,13 @@ function errorCodeSuffix(error: unknown): string {
   return typeof code === 'string' && /^E[A-Z0-9_]{1,30}$/.test(code) ? ` (${code})` : ''
 }
 
-const STATUS_ARGS: Record<Exclude<AiSubscriptionCliId, 'antigravity'>, string[]> = {
+const STATUS_ARGS: Record<Exclude<AiSubscriptionCliId, SourcedStatusCliId>, string[]> = {
   'claude-code': ['auth', 'status', '--json'],
   codex: ['login', 'status'],
 }
 
 function parseStatus(
-  provider: Exclude<AiSubscriptionCliId, 'antigravity'>,
+  provider: Exclude<AiSubscriptionCliId, SourcedStatusCliId>,
   result: SubscriptionCommandResult,
 ): SubscriptionLogin | null {
   return provider === 'claude-code'
@@ -466,7 +475,18 @@ async function inspect(
       // version first: nothing else is asked of a CLI that may not know the question
       version = subscriptionVersionOf((await ask(['--version'])).stdout)
       if (!version) {
-        return errorDetection(provider, 'failed', `${name} did not report its version`)
+        // npm's copy of Copilot is a loader for a program it can lose: an update
+        // the program ran on itself and could not finish leaves the loader alone,
+        // which ends without a word. Installing it again through npm repairs it.
+        const lost = provider === 'copilot' && /[\\/]npm-loader\.js$/.test(program.entry)
+        return {
+          ...errorDetection(
+            provider,
+            lost ? 'needs-update' : 'failed',
+            `${name} did not report its version`,
+          ),
+          ...(lost ? { programPath: program.entry } : {}),
+        }
       }
       if (!subscriptionVersionAtLeast(version, minimum)) {
         return errorDetection(
@@ -477,16 +497,14 @@ async function inspect(
           await programFileOf(program),
         )
       }
-      if (provider === 'antigravity') {
+      if (hasStatusSource(provider)) {
         const source =
-          options.antigravityStatus === undefined
-            ? antigravityStatusSource
-            : options.antigravityStatus
+          options.statusSource === undefined ? statusSources[provider] : options.statusSource
         if (!source) {
           return errorDetection(provider, 'failed', `${name} status check is unavailable`, version)
         }
-        const agyLogin = await source({ program, signal, timeoutMs })
-        if (!agyLogin) {
+        const sourced = await source({ program, signal, timeoutMs })
+        if (!sourced) {
           return errorDetection(
             provider,
             'failed',
@@ -494,11 +512,11 @@ async function inspect(
             version,
           )
         }
-        return loginDetection(provider, version, agyLogin)
+        return loginDetection(provider, version, sourced)
       }
       status = await ask(STATUS_ARGS[provider])
     } else {
-      if (provider === 'antigravity') {
+      if (hasStatusSource(provider)) {
         return errorDetection(provider, 'failed', `${name} status check is unavailable`, version)
       }
       const source = options.codexAccount === undefined ? codexAccountSource : options.codexAccount

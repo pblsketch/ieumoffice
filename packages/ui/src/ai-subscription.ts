@@ -7,6 +7,7 @@
  */
 import {
   AI_PROVIDERS,
+  AI_AUTO_SUBSCRIPTION_PROVIDERS,
   AI_SUBSCRIPTION_PROVIDERS,
   SUBSCRIPTION_CHATGPT_USAGE_URL,
   isSubscriptionProvider,
@@ -42,6 +43,7 @@ const SUBSCRIPTION_NAMES: Record<AiSubscriptionProviderId, string> = {
   codex: 'Codex',
   chatgpt: 'ChatGPT',
   antigravity: 'Antigravity',
+  copilot: 'GitHub Copilot',
 }
 
 const SUBSCRIPTION_VENDORS: Record<AiSubscriptionProviderId, string> = {
@@ -49,6 +51,7 @@ const SUBSCRIPTION_VENDORS: Record<AiSubscriptionProviderId, string> = {
   codex: 'OpenAI',
   chatgpt: 'OpenAI',
   antigravity: 'Google',
+  copilot: 'GitHub',
 }
 
 /**
@@ -61,6 +64,8 @@ export const AI_SUBSCRIPTION_INSTALL_HELP_URLS: Record<AiSubscriptionProviderId,
   codex: 'https://developers.openai.com/codex/cli',
   chatgpt: SUBSCRIPTION_CHATGPT_USAGE_URL,
   antigravity: 'https://antigravity.google/docs/install?tab=cli',
+  copilot:
+    'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli',
 }
 
 /** Usage at or above this share of a window is shown; below it the panel stays quiet */
@@ -257,6 +262,12 @@ export function aiSubscriptionCardView(
   }
 }
 
+/** What a person should know before using a program here, on its Settings card */
+const SETTINGS_CARD_NOTES: Partial<Record<AiSubscriptionProviderId, AiSubscriptionStringKey>> = {
+  antigravity: 'antigravityCardNote',
+  copilot: 'copilotCardNote',
+}
+
 function cliCardView(
   status: AiSubscriptionStatus,
   options: AiSubscriptionCardOptions,
@@ -265,11 +276,12 @@ function cliCardView(
   if (status.signingIn) return signingInCardView(status, terminalWindows, options)
   const baseView = connectionCardView(status, terminalWindows)
   const isSettingsCard = Boolean(options.account || options.accountActions || options.offSwitch)
+  const providerNote = SETTINGS_CARD_NOTES[status.provider]
   const view: AiSubscriptionCardView =
-    status.provider === 'antigravity' &&
+    providerNote &&
     isSettingsCard &&
     (status.state === 'ready' || status.state === 'signed-out' || status.state === 'not-installed')
-      ? { ...baseView, noteKeys: [...baseView.noteKeys, 'antigravityCardNote'] }
+      ? { ...baseView, noteKeys: [...baseView.noteKeys, providerNote] }
       : baseView
   if (status.state === 'not-installed' && !terminalWindows) {
     return {
@@ -613,7 +625,7 @@ export function aiConnectPromptView(choice: AiProviderChoice): AiConnectPromptVi
     return {
       titleKey: 'connectTitle',
       bodyKey: 'connectBody',
-      providers: AI_SUBSCRIPTION_PROVIDERS,
+      providers: AI_AUTO_SUBSCRIPTION_PROVIDERS,
       settings: false,
       free: true,
     }

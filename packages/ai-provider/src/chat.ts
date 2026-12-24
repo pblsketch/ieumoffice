@@ -49,6 +49,11 @@ export async function chatForProvider(
           ok: false as const,
           error: 'Antigravity runs via ACP and does not support brain-only chat calls',
         })
+      case 'copilot-acp':
+        return Promise.resolve({
+          ok: false as const,
+          error: 'GitHub Copilot runs via ACP and does not support brain-only chat calls',
+        })
       case 'upstage-free':
         return chatFreePartner(wd, config, system, user)
       case 'anthropic':

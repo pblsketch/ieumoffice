@@ -96,6 +96,7 @@ const LAYOUTS: Record<AiSubscriptionCliId, ProviderLayout> = {
   },
   codex: { name: 'codex', npmPackage: ['@openai', 'codex'], npmEntry: ['bin', 'codex.js'] },
   antigravity: { name: 'agy', npmPackage: [], npmEntry: [] },
+  copilot: { name: 'copilot', npmPackage: ['@github', 'copilot'], npmEntry: ['npm-loader.js'] },
 }
 
 const SHIM_READ_LIMIT = 64 * 1024
@@ -826,6 +827,7 @@ const PROVIDER_LABELS: Record<AiSubscriptionProviderId, string> = {
   codex: 'Codex',
   chatgpt: 'ChatGPT',
   antigravity: 'Antigravity',
+  copilot: 'GitHub Copilot',
 }
 
 /** Display name of a subscription provider, for messages */

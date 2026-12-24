@@ -33,7 +33,14 @@ describe('claude-code provider', () => {
 
   it('sits next to Codex, ahead of the key providers', () => {
     const ids = AI_PROVIDERS.map((meta) => meta.id)
-    expect(ids.slice(0, 5)).toEqual(['claude-code', 'chatgpt', 'codex', 'antigravity', 'anthropic'])
+    expect(ids.slice(0, 6)).toEqual([
+      'claude-code',
+      'chatgpt',
+      'codex',
+      'antigravity',
+      'copilot',
+      'anthropic',
+    ])
     expect(Object.keys(AI_PROVIDER_ADAPTERS).sort()).toEqual([...ids].sort())
     expect(AI_PROVIDER_ADAPTERS.codex.capabilities.auth).toBe('codex-chatgpt')
     expect(AI_PROVIDER_ADAPTERS.anthropic.capabilities.auth).toBe('api-key')
@@ -59,6 +66,7 @@ describe('defaults', () => {
       'claude-code': false,
       codex: false,
       antigravity: false,
+      copilot: false,
     })
     expect(settings.headlessSubscriptionEnabled).toBe(false)
     expect(settings.subscriptionNoticeSeen).toBe(false)
@@ -79,6 +87,7 @@ describe('defaults', () => {
       'claude-code': false,
       codex: true,
       antigravity: false,
+      copilot: false,
     })
     expect(settings.headlessSubscriptionEnabled).toBe(true)
     expect(settings.subscriptionNoticeSeen).toBe(true)
@@ -90,6 +99,7 @@ describe('defaults', () => {
       'claude-code': false,
       codex: false,
       antigravity: false,
+      copilot: false,
     })
     expect(settings.headlessSubscriptionEnabled).toBe(false)
     expect(settings.subscriptionNoticeSeen).toBe(false)

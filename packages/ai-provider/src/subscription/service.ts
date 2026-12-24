@@ -384,12 +384,12 @@ export function createSubscriptionStatusService(
         configuredPath = settings.providers?.[provider]?.cliPath
         const ask = () => detect(provider, { configuredPath, timeoutMs: deps.timeoutMs })
         detection = await ask()
-        // Antigravity answers over the network, and the first check runs while the app and
+        // Antigravity and Copilot answer over the network, and the first check runs while the app and
         // everything else starts: a check that came back with nothing is asked once more.
         // The failure is shown meanwhile, marked, so a request held for the check is not
         // dropped over it.
         if (
-          provider === 'antigravity' &&
+          (provider === 'antigravity' || provider === 'copilot') &&
           statuses[provider].state === 'checking' &&
           checkCameToNothing(detection)
         ) {

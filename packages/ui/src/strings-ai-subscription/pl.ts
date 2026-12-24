@@ -203,6 +203,8 @@ export const pl = {
     'Zaloguj się kontem Google w programie Antigravity firmy Google, aby korzystać ze swojego planu Google AI.',
   antigravityCardNote:
     'Działa w panelu AI oraz w trybie Agenta przez oficjalny protokół ACP narzędzia Antigravity CLI. Zgodnie z warunkami Google pracownicy i podwykonawcy Google mogą przeglądać wymieniane treści, które mogą też służyć do ulepszania produktów Google, dlatego nie wysyłaj poufnych materiałów. O wykorzystaniu do ulepszania decydujesz w ustawieniach Antigravity. Tylko dla osób od 18 lat. Uruchomienia z tej aplikacji nie zużywają kredytów AI po przekroczeniu limitu planu.',
+  copilotCardNote:
+    'To połączenie jest w fazie próbnej. Tryb „Automatycznie” go nie wybiera, więc aby z niego korzystać, wybierz je samodzielnie. Działa tylko w panelu AI. Każde żądanie zużywa środki AI z Twojego planu Copilot, a w planie bezpłatnym limit może się szybko wyczerpać. W planach indywidualnych przesyłane treści mogą służyć do trenowania modeli, chyba że wyłączysz to w ustawieniach GitHub, dlatego nie wysyłaj materiałów poufnych. Jeśli jesteś zalogowany w GitHub CLI, używane jest to logowanie. Dokumenty z Dysku Google nie są wysyłane przez to połączenie.',
   errChatOnly:
     'Połączenie {provider} działa tylko w czacie AI. Do tego zadania wybierz inną AI w Ustawienia → AI.',
   freeSolarDesc:

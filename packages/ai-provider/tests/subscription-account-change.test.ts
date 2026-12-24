@@ -166,6 +166,7 @@ describe('an account change the app itself ran', () => {
       'claude-code': true,
       codex: true,
       antigravity: false,
+      copilot: false,
     })
     expect(await running.record()).toEqual({
       'claude-code': 'metered:api_key/firstParty',

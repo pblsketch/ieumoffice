@@ -198,6 +198,8 @@ export const id = {
     'Masuk ke program Antigravity dari Google dengan akun Google Anda untuk memakai paket Google AI Anda.',
   antigravityCardNote:
     'Berjalan di panel AI dan mode Agen melalui protokol ACP resmi Antigravity CLI. Menurut ketentuan Google, karyawan dan kontraktor Google dapat melihat isi yang dipertukarkan, dan isinya dapat dipakai untuk meningkatkan produk Google, jadi jangan kirim materi rahasia. Pemakaian untuk peningkatan diatur di pengaturan Antigravity. Hanya untuk usia 18 tahun ke atas. Saat dijalankan dari aplikasi ini, kredit AI tidak dipakai setelah batas paket tercapai.',
+  copilotCardNote:
+    'Koneksi ini masih uji coba. “Otomatis” tidak memilihnya, jadi pilih sendiri untuk menggunakannya. Hanya berfungsi di panel AI. Setiap permintaan memakai kredit AI paket Copilot Anda, dan paket gratis bisa cepat mencapai batasnya. Pada paket perorangan, isi yang Anda kirim dan terima dapat dipakai untuk melatih model kecuali Anda menonaktifkannya di pengaturan GitHub, jadi jangan kirim materi rahasia. Jika Anda sudah masuk ke GitHub CLI, login itu yang dipakai. Dokumen Google Drive tidak dikirim melalui koneksi ini.',
   errChatOnly:
     'Koneksi {provider} hanya berfungsi di obrolan AI. Untuk tugas ini, pilih AI lain di Pengaturan → AI.',
   freeSolarDesc:

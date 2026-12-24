@@ -179,6 +179,8 @@ export const zhTW = {
     '使用 Google 帳號登入 Google 的 Antigravity 程式，即可使用您的 Google AI 方案。',
   antigravityCardNote:
     '在 AI 面板與代理模式中透過官方 Antigravity CLI ACP 協定運作。依 Google 條款，Google 員工與承包商可能會檢視往來內容，這些內容也可能用於改善 Google 產品，因此請勿傳送機密資料。是否用於改善可在 Antigravity 設定中變更。僅限 18 歲以上使用者。從本應用程式執行時，即使超過方案上限也不會使用 AI 點數。',
+  copilotCardNote:
+    '此連線尚在試用。「自動」不會選擇它，要使用請自行選擇。僅在 AI 面板中可用。每次請求都會消耗 Copilot 方案的 AI 額度，免費方案可能很快用完。個人方案若未在 GitHub 設定中關閉，往來內容可能會用於訓練模型，請勿傳送機密資料。如果已登入 GitHub CLI，將使用該登入。Google 雲端硬碟中的文件不會透過此連線傳送。',
   errChatOnly: '{provider} 連線只能在 AI 對話中使用。此工作請在「設定 → AI」中選擇其他 AI。',
   freeSolarDesc:
     '無需登入或 API 金鑰，每天最多免費對話 100 次。較長的工作可能會計為多次。僅在開啟時使用，不會從其他 AI 自動切換過來。',

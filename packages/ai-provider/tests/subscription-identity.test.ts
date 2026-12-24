@@ -415,6 +415,12 @@ describe('accepting a metered login of an unrecognised kind', () => {
         error: 'failed: spawn',
         programPath: path,
       },
+      copilot: {
+        provider: 'copilot',
+        state: 'error',
+        error: 'failed: spawn',
+        programPath: path,
+      },
     }
     const service = createSubscriptionStatusService({
       getSettings: () => defaultAiSettings(),
@@ -629,6 +635,11 @@ describe('the account shown on the Settings card', () => {
       },
       antigravity: {
         provider: 'antigravity' as const,
+        state: 'not-installed' as const,
+        meteredAccepted: false,
+      },
+      copilot: {
+        provider: 'copilot' as const,
         state: 'not-installed' as const,
         meteredAccepted: false,
       },

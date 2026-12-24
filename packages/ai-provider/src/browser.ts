@@ -32,6 +32,7 @@ export type {
 export {
   AI_BATCH_SUBSCRIPTION_PROVIDERS,
   AI_BRAIN_SUBSCRIPTION_PROVIDERS,
+  AI_AUTO_SUBSCRIPTION_PROVIDERS,
   AI_SUBSCRIPTION_PROVIDERS,
   isKeyProviderConfigured,
   isSubscriptionProvider,

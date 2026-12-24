@@ -51,6 +51,7 @@ const SUBSCRIPTION_PROGRAM_NAMES: Record<AiSubscriptionProviderId, string> = {
   // no program: its sign-out is the app's own and asks with words of its own
   chatgpt: 'ChatGPT',
   antigravity: 'Antigravity CLI',
+  copilot: 'GitHub Copilot CLI',
 }
 
 export function subscriptionProgramName(provider: AiSubscriptionProviderId): string {

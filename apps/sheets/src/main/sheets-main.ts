@@ -138,7 +138,7 @@ import {
 } from '@genoffice/ui/ai-subscription-login-window'
 
 import {
-  closeAllAntigravityPanelSessions,
+  closeAcpPanelSessions,
   isAiOverloadedError,
   chatForProvider,
   maxOutputTokensOf,
@@ -7223,7 +7223,7 @@ export function startSheetsStandalone(): void {
   })
   // a subscription program started for an AI run must not outlive the app
   app.on('will-quit', () => {
-    void closeAllAntigravityPanelSessions()
+    void closeAcpPanelSessions()
     shutdownSubscriptionChildren()
   })
   process.on('exit', shutdownSubscriptionChildren)

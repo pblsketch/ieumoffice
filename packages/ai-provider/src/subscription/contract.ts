@@ -169,6 +169,7 @@ export const SUBSCRIPTION_INSTALL_COMMANDS = {
   'claude-code': 'irm https://claude.ai/install.ps1 | iex',
   codex: 'winget install OpenAI.Codex',
   antigravity: 'irm https://antigravity.google/cli/install.ps1 | iex',
+  copilot: 'winget install GitHub.Copilot',
 } as const satisfies Record<AiSubscriptionCliId, string>
 
 /**
@@ -187,7 +188,12 @@ export const SUBSCRIPTION_MIN_VERSIONS: Record<AiSubscriptionProviderId, string 
   chatgpt: null,
   // ACP --process-per-session, --gemini-dir and Windows sandbox require 1.5.0+
   antigravity: '1.5.0',
+  // the version the flags, the SDK server's answers and the ACP events were checked on
+  copilot: '1.0.129',
 }
+
+/** Updates a Copilot that npm installed; the program itself does not */
+export const SUBSCRIPTION_COPILOT_NPM_UPDATE_COMMAND = 'npm install -g @github/copilot@latest'
 
 /**
  * The vendor's own update command, named on the card when the CLI is older than
@@ -198,6 +204,7 @@ export const SUBSCRIPTION_UPDATE_COMMANDS: Record<AiSubscriptionProviderId, stri
   codex: null,
   chatgpt: null,
   antigravity: 'agy update',
+  copilot: 'copilot update',
 }
 
 /** The dotted version number in what a CLI printed for `--version` */
@@ -221,6 +228,8 @@ export const SUBSCRIPTION_INSTALL_URLS = {
   'claude-code': 'https://code.claude.com/docs/en/setup',
   codex: 'https://developers.openai.com/codex/cli',
   antigravity: 'https://antigravity.google/docs/install?tab=cli',
+  copilot:
+    'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli',
 } as const satisfies Record<AiSubscriptionCliId, string>
 
 /**
@@ -325,6 +334,7 @@ const SUBSCRIPTION_PROVIDER_IDS: readonly AiSubscriptionProviderId[] = [
   'chatgpt',
   'codex',
   'antigravity',
+  'copilot',
 ]
 
 const SUBSCRIPTION_STATES: readonly AiSubscriptionState[] = [
@@ -355,6 +365,7 @@ export function checkingSubscriptionStatuses(): SubscriptionStatusMap {
     chatgpt: checkingSubscriptionStatus('chatgpt'),
     codex: checkingSubscriptionStatus('codex'),
     antigravity: checkingSubscriptionStatus('antigravity'),
+    copilot: checkingSubscriptionStatus('copilot'),
   }
 }
 
@@ -490,7 +501,7 @@ export function subscriptionStatusMapOf(result: unknown): SubscriptionStatusMap 
     if (
       isRecord(result) &&
       status === undefined &&
-      (provider === 'chatgpt' || provider === 'antigravity')
+      (provider === 'chatgpt' || provider === 'antigravity' || provider === 'copilot')
     ) {
       return { provider, state: 'signed-out', meteredAccepted: false }
     }
@@ -537,6 +548,7 @@ export function subscriptionStatusMapOf(result: unknown): SubscriptionStatusMap 
     chatgpt: statusOf('chatgpt'),
     codex: statusOf('codex'),
     antigravity: statusOf('antigravity'),
+    copilot: statusOf('copilot'),
   }
 }
 

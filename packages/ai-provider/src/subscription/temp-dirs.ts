@@ -21,6 +21,7 @@ export const TRACKED_TEMP_PREFIXES = [
   'genoffice-codex-app-server-',
   'genoffice-claude-code-',
   'genoffice-antigravity-acp-',
+  'genoffice-copilot-cli-',
 ] as const
 
 const RECORD_PREFIX = 'ai-temp-dir-'

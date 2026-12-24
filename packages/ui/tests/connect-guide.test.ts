@@ -148,6 +148,7 @@ describe('aiConnectInfoText', () => {
         'chatgpt: state=signed-out',
         'codex: state=checking',
         'antigravity: state=signed-out',
+        'copilot: state=signed-out',
         'platform: Win32',
         'app: Mozilla/5.0 (Windows NT 10.0) Electron/38',
       ].join('\n'),
@@ -217,6 +218,7 @@ describe('aiConnectInfoText', () => {
         'chatgpt: state=signed-out',
         'codex: state=error error=failed',
         'antigravity: state=signed-out',
+        'copilot: state=signed-out',
       ].join('\n'),
     )
   })

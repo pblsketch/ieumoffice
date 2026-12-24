@@ -194,6 +194,8 @@ export const ko = {
     'Google 계정으로 Antigravity 프로그램에 로그인해서 Google AI 요금제를 씁니다.',
   antigravityCardNote:
     '기본 AI 창과 에이전트 모드에서 Antigravity CLI의 공식 ACP 프로토콜로 동작합니다. Google 약관에 따라 Google 직원과 계약자가 주고받은 내용을 볼 수 있고 제품 개선에 쓰일 수 있으니, 비밀 자료는 보내지 마세요. 제품 개선에 쓸지는 Antigravity 설정에서 정합니다. 18세 이상만 쓸 수 있습니다. 이 앱에서 실행할 때는 요금제 한도를 넘어도 AI 크레딧을 쓰지 않습니다.',
+  copilotCardNote:
+    '시험 중인 연결입니다. ‘자동’은 이 연결을 고르지 않으니, 쓰려면 직접 고르세요. 기본 AI 창에서만 동작합니다. 쓴 만큼 Copilot 요금제의 AI 크레딧이 줄고, 무료 요금제는 한도에 금방 닿을 수 있습니다. 개인 요금제는 GitHub 설정에서 끄지 않으면 주고받은 내용이 모델 학습에 쓰일 수 있으니, 비밀 자료는 보내지 마세요. GitHub CLI에 로그인돼 있으면 그 로그인을 씁니다. Google 드라이브 문서는 이 연결로 보내지 않습니다.',
   errChatOnly:
     '{provider} 연결은 AI 대화에서만 쓸 수 있습니다. 이 작업에는 설정 → AI에서 다른 AI를 고르세요.',
   freeSolarDesc:

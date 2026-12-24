@@ -166,10 +166,11 @@ export function registerSubscriptionIpc(
           result = await deps.launchLogout(provider)
         } finally {
           const statuses = await service.check([provider], { fresh: true }).catch(() => undefined)
+          // Copilot goes on with the GitHub CLI's login once its own is gone.
           // Antigravity CLI may report RPC success without clearing the OS keyring
           // while another CLI session is active; report failure honestly if still signed in.
           if (
-            provider === 'antigravity' &&
+            (provider === 'antigravity' || provider === 'copilot') &&
             result.ok &&
             (statuses?.[provider]?.state === 'ready' || statuses?.[provider]?.state === 'metered')
           ) {

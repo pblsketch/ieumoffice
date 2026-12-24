@@ -280,6 +280,7 @@ describe('stored settings', () => {
       'claude-code': false,
       codex: false,
       antigravity: false,
+      copilot: false,
     })
     expect(read.subscriptionNoticeSeen).toBe(false)
   })
@@ -314,6 +315,7 @@ describe('stored settings', () => {
       'claude-code': false,
       codex: true,
       antigravity: false,
+      copilot: false,
     })
 
     const both = withMeteredAccepted(accepted, 'claude-code', true)
@@ -321,6 +323,7 @@ describe('stored settings', () => {
       codex: true,
       'claude-code': true,
       antigravity: false,
+      copilot: false,
     })
 
     const withdrawn = withMeteredAccepted(both, 'codex', false)
@@ -328,6 +331,7 @@ describe('stored settings', () => {
       codex: false,
       'claude-code': true,
       antigravity: false,
+      copilot: false,
     })
   })
 
@@ -354,6 +358,7 @@ describe('stored settings', () => {
       'claude-code': true,
       codex: false,
       antigravity: false,
+      copilot: false,
     })
     // what was written reads back the same way
     expect(normalizeAiSettings(JSON.parse(JSON.stringify(next))).meteredAccepted).toEqual(

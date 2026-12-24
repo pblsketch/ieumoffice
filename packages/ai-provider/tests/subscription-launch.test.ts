@@ -304,6 +304,7 @@ describe('launchSubscriptionInstall', () => {
       'claude-code': 'irm https://claude.ai/install.ps1 | iex',
       codex: 'winget install OpenAI.Codex',
       antigravity: 'irm https://antigravity.google/cli/install.ps1 | iex',
+      copilot: 'winget install GitHub.Copilot',
     })
   })
 
@@ -426,6 +427,7 @@ describe('launchSubscriptionInstall', () => {
       'antigravity',
       'claude-code',
       'codex',
+      'copilot',
     ])
   })
 })

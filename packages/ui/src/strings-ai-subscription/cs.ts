@@ -199,6 +199,8 @@ export const cs = {
     'Přihlaste se účtem Google do programu Antigravity od Googlu a využívejte svůj tarif Google AI.',
   antigravityCardNote:
     'Běží v panelu AI a v režimu Agenta přes oficiální protokol ACP nástroje Antigravity CLI. Podle podmínek Google mohou zaměstnanci a dodavatelé Google vidět vyměňovaný obsah a ten může sloužit ke zlepšování produktů Google, proto neposílejte důvěrné materiály. Zda se použije ke zlepšování, určíte v nastavení Antigravity. Jen pro osoby od 18 let. Při spuštění z této aplikace se po vyčerpání limitu tarifu nečerpají AI kredity.',
+  copilotCardNote:
+    'Toto připojení je zkušební. Volba „Automaticky“ ho nevybírá, chcete-li ho používat, vyberte ho sami. Funguje jen v panelu AI. Každý požadavek čerpá kredity AI vašeho tarifu Copilot a bezplatný tarif může rychle narazit na limit. U individuálních tarifů se vyměňovaný obsah může používat k trénování modelů, pokud to v nastavení GitHubu nevypnete, proto neposílejte důvěrné materiály. Jste-li přihlášeni v GitHub CLI, použije se toto přihlášení. Dokumenty z Disku Google se tímto připojením neodesílají.',
   errChatOnly:
     'Připojení {provider} funguje jen v chatu s AI. Pro tento úkol zvolte jinou AI v Nastavení → AI.',
   freeSolarDesc:

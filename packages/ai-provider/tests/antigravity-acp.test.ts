@@ -28,7 +28,7 @@ import { chatForProvider } from '../src/chat'
 import { chatOnlyProviderSelected, selectAiProvider } from '../src/provider-selection'
 import {
   AI_BRAIN_SUBSCRIPTION_PROVIDERS,
-  AI_SUBSCRIPTION_PROVIDERS,
+  AI_AUTO_SUBSCRIPTION_PROVIDERS,
   defaultAiSettings,
 } from '../src/providers'
 import { streamForProvider } from '../src/stream'
@@ -326,7 +326,12 @@ describe('Google/Gemini billing env stripping and binary locator', () => {
 
 describe('routing boundary (Phase 2 ToS policy)', () => {
   it('places antigravity last in interactive auto order and keeps it out of batch/headless lists', () => {
-    expect(AI_SUBSCRIPTION_PROVIDERS).toEqual(['claude-code', 'chatgpt', 'codex', 'antigravity'])
+    expect(AI_AUTO_SUBSCRIPTION_PROVIDERS).toEqual([
+      'claude-code',
+      'chatgpt',
+      'codex',
+      'antigravity',
+    ])
     expect(AI_BRAIN_SUBSCRIPTION_PROVIDERS).not.toContain('antigravity')
 
     const settings = defaultAiSettings()

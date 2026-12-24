@@ -176,6 +176,8 @@ export const zh = {
     '使用 Google 账号登录 Google 的 Antigravity 程序，即可使用您的 Google AI 方案。',
   antigravityCardNote:
     '在 AI 面板和智能体模式中通过官方 Antigravity CLI ACP 协议运行。根据 Google 条款，Google 员工和承包商可能会查看往来内容，这些内容也可能用于改进 Google 产品，因此请勿发送机密资料。是否用于改进可在 Antigravity 设置中更改。仅限 18 岁及以上用户。从本应用运行时，即使超出套餐限额也不会消耗 AI 点数。',
+  copilotCardNote:
+    '此连接尚在试用。“自动”不会选择它，要使用请自行选择。仅在 AI 面板中可用。每次请求都会消耗 Copilot 套餐的 AI 额度，免费套餐可能很快用完。个人套餐如未在 GitHub 设置中关闭，往来内容可能会用于训练模型，请勿发送机密资料。如果已登录 GitHub CLI，将使用该登录。Google 云端硬盘中的文档不会通过此连接发送。',
   errChatOnly: '{provider} 连接只能在 AI 对话中使用。此任务请在“设置 → AI”中选择其他 AI。',
   freeSolarDesc:
     '无需登录或 API 密钥，每天最多免费对话 100 次。较长的任务可能会计为多次。仅在开启时使用，不会从其他 AI 自动切换过来。',

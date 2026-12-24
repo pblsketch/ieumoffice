@@ -12,6 +12,7 @@ export type AiProviderId =
   | 'claude-code'
   | 'chatgpt'
   | 'antigravity'
+  | 'copilot'
   | 'anthropic'
   | 'gemini'
   | 'deepseek'
@@ -51,10 +52,11 @@ export type AiProviderId =
  * locally installed, already signed-in vendor CLIs, and the ChatGPT plan
  * reached directly with the app's own sign-in (decision 0081)
  */
-export type AiSubscriptionProviderId = 'claude-code' | 'codex' | 'chatgpt' | 'antigravity'
+export type AiSubscriptionProviderId =
+  'claude-code' | 'codex' | 'chatgpt' | 'antigravity' | 'copilot'
 
 /** The subscription providers behind a vendor CLI: found, installed, updated and signed in through the program */
-export type AiSubscriptionCliId = 'claude-code' | 'codex' | 'antigravity'
+export type AiSubscriptionCliId = 'claude-code' | 'codex' | 'antigravity' | 'copilot'
 
 /** What the provider setting holds: `auto` (first ready subscription) or one provider id */
 export type AiProviderSelection = 'auto' | AiProviderId

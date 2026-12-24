@@ -119,7 +119,7 @@ import {
   AI_MEDIA_PROVIDERS,
   AI_SEARCH_PROVIDERS,
   activeCustomEndpoint,
-  closeAllAntigravityPanelSessions,
+  closeAcpPanelSessions,
   inspectLocalModelForIpc,
   isAiOverloadedError,
   chatForProvider,
@@ -7938,7 +7938,7 @@ export function startDocsStandalone(): void {
   // process.exit() skip will-quit, and 'exit' is the one event every such way
   // out still emits (the shell hooks the same two for its own process).
   app.on('will-quit', () => {
-    void closeAllAntigravityPanelSessions()
+    void closeAcpPanelSessions()
     shutdownSubscriptionChildren()
   })
   process.on('exit', () => shutdownSubscriptionChildren())
