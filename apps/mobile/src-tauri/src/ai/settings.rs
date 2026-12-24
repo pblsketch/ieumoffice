@@ -365,6 +365,7 @@ pub(crate) const CLOUD_PROVIDERS: &[CloudProvider] = &[
     CloudProvider::opencode("opencode-zen", "/zen/v1/", "/zen/v1/models"),
     CloudProvider::opencode("opencode-go", "/zen/go/v1/", "/zen/go/v1/models"),
     CloudProvider::new("commandcode", "api.commandcode.ai", "/provider/v1/models"),
+    CloudProvider::new("vercel", "ai-gateway.vercel.sh", "/v1/models"),
     CloudProvider::free_partner(),
 ];
 

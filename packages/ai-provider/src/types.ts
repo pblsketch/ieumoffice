@@ -42,6 +42,7 @@ export type AiProviderId =
   | 'opencode-zen'
   | 'opencode-go'
   | 'commandcode'
+  | 'vercel'
   | 'upstage-free'
   | 'custom'
 

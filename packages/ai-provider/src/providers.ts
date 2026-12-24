@@ -564,6 +564,25 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     keyPlaceholder: 'CMD API key',
   },
   {
+    id: 'vercel',
+    label: 'Vercel AI Gateway',
+    // One key for every lab (vercel.com/docs/ai-gateway). The ids listed here are
+    // the ones the Token Pass subscription ($5 or $20 a month, usable from any
+    // app) covers, as its docs list them (2026-12-25); any other id is billed to
+    // the account's gateway credits, and so is a covered one past the allowance
+    // unless the key is restricted to Token Pass.
+    models: [
+      'deepseek/deepseek-v4.1-flash',
+      'zai/glm-5.3-flash',
+      'zai/glm-5.3',
+      'moonshotai/kimi-k3',
+      'moonshotai/kimi-k3.1-pro',
+      'amazon/ergo-1.0',
+    ],
+    defaultModel: 'deepseek/deepseek-v4.1-flash',
+    keyPlaceholder: 'API Key',
+  },
+  {
     id: FREE_PARTNER_ID,
     label: FREE_SOLAR_NAME,
     // Upstage's free Solar with no sign-in: one fixed model name, which the service
