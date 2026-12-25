@@ -93,6 +93,16 @@ export const de = {
   homeHelpInkBody14:
     'Um anhand kleiner Bilder der Seiten zu blättern, tippen Sie auf [Seitenvorschau]. In einem Fenster ab 840 px Breite ist das eine Taste oben, und die Bilder bleiben neben dem Dokument offen, während Sie lesen und schreiben. Auf einem schmaleren Bildschirm steht sie unter [⋯]. Auch noch nicht gespeicherte Handschrift ist auf den Bildern zu sehen.',
 
+  homeHelpScanTextTitle: 'Text in gescannten PDFs',
+  homeHelpScanTextBody1:
+    'Die Seiten eines gescannten PDFs sind Bilder. Deshalb können Sie den Text zuerst weder suchen noch kopieren. Wenn Sie eine gescannte Seite ansehen, erscheint oben einmal ein Hinweis. Tippen Sie auf [Text erkennen], um ab der aktuellen Seite bis zum Ende zu lesen. Sie können das Dokument dabei weiter ansehen.',
+  homeHelpScanTextBody2:
+    'Wenn Sie den Hinweis geschlossen haben, tippen Sie auf [⋯] > [Text auf gescannten Seiten erkennen]. Danach können Sie den Text suchen, durch langes Drücken auswählen und kopieren und die KI dazu fragen.',
+  homeHelpScanTextBody3:
+    'Der Text wird nur auf diesem Gerät gelesen. Unter Android wird das Erkennungsmodell einmal über das Internet geladen.',
+  homeHelpScanTextBody4:
+    'Das Lesen allein ändert die Datei nicht. Wenn Sie eine Änderung speichern oder „Speichern unter“ verwenden, kommt der Text unsichtbar mit in die Datei. In kennwortgeschützten Dokumenten geht das nicht.',
+
   homeHelpFeedbackTitle: 'Feedback senden',
   homeHelpFeedbackBody:
     'Die Umfrage öffnet sich im Browser. Die Angaben unten werden in die Zwischenablage kopiert, damit Sie sie in die Umfrage einfügen können. Die App selbst sendet nichts, und Dokumentinhalte sind nie enthalten.',

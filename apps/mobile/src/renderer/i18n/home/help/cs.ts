@@ -90,6 +90,16 @@ export const cs = {
   homeHelpInkBody14:
     'Chcete-li se pohybovat pomocí malých obrázků stránek, klepněte na [Náhledy stránek]. V okně širokém 840 px a více je to tlačítko nahoře a obrázky zůstanou otevřené vedle dokumentu, zatímco čtete a píšete. Na užší obrazovce je v nabídce [⋯]. Na obrázcích je vidět i písmo, které ještě není uložené.',
 
+  homeHelpScanTextTitle: 'Text v naskenovaných PDF',
+  homeHelpScanTextBody1:
+    'Stránky naskenovaného PDF jsou obrázky, a tak v nich zpočátku nejde hledat ani kopírovat text. Když si prohlížíte naskenovanou stránku, nahoře se jednou zobrazí upozornění. Klepnutím na [Rozpoznat text] se přečte text od aktuální stránky do konce. Dokument si mezitím můžete dál prohlížet.',
+  homeHelpScanTextBody2:
+    'Pokud jste upozornění zavřeli, klepněte na [⋯] > [Rozpoznat text na naskenovaných stránkách]. Po přečtení můžete v textu hledat, podržením ho vybrat a zkopírovat a ptát se na něj AI.',
+  homeHelpScanTextBody3:
+    'Text se čte jen v tomto zařízení. V Androidu se model pro rozpoznávání jednou stáhne přes internet.',
+  homeHelpScanTextBody4:
+    'Samotné čtení soubor nemění. Když uložíte změnu nebo použijete „Uložit jako“, přidá se do souboru neviditelně i text. V dokumentech chráněných heslem to nefunguje.',
+
   homeHelpFeedbackTitle: 'Odeslat zpětnou vazbu',
   homeHelpFeedbackBody:
     'Dotazník se otevře v prohlížeči. Údaje níže se zkopírují do schránky, abyste je mohli vložit do dotazníku. Aplikace sama nic neodesílá a obsah dokumentů se nikdy nepřikládá.',

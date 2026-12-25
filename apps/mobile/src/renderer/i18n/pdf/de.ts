@@ -16,6 +16,7 @@ import { de as inkLasso } from './parts/inkLasso/de'
 import { de as inkText } from './parts/inkText/de'
 import { de as inkZoom } from './parts/inkZoom/de'
 import { de as inkPages } from './parts/inkPages/de'
+import { de as ocr } from './parts/ocr/de'
 
 // Each feature of track T2 fills its own part under ./parts; this file only joins them.
 export const de = {
@@ -36,4 +37,5 @@ export const de = {
   ...inkText,
   ...inkZoom,
   ...inkPages,
+  ...ocr,
 } as const satisfies Record<keyof typeof zh, string>

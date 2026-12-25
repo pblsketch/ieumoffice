@@ -36,6 +36,7 @@ import {
   type PageSelectionLayout,
 } from '../../hwpPageSelectionModel'
 import { selectionQuads, textRunsOf, type TextRun } from '../features/annot/textRuns'
+import { runsWithOcr } from '../ocr/ocrPages'
 import type { PdfPageLayout } from './layout'
 import type { PageGeom, PdfOpenedDocument } from './model'
 import { pageTouches } from './pagePresses'
@@ -183,17 +184,19 @@ export function PdfTextSelection({ scrollRef, model, layout, geomOf, options }: 
     [model],
   )
   const loadRuns = useCallback(
-    (pageIndex: number) => {
+    async (pageIndex: number) => {
       const cache = runCache.current
-      const loaded = cache.get(pageIndex)
-      if (loaded) return loaded
-      const oldest = cache.keys().next().value
-      if (cache.size >= 5 && oldest !== undefined) cache.delete(oldest)
-      const next = readRuns(pageIndex)
-      cache.set(pageIndex, next)
-      return next
+      let loaded = cache.get(pageIndex)
+      if (!loaded) {
+        const oldest = cache.keys().next().value
+        if (cache.size >= 5 && oldest !== undefined) cache.delete(oldest)
+        loaded = readRuns(pageIndex)
+        cache.set(pageIndex, loaded)
+      }
+      // a scanned page can be read at any time after its (empty) runs were kept
+      return runsWithOcr(model, pageIndex, await loaded)
     },
-    [readRuns],
+    [model, readRuns],
   )
 
   useLayoutEffect(() => {
@@ -445,7 +448,8 @@ export function PdfTextSelection({ scrollRef, model, layout, geomOf, options }: 
     const request = ++generation.current
     const all = new Map<number, Pick<Selection, 'runs' | 'range'>>()
     for (let index = 0; index < model.pages.length; index++) {
-      const runs = index === active.pageIndex ? active.runs : await readRuns(index)
+      const runs =
+        index === active.pageIndex ? active.runs : runsWithOcr(model, index, await readRuns(index))
       if (generation.current !== request) return
       const range = allTextRange(runs)
       if (range) all.set(index, { runs, range })

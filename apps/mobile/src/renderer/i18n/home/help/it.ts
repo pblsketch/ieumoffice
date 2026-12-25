@@ -92,6 +92,16 @@ export const it = {
   homeHelpInkBody14:
     'Per spostarti guardando piccole immagini delle pagine, tocca [Miniature pagine]. In una finestra larga almeno 840 px è un pulsante in alto e le immagini restano aperte accanto al documento mentre leggi e scrivi. Su uno schermo più stretto si trova in [⋯]. Nelle immagini si vede anche la scrittura non ancora salvata.',
 
+  homeHelpScanTextTitle: 'Testo nei PDF scansionati',
+  homeHelpScanTextBody1:
+    'Le pagine di un PDF scansionato sono immagini, quindi all’inizio non si può cercare o copiare il testo. Quando guardi una pagina scansionata, in alto compare una volta un avviso. Tocca [Riconosci testo] per leggere dalla pagina corrente fino alla fine. Nel frattempo puoi continuare a consultare il documento.',
+  homeHelpScanTextBody2:
+    'Se hai chiuso l’avviso, tocca [⋯] > [Riconosci il testo delle pagine scansionate]. Una volta letto il testo, puoi cercarlo, tenere premuto per selezionarlo e copiarlo e fare domande all’IA.',
+  homeHelpScanTextBody3:
+    'Il testo viene letto solo su questo dispositivo. Su Android il modello di riconoscimento viene scaricato una volta da internet.',
+  homeHelpScanTextBody4:
+    'La sola lettura non cambia il file. Quando salvi una modifica o usi "Salva con nome", anche il testo entra nel file, in modo invisibile. Non funziona nei documenti protetti da password.',
+
   homeHelpFeedbackTitle: 'Invia feedback',
   homeHelpFeedbackBody:
     "Il sondaggio si apre nel browser. I dati qui sotto vengono copiati negli appunti per poterli incollare nel sondaggio. L'app non invia nulla da sola e il contenuto dei documenti non viene mai incluso.",

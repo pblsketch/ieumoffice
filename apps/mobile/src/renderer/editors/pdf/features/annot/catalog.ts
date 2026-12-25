@@ -9,6 +9,7 @@ import {
   type PageSavedAnnots,
 } from '../../../../../../../pdf/src/renderer/annotation-catalog'
 import type { SavedMarkupAnnot } from '../../../../../../../pdf/src/renderer/edit-state'
+import { runsWithOcr } from '../../ocr/ocrPages'
 import type { PdfOpenedDocument } from '../../view'
 import { authorsOf } from './annotList'
 import { textRunsOf, type PdfTextStyleLike, type TextRun } from './textRuns'
@@ -59,10 +60,13 @@ export function createAnnotCatalog(model: PdfOpenedDocument, onChange: () => voi
       return load
     },
     authors: (pageIndex) => authors.get(pageIndex),
-    runs: (pageIndex) => runs.get(pageIndex),
+    runs(pageIndex) {
+      const have = runs.get(pageIndex)
+      return have && runsWithOcr(model, pageIndex, have)
+    },
     ensureRuns(pageIndex) {
       const have = runs.get(pageIndex)
-      if (have) return Promise.resolve(have)
+      if (have) return Promise.resolve(runsWithOcr(model, pageIndex, have))
       let load = runLoads.get(pageIndex)
       if (!load) {
         const owner = runs

@@ -1,5 +1,19 @@
 # 풀리지 않은 문제
 
+## 모바일 PDF: 암호 문서의 스캔한 쪽은 글자를 인식하지 못한다
+
+- **조건.** 모바일 PDF 편집기에서 암호가 걸린 스캔본을 연다(결정 0269).
+- **보이는 것.** 글자 인식을 권하지 않고, [⋯]의 "스캔한 쪽 글자 인식"을 누르거나 찾기에 결과가 없으면 까닭과 "암호 풀기" 도구를 알린다.
+- **왜 중요한가.** 암호를 아는 사람도 그 문서에서는 찾기, 복사, AI 질문을 할 수 없다. 암호를 푼 사본을 따로 만들어야 한다.
+- **지금 못 푸는 이유.** 기기 인식 명령(`mobile_scan_import_image` → `mobile_scan_recognize_page`)이 쪽 그림을 앱 임시 폴더에 파일로 쓴 뒤 경로로 읽는다. 모바일은 암호 문서의 풀린 사본을 디스크에 쓰지 않는다. **다음 후보**는 그림을 파일 없이 메모리로 넘기는 명령이다. Android는 `InputImage.fromBitmap`, iOS는 `VNImageRequestHandler(cgImage:)`가 있어 가능해 보이지만 Rust 다리와 두 플러그인을 고쳐야 하고, 시험해 보지 않았다. 문서의 복사 제한(`/P`)을 따를지도 함께 정해야 한다.
+
+## 모바일 PDF: 글자 층에 앱 글꼴로 그릴 수 없는 글자는 들어가지 않는다
+
+- **조건.** 일본어, 한자, 흔하지 않은 한글이 든 스캔본을 모바일에서 읽고 저장한다. PDF 도구 "스캔 PDF 글자 인식"도 같다.
+- **보이는 것.** 그런 글자가 든 줄은 파일의 보이지 않는 글자 층에 없다. 편집기에서는 연 동안 찾고 복사할 수 있지만, 다시 열면 새로 읽어야 한다. 도구는 알리지 않는다.
+- **왜 중요한가.** 일본어와 중국어 스캔본은 글자 층이 거의 비게 된다. PC는 설치된 글꼴을 써서 이런 일이 적다.
+- **지금 못 푸는 이유.** 저장 코드(`apps/pdf/src/main/text-edit.ts`)가 보이지 않는 글자에도 그릴 글꼴을 찾는다. 휴대폰에는 앱 글꼴 셋뿐이다. 보이지 않는 글자는 모양이 필요 없으니 빈 글리프 글꼴로 넣는 길이 있지만, 그것은 저장 엔진을 고치는 일이다.
+
 ## 모바일 Rust 시험: `formats_tests`의 큰 파일 시험이 병렬 실행에서 가끔 실패한다
 
 - **조건.** `cargo test --manifest-path apps/mobile/src-tauri/Cargo.toml`을 기본 병렬 스레드 수로 실행한다(`apps/mobile/src-tauri/tests/formats_tests.rs`의 32 MiB 초과 DOCX 거절 시험 `docx_read_refuses_an_oversized_file_before_returning_bytes`와 18 MiB 텍스트 범위 읽기 시험 `text_probe_and_read_range_open_large_md_and_txt_without_size_refusal`).

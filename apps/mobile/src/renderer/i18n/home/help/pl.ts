@@ -92,6 +92,16 @@ export const pl = {
   homeHelpInkBody14:
     'Aby przechodzić między stronami za pomocą ich małych obrazków, stuknij [Miniatury stron]. W oknie o szerokości co najmniej 840 px to przycisk u góry, a obrazki pozostają otwarte obok dokumentu, gdy czytasz i piszesz. Na węższym ekranie znajdziesz go w [⋯]. Na obrazkach widać też pismo, którego jeszcze nie zapisano.',
 
+  homeHelpScanTextTitle: 'Tekst w zeskanowanych plikach PDF',
+  homeHelpScanTextBody1:
+    'Strony zeskanowanego pliku PDF są obrazami, dlatego na początku nie można wyszukiwać ani kopiować ich tekstu. Gdy oglądasz zeskanowaną stronę, u góry raz pojawia się powiadomienie. Dotknij [Rozpoznaj tekst], aby odczytać tekst od bieżącej strony do końca. W tym czasie możesz dalej przeglądać dokument.',
+  homeHelpScanTextBody2:
+    'Jeśli powiadomienie zostało zamknięte, dotknij [⋯] > [Rozpoznaj tekst na zeskanowanych stronach]. Po odczytaniu tekst można wyszukiwać, zaznaczać przytrzymaniem, kopiować i pytać o niego AI.',
+  homeHelpScanTextBody3:
+    'Tekst jest odczytywany tylko na tym urządzeniu. W Androidzie model rozpoznawania jest pobierany raz przez internet.',
+  homeHelpScanTextBody4:
+    'Samo odczytanie nie zmienia pliku. Gdy zapisujesz zmianę lub używasz opcji „Zapisz jako”, tekst trafia też do pliku w niewidocznej postaci. Nie działa to w dokumentach chronionych hasłem.',
+
   homeHelpFeedbackTitle: 'Wyślij opinię',
   homeHelpFeedbackBody:
     'Ankieta otworzy się w przeglądarce. Poniższe dane są kopiowane do schowka, aby można je było wkleić do ankiety. Aplikacja sama nic nie wysyła, a treść dokumentów nigdy nie jest dołączana.',
