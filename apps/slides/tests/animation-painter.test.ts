@@ -50,6 +50,18 @@ describe('paintedAnimations', () => {
     expect(whole[0]).not.toHaveProperty('paragraph')
   })
 
+  it('leaves behind what names the source: its own XML and the group it sits in', () => {
+    const [painted] = paintedAnimations(
+      [item({ effect: 'wheel', variant: 'spokes4', groupId: 'g1', presetXml: '<p:par/>' })],
+      'dst',
+      0,
+      false,
+    )
+    expect(painted).toMatchObject({ sourceId: 'dst', effect: 'wheel', variant: 'spokes4' })
+    expect(painted).not.toHaveProperty('groupId')
+    expect(painted).not.toHaveProperty('presetXml')
+  })
+
   it('keeps media commands for media targets only', () => {
     const src = [item({ effect: 'mediaPlay' }), item({ effect: 'fade' })]
     expect(paintedAnimations(src, 'dst', 0, false).map((a) => a.effect)).toEqual(['fade'])

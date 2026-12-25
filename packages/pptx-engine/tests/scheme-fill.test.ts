@@ -508,6 +508,174 @@ describe('setElementFont with a theme-linked colour', () => {
       expect(cell).not.toContain('2F5597')
     }
   })
+
+  it('writes a schemeClr for text in a table cell and leaves the next cell alone', async () => {
+    const opened = await openPptx(await createBlankPptx())
+    const r = addTable(opened, 0, {
+      rows: 1,
+      cols: 2,
+      offset: { x: 0, y: 0, cx: 4000000, cy: 600000 },
+    })!
+    const slide = r.slide
+    expect(editTableCellText(slide, r.elementId, 0, 0, [{ runs: [{ text: 'one' }] }])).toBe(true)
+    expect(editTableCellText(slide, r.elementId, 0, 1, [{ runs: [{ text: 'two' }] }])).toBe(true)
+    const cellsOf = async () => {
+      const xml = await savedSlideXml(opened)
+      return xml.match(/<a:tc>[\s\S]*?<\/a:tc>/g)!
+    }
+    const before = await cellsOf()
+    expect(
+      setElementFont(
+        slide,
+        r.elementId,
+        { color: '#2F5597', colorScheme: { scheme: 'accent2', lumMod: 75000 } },
+        undefined,
+        [{ row: 0, col: 0 }],
+      ),
+    ).toBe(true)
+    const after = await cellsOf()
+    expect(after[0]).toContain(
+      '<a:solidFill><a:schemeClr val="accent2"><a:lumMod val="75000"/></a:schemeClr></a:solidFill>',
+    )
+    expect(after[0]).not.toContain('2F5597')
+    expect(after[1]).toBe(before[1])
+  })
+})
+
+describe('a theme-linked colour on text that holds an equation', () => {
+  const NS =
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
+    'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"'
+  const M = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
+  const RPR = '<a:rPr lang="en-US" sz="2400" i="1"><a:latin typeface="Cambria Math"/></a:rPr>'
+  const MATH =
+    `<a14:m><m:oMath ${M}><m:r>${RPR}<m:t>x</m:t></m:r><m:r>${RPR}<m:t>=</m:t></m:r>` +
+    `<m:f><m:fPr><m:ctrlPr>${RPR}</m:ctrlPr></m:fPr><m:num><m:r>${RPR}<m:t>a</m:t></m:r></m:num>` +
+    `<m:den><m:r>${RPR}<m:t>b</m:t></m:r></m:den></m:f></m:oMath></a14:m>`
+  const SHAPE =
+    '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" ' +
+    'xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main"><mc:Choice Requires="a14">' +
+    '<p:sp><p:nvSpPr><p:cNvPr id="4" name="TextBox 4"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>' +
+    '<p:spPr><a:xfrm><a:off x="0" y="100"/><a:ext cx="4000" cy="900"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>' +
+    '<p:txBody><a:bodyPr wrap="square"/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="2400"/><a:t>Ratio </a:t></a:r>' +
+    `${MATH}</a:p></p:txBody></p:sp></mc:Choice><mc:Fallback xmlns="">` +
+    '<p:sp><p:nvSpPr><p:cNvPr id="4" name="TextBox 4"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>' +
+    '<p:spPr><a:xfrm><a:off x="0" y="100"/><a:ext cx="4000" cy="900"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>' +
+    '<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t> </a:t></a:r></a:p></p:txBody></p:sp></mc:Fallback></mc:AlternateContent>'
+
+  it('is saved as a schemeClr in every math run, not as a hex', () => {
+    const xml =
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ${NS}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      `${SHAPE}</p:spTree></p:cSld></p:sld>`
+    const slide = parseSlide({ path: 'ppt/slides/slide1.xml', slideXml: xml, ctx: {} })
+    const el = slide.elements[0] as TextElement
+    expect(
+      setElementFont(slide, el.id, { color: '#4472C4', colorScheme: { scheme: 'accent1' } }),
+    ).toBe(true)
+    const math = /<a14:m>[\s\S]*?<\/a14:m>/.exec(patchSlideXml(slide))![0]
+    const props = math.match(/<a:rPr\b[^>]*>[\s\S]*?<\/a:rPr>/g)!
+    expect(props.length).toBeGreaterThan(3)
+    for (const rPr of props) expect(rPr).toContain('<a:solidFill><a:schemeClr val="accent1"/>')
+    expect(math).not.toContain('4472C4')
+  })
+
+  const slideOf = (shape: string) =>
+    parseSlide({
+      path: 'ppt/slides/slide1.xml',
+      slideXml:
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ${NS}><p:cSld><p:spTree>` +
+        '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+        `${shape}</p:spTree></p:cSld></p:sld>`,
+      ctx: {},
+    })
+  const LN = '<a:ln w="9525"><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill></a:ln>'
+  const OLD_FILL =
+    '<a:solidFill><a:srgbClr val="111111"><a:alpha val="50000"/></a:srgbClr></a:solidFill>'
+  const RPR_LN = `<a:rPr lang="en-US" sz="2400" i="1">${LN}${OLD_FILL}<a:latin typeface="Cambria Math"/></a:rPr>`
+
+  it('keeps the outline first and drops the old fill in every math run', () => {
+    const slide = slideOf(SHAPE.split(RPR).join(RPR_LN))
+    const el = slide.elements[0] as TextElement
+    expect(
+      setElementFont(slide, el.id, { color: '#4472C4', colorScheme: { scheme: 'accent1' } }),
+    ).toBe(true)
+    const math = /<a14:m>[\s\S]*?<\/a14:m>/.exec(patchSlideXml(slide))![0]
+    const props = math.match(/<a:rPr\b[^>]*>[\s\S]*?<\/a:rPr>/g)!
+    expect(props.length).toBeGreaterThan(3)
+    for (const rPr of props) {
+      expect(rPr).toContain(`${LN}<a:solidFill><a:schemeClr val="accent1"`)
+      expect(rPr).not.toContain('111111')
+      expect(rPr.split('<a:solidFill>').length - 1).toBe(2)
+    }
+  })
+
+  it('keeps the transparency of the old math fill on a theme pick', () => {
+    const slide = slideOf(SHAPE.split(RPR).join(RPR_LN))
+    const el = slide.elements[0] as TextElement
+    expect(
+      setElementFont(slide, el.id, { color: '#4472C4', colorScheme: { scheme: 'accent1' } }),
+    ).toBe(true)
+    const math = /<a14:m>[\s\S]*?<\/a14:m>/.exec(patchSlideXml(slide))![0]
+    expect(math).toContain('<a:schemeClr val="accent1"><a:alpha val="50000"/></a:schemeClr>')
+  })
+
+  it('writes a hex pick after the outline and keeps one fill per math run', () => {
+    const slide = slideOf(SHAPE.split(RPR).join(RPR_LN))
+    const el = slide.elements[0] as TextElement
+    expect(setElementFont(slide, el.id, { color: '#4472C4' })).toBe(true)
+    const math = /<a14:m>[\s\S]*?<\/a14:m>/.exec(patchSlideXml(slide))![0]
+    const props = math.match(/<a:rPr\b[^>]*>[\s\S]*?<\/a:rPr>/g)!
+    expect(props.length).toBeGreaterThan(3)
+    for (const rPr of props) {
+      expect(rPr).toContain(`${LN}<a:solidFill><a:srgbClr val="4472C4"/></a:solidFill>`)
+      expect(rPr).not.toContain('111111')
+      expect(rPr.split('<a:solidFill>').length - 1).toBe(2)
+    }
+  })
+
+  it('does not take the alpha of an old math gradient stop', () => {
+    const grad =
+      '<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="111111"><a:alpha val="0"/></a:srgbClr></a:gs>' +
+      '<a:gs pos="100000"><a:srgbClr val="999999"/></a:gs></a:gsLst></a:gradFill>'
+    const rprGrad = `<a:rPr lang="en-US" sz="2400" i="1">${LN}${grad}<a:latin typeface="Cambria Math"/></a:rPr>`
+    const slide = slideOf(SHAPE.split(RPR).join(rprGrad))
+    const el = slide.elements[0] as TextElement
+    expect(
+      setElementFont(slide, el.id, { color: '#4472C4', colorScheme: { scheme: 'accent1' } }),
+    ).toBe(true)
+    const math = /<a14:m>[\s\S]*?<\/a14:m>/.exec(patchSlideXml(slide))![0]
+    expect(math).not.toContain('<a:alpha')
+    expect(math).not.toContain('gradFill')
+    expect(math).toContain(`${LN}<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>`)
+  })
+
+  it('keeps the schemeClr in the math after a save, a reopen and an unrelated edit', async () => {
+    const blank = await JSZip.loadAsync(await createBlankPptx())
+    blank.file(
+      'ppt/slides/slide1.xml',
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ${NS}><p:cSld><p:spTree>` +
+        '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+        `${SHAPE}</p:spTree></p:cSld></p:sld>`,
+    )
+    const first = await openPptx(await blank.generateAsync({ type: 'uint8array' }))
+    const s1 = first.deck.slides[0]!
+    expect(
+      setElementFont(s1, s1.elements[0]!.id, {
+        color: '#4472C4',
+        colorScheme: { scheme: 'accent1' },
+      }),
+    ).toBe(true)
+    const second = await openPptx(await savePptx(first))
+    const s2 = second.deck.slides[0]!
+    expect(setElementFont(s2, s2.elements[0]!.id, { bold: true })).toBe(true)
+    const math = /<a14:m>[\s\S]*?<\/a14:m>/.exec(await savedSlideXml(second))![0]
+    const props = math.match(/<a:rPr\b[^>]*>[\s\S]*?<\/a:rPr>/g)!
+    expect(props.length).toBeGreaterThan(3)
+    for (const rPr of props) expect(rPr).toContain('<a:schemeClr val="accent1"')
+    expect(math).not.toContain('4472C4')
+  })
 })
 
 describe('a theme pick survives a save, a reopen and unrelated edits', () => {

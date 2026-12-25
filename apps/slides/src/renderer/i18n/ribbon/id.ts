@@ -365,6 +365,7 @@ export const id = {
   ribbonAnimPaneTip: 'Tampilkan/sembunyikan panel Animasi (lihat urutan, susun ulang, hapus)',
   ribbonAnimStart: 'Mulai:',
   ribbonAnimTriggerTip: 'Pemicu (saat diklik / bersama sebelumnya / setelah sebelumnya)',
+  ribbonAnimTriggerOf: 'Pemicu: {name}',
   ribbonAnimOnClick: 'Saat Diklik',
   ribbonAnimWithPrev: 'Bersama Sebelumnya',
   ribbonAnimAfterPrev: 'Setelah Sebelumnya',

@@ -276,4 +276,11 @@ export const id = {
     'Bentuk ini tidak dapat digabungkan (garis, gambar, tabel, bagan, dan beberapa bentuk dikecualikan)',
   appStatusMergeEmpty:
     'Tidak ada yang tersisa setelah digabungkan (bentuk tidak saling tumpang tindih)',
+  appLangTitle: 'Bahasa',
+  appLangScopeDocument: 'Dokumen',
+  appLangScopeSlide: 'Slide',
+  appLangScopeSelected: 'Objek yang dipilih',
+  appLangNote:
+    'PowerPoint memotong baris menurut bahasa teks. Jika kata bahasa Korea terpotong di akhir baris, atur bahasanya ke bahasa Korea.',
+  appLangNoText: 'Tidak ada teks untuk diatur bahasanya',
 } satisfies Record<keyof typeof zh, string>

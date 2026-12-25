@@ -287,4 +287,11 @@ export const de = {
     'Diese Formen können nicht zusammengeführt werden (Linien, Bilder, Tabellen, Diagramme und einige Formen sind ausgenommen)',
   appStatusMergeEmpty:
     'Nach dem Zusammenführen bleibt nichts übrig (die Formen überlappen sich nicht)',
+  appLangTitle: 'Sprache',
+  appLangScopeDocument: 'Dokument',
+  appLangScopeSlide: 'Folie',
+  appLangScopeSelected: 'Ausgewählte Objekte',
+  appLangNote:
+    'PowerPoint umbricht Zeilen nach der Sprache des Textes. Werden koreanische Wörter am Zeilenende getrennt, stellen Sie die Sprache auf Koreanisch.',
+  appLangNoText: 'Kein Text vorhanden, dessen Sprache festgelegt werden kann',
 } satisfies Record<keyof typeof zh, string>

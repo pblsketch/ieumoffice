@@ -366,6 +366,7 @@ export const ru = {
     'Показать или скрыть область анимации (просмотр порядка, перестановка, удаление)',
   ribbonAnimStart: 'Начало:',
   ribbonAnimTriggerTip: 'Способ запуска (по щелчку / с предыдущим / после предыдущего)',
+  ribbonAnimTriggerOf: 'Триггер: {name}',
   ribbonAnimOnClick: 'По щелчку',
   ribbonAnimWithPrev: 'С предыдущим',
   ribbonAnimAfterPrev: 'После предыдущего',

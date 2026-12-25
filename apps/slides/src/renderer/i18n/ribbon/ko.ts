@@ -364,6 +364,7 @@ export const ko = {
   ribbonAnimPaneTip: '애니메이션 창 표시/숨기기(순서 확인, 재정렬, 삭제)',
   ribbonAnimStart: '시작:',
   ribbonAnimTriggerTip: '시작 방법(클릭할 때 / 이전 효과와 함께 / 이전 효과 다음에)',
+  ribbonAnimTriggerOf: '트리거: {name}',
   ribbonAnimOnClick: '클릭할 때',
   ribbonAnimWithPrev: '이전 효과와 함께',
   ribbonAnimAfterPrev: '이전 효과 다음에',

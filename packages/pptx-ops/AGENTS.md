@@ -40,9 +40,10 @@
 
 원본을 받아올 때 아래 시험이 통과하는지 본다. 충돌이 나면 이 동작을 남긴다.
 
-- **강조 색·문자 간격(결정 0094).** `EditRun`에 `highlight`(`null`은 없음)·`letterSpacing`(pt)이 있고, `applyEditParagraphs`는 값이 실제로 바뀐 런에만 `highlightEdited`·`letterSpacingEdited`를 세운다(문자 간격은 0.05pt 미만 차이를 같은 값으로 본다). `setFont`가 `font.highlight`·`font.letterSpacingPt`를 검증해 받는다. 시험: `tests/selection-pane-ops.test.ts`.
-- **`setElementHidden`·`renameElement`(결정 0094).** 최상위 요소의 `p:cNvPr`만 고친다. `setElementHidden`은 적용 끝에 슬라이드를 다시 읽어(`materializeSlide`) 그 슬라이드의 요소 id가 모두 바뀐다. 문서는 `prompts/ops/element.md`. 시험: 같은 파일.
-- **그룹 안쪽 도형을 옮기거나 뒤집어도 연결선이 따라간다.** `setTransform`과 `flipElements`의 `group` 경로가 `updateConnectorsForMoved`를 부른다. 뒤집기는 엔진의 `flipGroupChild`로 그룹 XML에 쓴다. 전에는 모델만 바뀌어 저장하면 사라졌다. 그룹 XML에 쓸 자리가 없는 자식이면 두 op 모두 안내 오류로 실패한다. 시험: `tests/connector-follow-group.test.ts`.
+- **편집이 쓴 글에 언어 표시(결정 0274).** `applyEditParagraphs(oldParas, edited, deckLang)`이 새로 들어온 글과 글자 종류가 바뀐 런에만 `tagWrittenRuns`를 부른다. 같은 글자 종류로 고친 런은 파일의 표시(없음 포함)를 지킨다. 새 글을 쓰는 op를 더하면 `deckTextLang(ctx.opened)`를 넘긴다. 시험: `tests/written-text-lang.test.ts`.
+- **강조 색(결정 0094).** `EditRun.highlight`(`null`은 없음)가 있고, `applyEditParagraphs`는 값이 실제로 바뀐 런에만 `highlightEdited`를 세운다. 문자 간격은 0.05pt 미만 차이를 같은 값으로 보고, `null`은 0과 같다. `setFont`가 `font.highlight`를 검증해 받는다. 시험: `tests/selection-pane-ops.test.ts`.
+- **`renameElement`(결정 0094).** 원본의 `setElementName`과 같은 일을 하는 우리 이름이다. 이 이름으로 쓴 스크립트가 있어 남겼다. `setElementHidden`과 함께 AI가 부를 수 있다(원본은 막아 두었다). 문서는 `prompts/ops/element.md`. 시험: 같은 파일.
+- **그룹 안쪽 도형의 뒤집기를 파일에 쓴다.** `flipElements`의 `group` 경로가 엔진의 `flipGroupChild`로 그룹 XML에 쓴다. 전에는 모델만 바뀌어 저장하면 사라졌다. 그룹 XML에 쓸 자리가 없는 자식이면 두 op 모두 안내 오류로 실패한다. 시험: `tests/connector-follow-group.test.ts`.
 
 ## 테스트
 

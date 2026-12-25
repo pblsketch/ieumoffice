@@ -279,4 +279,11 @@ export const hi = {
   appStatusMergeUnsupported:
     'इन आकृतियों को मर्ज नहीं किया जा सकता (रेखाएँ, चित्र, तालिकाएँ, चार्ट और कुछ आकृतियाँ शामिल नहीं होतीं)',
   appStatusMergeEmpty: 'मर्ज करने के बाद कुछ नहीं बचा (आकृतियाँ ओवरलैप नहीं होतीं)',
+  appLangTitle: 'भाषा',
+  appLangScopeDocument: 'दस्तावेज़',
+  appLangScopeSlide: 'स्लाइड',
+  appLangScopeSelected: 'चुने गए ऑब्जेक्ट',
+  appLangNote:
+    'PowerPoint पाठ की भाषा के अनुसार पंक्तियाँ तोड़ता है। यदि कोरियाई शब्द पंक्ति के अंत में टूटते हैं, तो भाषा कोरियाई चुनें।',
+  appLangNoText: 'भाषा सेट करने के लिए कोई पाठ नहीं है',
 } satisfies Record<keyof typeof zh, string>

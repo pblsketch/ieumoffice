@@ -272,4 +272,11 @@ export const vi = {
   appStatusMergeUnsupported:
     'Không thể phối hợp các hình dạng này (đường kẻ, hình ảnh, bảng, biểu đồ và một số hình dạng bị loại trừ)',
   appStatusMergeEmpty: 'Không còn gì sau khi phối hợp (các hình dạng không chồng lên nhau)',
+  appLangTitle: 'Ngôn ngữ',
+  appLangScopeDocument: 'Tài liệu',
+  appLangScopeSlide: 'Trang chiếu',
+  appLangScopeSelected: 'Đối tượng đã chọn',
+  appLangNote:
+    'PowerPoint ngắt dòng theo ngôn ngữ của văn bản. Nếu từ tiếng Hàn bị tách ở cuối dòng, hãy đặt ngôn ngữ là tiếng Hàn.',
+  appLangNoText: 'Không có văn bản để đặt ngôn ngữ',
 } satisfies Record<keyof typeof zh, string>

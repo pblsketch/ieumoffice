@@ -3,6 +3,7 @@ import {
   animClassOf,
   animGalleryItem,
   animGalleryKind,
+  animStandIn,
   animStateKey,
   buildSteps,
   computeMediaCommands,
@@ -288,5 +289,34 @@ describe('media commands', () => {
     const steps = buildSteps([auto])
     expect(steps[0]!.auto).toBe(true)
     expect(computeMediaCommands(steps, 1, null)).toEqual([{ sourceId: 'v', effect: 'mediaPlay' }])
+  })
+})
+
+describe('what the file holds and this player does not', () => {
+  it('a PowerPoint preset with no player here plays as the plainest effect of its class', () => {
+    expect(animStandIn('wheel')).toBe('fade')
+    expect(animStandIn('darken')).toBe('pulse')
+    expect(animStandIn('spiralOut')).toBe('fadeOut')
+    // these are PowerPoint presets too, but drawn here
+    for (const own of ['splitIn', 'zoom', 'zoomOut', 'flyIn'] as const)
+      expect(animStandIn(own)).toBe(own)
+
+    const steps = buildSteps([item({ sourceId: 'a', effect: 'wheel' })])
+    expect(computeNodeStates(steps, 0, null, 540, 960).get('a')!.hidden).toBe(true)
+    const mid = computeNodeStates(steps, 0, 250, 540, 960).get('a')!
+    expect(mid.hidden).toBe(false)
+    expect(mid.opacity).toBeGreaterThan(0)
+    expect(mid.opacity).toBeLessThan(1)
+    expect(computeNodeStates(steps, 1, null, 540, 960).get('a')!.opacity).toBe(1)
+  })
+
+  it('an effect on a trigger or on a member of a group takes no click of the show', () => {
+    const steps = buildSteps([
+      item({ sourceId: 'a', effect: 'fade' }),
+      item({ sourceId: 'm', groupId: 'g', effect: 'fade' }),
+      item({ sourceId: 'b', effect: 'fade', triggerId: 'a' }),
+    ])
+    expect(steps).toHaveLength(1)
+    expect(steps[0]!.items.map((t) => t.item.sourceId)).toEqual(['a'])
   })
 })

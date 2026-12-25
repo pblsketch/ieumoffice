@@ -24,6 +24,7 @@ import { readFile, writeFile, mkdir, open } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { animationItems } from './anim-targets'
 import { cleanupExpiredGeneratedPages } from './generated-page-temp'
 import { buildExportImagePaths } from './export-images'
 import {
@@ -140,7 +141,6 @@ import {
   getSlideTransition,
   getSlideAdvanceTime,
   elementSpid,
-  getSlideAnimations,
   listEmbeddedFonts,
   openPptx,
   mergeSlideFromPptx,
@@ -243,6 +243,7 @@ import type {
   EditConnectorEndpointsOp,
   SetShapeGeometryOp,
   SetElementFontOp,
+  SetTextLanguageOp,
   SetElementParagraphFormatOp,
   FindReplaceOp,
   TableMergeIpcOp,
@@ -295,7 +296,8 @@ import type {
 import { DECK_LINK_PROTOCOLS } from '../shared/run-link'
 import { planSlideDuplicates, planSlideMoves } from '../shared/slide-selection'
 
-import { tm } from './i18n-main'
+import { tm, uiLangTag } from './i18n-main'
+import { textLanguageEdits } from './text-language'
 import { tiffToPng } from './tiff-decode'
 import {
   attachedIds,
@@ -1366,7 +1368,7 @@ async function openAndBuild(
   const { bytes, recovered } = await recoveredOpenBytes(
     wc.id,
     path,
-    raw.length === 0 ? await createBlankPptx() : new Uint8Array(raw),
+    raw.length === 0 ? await createBlankPptx({ lang: uiLangTag() }) : new Uint8Array(raw),
     unlocked?.password,
   )
   await shapedMetricsReady() // Lay out only after complex-script shaped metrics are ready, avoiding an init race falling back to estimation
@@ -2052,6 +2054,30 @@ export function registerSlidesIpc(): void {
     return rendered
   })
 
+  ipcMain.handle('slides:set-text-language', (e, op: SetTextLanguageOp) => {
+    const session = sessions.get(e.sender.id)
+    if (!session) return null
+    const { slides } = session.opened.deck
+    const edits = textLanguageEdits(slides, op)
+    if (!edits.length) return null
+    const touched = new Set(edits.map((edit) => edit.target!.slide as number))
+    pushHistory(session)
+    // per_op keeps a copy of the slide for every edit: only when one object will not take it
+    const all = journaledTxn(session, 'edit', { ops: edits })
+    if (
+      !all.applied &&
+      !journaledTxn(session, 'edit', { isolation: 'per_op', ops: edits }).applied
+    ) {
+      session.undoStack.pop()
+      return null
+    }
+    return buildSlideUpdate(
+      session,
+      slides.map((s) => s.path),
+      [...touched],
+    )
+  })
+
   // Shim over the canonical setParagraphFormat op (same per_op selection semantics as setFont).
   ipcMain.handle('slides:set-element-paragraph-format', (e, op: SetElementParagraphFormatOp) => {
     const session = sessions.get(e.sender.id)
@@ -2612,7 +2638,7 @@ export function registerSlidesIpc(): void {
           defaultFont: deckDefaultFont(shared.opened),
         }
       }
-      const opened = await openPptx(await createBlankPptx())
+      const opened = await openPptx(await createBlankPptx({ lang: uiLangTag() }))
       // the renderer's saved default size; anything a .pptx cannot store keeps the template
       const side = (v: unknown): v is number =>
         typeof v === 'number' && Number.isInteger(v) && v >= 914400 && v <= 51206400
@@ -4684,8 +4710,8 @@ export function registerSlidesIpc(): void {
       session.undoStack.pop()
       return { error: r.failures?.[0]?.error ?? 'applyTheme failed' }
     }
-    const after = r.records![0]!.after as { patched: number; remapped: number }
-    if (after.patched === 0 && after.remapped === 0) {
+    const after = r.records![0]!.after as { patched: number }
+    if (after.patched === 0) {
       // Nothing matched the spec; the op only baked pending edits — not an undo step
       session.undoStack.pop()
       return null
@@ -4747,11 +4773,6 @@ export function registerSlidesIpc(): void {
     const session = sessions.get(e.sender.id)
     const slide = session?.opened.deck.slides[slideIndex]
     if (!slide) return []
-    const bySpid = new Map<number, (typeof slide.elements)[number]>()
-    for (const el of slide.elements) {
-      const spid = elementSpid(el)
-      if (spid != null && !bySpid.has(spid)) bySpid.set(spid, el)
-    }
     const typeLabel: Record<string, string> = {
       text: tm('labelTextBox'),
       shape: tm('labelShape'),
@@ -4761,25 +4782,7 @@ export function registerSlidesIpc(): void {
       chart: tm('labelChart'),
       passthrough: tm('labelObject'),
     }
-    const out: AnimationItem[] = []
-    for (const a of getSlideAnimations(slide)) {
-      const el = bySpid.get(a.spid)
-      if (!el) continue // Leftover animations whose target shape was deleted are not echoed back
-      out.push({
-        sourceId: el.id,
-        targetName: el.name || typeLabel[el.type] || tm('labelObject'),
-        effect: a.effect,
-        trigger: a.trigger,
-        durationMs: a.durationMs,
-        delayMs: a.delayMs,
-        // a modelled directional effect carries its own direction; a top wipe must not
-        // come back to the player as a bare 'wipe' and play bottom-up
-        ...(a.direction != null ? { direction: a.direction } : {}),
-        ...(a.motionPath != null ? { motionPath: a.motionPath } : {}),
-        ...(a.paragraph != null ? { paragraph: a.paragraph } : {}),
-      })
-    }
-    return out
+    return animationItems(slide, (el) => el?.name || typeLabel[el?.type ?? ''] || tm('labelObject'))
   })
 
   // Pairing keys for Morph transitions: sourceId changes on every reparse, so match across pages by cNvPr id/name

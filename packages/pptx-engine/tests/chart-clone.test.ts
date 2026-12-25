@@ -16,8 +16,8 @@ import {
   type OpenedPptx,
 } from '../src/index'
 import type { ChartElement } from '../src/types'
-import { CHARTEX_REL_TYPE } from '../src/chart-insert'
 import { relsPathFor, resolveTarget } from '../src/zip'
+import { CHARTEX_REL_TYPE } from '../src/chartex-build'
 
 const schemaGate = xmllintAvailable() || !!process.env.CI
 const OFF = { x: 914400, y: 914400, cx: 4000000, cy: 3000000 }
@@ -135,6 +135,46 @@ describe('chart part isolation across duplicate, paste, and shared edits', () =>
     expect(target).toMatch(/^ppt\/charts\/chartEx\d+\.xml$/)
     expect(target).not.toBe(chartEx)
     expect(opened.archive.readText(target)).toBe('<cx:chartSpace/>')
+  })
+
+  it('duplicateSlide clones ChartEx parts (chartEx, styleEx, colorsEx, workbook) independently', async () => {
+    const opened = await openPptx(await createBlankPptx())
+    addChart(opened, 0, {
+      kind: 'waterfall',
+      title: 'Revenue Bridge',
+      categories: ['Start', 'Delta'],
+      series: [{ name: 'Amount', values: [100, 40] }],
+      offset: OFF,
+    })
+    expect(duplicateSlide(opened, 0)).not.toBeNull()
+
+    const path0 = slideChartTarget(opened, 0)
+    const path1 = slideChartTarget(opened, 1)
+    expect(path0).toMatch(/^ppt\/charts\/chartEx\d+\.xml$/)
+    expect(path1).toMatch(/^ppt\/charts\/chartEx\d+\.xml$/)
+    expect(path1).not.toBe(path0)
+
+    const deps = (p: string) =>
+      [...opened.archive.readRels(p).values()].map((r) => resolveTarget(p, r.target)).sort()
+    const deps0 = deps(path0)
+    const deps1 = deps(path1)
+    expect(deps0).toHaveLength(3)
+    expect(deps1).toHaveLength(3)
+    for (const d of deps1) expect(deps0).not.toContain(d)
+
+    const copyChart = chartsOn(opened, 1)[0]!
+    expect(
+      editChartElement(opened, 1, copyChart.id, {
+        title: 'Cost Bridge',
+        series: [{ name: 'Spend', values: [12, 34] }],
+      }),
+    ).toBe(true)
+
+    const reopened = await openPptx(await savePptx(opened))
+    expect(chartsOn(reopened, 0)[0]!.chart.title).toBe('Revenue Bridge')
+    expect(chartsOn(reopened, 0)[0]!.chart.series[0]!.values).toEqual([100, 40])
+    expect(chartsOn(reopened, 1)[0]!.chart.title).toBe('Cost Bridge')
+    expect(chartsOn(reopened, 1)[0]!.chart.series[0]!.values).toEqual([12, 34])
   })
 
   it('same-deck copy/paste allocates independent chart parts and preserves the original after edits and deletes', async () => {

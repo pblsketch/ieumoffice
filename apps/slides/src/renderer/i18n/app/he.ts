@@ -262,4 +262,11 @@ export const he = {
   appStatusMergeUnsupported:
     'לא ניתן למזג צורות אלה (קווים, תמונות, טבלאות, תרשימים וחלק מהצורות אינם נכללים)',
   appStatusMergeEmpty: 'לא נשאר דבר לאחר המיזוג (הצורות אינן חופפות)',
+  appLangTitle: 'שפה',
+  appLangScopeDocument: 'מסמך',
+  appLangScopeSlide: 'שקופית',
+  appLangScopeSelected: 'האובייקטים שנבחרו',
+  appLangNote:
+    'PowerPoint שובר שורות לפי שפת הטקסט. אם מילים בקוריאנית נחתכות בסוף השורה, הגדירו את השפה לקוריאנית.',
+  appLangNoText: 'אין טקסט שאפשר להגדיר לו שפה',
 } satisfies Record<keyof typeof zh, string>

@@ -375,6 +375,7 @@ export const it = {
     "Mostra o nascondi il riquadro Animazione (visualizza l'ordine, riordina, elimina)",
   ribbonAnimStart: 'Inizio:',
   ribbonAnimTriggerTip: 'Attivazione (al clic / con la precedente / dopo la precedente)',
+  ribbonAnimTriggerOf: 'Trigger: {name}',
   ribbonAnimOnClick: 'Al Clic',
   ribbonAnimWithPrev: 'Con la Precedente',
   ribbonAnimAfterPrev: 'Dopo la Precedente',
