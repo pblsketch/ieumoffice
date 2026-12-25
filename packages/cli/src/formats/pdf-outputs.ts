@@ -137,7 +137,7 @@ function protectionNotKept(err: unknown, sent: boolean): unknown {
 
 /**
  * Refuses, before anything is sent, a protected PDF whose password and
- * restrictions a translated copy could not carry (decision 0274).
+ * restrictions a translated copy could not carry (decision 0276).
  */
 export async function assertProtectionKept(
   bytes: Uint8Array,

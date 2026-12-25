@@ -11,7 +11,7 @@
  *   chosen, with the reason shown, for a document whose password and
  *   restrictions the result could not carry or a target the PDF writer cannot
  *   lay out (ar, he, hi). For any other protected document the window says,
- *   before anything starts, that the result keeps them (decision 0274). A choice with nothing to
+ *   before anything starts, that the result keeps them (decision 0276). A choice with nothing to
  *   translate is refused; a scanned document is pointed to AI page reading.
  * - Confirmation: the calls the job makes, the blocks already translated, the
  *   AI it sends to, a paid route's charge, and a warning when the stored

@@ -89,7 +89,7 @@ export function translatedPdfPayloadOf(
  * in the source language. The report carries the writer's report and the
  * stored translation's report of the same tree, so the caller can tell why a
  * block stayed untranslated. A protected source is opened in memory only, and
- * the result carries its password and restrictions (decision 0274).
+ * the result carries its password and restrictions (decision 0276).
  */
 export const translatedPdfWriter: TranslatedPdfWriter | null = async (input) => {
   const payload = translatedPdfPayloadOf(input.payload)

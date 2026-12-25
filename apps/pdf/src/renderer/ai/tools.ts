@@ -1302,7 +1302,7 @@ const READONLY_OUTPUT =
   'The document is encrypted and read-only; this change cannot be made to it. Tell the user that editing is blocked, ' +
   'and that reading, summarizing and document translation into a new file (start_document_translation) still work.'
 
-/** what the translation tool adds for an encrypted document (decision 0274) */
+/** what the translation tool adds for an encrypted document (decision 0276) */
 const ENCRYPTED_TRANSLATION_NOTE =
   ' The document is encrypted: a translated PDF is locked with the same password and restrictions as this document, and Markdown and EPUB files carry no password. Where the protection cannot be put back, the window offers no translated PDF and says why. Tell the user that the translated PDF keeps the password and restrictions.'
 

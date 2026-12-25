@@ -1,6 +1,6 @@
 /**
  * Rewriting a password-protected PDF into a new file that carries the same
- * protection (decision 0274): the translated and the bilingual PDF. The
+ * protection (decision 0276): the translated and the bilingual PDF. The
  * source is opened in memory, the writer works on the plain bytes, and the
  * result is locked again under the source's own /Encrypt entries and file
  * key, so the same passwords open it under the same limits, whichever

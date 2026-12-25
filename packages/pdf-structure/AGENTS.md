@@ -97,7 +97,7 @@ PDF를 다시 흐르는 글의 **문서 나무**로 바꾸고, 그 나무를 쓰
 - 그림의 라벨은 그림마다 한 무리로 크기를 맞추고, 원래 자리를 가운데로 둔 채 좌우로, 그다음 아래로 넓힌다. 그림 영역 밖으로는 나가지 않는다. 폼(끼워 넣은 그림) 안에 있어 지울 수 없는 라벨은 라벨 상자를 둘레 바탕색으로 칠하고 그 위에 쓴다(넓히지 않는다).
 - 세로로 쓰였거나 돌아간 글자의 블록(논문 여백의 arXiv 도장 등)은 그 블록만 원문으로 두고 `vertical-text`로 알린다. 표는 칸마다 본다. 쪽 전체를 원본으로 두는 것은 원문 분석기가 세로쓰기 쪽으로 판정한 경우뿐이다.
 - 스캔 페이지는 OCR 줄 상자를 바탕색으로 칠한 뒤 쓴다. 넓히지 않는다. OCR이 없거나 글자 편집이 안 되는 페이지는 원본 그대로 두고 보고에 넣는다.
-- `writeTranslatedPdf`는 풀린 바이트만 받는다. 암호가 걸린 PDF를 그대로 주면 `WritebackEncryptedError`로 거절한다. 암호 문서를 번역 PDF로 쓰는 호출자(셸의 `plugins.ts`, 명령어의 `pdf-outputs.ts`)는 `apps/pdf/src/main/protected-rewrite.ts`의 `rewriteKeepingProtection`으로 감싼다(결정 0274). 이 함수가 메모리에서 풀고, 이 패키지의 결과를 원본의 암호와 제한으로 다시 잠그고, 다시 열어 확인한다. 암호 처리를 이 패키지에 들이지 않는다.
+- `writeTranslatedPdf`는 풀린 바이트만 받는다. 암호가 걸린 PDF를 그대로 주면 `WritebackEncryptedError`로 거절한다. 암호 문서를 번역 PDF로 쓰는 호출자(셸의 `plugins.ts`, 명령어의 `pdf-outputs.ts`)는 `apps/pdf/src/main/protected-rewrite.ts`의 `rewriteKeepingProtection`으로 감싼다(결정 0276). 이 함수가 메모리에서 풀고, 이 패키지의 결과를 원본의 암호와 제한으로 다시 잠그고, 다시 열어 확인한다. 암호 처리를 이 패키지에 들이지 않는다.
 - `bilingual`을 주면 다 쓴 번역 PDF로 대역 PDF를 만든다(`bilingual.ts`, 결정 0057). 장마다 왼쪽에 원본 쪽, 오른쪽에 번역 쪽을 둔다. 쪽은 PDFium의 `FPDF_NewXObjectFromPage`로 통째로 넣는다. 이 폼 객체는 이미 회전(/Rotate)과 자르기 상자가 반영된 모습이라 위치만 옮긴다. 높이가 다른 쪽은 장의 위에 맞춘다. 링크·주석·책갈피는 옮기지 않는다.
 
 ## 맡지 않는 것 (경계)
