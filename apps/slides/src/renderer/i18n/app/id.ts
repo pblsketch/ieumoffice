@@ -232,6 +232,17 @@ export const id = {
   appMasterInsertTextBox: 'Kotak Teks',
   appMasterInsertShape: 'Bentuk',
   appStartOpening: 'Membuka…',
+  appOpenFailedTitle: '“{name}” tidak dapat dibuka',
+  appOpenFailedTooLarge:
+    'File terlalu besar ({size}). File tidak dapat dibuka jika satu gambar atau video melebihi 512 MB atau totalnya melebihi 1,5 GB. Simpan dengan media yang lebih kecil, lalu buka lagi.',
+  appOpenFailedDamaged: 'File rusak atau bukan file .pptx. File tidak diubah.',
+  appOpenFailedMissing:
+    'File tidak ditemukan. Periksa apakah file dipindahkan atau dihapus dan apakah drive terhubung.',
+  appOpenFailedBlocked:
+    'File tidak dapat dibaca. Mungkin sedang digunakan program lain atau Anda tidak memiliki izin membacanya.',
+  appOpenFailedDeclined:
+    'File memerlukan kata sandi atau formatnya tidak dapat dibaca aplikasi ini.',
+  appOpenFailedRetry: 'Buka lagi',
   appReadingSlideTitle: 'Klik untuk ke slide berikutnya (Esc untuk keluar dari Tampilan Baca)',
   appReadingPrev: '‹ Sebelumnya',
   appReadingNext: 'Berikutnya ›',

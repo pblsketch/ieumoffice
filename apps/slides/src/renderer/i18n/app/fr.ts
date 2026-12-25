@@ -238,6 +238,18 @@ export const fr = {
   appMasterInsertTextBox: 'Zone de texte',
   appMasterInsertShape: 'Formes',
   appStartOpening: 'Ouverture…',
+  appOpenFailedTitle: 'Impossible d’ouvrir « {name} »',
+  appOpenFailedTooLarge:
+    'Le fichier est trop volumineux ({size}). Il ne peut pas être ouvert si une image ou une vidéo dépasse 512 Mo, ou si le total dépasse 1,5 Go. Enregistrez-le avec des médias plus légers, puis rouvrez-le.',
+  appOpenFailedDamaged:
+    'Le fichier est endommagé ou n’est pas un fichier .pptx. Il n’a pas été modifié.',
+  appOpenFailedMissing:
+    'Fichier introuvable. Vérifiez s’il a été déplacé ou supprimé et si son lecteur est connecté.',
+  appOpenFailedBlocked:
+    'Impossible de lire le fichier. Un autre programme l’utilise peut-être, ou vous n’avez pas l’autorisation de le lire.',
+  appOpenFailedDeclined:
+    'Le fichier nécessite un mot de passe, ou son format ne peut pas être lu par cette application.',
+  appOpenFailedRetry: 'Rouvrir',
   appReadingSlideTitle:
     'Cliquez pour passer à la diapositive suivante (Échap pour quitter le mode Lecture)',
   appReadingPrev: '‹ Précédent',

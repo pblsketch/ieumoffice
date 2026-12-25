@@ -237,6 +237,18 @@ export const pt = {
   appMasterInsertTextBox: 'Caixa de Texto',
   appMasterInsertShape: 'Formas',
   appStartOpening: 'Abrindo…',
+  appOpenFailedTitle: 'Não foi possível abrir “{name}”',
+  appOpenFailedTooLarge:
+    'O arquivo é grande demais ({size}). Ele não pode ser aberto se uma imagem ou um vídeo passar de 512 MB ou se o total passar de 1,5 GB. Salve-o com mídias menores e abra de novo.',
+  appOpenFailedDamaged:
+    'O arquivo está danificado ou não é um arquivo .pptx. Ele não foi alterado.',
+  appOpenFailedMissing:
+    'Arquivo não encontrado. Verifique se ele foi movido ou excluído e se a unidade está conectada.',
+  appOpenFailedBlocked:
+    'Não foi possível ler o arquivo. Outro programa pode estar usando-o ou você não tem permissão para lê-lo.',
+  appOpenFailedDeclined:
+    'O arquivo precisa de uma senha ou está em um formato que este aplicativo não lê.',
+  appOpenFailedRetry: 'Abrir de novo',
   appReadingSlideTitle:
     'Clique para ir ao próximo slide (Esc para sair do Modo de Exibição de Leitura)',
   appReadingPrev: '‹ Anterior',

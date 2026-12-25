@@ -241,6 +241,18 @@ export const de = {
   appMasterInsertTextBox: 'Textfeld',
   appMasterInsertShape: 'Formen',
   appStartOpening: 'Wird geöffnet…',
+  appOpenFailedTitle: '„{name}“ konnte nicht geöffnet werden',
+  appOpenFailedTooLarge:
+    'Die Datei ist zu groß ({size}). Ist ein einzelnes Bild oder Video größer als 512 MB oder alles zusammen größer als 1,5 GB, lässt sie sich nicht öffnen. Speichern Sie sie mit kleineren Medien und öffnen Sie sie erneut.',
+  appOpenFailedDamaged:
+    'Die Datei ist beschädigt oder keine .pptx-Datei. Sie wurde nicht verändert.',
+  appOpenFailedMissing:
+    'Die Datei wurde nicht gefunden. Prüfen Sie, ob sie verschoben oder gelöscht wurde und ob das Laufwerk verbunden ist.',
+  appOpenFailedBlocked:
+    'Die Datei kann nicht gelesen werden. Möglicherweise verwendet sie ein anderes Programm oder Ihnen fehlt die Leseberechtigung.',
+  appOpenFailedDeclined:
+    'Die Datei benötigt ein Kennwort oder ihr Format kann von dieser App nicht gelesen werden.',
+  appOpenFailedRetry: 'Erneut öffnen',
   appReadingSlideTitle: 'Klicken für die nächste Folie (Esc zum Beenden der Leseansicht)',
   appReadingPrev: '‹ Zurück',
   appReadingNext: 'Weiter ›',

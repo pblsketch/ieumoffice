@@ -236,6 +236,16 @@ export const pl = {
   appMasterInsertTextBox: 'Pole tekstowe',
   appMasterInsertShape: 'Kształty',
   appStartOpening: 'Otwieranie…',
+  appOpenFailedTitle: 'Nie można otworzyć pliku „{name}”',
+  appOpenFailedTooLarge:
+    'Plik jest za duży ({size}). Nie można go otworzyć, jeśli jeden obraz lub film ma ponad 512 MB albo całość ponad 1,5 GB. Zapisz go z mniejszymi multimediami i otwórz ponownie.',
+  appOpenFailedDamaged: 'Plik jest uszkodzony lub nie jest plikiem .pptx. Nie został zmieniony.',
+  appOpenFailedMissing:
+    'Nie znaleziono pliku. Sprawdź, czy nie został przeniesiony lub usunięty i czy dysk jest podłączony.',
+  appOpenFailedBlocked:
+    'Nie można odczytać pliku. Może go używać inny program lub nie masz uprawnień do odczytu.',
+  appOpenFailedDeclined: 'Plik wymaga hasła lub ma format, którego ta aplikacja nie odczytuje.',
+  appOpenFailedRetry: 'Otwórz ponownie',
   appReadingSlideTitle:
     'Kliknij, aby przejść do następnego slajdu (Esc, aby wyjść z widoku do czytania)',
   appReadingPrev: '‹ Poprzedni',

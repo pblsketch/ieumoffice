@@ -236,6 +236,17 @@ export const ms = {
   appMasterInsertTextBox: 'Kotak Teks',
   appMasterInsertShape: 'Bentuk',
   appStartOpening: 'Membuka…',
+  appOpenFailedTitle: '“{name}” tidak dapat dibuka',
+  appOpenFailedTooLarge:
+    'Fail terlalu besar ({size}). Fail tidak dapat dibuka jika satu gambar atau video melebihi 512 MB atau jumlahnya melebihi 1.5 GB. Simpan dengan media yang lebih kecil, kemudian buka semula.',
+  appOpenFailedDamaged: 'Fail rosak atau bukan fail .pptx. Fail tidak diubah.',
+  appOpenFailedMissing:
+    'Fail tidak ditemui. Semak sama ada fail telah dipindahkan atau dipadamkan dan sama ada pemacu disambungkan.',
+  appOpenFailedBlocked:
+    'Fail tidak dapat dibaca. Mungkin program lain sedang menggunakannya atau anda tiada kebenaran untuk membacanya.',
+  appOpenFailedDeclined:
+    'Fail memerlukan kata laluan atau formatnya tidak dapat dibaca oleh aplikasi ini.',
+  appOpenFailedRetry: 'Buka semula',
   appReadingSlideTitle: 'Klik untuk ke slaid seterusnya (Esc untuk keluar dari Pandangan Baca)',
   appReadingPrev: '‹ Sebelumnya',
   appReadingNext: 'Seterusnya ›',

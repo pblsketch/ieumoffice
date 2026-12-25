@@ -229,6 +229,16 @@ export const vi = {
   appMasterInsertTextBox: 'Hộp văn bản',
   appMasterInsertShape: 'Hình dạng',
   appStartOpening: 'Đang mở…',
+  appOpenFailedTitle: 'Không thể mở “{name}”',
+  appOpenFailedTooLarge:
+    'Tệp quá lớn ({size}). Không thể mở nếu một ảnh hoặc video vượt quá 512 MB hoặc tổng dung lượng vượt quá 1,5 GB. Hãy lưu lại với nội dung đa phương tiện nhỏ hơn rồi mở lại.',
+  appOpenFailedDamaged: 'Tệp bị hỏng hoặc không phải là tệp .pptx. Tệp chưa bị thay đổi.',
+  appOpenFailedMissing:
+    'Không tìm thấy tệp. Hãy kiểm tra xem tệp có bị di chuyển hoặc xóa không và ổ đĩa đã được kết nối chưa.',
+  appOpenFailedBlocked:
+    'Không thể đọc tệp. Có thể một chương trình khác đang dùng tệp hoặc bạn không có quyền đọc.',
+  appOpenFailedDeclined: 'Tệp cần mật khẩu hoặc có định dạng mà ứng dụng này không đọc được.',
+  appOpenFailedRetry: 'Mở lại',
   appReadingSlideTitle: 'Nhấp để chuyển sang trang chiếu tiếp theo (Esc để thoát Chế độ đọc)',
   appReadingPrev: '‹ Trước',
   appReadingNext: 'Tiếp ›',

@@ -25,6 +25,8 @@ import type {
   InsertKind,
   LinkTargetOp,
   MasterPartItem,
+  OpenFailure,
+  OpenResult,
   PasteSlideMode,
   SectionInfo,
   SetEffectsPatch,
@@ -166,6 +168,7 @@ import type { AnimPainterState } from './action-context'
 import { rememberRepeat } from './repeat-action'
 import { batched } from './history-batch'
 import { SelectionPane } from './components/SelectionPane'
+import { OpenFailed } from './components/OpenFailed'
 import { mergeOutline } from './merge-shapes'
 import { isTextUndoTarget, shouldRouteHistoryToDeck } from './undo-routing'
 import type {
@@ -559,6 +562,9 @@ export function App() {
     null,
   )
   const bootHandledRef = useRef(false)
+  /** the queued file did not open: the tab says why, and there is no deck until it does */
+  const [openFailure, setOpenFailure] = useState<OpenFailure | null>(null)
+  const openFailedRef = useRef(false)
   const [images, setImages] = useState<Map<string, HTMLImageElement>>(new Map())
   const imageLoaderRef = useRef<ReturnType<typeof createImageLoader> | null>(null)
   const [hasClipboard, setHasClipboard] = useState(false)
@@ -957,6 +963,8 @@ export function App() {
       } | null,
     ) => {
       if (!result) return
+      setOpenFailure(null)
+      openFailedRef.current = false
       setIsEncrypted(Boolean(result.encrypted))
       setSlides(result.slides)
       setDefaultFont(result.defaultFont ?? null)
@@ -1234,7 +1242,7 @@ export function App() {
             slideCount: fromFile ? deck.slides.length : 0,
             // no loader yet = the deck's image effect has not run; -1 keeps waiting
             pendingImages: imageLoaderRef.current?.pending() ?? -1,
-            failed: deck?.path === '',
+            failed: deck?.path === '' || openFailedRef.current,
           }
         },
         (target) => fileActions.exportPdf(ctxRef.current, target),
@@ -1432,6 +1440,31 @@ export function App() {
     return r
   }, [applyOpen])
 
+  /** What the queued file came back as; false when there was no file to open. */
+  const landPendingOpen = useCallback(
+    (r: OpenResult | OpenFailure | null): boolean => {
+      if (!r) return false
+      if ('failed' in r) {
+        openFailedRef.current = true
+        setOpenFailure(r)
+        return true
+      }
+      applyOpen(r)
+      // a converted .ppt: the original is untouched and the first save writes a .pptx
+      if (r.importedFrom) showToast(t('appLegacyPptImported'))
+      return true
+    },
+    [applyOpen],
+  )
+  const retryPendingOpen = useCallback(() => {
+    const failure = openFailure
+    setOpenFailure(null) // back to "Opening…"
+    void window.slidesApi
+      .consumePendingOpen(FIT_WIDTH)
+      .then((r) => landPendingOpen(r) || setOpenFailure(failure))
+      .catch(() => setOpenFailure(failure))
+  }, [landPendingOpen, openFailure])
+
   // Files are pushed open by the main process (double-click/command line); with no pending file the
   // window lands directly in the editor on a fresh blank deck (the AI panel carries the generate-from-prompt flow).
   // StrictMode runs the mount effect twice, but the pending queue can only be consumed once, so the
@@ -1452,20 +1485,16 @@ export function App() {
       .then((r) => {
         if (bootHandledRef.current) return
         bootHandledRef.current = true
-        if (r) {
-          applyOpen(r)
-          // a converted .ppt: the original is untouched and the first save writes a .pptx
-          if (r.importedFrom) showToast(t('appLegacyPptImported'))
-        } else void bootBlank()
+        if (!landPendingOpen(r)) void bootBlank()
       })
-      // Open failures (corrupt file etc.) also land on a blank deck, or it stays at "Opening…" forever
+      // The call itself failing also lands on a blank deck, or it stays at "Opening…" forever
       .catch(() => {
         if (bootHandledRef.current) return
         bootHandledRef.current = true
         void bootBlank()
       })
     return off
-  }, [applyOpen, newBlank])
+  }, [applyOpen, landPendingOpen, newBlank])
 
   // Path changed outside this renderer (shell Home list rename, or an MCP save that
   // wrote the session to disk) → sync the title-bar path and ask the session
@@ -4104,7 +4133,9 @@ export function App() {
         )}
         <div className="app-content">
           <div className="workspace">
-            {!slide ? (
+            {!slide && openFailure ? (
+              <OpenFailed failure={openFailure} onRetry={retryPendingOpen} />
+            ) : !slide ? (
               <div className="start-screen start-booting">{t('appStartOpening')}</div>
             ) : viewMode === 'reading' ? (
               (() => {

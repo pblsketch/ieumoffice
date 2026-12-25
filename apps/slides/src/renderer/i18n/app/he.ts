@@ -222,6 +222,15 @@ export const he = {
   appMasterInsertTextBox: 'תיבת טקסט',
   appMasterInsertShape: 'צורות',
   appStartOpening: 'פותח…',
+  appOpenFailedTitle: 'לא ניתן לפתוח את „{name}”',
+  appOpenFailedTooLarge:
+    'הקובץ גדול מדי ({size}). אי אפשר לפתוח אותו אם תמונה או סרטון אחד גדולים מ-512 MB, או אם הסך הכול גדול מ-1.5 GB. שמרו אותו עם מדיה קטנה יותר ופתחו שוב.',
+  appOpenFailedDamaged: 'הקובץ פגום או שאינו קובץ ‎.pptx. הקובץ לא שונה.',
+  appOpenFailedMissing: 'הקובץ לא נמצא. בדקו אם הועבר או נמחק ואם הכונן מחובר.',
+  appOpenFailedBlocked:
+    'לא ניתן לקרוא את הקובץ. ייתכן שתוכנה אחרת משתמשת בו או שאין לכם הרשאת קריאה.',
+  appOpenFailedDeclined: 'לקובץ נדרשת סיסמה, או שהיישום אינו יכול לקרוא את התבנית שלו.',
+  appOpenFailedRetry: 'פתיחה מחדש',
   appReadingSlideTitle: 'לחץ כדי לעבור לשקופית הבאה (Esc ליציאה מתצוגת הקריאה)',
   appReadingPrev: '‹ הקודמת',
   appReadingNext: 'הבאה ›',

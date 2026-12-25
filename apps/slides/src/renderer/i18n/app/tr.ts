@@ -232,6 +232,17 @@ export const tr = {
   appMasterInsertTextBox: 'Metin Kutusu',
   appMasterInsertShape: 'Şekiller',
   appStartOpening: 'Açılıyor…',
+  appOpenFailedTitle: '“{name}” açılamadı',
+  appOpenFailedTooLarge:
+    'Dosya çok büyük ({size}). Tek bir resim veya video 512 MB’ı ya da toplam 1,5 GB’ı aşarsa dosya açılamaz. Daha küçük medyayla kaydedip yeniden açın.',
+  appOpenFailedDamaged: 'Dosya bozuk veya bir .pptx dosyası değil. Dosya değiştirilmedi.',
+  appOpenFailedMissing:
+    'Dosya bulunamadı. Taşınıp taşınmadığını veya silinip silinmediğini ve sürücünün bağlı olduğunu denetleyin.',
+  appOpenFailedBlocked:
+    'Dosya okunamıyor. Başka bir program kullanıyor olabilir veya okuma izniniz yok.',
+  appOpenFailedDeclined:
+    'Dosya parola gerektiriyor ya da biçimi bu uygulama tarafından okunamıyor.',
+  appOpenFailedRetry: 'Yeniden aç',
   appReadingSlideTitle: 'Sonraki slayta geçmek için tıklayın (Okuma Görünümünden çıkmak için Esc)',
   appReadingPrev: '‹ Önceki',
   appReadingNext: 'Sonraki ›',
