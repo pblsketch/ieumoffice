@@ -14,12 +14,16 @@ import { textScript } from './text-lang'
 import { csScriptOfText } from './theme'
 import type { Paragraph, Slide, SlideElement, TextBody, TextRun } from './types'
 
+/** Signs of a symbol font (a:sym) */
+const SIGNS_RE = /[\uf000-\uf0ff]/
+
 /** What of a text the choice of its faces goes by. */
 const faceClass = (text: string): string =>
   [
     CS_RE.test(text) ? (csScriptOfText(text) ?? 'cs') : '',
     CJK_RE.test(text) ? textScript(text) : '',
     EA_SYMBOLS_RE.test(text) ? 'symbols' : '',
+    SIGNS_RE.test(text) ? (/^[\uf000-\uf0ff\s]+$/.test(text) ? 'signs' : 'signs in text') : '',
   ].join('|')
 
 /** Whether a run that said `before` may draw with other faces now that it says `after`. */
@@ -37,7 +41,15 @@ export function runFacesMoved(before: Paragraph[], after: Paragraph[]): boolean 
   )
 }
 
-const FACES = ['fontFamily', 'latinFamily', 'eaFamily', 'fontScriptHint', 'eaLang'] as const
+const FACES = [
+  'fontFamily',
+  'latinFamily',
+  'eaFamily',
+  'symFamily',
+  'fontScriptHint',
+  'latinScriptHint',
+  'eaLang',
+] as const
 
 function takeFaces(run: TextRun, from: TextRun): void {
   // A font just given to the run goes into every slot, and is written from `fontFamily`

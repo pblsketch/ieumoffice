@@ -75,6 +75,9 @@ function runStyle(r: TextRun): EmbeddedFontStyle {
 const EAST_ASIAN_RE =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\u3000-\u303F\uFF00-\uFFEF]/u
 
+/** Characters of a symbol font: they draw with a:sym where the text names one */
+const SYMBOL_SIGN_RE = /[\uf000-\uf0ff]/
+
 function collectRuns(el: SlideElement, out: TextRun[]): void {
   if (el.type === 'group') {
     for (const c of (el as GroupElement).children) collectRuns(c, out)
@@ -109,10 +112,12 @@ export function editedGlyphDemand(deck: { slides: Slide[] }): GlyphDemand | null
     const style = runStyle(r)
     const fam = r.fontFamily ?? '*'
     const latin = r.latinFamily
+    const faceOf = (ch: string): string =>
+      SYMBOL_SIGN_RE.test(ch) ? (r.symFamily ?? fam) : EAST_ASIAN_RE.test(ch) ? fam : (latin ?? fam)
     for (const ch of r.text) {
       const cp = ch.codePointAt(0)!
       if (cp <= 0x20 || /\s/u.test(ch)) continue
-      const key = demandKey(latin && !EAST_ASIAN_RE.test(ch) ? latin : fam, style)
+      const key = demandKey(faceOf(ch), style)
       let set = demand.get(key)
       if (!set) demand.set(key, (set = new Set()))
       set.add(cp)

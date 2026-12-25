@@ -37,6 +37,24 @@ const phParser = new XMLParser({
   isArray: (name) => ['p:sp', 'p:graphicFrame', 'p:pic'].includes(name),
 })
 
+export type EaCharset = 'ja' | 'ko' | 'sc' | 'tc'
+
+const CHARSET_SCRIPT: Record<number, EaCharset> = {
+  128: 'ja', // SHIFTJIS
+  129: 'ko', // HANGUL
+  130: 'ko', // JOHAB
+  134: 'sc', // GB2312
+  136: 'tc', // CHINESEBIG5
+}
+
+/** The East Asian script the `charset` of a font slot (a:latin, a:ea, a:cs) declares. */
+export function charsetScript(slot: unknown): EaCharset | undefined {
+  const node = slot as Record<string, unknown> | undefined
+  if (node?.['@_typeface'] == null) return undefined
+  const n = parseInt(String(node['@_charset'] ?? ''), 10)
+  return Number.isFinite(n) ? CHARSET_SCRIPT[n & 0xff] : undefined
+}
+
 /** Default run/paragraph style for one indent level (from lstStyle's lvlNpPr/defRPr). */
 /** Fields whose inheritance source a level records (see mergeTextStyleChain). */
 export type StyleSourceField =
@@ -61,6 +79,8 @@ export interface LevelTextStyle {
   /** <a:defRPr><a:ln> with a solid colour: the outline its runs are drawn with */
   outline?: { color: string; widthEmu: number }
   latinFont?: string
+  /** The script the character set of a:latin declares (charsetScript) */
+  latinScript?: EaCharset
   eaFont?: string
   /** The level's unresolved ea theme ref (+mj-ea / +mn-ea): a run re-resolves it with its own
    *  script, since an empty theme <a:ea/> picks the per-script font only once the script is known */
@@ -94,6 +114,8 @@ export interface LevelTextStyle {
   }
   /** Paragraph left indent (EMU) */
   marL?: number
+  /** Paragraph right indent (EMU) */
+  marR?: number
   /** First-line indent (EMU, negative = hanging) */
   indent?: number
   /** <a:tabLst> and the grid past its last stop (EMU) */
@@ -461,6 +483,8 @@ function parseLvlPPr(
     const v = parseInt(String(pPr['@_marL']), 10)
     if (!Number.isNaN(v)) out.marL = v
   }
+  const marR = parseInt(String(pPr['@_marR'] ?? ''), 10)
+  if (!Number.isNaN(marR)) out.marR = marR
   Object.assign(out, parseTabs(pPr))
   if (pPr['@_indent'] != null) {
     const v = parseInt(String(pPr['@_indent']), 10)
@@ -530,6 +554,8 @@ export function parseDefRPrStyle(
   const latinAttr = typefaceAttr(defRPr['a:latin'])
   const latin = resolveFontRef(latinAttr, theme)
   if (latin) out.latinFont = latin
+  const latinScript = charsetScript(asXmlNode(defRPr['a:latin']))
+  if (latinScript) out.latinScript = latinScript
   if (latinAttr?.startsWith('+')) out.latinFontRef = latinAttr
   const eaAttr = typefaceAttr(defRPr['a:ea'])
   const ea = resolveFontRef(eaAttr, theme)
@@ -837,6 +863,7 @@ export function mergeTextStyleChain(
     if (out.latinFont == null && lvl.latinFont != null) {
       out.latinFont = lvl.latinFont
       if (lvl.latinFontRef != null) out.latinFontRef = lvl.latinFontRef
+      if (lvl.latinScript != null) out.latinScript = lvl.latinScript
       src.latinFont = from
     }
     if (out.eaFont == null && lvl.eaFont != null) {
@@ -858,6 +885,7 @@ export function mergeTextStyleChain(
     }
     if (out.bullet == null && lvl.bullet != null) out.bullet = lvl.bullet
     if (out.marL == null && lvl.marL != null) out.marL = lvl.marL
+    if (out.marR == null && lvl.marR != null) out.marR = lvl.marR
     if (out.indent == null && lvl.indent != null) out.indent = lvl.indent
     if (out.tabStops == null && lvl.tabStops != null) out.tabStops = lvl.tabStops
     if (out.defTabSz == null && lvl.defTabSz != null) out.defTabSz = lvl.defTabSz

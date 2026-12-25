@@ -37,7 +37,7 @@ import { emuToPx, ptToPx, type Viewport } from './coords'
 import type { MediaResolver } from './fill'
 import { formatAutoNum } from './auto-num'
 import { justifyLine } from './justify'
-import { columnMetrics, columnRuns } from './column-metrics'
+import { columnMetrics, columnRuns, uprightLetter } from './column-metrics'
 import { cacheKeyFor, jpegSize } from './image-dpi'
 import {
   BREAK_AFTER_DASH,
@@ -85,6 +85,8 @@ interface Token {
   isTab?: boolean
   /** Layout-computed width (px) overriding the font measurement (tab advance) */
   wOverride?: number
+  /** Width of a space that stands between two Hangul syllables, in a face with one for that (px) */
+  hangulSpacePx?: number
   /** Forced line break (<a:br/> soft-break sentinel "\n") */
   isBreak?: boolean
   /** Source model run index (index into Paragraph.runs) */
@@ -167,17 +169,18 @@ const HG_HEAVY_RE = /^HG.*(?:UB|EB)$/
 const LIGHT_FAMILY_RE = /\s(?:thin|hairline|(?:extra|ultra|semi)?[- ]?light)$/i
 
 /**
- * PowerPoint never kerns text drawn with a substituted font: an overlapped pair of
+ * PowerPoint for Mac never kerns text drawn with a substituted font: an overlapped pair of
  * identical runs (kern default vs kern=0) diverges when the font is installed but
- * coincides pixel-exactly when it's missing (probe-measured). Nor does it kern a face
- * without a `kern` table. Such a token measures and draws unkerned, keeping the two
- * sides consistent either way.
+ * coincides pixel-exactly when it's missing (probe-measured); PowerPoint for Windows does
+ * (replacesLikeWindows). Neither kerns a face without a `kern` table. Such a token measures and
+ * draws unkerned, keeping the two sides consistent either way.
  */
 function substituteStyle(tok: Token, metrics: FontMetricsProvider): Token {
   const st = tok.style
   let next: RunStyle | undefined
-  if (st.bold && LIGHT_FAMILY_RE.test(st.fontFamily)) next = { ...st, bold: false }
-  const substituted = metrics.substituted?.(st)
+  if (st.bold && LIGHT_FAMILY_RE.test(st.fontFamily) && !metrics.thickens?.(st))
+    next = { ...st, bold: false }
+  const substituted = !metrics.replacesLikeWindows && metrics.substituted?.(st)
   if (st.kerning !== false && (substituted || metrics.kernPair?.('A', 'V', st) === null))
     next = { ...(next ?? st), kerning: false }
   if (substituted) {
@@ -190,9 +193,45 @@ function substituteStyle(tok: Token, metrics: FontMetricsProvider): Token {
 /** Token width = font advance width + letter spacing × char count (matches canvas letterSpacing: appended after each char) */
 function tokenWidth(tok: Token, metrics: FontMetricsProvider): number {
   if (tok.wOverride != null) return tok.wOverride
+  if (tok.hangulSpacePx != null) return tok.hangulSpacePx + tok.ls
   const w = typesetWidth(tok.text, tok.style, metrics)
   return tok.ls ? w + tok.ls * [...tok.text].length : w
 }
+
+const HANGUL_ENDS_RE = /[\uac00-\ud7a3]$/
+const HANGUL_STARTS_RE = /^[\uac00-\ud7a3]/
+
+const sameLetters = (a: RunStyle, b: RunStyle): boolean =>
+  a.fontFamily === b.fontFamily &&
+  a.fontSizePx === b.fontSizePx &&
+  a.bold === b.bold &&
+  a.italic === b.italic &&
+  !a.standIn &&
+  !b.standIn
+
+/** Gives the spaces between Hangul words the width their face has for them (hangul-space.ts). */
+function setHangulSpaces(tokens: Token[], metrics: FontMetricsProvider): Token[] {
+  if (!metrics.hangulSpace) return tokens
+  return tokens.map((tok, i) => {
+    const before = tokens[i - 1]
+    const after = tokens[i + 1]
+    if (!before || !after || !tok.isSpace || tok.text !== ' ') return tok
+    if (!HANGUL_ENDS_RE.test(before.text) || !HANGUL_STARTS_RE.test(after.text)) return tok
+    if (!sameLetters(before.style, tok.style) || !sameLetters(after.style, tok.style)) return tok
+    const own = metrics.hangulSpace!(tok.style)
+    if (own === undefined) return tok
+    const unit = tok.style.unitPx
+    return { ...tok, hangulSpacePx: unit ? Math.round(own / unit + 1e-6) * unit : own }
+  })
+}
+
+/** Whether the letters of the token are to be spread to the width they are given here (GlyphRun
+ *  setWidthPx). Letters that join are drawn whole. */
+const setsItsOwnWidth = (tok: Token, metrics: FontMetricsProvider): boolean =>
+  !tok.isTab &&
+  tok.wOverride == null &&
+  !!metrics.thickens?.(tok.style) &&
+  typesetPieces(tok.text) !== null
 
 /** Whether a renderer that kerns by itself would set the token narrower than it was measured. */
 const drawsUnkerned = (tok: Token): boolean =>
@@ -213,6 +252,7 @@ function pairKern(prev: Token, tok: Token, metrics: FontMetricsProvider, cache: 
   const b = tok.style
   if (a.kerning === false || b.kerning === false) return 0
   if (a.fontFamily !== b.fontFamily || a.fontSizePx !== b.fontSizePx) return 0
+  if (a.standIn !== b.standIn) return 0
   if (a.bold !== b.bold || a.italic !== b.italic) return 0
   const last = [...prev.text].pop()
   const first = [...tok.text][0]
@@ -421,8 +461,9 @@ function paraFormatOf(p: Paragraph): ParaFormat {
 export const SMALL_CAP_SCALE = 0.8
 
 /**
- * What a paragraph's laid-out runs take straight from their model run: decoration styles, and for
- * a cased run the text the file holds. Casing is length-preserving, so the source is read off by
+ * What a paragraph's laid-out runs take straight from their model run: decoration styles, and the
+ * text the file holds where another is drawn (capitals, plain spaces for no-break ones, Greek for
+ * the letters of the Symbol font). Each of these is length-preserving, so the source is read off by
  * walking the model text alongside the drawn text; whitespace the wrap swallowed is stepped over,
  * and a run that does not line up keeps its drawn text.
  */
@@ -430,7 +471,7 @@ function attachRunSource(p: Paragraph, lines: TextLine[]): void {
   const cursors = new Map<number, number>()
   const sources = new Map<number, string[]>()
   for (const line of lines) {
-    const logical = [...line.runs].sort(
+    const logical = [...line.runs, ...(line.trailingRuns ?? [])].sort(
       (a, b) =>
         (a.logicalOrder ?? Number.MAX_SAFE_INTEGER) - (b.logicalOrder ?? Number.MAX_SAFE_INTEGER),
     )
@@ -438,6 +479,7 @@ function attachRunSource(p: Paragraph, lines: TextLine[]): void {
       if (g.isBullet || g.srcRunIdx == null) continue
       const run = p.runs[g.srcRunIdx]
       if (!run) continue
+      if (!!run.bold !== g.bold) g.srcBold = !!run.bold
       if (run.underline && run.underlineStyle && run.underlineStyle !== 'sng')
         g.underlineStyle = run.underlineStyle
       if (run.underline && run.underlineColor) g.underlineColor = run.underlineColor
@@ -450,7 +492,11 @@ function attachRunSource(p: Paragraph, lines: TextLine[]): void {
       if (run.noProof) g.noProof = true
       if (run.field) g.field = run.field
       if (run.field && run.fieldId) g.fieldId = run.fieldId
-      if (run.cap !== 'small' && run.cap !== 'all') continue
+      const cased = run.cap === 'small' || run.cap === 'all' ? run.cap : undefined
+      const symbol = SYMBOL_FONT_RE.test(run.fontFamily ?? '')
+      if (!cased && !symbol && !run.text.includes('\u00a0')) continue
+      const drawn = (c: string): string =>
+        symbol ? symbolRunText(c) : c === '\u00a0' ? ' ' : applyCap(c, run.cap)
       let src = sources.get(g.srcRunIdx)
       if (!src) sources.set(g.srcRunIdx, (src = [...run.text]))
       let at = cursors.get(g.srcRunIdx) ?? 0
@@ -458,16 +504,16 @@ function attachRunSource(p: Paragraph, lines: TextLine[]): void {
       let ok = at >= 0
       for (const ch of g.text) {
         if (!ok) break
-        const same = (c: string | undefined) =>
-          c !== undefined && (applyCap(c, run.cap) === ch || (c === '\u00a0' && ch === ' '))
+        const same = (c: string | undefined) => c !== undefined && drawn(c) === ch
         while (at < src.length && !same(src[at]) && /\s/.test(src[at]!)) at++
         if (same(src[at])) out += src[at++]
         else ok = false
       }
       cursors.set(g.srcRunIdx, ok ? at : -1)
       if (!ok) continue
-      g.cap = run.cap
       if (out !== g.text) g.srcText = out
+      if (!cased) continue
+      g.cap = cased
       const first = [...out][0]
       if (run.cap === 'small' && first !== undefined && first !== applyCap(first, 'small'))
         g.capLower = true
@@ -524,30 +570,47 @@ function tokenizeParagraph(
     // Also when both slots name the same missing CJK face: PowerPoint still sets the Latin
     // characters in the Latin default (probe: "Noto Sans KR" Hangul lines' digits are Calibri).
     // Latin-only runs stay whole: their hint is the declared @charset, which does steer them.
-    // Halfwidth kana are ea-bucket text for the parser without being EAW-wide
+    // Halfwidth kana are ea-bucket text for the parser without being EAW-wide.
+    // PowerPoint for Windows does so whether or not anything says what script the text is.
     let latinStyle = style
     const eaText = hasWideChar(run.text) || HALFWIDTH_KANA_RE.test(run.text)
-    if (run.latinFamily || (run.fontScriptHint != null && eaText)) {
+    const twoFaces = run.fontScriptHint != null || metrics?.replacesLikeWindows
+    if (run.latinFamily || (eaText && twoFaces)) {
       latinStyle = { ...style, fontFamily: run.latinFamily ?? style.fontFamily, latinOnly: true }
       delete latinStyle.substScript
+      if (run.latinScriptHint) latinStyle.substScript = run.latinScriptHint
     }
+    // Signs of a symbol font among other text
+    const symStyle = run.symFamily ? { ...style, fontFamily: run.symFamily } : undefined
     // The symbols of a Latin run that belong to its a:ea face
     let eaStyle = style
     if (run.eaFamily) {
       eaStyle = { ...style, fontFamily: run.eaFamily, ...(eaLang ? { substScript: eaLang } : {}) }
       delete eaStyle.latinOnly
     }
+    // One style object for every font that stands in for a face
+    const standIns = new Map<RunStyle, Map<string, RunStyle>>()
     const styleOf = (ch: string): RunStyle => {
       const slot = faceSlot(ch, eaLang)
-      if (slot === 'own') return style
-      if (slot === 'ea') return eaStyle
-      // a symbol the Latin face lacks comes from the other one (probe: ※ and Ⅰ beside Consolas)
-      return latinStyle !== eaStyle &&
+      const own = slot === 'own' ? style : slot === 'ea' ? eaStyle : latinStyle
+      if (symStyle && ch >= '\uf000' && ch <= '\uf0ff') return symStyle
+      if (ch.length === 1 && ch < '\u00a1') return own
+      const standIn = metrics?.standIn?.(ch, own)
+      if (standIn) {
+        let made = standIns.get(own)
+        if (!made) standIns.set(own, (made = new Map()))
+        let st = made.get(standIn)
+        if (!st) made.set(standIn, (st = { ...own, standIn }))
+        return st
+      }
+      // no such font here: a symbol the Latin face lacks comes from the other one
+      return slot === 'latin' &&
+        latinStyle !== eaStyle &&
         (ch.codePointAt(0) ?? 0) >= 0x2000 &&
         metrics?.covers?.(ch, latinStyle) === false &&
         metrics.covers(ch, eaStyle)
         ? eaStyle
-        : latinStyle
+        : own
     }
     const color = run.color ?? '#000000'
     const underline = !!run.underline
@@ -698,14 +761,18 @@ function tokenizeParagraph(
         tokens.push({ ...base, text: '\n', breakable: true, isSpace: false, isBreak: true })
       } else if (ch === ' ' || ch === '　') {
         // U+3000 ideographic space wraps like whitespace (PowerPoint swallows it at line ends)
-        // U+0020 sets in the a:latin face even between CJK glyphs, unless both slots name one
-        // face: a missing shared face keeps the space with the CJK substitute (PowerPoint)
+        // U+0020 sets in the a:latin face even between CJK glyphs. Where both slots name one face
+        // and it is missing, PowerPoint for Mac keeps the space with the CJK substitute, and
+        // PowerPoint for Windows replaces it like a Latin letter
         flushWord()
-        const spaceBase =
-          ch === ' ' && latinStyle.fontFamily !== style.fontFamily
-            ? { ...base, style: latinStyle }
-            : base
-        tokens.push({ ...spaceBase, text: ch, breakable: true, isSpace: true })
+        const ofLatin =
+          ch === ' ' && (metrics?.replacesLikeWindows || latinStyle.fontFamily !== style.fontFamily)
+        tokens.push({
+          ...(ofLatin ? { ...base, style: latinStyle } : base),
+          text: ch,
+          breakable: true,
+          isSpace: true,
+        })
       } else if (ch === '\t') {
         flushWord()
         tokens.push({ ...base, text: ch, breakable: true, isSpace: true, isTab: true })
@@ -1062,6 +1129,7 @@ interface LaidLine {
   trailingSpace?: boolean
   /** The exact swallowed whitespace (may be U+3000 / tabs; the editor re-adds it verbatim) */
   trailingText?: string
+  trailingRuns?: GlyphRun[]
   /** The line ends at a soft-break sentinel; value = the sentinel run's model index */
   softBreakAfter?: number
 }
@@ -1115,7 +1183,7 @@ function layoutParagraph(
    *  originPx = the line's x offset (marL) in that same space. */
   tabs?: { stops: TabStop[]; defaultPx: number; originPx: number },
 ): LaidLine[] {
-  const tokens = applyBidi(
+  const plain = applyBidi(
     tokenizeParagraph(
       p,
       scale,
@@ -1128,6 +1196,7 @@ function layoutParagraph(
     ...substituteStyle(tok, metrics),
     logicalOrder,
   }))
+  const tokens = setHangulSpaces(plain, metrics)
   const unitPx = ptToPx(LAYOUT_UNIT_PT, scale)
   const lines: LaidLine[] = []
   let cur: Token[] = []
@@ -1136,18 +1205,23 @@ function layoutParagraph(
   const kerns: KernCache = new Map()
 
   const pushLine = (toks: Token[]) => {
-    // Strip trailing whitespace (recorded verbatim: the editor re-adds it when joining wrapped lines back into a paragraph)
+    // Strip trailing whitespace (recorded verbatim: the editor re-adds it when joining wrapped lines back into a paragraph).
+    // Text that does not wrap keeps it: PowerPoint counts it in the width a line is aligned by
+    // and a box grows to, and underlines it
     let trailingSpace = false
     let trailingText = ''
     // Swallowed whitespace keeps its run's font metrics: PowerPoint sizes the line by a
     // large trailing-space run even though the space itself takes no width
     const swallowed: Token[] = []
-    while (toks.length && toks[toks.length - 1]!.isSpace) {
+    while (wrap && toks.length && toks[toks.length - 1]!.isSpace) {
       const sp = toks.pop()!
       swallowed.unshift(sp)
       trailingText = sp.text + trailingText
       trailingSpace = true
     }
+    const trailing = trailingSpace
+      ? { trailingSpace, trailingText, trailingRuns: buildLine(swallowed, metrics, p, scale).runs }
+      : {}
     if (!toks.length) {
       // An empty line still occupies one line height. A textless run (the marker
       // element-level font ops leave on blank cells/paragraphs) styles the line and is
@@ -1191,6 +1265,9 @@ function layoutParagraph(
                 bold: st.bold,
                 italic: st.italic,
                 underline: !!src.underline,
+                ...(src.strike ? { strike: true } : {}),
+                ...(src.highlight ? { highlight: src.highlight } : {}),
+                ...(src.baseline ? { baselinePct: src.baseline } : {}),
                 widthPx: 0,
                 srcRunIdx: 0,
                 ascentPx: m.ascent,
@@ -1202,16 +1279,11 @@ function layoutParagraph(
         ascent: m.ascent,
         descent: extent.below,
         singleH: extent.single,
-        ...(trailingSpace ? { trailingSpace, trailingText } : {}),
+        ...trailing,
       })
       return
     }
-    const line = buildLine(toks, metrics, p, scale, lnSpcRed, kerns, swallowed)
-    if (trailingSpace) {
-      line.trailingSpace = true
-      line.trailingText = trailingText
-    }
-    lines.push(line)
+    lines.push({ ...buildLine(toks, metrics, p, scale, lnSpcRed, kerns, swallowed), ...trailing })
   }
 
   // The first line loses firstLineShrinkPx to the overflowing bullet glyph. PowerPoint cuts the
@@ -1421,6 +1493,10 @@ function buildLine(
       ...(tok.highlight ? { highlight: tok.highlight } : {}),
       widthPx: w,
       ...(tok.ls ? { letterSpacingPx: tok.ls } : {}),
+      ...(setsItsOwnWidth(tok, metrics)
+        ? { setWidthPx: typesetWidth(tok.text, tok.style, metrics) }
+        : {}),
+      ...(tok.style.standIn ? { standIn: tok.style.standIn } : {}),
       ...(drawsUnkerned(tok) ? { kerningOff: true } : {}),
       ...(tok.outline ? { outline: tok.outline } : {}),
       ...(tok.gradient ? { gradient: tok.gradient } : {}),
@@ -1913,7 +1989,7 @@ function layoutTextRotated(input: TextLayoutInput, vert: 'vert' | 'vert270' | 'e
   // layout-space inkBottom would likewise measure the wrong axis — drop it.
   const contentHeight = Math.max(0, ...h.lines.map(reach))
   const { inkBottom: _layoutSpaceInk, ...rest } = h
-  return { ...rest, lines, insets: realInsets, vert, contentHeight }
+  return { ...rest, lines, levelLines: h.lines, insets: realInsets, vert, contentHeight }
 }
 
 /**
@@ -2025,6 +2101,8 @@ function layoutTextStacked(
           ...(tok.reflection ? { reflection: true } : {}),
           ...(tok.shadow ? { shadow: tok.shadow } : {}),
           widthPx: metrics.measure(g, tok.style),
+          faceDownPx: uprightLetter(metrics, g, tok.style).down,
+          ...(tok.style.standIn ? { standIn: tok.style.standIn } : {}),
           ...(tok.blPct ? { baselinePct: tok.blPct } : {}),
           ...(tok.style.redact ? { redact: tok.style.redact } : {}),
           ...(bullet ?? { srcRunIdx: tok.srcRun, ...(tok.link ? { link: tok.link } : {}) }),
@@ -2268,14 +2346,15 @@ function layoutAll(
       // overflows the hanging indent
       const firstShift = !hasBullet && li === 0 ? firstLineDx : 0
       const bulletShift = li === 0 ? bulletOverflowPx : 0
-      // A justified line that ends where the text wrapped fills the width; distributed text fills
-      // it on its last line too. Bidi lines open every letter: their pieces are in visual order.
+      // Every line of a justified paragraph fills the width but the last, one that ends at a break
+      // (<a:br/>) as well; distributed text fills it on its last line too. Bidi lines open every
+      // letter: their pieces are in visual order.
       let lineRuns = ln.runs
       const everyLetter = p.justifyKind === 'dist' || ln.runs.some((r) => r.rtl)
       if (
         align === 'justify' &&
         wrap &&
-        (p.justifyKind === 'dist' || (li < laid.length - 1 && ln.softBreakAfter == null)) &&
+        (p.justifyKind === 'dist' || li < laid.length - 1) &&
         !ln.runs.some((r) => r.equation)
       ) {
         const extra = avail - firstShift - bulletShift - lineWidth
@@ -2285,8 +2364,10 @@ function layoutAll(
           (r) => everyLetter || (!p.justifyKind && isEaTagged(p.runs[r.srcRunIdx ?? -1])),
           metrics,
         )
-        // Distributed over its line a single letter stands in the middle
-        if (p.justifyKind === 'dist' && lineRuns === ln.runs && extra > 0)
+        // With nothing to open, a line stands in the middle: a letter that is distributed over it,
+        // an English word before a break
+        const alone = p.justifyKind === 'dist' || ln.softBreakAfter != null
+        if (alone && lineRuns === ln.runs && extra > 0)
           lineRuns = ln.runs.map((r) => ({ ...r, x: r.x + extra / 2 }))
       }
       // Center/right alignment counts the overflow push so the text stays inside the box,
@@ -2351,11 +2432,13 @@ function layoutAll(
         paraStart: li === 0,
         ...(ln.trailingSpace ? { trailingSpace: true } : {}),
         ...(ln.trailingText ? { trailingText: ln.trailingText } : {}),
+        ...(ln.trailingRuns ? { trailingRuns: ln.trailingRuns } : {}),
         ...(ln.softBreakAfter != null ? { softBreakAfter: ln.softBreakAfter } : {}),
         ...(p.align ? { align: p.align } : {}),
         ...(paraBaseRtl(p) ? { rtl: true } : {}),
         ...(p.level ? { level: p.level } : {}),
         ...(marLPx ? { marLPx } : {}),
+        ...(marRPx ? { marRPx } : {}),
         ...(indentPx ? { indentPx } : {}),
         ...(li === 0 ? { para: paraFormatOf(p) } : {}),
       })

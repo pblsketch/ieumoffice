@@ -6,7 +6,13 @@
  * by index (wrong inheritance when splitting paragraphs).
  */
 import { describe, it, expect } from 'vitest'
-import { fitText, layoutText, makeViewport, HeuristicMetrics } from '@genoffice/pptx-render'
+import {
+  fitText,
+  layoutText,
+  makeViewport,
+  HeuristicMetrics,
+  type TextLine,
+} from '@genoffice/pptx-render'
 import {
   generateParagraphXml,
   patchTextElementXml,
@@ -20,6 +26,7 @@ import {
   releaseFragmentsAtEdit,
   applySelectionParagraphFormat,
 } from '../src/renderer/TextEditOverlay'
+import type { EditorFlow } from '../src/renderer/edit-pin'
 import { applyEditParagraphs, collectParagraphFormatPatches } from '@genoffice/pptx-ops'
 
 const vp = makeViewport({ cx: 12192000, cy: 6858000 }, 1280) // scale = 1
@@ -793,7 +800,7 @@ describe('edit-mode vertical metrics: line/paragraph spacing derived back from l
     expect(out.lines[0]!.top).toBeCloseTo(dy, 1) // precondition: the engine does bake dy into top
     const div = document.createElement('div')
     document.body.appendChild(div)
-    populateEditorDom(div, out.lines, dy)
+    populateEditorDom(div, out.lines)
     expect((div.firstElementChild as HTMLElement).style.marginTop).toBe('')
     div.remove()
   })
@@ -1065,6 +1072,145 @@ describe('vertical text (bodyPr vert): horizontal edit overlay round-trips lossl
   })
 })
 
+describe('text nobody typed into comes back as the file has it', () => {
+  const texts: Record<string, Paragraph['runs']> = {
+    'spaces at the end of a paragraph, in runs of their own': [
+      { text: '이름과 학번 ', fontSize: 18 },
+      { text: '   ', fontSize: 28, bold: true },
+    ],
+    'a space between two runs where a line ends': [
+      { text: 'Hello', fontSize: 18 },
+      { text: ' ', fontSize: 18, italic: true },
+      { text: 'World again', fontSize: 18, bold: true },
+    ],
+    'nothing but spaces': [{ text: '     ', fontSize: 18, underline: true }],
+    'no-break spaces': [{ text: '제\u00a01\u00a0조 (목적)\u00a0', fontSize: 18 }],
+    'capitals set by the font': [
+      { text: 'Hello World', fontSize: 18, cap: 'all' },
+      { text: ' and Small Ones', fontSize: 20, cap: 'small' },
+    ],
+    'a small-caps run that opens on a lowercase letter': [
+      { text: 'opening', fontSize: 20, cap: 'small' },
+    ],
+    'raised and lowered text': [
+      { text: 'x', fontSize: 18 },
+      { text: '2', fontSize: 18, baseline: 30 },
+      { text: 'i', fontSize: 11, baseline: -25 },
+    ],
+    'a size between two halves': [{ text: '크기', fontSize: 30.24 }],
+    'a light family set in bold': [
+      { text: 'Light', fontSize: 18, fontFamily: 'Somewhat Light', bold: true },
+    ],
+    'spaces around a break': [
+      { text: '첫 줄  ', fontSize: 18 },
+      { text: '\n' },
+      { text: '  둘째 줄 ', fontSize: 18 },
+    ],
+  }
+  it.each(Object.entries(texts))('%s', (_name, runs) => {
+    const said = (rs: Paragraph['runs']) =>
+      rs.map((r) => (r.text === '\n' ? '\n' : [r.text, r.fontSize, !!r.bold, !!r.italic, r.cap]))
+    for (const width of [40, 75, 130, 300, 800]) {
+      const old: Paragraph[] = [{ runs }, { runs: [{ text: '다음 문단', fontSize: 18 }] }]
+      const next = applyEditParagraphs(old, roundTrip(old, width))
+      expect(next.map((p) => said(p.runs))).toEqual(old.map((p) => said(p.runs)))
+    }
+    // Text shrunk to fit is drawn in whole points
+    for (const fontScale of [0.925, 0.775, 0.4]) {
+      const old: Paragraph[] = [{ runs }]
+      const text = layoutText({
+        body: { paragraphs: old, insets: NO_INSETS, autofit: 'shrink', fontScale },
+        boxWidthPx: 800,
+        boxHeightPx: 400,
+        metrics,
+        vp,
+      })
+      expect(text.fontScale).toBe(fontScale)
+      const div = document.createElement('div')
+      populateEditorDom(div, text.lines)
+      const next = applyEditParagraphs(old, extractParagraphs(div, fontScale))
+      expect(said(next[0]!.runs)).toEqual(said(runs))
+    }
+  })
+
+  describe('a blank paragraph', () => {
+    const looks: Record<string, Partial<Paragraph['runs'][number]>> = {
+      plain: {},
+      bold: { bold: true },
+      'italic and underlined': { italic: true, underline: true },
+      'struck out': { strike: true },
+      raised: { baseline: 30 },
+      'highlighted, of another size and font': {
+        highlight: '#FFFF00',
+        fontSize: 30.24,
+        fontFamily: 'Somewhat Light',
+        bold: true,
+      },
+    }
+    const blank = (look: Partial<Paragraph['runs'][number]>): Paragraph[] => [
+      { runs: [{ text: '앞 문단', fontSize: 18, color: '#111111' }] },
+      { runs: [{ text: '', paraMark: true, fontSize: 18, color: '#445566', ...look }] },
+      { runs: [{ text: '뒤 문단', fontSize: 18, color: '#111111' }] },
+    ]
+    const said = (run: Paragraph['runs'][number]) =>
+      JSON.parse(JSON.stringify({ underline: false, strike: false, ...run }))
+
+    it.each(Object.entries(looks))('%s: stays its mark', (_name, look) => {
+      const old = blank(look)
+      const next = applyEditParagraphs(old, roundTrip(old))
+      expect(said(next[1]!.runs[0]!)).toMatchObject(said(old[1]!.runs[0]!))
+      expect(next[1]!.runs).toHaveLength(1)
+    })
+
+    it.each(Object.entries(looks))('%s: gives its look to what is typed there', (_name, look) => {
+      const old = blank(look)
+      const div = document.createElement('div')
+      populateEditorDom(div, layout(old).lines)
+      // Chromium takes the placeholder out and puts the text where the caret stands
+      const br = div.children[1]!.querySelector('br')!
+      br.replaceWith(document.createTextNode('새 글'))
+      const [run, ...rest] = applyEditParagraphs(old, extractParagraphs(div, 1))[1]!.runs
+      const { paraMark: _mark, ...mark } = old[1]!.runs[0]!
+      expect(said(run!)).toMatchObject(said({ ...mark, text: '새 글' }))
+      expect(run!.paraMark).toBeUndefined()
+      expect(rest).toEqual([])
+    })
+
+    it('broken off a line goes on in the look of its text', () => {
+      const old: Paragraph[] = [{ runs: [{ text: '굵은 글', fontSize: 18, bold: true }] }]
+      const div = document.createElement('div')
+      populateEditorDom(div, layout(old).lines)
+      // What Enter at the end of a line leaves
+      const second = div.firstElementChild!.cloneNode(true) as HTMLElement
+      second.querySelector('[data-run-container]')!.innerHTML = '<br>'
+      div.appendChild(second)
+      const next = applyEditParagraphs(old, extractParagraphs(div, 1))
+      expect(next.map((p) => p.runs.map((r) => [r.text, r.bold]))).toEqual([
+        [['굵은 글', true]],
+        [['', true]],
+      ])
+    })
+  })
+
+  it('shows see-through text as it is and leaves its opacity alone', () => {
+    const old: Paragraph[] = [{ runs: [{ text: '옅은 글', fontSize: 18, color: '#11223380' }] }]
+    const div = document.createElement('div')
+    populateEditorDom(div, layout(old).lines)
+    const run = div.querySelector<HTMLElement>('[data-run-container]')!
+    expect(run.style.color).toMatch(/^rgba\(17, 34, 51, 0\.50?\d*\)$/)
+    const next = applyEditParagraphs(old, extractParagraphs(div, 1))
+    expect(next[0]!.runs[0]!.color).toBe('#11223380')
+  })
+
+  it('shows capitals without holding them', () => {
+    const div = document.createElement('div')
+    populateEditorDom(div, layout([{ runs: [{ text: 'Hello', fontSize: 18, cap: 'all' }] }]).lines)
+    const run = div.querySelector<HTMLElement>('[data-run-container]')!
+    expect(run.textContent).toBe('Hello')
+    expect(run.style.textTransform).toBe('uppercase')
+  })
+})
+
 describe('per-paragraph format on the editing selection', () => {
   const HEADING_AND_BODY: Paragraph[] = [
     { runs: [{ text: '智能教务', fontSize: 16, bold: true }], pPrExplicit: {} },
@@ -1083,6 +1229,14 @@ describe('per-paragraph format on the editing selection', () => {
     populateEditorDom(div, layout(paragraphs).lines)
     return div
   }
+
+  it('populate keeps the right indent the lines were wrapped at', () => {
+    const div = populate([{ runs: [{ text: '오른쪽' }], marR: 228600 }, { runs: [{ text: '끝' }] }])
+    const blocks = div.querySelectorAll<HTMLElement>('[data-src-para]')
+    expect(parseFloat(blocks[0]!.style.marginRight)).toBeGreaterThan(0)
+    expect(blocks[1]!.style.marginRight).toBe('')
+    div.remove()
+  })
 
   it('populate marks the original bullet kind per paragraph (toggle-off reference)', () => {
     const div = populate(HEADING_AND_BODY)
@@ -1245,124 +1399,66 @@ describe('run hyperlinks: overlay round-trip + merge semantics', () => {
 })
 
 describe('vertical text editing (bodyPr vert)', () => {
-  const vertLayout = (paragraphs: Paragraph[]) =>
+  const vertLayout = (paragraphs: Paragraph[], vert: 'vert' | 'eaVert' | 'wordArtVert') =>
     layoutText({
-      body: { paragraphs, insets: NO_INSETS, vert: 'vert' },
+      body: { paragraphs, insets: NO_INSETS, vert },
       boxWidthPx: 96,
       boxHeightPx: 104,
       metrics,
       vp,
     })
-
-  it('column fragments round-trip back to the source paragraph text', () => {
+  const text = '上建设潇洒历史'
+  const roundTrip = (lines: TextLine[], flow: EditorFlow) => {
     const div = document.createElement('div')
-    document.body.appendChild(div)
-    const text = '上建设潇洒历史'
-    const lines = vertLayout([{ runs: [{ text }] }]).lines
-    expect(lines.length).toBeGreaterThan(1) // the narrow box splits the paragraph into columns
-    populateEditorDom(div, lines, 0, undefined, true)
+    populateEditorDom(div, lines, { flow })
     // One DOM paragraph per source paragraph, not one per layout column
     expect(div.children.length).toBe(1)
-    const out = extractParagraphs(div, 1)
-    expect(out.map((p) => p.runs.map((r) => r.text).join('')).join('\n')).toBe(text)
-    div.remove()
-  })
+    return extractParagraphs(div, 1)
+      .map((p) => p.runs.map((r) => r.text).join(''))
+      .join('\n')
+  }
 
-  it('eaVert cells carry the engine pitch as letter-spacing (CSS advances 1em, the canvas by the step of the face)', () => {
-    // A face whose letters step by 1.2em: each upright cell must gain 0.2em after it; its ink
-    // drops by the baseline − 0.88em (the canvas draws at the cell baseline)
-    const cjkMetrics: typeof metrics = Object.assign(Object.create(metrics), {
-      upright: (_ch: string, st: { fontSizePx: number }) => ({
-        advance: st.fontSizePx * 1.2,
-        down: st.fontSizePx,
-        across: -st.fontSizePx / 2,
-      }),
-    })
-    const lines = layoutText({
-      body: {
-        paragraphs: [{ runs: [{ text: '\u5149\u74f6\u9152 2024', fontSize: 30 }] }],
-        insets: NO_INSETS,
-        vert: 'eaVert',
-      },
-      boxWidthPx: 400,
-      boxHeightPx: 400,
-      metrics: cjkMetrics,
-      vp,
-    }).lines
-    const div = document.createElement('div')
-    document.body.appendChild(div)
-    populateEditorDom(div, lines, 0, undefined, true)
-    const frags = [...div.querySelectorAll<HTMLElement>('[data-layout-fragment]')]
-    const px = lines[0]!.runs[0]!.fontSizePx
-    const cjk = frags.filter((f) => /[\u4e00-\u9fff]/.test(f.textContent ?? ''))
-    expect(cjk).toHaveLength(3)
-    for (const f of cjk) {
-      expect(parseFloat(f.style.letterSpacing)).toBeCloseTo(px * 0.2, 3)
-      expect(f.style.position).toBe('relative')
-      expect(parseFloat(f.style.top)).toBeCloseTo(px * 0.12, 3)
+  it('gives back the text of every kind of vertical box', () => {
+    for (const vert of ['vert', 'eaVert'] as const) {
+      const out = vertLayout([{ runs: [{ text }] }], vert)
+      expect(out.levelLines!.length).toBeGreaterThan(1) // the narrow box splits the paragraph
+      expect(roundTrip(out.levelLines!, vert === 'vert' ? 'level' : 'columns')).toBe(text)
     }
-    // the rotated Latin word advances by its own width on both sides: no spacing, no drop
-    const latin = frags.find((f) => f.textContent === '2024')!
-    expect(latin.style.letterSpacing).toBe('')
-    expect(latin.style.top).toBe('')
-    // mixed sizes in one column: each cell's pitch is its own step, not the baseline delta
-    populateEditorDom(
-      div,
-      layoutText({
-        body: {
-          paragraphs: [
-            {
-              runs: [
-                { text: '\u5149', fontSize: 30 },
-                { text: '\u74f6\u9152', fontSize: 15 },
-              ],
-            },
-          ],
-          insets: NO_INSETS,
-          vert: 'eaVert',
-        },
-        boxWidthPx: 400,
-        boxHeightPx: 400,
-        metrics: cjkMetrics,
-        vp,
-      }).lines,
-      0,
-      undefined,
-      true,
-    )
-    const mixed = [...div.querySelectorAll<HTMLElement>('[data-layout-fragment]')].map((f) =>
-      parseFloat(f.style.letterSpacing),
-    )
-    expect(mixed[0]).toBeCloseTo(px * 0.2, 3)
-    expect(mixed[1]).toBeCloseTo((px / 2) * 0.2, 3)
-    expect(mixed[2]).toBeCloseTo((px / 2) * 0.2, 3)
-    // the horizontal editor never gets the synthetic spacing
-    populateEditorDom(div, layout([{ runs: [{ text: '\u5149\u74f6\u9152', fontSize: 30 }] }]).lines)
-    expect(
-      [...div.querySelectorAll<HTMLElement>('[data-layout-fragment]')].every(
-        (f) => f.style.letterSpacing === '',
-      ),
-    ).toBe(true)
-    div.remove()
+    expect(roundTrip(vertLayout([{ runs: [{ text }] }], 'wordArtVert').lines, 'stack')).toBe(text)
   })
 
-  it('skips horizontal-flow metric baking (line-height, gaps, fixed advances)', () => {
+  it('spaces columns by the lines they are laid out in, along the text', () => {
+    const paragraphs: Paragraph[] = [
+      { runs: [{ text: '上建', fontSize: 20 }] },
+      { runs: [{ text: '设潇', fontSize: 20 }], spaceBefore: 6 },
+    ]
+    const lines = vertLayout(paragraphs, 'eaVert').levelLines!
     const div = document.createElement('div')
-    document.body.appendChild(div)
-    populateEditorDom(
-      div,
-      vertLayout([{ runs: [{ text: '上建设潇洒历史' }] }]).lines,
-      0,
-      undefined,
-      true,
+    populateEditorDom(div, lines, { flow: 'columns' })
+    const second = div.children[1] as HTMLElement
+    const gap = lines[1]!.top - lines[0]!.top - lines[0]!.height
+    expect(gap).toBeGreaterThan(0)
+    expect(parseFloat(second.style.marginBlockStart)).toBeCloseTo(gap, 3)
+    expect(parseFloat(second.style.lineHeight)).toBeCloseTo(lines[1]!.height, 3)
+    // a fragment is as long down the column as the letters were set
+    const fragments = [...div.querySelectorAll<HTMLElement>('[data-layout-fragment]')]
+    const runs = lines.flatMap((l) => l.runs)
+    expect(fragments).toHaveLength(runs.length)
+    fragments.forEach((f, i) =>
+      expect(parseFloat(f.style.inlineSize)).toBeCloseTo(runs[i]!.widthPx, 3),
     )
+  })
+
+  it('leaves stacked letters to the browser, but for the step between them', () => {
+    const div = document.createElement('div')
+    const lines = vertLayout([{ runs: [{ text }] }], 'wordArtVert').lines
+    populateEditorDom(div, lines, { flow: 'stack' })
     const p = div.firstElementChild as HTMLElement
     expect(p.style.lineHeight).toBe('')
     expect(p.style.marginTop).toBe('')
     const fragments = [...div.querySelectorAll<HTMLElement>('[data-layout-fragment]')]
     expect(fragments.length).toBeGreaterThan(0)
     expect(fragments.every((f) => f.style.width === '' && f.style.display === '')).toBe(true)
-    div.remove()
   })
 })
 

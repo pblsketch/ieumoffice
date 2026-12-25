@@ -1411,8 +1411,9 @@ export interface SlidesApi {
   /** Korean name and Hangul coverage of the enumerated families (read from the font
    *  files); families that are not Korean are left out */
   fontFamilyInfo: (families: readonly string[]) => Promise<Array<[string, FontFamilyInfo]>>
-  /** Office-private faces referenced by layouts so far; the renderer registers them as FontFaces
-   *  (files invisible to Chromium — DFonts/cloud fonts), so drawing uses the measuring font. */
+  /** Faces referenced by layouts so far, so that drawing uses the measuring font: private ones
+   *  (files invisible to Chromium — DFonts/cloud fonts), which the renderer registers as
+   *  FontFaces, and `installed` ones, which it registers where the page cannot draw them by name. */
   privateFontFaces: () => Promise<
     Array<{
       id: string
@@ -1422,6 +1423,9 @@ export interface SlidesApi {
       weight?: string
       /** the file face the id serves now; changes when an installed font replaces a deck subset */
       src: string
+      installed?: true
+      /** it carries pictures of its letters for small sizes, by which the page may set its text */
+      strikes?: true
     }>
   >
   /** Single-face sfnt bytes for one private face (null = gone/unreadable) */

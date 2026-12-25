@@ -36,6 +36,8 @@ import {
   parseDefRPrStyle,
   placeholderStyleChain,
   mergeTextStyleChain,
+  charsetScript,
+  type EaCharset,
   type BodyFlow,
   type PlaceholderMap,
   type MasterTextStyles,
@@ -83,12 +85,7 @@ import {
   type TablePartStyle,
   type TableStyleFlags,
 } from './table-style'
-import {
-  decodeNumericCharRefs,
-  escapeXmlText,
-  isObjectBlock,
-  percentPoints,
-} from './xml-utils'
+import { decodeNumericCharRefs, escapeXmlText, isObjectBlock, percentPoints } from './xml-utils'
 
 export { isObjectBlock }
 import { readRedactLabel } from './redaction-xml'
@@ -4222,6 +4219,7 @@ function parseParagraph(
   const hasMarR = marRRaw != null && !Number.isNaN(marRRaw)
   const hasIndent = indentRaw != null && !Number.isNaN(indentRaw)
   const marL = hasMarL ? marLRaw : dflt?.marL
+  const marR = hasMarR ? marRRaw : dflt?.marR
   const indent = hasIndent ? indentRaw : dflt?.indent
 
   // rtl attribute: "1"/"true" and "0"/"false" are both explicit (an explicit LTR base
@@ -4282,7 +4280,7 @@ function parseParagraph(
     ...(spaceAfterPct != null ? { spaceAfterPct } : {}),
     ...(effBullet ? { bullet: effBullet } : {}),
     ...(marL != null ? { marL } : {}),
-    ...(hasMarR ? { marR: marRRaw } : {}),
+    ...(marR != null ? { marR } : {}),
     ...(indent != null ? { indent } : {}),
     ...(dflt?.tabStops ? { tabStops: dflt.tabStops } : {}),
     ...(dflt?.defTabSz != null ? { defTabSz: dflt.defTabSz } : {}),
@@ -4452,42 +4450,25 @@ function parseRun(r: any, ctx: ParseContext, dflt?: LevelTextStyle): TextRun {
     ) ?? dflt?.csFont
   const sym = resolveFontRef(rPr['a:sym']?.['@_typeface'], ctx.theme)
   // Symbol-slot characters (Wingdings dots/checkmarks stored as U+F0xx PUA) draw with a:sym,
-  // not the latin font; applied when the run is entirely PUA (the common single-glyph case)
+  // not the latin font: `fontFamily` when the run has nothing but them and blanks, which are set
+  // in the Latin face all the same, else `symFamily`
   const puaOnly =
     sym != null && /^[\uf000-\uf0ff]+$/.test(text.replace(/\s+/g, '')) && !!text.trim()
+  const symFamily = !puaOnly && sym != null && /[\uf000-\uf0ff]/.test(text) ? sym : undefined
   // Substitution script hint (PowerPoint order): the altLang/lang CJK tag first,
   // then the @charset declared on the bucket the family came from (own rPr only)
-  const CHARSET_SCRIPT: Record<number, 'ja' | 'ko' | 'sc' | 'tc'> = {
-    128: 'ja', // SHIFTJIS
-    129: 'ko', // HANGUL
-    130: 'ko', // JOHAB
-    134: 'sc', // GB2312
-    136: 'tc', // CHINESEBIG5
-  }
-  const charsetOf = (bucket: string): ('ja' | 'ko' | 'sc' | 'tc') | undefined => {
-    if (langScript) return langScript
-    if (rPr[bucket]?.['@_typeface'] == null) return undefined
-    const v = rPr[bucket]['@_charset']
-    if (v == null) return undefined
-    const n = parseInt(String(v), 10)
-    return Number.isFinite(n) ? CHARSET_SCRIPT[n & 0xff] : undefined
-  }
+  const charsetOf = (bucket: string): EaCharset | undefined =>
+    langScript ?? charsetScript(rPr[bucket])
   // Pick the bucket by script: complex script → a:cs, CJK → a:ea, otherwise → a:latin; fall back through buckets when missing
   // Declared @charset alone (no lang): what PowerPoint consults for Latin text in a missing face
-  const charsetAttrOf = (bucket: string): ('ja' | 'ko' | 'sc' | 'tc') | undefined => {
-    const v = rPr[bucket]?.['@_charset']
-    if (rPr[bucket]?.['@_typeface'] == null || v == null) return undefined
-    const n = parseInt(String(v), 10)
-    return Number.isFinite(n) ? CHARSET_SCRIPT[n & 0xff] : undefined
-  }
+  const latinScript =
+    rPr['a:latin']?.['@_typeface'] != null ? charsetScript(rPr['a:latin']) : dflt?.latinScript
   const csPair =
-    cs != null ? { f: cs, cset: charsetOf('a:cs'), decl: charsetAttrOf('a:cs') } : undefined
+    cs != null ? { f: cs, cset: charsetOf('a:cs'), decl: charsetScript(rPr['a:cs']) } : undefined
   const eaPair =
-    ea != null ? { f: ea, cset: charsetOf('a:ea'), decl: charsetAttrOf('a:ea') } : undefined
+    ea != null ? { f: ea, cset: charsetOf('a:ea'), decl: charsetScript(rPr['a:ea']) } : undefined
   const latinPair =
-    latin != null
-      ? { f: latin, cset: charsetOf('a:latin'), decl: charsetAttrOf('a:latin') }
-      : undefined
+    latin != null ? { f: latin, cset: charsetOf('a:latin'), decl: latinScript } : undefined
   const picked = puaOnly
     ? { f: sym, cset: undefined, decl: undefined }
     : CS_RE.test(text)
@@ -4497,8 +4478,10 @@ function parseRun(r: any, ctx: ParseContext, dflt?: LevelTextStyle): TextRun {
         : (latinPair ?? eaPair)
   const fontFamily = picked?.f
   // Only ea-bucket runs record it: complex-script runs keep a:cs for everything non-wide
+  const latinBeside = puaOnly ? /\s/.test(text) : !!picked && picked === eaPair
   const latinFamily =
-    picked && picked === eaPair && latinPair && latinPair.f !== picked.f ? latinPair.f : undefined
+    latinBeside && latinPair && latinPair.f !== picked?.f ? latinPair.f : undefined
+  const latinScriptHint = latinBeside && latinPair ? latinScript : undefined
   const eaFamily =
     picked && picked === latinPair && eaPair && eaPair.f !== picked.f && EA_SYMBOLS_RE.test(text)
       ? eaPair.f
@@ -4614,7 +4597,9 @@ function parseRun(r: any, ctx: ParseContext, dflt?: LevelTextStyle): TextRun {
     fontFamily,
     ...(latinFamily ? { latinFamily } : {}),
     ...(eaFamily ? { eaFamily } : {}),
+    ...(symFamily ? { symFamily } : {}),
     ...(fontScriptHint != null ? { fontScriptHint } : {}),
+    ...(latinScriptHint != null ? { latinScriptHint } : {}),
     ...(eaLang ? { eaLang } : {}),
     ...(rPr['@_lang'] != null ? { lang: String(rPr['@_lang']) } : {}),
     ...(rPr['@_altLang'] != null ? { altLang: String(rPr['@_altLang']) } : {}),

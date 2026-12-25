@@ -9588,9 +9588,10 @@ body.show-curtain::after {
 .slide-text-editor > div[data-bullet-text]::before {
   content: attr(data-bullet-text);
   display: inline-block;
-  /* hangs into the left margin like the canvas bullet; the width past the hang pushes the text */
-  margin-left: calc(-1 * var(--bullet-hang));
-  width: var(--bullet-w);
+  /* hangs into the margin before the text like the canvas bullet; the width past the hang pushes
+     the text. By the direction of the text: the lines of eaVert run down */
+  margin-inline-start: calc(-1 * var(--bullet-hang));
+  inline-size: var(--bullet-w);
   /* zero line box: a glyph larger than the text keeps the baseline without growing the line */
   line-height: 0;
   font-family: var(--bullet-font, inherit);
@@ -9604,12 +9605,18 @@ body.show-curtain::after {
 .slide-text-editor > div[data-bullet-img] {
   position: relative;
 }
+/* A fragment is a box of its own (inline-block): the underline of its run does not reach into it,
+   and the first-line indent of its paragraph would */
+.slide-text-editor [data-layout-fragment] {
+  text-decoration: inherit;
+  text-indent: 0;
+}
 /* Picture bullet: the ::before (an invisible glyph) reserves the hanging indent, the ::after paints the image */
 .slide-text-editor > div[data-bullet-img]::after {
   content: '';
   position: absolute;
-  left: var(--bullet-x);
-  top: var(--bullet-y);
+  inset-inline-start: var(--bullet-x);
+  inset-block-start: var(--bullet-y);
   width: var(--bullet-img-w);
   height: var(--bullet-h);
   background: var(--bullet-img) center / contain no-repeat;

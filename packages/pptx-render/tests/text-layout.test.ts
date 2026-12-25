@@ -1653,6 +1653,20 @@ describe('paragraph marR / tab stops / dash & wide-space wrapping', () => {
     expect(lines[0]!.trailingText).toBe('\t')
   })
 
+  it('text that does not wrap is aligned with the spaces it ends in', () => {
+    // PowerPoint, centred over 200pt: three letters of 20pt at 70pt, with five spaces after at 52.5
+    const left = (text: string, wrap: boolean) =>
+      layoutText({
+        body: body({ wrap, paragraphs: [{ runs: [{ text, fontSize: 20 }], align: 'center' }] }),
+        boxWidthPx: 400,
+        boxHeightPx: 100,
+        metrics: new HeuristicMetrics(),
+        vp,
+      }).lines[0]!.runs[0]!.x
+    expect(left('가나다     ', true)).toBeCloseTo(left('가나다', true), 6)
+    expect(left('가나다     ', false)).toBeLessThan(left('가나다', false) - 5)
+  })
+
   it('breaks after a dash instead of mid-word', () => {
     const p: Paragraph = { runs: [{ text: 'Cloud–Edge', fontSize: 18 }] }
     const lines = lay([p], 100).lines

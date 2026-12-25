@@ -15,6 +15,7 @@
  *      switches to exact metrics automatically.
  */
 
+import type { BoldStep } from './bold-step'
 import type { VerticalForm } from './vertical-forms'
 
 export interface RunStyle {
@@ -35,6 +36,9 @@ export interface RunStyle {
    *  its name looks CJK (PowerPoint picks the substitute per character script — prod_026's
    *  "ISO 45001" in a missing NanumSquare face sets in Calibri, not Malgun) */
   latinOnly?: boolean
+  /** The face lacks these characters, and this font has them (FontMetricsProvider.standIn). Their
+   *  widths are its own; the line is still set in the face. */
+  standIn?: string
   /**
    * Withheld from the model: the label is all a model ever sees in place of the
    * run's words. Carried on the style so every token a run splits into inherits
@@ -98,6 +102,20 @@ export interface FontMetricsProvider {
   kernPair?(left: string, right: string, style: RunStyle): number | null
   /** Whether the style's face has a glyph for the character. Unimplemented = it has. */
   covers?(char: string, style: RunStyle): boolean
+  /** The font a character is taken from that the style's face lacks; undefined when the face has
+   *  it, or no font at hand does. Unimplemented = the caller looks in the run's other face. */
+  standIn?(char: string, style: RunStyle): string | undefined
+  /** Whether bold text of this style has to be made from a face that is not bold. PowerPoint steps
+   *  its letters by rules of its own then (bold-step.ts), which `measure` follows: what the
+   *  browser draws has to be spread to that width. */
+  thickens?(style: RunStyle): boolean
+  /** Width of a space between two Hangul syllables, in a face that has one of its own for it
+   *  (Noto Sans KR: 0.28em for 0.224em); undefined for any other. */
+  hangulSpace?(style: RunStyle): number | undefined
+  /** Missing fonts are replaced as PowerPoint for Windows does it: their text is kerned like any
+   *  other, and a name that says heavy ("Futura Black") does not make it bold. Unset = as
+   *  PowerPoint for Mac does. */
+  readonly replacesLikeWindows?: boolean
   /** Changes when a width asked for before may be different now (fonts arriving late). */
   widthsVersion?(): number
   /**
@@ -111,9 +129,10 @@ export interface FontMetricsProvider {
   displayFamily?(style: RunStyle, text?: string): string
   /**
    * True when the requested family is missing and a same-script/class font was
-   * substituted. PowerPoint never kerns substituted text, so layout drops kerning for
-   * these runs. Metric-compatible alias resolutions (Calibri→Carlito) are NOT
-   * substitutions — PowerPoint has those fonts and kerns them. Unimplemented = never.
+   * substituted. PowerPoint for Mac never kerns substituted text, so layout drops kerning for
+   * these runs (not with replacesLikeWindows). Metric-compatible alias resolutions
+   * (Calibri→Carlito) are NOT substitutions — PowerPoint has those fonts and kerns them.
+   * Unimplemented = never.
    */
   substituted?(style: RunStyle): boolean
   /**
@@ -168,7 +187,7 @@ function typesetWidths(style: RunStyle, metrics: FontMetricsProvider): Map<strin
   let entry = typesetCache.get(metrics)
   if (!entry || entry.version !== version)
     typesetCache.set(metrics, (entry = { version, styles: new Map() }))
-  const key = `${style.fontFamily}|${style.fontSizePx}|${style.unitPx}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}${style.latinOnly ? 1 : 0}|${style.substScript ?? ''}|${style.eaLang ?? ''}`
+  const key = `${style.fontFamily}|${style.fontSizePx}|${style.unitPx}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}${style.latinOnly ? 1 : 0}|${style.substScript ?? ''}|${style.eaLang ?? ''}|${style.standIn ?? ''}`
   let widths = entry.styles.get(key)
   if (!widths) entry.styles.set(key, (widths = new Map()))
   return widths
@@ -343,7 +362,27 @@ export interface OpentypeFontLike {
   /** What the `kern` table adds between two characters (font units); null without a table.
    *  Unset = read from `kerningPairs`. */
   kernValue?(left: string, right: string): number | null
+  /** On a face whose letters are thickened for the style it was resolved for */
+  boldStep?: BoldStep
+  /** The space it has for Korean text (font units), see hangul-space.ts */
+  hangulSpace?: number
 }
+
+/** Width of text in a face, `px` being what its own advances add up to: letters it has to make
+ *  bold step differently. */
+export function boldWidth(
+  px: number,
+  text: string,
+  style: RunStyle,
+  font: OpentypeFontLike | undefined,
+): number {
+  if (!font?.boldStep || !px) return px
+  const unit = style.fontSizePx / font.unitsPerEm
+  return font.boldStep(px / unit, graphemes(text).length) * unit
+}
+
+/** Says which form of a character is meant, and takes no room */
+const VARIATION_RE = /[\ufe00-\ufe0f]/g
 
 const kernReaders = new WeakMap<object, (left: string, right: string) => number | null>()
 
@@ -476,9 +515,20 @@ export class OpentypeMetrics implements FontMetricsProvider {
     return !font?.charToGlyphIndex || font.charToGlyphIndex(char) !== 0
   }
 
+  thickens(style: RunStyle): boolean {
+    return !!this.fontResolver(style)?.boldStep
+  }
+
+  hangulSpace(style: RunStyle): number | undefined {
+    const font = this.fontResolver(style)
+    if (font?.hangulSpace === undefined) return undefined
+    return boldWidth((font.hangulSpace / font.unitsPerEm) * style.fontSizePx, ' ', style, font)
+  }
+
   measure(text: string, style: RunStyle): number {
     const font = this.fontResolver(style)
     if (!font) return this.fallback.measure(text, style)
+    text = text.replace(VARIATION_RE, '')
     try {
       // Missing-glyph guard: if any character has no glyph (e.g. CJK landing on a Latin
       // font) → fall back to heuristics for the whole run, so advance=0 doesn't make
@@ -488,7 +538,8 @@ export class OpentypeMetrics implements FontMetricsProvider {
           if (font.charToGlyphIndex(ch) === 0) return this.fallback.measure(text, style)
         }
       }
-      return font.getAdvanceWidth(text, style.fontSizePx, { kerning: style.kerning !== false })
+      const px = font.getAdvanceWidth(text, style.fontSizePx, { kerning: style.kerning !== false })
+      return boldWidth(px, text, style, font)
     } catch {
       return this.fallback.measure(text, style)
     }

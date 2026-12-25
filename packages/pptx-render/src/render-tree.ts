@@ -203,8 +203,12 @@ export interface GlyphRun {
   underlineColor?: string
   /** Two strike lines (strike="dblStrike") */
   strikeDouble?: boolean
-  /** Casing the run is shown in; `text` is already cased, `srcText` is what the file holds */
+  /** Whether the file has the run bold, where it is drawn otherwise: a light face made bold is about
+   *  a regular one */
+  srcBold?: boolean
+  /** Casing the run is shown in; `text` is already cased */
   cap?: 'small' | 'all'
+  /** What the file holds where that is not `text`: cased text, no-break spaces, Symbol letters */
   srcText?: string
   /** Small caps: a lowercase stretch, set at the reduced size */
   capLower?: boolean
@@ -226,6 +230,11 @@ export interface GlyphRun {
   logicalOrder?: number
   /** Letter spacing (px, appended after each char, may be negative; maps to <a:rPr spc>, fed to canvas letterSpacing by the renderer) */
   letterSpacingPx?: number
+  /** How wide the letters are set (px, without letter spacing) where the browser draws them at
+   *  another width: in a face that has to be made bold. The renderer spreads them to it. */
+  setWidthPx?: number
+  /** The font these characters are drawn in: `fontFamily` has no glyph for them */
+  standIn?: string
   /** Kern pairs disabled (fontSize below the rPr kern threshold): the draw layer must not kern either */
   kerningOff?: boolean
   /** Text outline (<a:rPr><a:ln>, commonly used by WordArt) */
@@ -293,6 +302,9 @@ export interface GlyphRun {
   link?: string
   /** The run font's real ascent (px); used by the renderer for baseline→top conversion (falls back to 0.8em) */
   ascentPx?: number
+  /** A stacked letter (wordArtVert): how far below the start of its cell its face puts it by its
+   *  own vertical metrics (px). It is drawn at baselineY; the editor's text goes by the face. */
+  faceDownPx?: number
 }
 
 /** A laid-out line of text. */
@@ -310,6 +322,8 @@ export interface TextLine {
   trailingSpace?: boolean
   /** The exact swallowed whitespace (spaces / U+3000 / tabs); absent on stored decks → a single space */
   trailingText?: string
+  /** The same, run by run: not drawn, only to read the text back (source-text.ts) */
+  trailingRuns?: GlyphRun[]
   /** The line ends with an <a:br/> soft break; value = the sentinel run's model index (the editor round-trips soft breaks with it) */
   softBreakAfter?: number
   /** Paragraph horizontal alignment (editor display) */
@@ -320,6 +334,8 @@ export interface TextLine {
   level?: number
   /** Paragraph left margin in px (editor display: body text starts here, not at the inset edge) */
   marLPx?: number
+  /** Paragraph right indent marR (px) */
+  marRPx?: number
   /** First-line indent in px (editor display; only applies when the paragraph has no bullet) */
   indentPx?: number
   /** On a paragraph's first line: its format in file units (Font / Paragraph dialogs) */
@@ -374,6 +390,9 @@ export interface RenderTextLayout {
    * wordArtVert keeps Latin upright too). vert/vert270: whole-block rotation (lines keep
    * pre-rotation tops/heights; every run carries rotate90/rotate270). */
   vert?: 'eaVert' | 'vert' | 'vert270' | 'wordArtVert'
+  /** vert, vert270 and eaVert: the lines before the turn, as level text in a box as wide as this
+   * one is high, from the top left of its content area. Text is edited by these. */
+  levelLines?: TextLine[]
   /** WordArt text extrusion: glyphs get offset copies in this color behind them (px) */
   extrusion?: { color: string; dx: number; dy: number }
   /** WordArt envelope warp: the renderer bends glyphs along the preset's curves */

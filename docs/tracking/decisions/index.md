@@ -262,3 +262,4 @@
 | [0268](0268-voice-note-pad-and-tables.md)                     | 녹음하면서 적는 노트는 문단 하나가 메모 하나이고, 녹취록 표(엑셀·CSV)는 앱이 만든다                               | 2026-12-25 |
 | [0269](0269-epub-pictures.md)                                 | EPUB 편집기의 AI가 삽화를 만들어 책에 넣고, 엔진의 저장이 새 그림을 더한다                                        | 2026-12-25 |
 | [0274](0274-slides-engine-upstream-and-text-language.md)      | 슬라이드 엔진을 원본 최신과 맞추고, 쓰는 글에 언어 표시를 넣는다                                                  | 2026-12-25 |
+| [0277](0277-slide-text-by-measured-powerpoint-rules.md)       | 슬라이드의 글 배치는 Windows용 PowerPoint에서 잰 규칙을 따른다                                                    | 2026-12-26 |

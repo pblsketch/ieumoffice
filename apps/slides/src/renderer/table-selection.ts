@@ -1,7 +1,12 @@
 /**
  * Pure table cell selection, navigation, formatting, clipboard TSV, and merge helpers.
  */
-import type { TableRenderNode, TextLine } from '@genoffice/pptx-render'
+import {
+  SMALL_CAP_SCALE,
+  sourcePieces,
+  type TableRenderNode,
+  type TextLine,
+} from '@genoffice/pptx-render'
 import {
   applyFontSizeStep,
   DEFAULT_FONT_SIZE_PT,
@@ -294,30 +299,15 @@ interface CellSeg {
 
 function cellParaSegs(lines: TextLine[], norm: number): CellSeg[] {
   const segs: CellSeg[] = []
-  lines.forEach((line, li) => {
-    if (li > 0 && lines[li - 1]!.trailingSpace) {
-      const restored = lines[li - 1]!.trailingText ?? ' '
-      const prev = segs[segs.length - 1]
-      if (prev && !prev.br) prev.text += restored
+  for (const { text, srcRun, run, isBreak } of sourcePieces(lines)) {
+    const prev = segs[segs.length - 1]
+    if (isBreak || !run) segs.push({ srcRun, text, br: true })
+    else if (prev && !prev.br && srcRun != null && prev.srcRun === srcRun) prev.text += text
+    else {
+      const px = run.capLower ? run.fontSizePx / SMALL_CAP_SCALE : run.fontSizePx
+      segs.push({ srcRun, text, fontSizePt: Math.round((((px / norm) * 72) / 96) * 2) / 2 })
     }
-    const logical = [...line.runs].sort(
-      (a, b) =>
-        (a.logicalOrder ?? Number.MAX_SAFE_INTEGER) - (b.logicalOrder ?? Number.MAX_SAFE_INTEGER),
-    )
-    for (const run of logical) {
-      if (run.isBullet || run.text === '') continue
-      const prev = segs[segs.length - 1]
-      const pt = Math.round((((run.fontSizePx / norm) * 72) / 96) * 2) / 2
-      if (prev && !prev.br && prev.srcRun != null && prev.srcRun === run.srcRunIdx) {
-        prev.text += run.text
-      } else {
-        segs.push({ srcRun: run.srcRunIdx, text: run.text, fontSizePt: pt })
-      }
-    }
-    if (line.softBreakAfter != null) {
-      segs.push({ srcRun: line.softBreakAfter, text: '\n', br: true })
-    }
-  })
+  }
   return segs
 }
 

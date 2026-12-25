@@ -243,6 +243,8 @@ export interface TextRun {
   /** Resolved a:ea family of a run that draws with a:latin but holds symbols: PowerPoint sets
    *  × ° ■ ① and the curly quotes of East Asian text with it, and any the Latin face lacks */
   eaFamily?: string
+  /** Resolved a:sym family of a run that holds signs of a symbol font (U+F0xx) among other text */
+  symFamily?: string
   /**
    * CJK script hint for substituting fontFamily when it is missing, mirroring
    * PowerPoint: the run's altLang/lang CJK tag wins (prod_043: KR font declared
@@ -251,6 +253,12 @@ export interface TextRun {
    * GB2312 → Microsoft YaHei). Name classification is only the last resort.
    */
   fontScriptHint?: 'ja' | 'ko' | 'sc' | 'tc'
+  /**
+   * The @charset of the a:latin the run's Latin characters are set in, when `fontFamily` came from
+   * another slot. PowerPoint for Windows goes by nothing else to replace a missing Latin face:
+   * Malgun Gothic for charset 129, Calibri for none, whatever the name or the language say.
+   */
+  latinScriptHint?: 'ja' | 'ko' | 'sc' | 'tc'
   /**
    * The run's East Asian language: its own altLang/lang, else the nearest inherited level
    * default that carries a lang. 'none' = tagged with a non-East-Asian language (en-US);

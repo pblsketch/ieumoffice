@@ -39,7 +39,11 @@ function columnPieces(text: string, eaLang: EaLang | undefined): string[] {
   return out
 }
 
-const uprightLetter = (own: FontMetricsProvider, char: string, style: RunStyle): UprightLetter =>
+export const uprightLetter = (
+  own: FontMetricsProvider,
+  char: string,
+  style: RunStyle,
+): UprightLetter =>
   own.upright?.(char, style) ?? uprightByWidth(own.measure(char, style), style.fontSizePx)
 
 const made = new WeakMap<FontMetricsProvider, FontMetricsProvider>()
@@ -100,6 +104,7 @@ export function columnRuns(run: GlyphRun, place: ColumnPlace): GlyphRun[] {
     italic: run.italic,
     unitPx,
     ...(eaLang ? { eaLang } : {}),
+    ...(run.standIn ? { standIn: run.standIn } : {}),
     ...(run.kerningOff ? { kerning: false } : {}),
   }
   const m = own.metrics(style)
@@ -120,7 +125,15 @@ export function columnRuns(run: GlyphRun, place: ColumnPlace): GlyphRun[] {
         : typesetWidth(text, style, column) + spacing * graphemes(text).length
     at += step
     if (!standsUpright(text, eaLang))
-      return { ...run, text, x: foot, baselineY: top + lift, widthPx: step, rotate90: true }
+      return {
+        ...run,
+        text,
+        x: foot,
+        baselineY: top + lift,
+        widthPx: step,
+        ...(run.setWidthPx === undefined ? {} : { setWidthPx: typesetWidth(text, style, own) }),
+        rotate90: true,
+      }
     const letter = uprightLetter(own, text, style)
     const widthPx = own.measure(text, style)
     const x = middle + letter.across

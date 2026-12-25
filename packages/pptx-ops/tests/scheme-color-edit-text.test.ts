@@ -37,6 +37,20 @@ describe('applyEditParagraphs: a theme colour picked in the editor', () => {
   })
 })
 
+describe('applyEditParagraphs: a see-through colour', () => {
+  const old: Paragraph[] = [{ runs: [{ text: 'a', color: '#FFFFFFEB', colorNodeXml: NODE }] }]
+  const edited = (color: string) =>
+    applyEditParagraphs(old, [{ runs: [{ text: 'ab', color, srcRun: 0 }] }])[0]!.runs[0]!
+
+  it('keeps its opacity while the editor shows the colour it had', () => {
+    expect(edited('#ffffff')).toMatchObject({ color: '#FFFFFFEB', colorNodeXml: NODE })
+  })
+
+  it('is replaced by another one', () => {
+    expect(edited('#FF0000').color).toBe('#FF0000')
+  })
+})
+
 describe('applyEditParagraphs: spacing the run inherits', () => {
   const old: Paragraph[] = [{ runs: [{ text: 'a', letterSpacingInherited: 6 }] }]
 

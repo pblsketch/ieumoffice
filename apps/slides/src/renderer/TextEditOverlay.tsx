@@ -6,11 +6,18 @@
  */
 import React, { useEffect, useRef } from 'react'
 import type { EditCaret } from './action-context'
-import { formatAutoNum, DEFAULT_INSETS_EMU, emuToPx, isWideChar } from '@genoffice/pptx-render'
+import {
+  formatAutoNum,
+  DEFAULT_INSETS_EMU,
+  emuToPx,
+  SMALL_CAP_SCALE,
+  sourcePieces,
+} from '@genoffice/pptx-render'
 import type { GlyphRun, ShapeRenderNode, TextLine } from '@genoffice/pptx-render'
 import type { EditParagraph, EditRun, LinkTargetOp } from '../shared/ipc'
 import { decodeLinkTarget, encodeLinkTarget } from '../shared/run-link'
-import { displayFontFamily, konvaBaselineDrop } from './konva-adapter'
+import { displayFontFamily, letterFit } from './konva-adapter'
+import { pinPieces, unpinFar, type EditorFlow, type EditorPiece } from './edit-pin'
 import { ZOOM_PREVIEW_EVENT } from './zoom-preview'
 import {
   applyFontSizeStep,
@@ -118,95 +125,33 @@ function groupLinesToParagraphs(lines: TextLine[]): TextLine[][] {
 }
 
 /** Preserve the layout engine's glyph fragments so the editor uses the same measured advances as canvas.
- * Extraction merges adjacent fragments back into source model runs by srcRunIdx. Trailing spaces swallowed
- * on wrap are restored after the previous fragment; <a:br/> soft breaks are restored as "\n" sentinels. */
+ * Extraction merges adjacent fragments back into source model runs by srcRunIdx. */
 interface EditorSeg {
   run?: GlyphRun
   srcRun?: number
   text: string
-  /** Stacked cell of a vertical column (eaVert/wordArtVert): the engine's advance to the next cell (px) */
+  /** The line the run was laid out in */
+  line?: TextLine
+  /** A letter of stacked text (wordArtVert): the engine's advance to the next one (px) */
   stackAdvPx?: number
-  /** Wrap-swallowed space restored between lines: must flow naturally, never get a fixed advance.
-   * Its run's widthPx excludes this space (the engine strips it before measuring the line), so a
-   * fixed-width fragment would clip it once an edit reflows it into the middle of a line. Under
-   * pre-wrap it hangs invisibly at the original wrap point, so the untouched editor still matches
-   * the canvas. */
+  /** White space the end of a line swallowed: must flow naturally, never get a fixed advance.
+   * The layout left it out before measuring the line, so a fixed-width fragment would clip it once
+   * an edit reflows it into the middle of a line. Under pre-wrap it hangs invisibly at the original
+   * wrap point, so the untouched editor still matches the canvas. */
   natural?: boolean
 }
 
-function editorParaRuns(paraLines: TextLine[], vertical = false): EditorSeg[] {
-  const segs: EditorSeg[] = []
-  paraLines.forEach((line, li) => {
-    if (li > 0 && paraLines[li - 1]!.trailingSpace && segs.length) {
-      const prev = segs[segs.length - 1]!
-      const restored = paraLines[li - 1]!.trailingText ?? ' '
-      if (!vertical && prev.run && !prev.run.rtl) {
-        segs.push({ run: prev.run, srcRun: prev.srcRun, text: restored, natural: true })
-      } else {
-        prev.text += restored
-      }
-    }
-    // Canvas consumes visual bidi order; contentEditable must receive logical source order and
-    // lets Chromium perform bidi shaping/reordering itself.
-    const logicalRuns = [...line.runs].sort(
-      (a, b) =>
-        (a.logicalOrder ?? Number.MAX_SAFE_INTEGER) - (b.logicalOrder ?? Number.MAX_SAFE_INTEGER),
-    )
-    for (const run of logicalRuns) {
-      if (run.isBullet || run.text === '') continue
-      const seg: EditorSeg = { run, srcRun: run.srcRunIdx, text: run.text }
-      // Upright cells advance by the font's line box, not the glyph's 1em: read the pitch back from the column
-      if (vertical && !run.rotate90 && !run.rotate270) {
-        const cellTop = (r: GlyphRun) => r.baselineY - (r.ascentPx ?? r.fontSizePx * 0.8)
-        const next = line.runs[line.runs.indexOf(run) + 1]
-        seg.stackAdvPx = (next ? cellTop(next) : line.top + line.height) - cellTop(run)
-      }
-      segs.push(seg)
-    }
-    if (line.softBreakAfter != null) {
-      segs.push({ srcRun: line.softBreakAfter, text: '\n' })
-    }
+function editorParaRuns(paraLines: TextLine[], stacked = false): EditorSeg[] {
+  return sourcePieces(paraLines).map(({ text, srcRun, run, line, swallowed }): EditorSeg => {
+    if (!run) return { srcRun, text }
+    if (swallowed) return { run, srcRun, text, natural: true }
+    // A stacked letter's cell is taller than the 1em CSS gives it: read the pitch back from the column
+    if (!stacked) return { run, srcRun, text, line }
+    const cellTop = (r: GlyphRun) => r.baselineY - (r.ascentPx ?? r.fontSizePx * 0.8)
+    const next = line.runs[line.runs.indexOf(run) + 1]
+    const stackAdvPx = (next ? cellTop(next) : line.top + line.height) - cellTop(run)
+    return { run, srcRun, text, line, stackAdvPx }
   })
-  return segs
-}
-
-/** Browser inline-box metrics of a font (Chromium: an inline text box is exactly
- * ascent+descent tall, and a zero-size inline-block probe's offsetTop is the baseline).
- * Cached per font. Returns zero heights in layout-less environments (jsdom) — callers
- * skip compensation there. */
-const fontBoxCache = new Map<string, { height: number; ascent: number }>()
-function browserFontBox(
-  family: string,
-  sizePx: number,
-  bold?: boolean,
-  italic?: boolean,
-): { height: number; ascent: number } {
-  const key = `${family}|${Math.round(sizePx * 10)}|${bold ? 'b' : ''}${italic ? 'i' : ''}`
-  const hit = fontBoxCache.get(key)
-  if (hit) return hit
-  const host = document.createElement('div')
-  host.style.cssText =
-    'position:absolute;left:-9999px;top:0;visibility:hidden;line-height:normal;white-space:pre'
-  host.style.fontFamily = family
-  host.style.fontSize = `${sizePx}px`
-  host.style.fontWeight = bold ? 'bold' : 'normal'
-  host.style.fontStyle = italic ? 'italic' : 'normal'
-  const text = document.createElement('span')
-  text.textContent = 'Hg'
-  const probe = document.createElement('span')
-  probe.style.cssText = 'display:inline-block;width:0;height:0'
-  host.append(text, probe)
-  document.body.appendChild(host)
-  const hostTop = host.getBoundingClientRect().top
-  const m = {
-    height: text.getBoundingClientRect().height,
-    // zero-size inline-block: its box top sits exactly on the baseline (fractional,
-    // unlike offsetTop which rounds to whole px)
-    ascent: probe.getBoundingClientRect().top - hostTop,
-  }
-  host.remove()
-  fontBoxCache.set(key, m)
-  return m
 }
 
 /**
@@ -330,6 +275,61 @@ const IMAGE_MIME: Record<string, string> = {
   tiff: 'image/tiff',
 }
 
+/** What holds the text of a model run, and the caret in a blank paragraph: the look of the run.
+ *  A linked one is an <a href>, so that execCommand('unlink') and extraction see it natively. */
+function runSpan(
+  run: GlyphRun,
+  srcRun: number | undefined,
+  para: number,
+  stacked: boolean,
+): HTMLElement {
+  const span = document.createElement(run.link ? 'a' : 'span')
+  span.dataset.runContainer = 'true'
+  span.dataset.runPara = String(para)
+  if (srcRun != null) span.dataset.srcRun = String(srcRun)
+  if (run.link) span.setAttribute('href', run.link)
+  if (run.bold) span.style.fontWeight = 'bold'
+  if (run.srcBold !== undefined) span.dataset.srcBold = run.srcBold ? '1' : '0'
+  if (run.italic) span.style.fontStyle = 'italic'
+  // A withheld run is underlined whether or not the model underlines it: the mark's only
+  // visible half, and the engine's save paths rewrite `u` from the model, so a run the
+  // model does not underline would come back unmarked-looking (and, once committed that
+  // way, unreadable). The attribute is what extraction reads the mark back from.
+  if (run.redact) span.dataset.redact = run.redact
+  const deco = [
+    run.underline || run.redact ? 'underline' : '',
+    run.strike ? 'line-through' : '',
+  ].filter(Boolean)
+  if (deco.length) span.style.textDecoration = deco.join(' ')
+  else if (run.link) span.style.textDecoration = 'none' // suppress the UA <a> underline
+  // Super/subscript: the initial DOM must restore it (otherwise extraction sends explicit 0/false and wipes the original format)
+  if (run.baselinePct) span.style.verticalAlign = run.baselinePct > 0 ? 'super' : 'sub'
+  if (!stacked) span.style.lineHeight = '0'
+  // The text is the file's own ("Hello"), shown in capitals. A run in small ones that opens
+  // on a lowercase stretch is laid out at the reduced size
+  if (run.cap === 'all') span.style.textTransform = 'uppercase'
+  else if (run.cap) span.style.fontVariantCaps = 'small-caps'
+  span.style.fontSize = `${run.capLower ? run.fontSizePx / SMALL_CAP_SCALE : run.fontSizePx}px`
+  // Raised text is drawn at two thirds of its size, shrunk text in whole points: as long as
+  // the run stands at the size it was given here, that says nothing of the one it has
+  if (srcRun != null) span.dataset.shownSize = span.style.fontSize
+  if (run.fontFamily) {
+    const display = displayFontFamily(run.fontFamily)
+    span.style.fontFamily = display
+    // Record what was baked in for display: on extraction, if the first item of the stack is
+    // still this, the user didn't change the font — commit the model's original name (data-font),
+    // or nothing at all when the model run has no explicit font (run.fontFamily is then a layout
+    // default / missing-font substitution like Arial, which must never be written into the file).
+    span.dataset.displayFont = firstFontFamily(display)
+    if (run.srcFontFamily) span.dataset.font = run.srcFontFamily
+  }
+  // With its opacity, which stays in the model: a colour is read back without one
+  span.style.color = run.color.startsWith('#') ? run.color : `#${run.color}`
+  // Text highlight: extraction reads it back; the main process writes only a real change
+  if (run.highlight) span.style.backgroundColor = normalizeCss(run.highlight)
+  return span
+}
+
 /**
  * Layout lines → the editor's initial DOM: one <div> per model paragraph (data-src-para records
  * the source paragraph index, with paragraph alignment); wrap/word-split fragments merged back
@@ -337,51 +337,50 @@ const IMAGE_MIME: Record<string, string> = {
  * layout are skipped (not body text; committing them would turn them into text).
  * Font sizes use layout viewport px directly (including scale/autofit fontScale); on commit
  * they're divided by norm back to pt.
- * Line/paragraph spacing is derived back from layout lines (lnSpc/lineExact/lnSpcReduction baked
- * into height, spcBef/spcAft baked into gaps in line tops), so editing's vertical metrics match the canvas.
- * anchorDy = the whole offset that middle/bottom anchoring bakes into line tops (editing implements
- * anchoring with flex, so it must be removed from the first paragraph's top or the offset doubles).
- * vertical = bodyPr vert editing (the contentEditable is in writing-mode: vertical-rl): layout
- * "lines" are columns whose top/height/advance are column metrics, so every horizontal-flow
- * baking (line-height, paragraph gaps, baseline/alignment compensation, fragment advances) is
- * skipped and the browser lays the text out vertically itself.
+ *
+ * The flow of the browser is brought as near to the laid-out lines as CSS gets, so that the text
+ * goes on as it stands once it is typed into: line and paragraph spacing come from the lines
+ * (lnSpc/lineExact/lnSpcReduction baked into height, spcBef/spcAft into the gaps between tops),
+ * every fragment has the advance the engine measured. A line is as high as the paragraph's
+ * line-height, whatever faces stand in it (theirs count for nothing: line-height 0); one that the
+ * layout made higher for a larger run is held open by that run. What is left between the two is
+ * taken off by pinPieces, for which the fragments are returned with the runs they stand for.
+ *
+ * flow = how the lines lie (EditorFlow). Columns are level lines in a vertical writing mode, so
+ * everything set here goes by the direction of the text and not by the sides of the box; stacked
+ * letters are laid out by the browser alone.
  * Exported so tests can do "layout → DOM → extractParagraphs" round-trip assertions.
  */
 export function populateEditorDom(
   div: HTMLElement,
   lines: TextLine[],
-  anchorDy = 0,
-  innerW?: number,
-  vertical = false,
-  naturalFlow = false,
-): void {
+  { flow = 'level', naturalFlow = false }: { flow?: EditorFlow; naturalFlow?: boolean } = {},
+): EditorPiece[] {
   div.innerHTML = ''
   delete div.dataset.layoutReleased
-  // Root/strut font: the paragraph divs inherit it and it participates in every line box
-  const rootCs = div.isConnected ? window.getComputedStyle(div) : null
-  const strutFont = rootCs ? { family: rootCs.fontFamily, size: parseFloat(rootCs.fontSize) } : null
-  // Widest laid-out line: in a nowrap box the block grows to max-content, so centered/right
-  // paragraphs align within this width instead of the box (the canvas splits overflow to
-  // both sides) — compensated per paragraph below. Bullet glyphs are skipped: they never
-  // enter the editor DOM and the engine's alignment width excludes them too.
-  const maxLineW = Math.max(
-    0,
-    ...lines.map((ln) => ln.runs.reduce((acc, r) => acc + (r.isBullet ? 0 : r.widthPx), 0)),
-  )
-  let prevEnd = anchorDy
+  const pieces: EditorPiece[] = []
+  const stacked = flow === 'stack'
+  const columns = flow === 'columns'
+  const heightOf = (line: TextLine): number => line.advance ?? line.height
+  // The offset of middle/bottom anchoring is baked into the tops of the lines (space before the
+  // first paragraph is not kept at the top of a box); the editor anchors with flex
+  let prevEnd = lines[0]?.top ?? 0
   groupLinesToParagraphs(lines).forEach((paraLines, pi) => {
     const p = document.createElement('div')
     p.dataset.srcPara = String(pi)
     const first = paraLines[0]!
     const last = paraLines[paraLines.length - 1]!
-    if (!vertical) {
-      p.style.lineHeight = `${first.advance ?? first.height}px`
+    const lineHeight = Math.min(...paraLines.map(heightOf))
+    if (!stacked) {
+      p.style.lineHeight = `${lineHeight}px`
       const gap = first.top - prevEnd
-      if (Math.abs(gap) > 0.01) p.style.marginTop = `${gap}px`
+      // Text that goes on in the next column of the box starts over at the top
+      if (gap > 0.01) {
+        if (columns) p.style.marginBlockStart = `${gap}px`
+        else p.style.marginTop = `${gap}px`
+      }
     }
-    // The DOM block ends one advance below the last line top (external leading renders
-    // inside the block, unlike the canvas) — margins of following paragraphs compensate
-    prevEnd = last.top + (last.advance ?? last.height)
+    prevEnd = last.top + heightOf(last)
     // RTL paragraphs (Arabic/Hebrew) align in editing as on canvas: the browser sets direction
     // by the first strong character. An explicit a:pPr rtl can disagree with that inference
     // (TextLine.rtl carries the effective base) — then the browser needs an explicit dir
@@ -391,80 +390,23 @@ export function populateEditorDom(
     if (align) p.style.textAlign = align
     // Body text starts at marL, exactly like the canvas (lists/indent used to snap to the
     // inset edge on entering edit); first-line indent applies only without a bullet
-    const marL = (!vertical && first.marLPx) || 0
-    if (marL) p.style.marginLeft = `${marL}px`
-    const indentPx = (!vertical && first.indentPx) || 0
+    const marL = (!stacked && first.marLPx) || 0
+    const indentBy = (px: number): void => {
+      if (columns) p.style.marginInlineStart = `${px}px`
+      else p.style.marginLeft = `${px}px`
+    }
+    if (marL) indentBy(marL)
+    if (!stacked && first.marRPx) {
+      if (columns) p.style.marginInlineEnd = `${first.marRPx}px`
+      else p.style.marginRight = `${first.marRPx}px`
+    }
+    const indentPx = (!stacked && first.indentPx) || 0
     if (indentPx && !first.runs.some((r) => r.isBullet)) p.style.textIndent = `${indentPx}px`
-    // ── Glyph-position fidelity vs the canvas renderer ──
-    // Vertical: the canvas draws the dominant run's baseline at
-    // lineTop + engineAscent + konvaBaselineDrop (0 for resolved faces, the fallback
-    // font's offset from the legacy 0.8em rule otherwise — see the adapter); CSS puts
-    // the DOM baseline at half-leading + browser ascent. The difference is several px
-    // on fallback-drawn CJK/serif or lnSpc ≠ 100% text and reads as the text jumping
-    // when editing starts. Measure both sides and cancel the difference with a
-    // relative offset (flow is unaffected).
-    let engineAscent = 0
-    let domBaseline = 0
-    let dominant: GlyphRun | null = null
-    for (const r of first.runs) {
-      if (r.isBullet) continue // the glyph can be far larger than the text (buSzPct) and is not in the DOM flow
-      const a = r.ascentPx ?? r.fontSizePx * 0.8
-      if (a > engineAscent) {
-        engineAscent = a
-        dominant = r
-      }
-    }
-    const drop = dominant
-      ? konvaBaselineDrop(
-          displayFontFamily(dominant.fontFamily ?? ''),
-          dominant.fontSizePx,
-          dominant.bold,
-          dominant.italic,
-        )
-      : 0
-    // lnSpc>100%: the canvas pins glyphs to the slot bottom (leadAbove below the line top)
-    const canvasBaseline = (first.leadAbove ?? 0) + engineAscent + drop
-    const participants: Array<{ family: string; size: number; bold?: boolean; italic?: boolean }> =
-      first.runs
-        .filter((r) => !r.isBullet)
-        .map((r) => ({
-          family: displayFontFamily(r.fontFamily ?? ''),
-          size: r.fontSizePx,
-          bold: r.bold,
-          italic: r.italic,
-        }))
-    if (strutFont) participants.push({ family: strutFont.family, size: strutFont.size })
-    // Half-leading distributes over the CSS line-height, which is the advance
-    // (box + external leading) when the font has an hhea lineGap
-    const cssLineH = first.advance ?? first.height
-    for (const f of participants) {
-      if (!f.family || !f.size) continue
-      const m = browserFontBox(f.family, f.size, f.bold, f.italic)
-      if (!m.height) continue
-      domBaseline = Math.max(domBaseline, (cssLineH - m.height) / 2 + m.ascent)
-    }
-    const dyFix =
-      !vertical && dominant && canvasBaseline > 0 && domBaseline > 0
-        ? canvasBaseline - domBaseline
-        : 0
-    // Horizontal: nowrap overflow — the canvas centers/right-aligns within the box and
-    // spills both ways; the DOM block is max-content wide and anchored at the box's left.
-    // The difference is a constant per box (zero when the content fits or the box wraps).
-    let dxFix = 0
-    if (innerW != null && innerW > 0 && (align === 'center' || align === 'right')) {
-      const over = Math.max(0, maxLineW - innerW)
-      dxFix = align === 'center' ? -over / 2 : -over
-    }
-    if (Math.abs(dyFix) > 0.1 || Math.abs(dxFix) > 0.1) {
-      p.style.position = 'relative'
-      if (Math.abs(dyFix) > 0.1) p.style.top = `${dyFix}px`
-      if (Math.abs(dxFix) > 0.1) p.style.left = `${dxFix}px`
-    }
     const level = paraLines[0]?.level ?? 0
     if (level) {
       p.dataset.level = String(level)
       // Visual indent hint only when the real marL isn't known (the canvas lays out by marL)
-      if (!marL && !vertical) p.style.marginLeft = `${level * 24}px`
+      if (!marL && !stacked) indentBy(level * 24)
     }
     // Original bullet kind, for the ribbon's toggle-off semantics while editing
     const bulletRun = first.runs.find((r) => r.isBullet)
@@ -475,7 +417,7 @@ export function populateEditorDom(
       const textRun = first.runs.find((r) => !r.isBullet)
       const textX = textRun ? textRun.x : bulletRun.x + bulletRun.widthPx
       // Mirrored (RTL) bullets sit right of the text and get no preview
-      if (!vertical && textX > bulletRun.x) {
+      if (!stacked && textX > bulletRun.x) {
         setEditorBullet(p, {
           text: bulletRun.text,
           image: bulletRun.image,
@@ -498,48 +440,33 @@ export function populateEditorDom(
         })
       }
     }
-    for (const { run, srcRun, text, stackAdvPx, natural } of editorParaRuns(paraLines, vertical)) {
+    // The run a higher line owes its height to
+    const tallest = new Set(
+      paraLines
+        .filter((line) => heightOf(line) > lineHeight + 0.05)
+        .map((line) =>
+          line.runs
+            .filter((r) => !r.isBullet && r.text)
+            .reduce<GlyphRun | undefined>(
+              (top, r) => (top && top.fontSizePx >= r.fontSizePx ? top : r),
+              undefined,
+            ),
+        ),
+    )
+    // The font of the last run container: the runs of one text may be set in two
+    let spanFont = ''
+    for (const { run, line, srcRun, text, stackAdvPx, natural } of editorParaRuns(
+      paraLines,
+      stacked,
+    )) {
       if (run) {
         const prev = p.lastElementChild as HTMLElement | null
         const src = srcRun != null ? String(srcRun) : undefined
         const reuse = prev?.dataset.runContainer === 'true' && prev.dataset.srcRun === src
-        // Linked runs become <a href> so execCommand('unlink') and extraction see them natively
-        const span = reuse ? prev! : document.createElement(run.link ? 'a' : 'span')
+        const span = reuse ? prev! : runSpan(run, srcRun, pi, stacked)
         if (!reuse) {
-          span.dataset.runContainer = 'true'
-          span.dataset.runPara = String(pi)
-          if (src) span.dataset.srcRun = src
-          if (run.link) span.setAttribute('href', run.link)
-          if (run.bold) span.style.fontWeight = 'bold'
-          if (run.italic) span.style.fontStyle = 'italic'
-          // A withheld run is underlined whether or not the model underlines it: the mark's only
-          // visible half, and the engine's save paths rewrite `u` from the model, so a run the
-          // model does not underline would come back unmarked-looking (and, once committed that
-          // way, unreadable). The attribute is what extraction reads the mark back from.
-          if (run.redact) span.dataset.redact = run.redact
-          const deco = [
-            run.underline || run.redact ? 'underline' : '',
-            run.strike ? 'line-through' : '',
-          ].filter(Boolean)
-          if (deco.length) span.style.textDecoration = deco.join(' ')
-          else if (run.link) span.style.textDecoration = 'none' // suppress the UA <a> underline
-          // Super/subscript: the initial DOM must restore it (otherwise extraction sends explicit 0/false and wipes the original format)
-          if (run.baselinePct) span.style.verticalAlign = run.baselinePct > 0 ? 'super' : 'sub'
-          span.style.fontSize = `${run.fontSizePx}px`
-          if (run.fontFamily) {
-            const display = displayFontFamily(run.fontFamily)
-            span.style.fontFamily = display
-            // Record what was baked in for display: on extraction, if the first item of the stack is
-            // still this, the user didn't change the font — commit the model's original name (data-font),
-            // or nothing at all when the model run has no explicit font (run.fontFamily is then a layout
-            // default / missing-font substitution like Arial, which must never be written into the file).
-            span.dataset.displayFont = firstFontFamily(display)
-            if (run.srcFontFamily) span.dataset.font = run.srcFontFamily
-          }
-          span.style.color = normalizeCss(run.color)
-          // Text highlight: extraction reads it back; the main process writes only a real change
-          if (run.highlight) span.style.backgroundColor = normalizeCss(run.highlight)
           p.appendChild(span)
+          if (run.fontFamily) spanFont = displayFontFamily(run.fontFamily)
         }
         const fragment = document.createElement('span')
         fragment.dataset.layoutFragment = 'true'
@@ -547,36 +474,41 @@ export function populateEditorDom(
         // Each fragment occupies the exact advance measured by the layout engine. CJK is normally
         // one grapheme per fragment; Latin/SEA keep their script-aware token boundaries. RTL stays
         // in normal inline flow so Chromium can preserve joining and bidirectional shaping.
-        // Vertical editing skips fixed advances entirely: the engine's widthPx is a horizontal
-        // measure, and inline-block cells would break writing-mode glyph orientation. Restored
-        // wrap-swallowed spaces (natural) also flow free: their run's widthPx excludes them.
-        if (!run.rtl && !vertical && !natural && !naturalFlow) {
+        // Restored wrap-swallowed spaces (natural) also flow free: their run's widthPx excludes them.
+        if (!run.rtl && !stacked && !natural && !naturalFlow) {
           fragment.style.display = 'inline-block'
-          fragment.style.width = `${run.widthPx}px`
+          if (columns) fragment.style.inlineSize = `${run.widthPx}px`
+          else fragment.style.width = `${run.widthPx}px`
           // The UA sheet gives contentEditable overflow-wrap: break-word, and a fixed-width
           // cell is its own wrapping container: a token the browser draws 1px wider than the
           // engine measured ("APP" in a variable-weight CJK face) folded inside its cell into
           // stacked letters. Cells never wrap; overflow spills right like the canvas.
           fragment.style.whiteSpace = 'pre'
         }
+        if (line && !natural && tallest.delete(run))
+          fragment.style.lineHeight = `${heightOf(line)}px`
+        if (run.kerningOff) fragment.style.fontKerning = 'none'
+        const display = run.fontFamily && displayFontFamily(run.fontFamily, run.standIn)
+        if (display && display !== spanFont) {
+          // Its other face, or a character from another font. Marked like the container: the font
+          // of the run is not changed by it
+          fragment.style.fontFamily = display
+          fragment.dataset.displayFont = firstFontFamily(display)
+          if (run.srcFontFamily) fragment.dataset.font = run.srcFontFamily
+        }
         // Keep the browser editor visually aligned with the canvas renderer. This is display-only:
         // extraction intentionally preserves the source run's PPT letter spacing through srcRun.
         const open = run.justifyExtraPx ?? 0
         const own =
-          stackAdvPx != null ? stackAdvPx - open - run.fontSizePx : (run.letterSpacingPx ?? 0)
+          stackAdvPx != null
+            ? stackAdvPx - open - run.fontSizePx
+            : (run.letterSpacingPx ?? 0) + letterFit(run)
         const ls = own + open
         if (Math.abs(ls) > 0.05) fragment.style.letterSpacing = `${ls}px`
         // A justified line opens its letters only until it is typed into (releaseFragment)
         if (run.justifyExtraPx) fragment.dataset.ownSpacing = Math.abs(own) > 0.05 ? `${own}px` : ''
-        // CSS pins the ideographic em box (0.88em above the baseline) to the cell top; the canvas draws at cell top + ascent
-        if (stackAdvPx != null && isWideChar(text.codePointAt(0) ?? 0)) {
-          const drop = (run.ascentPx ?? run.fontSizePx * 0.8) - run.fontSizePx * 0.88
-          if (Math.abs(drop) > 0.05) {
-            fragment.style.position = 'relative'
-            fragment.style.top = `${drop}px`
-          }
-        }
         span.appendChild(fragment)
+        if (line && !natural) pieces.push({ el: fragment, run, line })
       } else {
         const span = document.createElement('span')
         span.textContent = text
@@ -584,9 +516,15 @@ export function populateEditorDom(
         p.appendChild(span)
       }
     }
-    if (!p.childNodes.length) p.appendChild(document.createElement('br')) // Empty paragraph placeholder
+    if (!p.childNodes.length) {
+      // A blank paragraph keeps the look its mark has for what is typed there
+      const mark = first.runs.find((r) => !r.isBullet)
+      const holder = mark ? p.appendChild(runSpan(mark, mark.srcRunIdx, pi, stacked)) : p
+      holder.appendChild(document.createElement('br'))
+    }
     div.appendChild(p)
   })
+  return pieces
 }
 
 /** Fixed fragment advances align the untouched editor with canvas, but become stale after typing.
@@ -602,6 +540,7 @@ function releaseFragment(el: Element | null | undefined): void {
   if (!(el instanceof HTMLElement) || el.dataset.layoutFragment !== 'true') return
   el.style.display = ''
   el.style.width = ''
+  el.style.inlineSize = ''
   el.style.whiteSpace = ''
   if (el.dataset.ownSpacing !== undefined) el.style.letterSpacing = el.dataset.ownSpacing
 }
@@ -631,6 +570,7 @@ export function releaseFragmentsAtEdit(
   const sel = window.getSelection()
   if (sel?.rangeCount && root.contains(sel.anchorNode)) ranges.push(sel.getRangeAt(0))
   if (!ranges.length) return
+  for (const r of ranges) unpinFar(root, r)
   const frags = [...root.querySelectorAll<HTMLElement>('[data-layout-fragment]')]
   for (const r of ranges) {
     if (r.collapsed) {
@@ -655,6 +595,28 @@ export function releaseFragmentsAtEdit(
     for (const f of frags) if (live.intersectsNode(f)) releaseFragment(f)
   }
 }
+
+/** The frame level text is edited in when the box turns its text a quarter: as wide as it is high,
+ *  around the same middle. */
+function turnedBox<B extends ShapeRenderNode['box']>(box: B): B {
+  return {
+    ...box,
+    x: box.x + (box.w - box.h) / 2,
+    y: box.y + (box.h - box.w) / 2,
+    w: box.h,
+    h: box.w,
+  }
+}
+
+type Insets = { l: number; t: number; r: number; b: number }
+
+/** The sides of a box as the text turned `turn` degrees in it has them. */
+const turnedInsets = ({ l, t, r, b }: Insets, turn: number): Insets =>
+  turn === 90
+    ? { l: t, t: r, r: b, b: l }
+    : turn === 270
+      ? { l: b, t: l, r: t, b: r }
+      : { l, t, r, b }
 
 export function TextEditOverlay({
   node,
@@ -699,7 +661,17 @@ export function TextEditOverlay({
     return () => window.removeEventListener(ZOOM_PREVIEW_EVENT, onPreview)
   }, [])
 
-  const box = node.box
+  // bodyPr vert. vert and vert270 are level text in a box turned a quarter, so they are edited as
+  // level text in a frame turned the same way. The upright letters of the other two need a
+  // vertical writing mode: eaVert has columns from right to left with Latin text lying in them,
+  // wordArtVert stacks every letter, its columns from left to right.
+  const vertMode = node.text?.vert
+  const turn = vertMode === 'vert' ? 90 : vertMode === 'vert270' ? 270 : 0
+  const flow: EditorFlow =
+    vertMode === 'eaVert' ? 'columns' : vertMode === 'wordArtVert' ? 'stack' : 'level'
+  const vertText = flow !== 'level'
+  const levelLines = node.text?.levelLines ?? node.text?.lines ?? []
+  const box = turn ? turnedBox(node.box) : node.box
   // A shape with no text body yet: preview the body setText is about to create so the
   // content does not jump between typing and commit. Every fresh body gets the standard
   // bodyPr insets (createTextBody writes them unconditionally); only an autoshape also
@@ -707,7 +679,7 @@ export function TextEditOverlay({
   const freshBody = !isTableCell && !node.text && node.type === 'shape'
   const fresh = freshBody && !node.placeholder && !node.txBox
   const insets =
-    node.text?.insets ??
+    (node.text?.insets && turnedInsets(node.text.insets, turn)) ??
     (freshBody
       ? {
           l: emuToPx(DEFAULT_INSETS_EMU.l, scale),
@@ -723,17 +695,9 @@ export function TextEditOverlay({
   const wrap = node.text?.wrap !== false
   // spAutoFit boxes follow their content live (the commit writes the same size back into the
   // model): a nowrap body grows in width, a wrapping one in height — PowerPoint's click-to-type box
-  const growH = node.text?.autofit === 'resize'
+  const growH = node.text?.autofit === 'resize' && !turn
   const growW = growH && !wrap
-  // bodyPr vert: edit in a CSS vertical writing mode matching the canvas engine —
-  // eaVert: vertical-rl/mixed (CJK upright, Latin rotated, columns right→left);
-  // wordArtVert: vertical-lr/upright (every glyph upright, stacked, columns left→right);
-  // vert: vertical-rl/sideways (whole block rotated 90° cw, CJK included);
-  // vert270: sideways-lr (whole block rotated 90° ccw, lines flow left→right)
-  const vertMode = node.text?.vert
-  const vertText = !!vertMode
-  // Modes whose line stacking runs left→right (the frame flexes as a plain row there)
-  const vertLtr = vertMode === 'vert270' || vertMode === 'wordArtVert'
+  const columnCount = flow === 'level' ? (node.text?.columns?.count ?? 1) : 1
   const firstRun =
     node.text?.lines[0]?.runs.find((r) => !r.isBullet) ?? node.text?.lines[0]?.runs[0]
   // Fallback = the layout engine's 18pt default in px, so typing into an empty body
@@ -753,22 +717,11 @@ export function TextEditOverlay({
     populatedIdRef.current = node.id
     exitingRef.current = false
     div.dataset.norm = String(norm) // The ribbon helpers for font size increase/decrease/set take the conversion factor from here
-    // Same anchor offset as the engine (the dy text-layout bakes into line tops), removed back
-    // during populate — the engine anchors against the glyph extent (inkBottom), so mirror it
-    const extraH =
-      Math.max(box.h - insets.t - insets.b, 1) -
-      (node.text?.inkBottom ?? node.text?.contentHeight ?? 0)
-    const anchorDy = anchor === 'middle' ? extraH / 2 : anchor === 'bottom' ? extraH : 0
-    // Vertical: anchoring/overflow compensation are horizontal-flow corrections — the
-    // row-reverse frame flex implements the (right-edge-anchored) flow instead
-    populateEditorDom(
-      div,
-      node.text?.lines ?? [],
-      vertText ? 0 : anchorDy,
-      vertText ? undefined : box.w - insets.l - insets.r,
-      vertText,
-      isTableCell,
-    )
+    const lines = flow === 'stack' ? (node.text?.lines ?? []) : levelLines
+    const pieces = populateEditorDom(div, lines, { flow, naturalFlow: isTableCell })
+    if (frameRef.current) {
+      pinPieces(frameRef.current, pieces, flow, insets, levelLines, node.text?.lines)
+    }
     initialRef.current = JSON.stringify(extractParagraphs(div, norm))
     div.focus()
     const sel = window.getSelection()
@@ -904,13 +857,13 @@ export function TextEditOverlay({
         minHeight: growH && !vertText ? box.h : undefined,
         // Never mirrored: the canvas mirrors a flipped shape's text back (NodeBody), and a
         // top-bottom flip turns it half round
-        transform: `rotate(${(box.rotationDeg ?? 0) + (box.flipV ? 180 : 0)}deg)`,
+        transform: `rotate(${(box.rotationDeg ?? 0) + (box.flipV ? 180 : 0) + turn}deg)`,
         transformOrigin: 'center center',
         zIndex: 20,
         display: 'flex',
         // Vertical text: the row direction keeps the anchor mapping (top = the
         // flow-start edge, like the engine's anchoring)
-        flexDirection: vertText ? (vertLtr ? 'row' : 'row-reverse') : 'column',
+        flexDirection: vertText ? (flow === 'stack' ? 'row' : 'row-reverse') : 'column',
         justifyContent:
           anchor === 'middle' ? 'center' : anchor === 'bottom' ? 'flex-end' : 'flex-start',
         // 2 device px, zoom-compensated: the canvas is CSS-scaled, and 2 CSS px reads
@@ -1161,23 +1114,23 @@ export function TextEditOverlay({
           caretColor: baseColor,
           boxSizing: 'border-box',
           whiteSpace: wrap ? 'pre-wrap' : 'pre',
+          // bodyPr numCol: the text goes on at the top of the next column when it reaches the
+          // bottom of the box
+          ...(columnCount > 1
+            ? {
+                columnCount,
+                columnGap: emuToPx(node.text?.columns?.gapEmu ?? 0, scale),
+                columnFill: 'auto' as const,
+                height: box.h,
+              }
+            : {}),
           // Vertical editing: the browser lays out real vertical text (upright CJK, rotated
           // Latin). The block axis is horizontal, so width follows content (columns) and the
           // row flex stretch pins the height to the box so wrap breaks columns at box height.
           ...(vertText
             ? {
-                writingMode:
-                  vertMode === 'vert270'
-                    ? ('sideways-lr' as const)
-                    : vertMode === 'wordArtVert'
-                      ? ('vertical-lr' as const)
-                      : ('vertical-rl' as const),
-                textOrientation:
-                  vertMode === 'vert'
-                    ? ('sideways' as const)
-                    : vertMode === 'wordArtVert'
-                      ? ('upright' as const)
-                      : ('mixed' as const),
+                writingMode: flow === 'stack' ? ('vertical-lr' as const) : ('vertical-rl' as const),
+                textOrientation: flow === 'stack' ? ('upright' as const) : ('mixed' as const),
                 width: 'max-content',
                 minWidth: undefined,
                 minHeight: undefined,
@@ -1277,9 +1230,7 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
   let curFmt: Partial<EditParagraph> = {}
   const pushPara = () => {
     paragraphs.push({
-      runs: cur.length
-        ? splitSoftBreaks(mergeAdjacentRuns(cur))
-        : [{ text: '', bold: false, italic: false, underline: false, strike: false, baseline: 0 }],
+      runs: cur.length ? splitSoftBreaks(mergeAdjacentRuns(cur)) : [{ text: '' }],
       ...(curAlign ? { align: curAlign } : {}),
       level: curLevel,
       ...(curSrcPara != null ? { srcPara: curSrcPara } : {}),
@@ -1288,41 +1239,41 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
     cur = []
   }
 
+  const runOf = (text: string, inherited: Partial<EditRun>): EditRun => ({
+    text,
+    bold: !!inherited.bold,
+    italic: !!inherited.italic,
+    underline: !!inherited.underline,
+    strike: !!inherited.strike,
+    baseline: inherited.baseline ?? 0,
+    ...(inherited.fontSize != null ? { fontSize: inherited.fontSize } : {}),
+    ...(inherited.fontFamily ? { fontFamily: inherited.fontFamily } : {}),
+    ...(inherited.color ? { color: inherited.color } : {}),
+    ...(inherited.highlight !== undefined ? { highlight: inherited.highlight } : {}),
+    ...(inherited.letterSpacing !== undefined ? { letterSpacing: inherited.letterSpacing } : {}),
+    ...(inherited.srcRun != null ? { srcRun: inherited.srcRun } : {}),
+    // a run Backspace brought here from the next paragraph counts in that one
+    ...(inherited.srcPara != null && inherited.srcPara !== curSrcPara
+      ? { srcPara: inherited.srcPara }
+      : {}),
+    // explicit null = not withheld (the DOM is authoritative here, exactly as for `link`):
+    // absent would mean "keep whatever the model had", so a run whose mark the reader just
+    // cleared in the editor could never actually lose it
+    redact: inherited.redact ?? null,
+    link: inherited.link ?? null, // explicit null = no link (the DOM is authoritative here)
+  })
+
   const walk = (node: Node, inherited: Partial<EditRun>) => {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node.textContent ?? ''
-      if (text) {
-        cur.push({
-          text,
-          bold: !!inherited.bold,
-          italic: !!inherited.italic,
-          underline: !!inherited.underline,
-          strike: !!inherited.strike,
-          baseline: inherited.baseline ?? 0,
-          ...(inherited.fontSize != null ? { fontSize: inherited.fontSize } : {}),
-          ...(inherited.fontFamily ? { fontFamily: inherited.fontFamily } : {}),
-          ...(inherited.color ? { color: inherited.color } : {}),
-          ...(inherited.highlight !== undefined ? { highlight: inherited.highlight } : {}),
-          ...(inherited.letterSpacing !== undefined
-            ? { letterSpacing: inherited.letterSpacing }
-            : {}),
-          ...(inherited.srcRun != null ? { srcRun: inherited.srcRun } : {}),
-          // a run Backspace brought here from the next paragraph counts in that one
-          ...(inherited.srcPara != null && inherited.srcPara !== curSrcPara
-            ? { srcPara: inherited.srcPara }
-            : {}),
-          // explicit null = not withheld (the DOM is authoritative here, exactly as for `link`):
-          // absent would mean "keep whatever the model had", so a run whose mark the reader just
-          // cleared in the editor could never actually lose it
-          redact: inherited.redact ?? null,
-          link: inherited.link ?? null, // explicit null = no link (the DOM is authoritative here)
-        })
-      }
+      if (text) cur.push(runOf(text, inherited))
       return
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return
     const el = node as HTMLElement
     if (el.tagName === 'BR') {
+      // Alone in its paragraph, it has the look of a blank one
+      if (!cur.length && Object.keys(inherited).length) cur.push(runOf('', inherited))
       pushPara()
       return
     }
@@ -1425,9 +1376,13 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
       const pt = parseFloat(lsMark)
       next.letterSpacing = Number.isFinite(pt) && pt ? pt : null
     }
+    // As shown, a run whose weight was drawn other than its own has it still
+    const srcBold = el.dataset?.srcBold
+    if (srcBold && !!next.bold !== (srcBold === '1')) next.bold = srcBold === '1'
     if (style.fontSize) {
       const px = parseFloat(style.fontSize)
-      if (!Number.isNaN(px)) next.fontSize = pxToPt(px, norm)
+      if (el.dataset?.shownSize === style.fontSize) delete next.fontSize
+      else if (!Number.isNaN(px)) next.fontSize = pxToPt(px, norm)
     }
     if (style.fontFamily) {
       const fam = firstFontFamily(style.fontFamily)

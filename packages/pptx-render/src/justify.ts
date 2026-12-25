@@ -29,17 +29,20 @@ export function justifyLine(
       fontSizePx: run.fontSizePx,
       bold: run.bold,
       italic: run.italic,
+      ...(run.standIn ? { standIn: run.standIn } : {}),
     }
     const ls = run.letterSpacingPx ?? 0
     const natural = (text: string): number =>
       metrics.measure(text, style) + ls * graphemes(text).length
+    // A space alone may be wider than those of its font (hangul-space.ts)
+    const space = run.text === ' ' ? run.widthPx : natural(' ')
     return {
       run,
       natural,
       letters: letters.length,
       spaces: letters.filter((g) => g === ' ').length,
-      space: natural(' '),
-      room: Math.max(WIDE_SPACE_EM * run.fontSizePx - natural(' '), 0),
+      space,
+      room: Math.max(WIDE_SPACE_EM * run.fontSizePx - space, 0),
       open: opensLetters(run),
     }
   })
@@ -84,6 +87,11 @@ export function justifyLine(
         x: x + shift,
         widthPx: width + wider,
         ...(letter ? { justifyExtraPx: letter } : {}),
+        ...(run.setWidthPx === undefined
+          ? {}
+          : {
+              setWidthPx: Math.max(width - (run.letterSpacingPx ?? 0) * graphemes(text).length, 0),
+            }),
       }
       x += width
       shift += wider

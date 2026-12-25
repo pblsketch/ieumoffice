@@ -1,4 +1,6 @@
+import { replacedGlyphs } from './gsub'
 import type { OpentypeFontLike } from './metrics'
+import { sfntTables, tagOf } from './sfnt'
 
 /**
  * What a character of a TrueType face takes and looks like in vertical text (font units), read
@@ -18,60 +20,10 @@ export interface VerticalForm {
   turned?: true
 }
 
-const VERT = 0x76657274
-const VRT2 = 0x76727432
-const SINGLE_SUBSTITUTION = 1
-const EXTENSION = 7
+const VERT = tagOf('vert')
+const VRT2 = tagOf('vrt2')
 /** Up to this ratio of its sides an ink box counts as square */
 const SQUARE = 1.25
-
-/** Glyphs of a coverage table, in its order. */
-function coveredGlyphs(view: DataView, at: number): number[] {
-  const count = view.getUint16(at + 2)
-  const out: number[] = []
-  for (let i = 0; i < count; i++) {
-    if (view.getUint16(at) === 1) out.push(view.getUint16(at + 4 + 2 * i))
-    else {
-      const last = view.getUint16(at + 6 + 6 * i)
-      for (let g = view.getUint16(at + 4 + 6 * i); g <= last; g++) out.push(g)
-    }
-  }
-  return out
-}
-
-/** Glyph -> the one that replaces it in vertical text. */
-function verticalGlyphs(view: DataView, gsub: number): Map<number, number> {
-  const u16 = (at: number): number => view.getUint16(at)
-  const features = gsub + u16(gsub + 6)
-  const lookups = gsub + u16(gsub + 8)
-  const used = new Set<number>()
-  for (let i = 0; i < u16(features); i++) {
-    const record = features + 2 + 6 * i
-    const tag = view.getUint32(record)
-    if (tag !== VERT && tag !== VRT2) continue
-    const feature = features + u16(record + 4)
-    for (let k = 0; k < u16(feature + 2); k++) used.add(u16(feature + 4 + 2 * k))
-  }
-  const out = new Map<number, number>()
-  for (const index of used) {
-    const lookup = lookups + u16(lookups + 2 + 2 * index)
-    for (let i = 0; i < u16(lookup + 4); i++) {
-      let table = lookup + u16(lookup + 6 + 2 * i)
-      let type = u16(lookup)
-      if (type === EXTENSION) {
-        type = u16(table + 2)
-        table += view.getUint32(table + 4)
-      }
-      if (type !== SINGLE_SUBSTITUTION) continue
-      const byDelta = u16(table) === 1
-      coveredGlyphs(view, table + u16(table + 2)).forEach((glyph, n) => {
-        const to = byDelta ? (glyph + u16(table + 4)) & 0xffff : u16(table + 6 + 2 * n)
-        if (!out.has(glyph)) out.set(glyph, to)
-      })
-    }
-  }
-  return out
-}
 
 interface Ink {
   left: number
@@ -88,12 +40,7 @@ export function verticalReader(
   const view = new DataView(sfnt)
   const u16 = (at: number): number => view.getUint16(at)
   const i16 = (at: number): number => view.getInt16(at)
-  const table = new Map<string, number>()
-  for (let i = 0; i < u16(4); i++) {
-    const record = 12 + 16 * i
-    const tag = String.fromCharCode(...new Uint8Array(sfnt, record, 4))
-    table.set(tag, view.getUint32(record + 8))
-  }
+  const table = sfntTables(view, 0)
   const [glyf, loca, head, os2] = ['glyf', 'loca', 'head', 'OS/2'].map((t) => table.get(t))
   if (!glyf || !loca || !head || !os2 || !font.charToGlyphIndex) return () => null
   const typoAscent = i16(os2 + 68)
@@ -103,7 +50,9 @@ export function verticalReader(
   // The last advance holds for every glyph after it; those carry their top bearing alone
   const longs = vhea && vmtx ? u16(vhea + 34) : 0
   const gsub = table.get('GSUB')
-  const forms = gsub ? verticalGlyphs(view, gsub) : new Map<number, number>()
+  const forms = gsub
+    ? replacedGlyphs(view, gsub, (tag) => tag === VERT || tag === VRT2)
+    : new Map<number, number>()
 
   const longLoca = u16(head + 50) === 1
   const offset = (glyph: number): number =>

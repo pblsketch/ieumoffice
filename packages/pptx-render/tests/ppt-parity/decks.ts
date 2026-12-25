@@ -40,6 +40,8 @@ export interface ParityBox {
   /** <a:bodyPr> attributes / children, written as is */
   body?: string
   fit?: string
+  /** <a:lstStyle> children, written as is */
+  list?: string
   paras: ParityPara[]
   /** <p:ph .../> attributes: the box is a placeholder, and takes its place from the layout unless
    *  it has an xfrm */
@@ -80,6 +82,8 @@ const MONO = 'IBM Plex Mono'
 /** TrueType faces: one with vertical metrics, and one without that asks for its typographic extent */
 const DODUM = 'Gowun Dodum'
 const ROUND = 'Do Hyeon'
+/** A TrueType face with a space of its own between Hangul syllables */
+const SERIF = 'Noto Serif KR'
 /** Marks a Korean PowerPoint writes on Korean text */
 const KO = { lang: 'ko-KR', alt: 'en-US' }
 
@@ -127,7 +131,8 @@ function boxXml(b: ParityBox, id: number, x: number, y: number): string {
       : '<a:bodyPr/>'
   return (
     `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${esc(b.name)}"/>${nv}</p:nvSpPr>${place}` +
-    `<p:txBody>${bodyPr}<a:lstStyle/>${parasXml(b.paras)}</p:txBody></p:sp>`
+    `<p:txBody>${bodyPr}${b.list ? `<a:lstStyle>${b.list}</a:lstStyle>` : '<a:lstStyle/>'}` +
+    `${parasXml(b.paras)}</p:txBody></p:sp>`
   )
 }
 
@@ -1020,6 +1025,16 @@ const justifiedLetters: ParityDeck = {
           one({ t: '모둠에서 서로의 ', sz: 24, ...KO }, { t: LONG[2]!, sz: 12, ...KO }),
         ],
         ['after a tab', one({ t: '모둠\t서로의 생각을 견주고 비슷한 것끼리', sz: 16, ...KO })],
+        [
+          'before breaks',
+          one(
+            ...['모둠 이야기', 'Taking a view', 'view'].flatMap((t) => [
+              { t, sz: 16, ...(/[a-z]/.test(t) ? { lang: 'en-US' } : KO) },
+              { t: '\n', lang: 'ko-KR' },
+            ]),
+            { t: '나눈다', sz: 16, ...KO },
+          ),
+        ],
       ] as Array<[string, ParityPara[]]>
     ).flatMap(([name, paras]) =>
       sweep(`${algn}, ${name}`, [170, 205, 240], () => ({
@@ -1163,6 +1178,103 @@ const bulletFonts: ParityDeck = {
   })),
 }
 
+/** Letters that are not as wide as the font says: bold made of a face that has none, and the space
+ *  some faces have between Hangul syllables; and text held off the right side by its list style */
+const ownWidths: ParityDeck = {
+  id: 'own-widths',
+  slides: [
+    {
+      boxes: [DODUM, ROUND].flatMap((face) =>
+        sweep(`bold ${face}`, range(130, 290, 32), () => ({
+          body: FLUSH,
+          letters: true as const,
+          paras: [
+            {
+              ppr: 'latinLnBrk="0"',
+              runs: [
+                {
+                  t: '깊이 있는 이해 (AVATAR) 2026',
+                  sz: 20,
+                  b: true,
+                  latin: face,
+                  ea: face,
+                  ...KO,
+                },
+              ],
+            },
+          ],
+        })),
+      ),
+    },
+    {
+      boxes: [
+        ...sweep('spaces between Hangul', range(130, 290, 32), () => ({
+          body: FLUSH,
+          letters: true as const,
+          paras: [
+            {
+              ppr: 'latinLnBrk="0"',
+              runs: [
+                {
+                  t: '생각을 나누며, 깊이 있는 이해로 AI 2026 가  나',
+                  sz: 18,
+                  latin: SERIF,
+                  ea: SERIF,
+                  ...KO,
+                },
+              ],
+            },
+          ],
+        })),
+        ...(
+          [
+            ['one format', {}],
+            ['underlined', { attrs: 'u="sng"' }],
+            ['another size', { sz: 20 }],
+            ['another face for Latin', { latin: MONO }],
+          ] as Array<[string, Partial<ParityRun>]>
+        ).map(([name, over]) => {
+          const run = { sz: 18, latin: SERIF, ea: SERIF, ...KO }
+          return {
+            name: `spaces between runs, ${name}`,
+            w: 300,
+            body: FLUSH,
+            letters: true as const,
+            paras: [
+              {
+                ppr: 'latinLnBrk="0"',
+                runs: [
+                  { ...run, t: '생각을 ' },
+                  { ...run, ...over, t: '나누며 깊이' },
+                  { ...run, t: ' 있는' },
+                ],
+              },
+            ],
+          }
+        }),
+      ],
+    },
+    {
+      boxes: (['ctr', 'r'] as const).flatMap((algn) =>
+        (['none', 'square'] as const).map((wrap) => ({
+          name: `spaces at the end, ${algn}, wrap ${wrap}`,
+          w: 240,
+          body: `wrap="${wrap}" lIns="0" tIns="0" rIns="0" bIns="0"`,
+          letters: true as const,
+          paras: [{ ppr: `algn="${algn}"`, runs: [{ t: '깊이 있는 이해      ', sz: 18, ...KO }] }],
+        })),
+      ),
+    },
+    {
+      boxes: sweep('right indent of the list style', range(150, 300, 30), () => ({
+        body: FLUSH,
+        list: '<a:lvl1pPr marL="127000" marR="381000"/>',
+        paras: [{ ppr: 'latinLnBrk="0"', runs: [{ t: SENTENCE, sz: 14, ...KO }] }],
+      })),
+    },
+  ],
+}
+
 const refitText = (sz: number, inner?: string, lines = LONG): ParityPara[] =>
   body(lines, sz).map((p) => ({ ...p, ...(inner ? { inner } : {}) }))
 const BLANK: ParityPara = { runs: [] }
@@ -1292,6 +1404,7 @@ export const DECKS: ParityDeck[] = [
   mixedText,
   columnsAndVertical,
   verticalLetters,
+  ownWidths,
 ]
 
 /** Font files each family resolves to (repo-relative); all ship with the app. */
@@ -1311,5 +1424,9 @@ export const FONT_FILES: Record<string, { regular: string; bold: string }> = {
   [ROUND]: {
     regular: 'packages/ui/template-fonts/DoHyeon-Regular.ttf',
     bold: 'packages/ui/template-fonts/DoHyeon-Regular.ttf',
+  },
+  [SERIF]: {
+    regular: 'packages/ui/template-fonts/NotoSerifKR-Regular.otf',
+    bold: 'packages/ui/template-fonts/NotoSerifKR-Bold.otf',
   },
 }

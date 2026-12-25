@@ -317,9 +317,10 @@ export async function refineComplexWidths(
       const reg = window.__genofficePrivateFaces || (window.__genofficePrivateFaces = new Map())
       const rejected = []
       try {
-        const faces = await window.slidesApi.privateFontFaces()
-        privateFams = new Set((Array.isArray(faces) ? faces : []).map((f) => f.family))
-        for (const f of Array.isArray(faces) ? faces : []) {
+        const listed = await window.slidesApi.privateFontFaces()
+        const faces = (Array.isArray(listed) ? listed : []).filter((f) => !f.installed)
+        privateFams = new Set(faces.map((f) => f.family))
+        for (const f of faces) {
           if (!need.has(f.family)) continue
           // Each face registers independently: one bad face must not skip the rest
           let face

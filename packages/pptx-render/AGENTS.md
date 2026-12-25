@@ -28,7 +28,7 @@
 - 층은 `coords` → `fill` → `metrics` → `text-layout` → `build-slide` 순이다. 충실도 검증을 RenderTree에 묶어 두려는 설계이고, 그리는 어댑터는 얇게 둔다.
 - 메트릭 구현은 둘이다. `OpentypeMetrics`는 실제 글꼴로 정확히 재고, `HeuristicMetrics`는 글꼴 파일 없이 글자 종류별 비율로 추정한다. 메트릭을 주지 않으면 추정이 쓰이므로 그때의 넘침 수치는 근사값이다.
 - `displayFamily`는 측정에 쓴 글꼴 이름을 그리는 쪽에 알려 준다. 없는 글꼴을 대체했을 때 그리는 쪽이 브라우저 기본 대체 글꼴로 그리면, 구워 둔 x 좌표와 실제 폭이 어긋나 글자가 겹치거나 벌어진다.
-- 대체된 글꼴에는 커닝을 적용하지 않는다(PowerPoint가 그렇게 한다). 치수가 호환되는 별칭 글꼴은 대체로 치지 않는다.
+- 없는 글꼴을 바꿔 그리는 법은 PowerPoint 판마다 다르다. Mac용은 바꾼 글에 커닝을 하지 않고, 이름이 굵으면("Futura Black") 굵게 그린다. Windows용은 커닝을 하고 이름의 굵기를 보지 않는다(`replacesLikeWindows`). 치수가 호환되는 별칭 글꼴은 바꾼 것으로 치지 않는다.
 - 측정과 줄바꿈의 최소 단위는 코드 포인트가 아니라 자소 묶음이다. 코드 포인트로 쪼개면 결합 문자가 줄 머리로 밀리고 이모지 연속열의 폭이 여러 글자 폭으로 재진다.
 - 그룹 안에서 90°/270° 돌아간 자식은, 그룹의 가로·세로 배율이 다르면 너비가 세로 배율을, 높이가 가로 배율을 따른다. PowerPoint가 회전된 겉 상자를 기준으로 늘리기 때문이다.
 - 표는 PowerPoint처럼 `a:gridCol`의 폭을 기준으로 삼고 프레임의 `cx`가 낡았으면 무시한다. 행 높이는 최소값이라 줄바꿈된 글자가 더 필요로 하면 늘어난다.
@@ -37,18 +37,40 @@
 - 이미지 해상도 태그(PNG pHYs, JPEG 밀도)를 읽는 이유는 PowerPoint가 타일 채움의 한 칸 크기를 이 값으로 정하기 때문이다. 태그가 없으면 144dpi로 본다.
 - `bidi-js`에는 타입이 없다. 이 패키지의 소스를 직접 컴파일해 쓰는 소비자(`packages/ui`, Docs 렌더러)는 각자 선언 파일을 둔다.
 
+## PowerPoint와 맞추는 글 배치
+
+글을 놓는 규칙은 **Windows용 PowerPoint(Microsoft 365, 16.0)에서 잰 것**이다(결정 0277). 무엇을 얼마나 쟀고 규칙이 무엇인지는 파일마다 머리말에 있다. 어림으로 고치지 말고 다시 재서 머리말과 시험을 함께 고친다.
+
+| 파일                                     | 규칙                                                                                                           |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `metrics.ts`의 `typesetWidth`            | 글자 폭은 글자마다 1/576인치(0.125pt)로 사사오입해 더한다. 커닝은 글꼴의 옛 `kern` 표만 본다                   |
+| `line-rules.ts`                          | 줄을 끊는 자리, 줄 앞뒤에 못 오는 문장부호, 글자마다 라틴·동아시아 글꼴 가운데 무엇인지(`faceSlot`)            |
+| `text-layout.ts`의 `LineExtent`          | 줄 높이는 가장 큰 글자의 1.2배, 바닥글선은 글꼴의 Windows 치수를 그 높이에 맞춰 정한 자리                      |
+| `justify.ts`                             | 양쪽 맞춤에서 남는 자리를 빈칸과 글자 사이에 나누는 법. 문단의 마지막 줄만 펴지 않는다(`<a:br/>` 앞 줄은 편다) |
+| `column-metrics.ts`, `vertical-forms.ts` | 세로쓰기: 가로글을 90도 돌리고 동아시아 글자만 세운다                                                          |
+| `refit.ts`                               | 글을 고친 뒤의 글자 줄이기 단계와 상자 늘리기                                                                  |
+| `bold-step.ts`                           | 굵은 얼굴이 없는 글꼴을 굵게 할 때, 그리고 아주 가는 CFF 글꼴의 글자 폭                                        |
+| `stand-in.ts`                            | 글꼴에 없는 글자를 가져오는 글꼴. 런의 다른 글꼴은 보지 않고 글자의 종류가 정한다                              |
+| `hangul-space.ts`                        | 한국어용 빈칸이 따로 든 글꼴(본고딕·본명조)에서 한글 음절 사이 빈칸의 폭                                       |
+
+- **그려진 글자는 파일의 글자와 다를 수 있다.** 줄 끝에서 삼킨 빈칸은 `TextLine.trailingRuns`에, 끊기지 않는 빈칸(NBSP)·대문자 표시·기호 글꼴의 원래 글자는 `GlyphRun.srcText`에 있다. 글을 모델로 돌려보내는 코드(편집창, 대/소문자, 표의 칸 서식)는 `run.text`를 잇지 말고 `source-text.ts`의 `sourcePieces`를 쓴다. 그러지 않으면 고치지 않은 조각까지 바뀐 글로 저장된다.
+- 줄 끝의 빈칸은 줄바꿈이 켜진 상자(`wrap="square"`)에서만 맞춤과 밑줄에서 빠진다. 줄바꿈이 꺼진 상자에서는 글자처럼 자리를 차지한다.
+- 브라우저가 그리는 폭이 여기서 정한 폭과 다를 수 있는 런에는 `GlyphRun.setWidthPx`를 싣는다. 그리는 쪽이 글자 사이를 벌려 맞춘다(`apps/slides`의 `letterFit`).
+- **일부러 다르게 둔 것이 하나 있다.** PowerPoint는 세로쓰기에서 CFF 글꼴(`.otf`)의 한글을 라틴 글자처럼 눕힌다. 우리는 세워 보인다. 글자가 내려가는 걸음은 같아서 줄 나눔은 달라지지 않는다.
+
 ## 원본과 다른 점
 
 2026-12-25에 원본 `61b91fd`와 맞췄다(결정 0274). 남은 차이는 아래다.
 
+- **위 "PowerPoint와 맞추는 글 배치"의 규칙은 모두 우리 것이다.** 원본은 Mac용 PowerPoint에서 잰 규칙을 쓰고, 한글 덱에서 줄이 다르게 나뉜다. 원본을 받아올 때 `tests/ppt-parity.test.ts`와 `tests/line-breaks.test.ts`가 통과해야 한다.
 - **2014 차트 확장은 고치기 전까지 파일에 든 그림으로 그린다.** `build-slide.ts`의 `savedChartNode`가 그림을 `bgFill`로 넣고 나머지 그리기 요소를 비운다. 틀의 가로세로 비가 그림과 2% 넘게 다르면 직접 그린다. 시험: `tests/chartex-saved-picture.test.ts`.
 - **JPEG 크기는 `image-dpi.ts`의 `jpegSize` 하나로 읽는다.** 원본의 `imageAspect`는 표식 앞의 채움 바이트(`0xFF`)를 건너뛰지 않는다.
 - **PowerPoint와 견주는 시험**(`tests/ppt-parity.test.ts`)과 견본·정답은 우리 것이다.
 
 ## 테스트
 
-- `npm run test -w @genoffice/pptx-render`, 또는 패키지 폴더에서 `npx vitest run`. 이 패키지에는 픽스처 폴더가 없다. 일부 테스트가 `packages/pptx-engine/tests/fixtures/`의 pptx를 엔진으로 열어 쓰고, 나머지는 슬라이드 모델 객체를 직접 만든다. 글꼴 파일을 읽는 테스트는 `ppt-parity.test.ts` 하나이고 앱에 든 글꼴만 쓴다. 나머지는 정확한 메트릭 경로를 가짜 글꼴 객체로 검증한다.
+- `npm run test -w @genoffice/pptx-render`, 또는 패키지 폴더에서 `npx vitest run`. 이 패키지에는 픽스처 폴더가 없다. 일부 테스트가 `packages/pptx-engine/tests/fixtures/`의 pptx를 엔진으로 열어 쓰고, 나머지는 슬라이드 모델 객체를 직접 만든다. 글꼴 파일을 읽는 테스트(`ppt-parity`, `typeset-width`, `vertical-text`, `hangul-space`)는 앱에 든 글꼴만 쓴다. 나머지는 정확한 메트릭 경로를 가짜 글꼴 객체로 검증한다.
 - vitest 별칭이 `pptx-engine`과 그 하위 경로를 소스로 묶는다. 문자열 별칭은 접두 치환이라 하위 경로를 패키지 이름보다 먼저 적어야 한다. 엔진의 새 하위 경로를 쓰면 별칭도 추가한다.
-- **PowerPoint와 견주는 시험**(`tests/ppt-parity.test.ts`)은 견본 글상자 771개의 줄 나눔과 자리를 PowerPoint가 준 정답과 맞댄다. 아직 다른 상자는 `tests/ppt-parity/known-gaps.json`에 있고 이 목록은 줄어들기만 한다. 글 배치를 바꾸면 이 시험부터 돌리고, 좋아졌으면 `UPDATE_PPT_PARITY=1`로 목록을 다시 쓴다. 정답을 다시 재는 법은 `tools/slides-parity/README.md`에 있다.
+- **PowerPoint와 견주는 시험**(`tests/ppt-parity.test.ts`)은 견본 글상자 1,006개의 줄 나눔과 자리(일부는 글자마다의 자리)를 PowerPoint가 준 정답과 맞댄다. 아직 다른 상자는 `tests/ppt-parity/known-gaps.json`에 적고 이 목록은 줄어들기만 한다. 지금은 비어 있다. 글 배치를 바꾸면 이 시험부터 돌리고, 좋아졌으면 `UPDATE_PPT_PARITY=1`로 목록을 다시 쓴다. 정답을 다시 재는 법은 `tools/slides-parity/README.md`에 있다.
 - 레이아웃 규칙을 바꾸면 좌표·줄 수·넘침 수치를 숫자로 단언하는 사례를 넣고, 방어 코드를 바꾸면 비정상 입력이 유한한 결과로 끝나는지를 넣는다.
 - Windows에서 원본 코드 그대로도 실패하는 테스트는 없다.

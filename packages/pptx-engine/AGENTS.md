@@ -35,10 +35,12 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`가 zip 전체를 �
 
 - 의미 파싱(fast-xml-parser)과 바이트 위치 잡기(`scanSlide`)가 따로 돌고, 최상위 도형 순서로 일대일 대응한다. `spTree` 머리의 `nvGrpSpPr`/`grpSpPr`는 도형이 아니라 `bodyPrefix`에 들어간다.
 - `passthrough`는 모델이 다루지 않는 요소다. 표시용 미리보기만 싣고 원본 바이트로 저장한다.
-- 텍스트 패치는 두 갈래다. 모델과 XML의 런 수가 같으면 각 `a:t`만 제자리에서 고치고, 다르면 `rebuildTxBody`가 `a:txBody`를 모델에서 새로 만든다. 뒤쪽 경로에서는 모델이 싣지 않은 것이 사라진다. 런에 새 속성을 추가할 때는 파싱·모델·생성 세 곳을 함께 고쳐야 하는 이유다. 문단 속성 패치(`dirtyPPr`)도 문단 수가 어긋나면 전체 재생성으로 떨어진다.
+- **고친 글은 온 자리의 바이트에서 다시 쓴다(`text-source.ts`).** 편집하기 전에 `traceElementText`(표의 칸은 `traceTableCellText`)가 문단과 런마다 원본 XML의 자리를 적어 두고, 저장할 때 거기서 시작한다. 손대지 않은 문단은 바이트 그대로 나가고, 바뀐 런은 원래 `a:rPr`에서 바뀐 속성만 고친다. 그래서 모델이 싣지 않는 글자 효과, 색 변형, 확장이 남는다. 출처가 없는 글만 모델에서 만든다. **글을 바꾸는 길을 새로 내면 먼저 이 함수를 부른다.** 부르지 않으면 런 수가 달라졌을 때 `rebuildTxBody`가 상자 전체를 모델에서 새로 만들고, 모델에 없는 것은 사라진다. 런에 새 속성을 더할 때 파싱·모델·생성 세 곳을 함께 고치는 것은 그대로다.
+- **런이 그려지는 글꼴은 읽을 때 정한다.** 런 하나는 라틴 글꼴과 동아시아 글꼴을 따로 가리키고, 무엇이 `fontFamily`이고 무엇이 `latinFamily`·`eaFamily`·`symFamily`인지는 글자의 종류가 정한다. 라틴 글에 한글을 넣으면 런이 다른 글꼴로 옮겨 간다. `run-faces.ts`의 `settleRunFaces`가 저장될 모양을 다시 읽어 그 글꼴을 고른다. 저장하고 다시 열었을 때와 화면이 같아야 하기 때문이다.
+- **테마 글꼴은 언어가 먼저 고른다(`resolveFontRef`).** 글의 언어(`altLang`이 `lang`보다 먼저, 둘은 따로 물려받는다)에 맞는 `<a:font script="Hang">` 같은 항목이 있으면 `<a:ea>`보다 앞선다. 글꼴이 어디에도 없으면 칸마다 테마의 본문 글꼴이다.
 - 저장은 세 함수가 한 묶음이다. `savePptx`는 결과 전체를 한 버퍼에 만들기 때문에 큰 덱에서 메모리 할당 실패로 죽는다. 디스크에 쓸 때는 스트리밍하는 `savePptxToFile`을 쓴다. 저장이 성공한 뒤에만 `commitSaved`를 불러 변경 표시를 비운다. 저장 도중에 들어온 편집은 스냅샷과 달라서 표시가 남고 다음 저장에 실린다.
 - JSZip의 스트림 오류는 반환된 promise가 아니라 스트림의 `error` 이벤트로 나온다. 처리하지 않으면 잡히지 않은 예외로 프로세스가 죽는다.
-- 저장할 때마다 `stripStaleEmbeddedFonts`가 돈다. 내장 글꼴 서브셋은 늘릴 수 없어서, 편집으로 서브셋에 없는 글자가 들어간 face는 떼어 낸다. 그대로 두면 서브셋을 엄격히 따르는 뷰어에서 글자가 보이지 않는다. 손대지 않은 덱은 영향이 없다.
+- 저장할 때마다 `stripStaleEmbeddedFonts`가 돈다. 내장 글꼴 서브셋은 늘릴 수 없어서, 편집으로 서브셋에 없는 글자가 들어간 face는 떼어 낸다. 그대로 두면 서브셋을 엄격히 따르는 뷰어에서 글자가 보이지 않는다. 다만 라틴 전용 글꼴(`sfntServesEastAsian`이 거짓)은 동아시아 글자를 넣어도 떼지 않는다. 그 글자는 어차피 다른 글꼴이 그린다. 손대지 않은 덱은 영향이 없다.
 - 요소 영속 id는 요소 자신의 `p:cNvPr` 안에서만 찾는다. `a16:creationId`가 있으면 `e_<GUID 앞 8자>`, 없으면 `e_<cNvPr id>`다. 그룹 조각에는 자식의 바이트가 들어 있어서 범위를 좁히지 않으면 그룹이 자식의 GUID를 물려받는다. GUID를 새긴 뒤에도 예전 `e_<cNvPr id>` 형태는 별칭으로 계속 통한다.
 - 레이아웃 관계를 잃은 손상된 슬라이드는 열기를 거부하지 않고 첫 마스터의 레이아웃으로 그린다. 가운데 제목 자리표시자가 있으면 제목 레이아웃, 아니면 첫 레이아웃이다.
 - 어두운 마스터는 색 이름을 바꿔 매핑한다(`clrMap`). 색을 풀기 전에 매핑부터 세운다.
@@ -48,6 +50,10 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`가 zip 전체를 �
 2026-12-25에 원본 `61b91fd`(2026-12-24 스냅숏)와 맞췄다(결정 0274). 그때까지의 우리 수정 가운데 원본이 같은 일을 하게 된 것은 원본 것으로 바꿨고, 남은 것이 아래다. 원본을 받아올 때 아래 시험이 통과하는지 본다. 충돌이 나면 이 동작을 남긴다.
 
 - **쓰는 글에 언어 표시(`text-lang.ts`, 결정 0274).** PowerPoint는 글자가 아니라 런의 `lang`/`altLang`으로 줄을 나눈다. 그래서 이 앱이 새로 쓰는 글(새 도형·표, 편집, 찾아 바꾸기, 바닥글, 노트, 스마트아트)에는 PowerPoint에서 입력했을 때와 같은 표시를 넣는다. 한글이 있으면 `ko-KR`/`en-US`, 가나가 있으면 `ja-JP`/`en-US`, 로마자와 한자만 있으면 그 문단이나 덱의 언어(`deckTextLang`, `presentation.xml`의 `defPPr`)를 따른다. **파일에서 읽은 글에는 넣지 않는다.** 언어 표시가 없는 옛 덱의 한글이 글자 단위로 끊기는 것은 PowerPoint와 같은 결과다. 필드(날짜·쪽 번호)는 언어가 표시 형식까지 정하므로 건드리지 않는다. `createBlankPptx({ lang })`은 새 덱의 언어를 적는다. 시험: `tests/text-lang.test.ts`.
+- **고친 글의 출처 추적, 글꼴 고르기, 라틴 전용 내장 글꼴 지키기(결정 0277).** 위 "이 모듈의 방식"에 적은 것이 우리 것이다. 원본은 런 수가 달라지면 상자를 새로 쓴다. 시험: `tests/default-text-faces.test.ts`, `tests/embedded-fonts.test.ts`, `packages/pptx-ops/tests/settext-keeps-source.test.ts`·`typed-faces.test.ts`.
+- **규격 도형의 글 영역(`preset-text-rects.ts`, `text-rect.ts`).** 둥근 사각형, 원, 말풍선 안에서 글이 놓이는 자리를 규격(ECMA-376)의 도형 정의에서 옮긴 표로 셈한다. 조절점을 옮기면 따라간다. 시험: `tests/text-rect.test.ts`.
+- **본문 자리표시자의 글자 줄이기·단·글 방향·줄바꿈 여부를 배치와 마스터에서 물려받는다.** 오른쪽 여백(`marR`)도 왼쪽처럼 물려받는다. 시험: `tests/placeholder-text-flow.test.ts`, `tests/default-text-style.test.ts`.
+- **돌리거나 뒤집은 그룹을 풀어도 구성원이 제자리에 있다(`ungroupElement`).** 90도 단위가 아닌 각도와 배율이 걸린 그룹까지 PowerPoint와 같다.
 - **그림 보정은 `a:lum`만 읽고 쓴다.** 원본은 blip의 `imgProps` 확장에 든 밝기·대비를 읽어 그림에 건다. 그런데 그 확장이 있는 그림은 이미 보정된 채 저장돼 있고, PowerPoint는 열 때 그 값을 쓰지 않는다(값을 바꿔 넣어도 그림이 같다). 원본대로 하면 보정이 두 번 걸려 사진이 어두워진다. 시험: `tests/picture-format.test.ts`.
 - **2014 차트 확장(히스토그램·폭포·상자 수염·깔때기 등)은 파일에 든 PowerPoint의 그림을 함께 든다.** `ChartElement.savedPicture`가 `mc:Fallback`의 그림이고, `pptx-render`가 고치지 않은 차트를 이 그림으로 그린다. 구간·제목 낱말·레이블이 파일에 없어서 직접 그리면 PowerPoint와 달라진다. 차트를 고치거나 테마를 바꾸면 `dropSavedChartPictures`가 그림을 뺀다. 시험: `packages/pptx-render/tests/chartex-saved-picture.test.ts`.
 - **발표자 노트에서 손대지 않은 문단은 바이트 그대로 둔다.** `notes.ts`의 `patchNotesTxBody`가 문단을 맞대어 바뀐 문단만 고치고, 그 문단도 런의 서식을 이어받는다. 수식이 든 노트는 원본의 `getSlideNotesEquations`·`rewrittenAroundMath`를 쓴다.

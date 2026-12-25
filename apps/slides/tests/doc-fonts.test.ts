@@ -12,6 +12,8 @@ interface Listed {
   bold: boolean
   italic: boolean
   src: string
+  installed?: true
+  strikes?: true
 }
 
 const listed = (family: string, src: string): Listed => ({
@@ -119,5 +121,46 @@ describe('syncPrivateFonts', () => {
     deliver(new TextEncoder().encode('first deck').buffer as ArrayBuffer)
     await first
     expect(drawn()).toEqual([])
+  })
+
+  it('takes the file of an installed font the page cannot draw by its name', async () => {
+    // Widths of the probe by the first font of the stack the page finds, per pixel of size
+    const pixels = (px: number) => (px <= 24 ? Math.round(7 * px) / px + 0.3 : 7)
+    const known: Record<string, (px: number) => number> = {
+      monospace: () => 6,
+      serif: () => 5,
+      "'Found'": () => 7,
+      "'Strikes'": pixels,
+      // It has them as well, but the page passes them over
+      "'Passed Over'": () => 7,
+    }
+    const context = {
+      font: '',
+      measureText() {
+        const [, size, stack] = /^([\d.]+)px (.+)$/.exec(this.font)!
+        const px = Number(size)
+        const first = stack!.split(', ').find((f) => known[f]) ?? 'monospace'
+        return { width: known[first]!(px) * px }
+      },
+    }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never)
+    const installed = (family: string, src: string, strikes?: true): Listed => ({
+      ...listed(family, src),
+      installed: true,
+      ...(strikes ? { strikes } : {}),
+    })
+    main = [
+      installed('Found', 'found.ttf'),
+      installed('Lost', 'lost.ttf'),
+      installed('Strikes', 'strikes.ttc', true),
+      installed('Passed Over', 'passed.ttf', true),
+      installed('Lost Too', 'broken'),
+      listed('Private', 'cloud'),
+    ]
+    await syncPrivateFonts()
+    expect(drawn()).toEqual(['Lost=lost.ttf', 'Private=cloud', 'Strikes=strikes.ttc'])
+    // One the page cannot load keeps being drawn by its name: the layout does not give it up
+    expect(rejected).toEqual([])
+    vi.restoreAllMocks()
   })
 })

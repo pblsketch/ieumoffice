@@ -5135,6 +5135,7 @@ function applyFontPatch(
         delete r.csFont
         delete r.fontImplicit
         delete r.latinFamily
+        delete r.latinScriptHint
         delete r.eaFamily
       }
       if (patch.fontSizePt !== undefined || sizeMap) {

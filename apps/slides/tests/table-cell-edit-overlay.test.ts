@@ -46,7 +46,7 @@ describe('table cell text editing overlay', () => {
       paraStart: true,
       runs: [],
     } as unknown as TextLine
-    populateEditorDom(div, [emptyLine], 0, 108, false)
+    populateEditorDom(div, [emptyLine], { naturalFlow: true })
     const para = div.firstElementChild as HTMLElement
     expect(para.style.top).toBe('')
   })

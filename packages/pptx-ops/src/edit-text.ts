@@ -85,6 +85,11 @@ const looksOther = (a: Partial<TextRun>, b: TextRun): boolean =>
   hex6(a.color) !== hex6(b.color) ||
   fontKey(a.fontFamily) !== fontKey(b.fontFamily)
 
+/** A paragraph without a run stays one until something is typed or set there. */
+const staysBare = (p: EditParagraph, old: Paragraph | undefined): boolean =>
+  old?.runs.length === 0 &&
+  p.runs.every((r) => !r.text && Object.entries(r).every(([k, v]) => k === 'text' || v == null))
+
 const FIELD_ID_RE = /^\{[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}$/
 
 /**
@@ -127,18 +132,20 @@ export function applyEditParagraphs(
     const before: string[] = []
     const next: Paragraph = {
       ...oldPara, // keep unedited paragraph attributes such as bullet/level/line spacing
-      runs: p.runs.map((r, ri) => {
+      runs: (staysBare(p, oldPara) ? [] : p.runs).map((r, ri) => {
         let oldRun =
           r.srcRun != null
             ? tracedRun(r, oldPara)
             : (collapsed ?? oldPara?.runs[ri] ?? oldPara?.runs[0])
         // Text pasted beside a field has no run of its own and can fall on the field's
-        // place: it takes the field's look, and is not a second copy of the field.
+        // place: it takes the field's look, and is not a second copy of the field. No more is
+        // the blank line that Enter breaks off after one.
         if (
-          r.srcRun == null &&
-          r.field === undefined &&
           oldRun?.field &&
-          keptFields.has(oldPara!.runs.indexOf(oldRun))
+          r.field === undefined &&
+          (r.srcRun == null
+            ? keptFields.has(oldPara!.runs.indexOf(oldRun))
+            : !r.text && !!oldRun.text)
         ) {
           const { field: _field, fieldId: _fieldId, fieldCopied: _copied, ...look } = oldRun
           oldRun = look
@@ -155,6 +162,7 @@ export function applyEditParagraphs(
         ) {
           return { ...oldRun }
         }
+        const recolored = r.color != null && hex6(r.color) !== hex6(oldRun?.color)
         const merged = {
           ...oldRun,
           text: r.text,
@@ -164,7 +172,8 @@ export function applyEditParagraphs(
           strike: r.strike ?? oldRun?.strike,
           fontSize: r.fontSize ?? oldRun?.fontSize,
           fontFamily: r.fontFamily ?? oldRun?.fontFamily,
-          color: r.color ?? oldRun?.color,
+          // the editor shows a colour without its opacity
+          color: recolored ? r.color : oldRun?.color,
           // three states, like `link` above: absent keeps the original mark, an
           // empty string or null clears it, a string withholds under that name
           redact: r.redact === undefined ? oldRun?.redact : r.redact || undefined,
@@ -254,7 +263,7 @@ export function applyEditParagraphs(
         // The editor always returns the resolved display color; treat it as an explicit color
         // only if the user actually changed it (clear colorFollowsTheme, persist as srgbClr),
         // otherwise keep the theme linkage
-        if (r.color != null && hex6(r.color) !== hex6(oldRun?.color)) {
+        if (recolored) {
           delete merged.colorFollowsTheme
           delete merged.colorInherited
           delete merged.colorNodeXml
@@ -272,6 +281,7 @@ export function applyEditParagraphs(
           delete merged.csFont
           delete merged.fontImplicit
           delete merged.latinFamily
+          delete merged.latinScriptHint
           delete merged.eaFamily
         }
         // After removing underline, re-enabling starts fresh with sng;

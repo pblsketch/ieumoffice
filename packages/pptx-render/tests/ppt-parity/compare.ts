@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url'
 import * as opentype from 'opentype.js'
 import { openPptx } from '@genoffice/pptx-engine'
 import {
+  boldStep,
   buildRenderSlide,
+  hangulSpace,
   LAYOUT_UNIT_PT,
   OpentypeMetrics,
   verticalReader,
@@ -47,13 +49,16 @@ function font(style: RunStyle): OpentypeFontLike | undefined {
   const files = FONT_FILES[style.fontFamily]
   if (!files) return undefined
   const file = resolve(repo, style.bold ? files.bold : files.regular)
-  let f = fonts.get(file)
+  const key = `${file}|${style.bold}`
+  let f = fonts.get(key)
   if (!f) {
     const b = readFileSync(file)
     const bytes = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
     f = opentype.parse(bytes) as unknown as OpentypeFontLike
     f.vertical = verticalReader(bytes, f)
-    fonts.set(file, f)
+    f.hangulSpace = hangulSpace(new DataView(bytes), 0, f)
+    if (style.bold) f.boldStep = boldStep(new DataView(bytes))
+    fonts.set(key, f)
   }
   return f
 }

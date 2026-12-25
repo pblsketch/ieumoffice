@@ -28,12 +28,15 @@ const SECOND = `<a:p>${run(PLAIN, 'second')}<a:br>${PLAIN}</a:br>${run(RICH, 'ì¤
 const BLANK = `<a:p>${END}</a:p>`
 const THIRD = `<a:p><a:pPr lvl="1"/>${FIELD}${run(PLAIN, ' / 9')}</a:p>`
 const BODY = [FIRST, SECOND, BLANK, THIRD]
+/** Boxes that begin with paragraphs of no run at all */
+const BARE = ['<a:p/>', '<a:p><a:pPr algn="ctr"/></a:p>', `<a:p>${run(PLAIN, 'text')}</a:p>`]
 
 const xfrm = '<a:xfrm><a:off x="0" y="0"/><a:ext cx="4000000" cy="2000000"/></a:xfrm>'
 const shape = (id: number, paras: string): string =>
   `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="s${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>` +
   `<p:txBody><a:bodyPr/><a:lstStyle/>${paras}</p:txBody></p:sp>`
 const ELEMENTS =
+  shape(5, BARE.join('')) +
   shape(10, BODY.join('')) +
   `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="20" name="g"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr>${xfrm.replace('</a:xfrm>', '<a:chOff x="0" y="0"/><a:chExt cx="4000000" cy="2000000"/></a:xfrm>')}</p:grpSpPr>${shape(21, BODY.join(''))}</p:grpSp>` +
   `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="30" name="t"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>${xfrm.replaceAll('a:xfrm', 'p:xfrm')}` +
@@ -182,6 +185,18 @@ describe.each(Object.entries(places))('an edited %s', (_name, place) => {
     expect(cleared).toContain(RICH.replace(/a:rPr/g, 'a:endParaRPr'))
   })
 
+  it('a blank line broken off after a field is not a second field', () => {
+    const edit = asEdited()
+    const [number] = edit[3]!.runs
+    const { field: _field, ...look } = number!
+    edit.push({ ...edit[3]!, runs: [{ ...look, text: '' }] })
+    place.set(edit)
+    const lines = written()
+    expect(lines.slice(0, 4)).toEqual(BODY)
+    expect(lines[4]).not.toContain('<a:fld')
+    expect(lines[4]).toMatch(/<a:endParaRPr [^>]*lang="en-US"/)
+  })
+
   it('an empty paragraph given another size keeps it in its mark', () => {
     const edit = asEdited() as Array<{ runs: Array<{ fontSize?: number }> }>
     edit[2]!.runs[0]!.fontSize = 40
@@ -238,5 +253,39 @@ describe.each(Object.entries(places))('an edited %s', (_name, place) => {
       ),
       ...BODY.slice(1),
     ])
+  })
+})
+
+describe('paragraphs without a run', () => {
+  const setText = (first: unknown[], text = 'text') =>
+    runTxn(opened, {
+      ops: [
+        {
+          op: 'setText',
+          target: { slide: 0, el: byName<TextElement>('s5').id },
+          paragraphs: [
+            { srcPara: 0, runs: first },
+            { srcPara: 1, runs: [{ text: '' }] },
+            { srcPara: 2, runs: [{ text, srcRun: 0 }] },
+          ],
+        },
+      ],
+    })
+  const written = (): string[] =>
+    patchSlideXml(slide())
+      .match(/name="s5"[\s\S]*?<\/p:sp>/)![0]
+      .match(/<a:p\/>|<a:p>[\s\S]*?<\/a:p>/g)!
+
+  it('stay as they are when the text beside them is edited', () => {
+    setText([{ text: '' }], 'texts')
+    expect(written()).toEqual([...BARE.slice(0, 2), BARE[2]!.replace('>text<', '>texts<')])
+  })
+
+  it('take a look that is set on them, and text', () => {
+    setText([{ text: '', bold: true }])
+    expect(written()[0]).toMatch(/^<a:p><a:endParaRPr[^>]* b="1"[^>]*\/><\/a:p>$/)
+    setText([{ text: 'new' }])
+    expect(written()[0]).toContain('<a:t>new</a:t>')
+    expect(written().slice(1)).toEqual(BARE.slice(1))
   })
 })
