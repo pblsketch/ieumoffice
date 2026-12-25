@@ -41,6 +41,6 @@
 
 - `npm run test -w @genoffice/pptx-render`, 또는 패키지 폴더에서 `npx vitest run`. 이 패키지에는 픽스처 폴더가 없다. 일부 테스트가 `packages/pptx-engine/tests/fixtures/`의 pptx를 엔진으로 열어 쓰고, 나머지는 슬라이드 모델 객체를 직접 만든다. 글꼴 파일을 읽는 테스트는 `ppt-parity.test.ts` 하나이고 앱에 든 글꼴만 쓴다. 나머지는 정확한 메트릭 경로를 가짜 글꼴 객체로 검증한다.
 - vitest 별칭이 `pptx-engine`과 그 하위 경로를 소스로 묶는다. 문자열 별칭은 접두 치환이라 하위 경로를 패키지 이름보다 먼저 적어야 한다. 엔진의 새 하위 경로를 쓰면 별칭도 추가한다.
-- **PowerPoint와 견주는 시험**(`tests/ppt-parity.test.ts`)은 견본 글상자 765개의 줄 나눔과 자리를 PowerPoint가 준 정답과 맞댄다. 아직 다른 상자는 `tests/ppt-parity/known-gaps.json`에 있고 이 목록은 줄어들기만 한다. 글 배치를 바꾸면 이 시험부터 돌리고, 좋아졌으면 `UPDATE_PPT_PARITY=1`로 목록을 다시 쓴다. 정답을 다시 재는 법은 `tools/slides-parity/README.md`에 있다.
+- **PowerPoint와 견주는 시험**(`tests/ppt-parity.test.ts`)은 견본 글상자 771개의 줄 나눔과 자리를 PowerPoint가 준 정답과 맞댄다. 아직 다른 상자는 `tests/ppt-parity/known-gaps.json`에 있고 이 목록은 줄어들기만 한다. 글 배치를 바꾸면 이 시험부터 돌리고, 좋아졌으면 `UPDATE_PPT_PARITY=1`로 목록을 다시 쓴다. 정답을 다시 재는 법은 `tools/slides-parity/README.md`에 있다.
 - 레이아웃 규칙을 바꾸면 좌표·줄 수·넘침 수치를 숫자로 단언하는 사례를 넣고, 방어 코드를 바꾸면 비정상 입력이 유한한 결과로 끝나는지를 넣는다.
 - Windows에서 원본 코드 그대로도 실패하는 테스트는 없다.
