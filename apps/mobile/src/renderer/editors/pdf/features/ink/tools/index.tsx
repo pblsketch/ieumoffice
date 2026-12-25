@@ -3,25 +3,33 @@
 // and joins the result into its own feature chrome. A module task fills only its own file.
 import { Fragment, type ReactNode } from 'react'
 import type { EditorQuickActionItem } from '../../../../../shell/EditorShell'
+import { bothHidden } from '../../../edit/joinChrome'
 import type { PdfFeatureContext, PdfFeaturePage, PdfToolId } from '../../../edit/types'
-import type { InkLegacyDraw, InkToolChrome, InkToolModule } from '../types'
+import type { InkLegacyDraw, InkRecordButton, InkToolChrome, InkToolModule } from '../types'
 import { eraserModule } from './eraser'
 import { handHighlighterModule } from './handHighlighter'
 import { lassoModule } from './lasso'
 import { pageToolsModule } from './pageTools'
 import { penWritingModule } from './penWriting'
+import { pictureModule } from './picture'
+import { recordingModule } from './recording'
+import { tapeModule } from './tape'
 import { textBoxLinkModule } from './textBoxLink'
 import { zoomWritingModule } from './zoomWriting'
 
 /** Every module; overlays and stage extras stack in this order (later on top). */
 export const INK_TOOL_MODULES: readonly InkToolModule[] = [
+  pictureModule,
   penWritingModule,
   handHighlighterModule,
   eraserModule,
+  // the lasso's menu and frame lie over the strips
+  tapeModule,
   lassoModule,
   zoomWritingModule,
   pageToolsModule,
   textBoxLinkModule,
+  recordingModule,
 ]
 
 /** The modules joined: what the draw feature adds on their behalf. */
@@ -33,7 +41,10 @@ export interface InkToolsChrome {
   readonly toolPanel: ReactNode | undefined
   /** The hint of the module whose tool is on. */
   readonly toolHint: string | undefined
+  readonly record: InkRecordButton | undefined
   readonly moreItems: readonly EditorQuickActionItem[]
+  readonly viewTools: readonly EditorQuickActionItem[] | undefined
+  readonly hiddenAnnotIds: ReadonlyMap<number, readonly string[]> | undefined
   readonly blocksTextSelection: boolean
   readonly hideDefaultEditToolbar: boolean
   /** Tells the module of `tool` that it was turned on or off from the bar. */
@@ -82,7 +93,12 @@ export function useInkToolModules(
         ? undefined
         : chromes.find(({ module, chrome }) => module.tool === activeTool && chrome.toolHint)
             ?.chrome.toolHint,
+    record: chromes.find(({ chrome }) => chrome.record)?.chrome.record,
     moreItems: chromes.flatMap(({ chrome }) => chrome.moreItems ?? []),
+    viewTools: chromes.find(({ chrome }) => chrome.viewTools)?.chrome.viewTools,
+    hiddenAnnotIds: chromes
+      .flatMap(({ chrome }) => (chrome.hiddenAnnotIds ? [chrome.hiddenAnnotIds] : []))
+      .reduce<InkToolsChrome['hiddenAnnotIds']>((a, b) => (a ? bothHidden(a, b) : b), undefined),
     blocksTextSelection: chromes.some(({ chrome }) => chrome.blocksTextSelection),
     hideDefaultEditToolbar: chromes.some(({ chrome }) => chrome.hideDefaultEditToolbar),
     onToolPress: (active, tool) => {

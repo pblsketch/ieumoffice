@@ -6,10 +6,22 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import type { DocumentJumpTarget } from '@genoffice/mobile-bridge/search'
 import type { MobileDocSession } from '@genoffice/mobile-bridge/transport'
-import type { EditorDocument, EditorHost } from '../../editorKind'
+import type { EditorDocument, EditorHost, EditorWorkspaceProps } from '../../editorKind'
 import { createPdfAiRun, type PdfAiEnv } from '../ai/createAiRun'
+import { useReadAloud } from '../features/aloud/useReadAloud'
+import { usePdfConvert } from '../features/convert/usePdfConvert'
+import { useTapeCover } from '../features/ink/tape/useTapeCover'
 import { createEditorOcr, usePdfOcr, type OcrReader } from '../ocr'
 import type { EditorOcrOptions } from '../ocr/editorOcr'
+import { hasVoiceNotes } from '../../voice/released'
+import {
+  createDocumentListening,
+  createDocumentRecorder,
+  useListening,
+  useRecordingLine,
+} from '../features/recording'
+import { useFindWriting } from '../features/ink/words/useFindWriting'
+import { setDocumentWriting } from '../features/ink/words/writingModel'
 import type { PdfUnlockProbe } from '../openTypes'
 import {
   createKeptView,
@@ -21,8 +33,12 @@ import {
 } from '../view'
 import { createPdfEditSession, type PdfEditSession } from './editSession'
 import type { PdfFeatureSet } from './features'
+import { bothHidden, joinPdfChrome } from './joinChrome'
+import { createPdfLeaving, type PdfLeaving } from './leaving'
 import { shownPageSlots } from './shownPages'
+import { useTextSize } from '../view/text/useTextSize'
 import { createPdfEditExtension } from './usePdfEditChrome'
+import { usePdfMarks } from './usePdfMarks'
 import type { PdfEngine } from '../engine'
 
 export interface PdfEditDocumentOptions {
@@ -48,6 +64,8 @@ export interface PdfEditDocument extends EditorDocument {
   readonly editSession: PdfEditSession
   /** Reads scanned pages when asked. */
   readonly ocr: OcrReader
+  /** What is done before the document is left. */
+  readonly leaving: PdfLeaving
 }
 
 export function startPdfEditDocument(
@@ -55,6 +73,7 @@ export function startPdfEditDocument(
   model: PdfOpenedDocument,
   options: PdfEditDocumentOptions,
 ): PdfEditDocument {
+  const keptView = createKeptView()
   const editSession = createPdfEditSession({
     host,
     model,
@@ -63,11 +82,18 @@ export function startPdfEditDocument(
     now: options.now,
     engine: options.engine,
     onModelReplaced: options.onModelReplaced,
+    onPagesMoved: (moved) => keptView.set(moved.view(keptView.get())),
   })
   const editExtension = createPdfEditExtension(editSession, options.features)
+  const leaving = createPdfLeaving()
+  const recorder = hasVoiceNotes ? createDocumentRecorder(host, editSession) : null
+  if (recorder) leaving.add(() => recorder.settle() ?? undefined)
+  // bookmarks put while reading are kept without a question; one that fails to be written asks
+  leaving.add(() => (editSession.onlyBookmarks() ? editSession.services.saveNow() : undefined))
+  setDocumentWriting(editSession.services, host.client)
+  const listening = hasVoiceNotes ? createDocumentListening(host, editSession) : null
   // the AI tools scroll the viewer of the mounted Workspace (goto_page and after an edit)
   let viewerHandle: PdfViewerHandle | null = null
-  const keptView = createKeptView()
   let lang = ''
   const ocr = createEditorOcr({
     host,
@@ -76,27 +102,50 @@ export function startPdfEditDocument(
     lang: () => lang,
     ...options.ocr,
   })
+  const wantPage = (pageIndex: number) => void ocr.want(pageIndex)
   const useExtension = (ctx: PdfWorkspaceContext): PdfWorkspaceChrome => {
     if (ctx.viewer) viewerHandle = ctx.viewer
     lang = ctx.lang
     const edit = editExtension(ctx)
     const reading = usePdfOcr(ocr, ctx)
-    const chrome: PdfWorkspaceChrome = {
-      ...edit,
-      notice: reading.notice,
-      onSearchMiss: reading.wantAnyText,
-      moreItems: [...reading.moreItems, ...(edit.moreItems ?? [])],
-      stageExtras: (
-        <>
-          {edit.stageExtras}
-          {reading.sheet}
-        </>
-      ),
-      textSelection: edit.textSelection && {
-        ...edit.textSelection,
-        onNoTextAtHold: edit.textSelection.onNoTextAtHold ?? reading.wantText,
+    const convert = usePdfConvert(host, editSession, ctx, ocr.start)
+    const tape = useTapeCover(editSession, ctx.model)
+    const aloud = useReadAloud(host, ctx, reading.wantText, tape)
+    const letters = useTextSize(ctx)
+    const recording = useRecordingLine(recorder, host.client, ctx)
+    const marks = usePdfMarks(editSession, ctx)
+    const hearing = useListening(listening, editSession, ctx)
+    const findWriting = useFindWriting(editSession, ctx)
+    // the rows of [⋯] go in this order: features join in after the last one
+    const joined = joinPdfChrome(
+      { moreItems: reading.moreItems },
+      edit,
+      { notice: recording },
+      marks,
+      {
+        notice: reading.notice,
+        onSearchMiss: reading.wantAnyText,
+        stageExtras: reading.sheet,
+        textSelection: { onNoTextAtHold: reading.wantText },
+        onNoText: wantPage,
+        tape,
       },
-    }
+      hearing.chrome,
+      findWriting,
+      convert,
+      aloud,
+      letters,
+    )
+    const { listened } = hearing
+    const chrome: PdfWorkspaceChrome = listened
+      ? {
+          ...joined,
+          penDirect: undefined,
+          hiddenOnPages: joined.hiddenAnnotIds
+            ? bothHidden(joined.hiddenAnnotIds, listened)
+            : listened,
+        }
+      : joined
     // pages added while editing show in their place at once (spec S11 "note pages")
     const edits = useSyncExternalStore(editSession.store.subscribe, editSession.store.getSnapshot)
     const documentPages = ctx.model.pages.length
@@ -115,11 +164,20 @@ export function startPdfEditDocument(
     modelSource: editSession,
     ...(options.initialLocation ? { initialLocation: options.initialLocation } : {}),
   })
+  const Workspace = ({ frame, ...props }: EditorWorkspaceProps) => (
+    <viewer.Workspace {...props} frame={{ ...frame, onBack: leaving.before(frame.onBack) }} />
+  )
 
   return {
     editSession,
     ocr,
-    dispose: () => ocr.dispose(),
+    leaving,
+    changesKnown: async () => void (await leaving.run()),
+    dispose: () => {
+      listening?.close()
+      recorder?.dispose()
+      ocr.dispose()
+    },
     keepsAiChat: model.lock === null,
     lost: () => editSession.isLost(),
     save: (doc, forceSaveAs) => editSession.save(doc, forceSaveAs),
@@ -139,6 +197,6 @@ export function startPdfEditDocument(
         },
         ctx,
       ),
-    Workspace: viewer.Workspace,
+    Workspace,
   }
 }
