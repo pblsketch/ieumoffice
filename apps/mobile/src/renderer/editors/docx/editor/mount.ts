@@ -47,6 +47,7 @@ import { docxEditorStrings } from '../../../i18n/docx/editor'
 import type { DocxParsed, DocxSaveInput, DocxSelectionState, MountDocxEditor } from '../contract'
 import { createCommands } from './commands'
 import { flowExtensions, isLocalPicture, readOnlyGuard } from './extensions'
+import { pagePictureView } from './pagePictures'
 
 const translate = createI18n(docxEditorStrings)
 let nextInstance = 0
@@ -272,7 +273,7 @@ export const mountDocxEditor: MountDocxEditor = async (options) => {
     editor = new Editor({
       element: body,
       editable,
-      extensions: [...flowExtensions, readOnlyGuard(() => editable)],
+      extensions: [...flowExtensions, pagePictureView(parsed), readOnlyGuard(() => editable)],
       content: blocksToPmDoc(parsed.blocks, readSections(parsed), pmDocOptions(parsed)),
       editorProps: {
         attributes: {

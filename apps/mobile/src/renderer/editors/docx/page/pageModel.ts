@@ -124,6 +124,7 @@ export function docxPageModel(parsed: DocxParsed) {
       width: col?.colWidthPx ?? box.contentWidth,
       marginLeft: settings.marginLeft / 15,
       marginRight: settings.marginRight / 15,
+      marginTop: settings.marginTop / 15,
     }
   }
 
