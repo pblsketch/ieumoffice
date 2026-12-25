@@ -110,7 +110,7 @@ export function pdfLoadError(err: unknown, password: string | undefined): unknow
 
 export interface PdfFacts {
   pages: number
-  /** a password or an owner restriction: a translated copy cannot be written (spec §8) */
+  /** a password or an owner restriction: a translated copy has to carry it (decision 0276) */
   encrypted: boolean
 }
 

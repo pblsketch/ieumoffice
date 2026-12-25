@@ -46,7 +46,8 @@ const DESKTOP = {
   prompt: 'b913ae60797ffb083230d5fd2c1c1c43616dce231d203bd9070ae89abb6e7566',
   promptImageOff: '951b1d9efb6727362999023ad775f02222987119ec94257e02ae76f4cf599e75',
   context: '16e2c1e3e866f029d204020bd865c1ad3985384aa1c5ea03b3fea180fbd53c03',
-  contextReadOnly: 'fd5b06dda9a9980f725f1726ab68258dbc98f4c7a7192dd313c5e367858ac75d',
+  // retaken for decision 0276: a translated PDF keeps the document's password and restrictions
+  contextReadOnly: 'c379864634a6dd7a0d97454d53cba11b7812084adaf9ead1f767e666dd73197d',
 }
 
 describe('pdf skill: desktop default unchanged', () => {

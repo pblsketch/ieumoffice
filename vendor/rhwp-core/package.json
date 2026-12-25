@@ -1,6 +1,6 @@
 {
   "name": "@rhwp/core",
-  "version": "0.9.3-ieum.60",
+  "version": "0.9.3-ieum.61",
   "description": "rhwp v0.9.3 HWP/HWPX engine (WebAssembly) rebuilt with the patches in ./patches",
   "private": true,
   "type": "module",
@@ -91,9 +91,20 @@
       "0096-cell-picture-and-its-pushed-line.patch",
       "0097-edited-page-starts-flow-on.patch",
       "0098-header-footer-object-flow.patch",
-      "0099-edited-hwp-keeps-preview-parts.patch"
+      "0099-edited-hwp-keeps-preview-parts.patch",
+      "0100-pdf-closed-polygon-is-a-rectangle.patch",
+      "0101-pdf-blank-run-ends-own-no-cell.patch",
+      "0102-pdf-overlapping-cell-rows.patch",
+      "0103-pdf-trailing-blank-runs.patch",
+      "0104-pdf-wide-and-doubled-borders.patch",
+      "0105-pdf-more-face-names.patch",
+      "0106-pdf-nearly-even-stroke-scale.patch",
+      "0107-pdf-line-text-boxes.patch",
+      "0108-pdf-shade-below-a-row-of-text.patch",
+      "0109-pdf-zero-width-mark-keeps-spacing.patch",
+      "0110-pdf-cell-lines-on-one-ladder.patch"
     ],
     "wasmPack": "0.15.0",
-    "wasmSha256": "36de9575e727305d1bc0cd04055e6aac38fe0d8b1b1cb4c1e106f2bfdda7e239"
+    "wasmSha256": "164aa774e50c419bc73dee4160e8dfaa5291d0ded45f6d8c6dae97e261b47c7f"
   }
 }

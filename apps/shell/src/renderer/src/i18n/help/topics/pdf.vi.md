@@ -11,7 +11,7 @@ Trình soạn thảo PDF có năm thẻ ruy-bâng: **Trang chủ / Chú thích /
 - Xoay: theo từng trang hoặc tất cả các trang từ menu Trang; góc xoay được ghi lại khi lưu.
 - Tìm kiếm: ctrl+F tìm trong toàn văn, tô sáng mọi kết quả.
 - Thay thế: nhấp vào mũi tên ở bên trái thanh tìm kiếm hoặc nhấn ctrl+H để mở hàng thay thế. **Thay thế** đổi kết quả hiện tại, **Thay thế tất cả** đổi cả tài liệu; chỉ cần hoàn tác một lần để quay lại. Nếu chữ mới có độ dài khác, phần còn lại của dòng sẽ dịch theo nhưng không xuống dòng tiếp theo. Kết quả nêu các trang có dòng có thể vượt ra ngoài vùng văn bản hoặc đè lên chữ bên cạnh. Chữ trong ảnh quét không được thay thế.
-- PDF có mã hóa: một lời nhắc mật khẩu (một cửa sổ nhỏ riêng) mở tệp; mật khẩu chỉ dùng cho phiên làm việc này. Bạn có thể sửa và lưu tài liệu như vậy; khi lưu, mật khẩu vẫn được giữ. **Chú thích → Bảo vệ** đặt, đổi hoặc gỡ mật khẩu và những việc người đọc được phép làm.
+- PDF có mã hóa: một lời nhắc mật khẩu (một cửa sổ nhỏ riêng) mở tệp; mật khẩu chỉ dùng cho phiên làm việc này. Bạn có thể sửa và lưu tài liệu như vậy; khi lưu, mật khẩu vẫn được giữ. Bản dịch PDF tạo bằng **Dịch tài liệu** giữ nguyên mật khẩu và các hạn chế đó; tệp Markdown và EPUB không có mật khẩu. **Chú thích → Bảo vệ** đặt, đổi hoặc gỡ mật khẩu và những việc người đọc được phép làm.
 - Trong thẻ **Xem**, chọn **Trình chiếu** hoặc nhấn F5 để bắt đầu từ trang đầu ở chế độ toàn màn hình. Ctrl+F5 bắt đầu từ trang hiện tại. Dùng Page Up và Page Down để chuyển đến trang trước hoặc sau. Nhấn Esc để thoát.
 
 ## Chọn văn bản và đánh dấu (Chú thích)

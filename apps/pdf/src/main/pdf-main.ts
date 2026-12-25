@@ -63,7 +63,12 @@ import {
   SIGNATURE_KEPT_ERROR,
   type PdfToolsHandoffTool,
 } from '../shared/ipc'
-import { CertificateEncryptionError, WrongPasswordError, decryptDocument } from './pdf-crypt'
+import {
+  CertificateEncryptionError,
+  WrongPasswordError,
+  canRelock,
+  decryptDocument,
+} from './pdf-crypt'
 import { killAllOcrHelpers, ocrPagePng } from './ocr'
 import { AI_OFF_FALLBACK, createScreenAiJobs } from './screen-ai-jobs'
 import {
@@ -1875,6 +1880,7 @@ function registerPdfIpc(): void {
         permissions: opened.permissions,
         neededPassword: opened.neededPassword,
         unlockedAs: opened.unlockedAs,
+        relockable: canRelock(opened),
       }
     } catch (err) {
       if (err instanceof WrongPasswordError) return { ok: false as const, reason: 'wrong-password' }
