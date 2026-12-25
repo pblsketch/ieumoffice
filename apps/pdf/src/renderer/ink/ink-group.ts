@@ -64,6 +64,9 @@ function merge(group: readonly InkDrawing[]): InkDrawing {
   if (group.every((d) => d.outlines?.length === d.paths.length))
     out.outlines = group.flatMap((d) => d.outlines!)
   else delete out.outlines
+  if (group.every((d) => d.times?.length === d.paths.length))
+    out.times = group.flatMap((d) => d.times!)
+  else delete out.times
   return out
 }
 
@@ -83,7 +86,8 @@ export function groupInkForSave(
     at.push(i)
     strokes.push({
       page: d.pageIndex,
-      tool: d.tool!,
+      // a group belongs to one recording, or to none
+      tool: d.recording === undefined ? d.tool! : `${d.tool!} ${d.recording}`,
       color: d.color.join(','),
       width: d.width,
       startMs: time.startMs,

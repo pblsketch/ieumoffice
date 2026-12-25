@@ -94,6 +94,10 @@ export const BUCKETS: Bucket[] = [
   'metadata',
   'margins',
   'annotMoves',
+  'pictureMoves',
+  'bookmarks',
+  'outline',
+  'recordings',
 ]
 
 export interface OpFailure {

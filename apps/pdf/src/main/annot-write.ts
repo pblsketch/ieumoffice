@@ -64,6 +64,27 @@ export function setRewriteText(annot: PDFDict, text: RewriteText): void {
 }
 
 /**
+ * Author and dates of a drawing: a new one gets /T `author` and no dates; one that takes a saved
+ * annotation's place (`replaces`) keeps that one's author, creation date and text, changed now.
+ */
+export function setAuthorship(
+  annot: PDFDict,
+  d: RewriteText & { replaces?: string; authorRaw?: string; creationDateRaw?: string },
+  options: { author: string; nowMs?: number },
+): void {
+  if (d.replaces === undefined) {
+    annot.set(PDFName.of('T'), PDFHexString.fromText(options.author))
+    return
+  }
+  if (d.authorRaw !== undefined) annot.set(PDFName.of('T'), PDFHexString.fromText(d.authorRaw))
+  if (d.creationDateRaw !== undefined) {
+    annot.set(PDFName.of('CreationDate'), stringAsRead(d.creationDateRaw))
+  }
+  annot.set(PDFName.of('M'), PDFString.of(pdfDateString(options.nowMs ?? Date.now())))
+  setRewriteText(annot, d)
+}
+
+/**
  * A text string object as text; undefined for anything else. pdf-lib does not know the
  * UTF-8 form of PDF 2.0 (it starts with EF BB BF), PDFium and pdf.js do, and a delete
  * compares this text with PDFium's.

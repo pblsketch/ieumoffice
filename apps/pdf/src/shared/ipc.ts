@@ -620,6 +620,16 @@ export interface AnnotMoveInput {
   dy: number
 }
 
+/** Another place, size or turn for a picture saved in the file. The picture itself is not sent
+    or written again. Matched like AnnotDeleteInput. */
+export interface PictureMoveInput extends PicturePlace {
+  pageIndex: number
+  /** PDF object number */
+  objNum: number
+  /** /Rect in the file now, PDF user space, for matching */
+  rect: [number, number, number, number]
+}
+
 /** The edge a page margin grows on, as the page is displayed (after /Rotate). */
 export type PageMarginSide = 'right' | 'bottom'
 
@@ -659,14 +669,25 @@ export type PageMarginInput =
     }
 
 /** Pen tools of a new-format Ink annotation (spec S13 "/GenOfficeInk /Tool"). */
-export type InkTool = 'fountain' | 'ballpoint' | 'highlighter'
+export type InkTool = 'fountain' | 'ballpoint' | 'highlighter' | 'brush' | 'dashed'
 
 /** /GenOfficeInk /Tool names of each ink tool. */
-export const INK_TOOL_NAMES: Readonly<Record<InkTool, 'Fountain' | 'Ballpoint' | 'Highlighter'>> = {
+export const INK_TOOL_NAMES: Readonly<
+  Record<InkTool, 'Fountain' | 'Ballpoint' | 'Highlighter' | 'Brush' | 'Dashed'>
+> = {
   fountain: 'Fountain',
   ballpoint: 'Ballpoint',
   highlighter: 'Highlighter',
+  brush: 'Brush',
+  dashed: 'Dashed',
 }
+
+/** Pens whose width changes along the stroke: drawn as a filled outline, saved with /W. */
+export const isVaryingPen = (tool: InkTool | undefined): boolean =>
+  tool === 'fountain' || tool === 'brush'
+
+/** Dash and gap of the dashed pen in units of its width; the round ends add one width to a dash. */
+export const DASHED_PEN = { on: 2.4, off: 3.2 } as const
 
 /** Fonts of an annotation text box: the edit-font ids of the text tool (mobile
     textModel.ts `TextFontId`; on the phone each one is an app font). */
@@ -685,6 +706,10 @@ export const GENOFFICE_INK_KEYS = {
   text: 'GenOfficeText',
   signature: 'GenOfficeSignature',
   originalBox: 'GenOfficeOriginalBox',
+  tape: 'GenOfficeTape',
+  picture: 'GenOfficePicture',
+  bookmark: 'GenOfficeBookmark',
+  recordings: 'GenOfficeRecordings',
 } as const
 
 /**
@@ -696,6 +721,14 @@ export interface RewriteText {
   contentsRaw?: string
   subjectRaw?: string
   nameRaw?: string
+}
+
+/** Where a picture stands on its page. */
+export interface PicturePlace {
+  /** The picture's box before it is turned about its centre, PDF user space [x1,y1,x2,y2] */
+  box: [number, number, number, number]
+  /** Degrees counter-clockwise in PDF user space (y up, the page's /Rotate not applied) */
+  angle: number
 }
 
 /** Drawing annotations (all coords in PDF user space, y up).
@@ -733,7 +766,7 @@ export type DrawingInput =
        * /GenOfficeInk. Absent → the old plain Ink, byte-identical to before.
        */
       tool?: InkTool
-      /** Fountain pen only: width in points of each point, widths[i][j] for point j
+      /** Fountain pen and brush only: width in points of each point, widths[i][j] for point j
           of paths[i] (paths[i].length / 2 entries). `width` stays the base width. */
       widths?: number[][]
       /**
@@ -745,7 +778,41 @@ export type DrawingInput =
       outlines?: number[][]
       /** A hand-drawn signature: written with /GenOfficeSignature true (spec S13) */
       signature?: true
+      /** Written while this recording of the document ran (RecordingInput.id) */
+      recording?: string
+      /** With `recording`: when each path was begun, in milliseconds of the recording */
+      times?: number[]
     })
+  | (RewriteText & {
+      /**
+       * Opaque strip laid over a part of the page to recall what is under it: a Square with
+       * /GenOfficeTape. It hides, it does not remove (that is a redaction).
+       */
+      kind: 'tape'
+      pageIndex: number
+      color: [number, number, number]
+      /** PDF user space [x1,y1,x2,y2] */
+      rect: [number, number, number, number]
+      /** Rewrite key, as DrawBase.replaces */
+      replaces?: string
+      /** Rewrite only, as DrawBase */
+      authorRaw?: string
+      creationDateRaw?: string
+    })
+  | (PicturePlace &
+      RewriteText & {
+        /** A picture the person put on the page: a Stamp with /GenOfficePicture */
+        kind: 'picture'
+        pageIndex: number
+        /** base64, without the data: prefix; upright already (no EXIF turn left to do) */
+        image: string
+        format: 'png' | 'jpeg'
+        /** Rewrite key (a saved picture that was cropped), as DrawBase.replaces */
+        replaces?: string
+        /** Rewrite only, as DrawBase */
+        authorRaw?: string
+        creationDateRaw?: string
+      })
   | (DrawBase & { kind: 'rect'; rect: [number, number, number, number] })
   | (DrawBase & { kind: 'ellipse'; rect: [number, number, number, number] })
   | {
@@ -1209,10 +1276,18 @@ export interface BlankPageInput {
   /** Note page paper (spec S11, S13 "note pages"): light grey lines or grid drawn in
       the page content. Absent → the plain blank page, as before. */
   paper?: NotePaper
+  paperStyle?: NotePaperStyle
 }
 
 /** Paper of a note page */
-export type NotePaper = 'blank' | 'lined' | 'grid'
+export type NotePaper =
+  'blank' | 'lined' | 'grid' | 'dots' | 'cornell' | 'staff' | 'checklist' | 'week'
+
+/** Spacing and tone of a note page's paper; absent parts are the medium spacing on white */
+export interface NotePaperStyle {
+  spacing?: 'narrow' | 'wide'
+  tone?: 'cream'
+}
 
 /** What a reader may do with a protected document (§7.6.3.2 Table 24, grouped) */
 export interface PdfPermissions {
@@ -1282,6 +1357,8 @@ export interface SavePdfRequest {
   annotDeletes?: AnnotDeleteInput[]
   /** Saved drawn annotations to move in place, in the same PDFium stage as annotDeletes */
   annotMoves?: AnnotMoveInput[]
+  /** Saved pictures of this app to place anew, right after annotMoves */
+  pictureMoves?: PictureMoveInput[]
   drawings: DrawingInput[]
   /** In-place content edits of saved note comments. Applied after `drawings`, so
       replies in the same request still match their /IRT parent by its old contents. */
@@ -1324,9 +1401,53 @@ export interface SavePdfRequest {
    * the writer cannot rebuild exactly make the save refuse the replacement
    * (the file's own /Outlines stay untouched). */
   outline?: OutlineEntryInput[]
+  /** Bookmarks the person put on pages: added to, taken from or renamed in the file's outline,
+      whose other entries stay as they are. Not used together with `outline`. */
+  bookmarks?: BookmarkEdits
 
   /** Embedded-file edits, applied after every content stage */
   attachments?: PdfAttachmentOps
+  /** Sound recordings kept in the document */
+  recordings?: RecordingEdits
+}
+
+/** A bookmark saved in the file, by its place among this app's bookmarks (outline order) */
+export interface SavedBookmarkRef {
+  index: number
+  /** Its title now, for matching */
+  title: string
+}
+
+export interface BookmarkEdits {
+  remove?: SavedBookmarkRef[]
+  rename?: (SavedBookmarkRef & { to: string })[]
+  /** `pageIndex` is an original page index; `top` as in OutlineEntryInput */
+  add?: { title: string; pageIndex: number; top?: number | null }[]
+}
+
+/** What is known of a recording without its sound */
+export interface RecordingInfo {
+  /** Unique within the document: letters, digits, '-' and '_' */
+  id: string
+  name: string
+  createdMs: number
+  durationMs: number
+}
+
+/** A recording to keep in the document */
+export interface RecordingInput extends RecordingInfo {
+  /** File name with its extension, e.g. "sound.opus" */
+  fileName: string
+  /** Media type, e.g. "audio/ogg" */
+  mime: string
+  bytes: Uint8Array
+}
+
+export interface RecordingEdits {
+  /** Ids to take out */
+  remove?: string[]
+  rename?: { id: string; name: string }[]
+  add?: RecordingInput[]
 }
 
 /** One bookmark of a replacement outline; children nest one level deeper */
@@ -1337,6 +1458,10 @@ export interface OutlineEntryInput {
   /** Vertical position on the page, PDF user space; null keeps the default */
   top?: number | null
   children?: OutlineEntryInput[]
+  /** A bookmark the person put on a page (BookmarkEdits), not a heading of the document */
+  bookmark?: true
+  /** It leads to no page, as an entry whose page was deleted: `pageIndex` is not looked at */
+  nowhere?: true
 }
 
 /** Outcome of one recovery copy write ('failed' makes the renderer skip a few rounds) */

@@ -61,6 +61,10 @@ import { removedAnnotsLeftIn, settleRemovedAnnots } from './annot-leftovers'
 import type { FreeTextDrawing } from './freetext-annot'
 import { addInkAnnot, inkDrawingWritable } from './ink-annot'
 import { drawNotePaper } from './note-paper'
+import { applyBookmarkEdits, markBookmark, readBookmarks } from './bookmarks'
+import { addPictureAnnot, applyPictureMoves, pictureWritable } from './picture-annot'
+import { applyRecordingEdits, dropRecordingsNamed } from './recordings'
+import { addTapeAnnot, tapeWritable } from './tape-annot'
 import { applyPageMargin } from './page-margin'
 import { markSignature } from './signature-mark'
 
@@ -365,9 +369,12 @@ async function addImageStamp(
   appendAnnot(pdfDoc, page, pdfDoc.context.register(annot))
 }
 
+const hasBookmark = (list: readonly OutlineEntryInput[]): boolean =>
+  list.some((entry) => entry.bookmark || hasBookmark(entry.children ?? []))
+
 /**
- * Full /Outlines replacement from an edited bookmark tree. Every entry
- * carries an explicit page target (validated up front — a page index beyond
+ * Full /Outlines replacement from an edited bookmark tree. Every entry but
+ * the ones marked `nowhere` carries an explicit page target (validated up front — a page index beyond
  * the document aborts the whole replacement before anything is registered),
  * so the graph is rebuilt deterministically: /First//Last//Next//Prev
  * pointers, /Count as each item's visible-descendant tally, and /Dest
@@ -390,7 +397,7 @@ function applyOutline(
   /** The tree without the entries whose page is being deleted. */
   const prune = (list: readonly OutlineEntryInput[]): OutlineEntryInput[] =>
     list
-      .filter((entry) => !deleted.has(entry.pageIndex))
+      .filter((entry) => entry.nowhere || !deleted.has(entry.pageIndex))
       .map((entry) => ({
         ...entry,
         children: entry.children?.length ? prune(entry.children) : undefined,
@@ -408,9 +415,10 @@ function applyOutline(
       const title = typeof entry.title === 'string' ? entry.title.trim() : ''
       if (title === '') throw new Error('Outline entries need a non-empty title.')
       if (
-        !Number.isInteger(entry.pageIndex) ||
-        entry.pageIndex < 0 ||
-        entry.pageIndex >= pdfDoc.getPageCount()
+        !entry.nowhere &&
+        (!Number.isInteger(entry.pageIndex) ||
+          entry.pageIndex < 0 ||
+          entry.pageIndex >= pdfDoc.getPageCount())
       ) {
         throw new Error(`Outline entry "${title}" points at page ${entry.pageIndex}.`)
       }
@@ -420,6 +428,13 @@ function applyOutline(
   verify(kept)
 
   const pages = pdfDoc.getPages()
+  // The PC edits contents and page bookmarks as one list and does not tell them apart: an entry
+  // that is one of the file's bookmarks stays one
+  const saved = hasBookmark(kept) ? [] : readBookmarks(pdfDoc)
+  const isBookmark = (entry: OutlineEntryInput): boolean =>
+    entry.bookmark === true ||
+    (!entry.nowhere &&
+      saved.some((b) => b.title === entry.title.trim() && b.pageIndex === entry.pageIndex))
   const rootRef = pdfDoc.context.register(pdfDoc.context.obj({ Type: 'Outlines' }))
 
   /** Registers the list's items under parentRef; returns first/last refs and
@@ -433,18 +448,22 @@ function applyOutline(
     let previous: PDFRef | null = null
     let count = 0
     for (const entry of list) {
-      const page = pages[entry.pageIndex]!
       const dict = pdfDoc.context.obj({
         Title: PDFHexString.fromText(entry.title.trim()),
         Parent: parentRef,
-        Dest: pdfDoc.context.obj([
-          page.ref,
-          PDFName.of('XYZ'),
-          0,
-          typeof entry.top === 'number' ? num(entry.top) : null,
-          null,
-        ]),
+        ...(entry.nowhere
+          ? {}
+          : {
+              Dest: pdfDoc.context.obj([
+                pages[entry.pageIndex]!.ref,
+                PDFName.of('XYZ'),
+                0,
+                typeof entry.top === 'number' ? num(entry.top) : null,
+                null,
+              ]),
+            }),
       })
+      if (isBookmark(entry)) markBookmark(dict)
       const ref = pdfDoc.context.register(dict)
       count += 1
       if (previous !== null) {
@@ -686,6 +705,7 @@ function addDrawing(
   if (d.kind === 'image') return null // handled by addImageStamp (needs async embed)
   if (d.kind === 'link') return null // handled by addLinkAnnot (needs the page list)
   if (d.kind === 'freetext') return null // handled by writeFreeTextAnnots (needs async font embed)
+  if (d.kind === 'tape' || d.kind === 'picture') return null // tape-annot.ts, picture-annot.ts
   const [r, g, b] = d.color
 
   if (d.kind === 'note') {
@@ -1529,6 +1549,8 @@ export interface SavePdfSkips {
    */
   /** In-place moves of saved annotations not applied; those annotations stay put */
   skippedAnnotMoves?: AnnotMoveFailure[]
+  /** Saved pictures not placed anew (moveIndex counts pictureMoves); they stay put */
+  skippedPictureMoves?: AnnotMoveFailure[]
   /** Rewrites not done: neither the delete nor the replacing drawings were written */
   skippedRewrites?: AnnotRewriteFailure[]
   /** Annotation text boxes not written */
@@ -1632,7 +1654,8 @@ async function withAnnotationChoice(
   }
   if (annotations === 'strip') {
     const { stripCommentAnnotsBytes } = await import('./annot-strip')
-    return (await stripCommentAnnotsBytes(bytes)).bytes
+    const { withoutRecordingsAndBookmarks } = await import('./own-marks')
+    return withoutRecordingsAndBookmarks((await stripCommentAnnotsBytes(bytes)).bytes)
   }
   return bytes
 }
@@ -1694,6 +1717,7 @@ export function saveRequestHasEdits(request: SavePdfRequest): boolean {
     some(request.markups) ||
     some(request.annotDeletes) ||
     some(request.annotMoves) ||
+    some(request.pictureMoves) ||
     some(request.drawings) ||
     some(request.noteEdits) ||
     some(request.formValues) ||
@@ -1709,6 +1733,11 @@ export function saveRequestHasEdits(request: SavePdfRequest): boolean {
     some(request.rotations) ||
     some(request.deletedPages) ||
     some(request.pageOrder) ||
+    [request.bookmarks, request.recordings].some(
+      (edits) => edits && Object.values(edits).some(some),
+    ) ||
+    // null counts as none, as where it is written
+    (request.outline ?? undefined) !== undefined ||
     request.metadata !== undefined ||
     // setting, changing or lifting the password rewrites the file
     request.protectionDirty === true
@@ -1779,7 +1808,7 @@ async function appendBlankPages(bytes: Uint8Array, blanks: BlankPageInput[]): Pr
     if (page.getRotation().angle % 360 !== 0) page.setRotation(degrees(0))
     if (page.node.CropBox()) page.setCropBox(0, 0, blank.width, blank.height)
     // note paper (spec S13 "note pages"): blank paper or none leaves the page as before
-    drawNotePaper(page, blank.paper)
+    drawNotePaper(page, blank.paper, { style: blank.paperStyle })
   }
   return doc.save({ useObjectStreams: false })
 }
@@ -1800,6 +1829,10 @@ async function unwritableRewriteKeys(drawings: readonly DrawingInput[]): Promise
     if (d.kind === 'freetext') {
       const { freeTextProblem } = await import('./freetext-annot')
       writable = freeTextProblem(d) === null
+    } else if (d.kind === 'tape') {
+      writable = tapeWritable(d)
+    } else if (d.kind === 'picture') {
+      writable = pictureWritable(d)
     } else if (d.kind === 'ink') {
       writable =
         d.tool !== undefined
@@ -1917,6 +1950,7 @@ export async function applySaveRequest(
   let skippedImageEdits: ImageEditFailure[] = []
   const skippedRewrites: AnnotRewriteFailure[] = []
   let skippedAnnotMoves: AnnotMoveFailure[] = []
+  let skippedPictureMoves: AnnotMoveFailure[] = []
   let skippedFreeTexts: FreeTextFailure[] = []
   const skippedPageMargins: PageMarginFailure[] = []
   let rewriteOutcome: Pick<AnnotDeletesOutcome, 'succeededReplaceKeys' | 'rewriteOrigins'> | null =
@@ -1962,6 +1996,15 @@ export async function applySaveRequest(
     skippedAnnotMoves = moved.failures
     for (const f of skippedAnnotMoves) {
       console.warn(`[pdf] annotation move skipped on page ${f.pageIndex + 1}: ${f.reason}`)
+    }
+  }
+  if (request.pictureMoves && request.pictureMoves.length > 0) {
+    // addressed like the moves above
+    const placed = await applyPictureMoves(bytes, request.pictureMoves)
+    bytes = placed.bytes
+    skippedPictureMoves = placed.failures
+    for (const f of skippedPictureMoves) {
+      console.warn(`[pdf] picture left in place on page ${f.pageIndex + 1}: ${f.reason}`)
     }
   }
   if (request.blankPages && request.blankPages.length > 0) {
@@ -2054,6 +2097,8 @@ export async function applySaveRequest(
     if (d.kind === 'image') await addImageStamp(pdfDoc, page, d, author)
     else if (d.kind === 'link') addLinkAnnot(pdfDoc, pages, page, d)
     else if (d.kind === 'freetext') freeTexts.push({ index, page, drawing: d })
+    else if (d.kind === 'tape') wrote(d, addTapeAnnot(pdfDoc, page, d, { author }))
+    else if (d.kind === 'picture') wrote(d, await addPictureAnnot(pdfDoc, page, d, { author }))
     // new-format ink of the ink tools; tool-less ink keeps the old writer's bytes
     else if (d.kind === 'ink' && d.tool !== undefined)
       wrote(d, addInkAnnot(pdfDoc, page, d, { author }))
@@ -2112,6 +2157,8 @@ export async function applySaveRequest(
     // A bookmark on a page this save removes cannot be written as a /Dest —
     // that page is leaving the page tree — so those entries go with it.
     applyOutline(pdfDoc, request.outline, new Set(request.deletedPages ?? []))
+  } else if (request.bookmarks) {
+    applyBookmarkEdits(pdfDoc, request.bookmarks, new Set(request.deletedPages ?? []))
   }
   // Page thumbnails and producer piece-info can retain a pre-redaction rendering of
   // the same page. They are page-local derived data, so remove them for every affected
@@ -2162,7 +2209,11 @@ export async function applySaveRequest(
         PDFHexString.fromText(JSON.stringify(staticFormFills)),
       )
   }
-  if (request.attachments) applyAttachments(pdfDoc, request.attachments)
+  if (request.attachments) {
+    dropRecordingsNamed(pdfDoc, request.attachments.remove ?? [])
+    applyAttachments(pdfDoc, request.attachments)
+  }
+  if (request.recordings) applyRecordingEdits(pdfDoc, request.recordings)
   refreshFieldAppearances(pdfDoc)
   // Protection serializes with the document: strings and streams are encrypted in
   // place, so no object/xref stream may be created after this point (all saves here
@@ -2195,6 +2246,7 @@ export async function applySaveRequest(
     skippedTextInserts,
     skippedImageEdits,
     ...(skippedAnnotMoves.length > 0 ? { skippedAnnotMoves } : {}),
+    ...(skippedPictureMoves.length > 0 ? { skippedPictureMoves } : {}),
     ...(skippedRewrites.length > 0 ? { skippedRewrites } : {}),
     ...(skippedFreeTexts.length > 0 ? { skippedFreeTexts } : {}),
     ...(skippedPageMargins.length > 0 ? { skippedPageMargins } : {}),
