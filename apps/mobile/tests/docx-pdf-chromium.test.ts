@@ -370,6 +370,8 @@ describe.skipIf(!existsSync(chromium.executablePath()))('a Word PDF', { timeout:
         picture('rId80') +
         `<w:p><w:hyperlink r:id="rId81">${run('밖의 주소')}</w:hyperlink></w:p>`,
     })
+    // The picture of the text is told as missing; the page view drops the one of the header itself.
+    expect(pdf.lost).toBe(1)
     expect(pdf.texts[0]).toContain('밖의 주소')
     expect(requests).toEqual(['http://word.test/'])
   })
