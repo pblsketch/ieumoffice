@@ -10,9 +10,10 @@
 //! Hidden temporary drafts (`hidden: true`) are excluded from listings, deleted immediately on
 //! close, and swept on app startup. All mutations use atomic write-then-rename.
 
+use crate::commands::scan::pdf_output::output_io_err;
 use crate::commands::scan::{
-    MAX_IMPORT_IMAGE_BYTES, MobileScanState, map_scan_error, sanitize_scan_file_name,
-    validate_opaque_id,
+    DraftStagedPdfPage, MAX_IMPORT_IMAGE_BYTES, MobileScanState, map_scan_error,
+    sanitize_scan_file_name, validate_opaque_id,
 };
 use crate::error::{MobileError, MobileErrorCode, MobileResult};
 use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
@@ -2813,6 +2814,65 @@ impl ScanDraftStore {
             cache_key,
             diagnostics,
             flags,
+        })
+    }
+
+    /// Stages exactly the bytes `render_page` answers, for a PDF whose pictures are put in from
+    /// disk. Unlike `stage_jpeg_output` nothing is re-encoded: a page that is not a JPEG is not
+    /// staged, and the renderer embeds it whole as before.
+    pub fn stage_pdf_page(
+        &self,
+        session_state: &MobileScanState,
+        draft_id: &str,
+        page_id: &str,
+        quality: Quality,
+        session_id: Option<&str>,
+        head_bytes: usize,
+    ) -> MobileResult<DraftStagedPdfPage> {
+        let dir = self.draft_dir(draft_id)?;
+        let (page, source) = {
+            let draft_mutex = self.draft_lock(draft_id);
+            let _guard = draft_mutex.lock().unwrap_or_else(|p| p.into_inner());
+            let draft = self.load_valid_or_err(&dir, draft_id)?;
+            let (p, s) = Self::find_page_and_source(&draft, page_id)?;
+            (p.clone(), s.clone())
+        };
+        let (bytes, _, ckey, diagnostics, _) =
+            Self::compute_render_unlocked(&dir, &source, &page, quality)?;
+        self.sync_page_flags_if_current(draft_id, &dir, page_id, &ckey, &diagnostics)?;
+        let size_bytes = bytes.len() as u64;
+        if !bytes.starts_with(&[0xFF, 0xD8]) {
+            return Ok(DraftStagedPdfPage {
+                session_id: None,
+                page_id: None,
+                size_bytes,
+                head_base64: String::new(),
+            });
+        }
+
+        let (sid, out_dir, _) = session_state.ensure_session(session_id)?;
+        let file_name = format!("pdf-{}.jpg", Uuid::new_v4().simple());
+        let dest = out_dir.join(&file_name);
+        if let Err(e) = fs::write(&dest, &bytes) {
+            let _ = fs::remove_file(&dest);
+            if session_id.is_none() {
+                let _ = session_state.discard_session(&sid);
+            }
+            return Err(output_io_err(e));
+        }
+        if !session_state.has_session(&sid) {
+            let _ = fs::remove_dir_all(&out_dir);
+            return Err(MobileError::with_detail(
+                MobileErrorCode::UserCancelled,
+                "mobile.scan.cancelled",
+                "scan session was discarded",
+            ));
+        }
+        Ok(DraftStagedPdfPage {
+            session_id: Some(sid),
+            page_id: Some(file_name),
+            size_bytes,
+            head_base64: B64.encode(&bytes[..bytes.len().min(head_bytes)]),
         })
     }
 

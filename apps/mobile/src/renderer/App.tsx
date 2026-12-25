@@ -515,6 +515,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       options?: {
         isUntitled?: boolean
         recoveryBytesBase64?: string
+        recoveryBytes?: Uint8Array
         returnToSettingsTab?: boolean
         /** Only in place of this opening (a lost document opened again). */
         replaces?: number
@@ -555,6 +556,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           isUntitled,
           lang: langRef.current,
           recoveryBytesBase64: options?.recoveryBytesBase64,
+          recoveryBytes: options?.recoveryBytes,
           initialLocation: options?.initialLocation,
         })
       } catch (err) {
@@ -629,7 +631,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
 
   /** Opens these bytes as a new document that is in no file yet. */
   const openUntitledCopy = useCallback(
-    async ({ format, name, bytesBase64 }: UntitledCopy): Promise<boolean> => {
+    async ({ format, name, bytesBase64, bytes }: UntitledCopy): Promise<boolean> => {
       const kind = findEditorKind(format)
       if (!kind) {
         notifyNotOpenable()
@@ -638,7 +640,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       const session = await client.createUntitledSession(kind.recoveryFormat(format))
       const switched = await openLoadedSession(
         { ...session, name },
-        { isUntitled: true, recoveryBytesBase64: bytesBase64 },
+        { isUntitled: true, recoveryBytesBase64: bytesBase64, recoveryBytes: bytes },
       )
       if (switched) sessionControllerRef.current?.markDirty(true)
       return switched

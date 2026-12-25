@@ -10,6 +10,7 @@
 pub mod book;
 pub mod draft_commands;
 pub mod draft_store;
+pub mod pdf_output;
 
 pub use book::*;
 pub use draft_commands::*;
@@ -22,6 +23,8 @@ pub use draft_store::{
     MAX_RECENT_EXPORT_NAMES, PageFlag, PageSettingsPatch, SCAN_DRAFTS_DIR_NAME, ScanDraftStore,
     SourceDiagnostics,
 };
+
+pub use pdf_output::*;
 
 use crate::commands::files::OkResult;
 use crate::error::{MobileError, MobileErrorCode, MobileResult};
@@ -586,7 +589,16 @@ pub fn stage_scan_jpeg_output_impl(
     })
 }
 
-/// Saves a disk-backed scan session JPEG page directly via T6's file-path streaming helper.
+/// Kind of a staged output file, from the name this module gave it.
+fn staged_mime(page_id: &str) -> &'static str {
+    if page_id.ends_with(".pdf") {
+        "application/pdf"
+    } else {
+        "image/jpeg"
+    }
+}
+
+/// Saves a disk-backed scan session output (a JPEG page or a finished PDF) directly via T6's file-path streaming helper.
 pub fn save_scan_page_copy(
     state: &MobileScanState,
     bridge: &dyn NativeFileBridge,
@@ -597,7 +609,7 @@ pub fn save_scan_page_copy(
     let name = sanitize_scan_file_name(suggested_name)?;
     let src_path = state.resolve_page_path(session_id, page_id)?;
     let picked = bridge
-        .create_save_file(&name, "image/jpeg")
+        .create_save_file(&name, staged_mime(page_id))
         .map_err(map_fs_error)?;
     let work_dir = state.temp_root.join("_work");
     write_new_uri_from_file(bridge, &picked.uri, &src_path, &work_dir).map_err(map_fs_error)?;
@@ -609,7 +621,7 @@ pub fn save_scan_page_copy(
     Ok(ScanSaveCopyResult { name: saved_name })
 }
 
-/// Shares a disk-backed scan session JPEG page directly via T6's file-path share helper.
+/// Shares a disk-backed scan session output (a JPEG page or a finished PDF) directly via T6's file-path share helper.
 pub fn share_scan_page(
     state: &MobileScanState,
     bridge: &dyn NativeFileBridge,
@@ -642,7 +654,7 @@ pub fn share_scan_page(
         ));
     }
     let result = bridge
-        .share_file_from_path(&share_path, &name, "image/jpeg")
+        .share_file_from_path(&share_path, &name, staged_mime(page_id))
         .map_err(map_fs_error);
     if result.is_err() {
         let _ = fs::remove_dir_all(&share_dir);

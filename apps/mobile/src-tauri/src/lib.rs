@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod commands;
+pub mod device_log;
 pub mod error;
 pub mod hwp;
 pub mod scan_ffi;
@@ -337,6 +338,11 @@ pub fn run() {
             commands::scan::mobile_scan_draft_delete_pages,
             commands::scan::mobile_scan_draft_render_page,
             commands::scan::mobile_scan_draft_stage_jpeg_output,
+            commands::scan::mobile_scan_draft_stage_pdf_page,
+            commands::scan::mobile_scan_read_page_head,
+            commands::scan::mobile_scan_assemble_pdf_output,
+            commands::scan::mobile_scan_read_output,
+            commands::scan::mobile_scan_note_pdf_fallback,
             commands::scan::mobile_scan_draft_read_source,
             commands::scan::mobile_scan_draft_thumbnail,
             commands::scan::mobile_scan_draft_read_ocr,

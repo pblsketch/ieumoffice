@@ -2,8 +2,8 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
 use flate2::{Compression, write::ZlibEncoder};
 use ieumoffice_mobile_lib::commands::scan::{
     BatchPageOp, DraftSourceOrigin, MobileScanState, PageFlag, PageSettingsPatch, ScanDraftStore,
-    ScanZipPageEntry, export_scan_pages_zip, import_scan_image_impl, save_scan_page_copy,
-    share_scan_page,
+    ScanPdfPart, ScanZipPageEntry, assemble_pdf_output, export_scan_pages_zip,
+    import_scan_image_impl, read_scan_page_impl, save_scan_page_copy, share_scan_page,
 };
 use ieumoffice_mobile_lib::error::MobileErrorCode;
 use ieumoffice_mobile_lib::storage::MobileFileService;
@@ -1672,4 +1672,82 @@ fn salvaged_corrupt_draft_maintains_has_damaged_pages_and_ids_invariant() {
     store
         .close("salvage-mixed", Some(&mixed.lock_token), None)
         .unwrap();
+}
+
+/// A scan PDF takes its pictures from the staged files, so each has to be exactly what
+/// `render_page` would have handed the renderer: every quality, edited or not.
+#[test]
+fn staged_pdf_pages_are_the_rendered_bytes_at_every_quality() {
+    let tmp = tempfile::tempdir().unwrap();
+    let store = ScanDraftStore::new(tmp.path().join("app-data"), None);
+    let state = MobileScanState::new(tmp.path().join("cache/scan"));
+    let jpg = make_jpeg(2600, 1900, [220, 210, 200]);
+    let png = make_png(80, 100, |x, y| [(x * 3) as u8, (y * 2) as u8, 90]);
+    let made = store.add_photo(None, &jpg, None, false, false).unwrap();
+    let draft = made.draft.id;
+    let plain = made.added_page_ids[0].clone();
+    let add = |bytes: &[u8]| {
+        store.add_photo(Some(&draft), bytes, None, false, false).unwrap().added_page_ids[0].clone()
+    };
+    let gray = add(&make_jpeg(300, 400, [200, 60, 60]));
+    let picture = add(&png);
+    let patch = PageSettingsPatch {
+        look: Some(Look::Gray),
+        ..Default::default()
+    };
+    store.update_page_settings(&draft, &gray, patch).unwrap();
+
+    let mut session: Option<String> = None;
+    for quality in [Quality::Original, Quality::Balanced, Quality::Compact] {
+        for page in [&plain, &gray, &picture] {
+            // Twice: rendered anew, then from the render cache.
+            for _ in 0..2 {
+                let staged = store
+                    .stage_pdf_page(&state, &draft, page, quality, session.as_deref(), 1000)
+                    .unwrap();
+                let rendered =
+                    B64.decode(store.render_page(&draft, page, quality).unwrap().bytes_base64).unwrap();
+                assert_eq!(staged.size_bytes, rendered.len() as u64);
+                // An untouched PNG at the original quality stays a PNG and is not staged.
+                if page == &picture && quality == Quality::Original {
+                    assert_eq!(rendered, png);
+                    assert_eq!((&staged.page_id, staged.head_base64.as_str()), (&None, ""));
+                    continue;
+                }
+                session = staged.session_id.clone();
+                let file =
+                    read_scan_page_impl(&state, session.as_deref().unwrap(), &staged.page_id.unwrap())
+                        .unwrap();
+                assert_eq!(B64.decode(file.bytes_base64).unwrap(), rendered);
+                let head = B64.decode(staged.head_base64).unwrap();
+                assert_eq!(head, rendered[..rendered.len().min(1000)]);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_finished_scan_pdf_is_saved_and_shared_as_a_pdf() {
+    let tmp = tempfile::tempdir().unwrap();
+    let store = ScanDraftStore::new(tmp.path().join("app-data"), None);
+    let state = MobileScanState::new(tmp.path().join("cache/scan"));
+    let bridge = HostFileBridge::new();
+    let made = store
+        .add_photo(None, &make_jpeg(40, 50, [1, 2, 3]), None, false, false)
+        .unwrap();
+    let staged = store
+        .stage_pdf_page(&state, &made.draft.id, &made.added_page_ids[0], Quality::Original, None, 64)
+        .unwrap();
+    let session = staged.session_id.unwrap();
+    let parts = [
+        ScanPdfPart::Bytes { bytes_base64: B64.encode(b"%PDF-") },
+        ScanPdfPart::Page { page_id: staged.page_id.unwrap(), size_bytes: staged.size_bytes },
+    ];
+    let done = assemble_pdf_output(&state, &session, &parts, staged.size_bytes + 5).unwrap();
+    share_scan_page(&state, &bridge, &session, &done.page_id, "scan.pdf").unwrap();
+    let shared = bridge.last_shared_meta().unwrap();
+    assert_eq!((shared.0.as_str(), shared.1.as_str()), ("scan.pdf", "application/pdf"));
+    assert!(shared.2.starts_with(b"%PDF-"));
+    let saved = save_scan_page_copy(&state, &bridge, &session, &done.page_id, "scan.pdf").unwrap();
+    assert_eq!(saved.name, "scan.pdf");
 }

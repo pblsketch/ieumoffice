@@ -790,6 +790,119 @@ export function stageScanDraftJpegOutput(
   )
 }
 
+/** One run of a PDF written on disk: literal bytes, or a whole staged picture. */
+export type ScanPdfOutputPart =
+  { readonly bytes: Uint8Array } | { readonly pageId: string; readonly sizeBytes: number }
+
+export interface ScanDraftStagedPdfPage {
+  readonly sessionId: string
+  readonly pageId: string
+  readonly sizeBytes: number
+  /** The first bytes of the picture. */
+  readonly head: Uint8Array
+}
+
+/**
+ * Stages the bytes `renderScanDraftPage` would answer on disk, for a PDF whose pictures are
+ * put in there. Answers null when the page is not a JPEG (nothing is staged then).
+ */
+export async function stageScanDraftPdfPage(
+  client: MobileClient,
+  payload: {
+    readonly draftId: string
+    readonly pageId: string
+    readonly quality?: ScanQuality
+    readonly sessionId?: string
+    readonly headBytes: number
+  },
+): Promise<ScanDraftStagedPdfPage | null> {
+  const args: Record<string, unknown> = {
+    draftId: payload.draftId,
+    pageId: payload.pageId,
+    headBytes: payload.headBytes,
+  }
+  if (payload.quality !== undefined) args.quality = payload.quality
+  if (payload.sessionId !== undefined) args.sessionId = payload.sessionId
+  const res = await invokeMobileCommand<{
+    sessionId: string | null
+    pageId: string | null
+    sizeBytes: number
+    headBase64: string
+  }>(client.transport, 'mobile_scan_draft_stage_pdf_page', args)
+  if (!res.sessionId || !res.pageId) return null
+  return {
+    sessionId: res.sessionId,
+    pageId: res.pageId,
+    sizeBytes: res.sizeBytes,
+    head: base64ToBytes(res.headBase64),
+  }
+}
+
+/** Reads more of a staged picture's start, for a header longer than the first answer held. */
+export async function readScanPageHead(
+  client: MobileClient,
+  sessionId: string,
+  pageId: string,
+  length: number,
+): Promise<Uint8Array> {
+  const res = await invokeMobileCommand<{ bytesBase64: string }>(
+    client.transport,
+    'mobile_scan_read_page_head',
+    { sessionId, pageId, length },
+  )
+  return base64ToBytes(res.bytesBase64)
+}
+
+/** Writes a PDF from literal bytes and staged pictures inside the scan session. */
+export function assembleScanPdfOutput(
+  client: MobileClient,
+  payload: {
+    readonly sessionId: string
+    readonly parts: readonly ScanPdfOutputPart[]
+    readonly sizeBytes: number
+  },
+): Promise<ScanStagedPageResult> {
+  return invokeMobileCommand<ScanStagedPageResult>(
+    client.transport,
+    'mobile_scan_assemble_pdf_output',
+    {
+      sessionId: payload.sessionId,
+      sizeBytes: payload.sizeBytes,
+      parts: payload.parts.map((part) =>
+        'bytes' in part
+          ? { bytesBase64: bytesToBase64(part.bytes) }
+          : { pageId: part.pageId, sizeBytes: part.sizeBytes },
+      ),
+    },
+  )
+}
+
+/** Reads a finished output of the scan session as raw bytes, for opening it in an editor. */
+export async function readScanOutput(
+  client: MobileClient,
+  sessionId: string,
+  pageId: string,
+): Promise<Uint8Array> {
+  const raw = await invokeMobileCommand<ArrayBuffer | Uint8Array | number[]>(
+    client.transport,
+    'mobile_scan_read_output',
+    { sessionId, pageId },
+  )
+  return raw instanceof Uint8Array ? raw : new Uint8Array(raw)
+}
+
+/** Leaves a line in the device log: this PDF was built whole in WebView memory. */
+export function noteScanPdfFallback(
+  client: MobileClient,
+  pages: number,
+  reason: string,
+): Promise<{ ok: boolean }> {
+  return invokeMobileCommand<{ ok: boolean }>(client.transport, 'mobile_scan_note_pdf_fallback', {
+    pages,
+    reason,
+  })
+}
+
 /** Reads the untouched original source image bytes for re-cropping. */
 export async function readScanDraftSource(
   client: MobileClient,

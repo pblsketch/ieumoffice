@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  assembleScanPdfOutput,
   base64ToBytes,
   checkScanCapability,
   discardScanSession,
@@ -8,12 +9,16 @@ import {
   isScanOfflineModelError,
   isScanUnsupportedError,
   launchDocumentScanner,
+  noteScanPdfFallback,
+  readScanOutput,
   readScanPage,
+  readScanPageHead,
   recognizeScanPageText,
   saveScanPageCopy,
   saveScanResultCopy,
   shareScanPage,
   shareScanResult,
+  stageScanDraftPdfPage,
   stageScanJpegOutput,
 } from '../src/scan'
 import { MobileCommandError, createMobileClient, type MobileTransport } from '../src/transport'
@@ -230,6 +235,58 @@ describe('mobile-bridge scan module', () => {
       entries: [{ pageId: 'page-001.jpg', entryName: 'scan-01.jpg' }],
       suggestedName: 'scan.zip',
       mode: 'save',
+    })
+  })
+
+  it('stages PDF pages and assembles, reads and notes PDF outputs', async () => {
+    const answers: Record<string, unknown> = {
+      mobile_scan_draft_stage_pdf_page: {
+        sessionId: 's',
+        pageId: 'pdf-1.jpg',
+        sizeBytes: 9,
+        headBase64: 'AQID',
+      },
+      mobile_scan_read_page_head: { bytesBase64: 'AQIDBA==' },
+      mobile_scan_assemble_pdf_output: { pageId: 'out.pdf', sizeBytes: 12 },
+      mobile_scan_read_output: new Uint8Array([5, 6]).buffer,
+      mobile_scan_note_pdf_fallback: { ok: true },
+    }
+    const { client, invoke } = fakeClient(async (cmd) => answers[cmd])
+    const page = { draftId: 'd', pageId: 'p', headBytes: 64 }
+    const staged = await stageScanDraftPdfPage(client, { ...page, quality: 'compact' })
+    expect(staged).toEqual({
+      sessionId: 's',
+      pageId: 'pdf-1.jpg',
+      sizeBytes: 9,
+      head: new Uint8Array([1, 2, 3]),
+    })
+    expect(invoke).toHaveBeenLastCalledWith('mobile_scan_draft_stage_pdf_page', {
+      ...page,
+      quality: 'compact',
+    })
+    // Not a JPEG: nothing was staged.
+    answers.mobile_scan_draft_stage_pdf_page = {
+      sessionId: null,
+      pageId: null,
+      sizeBytes: 9,
+      headBase64: '',
+    }
+    expect(await stageScanDraftPdfPage(client, page)).toBeNull()
+
+    expect(await readScanPageHead(client, 's', 'pdf-1.jpg', 4)).toHaveLength(4)
+    const parts = [{ bytes: new Uint8Array([1, 2, 3]) }, { pageId: 'pdf-1.jpg', sizeBytes: 9 }]
+    const done = await assembleScanPdfOutput(client, { sessionId: 's', parts, sizeBytes: 12 })
+    expect(done).toEqual({ pageId: 'out.pdf', sizeBytes: 12 })
+    expect(invoke).toHaveBeenLastCalledWith('mobile_scan_assemble_pdf_output', {
+      sessionId: 's',
+      sizeBytes: 12,
+      parts: [{ bytesBase64: 'AQID' }, { pageId: 'pdf-1.jpg', sizeBytes: 9 }],
+    })
+    expect(await readScanOutput(client, 's', 'out.pdf')).toEqual(new Uint8Array([5, 6]))
+    await noteScanPdfFallback(client, 12, 'why')
+    expect(invoke).toHaveBeenLastCalledWith('mobile_scan_note_pdf_fallback', {
+      pages: 12,
+      reason: 'why',
     })
   })
 })

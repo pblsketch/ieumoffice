@@ -58,6 +58,8 @@ export interface EditorOpenRequest {
   readonly isUntitled: boolean
   readonly lang?: Lang
   readonly recoveryBytesBase64?: string
+  /** The same as `recoveryBytesBase64` without the encoding; only the PDF editor reads it. */
+  readonly recoveryBytes?: Uint8Array
   readonly initialLocation?: DocumentJumpTarget
 }
 

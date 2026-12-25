@@ -28,6 +28,7 @@ import type {
 import { createContext, createElement, useContext, type ReactNode } from 'react'
 import type { HomeHost } from '../../home/homeHost'
 import type { ScanFallbackKind } from './ScanUnavailableView'
+import type { DraftPdfStager } from './scanPdfStager'
 import type {
   ScanBuildOptions,
   ScanBuildOutcome,
@@ -71,6 +72,13 @@ export interface ScanEnv {
       readonly sessionId?: string
     },
   ) => Promise<ScanDraftStagedJpegResult>
+  /** Keeps a PDF's pictures on disk; overriding `renderDraftPage` alone turns that off. */
+  readonly createPdfStager?: (
+    host: HomeHost,
+    draftId: string,
+    quality: ScanQuality,
+  ) => DraftPdfStager
+  readonly readOutput?: (host: HomeHost, sessionId: string, pageId: string) => Promise<Uint8Array>
   readonly savePageCopy?: (
     host: HomeHost,
     payload: { readonly sessionId: string; readonly pageId: string; readonly name: string },

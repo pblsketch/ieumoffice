@@ -67,23 +67,26 @@ export function createPdfEditorKind(deps: PdfKindDeps = {}): EditorKind {
       client,
       isUntitled,
       recoveryBytesBase64,
+      recoveryBytes,
       initialLocation,
     }): Promise<EditorOpened> {
       const lang = await appLang(client)
       const [view, edit] = await Promise.all([import('./view'), import('./edit')])
       let model: PdfOpenedDocument
       try {
-        const bytes = recoveryBytesBase64
-          ? base64ToBytes(recoveryBytesBase64)
-          : isUntitled
-            ? await (deps.blankPdf ?? view.pcBlankPdfBytes)()
-            : base64ToBytes((await client.readFileBytes(session.sessionId)).bytesBase64)
+        const bytes =
+          recoveryBytes ??
+          (recoveryBytesBase64
+            ? base64ToBytes(recoveryBytesBase64)
+            : isUntitled
+              ? await (deps.blankPdf ?? view.pcBlankPdfBytes)()
+              : base64ToBytes((await client.readFileBytes(session.sessionId)).bytesBase64))
         model = await view.openPdfModel({
           bytes,
           fileName: session.name,
           writable: session.writable,
           isUntitled,
-          fromRecovery: recoveryBytesBase64 !== undefined,
+          fromRecovery: recoveryBytesBase64 !== undefined || recoveryBytes !== undefined,
           askPassword: (deps.askPassword ?? view.createSheetPasswordPrompt)(lang),
           unlockProbe: deps.unlockProbe ?? view.pcUnlockProbe,
         })
