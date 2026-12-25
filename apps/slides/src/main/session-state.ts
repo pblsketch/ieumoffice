@@ -26,7 +26,7 @@ import {
   type FontMetricsProvider,
   type RenderSlide,
 } from '@genoffice/pptx-render'
-import { createSystemFontMetrics, resetFontRegistry, storeDeckFonts, type DeckFonts } from './fonts'
+import { createSystemFontMetrics, deckFontsFrom, resetFontRegistry, type DeckFonts } from './fonts'
 import { tiffToPng } from './tiff-decode'
 import { neutralizeJpegOrientation } from './jpeg-orientation'
 import { displayMime } from './media-mime'
@@ -456,7 +456,7 @@ const deckFonts = new WeakMap<OpenedPptx['archive'], DeckFonts>()
 
 /** Makes a deck's embedded faces known; before its first layout. */
 export function adoptDeckFonts(opened: OpenedPptx, faces: EmbeddedFontFace[]): void {
-  if (faces.length) deckFonts.set(opened.archive, storeDeckFonts(faces))
+  if (faces.length) deckFonts.set(opened.archive, deckFontsFrom(faces))
 }
 
 export const deckFontsOf = (opened: OpenedPptx | undefined): DeckFonts | undefined =>

@@ -72,7 +72,7 @@ describe('eotToSfnt', () => {
 })
 
 describe('listEmbeddedFonts', () => {
-  it('reads embeddedFontLst faces via presentation rels, skipping compressed parts', async () => {
+  it('reads embeddedFontLst faces via presentation rels, leaving the fonts in their parts', async () => {
     const zip = new JSZip()
     zip.file(
       'ppt/presentation.xml',
@@ -95,15 +95,14 @@ describe('listEmbeddedFonts', () => {
     const bold = fakeSfnt(2)
     zip.file('ppt/fonts/font1.fntdata', eotWrap(reg, 0))
     zip.file('ppt/fonts/font2.fntdata', eotWrap(bold, 0))
-    zip.file('ppt/fonts/font3.fntdata', eotWrap(fakeSfnt(3), 0x5)) // MTX-compressed -> skipped
+    // rId9 has no part
     const archive = await PackageArchive.open(await zip.generateAsync({ type: 'uint8array' }))
     const faces = listEmbeddedFonts(archive)
     expect(faces.map((f) => [f.typeface, f.style])).toEqual([
       ['League Spartan', 'regular'],
       ['League Spartan', 'bold'],
     ])
-    expect(faces[0]!.sfnt).toEqual(reg)
-    expect(faces[1]!.sfnt).toEqual(bold)
+    expect(faces.map((f) => eotToSfnt(f.part))).toEqual([reg, bold])
   })
 
   it('returns [] when no embedded fonts are declared', async () => {
@@ -346,6 +345,18 @@ describe('stripEmbeddedFonts', () => {
 
   const cps = (s: string) => new Set([...s].map((c) => c.codePointAt(0)!))
   const demand = (key: string, s: string) => new Map([[key, cps(s)]])
+
+  it('looks into a part once, however often the deck is saved', async () => {
+    const archive = await archiveWithFonts()
+    const asked = demand('misans|regular', 'Hello')
+    expect(staleEmbeddedTypefaces(archive, asked)).toEqual([])
+    const part = archive.readBytes('ppt/fonts/font1.fntdata')!
+    part.fill(0)
+    expect(staleEmbeddedTypefaces(archive, asked)).toEqual([])
+    // Another part is another font
+    archive.entries.set('ppt/fonts/font1.fntdata', part.slice())
+    expect(staleEmbeddedTypefaces(archive, asked)).toEqual(['MiSans'])
+  })
 
   it('flags only faces whose subset misses demanded glyphs', async () => {
     const archive = await archiveWithFonts()

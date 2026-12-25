@@ -9,7 +9,7 @@
 - 실제로 그리지 않는다. Konva 어댑터, 캔버스, 선택 틀·안내선·핸들 같은 편집 표시는 `apps/slides`다. 이 패키지는 DOM, 캔버스, Konva를 import하지 않는다.
 - pptx를 읽거나 쓰지 않는다. 상속 풀기와 저장은 `packages/pptx-engine`이다. 렌더 결과를 모델에 되쓰지도 않는다. 슬라이드 번호 필드처럼 표시값만 다른 경우에는 모델의 사본을 만들어 쓴다.
 - 편집 연산은 `packages/pptx-ops`다.
-- 글꼴 파일을 찾거나 읽지 않는다. 정확한 메트릭이 필요하면 호출자가 opentype.js 글꼴 객체를 넣은 `FontMetricsProvider`를 주입한다. 그림 바이트도 `media`(mediaRef → data URL)로 주입받는다.
+- 글꼴 파일을 찾거나 읽지 않는다. 정확한 메트릭이 필요하면 호출자가 opentype.js 글꼴과 같은 모양의 객체(앱은 `apps/slides/src/main/face-reader.ts`)를 넣은 `FontMetricsProvider`를 주입한다. 그림 바이트도 `media`(mediaRef → data URL)로 주입받는다.
 
 ## 항상 지켜야 하는 것
 

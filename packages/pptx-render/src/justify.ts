@@ -24,6 +24,7 @@ export function justifyLine(
   const from = runs.reduce((at, r, i) => (r.text.includes('\t') ? i + 1 : at), 0)
   const parts = runs.slice(from).map((run) => {
     const letters = graphemes(run.text)
+    const spaces = letters.filter((g) => g === ' ').length
     const style = {
       fontFamily: run.fontFamily,
       fontSizePx: run.fontSizePx,
@@ -35,12 +36,12 @@ export function justifyLine(
     const natural = (text: string): number =>
       metrics.measure(text, style) + ls * graphemes(text).length
     // A space alone may be wider than those of its font (hangul-space.ts)
-    const space = run.text === ' ' ? run.widthPx : natural(' ')
+    const space = !spaces ? 0 : run.text === ' ' ? run.widthPx : natural(' ')
     return {
       run,
       natural,
       letters: letters.length,
-      spaces: letters.filter((g) => g === ' ').length,
+      spaces,
       space,
       room: Math.max(WIDE_SPACE_EM * run.fontSizePx - space, 0),
       open: opensLetters(run),
@@ -71,7 +72,8 @@ export function justifyLine(
     const isLast = p === last
     // Pieces end where a space does: the letters of one are drawn at one spacing
     const texts = p.spaces ? (run.text.match(/[^ ]+ *| +/g) ?? [run.text]) : [run.text]
-    const widths = texts.map(p.natural)
+    // What share of the run each has; the only one has all of it
+    const widths = texts.length > 1 ? texts.map(p.natural) : [1]
     const sum = widths.reduce((a, b) => a + b, 0)
     let x = run.x
     let spacesLeft = p.spaces

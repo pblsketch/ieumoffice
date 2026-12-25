@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import * as opentype from 'opentype.js'
@@ -13,13 +14,24 @@ vi.mock('../src/main/shaped-metrics', () => ({
   complexScriptOf: () => null,
 }))
 
+/** The parts whose font was taken out */
+const unpacked = vi.hoisted(() => [] as Uint8Array[])
+vi.mock('@genoffice/pptx-engine', async (original) => {
+  const engine = await original<typeof import('@genoffice/pptx-engine')>()
+  return {
+    ...engine,
+    eotToSfnt: (part: Uint8Array) => (unpacked.push(part), engine.eotToSfnt(part)),
+  }
+})
+
 import {
   createSystemFontMetrics,
   getPrivateFontData,
   listPrivateFontFaces,
   rejectPrivateFaces,
   resetFontRegistry,
-  storeDeckFonts,
+  setUserFontDir,
+  deckFontsFrom,
   type DeckFonts,
 } from '../src/main/fonts'
 
@@ -36,7 +48,7 @@ describe('document-embedded fonts', () => {
     const sfnt = new Uint8Array(
       readFileSync(join(__dirname, '../../docs/src/renderer/fonts/Caladea-Bold.ttf')),
     )
-    const deck = storeDeckFonts([{ typeface: 'Zz Embed Bold Only', style: 'bold', sfnt }])
+    const deck = deckFontsFrom([{ typeface: 'Zz Embed Bold Only', style: 'bold', part: sfnt }])
     const m = createSystemFontMetrics(deck)
     expect(m.displayFamily!(style('Zz Embed Bold Only'))).toMatch(/Caladea/)
     expect(m.measure('MMMM', style('Zz Embed Bold Only'))).toBe(
@@ -48,8 +60,8 @@ describe('document-embedded fonts', () => {
 describe('each deck keeps to the fonts it carries', () => {
   // Two decks embed the same family, each subsetted to its own text
   const deckWith = (family: string, adv: number): DeckFonts =>
-    storeDeckFonts([
-      { typeface: family, style: 'regular', sfnt: weightedFont(family, 'Regular', 400, adv) },
+    deckFontsFrom([
+      { typeface: family, style: 'regular', part: weightedFont(family, 'Regular', 400, adv) },
     ])
 
   it('two open decks measure and draw with their own cut of a family', () => {
@@ -113,6 +125,58 @@ describe('each deck keeps to the fonts it carries', () => {
   })
 })
 
+describe('an embedded face is taken out of its part', () => {
+  /** What is measured with a deck of its own that has the family in `part` */
+  const widthIn = (family: string, part: Uint8Array): number =>
+    createSystemFontMetrics(deckFontsFrom([{ typeface: family, style: 'regular', part }])).measure(
+      'A',
+      style(family),
+    )
+  // A part not seen before, on this PC either
+  const fresh = (family: string, adv: number): Uint8Array =>
+    weightedFont(family, `Regular ${process.pid}-${Date.now()}`, 400, adv)
+
+  it('when text asks for it, and not again while its file is there', () => {
+    const name = 'Ieum Probe Once'
+    const part = fresh(name, 600)
+    unpacked.length = 0
+    const other = deckFontsFrom([{ typeface: name, style: 'regular', part }])
+    createSystemFontMetrics(other).measure('A', style('Ieum Probe Nowhere'))
+    expect(unpacked).toEqual([])
+    expect(widthIn(name, part)).toBe(60)
+    expect(unpacked).toEqual([part])
+    expect(widthIn(name, part)).toBe(60)
+    expect(unpacked).toHaveLength(1)
+  })
+
+  it('unless its family is installed', () => {
+    const name = 'Ieum Probe Installed'
+    const store = mkdtempSync(join(tmpdir(), 'ieum-installed-'))
+    try {
+      writeFileSync(join(store, 'installed.ttf'), weightedFont(name, 'Regular', 400, 700))
+      setUserFontDir(store)
+      resetFontRegistry()
+      unpacked.length = 0
+      expect(widthIn(name, fresh(name, 600))).toBe(70)
+      expect(unpacked).toEqual([])
+    } finally {
+      setUserFontDir('')
+      resetFontRegistry()
+      rmSync(store, { recursive: true, force: true })
+    }
+  })
+
+  it('and where none is in it the family has a substitute', () => {
+    const name = 'Ieum Probe Broken'
+    const part = new Uint8Array(64).fill(process.pid & 0xff)
+    unpacked.length = 0
+    const m = createSystemFontMetrics(deckFontsFrom([{ typeface: name, style: 'regular', part }]))
+    expect(m.measure('A', style(name))).toBe(m.measure('A', style('Ieum Probe Nowhere')))
+    m.measure('A', style(name, { bold: true }))
+    expect(unpacked).toEqual([part])
+  })
+})
+
 /** A real sfnt whose own family name is `familyName` (name 1), at an OS/2 weight. */
 function weightedFont(familyName: string, styleName: string, weightClass: number, adv: number) {
   const box = new opentype.Path()
@@ -154,16 +218,16 @@ describe('"Family Bold" typefaces draw with the face they were measured with', (
   // lookup skips " bold"), so the face must reach the canvas as a FontFace under the
   // requested name — and must not take the base family's slot from the sibling Regular.
   it('an embedded Bold face registers under the requested name, beside its Regular sibling', () => {
-    const deck = storeDeckFonts([
+    const deck = deckFontsFrom([
       {
         typeface: 'Ieum Probe Square',
         style: 'regular',
-        sfnt: weightedFont('Ieum Probe Square', 'Regular', 400, 600),
+        part: weightedFont('Ieum Probe Square', 'Regular', 400, 600),
       },
       {
         typeface: 'Ieum Probe Square Bold',
         style: 'bold',
-        sfnt: weightedFont('Ieum Probe Square', 'Bold', 700, 700),
+        part: weightedFont('Ieum Probe Square', 'Bold', 700, 700),
       },
     ])
     const m = createSystemFontMetrics(deck)
@@ -184,11 +248,11 @@ describe('"Family Bold" typefaces draw with the face they were measured with', (
   })
 
   it('a "Bold" name landing on a Regular-weight face keeps the face its own name', () => {
-    const deck = storeDeckFonts([
+    const deck = deckFontsFrom([
       {
         typeface: 'Ieum Probe Plain Bold',
         style: 'regular',
-        sfnt: weightedFont('Ieum Probe Plain', 'Regular', 400, 600),
+        part: weightedFont('Ieum Probe Plain', 'Regular', 400, 600),
       },
     ])
     const m = createSystemFontMetrics(deck)

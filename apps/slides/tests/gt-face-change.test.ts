@@ -16,7 +16,7 @@ import {
   rejectPrivateFaces,
   resetFontRegistry,
   setUserFontDir,
-  storeDeckFonts,
+  deckFontsFrom,
   type DeckFonts,
 } from '../src/main/fonts'
 import { refineComplexWidths } from '../src/main/shaped-metrics'
@@ -150,7 +150,7 @@ describe('ground-truth widths after the face behind a family changes', () => {
   it('a deck reopened after installing the full font measures the installed face', async () => {
     setUserFontDir(store)
     resetFontRegistry()
-    const deck = storeDeckFonts([{ typeface: FAMILY, style: 'regular', sfnt: sfnt(0) }])
+    const deck = deckFontsFrom([{ typeface: FAMILY, style: 'regular', part: sfnt(0) }])
 
     // Opened with only the embedded subset: 'B' is blank and zero-width, measured and drawn alike
     const before = rendererPage(deck)
@@ -173,8 +173,8 @@ describe('ground-truth widths after the face behind a family changes', () => {
     try {
       setUserFontDir(store2)
       resetFontRegistry()
-      const deck = storeDeckFonts([
-        { typeface: 'Zz Swap Tab', style: 'regular', sfnt: renamed(sfnt(0), 'Zz Swap Tab') },
+      const deck = deckFontsFrom([
+        { typeface: 'Zz Swap Tab', style: 'regular', part: renamed(sfnt(0), 'Zz Swap Tab') },
       ])
       const tab = rendererPage(deck)
       const tabStyle = { ...style, fontFamily: 'Zz Swap Tab' }
@@ -195,9 +195,9 @@ describe('a deck font the page turns away', () => {
     resetFontRegistry()
     const family = 'Zz Swap Refused'
     const refusedStyle = { ...style, fontFamily: family }
-    const deck = storeDeckFonts([
+    const deck = deckFontsFrom([
       // 'A' 0.6em and 'B' 0: laid out with these, the drawn 'B' lands on its neighbour
-      { typeface: family, style: 'regular', sfnt: renamed(sfnt(0), family) },
+      { typeface: family, style: 'regular', part: renamed(sfnt(0), family) },
     ])
     const page = rendererPage(deck, true)
     const nowhere = { ...style, fontFamily: 'Zz Swap Nowhere' }

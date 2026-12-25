@@ -159,6 +159,7 @@ const SEGMENTER: Intl.Segmenter | null =
  * to a line start and measure an emoji sequence as N character widths.
  */
 export function graphemes(text: string): string[] {
+  if (SIMPLE_RE.test(text)) return text.split('')
   if (!SEGMENTER) return [...text]
   const out: string[] = []
   for (const s of SEGMENTER.segment(text)) out.push(s.segment)
@@ -173,29 +174,38 @@ export const LAYOUT_UNIT_PT = 0.125
 /** Scripts whose letters join or reorder: a word is not the sum of its letters. */
 const JOINING_RE =
   /[\u0590-\u08ff\u0900-\u0dff\u0e00-\u0fff\u1000-\u109f\u1780-\u17ff\ufb1d-\ufdff\ufe70-\ufeff]/
-/** Every character is a cluster of its own: no need to ask the segmenter. */
+/** Every character is a cluster of its own: no need to ask the segmenter, which is slow. */
 const SIMPLE_RE =
   /^[\u0020-\u007e\u00a0-\u024f\u2010-\u2027\u2030-\u205e\u2190-\u21ff\u2460-\u27bf\u3001-\u3029\u3030-\u3098\u309b-\u33ff\u3400-\u9fff\uac00-\ud7a3\uff01-\uffe6]*$/
 
+type Widths = Map<string, number>
+
 const typesetCache = new WeakMap<
   FontMetricsProvider,
-  { version: number; styles: Map<string, Map<string, number>> }
+  {
+    version: number
+    styles: Map<string, Widths>
+    /** The same by the style itself: the words of a run share one */
+    known: WeakMap<RunStyle, Widths>
+  }
 >()
 
-function typesetWidths(style: RunStyle, metrics: FontMetricsProvider): Map<string, number> {
+function typesetWidths(style: RunStyle, metrics: FontMetricsProvider): Widths {
   const version = metrics.widthsVersion?.() ?? 0
   let entry = typesetCache.get(metrics)
   if (!entry || entry.version !== version)
-    typesetCache.set(metrics, (entry = { version, styles: new Map() }))
+    typesetCache.set(metrics, (entry = { version, styles: new Map(), known: new WeakMap() }))
+  const known = entry.known.get(style)
+  if (known) return known
   const key = `${style.fontFamily}|${style.fontSizePx}|${style.unitPx}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}${style.latinOnly ? 1 : 0}|${style.substScript ?? ''}|${style.eaLang ?? ''}|${style.standIn ?? ''}`
   let widths = entry.styles.get(key)
   if (!widths) entry.styles.set(key, (widths = new Map()))
+  entry.known.set(style, widths)
   return widths
 }
 
 /** Splits text into the pieces typesetWidth adds up; null for text that has to be shaped whole. */
 export function typesetPieces(text: string): string[] | null {
-  if (SIMPLE_RE.test(text)) return text.split('')
   return JOINING_RE.test(text) ? null : graphemes(text)
 }
 
@@ -418,7 +428,9 @@ export interface FaceExtent {
 const USE_TYPO_METRICS = 1 << 7
 
 /** Reads the extent of a parsed face; undefined when its file does not say. */
-export function faceExtent(font: OpentypeFontLike): FaceExtent | undefined {
+export function faceExtent(
+  font: Omit<OpentypeFontLike, 'getAdvanceWidth'>,
+): FaceExtent | undefined {
   if (font.extent) return font.extent
   const { os2, fvar } =
     (font as { tables?: { os2?: Record<string, number | undefined>; fvar?: unknown } }).tables ?? {}

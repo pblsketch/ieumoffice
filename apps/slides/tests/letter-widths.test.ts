@@ -26,7 +26,7 @@ import {
   getPrivateFontData,
   resetFontRegistry,
   setUserFontDir,
-  storeDeckFonts,
+  deckFontsFrom,
 } from '../src/main/fonts'
 
 const style = (fontFamily: string, over: Partial<RunStyle> = {}): RunStyle => ({
@@ -69,11 +69,11 @@ function font(familyName: string, letters: Record<string, number>): Uint8Array {
 }
 
 const deckOf = (...fonts: Array<[string, Record<string, number>]>) =>
-  storeDeckFonts(
+  deckFontsFrom(
     fonts.map(([typeface, letters]) => ({
       typeface,
       style: 'regular' as const,
-      sfnt: font(typeface, letters),
+      part: font(typeface, letters),
     })),
   )
 
@@ -161,7 +161,7 @@ describe('the copy of a font the page gets', () => {
     const inCff = Buffer.from(sfnt).indexOf('IeumNameProbeRegular', tableAt(sfnt, 'CFF '), 'latin1')
     expect(inCff).toBeGreaterThan(0)
     sfnt.set([0xc7, 0xd1, 0x28, 0x20], inCff)
-    const deck = storeDeckFonts([{ typeface: name, style: 'regular', sfnt }])
+    const deck = deckFontsFrom([{ typeface: name, style: 'regular', part: sfnt }])
     createSystemFontMetrics(deck).displayFamily!(style(name))
     const copy = Buffer.from(getPrivateFontData(`${name}|00`, deck)!)
     expect(copy.toString('latin1', inCff, inCff + 20)).toBe('----NameProbeRegular')
@@ -174,7 +174,7 @@ describe('the copy of a font the page gets', () => {
     const name = 'Ieum Empty Table Probe'
     // Left behind by the tool the font was made with
     const sfnt = withTable(font(name, { A: 550 }), 'TSI3', new Uint8Array())
-    const deck = storeDeckFonts([{ typeface: name, style: 'regular', sfnt }])
+    const deck = deckFontsFrom([{ typeface: name, style: 'regular', part: sfnt }])
     createSystemFontMetrics(deck).displayFamily!(style(name))
     const copy = new Uint8Array(getPrivateFontData(`${name}|00`, deck)!)
     expect(() => tableAt(copy, 'TSI3')).toThrow()
@@ -187,7 +187,7 @@ describe('the copy of a font the page gets', () => {
     const pairs = [0, 1, 0, 65512, 1, 1, 6, 0, 0, 1, 2, 0x10000 - 50]
     const kern = new Uint8Array(pairs.flatMap((n) => [n >> 8, n & 0xff]))
     const sfnt = withTable(font(name, { A: 550, B: 550 }), 'kern', kern)
-    const deck = storeDeckFonts([{ typeface: name, style: 'regular', sfnt }])
+    const deck = deckFontsFrom([{ typeface: name, style: 'regular', part: sfnt }])
     const m = createSystemFontMetrics(deck)
     expect(m.kernPair!('A', 'B', style(name))).toBeCloseTo(-5, 6)
     const copy = new Uint8Array(getPrivateFontData(`${name}|00`, deck)!)
@@ -211,7 +211,7 @@ describe('the copy of a font the page gets', () => {
     v.setUint16(lastDelta, 0)
     // As some of the fonts of Office have it
     v.setUint16(map + 4, 1)
-    const deck = storeDeckFonts([{ typeface: name, style: 'regular', sfnt }])
+    const deck = deckFontsFrom([{ typeface: name, style: 'regular', part: sfnt }])
     createSystemFontMetrics(deck).displayFamily!(style(name))
     const copy = new DataView(getPrivateFontData(`${name}|00`, deck)!)
     expect(copy.getUint16(map + 4)).toBe(0)
