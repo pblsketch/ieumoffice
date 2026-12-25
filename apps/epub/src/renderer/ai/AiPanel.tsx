@@ -98,7 +98,7 @@ import {
   type ProjectRunPrepared,
   useSubscriptionUsageUpdates,
 } from '@genoffice/ui'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import type { PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from 'react'
 import {
@@ -127,6 +127,7 @@ import type { AttachmentAddResult, AttachmentMeta, EpubAiApi } from '../../share
 import { t as tGlobal, useI18n } from '../i18n/locale'
 import { aiLangDirective } from './lang-directive'
 import type { BookAiHost } from './book-tools'
+import type { BookPictures } from './book-tools'
 import { createEpubSkill } from './epub-skill'
 import {
   emptyRunRecord,
@@ -187,6 +188,21 @@ const QUESTION_TOOL_FIELD_MAX = 16_000
 /** The AI part of the preload bridge. A preload from an older build may lack any of it. */
 function aiApi(): Partial<EpubAiApi> {
   return (window.epubApi as Partial<EpubAiApi> | undefined) ?? {}
+}
+
+/** Pictures for the book's tools: the shared generator, the chat's attachments, and the open book. */
+function bookPictures(attachments: () => AttachmentMeta[]): BookPictures {
+  return {
+    generate: (op) => window.epubApi.generateImage(op),
+    add: (source) => window.epubApi.addPicture(source),
+    attached: async (name) => {
+      const found = attachments().find((a) => a.name === name)
+      if (!found) return `no attachment named ${JSON.stringify(name)} (see the attachment list)`
+      const read = await window.epubApi.readAttachmentImage(found.path)
+      if (!read.ok || !read.base64) return read.error ?? `${name} is not a picture that can be read`
+      return Uint8Array.from(atob(read.base64), (char) => char.charCodeAt(0))
+    },
+  }
 }
 
 /** The project folder bridge (decision 0088), or null outside the shell or with an older preload */
@@ -497,6 +513,27 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
   })
   const sendGateRef = useRef(sendGate)
   sendGateRef.current = sendGate
+  /** whether generate_image can run, as the main process answers (refreshed with the connection and before each run) */
+  const imageGenAvailableRef = useRef(false)
+  const refreshImageGenAvailable = useCallback(
+    (): Promise<void> =>
+      Promise.resolve()
+        .then(() => aiApi().aiToolCapabilities?.())
+        .then((capabilities) => {
+          imageGenAvailableRef.current = capabilities?.imageGeneration?.available === true
+        })
+        .catch(() => {
+          imageGenAvailableRef.current = false
+        }),
+    [],
+  )
+  // a connection that came or went changes which image route can run
+  useEffect(() => {
+    const refresh = () => void refreshImageGenAvailable()
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [refreshImageGenAvailable, subscription.statuses])
   /** rate-limit windows the subscription program reported (latest per window) */
   const [subscriptionUsage, setSubscriptionUsage] = useState<AiSubscriptionUsage[]>([])
   // usage a picture request reported reaches every window (the chat stream only its own)
@@ -882,6 +919,8 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
       skill: composeWithDrive('epub+search', '', () => loopRef.current?.messages ?? [], [
         createEpubSkill({
           host: () => recordingHost(hostRef.current, () => runRecordRef.current),
+          pictures: bookPictures(availableAttachments),
+          imageGenAvailable: () => imageGenAvailableRef.current,
         }),
         createSearchSkill(),
         inlineQuestions.askQuestionsSkill,
@@ -1200,6 +1239,8 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
         const settings = await aiApi().getAiSettings?.()
         if (!settings) throw new Error(tGlobal('aiUnknownError'))
         settingsRef.current = settings
+        // a request held for the connection check goes out the moment the check ends
+        await refreshImageGenAvailable()
         const images = sentAtts.length > 0 ? await collectImages(sentAtts) : []
         if (!mountedRef.current || seq !== sendSeqRef.current) return
         // the chosen project's context is read now and holds for this request (spec 5.4)
