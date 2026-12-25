@@ -106,6 +106,9 @@ export const es = {
   stays:
     'La grabación sigue mientras trabajas en otras pestañas. Aunque la aplicación falle, se conserva el sonido hasta ese momento.',
   microphoneNow: 'El micrófono ha cambiado. Ahora es {name}.',
+  otherMicrophones: 'Probar otro micrófono',
+  tryingMicrophone: 'Comprobando {name}. Di algo.',
+  silentToo: 'Tampoco llega sonido de {name}.',
   writingHere: 'Guardando en este equipo',
   notWriting: 'No se está guardando sonido',
   freeSpace: '{size} libres',

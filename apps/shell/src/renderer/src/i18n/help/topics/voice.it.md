@@ -19,6 +19,7 @@ Una nota vocale registra una riunione, un'intervista o una lezione e la trasform
 | Lavori in un'altra scheda, oppure chiudi la scheda o la finestra e scegli **Continua a registrare** | Continua. Il pulsante **Registrazione in corso** in alto ti riporta lì.                               |
 | L'app si blocca                                                                                     | Continua, e l'app si riapre.                                                                          |
 | Il microfono viene scollegato                                                                       | Continua con un altro microfono e ti dice quale.                                                      |
+| Dal microfono non arriva suono                                                                      | Continua e ti avvisa. In quell’avviso puoi provare un altro microfono.                                |
 | Il computer va in sospensione o chiudi il portatile                                                 | Si ferma. Se il computer si riattiva entro 10 minuti, riprende da sola. Dopo, prima ti viene chiesto. |
 | Il computer si spegne                                                                               | Termina. Ciò che è stato registrato fino ad allora resta.                                             |
 | Il disco è pieno                                                                                    | Viene salvata e termina. Prima ricevi un avviso.                                                      |

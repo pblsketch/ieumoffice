@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { findVoiceTool } from '@genoffice/voice-recorder'
 import { DecodeError, type DecodeAac } from '../src/main/aac-decoder'
+import { hearer } from '../src/main/on-disk'
 import { SoundFiles } from '../src/main/sound-files'
 import { WorkFolders } from '../src/main/work-folders'
 
@@ -212,7 +213,16 @@ describe.runIf(tool)('a sound file', () => {
     await files.forEngine({ segment, place }, session, signal)
     expect(statSync(raw.path).size).toBe(2_000 * 32)
 
+    // A recording that goes on needs the last of the disk more than this does.
     await folders.forgetDecoded(session)
+    const full = new SoundFiles(folders, tool, twoSeconds, () => Promise.resolve(400 << 20))
+    const refused = await full
+      .forEngine({ segment, place }, session, signal)
+      .catch((error: unknown) => error)
+    expect(refused).toMatchObject({ why: 'disk' })
+    const speech = hearer({} as never, {} as never)
+    expect(speech.whatFailed(refused)).toEqual({ kind: 'failed', code: 'no-space' })
+
     const never: DecodeAac = () => Promise.reject(new DecodeError('failed'))
     await expect(
       opener(never).forEngine({ segment, place }, session, signal),

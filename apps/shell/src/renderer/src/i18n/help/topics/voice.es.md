@@ -19,6 +19,7 @@ Una nota de voz graba una reunión, una entrevista o una clase y la convierte en
 | Trabajas en otra pestaña, o cierras la pestaña o la ventana y eliges **Seguir grabando** | Sigue. El botón **Grabando** de arriba te lleva de vuelta.                                          |
 | La aplicación falla                                                                      | Sigue, y la aplicación se abre de nuevo.                                                            |
 | Se desconecta el micrófono                                                               | Sigue con otro micrófono y te dice cuál.                                                            |
+| No llega sonido del micrófono                                                            | Sigue y te avisa. En ese aviso puedes probar otro micrófono.                                        |
 | El equipo entra en suspensión o cierras el portátil                                      | Se detiene. Si el equipo se reactiva antes de 10 minutos, continúa sola. Después te pregunta antes. |
 | El equipo se apaga                                                                       | Termina. Lo grabado hasta entonces se conserva.                                                     |
 | El disco está lleno                                                                      | Se guarda y termina. Antes te avisa.                                                                |

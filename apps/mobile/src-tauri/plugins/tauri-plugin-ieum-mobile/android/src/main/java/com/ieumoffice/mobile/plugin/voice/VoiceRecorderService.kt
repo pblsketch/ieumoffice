@@ -224,8 +224,11 @@ class VoiceRecorderService : Service() {
         private val posted = mutableSetOf<String>()
         private val microphones = LinkedHashMap<Long, Microphone>()
 
-        /** Why the system has the microphone, as it was last told to the core. */
+        /** Why the system has the microphone, as the core was last told about the streams of now. */
         private var taken: String? = null
+
+        /** The core was told that the system has it, and not yet that it is free again. */
+        private var isHeld = false
         private var ended: String? = null
         private val wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ieumoffice:voice-recorder")
@@ -363,7 +366,9 @@ class VoiceRecorderService : Service() {
         private fun lookAtMicrophone() {
             val silenced = microphones.values.lastOrNull { it.isAlive }?.silenced() ?: return
             if (!silenced) {
-                if (taken != null) send(INTERRUPTION_ENDED)
+                // Also when the stream that was silenced has been closed since.
+                if (isHeld) send(INTERRUPTION_ENDED)
+                isHeld = false
                 taken = null
                 return
             }
@@ -371,6 +376,7 @@ class VoiceRecorderService : Service() {
             // Another app may hold it before the phone says that this is a call.
             if (taken == null || (taken != reason && reason == "call")) {
                 taken = reason
+                isHeld = true
                 send(JSONObject().put("type", "interrupted").put("reason", reason).toString())
             }
         }

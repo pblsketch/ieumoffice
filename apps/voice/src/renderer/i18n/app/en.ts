@@ -100,6 +100,9 @@ export const en = {
   stays:
     'Recording goes on while you work in other tabs. Even if the app crashes, the sound up to then is kept.',
   microphoneNow: 'The microphone changed. It is {name} now.',
+  otherMicrophones: 'Try another microphone',
+  tryingMicrophone: 'Checking {name}. Say something.',
+  silentToo: 'No sound comes from {name} either.',
   writingHere: 'Saving to this computer',
   notWriting: 'No sound is being saved',
   freeSpace: '{size} free',

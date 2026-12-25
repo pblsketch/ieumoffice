@@ -107,6 +107,9 @@ export const nl = {
   stays:
     'De opname loopt door terwijl je in andere tabbladen werkt. Ook als de app crasht, blijft het geluid tot dan toe bewaard.',
   microphoneNow: 'De microfoon is gewijzigd. Het is nu {name}.',
+  otherMicrophones: 'Een andere microfoon proberen',
+  tryingMicrophone: '{name} wordt gecontroleerd. Zeg iets.',
+  silentToo: 'Ook van {name} komt geen geluid.',
   writingHere: 'Wordt op deze computer opgeslagen',
   notWriting: 'Er wordt geen geluid opgeslagen',
   freeSpace: '{size} vrij',

@@ -42,7 +42,7 @@ use crate::clock::{Now, from_iso, to_iso};
 use crate::disk::{Disk, Handle, Lock, Real};
 use crate::formats::RATES;
 use crate::machine::{
-    ClosedBreak, Command, Event, Limits, Machine, Notice, Platform, Saved, Take, is_rest,
+    ClosedBreak, Command, Event, Limits, Machine, Notice, Pick, Platform, Saved, Take, is_rest,
 };
 use crate::mixer::Mixer;
 pub use crate::mixer::Pcm;
@@ -104,6 +104,10 @@ pub struct Status {
     pub level: f32,
     /// The microphone gives nothing but zeros.
     pub no_sound: bool,
+    /// While it does: the microphones a person may pick in its place, and the one
+    /// that was picked (see [`Event::Pick`]).
+    pub others: Vec<Device>,
+    pub pick: Option<Pick>,
     pub microphone: Option<Device>,
     pub open_gap: Option<OpenGap>,
     pub confirm_from_ms: Option<u64>,
@@ -591,6 +595,12 @@ impl Recorder {
         self.machine.was_to_end();
     }
 
+    /// See [`Machine::chosen`].
+    #[must_use]
+    pub fn chosen(&self) -> Option<&str> {
+        self.machine.chosen()
+    }
+
     pub fn status(&mut self) -> Status {
         let mut notices = self.machine.standing();
         if self.warned_at.is_some() {
@@ -603,6 +613,8 @@ impl Recorder {
             duration_ms: self.machine.samples() / PER_MS,
             level: std::mem::take(&mut self.peak).min(1.0),
             no_sound: self.machine.no_sound(),
+            others: self.machine.others(),
+            pick: self.machine.pick().cloned(),
             microphone: self.machine.device().cloned(),
             open_gap: self.open_gap(),
             confirm_from_ms: self.machine.confirm_from_ms(),

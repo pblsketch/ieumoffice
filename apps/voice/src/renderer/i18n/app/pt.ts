@@ -105,6 +105,9 @@ export const pt = {
   stays:
     'A gravação continua enquanto você trabalha em outras abas. Mesmo que o aplicativo falhe, o som até ali é guardado.',
   microphoneNow: 'O microfone mudou. Agora é {name}.',
+  otherMicrophones: 'Testar outro microfone',
+  tryingMicrophone: 'Verificando {name}. Diga algo.',
+  silentToo: 'Também não vem som de {name}.',
   writingHere: 'Salvando neste computador',
   notWriting: 'Nenhum som está sendo salvo',
   freeSpace: '{size} livres',

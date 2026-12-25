@@ -19,6 +19,7 @@ Hlasová poznámka nahraje schůzku, rozhovor nebo přednášku a převede je na
 | Pracujete na jiné kartě, nebo zavřete kartu či okno a zvolíte **Pokračovat v nahrávání** | Pokračuje. Zpět vás vrátí tlačítko **Nahrává se** nahoře.                                        |
 | Aplikace spadne                                                                          | Pokračuje a aplikace se znovu otevře.                                                            |
 | Mikrofon se odpojí                                                                       | Pokračuje s jiným mikrofonem a oznámí vám s kterým.                                              |
+| Z mikrofonu nepřichází zvuk                                                              | Pokračuje a oznámí vám to. V tomto upozornění můžete zkusit jiný mikrofon.                       |
 | Počítač přejde do spánku, nebo zavřete notebook                                          | Zastaví se. Když se počítač probudí do 10 minut, samo se rozběhne. Později se vás nejprve zeptá. |
 | Počítač se vypne                                                                         | Skončí. Co se do té doby nahrálo, zůstane.                                                       |
 | Disk je plný                                                                             | Uloží se a skončí. Předtím dostanete upozornění.                                                 |

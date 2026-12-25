@@ -73,6 +73,9 @@ export const hi = {
   voiceNoticeNotRecording: 'कोई कॉल या दूसरा ऐप माइक्रोफ़ोन इस्तेमाल कर रहा है।',
   voiceNoticeOpenApp: 'रिकॉर्डिंग जारी रखने के लिए ऐप को खुला रखें।',
   voiceNoticeNoSound: 'माइक्रोफ़ोन से कोई आवाज़ नहीं आ रही। रिकॉर्डिंग जारी है।',
+  voiceOtherMicrophones: 'दूसरा माइक्रोफ़ोन आज़माएँ',
+  voiceTryingMicrophone: '{name} की जाँच हो रही है। कुछ बोलें।',
+  voiceSilentToo: '{name} से भी कोई आवाज़ नहीं आ रही।',
   voiceNoticeNoSpeech: '30 मिनट से कोई नहीं बोला। क्या आप अब भी रिकॉर्ड कर रहे हैं?',
   voiceNoticePausedLong: 'रिकॉर्डिंग 30 मिनट से रुकी हुई है। आगे बढ़ाएँ या समाप्त करें?',
   voiceNoticeDiskLow:

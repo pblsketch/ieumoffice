@@ -108,6 +108,9 @@ export const fr = {
   stays:
     'L’enregistrement continue pendant que vous travaillez dans d’autres onglets. Même si l’application plante, le son obtenu jusque-là est conservé.',
   microphoneNow: 'Le microphone a changé. C’est maintenant {name}.',
+  otherMicrophones: 'Essayer un autre microphone',
+  tryingMicrophone: 'Vérification de {name}. Dites quelque chose.',
+  silentToo: 'Aucun son ne vient de {name} non plus.',
   writingHere: 'Sauvegarde sur cet ordinateur',
   notWriting: 'Aucun son n’est sauvegardé',
   freeSpace: '{size} libres',

@@ -19,6 +19,7 @@ Uma nota de voz grava uma reunião, uma entrevista ou uma aula e a transforma em
 | Você trabalha em outra aba, ou fecha a aba ou a janela e escolhe **Continuar a gravação** | Continua. O botão **Gravando** no alto leva você de volta.                                                    |
 | O aplicativo falha                                                                        | Continua, e o aplicativo abre de novo.                                                                        |
 | O microfone é desconectado                                                                | Continua com outro microfone e informa qual.                                                                  |
+| Nenhum som vem do microfone                                                               | Continua e avisa você. Nesse aviso você pode testar outro microfone.                                          |
 | O computador é suspenso ou você fecha o notebook                                          | Para. Se o computador voltar em até 10 minutos, ela recomeça sozinha. Depois disso, primeiro pergunta a você. |
 | O computador é desligado                                                                  | Termina. O que foi gravado até ali é mantido.                                                                 |
 | O disco fica cheio                                                                        | É salva e termina. Antes disso você recebe um aviso.                                                          |
