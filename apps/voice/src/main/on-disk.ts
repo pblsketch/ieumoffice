@@ -69,8 +69,12 @@ export const hearer = (speech: SpeechForNotes, tool: VoiceTool): Hearer<SpeechEr
     const missing = await speech.models.missing([DIARIZE_MODEL, TRANSCRIBE_MODEL])
     return missing.length > 0 ? 'no-models' : null
   },
-  hear: ({ folder: _folder, file: _file, ...note }, told) =>
-    speech.hearNote({ ...note, tool: tool.program }, told),
+  hear: ({ folder, file, ...note }, told) =>
+    // A recording may have been heard while it went on (`ahead.ts`); its name is that of its folder.
+    speech.hearNote(
+      { ...note, tool: tool.program, ...(file === 'heard.json' && { recording: folder }) },
+      told,
+    ),
   whatFailed(error) {
     // Somebody who deletes the models ends everything that uses them.
     if (error instanceof DOMException && error.name === 'AbortError') return { kind: 'no-models' }

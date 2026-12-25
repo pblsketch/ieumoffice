@@ -29,6 +29,7 @@ Uma nota de voz grava uma reunião, uma entrevista ou uma aula e a transforma em
 - Na primeira vez, o aplicativo pergunta se deve baixar os modelos de fala, cerca de 500 MB. Depois disso, funciona sem internet.
 - Entende 14 idiomas, entre eles inglês, coreano, japonês e chinês, e distingue até 8 pessoas.
 - O tempo necessário depende do seu computador. Você pode continuar trabalhando e corrigir o texto que já apareceu.
+- Um computador ligado na tomada e com memória de sobra (16 GB ou mais no total) começa enquanto você ainda grava. Assim, mesmo uma gravação longa tem o texto logo depois de terminar.
 - O texto não é perfeito. Nomes, números e trechos em que várias pessoas falam ao mesmo tempo costumam sair errados. Pressione o horário ao lado de um parágrafo para ouvir a partir dali.
 
 ## Corrigir o texto e as pessoas

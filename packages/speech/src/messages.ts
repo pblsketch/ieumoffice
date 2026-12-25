@@ -32,6 +32,11 @@ export interface Task {
   durationMs: number
   fromMs: number
   gaps: number[]
+  /**
+   * More sound is still to come. The step `words` then hears only pieces that none of it
+   * can change, and `voices` keeps what it has for the next task it is sent.
+   */
+  grows?: boolean
   /** Null: the engine finds out. */
   language: string | null
   /** For the step `alike`: pairs of voices, and the clips of each voice, put together from parts. */
