@@ -308,6 +308,33 @@ describe('native mobile theme plugins', () => {
     // a page that loads after the timed pushes still gets it: reading the settings calls setAppTheme
     const setTheme = kt.slice(kt.indexOf('fun setAppTheme('))
     expect(setTheme.slice(0, setTheme.indexOf('@Command'))).toContain('pushRootMetrics(it)')
+    // a screen the system made anew (text size, display size) has a window and a page of its own:
+    // everything tied to them is set up again, for the activity in use and not the first one
+    const pluginDir = 'android/src/main/java/com/ieumoffice/mobile/plugin'
+    for (const plugin of [
+      kt,
+      readFileSync(resolve(PLUGIN_ROOT, pluginDir, 'IeumScanPlugin.kt'), 'utf8'),
+    ])
+      expect(plugin).toContain('private val activity: Activity get() = currentActivity(first)')
+    const body = (name: string) => {
+      const from = kt.slice(kt.indexOf(name)).replaceAll('\r\n', '\n')
+      return from.slice(0, from.indexOf('\n    }\n'))
+    }
+    for (const part of [
+      'activeWebView = webView',
+      'textZoom = 100',
+      'applySystemBarInsets()',
+      'installDarkModeObserver(webView)',
+      'interceptSystemBack(webView)',
+      'PenButtonEraser.install(activity, webView)',
+    ])
+      expect(body('fun setUpScreen(')).toContain(part)
+    expect(body('override fun load(')).toContain('setUpScreen(webView)')
+    expect(body('override fun onResume(activity: AppCompatActivity)')).toMatch(
+      /known != null && page !== known && activity === this\.activity\) \{\s*setUpScreen\(page\)/,
+    )
+    // the intent it was opened with is read once, or a rebuilt screen would open the document again
+    expect(body('fun setUpScreen(')).not.toContain('captureIncomingIntent')
     // the system font size is the root font size; text zoom would change a document's pages
     expect(kt).toContain('webView.settings.textZoom = 100')
     expect(kt).toContain("style.fontSize='${16f * scale}px'")

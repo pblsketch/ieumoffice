@@ -38,7 +38,8 @@ class RecognizeTextArgs {
  * triggers document scanning or OCR.
  */
 @TauriPlugin
-class IeumScanPlugin(private val activity: Activity) : Plugin(activity) {
+class IeumScanPlugin(private val first: Activity) : Plugin(first) {
+    private val activity: Activity get() = currentActivity(first)
     companion object {
         private const val GMS_PACKAGE = "com.google.android.gms"
         private const val MIN_SCANNER_RAM_BYTES = 1_700_000_000L
