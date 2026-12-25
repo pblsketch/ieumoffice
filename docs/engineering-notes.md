@@ -387,6 +387,7 @@
 - **웹뷰의 화면 프로세스가 죽으면 앱 전체가 꺼진다(Android), 빈 화면이 남는다(iOS).** Android는 `onRenderProcessGone`에 답하지 않으면 앱을 끝낸다. → 스캔 절의 "다시 시작한다". wry가 만드는 Kotlin은 손으로 고치지 않고 `WRY_<파일>_CLASS_EXTENSION`을 쓴다.
 - **다른 앱의 화면(스캐너, 고르기 창)을 띄운 동안 앱이 내려가면 결과를 잃는다.** `ActivityResultRegistry`는 같은 열쇠로 다시 등록한 쪽에 결과를 준다. 열쇠에 실행 중에 세는 수를 넣으면 다시 시작한 앱이 받지 못하고, 수가 처음부터 다시 세어져 다음 실행이 옛 결과를 받기도 한다. → 결과를 꼭 받아야 하면 고정된 열쇠, 받을 필요가 없으면 겹치지 않는 열쇠를 쓴다.
 - **스캐너에서 [다음]을 누르면 앱이 꺼지고 찍은 쪽이 모두 사라진다(Android, 앱이 스캐너 뒤에서 내려간 경우).** `MlKitContext has not been initialized`. 스캐너 결과는 우리 앱 안의 ML Kit 창(`GmsDocumentScanningDelegateActivity`)을 거쳐 온다. 앱이 내려갔으면 시스템이 새 프로세스를 띄워 `MainActivity`보다 그 창을 먼저 만드는데, 그 생성자가 초기화되지 않은 ML Kit을 부른다. 우리는 `MlKitInitProvider`를 빼 두었으므로 아무도 초기화하지 않는다. → `ScannerReturn.kt`가 그 창을 만들기 바로 전에만 초기화한다. 늦게 초기화하는 라이브러리가 자기 Activity나 Service를 매니페스트에 더하면, 그것이 새 프로세스에서 맨 먼저 만들어질 때도 되는지 본다(`adb shell am kill <앱>`으로 재현).
+- **모바일에서 그림을 만드는 일마다 4초씩 멈춘 듯 기다린다(Android: 스캔본 글자 인식, 한글·워드 PDF 내보내기).** 화면에 움직이는 것이 없으면 `canvas.toBlob`이 그림 크기와 상관없이 4.0초 걸린다(Galaxy S21, 웹뷰 159). 화면 쪽 `OffscreenCanvas.convertToBlob`도 같다. 인코딩이 한가할 때 하는 일로 잡히는데 그릴 것이 없으면 그때가 오지 않아, 시간 초과로만 시작하는 것으로 보인다. PC Chromium에서는 나타나지 않는다. → 끝날 때까지 `requestAnimationFrame`을 이어 거는 `canvasToBlob`(`apps/mobile/src/renderer/editors/shared/canvasBlob.ts`)을 쓴다. 같은 기기에서 0.08초였다. 워커의 `convertToBlob`(0.16초)은 괜찮다. 앱이 뒤로 가 있으면 프레임이 오지 않아 전처럼 4초 뒤에 끝난다. 모바일이 함께 쓰는 PC 코드의 `toBlob`(마인드맵 그림 내보내기 등)은 아직 기다린다.
 
 ## 업데이트
 

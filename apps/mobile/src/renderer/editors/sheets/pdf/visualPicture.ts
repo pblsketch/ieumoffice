@@ -18,6 +18,7 @@ import {
   type TextLine,
 } from '../../shared/textLayer'
 import { drawSvgOn, pixelsOf } from '../../shared/svgCanvas'
+import { canvasToBlob } from '../../shared/canvasBlob'
 
 /** Picture pixels per sheet px: 288 dots an inch at full size. */
 const PICTURE_DOTS = 3
@@ -48,7 +49,7 @@ export async function drawVisual(
   const canvas = canvasOf(width, height, PICTURE_DOTS, MAX_PICTURE_PIXELS)
   try {
     await drawSvgOn(canvas, svg, null)
-    const picture = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+    const picture = await canvasToBlob(canvas, 'image/png')
     if (!picture) throw new Error('Failed to encode an object of the sheet')
     return { picture, texts: await textsOf(svg, width, height) }
   } finally {

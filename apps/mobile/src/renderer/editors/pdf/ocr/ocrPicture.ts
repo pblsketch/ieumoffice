@@ -3,6 +3,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { geomDispSize, type PageGeom } from '../../../../../../pdf/src/renderer/annotations'
 import type { OcrPagePicture } from './ocrDevice'
+import { canvasToBlob } from '../../shared/canvasBlob'
 
 // what the PDF tool gives the recognizer (tools/engine/ocr.ts): 200 dpi, at most 2400 px
 const DPI = 200
@@ -68,9 +69,7 @@ export async function drawPageForOcr(
     }
     await page.render({ canvas, viewport }).promise
     if (canvasHasInk(canvas) === false) return null
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY),
-    )
+    const blob = await canvasToBlob(canvas, 'image/jpeg', JPEG_QUALITY)
     if (!blob || blob.size === 0) throw new Error('the page picture could not be made')
     return {
       bytes: new Uint8Array(await blob.arrayBuffer()),

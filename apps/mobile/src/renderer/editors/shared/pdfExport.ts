@@ -28,6 +28,7 @@ import {
 import { PdfFileWriter } from './pdfFile'
 import { drawSvgOn, pixelsOf } from './svgCanvas'
 import { TextLayerWriter } from './textLayerPdf'
+import { canvasToBlob } from './canvasBlob'
 
 /** A4 dimensions in PDF points (72 pt / inch). */
 export const A4_WIDTH_PT = 595.28
@@ -1109,9 +1110,7 @@ export async function svgPageToJpeg(
     const ctx = await drawSvgOn(canvas, injectSvgFonts(svg, fontCss))
     const text = spaces ? await textOfPage(svg, fontCss, ctx, safeW, safeH, spaces) : undefined
 
-    const jpegBlob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/jpeg', RASTER_QUALITY),
-    )
+    const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', RASTER_QUALITY)
     if (!jpegBlob) throw new Error('Failed to encode SVG page JPEG')
     const bytes = new Uint8Array(await jpegBlob.arrayBuffer())
     return { bytes, mime: 'image/jpeg', widthPt, heightPt, ...(text ? { text } : {}) }

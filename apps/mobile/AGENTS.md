@@ -52,6 +52,7 @@
 - **한글 흐름 붙여넣기**: `editors/flowEditing.ts`에서 기존 엔진 연산과 되돌리기 기록을 쓴다. 범위가 지원하는 편집 경계를 벗어나 붙여넣기를 거절하면 선택을 유지한다. `tests/hwp-flow-editing.test.ts`에서 이 동작을 확인한다.
 - **Android 상태 표시줄 안전 영역**: `IeumFilePlugin.kt`가 WebView를 상태 표시줄 뒤까지 그리게 하고 그 높이를 `--m-safe-top`으로 주입한다. 홈·설정·편집 화면이 각각 상단 바 색을 뒤까지 이어 쓰며, 제목과 단추 위치는 공용 안전 영역 토큰을 따른다.
 - **Android 시스템 글자 크기는 루트 글자 크기로만 받는다**: 플러그인이 WebView의 `textZoom`을 100으로 묶고 `pushRootMetrics`로 `<html>`의 글자 크기(16px × 시스템 배율)와 `__ieumFontScale`을 넣는다. 앱 글자는 rem이라 따라 커지고, 문서 안의 px·pt 글자는 그대로라 쪽수와 줄바꿈이 시스템 설정에 따라 바뀌지 않는다. `textZoom`을 되살리면 워드 쪽수가 달라진다. 읽기 보기(한글 흐름, EPUB)는 사람이 크기를 고르기 전까지 `systemFontScale()`만큼 크게 시작한다.
+- **캔버스를 그림 파일로 바꿀 때는 `canvasToBlob`을 쓴다**(`editors/shared/canvasBlob.ts`). 화면 쪽에서 `canvas.toBlob`을 바로 부르면 Android 웹뷰에서 한 번에 4초씩 기다린다(`docs/engineering-notes.md`의 "모바일 메모리와 꺼짐"). 워커의 `convertToBlob`은 그대로 쓴다.
 - **낮은 화면**(가로로 눕힌 폰에 키보드): 보이는 높이가 280px보다 작으면 `useViewportLayout`이 `<html data-short>`를 붙이고, 편집 화면의 서식 막대(`EditBar`)와 안내 띠·말풍선이 비켜서 글에 자리를 준다. 키보드를 닫으면 돌아온다.
 - **체크 상자·스위치에는 `aria-label`을 직접 준다.** 새 Android WebView(153에서 확인)는 감싼 `<label>`의 글과 `aria-labelledby`를 낭독기에 주지 않는다. `SwitchRow`는 제목을 이름으로 넣는다.
 - **앱 화면 글꼴**: `assets/fonts/ui-font.css`가 OFL-1.1 Pretendard Regular·Bold를 등록한다. `mobile-tokens.css`의 `--m-font-ui`가 앱 화면에서 쓰고, 이 글꼴이 덮지 못하는 문자는 기기 글꼴로 표시한다. 문서 본문은 읽기·편집기에서 글꼴을 정한다.

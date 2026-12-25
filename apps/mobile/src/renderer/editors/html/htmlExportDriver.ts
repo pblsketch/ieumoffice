@@ -13,6 +13,7 @@ import {
 } from '@genoffice/html2docx'
 import { clipOwners, keepCapturedText, shotIdOfSelector, visibleText } from './htmlExportCaptures'
 import { PREVIEW_SANDBOX } from './htmlPreview'
+import { canvasToBlob } from '../shared/canvasBlob'
 
 /** The only "address" this driver loads: the HTML it was given, as the frame's srcdoc. */
 export const EXPORT_DOCUMENT_URL = 'about:srcdoc'
@@ -317,7 +318,7 @@ export class SandboxFrameDriver implements BrowserDriver {
       const target = fittedRect(fit, width, height, image.naturalWidth, image.naturalHeight)
       context.scale(scale, scale)
       context.drawImage(image, target.x, target.y, target.width, target.height)
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+      const blob = await canvasToBlob(canvas, 'image/png')
       return blob ? new Uint8Array(await blob.arrayBuffer()) : null
     } catch {
       // a picture from another site taints the canvas: it cannot be read back

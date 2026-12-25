@@ -136,6 +136,7 @@ import {
   type ScanFlowProps,
   type ScanPhase,
 } from './scanEnv'
+import { canvasToBlob } from '../../editors/shared/canvasBlob'
 
 type HostWithCopy = HomeHost & {
   openUntitledCopy?(params: {
@@ -229,9 +230,7 @@ export async function prepareImportedPhoto(
         const ctx = canvas.getContext('2d')
         if (ctx) {
           ctx.drawImage(bitmap, 0, 0, w, h)
-          const blob = await new Promise<Blob | null>((resolve) =>
-            canvas.toBlob(resolve, 'image/jpeg', 0.88),
-          )
+          const blob = await canvasToBlob(canvas, 'image/jpeg', 0.88)
           if (blob) jpegBytes = new Uint8Array(await blob.arrayBuffer())
         }
       }
@@ -247,9 +246,7 @@ export async function prepareImportedPhoto(
       const tCtx = tCanvas.getContext('2d')
       if (tCtx) {
         tCtx.drawImage(bitmap, 0, 0, tw, th)
-        const tBlob = await new Promise<Blob | null>((resolve) =>
-          tCanvas.toBlob(resolve, 'image/jpeg', 0.8),
-        )
+        const tBlob = await canvasToBlob(tCanvas, 'image/jpeg', 0.8)
         if (tBlob) thumbBase64 = bytesToBase64(new Uint8Array(await tBlob.arrayBuffer()))
       }
       return { bytes: jpegBytes, width: w, height: h, thumbBase64 }

@@ -6,6 +6,7 @@ import type { PdfSink, SheetPicture } from './domToPdf'
 import { FaceResolver, type LoadedFace } from './fonts'
 import type { PictureSources } from './visualStage'
 import { IDENTITY, opacityOf, SOLID, type Matrix } from './pictureCover'
+import { canvasToBlob } from '../../shared/canvasBlob'
 
 export interface SinkOptions {
   /** Told after each picture, so its bytes can be written out and let go of. */
@@ -139,7 +140,7 @@ function drawnAt(image: HTMLImageElement, longest: number): CanvasRenderingConte
 }
 
 async function pngOf(canvas: HTMLCanvasElement): Promise<Uint8Array> {
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+  const blob = await canvasToBlob(canvas, 'image/png')
   canvas.width = canvas.height = 0
   if (!blob) throw new Error('Failed to encode a picture')
   return new Uint8Array(await blob.arrayBuffer())

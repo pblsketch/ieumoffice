@@ -16,6 +16,7 @@ import {
   type RasterPdfPageInput,
 } from '../../shared/pdfExport'
 import type { PptxController, PptxSlideEntry } from './pptxDocument'
+import { canvasToBlob } from '../../shared/canvasBlob'
 
 /** 1280px matches PC FIT_WIDTH (~150-200dpi across A4 landscape) while keeping memory modest. */
 const EXPORT_SLIDE_WIDTH_PX = 1280
@@ -91,9 +92,7 @@ async function captureSlideEntryJpeg(
       for (const layer of canvases) {
         ctx.drawImage(layer, 0, 0, out.width, out.height)
       }
-      const blob = await new Promise<Blob | null>((resolve) =>
-        out.toBlob(resolve, 'image/jpeg', quality),
-      )
+      const blob = await canvasToBlob(out, 'image/jpeg', quality)
       if (!blob) return null
       const bytes = new Uint8Array(await blob.arrayBuffer())
       return {

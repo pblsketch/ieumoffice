@@ -11,6 +11,7 @@ import { Button, StickyActions } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { pickImageFile } from '../pickPicture'
 import type { MindmapDocumentController, TopicSheetRequest } from './document'
+import { canvasToBlob } from '../shared/canvasBlob'
 
 /** Same 10 MiB limit as desktop mind map picture attachments (`ai/image-tools.ts`). */
 const MAX_PICTURE_BYTES = 10 * 1024 * 1024
@@ -33,7 +34,7 @@ async function redrawFileAsPng(file: File): Promise<Uint8Array | null> {
     const ctx = canvas.getContext('2d')
     if (!ctx) return null
     ctx.drawImage(bitmap, 0, 0)
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+    const blob = await canvasToBlob(canvas, 'image/png')
     if (!blob) return null
     return new Uint8Array(await blob.arrayBuffer())
   } finally {

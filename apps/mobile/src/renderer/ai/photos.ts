@@ -7,6 +7,7 @@
  * the bytes are decoded only when a tool reads them.
  */
 import { pickImageFile } from '../editors/pickPicture'
+import { canvasToBlob } from '../editors/shared/canvasBlob'
 
 /** Long side of an attached photo after shrinking (tunable). */
 export const PHOTO_LONG_SIDE_PX = 2048
@@ -74,9 +75,7 @@ export async function preparePhoto(file: File): Promise<PendingPhoto> {
     const context = canvas.getContext('2d')
     if (!context) throw new PhotoUnreadableError('no canvas')
     context.drawImage(bitmap, 0, 0, size.width, size.height)
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/jpeg', PHOTO_JPEG_QUALITY),
-    )
+    const blob = await canvasToBlob(canvas, 'image/jpeg', PHOTO_JPEG_QUALITY)
     if (!blob) throw new PhotoUnreadableError('the picture could not be encoded')
     const bytes = new Uint8Array(await blob.arrayBuffer())
     photoSeq += 1

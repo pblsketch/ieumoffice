@@ -37,6 +37,7 @@ import {
   type ScanPdfPlan,
   type ScanPdfStandIn,
 } from '../engine/scanPdfSplice'
+import { canvasToBlob } from '../../editors/shared/canvasBlob'
 
 export {
   SCAN_PDF_PAPERS,
@@ -316,9 +317,7 @@ async function defaultRotateJpeg(bytes: Uint8Array, rotation: ScanRotation): Pro
       ctx.translate(w / 2, h / 2)
       ctx.rotate((rotation * Math.PI) / 180)
       ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2)
-      const outBlob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, 'image/jpeg', 0.9),
-      )
+      const outBlob = await canvasToBlob(canvas, 'image/jpeg', 0.9)
       if (!outBlob) return bytes
       return new Uint8Array(await outBlob.arrayBuffer())
     } finally {
