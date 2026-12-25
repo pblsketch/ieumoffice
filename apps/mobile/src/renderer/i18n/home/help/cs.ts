@@ -43,7 +43,7 @@ export const cs = {
   homeHelpShareBody2:
     'V seznamu na domovské obrazovce zvolte [⋯] > Sdílet a pošlete původní soubor. Dlouhým stisknutím vyberete více souborů a pošlete je najednou.',
   homeHelpShareBody3:
-    'Soubor poslaný z jiné aplikace se otevře jen pro čtení. Chcete-li ho změnit, klepněte na [Upravit kopii]. Originál zůstane beze změny.',
+    'Změnit můžete i soubor poslaný z jiné aplikace: klepněte na [Upravit]. Při uložení vznikne nový soubor a originál zůstane beze změny.',
 
   homeHelpFlowTitle: 'Zobrazení pro čtení u HWP',
   homeHelpFlowBody1:
@@ -62,9 +62,9 @@ export const cs = {
 
   homeHelpInkTitle: 'Psaní rukou do PDF',
   homeHelpInkBody1:
-    'Klepněte v PDF na [Upravit] a objeví se lišta pro psaní. Na tabletu nebo v okně širokém aspoň 600 px je to řádek nahoře, na telefonu spodní lišta. Nástroje, které se do ní nevejdou, jsou pod [Další nástroje].',
+    'Klepněte v PDF na [Upravit] a objeví se lišta pro psaní. Na široké obrazovce, třeba na tabletu, je to řádek nahoře, na úzké, třeba na telefonu, spodní lišta. Nástroje, které se do ní nevejdou, jsou pod [Další nástroje].',
   homeHelpInkBody2:
-    'Pera jsou dvě: [Plnicí pero] a [Propiska]. Plnicí pero píše tím silněji, čím víc přitlačíte; propiska píše pořád stejně silně. Lišta má čtyři místa pro pera, každé s druhem, barvou a tloušťkou. Dalším klepnutím na vybrané místo otevřete jeho okno; co tam změníte, zůstane v tom místě.',
+    'Pera jsou čtyři: [Plnicí pero], [Propiska], [Štětcové pero] a [Čárkované pero]. Plnicí pero a štětcové pero píšou tím silněji, čím víc přitlačíte; propiska a čárkované pero píšou pořád stejně silně. Lišta má čtyři místa pro pera, každé s druhem, barvou a tloušťkou. Dalším klepnutím na vybrané místo otevřete jeho okno; co tam změníte, zůstane v tom místě. Klepnutím na [+] za barvami vyberete další barvy.',
   homeHelpInkBody3:
     '[Ruční zvýrazňovač] táhne průsvitnou čáru kamkoli, bez ohledu na text. Dalším klepnutím vyberete barvu a tloušťku; volba zůstane v tomto zařízení. [Zvýrazňovač textu] barví text dokumentu.',
   homeHelpInkBody4:
@@ -84,11 +84,37 @@ export const cs = {
   homeHelpInkBody11:
     '[⋯] > [Uspořádat stránky] > [Přidat okraj] udělá místo pro psaní vpravo nebo dole na stránce, ve třech šířkách ([Úzký], [Střední], [Široký]), pro [Tato stránka] nebo [Všechny stránky]. [Odebrat okraj] se nejdřív zeptá, je-li v okraji něco napsáno.',
   homeHelpInkBody12:
-    '[Uspořádat stránky] > [Vložit stránku na poznámky za] přidá za aktuální stránku stejně velkou stránku s papírem [Prázdný], [Linkovaný] nebo [Čtverečkovaný]. Hned se zobrazí a hned se do ní dá psát.',
+    '[Uspořádat stránky] > [Vložit stránku na poznámky za] přidá za aktuální stránku stejně velkou stránku. Vyberte papír [Prázdný], [Linkovaný], [Čtverečkovaný], [Tečky], [Cornellovy poznámky], [Notová osnova], [Seznam úkolů] nebo [Týdenní plán]; nastavit můžete i rozestup řádků a barvu papíru. Hned se zobrazí a hned se do ní dá psát.',
   homeHelpInkBody13:
     'Písmo se uloží do souboru, když klepnete na [Hotovo]. Upravit jde i písmo z jiných aplikací, ale po změně barvy nebo tloušťky či částečném smazání se překreslí a může vypadat trochu jinak.',
   homeHelpInkBody14:
-    'Chcete-li se pohybovat pomocí malých obrázků stránek, klepněte na [Náhledy stránek]. V okně širokém 840 px a více je to tlačítko nahoře a obrázky zůstanou otevřené vedle dokumentu, zatímco čtete a píšete. Na užší obrazovce je v nabídce [⋯]. Na obrázcích je vidět i písmo, které ještě není uložené.',
+    'Chcete-li se pohybovat pomocí malých obrázků stránek, klepněte na [Náhledy stránek]. Na široké obrazovce, třeba na tabletu, je to tlačítko nahoře a obrázky zůstanou otevřené vedle dokumentu, zatímco čtete a píšete. Na užší obrazovce je v nabídce [⋯]. Na obrázcích je vidět i písmo, které ještě není uložené.',
+  homeHelpInkBody15:
+    'Klepnutím na [Obrázek] vyberete fotku ze zařízení a vložíte ji na stránku. Tažením ji přesunete, za roh změníte velikost, můžete ji otočit nebo oříznout pomocí [Oříznout]. I po uložení můžete zapnout [Obrázek], klepnout na fotku a znovu ji upravit.',
+
+  homeHelpStudyTitle: 'Čtení a učení z PDF',
+  homeHelpStudyBody1:
+    'Při prohlížení PDF klepněte na [⋯] > [Zobrazení] a vyberte, jak se mají stránky zobrazit. [Dvě strany] dá dvě stránky vedle sebe; [Obálka zvlášť] také, ale první stránku nechá samostatně. S volbou [Do strany po jedné] se stránky obracejí do strany. [Barva papíru] mění jen barvu, kterou vidíte, ne soubor. U volby [Tmavá] si fotky nechají své barvy a naskenovaná stránka ztmavne celá.',
+  homeHelpStudyBody2:
+    'V nabídce [Zobrazení] zvolte [Jen text] a text se zobrazí souvisle na šířku obrazovky. [Velikost textu] písmena zvětší nebo zmenší. U stránek, jejichž text nejde přečíst, je [Zobrazit původní stránku]. Klepnutím na [Upravit] se vrátí stránky a klepnutím na [Hotovo] zase text.',
+  homeHelpStudyBody3:
+    'Klepněte na [⋯] > [Číst nahlas] a text se čte nahlas od místa, kde právě jste; čtená věta je zvýrazněná. Na liště dole můžete čtení pozastavit, přejít na předchozí nebo další větu a zvolit rychlost a hlas. Klepnutím na větu se čte od ní. Používají se jen hlasy nainstalované v telefonu, které nepotřebují internet.',
+  homeHelpStudyBody4:
+    'Klepnutím na [Záložka na této stránce] vložíte záložku na aktuální stránku, dalším klepnutím ji odeberete. V [⋯] > [Obsah a záložky] klepnutím na položku přejdete na její stránku. Pomocí [Upravit obsah] můžete položky obsahu přesouvat, přejmenovávat, přidávat a mazat. Záložky se ukládají na konec obsahu PDF, takže je ukážou i jiné aplikace.',
+  homeHelpStudyBody5:
+    'Chcete-li zakrýt, co se učíte nazpaměť, klepněte na [Upravit], zapněte na liště pro psaní [Páska] a táhněte přes text. V režimu čtení klepnutím na pásku uvidíte, co je pod ní, a dalším klepnutím ji zase zakryjete. [Zobrazit vše] a [Znovu zakrýt] platí pro všechny najednou. Text zůstane zakrytý i v zobrazení [Jen text] a [Číst nahlas] ho přeskočí.',
+  homeHelpStudyBody6:
+    'Páska text jen zakrývá, nemaže ho. Text zůstává v souboru, takže ho uvidí i ten, kdo soubor dostane. Co ostatní vidět nesmějí, odstraňte pomocí [Trvalé začernění].',
+  homeHelpStudyBody7:
+    'Klepnutím na [Nahrát] na liště pro psaní nahráváte zvuk, zatímco píšete. Po klepnutí na [Ukončit] se nahrávka vloží do PDF; aby v souboru zůstala, uložte ho. Když PDF pošlete, odejde nahrávka s ním.',
+  homeHelpStudyBody8:
+    'Klepnutím na [⋯] > [Poslechnout nahrávku] nahrávku přehrajete. Co jste napsali později, je vidět slabě, dokud nepřijde jeho chvíle. Klepněte na tah a uslyšíte zvuk od chvíle těsně předtím, než jste ho napsali. Při poslechu můžete v [⋯] > [Nahrávky] nahrávku přejmenovat nebo smazat.',
+  homeHelpStudyBody9:
+    'Vyberte rukopis nástrojem [Laso] a klepnutím na [Na text] ho převeďte na text. Opravte chyby a klepněte na [Převést na textové pole] nebo [Kopírovat jen text]. [Hledat] hledá zároveň v textu dokumentu i v rukopisu. Rukopis se čte jen v tomto zařízení. Android si při prvním použití jednou stáhne data pro rozpoznávání.',
+  homeHelpStudyBody10:
+    'Klepnutím na [⋯] > [Převést do Wordu, Excelu nebo obrázků] vytvoříte z PDF soubor [Word], [Excel], [Obrázek] nebo [Text], ze všech stránek nebo jen z vybraných. Převod probíhá v tomto zařízení a originál se nemění. Složité stránky mohou vypadat jinak.',
+  homeHelpStudyBody11:
+    'Na široké obrazovce, třeba na tabletu, otevře [⋯] > [Vedle sebe] vedle jinou stránku téhož dokumentu. V podokně [Referenční okno] jde jen posouvat, přibližovat a otevírat odkazy, ne psát ani upravovat. Otevřít ho můžete i při úpravách, takže se můžete dívat a přitom psát. [Prohodit stránky] vymění stránky zobrazené na obou stranách.',
 
   homeHelpScanTextTitle: 'Text v naskenovaných PDF',
   homeHelpScanTextBody1:

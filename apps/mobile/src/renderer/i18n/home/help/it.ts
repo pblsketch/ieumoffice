@@ -44,7 +44,7 @@ export const it = {
   homeHelpShareBody2:
     'In un elenco della schermata Home, scegli [⋯] > Condividi per inviare il file originale. Tieni premuto per selezionare più file e inviarli insieme.',
   homeHelpShareBody3:
-    'Un file inviato da un’altra app si apre in sola lettura. Per modificarlo, tocca [Modifica una copia]. L’originale resta com’era.',
+    'Puoi modificare anche un file inviato da un’altra app: tocca [Modifica]. Salvando si crea un nuovo file e l’originale resta com’era.',
 
   homeHelpFlowTitle: 'Vista lettura per HWP',
   homeHelpFlowBody1:
@@ -64,9 +64,9 @@ export const it = {
 
   homeHelpInkTitle: 'Scrivere a mano sui PDF',
   homeHelpInkBody1:
-    'Tocca [Modifica] su un PDF e compare la barra di scrittura. Su un tablet o in una finestra larga almeno 600 px è una riga in alto; sul telefono è la barra in basso. Gli strumenti che non ci stanno sono in [Altri strumenti].',
+    'Tocca [Modifica] su un PDF e compare la barra di scrittura. Su uno schermo ampio, come quello di un tablet, è una riga in alto; su uno stretto, come quello di un telefono, è la barra in basso. Gli strumenti che non ci stanno sono in [Altri strumenti].',
   homeHelpInkBody2:
-    'Le penne sono due: [Stilografica] e [Penna a sfera]. La stilografica scrive più spessa quanto più premi; la penna a sfera mantiene sempre lo stesso spessore. La barra ha quattro posti penna, ognuno con tipo, colore e spessore. Tocca di nuovo il posto scelto per aprirne la finestra; ciò che cambi lì resta in quel posto.',
+    'Le penne sono quattro: [Stilografica], [Penna a sfera], [Pennello] e [Penna tratteggiata]. La stilografica e il pennello scrivono più spessi quanto più premi; la penna a sfera e quella tratteggiata mantengono sempre lo stesso spessore. La barra ha quattro posti penna, ognuno con tipo, colore e spessore. Tocca di nuovo il posto scelto per aprirne la finestra; ciò che cambi lì resta in quel posto. Tocca [+] in fondo ai colori per sceglierne altri.',
   homeHelpInkBody3:
     "L'[Evidenziatore a mano] traccia una linea trasparente dove vuoi, senza seguire il testo. Toccalo di nuovo per sceglierne colore e spessore; la scelta resta su questo dispositivo. L'[Evidenziatore di testo] colora il testo del documento.",
   homeHelpInkBody4:
@@ -86,11 +86,37 @@ export const it = {
   homeHelpInkBody11:
     "[⋯] > [Organizza pagine] > [Aggiungi margine] fa spazio per scrivere a destra o in basso nella pagina, in tre misure ([Stretto], [Medio], [Largo]), su [Questa pagina] o [Tutte le pagine]. [Rimuovi margine] chiede prima se nel margine c'è qualcosa.",
   homeHelpInkBody12:
-    '[Organizza pagine] > [Inserisci pagina di note dopo] aggiunge dopo la pagina attuale una pagina della stessa misura, su carta [Bianca], [A righe] o [A quadretti]. Si vede subito e ci si può scrivere subito.',
+    '[Organizza pagine] > [Inserisci pagina di note dopo] aggiunge dopo la pagina attuale una pagina della stessa misura. Scegli la carta [Bianca], [A righe], [A quadretti], [Punti], [Appunti Cornell], [Pentagramma], [Cose da fare] o [Settimana], l’interlinea e il colore della carta. Si vede subito e ci si può scrivere subito.',
   homeHelpInkBody13:
     "La scrittura viene salvata nel file quando tocchi [Fine]. Anche la scrittura fatta in altre app si può modificare, ma dopo un cambio di colore o spessore o una cancellazione parziale viene ridisegnata e può sembrare un po' diversa.",
   homeHelpInkBody14:
-    'Per spostarti guardando piccole immagini delle pagine, tocca [Miniature pagine]. In una finestra larga almeno 840 px è un pulsante in alto e le immagini restano aperte accanto al documento mentre leggi e scrivi. Su uno schermo più stretto si trova in [⋯]. Nelle immagini si vede anche la scrittura non ancora salvata.',
+    'Per spostarti guardando piccole immagini delle pagine, tocca [Miniature pagine]. Su uno schermo ampio, come quello di un tablet, è un pulsante in alto e le immagini restano aperte accanto al documento mentre leggi e scrivi. Su uno schermo più stretto si trova in [⋯]. Nelle immagini si vede anche la scrittura non ancora salvata.',
+  homeHelpInkBody15:
+    'Tocca [Immagine] per scegliere una foto dal dispositivo e metterla sulla pagina. Trascinala per spostarla, usa un angolo per ridimensionarla, ruotala o ritagliala con [Ritaglia]. Anche dopo il salvataggio, attiva [Immagine] e tocca la foto per modificarla.',
+
+  homeHelpStudyTitle: 'Leggere e studiare i PDF',
+  homeHelpStudyBody1:
+    'Mentre guardi un PDF, tocca [⋯] > [Visualizzazione] per scegliere come mostrare le pagine. [Due pagine] affianca due pagine; [Copertina a parte] fa lo stesso ma lascia da sola la prima. Con [Di lato, una alla volta] le pagine si sfogliano di lato. [Colore della carta] cambia solo il colore che vedi, non il file. Con [Scuro] le foto mantengono i loro colori, mentre una pagina scansionata diventa tutta scura.',
+  homeHelpStudyBody2:
+    'Scegli [Solo testo] in [Visualizzazione] per leggere il testo di seguito, alla larghezza dello schermo. [Dimensione del testo] ingrandisce o rimpicciolisce le lettere. Le pagine con testo illeggibile offrono [Mostra la pagina originale]. Toccando [Modifica] tornano le pagine, con [Fine] torni al testo.',
+  homeHelpStudyBody3:
+    'Tocca [⋯] > [Leggi ad alta voce] per ascoltare il testo dal punto in cui sei; la frase letta viene evidenziata. Nella barra in basso puoi mettere in pausa, passare alla frase precedente o successiva e scegliere velocità e voce. Tocca una frase per ascoltare da lì. Si usano solo voci installate sul telefono che non richiedono internet.',
+  homeHelpStudyBody4:
+    'Tocca [Segnalibro in questa pagina] per mettere un segnalibro alla pagina attuale e toccalo di nuovo per toglierlo. In [⋯] > [Indice e segnalibri] tocca una voce per andare alla sua pagina. Con [Modifica indice] puoi riordinare, rinominare, aggiungere ed eliminare le voci dell’indice. I segnalibri vengono salvati in fondo all’indice del PDF, quindi li mostrano anche altre app.',
+  homeHelpStudyBody5:
+    'Per coprire ciò che vuoi memorizzare, tocca [Modifica], attiva [Nastro] nella barra di scrittura e traccia sopra il testo. In modalità lettura, tocca un nastro per vedere cosa c’è sotto e toccalo di nuovo per coprirlo. [Mostra tutto] e [Copri di nuovo] valgono per tutti insieme. Il testo resta coperto anche in [Solo testo], e [Leggi ad alta voce] lo salta.',
+  homeHelpStudyBody6:
+    'Il nastro copre il testo, non lo cancella. Il testo resta nel file, quindi anche chi riceve il file può vederlo. Per ciò che gli altri non devono vedere usa [Oscuramento permanente].',
+  homeHelpStudyBody7:
+    'Tocca [Registra] nella barra di scrittura per registrare il suono mentre scrivi. Quando tocchi [Termina], la registrazione entra nel PDF; salva per tenerla nel file. Se invii quel PDF, la registrazione va con lui.',
+  homeHelpStudyBody8:
+    'Tocca [⋯] > [Ascolta la registrazione] per ascoltarla. Ciò che hai scritto dopo appare tenue finché non arriva il suo momento. Tocca un tratto per ascoltare da poco prima che lo scrivessi. Durante l’ascolto apri [⋯] > [Registrazioni] per rinominare o eliminare una registrazione.',
+  homeHelpStudyBody9:
+    'Seleziona la scrittura con [Lazo] e tocca [In testo] per trasformarla in testo. Correggi gli errori, poi tocca [Converti in casella di testo] o [Copia solo il testo]. [Cerca] cerca insieme nel testo del documento e nella tua scrittura. La scrittura viene letta solo su questo dispositivo. Android scarica una sola volta i dati di riconoscimento, al primo uso.',
+  homeHelpStudyBody10:
+    'Tocca [⋯] > [Converti in Word, Excel o immagini] per creare un file [Word], [Excel], [Immagine] o [Testo] da un PDF, con tutte le pagine o solo quelle che scegli. Avviene su questo dispositivo e l’originale non cambia. Le pagine complesse possono avere un aspetto diverso.',
+  homeHelpStudyBody11:
+    'Su uno schermo ampio, come quello di un tablet, [⋯] > [Affiancato] apre accanto un’altra pagina dello stesso documento. Nel riquadro [Riferimento] puoi solo scorrere, ingrandire e aprire i link, non scrivere né modificare. Si apre anche durante la modifica, così puoi guardare una pagina e scrivere su un’altra. [Scambia le pagine] scambia le pagine mostrate ai due lati.',
 
   homeHelpScanTextTitle: 'Testo nei PDF scansionati',
   homeHelpScanTextBody1:

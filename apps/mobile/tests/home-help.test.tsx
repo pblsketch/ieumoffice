@@ -186,7 +186,7 @@ describe('the help pages', () => {
       expect(byTestId(id)).not.toBeNull()
     }
     // Voice notes add theirs in builds that have them (`voice-release.json`).
-    expect(HELP_ARTICLES).toHaveLength(hasVoiceNotes ? 9 : 8)
+    expect(HELP_ARTICLES).toHaveLength(hasVoiceNotes ? 10 : 9)
     for (const article of HELP_ARTICLES) {
       await click(byTestId(`home-help-article-${article.id}`))
       const sheet = byTestId('home-help-article-sheet')

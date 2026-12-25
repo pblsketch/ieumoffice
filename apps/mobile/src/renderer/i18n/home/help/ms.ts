@@ -45,7 +45,7 @@ export const ms = {
   homeHelpShareBody2:
     'Dalam senarai pada skrin utama, pilih [⋯] > Kongsi untuk menghantar fail asal. Tekan lama untuk memilih beberapa fail dan menghantarnya bersama-sama.',
   homeHelpShareBody3:
-    'Fail yang dihantar dari aplikasi lain dibuka dalam mod baca sahaja. Untuk mengubahnya, ketik [Sunting salinan]. Fail asal kekal seperti sedia kala.',
+    'Fail yang dihantar dari aplikasi lain juga boleh diubah: ketik [Sunting]. Fail baharu dicipta apabila disimpan, dan fail asal kekal seperti sedia kala.',
 
   homeHelpFlowTitle: 'Paparan bacaan untuk HWP',
   homeHelpFlowBody1:
@@ -64,9 +64,9 @@ export const ms = {
 
   homeHelpInkTitle: 'Tulisan tangan pada PDF',
   homeHelpInkBody1:
-    'Ketik [Sunting] pada PDF dan bar tulisan muncul. Pada tablet atau tetingkap selebar 600 px atau lebih, bar ini satu baris di atas; pada telefon, ia bar di bawah. Alat yang tidak muat dalam bar telefon ada di bawah [Lagi alat].',
+    'Ketik [Sunting] pada PDF dan bar tulisan muncul. Pada skrin lebar seperti tablet, bar ini satu baris di atas; pada skrin sempit seperti telefon, ia bar di bawah. Alat yang tidak muat dalam bar telefon ada di bawah [Lagi alat].',
   homeHelpInkBody2:
-    'Ada dua pen: [Pen dakwat] dan [Pen mata bulat]. Pen dakwat menjadi lebih tebal apabila anda menekan lebih kuat; pen mata bulat sentiasa menulis dengan ketebalan yang sama. Bar ada empat slot pen, setiap satu dengan jenis, warna dan ketebalan. Ketik slot yang dipilih sekali lagi untuk membuka tetingkapnya; perubahan di situ disimpan dalam slot itu.',
+    'Ada empat pen: [Pen dakwat], [Pen mata bulat], [Pen berus] dan [Pen garis putus]. Pen dakwat dan pen berus menjadi lebih tebal apabila anda menekan lebih kuat; pen mata bulat dan pen garis putus sentiasa menulis dengan ketebalan yang sama. Bar ada empat slot pen, setiap satu dengan jenis, warna dan ketebalan. Ketik slot yang dipilih sekali lagi untuk membuka tetingkapnya; perubahan di situ disimpan dalam slot itu. Ketik [+] di hujung barisan warna untuk warna lain.',
   homeHelpInkBody3:
     '[Penyerlah tangan] melukis garisan lut sinar di mana-mana, tanpa mengikut teks. Ketik sekali lagi untuk memilih warna dan ketebalan; pilihan disimpan pada peranti ini. [Penyerlah teks] mewarnakan teks dokumen.',
   homeHelpInkBody4:
@@ -86,11 +86,37 @@ export const ms = {
   homeHelpInkBody11:
     '[⋯] > [Susun halaman] > [Tambah jidar] memberi ruang menulis di kanan atau bawah halaman, dalam tiga saiz ([Sempit], [Sederhana], [Lebar]), untuk [Halaman ini] atau [Semua halaman]. [Buang jidar] bertanya dahulu jika ada sesuatu dalam jidar.',
   homeHelpInkBody12:
-    '[Susun halaman] > [Sisip halaman nota selepasnya] menambah halaman sama saiz selepas halaman semasa, dengan kertas [Kosong], [Bergaris] atau [Petak]. Halaman itu terus kelihatan dan terus boleh ditulis.',
+    '[Susun halaman] > [Sisip halaman nota selepasnya] menambah halaman sama saiz selepas halaman semasa. Pilih kertas [Kosong], [Bergaris], [Petak], [Titik], [Nota Cornell], [Baluk muzik], [Senarai tugas] atau [Pelan mingguan], serta tetapkan jarak baris dan warna kertas. Halaman itu terus kelihatan dan terus boleh ditulis.',
   homeHelpInkBody13:
     'Tulisan tangan disimpan ke fail apabila anda mengetik [Selesai]. Tulisan daripada apl lain juga boleh disunting, tetapi selepas warna atau ketebalan ditukar atau dipadam sebahagian, ia dilukis semula dan mungkin kelihatan sedikit berbeza.',
   homeHelpInkBody14:
-    'Untuk bergerak dengan melihat gambar kecil halaman, ketik [Lakaran kenit halaman]. Dalam tetingkap selebar 840 px atau lebih, ia ialah butang di bahagian atas dan gambar kekal terbuka di sebelah dokumen semasa anda membaca dan menulis. Pada skrin yang lebih sempit, ia berada dalam [⋯]. Tulisan tangan yang belum disimpan juga kelihatan pada gambar.',
+    'Untuk bergerak dengan melihat gambar kecil halaman, ketik [Lakaran kenit halaman]. Pada skrin lebar seperti tablet, ia ialah butang di bahagian atas dan gambar kekal terbuka di sebelah dokumen semasa anda membaca dan menulis. Pada skrin yang lebih sempit, ia berada dalam [⋯]. Tulisan tangan yang belum disimpan juga kelihatan pada gambar.',
+  homeHelpInkBody15:
+    'Ketik [Gambar] untuk memilih foto pada peranti dan meletakkannya pada halaman. Seret untuk mengalihkannya, seret bucu untuk mengubah saiz, putar, atau potong dengan [Pangkas]. Selepas disimpan pun, hidupkan [Gambar] dan ketik foto untuk mengubahnya lagi.',
+
+  homeHelpStudyTitle: 'Membaca dan belajar dengan PDF',
+  homeHelpStudyBody1:
+    'Semasa melihat PDF, ketik [⋯] > [Cara paparan] untuk memilih cara halaman dipaparkan. [Dua halaman] meletakkan dua halaman bersebelahan, dan [Kulit berasingan] juga begitu tetapi halaman pertama diasingkan. Dengan [Ke sisi satu demi satu], halaman diselak ke sisi. [Warna kertas] hanya mengubah warna yang dilihat, bukan fail. Dengan [Gelap], foto kekal dalam warna asal, manakala halaman yang diimbas menjadi gelap seluruhnya.',
+  homeHelpStudyBody2:
+    'Pilih [Teks sahaja] dalam [Cara paparan] untuk membaca teks yang mengalir mengikut lebar skrin. [Saiz teks] membesarkan atau mengecilkan huruf. Halaman yang teksnya tidak dapat dibaca memaparkan [Lihat halaman asal]. Ketik [Sunting] untuk kembali kepada bentuk halaman, dan [Selesai] untuk kembali kepada teks.',
+  homeHelpStudyBody3:
+    'Ketik [⋯] > [Baca dengan kuat] untuk mendengar teks dari tempat yang sedang anda lihat; ayat yang dibaca diwarnakan. Pada bar di bawah, anda boleh menjeda, pergi ke ayat sebelum atau selepasnya, serta memilih kelajuan dan suara. Ketik satu ayat untuk membaca dari situ. Hanya suara yang dipasang pada telefon dan tidak memerlukan internet digunakan.',
+  homeHelpStudyBody4:
+    'Ketik [Penanda pada halaman ini] untuk menanda halaman semasa, dan ketik sekali lagi untuk membuangnya. Dalam [⋯] > [Kandungan dan penanda halaman], ketik satu entri untuk pergi ke halamannya. Dengan [Edit kandungan] anda boleh menukar susunan dan nama, serta menambah dan memadam entri kandungan. Penanda disimpan di hujung kandungan PDF, jadi aplikasi lain juga memaparkannya.',
+  homeHelpStudyBody5:
+    'Untuk menutup perkara yang mahu dihafal, ketik [Sunting], hidupkan [Pita] pada bar tulisan tangan, kemudian lorek di atas teks. Dalam mod lihat, ketik pita untuk melihat bahagian itu sahaja, dan ketik sekali lagi untuk menutupnya. [Tunjuk semua] dan [Tutup semula] mengubah semuanya sekali gus. Teks juga kekal tertutup dalam [Teks sahaja], dan [Baca dengan kuat] melangkaunya.',
+  homeHelpStudyBody6:
+    'Pita hanya menutup teks, bukan memadamnya. Teks yang ditutup masih ada dalam fail, jadi penerima fail juga boleh melihatnya. Untuk kandungan yang tidak boleh dilihat orang lain, padamkan dengan [Suntingan padam kekal].',
+  homeHelpStudyBody7:
+    'Ketik [Rakam] pada bar tulisan tangan untuk merakam bunyi semasa anda menulis. Apabila anda mengetik [Tamat], rakaman masuk ke dalam PDF; simpan supaya ia kekal dalam fail. Jika PDF itu dihantar, rakamannya turut dihantar.',
+  homeHelpStudyBody8:
+    'Ketik [⋯] > [Dengar rakaman] untuk memainkannya. Tulisan yang dibuat kemudian kelihatan pudar sehingga tiba masanya. Ketik satu goresan untuk mendengar dari sejurus sebelum anda menulisnya. Semasa mendengar, buka [⋯] > [Senarai rakaman] untuk menamakan semula atau memadam rakaman.',
+  homeHelpStudyBody9:
+    'Pilih tulisan tangan dengan [Laso], kemudian ketik [Jadi teks] untuk menukarnya kepada teks. Betulkan yang salah, kemudian ketik [Tukar kepada kotak teks] atau [Salin teks sahaja]. [Cari] mencari teks dokumen dan tulisan tangan serentak. Tulisan tangan hanya dibaca pada peranti ini. Android memuat turun data pengecaman sekali pada kali pertama.',
+  homeHelpStudyBody10:
+    'Ketik [⋯] > [Tukar kepada Word, Excel atau gambar] untuk membuat fail [Word], [Excel], [Gambar] atau [Teks] daripada PDF, dengan semua halaman atau hanya yang anda pilih. Penukaran dibuat pada peranti ini dan fail asal tidak berubah. Halaman yang rumit mungkin kelihatan berbeza.',
+  homeHelpStudyBody11:
+    'Pada skrin lebar seperti tablet, [⋯] > [Sebelah-menyebelah] membuka halaman lain daripada dokumen yang sama di sebelahnya. Dalam anak tetingkap [Rujukan] anda hanya boleh menatal, mengezum dan membuka pautan, tidak boleh menulis atau mengubah. Ia juga boleh dibuka semasa menyunting, jadi anda boleh menulis sambil melihat. [Tukar halaman] menukar halaman yang dipaparkan di kedua-dua belah.',
 
   homeHelpScanTextTitle: 'Teks dalam PDF yang diimbas',
   homeHelpScanTextBody1:

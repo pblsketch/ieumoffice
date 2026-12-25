@@ -45,7 +45,7 @@ export const pt = {
   homeHelpShareBody2:
     'Em uma lista da tela inicial, escolha [⋯] > Compartilhar para enviar o arquivo original. Toque e segure para selecionar vários arquivos e enviá-los juntos.',
   homeHelpShareBody3:
-    'Um arquivo enviado de outro app abre somente para leitura. Para alterá-lo, toque em [Editar uma cópia]. O original continua como estava.',
+    'Você também pode alterar um arquivo enviado de outro app: toque em [Editar]. Ao salvar, é criado um novo arquivo, e o original continua como estava.',
 
   homeHelpFlowTitle: 'Modo de leitura para HWP',
   homeHelpFlowBody1:
@@ -64,9 +64,9 @@ export const pt = {
 
   homeHelpInkTitle: 'Escrever à mão em PDF',
   homeHelpInkBody1:
-    'Toque em [Editar] num PDF e aparece a barra de escrita. Num tablet ou numa janela com 600 px de largura ou mais, ela é uma linha no topo; no telefone, é a barra de baixo. O que não cabe na barra do telefone fica em [Mais ferramentas].',
+    'Toque em [Editar] num PDF e aparece a barra de escrita. Em uma tela larga, como a de um tablet, ela é uma linha no topo; em uma tela estreita, como a de um telefone, é a barra de baixo. O que não cabe na barra do telefone fica em [Mais ferramentas].',
   homeHelpInkBody2:
-    'Há duas canetas: [Caneta-tinteiro] e [Esferográfica]. A caneta-tinteiro engrossa o traço quanto mais você pressiona; a esferográfica escreve sempre com a mesma espessura. A barra tem quatro espaços de caneta, cada um com tipo, cor e espessura. Toque de novo no espaço escolhido para abrir sua janela; o que mudar ali fica guardado nesse espaço.',
+    'Há quatro canetas: [Caneta-tinteiro], [Esferográfica], [Caneta pincel] e [Caneta tracejada]. A caneta-tinteiro e a caneta pincel engrossam o traço quanto mais você pressiona; a esferográfica e a caneta tracejada escrevem sempre com a mesma espessura. A barra tem quatro espaços de caneta, cada um com tipo, cor e espessura. Toque de novo no espaço escolhido para abrir sua janela; o que mudar ali fica guardado nesse espaço. Toque em [+] no fim das cores para escolher outras.',
   homeHelpInkBody3:
     'O [Marca-texto à mão] traça uma linha translúcida onde quiser, sem seguir o texto. Toque nele de novo para escolher cor e espessura; a escolha fica neste dispositivo. O [Marca-texto de texto] colore o texto do documento.',
   homeHelpInkBody4:
@@ -86,11 +86,37 @@ export const pt = {
   homeHelpInkBody11:
     '[⋯] > [Organizar páginas] > [Adicionar margem] abre espaço para escrever à direita ou embaixo da página, em três tamanhos ([Estreita], [Média], [Larga]), em [Esta página] ou [Todas as páginas]. [Remover margem] pergunta antes se houver algo escrito na margem.',
   homeHelpInkBody12:
-    '[Organizar páginas] > [Inserir página de notas depois] adiciona após a página atual outra do mesmo tamanho, em papel [Em branco], [Pautado] ou [Quadriculado]. Ela aparece na hora e já aceita escrita.',
+    '[Organizar páginas] > [Inserir página de notas depois] adiciona após a página atual outra do mesmo tamanho. Escolha papel [Em branco], [Pautado], [Quadriculado], [Pontos], [Notas Cornell], [Pauta musical], [Tarefas] ou [Plano semanal], além do espaço entre linhas e da cor do papel. Ela aparece na hora e já aceita escrita.',
   homeHelpInkBody13:
     'A escrita é salva no arquivo quando você toca em [Concluir]. Escrita feita em outros apps também pode ser editada, mas depois de mudar cor ou espessura ou apagar uma parte ela é redesenhada e pode ficar um pouco diferente.',
   homeHelpInkBody14:
-    'Para navegar vendo imagens pequenas das páginas, toque em [Miniaturas de página]. Em uma janela com 840 px de largura ou mais, é um botão na parte de cima, e as imagens ficam abertas ao lado do documento enquanto você lê e escreve. Em uma tela mais estreita, fica em [⋯]. A escrita que ainda não foi salva também aparece nas imagens.',
+    'Para navegar vendo imagens pequenas das páginas, toque em [Miniaturas de página]. Em uma tela larga, como a de um tablet, é um botão na parte de cima, e as imagens ficam abertas ao lado do documento enquanto você lê e escreve. Em uma tela mais estreita, fica em [⋯]. A escrita que ainda não foi salva também aparece nas imagens.',
+  homeHelpInkBody15:
+    'Toque em [Imagem] para escolher uma foto do aparelho e colocá-la na página. Arraste para mover, use um canto para mudar o tamanho, gire ou corte com [Cortar]. Mesmo depois de salvar, ative [Imagem] e toque na foto para mudá-la de novo.',
+
+  homeHelpStudyTitle: 'Ler e estudar com PDF',
+  homeHelpStudyBody1:
+    'Ao ver um PDF, toque em [⋯] > [Modo de exibição] para escolher como as páginas aparecem. [Duas páginas] põe duas páginas lado a lado; [Capa separada] também, mas deixa a primeira sozinha. Com [Lateral, uma por vez], as páginas viram para o lado. [Cor do papel] muda só a cor que você vê, não o arquivo. Com [Escuro], as fotos mantêm as cores, e uma página digitalizada escurece por inteiro.',
+  homeHelpStudyBody2:
+    'Escolha [Só texto] em [Modo de exibição] para ler o texto corrido, na largura da tela. [Tamanho do texto] aumenta ou diminui as letras. Páginas cujo texto não pode ser lido oferecem [Ver a página original]. Tocar em [Editar] traz as páginas de volta, e [Concluir] retorna ao texto.',
+  homeHelpStudyBody3:
+    'Toque em [⋯] > [Ler em voz alta] para ouvir o texto a partir de onde você está; a frase lida fica marcada. Na barra de baixo você pausa, vai para a frase anterior ou seguinte e escolhe a velocidade e a voz. Toque em uma frase para ouvir a partir dela. Só são usadas vozes instaladas no celular que não precisam de internet.',
+  homeHelpStudyBody4:
+    'Toque em [Marcador nesta página] para marcar a página atual e toque de novo para tirar o marcador. Em [⋯] > [Sumário e marcadores], toque em um item para ir à página dele. Com [Editar sumário] você reordena, renomeia, adiciona e exclui itens do sumário. Os marcadores são salvos no fim do sumário do PDF, por isso outros apps também os mostram.',
+  homeHelpStudyBody5:
+    'Para cobrir o que quer memorizar, toque em [Editar], ative [Fita] na barra de escrita e risque sobre o texto. No modo de leitura, toque em uma fita para ver o que está embaixo e toque de novo para cobrir. [Mostrar tudo] e [Cobrir de novo] fazem isso com todas de uma vez. O texto também fica coberto em [Só texto], e [Ler em voz alta] o pula.',
+  homeHelpStudyBody6:
+    'A fita só cobre o texto, não o apaga. O texto continua no arquivo, e quem receber o arquivo também pode vê-lo. O que os outros não podem ver, apague com [Ocultação permanente].',
+  homeHelpStudyBody7:
+    'Toque em [Gravar] na barra de escrita para gravar o som enquanto escreve. Ao tocar em [Encerrar], a gravação entra no PDF; salve para mantê-la no arquivo. Se você enviar esse PDF, a gravação vai junto.',
+  homeHelpStudyBody8:
+    'Toque em [⋯] > [Ouvir a gravação] para ouvir. O que você escreveu depois aparece claro até chegar a sua hora. Toque em um traço para ouvir desde pouco antes de escrevê-lo. Enquanto ouve, abra [⋯] > [Gravações] para renomear ou excluir uma gravação.',
+  homeHelpStudyBody9:
+    'Selecione a escrita com [Laço] e toque em [Em texto] para transformá-la em texto. Corrija os erros e toque em [Converter em caixa de texto] ou [Copiar só o texto]. [Pesquisar] procura no texto do documento e na sua escrita ao mesmo tempo. A escrita é lida só neste aparelho. O Android baixa os dados de reconhecimento uma vez, no primeiro uso.',
+  homeHelpStudyBody10:
+    'Toque em [⋯] > [Converter para Word, Excel ou imagens] para criar um arquivo [Word], [Excel], [Imagem] ou [Texto] a partir de um PDF, com todas as páginas ou só as escolhidas. Tudo é feito neste aparelho, e o original não muda. Páginas complexas podem ficar diferentes.',
+  homeHelpStudyBody11:
+    'Em uma tela larga, como a de um tablet, [⋯] > [Lado a lado] abre ao lado outra página do mesmo documento. No painel [Referência] só dá para rolar, ampliar e abrir links, não escrever nem editar. Ele também abre durante a edição, para você olhar uma página e escrever em outra. [Trocar as páginas] inverte as páginas mostradas dos dois lados.',
 
   homeHelpScanTextTitle: 'Texto em PDFs digitalizados',
   homeHelpScanTextBody1:
