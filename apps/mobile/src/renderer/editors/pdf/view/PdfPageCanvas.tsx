@@ -4,6 +4,7 @@
 import { useEffect, useRef } from 'react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import { latestRender } from './latestRender'
+import { removePhotos, startPhotos, PHOTOS_CLASS, type DrawnPicture } from './look/photos'
 import { beginPageRender } from './pageRenders'
 import { AnnotationMode, TextLayer } from './pdfjs'
 import {
@@ -20,12 +21,13 @@ import {
 export const MOBILE_MAX_PAGE_RENDER_PIXELS = 16_000_000
 
 /** Device pixel ratio for a page bitmap: at most 2x, and within the pixel budget. */
-export function pageRenderDpr(width: number, height: number, devicePixelRatio: number): number {
-  return Math.min(
-    devicePixelRatio || 1,
-    2,
-    Math.sqrt(MOBILE_MAX_PAGE_RENDER_PIXELS / Math.max(1, width * height)),
-  )
+export function pageRenderDpr(
+  width: number,
+  height: number,
+  devicePixelRatio: number,
+  budget = MOBILE_MAX_PAGE_RENDER_PIXELS,
+): number {
+  return Math.min(devicePixelRatio || 1, 2, Math.sqrt(budget / Math.max(1, width * height)))
 }
 
 export interface PdfPageCanvasProps {
@@ -48,6 +50,8 @@ export interface PdfPageCanvasProps {
    * pending delete, rewrite or move holds (`hiddenAnnotIdsByPage`, spec S12 "who draws")
    */
   readonly hiddenAnnotIds?: readonly string[]
+  /** On dark paper: the photos lie over the turned picture in their own colors. */
+  readonly keepPhotos?: boolean
 }
 
 /** Zero a canvas's backing store: iOS WebKit frees canvas memory only on GC otherwise. */
@@ -68,8 +72,13 @@ export function PdfPageCanvas({
   rendered,
   annotationMode = AnnotationMode.ENABLE,
   hiddenAnnotIds,
+  keepPhotos = false,
 }: PdfPageCanvasProps) {
   const holderRef = useRef<HTMLDivElement>(null)
+  const keepPhotosRef = useRef(keepPhotos)
+  keepPhotosRef.current = keepPhotos
+  /** The picture on screen, for when its photos are wanted later. */
+  const shownRef = useRef<DrawnPicture | null>(null)
   const hiddenKey = hiddenAnnotIdsKey(hiddenAnnotIds)
   /** The list the bitmap should be drawn with; a change of it alone asks for one more render. */
   const wantedKeyRef = useRef(hiddenKey)
@@ -83,12 +92,14 @@ export function PdfPageCanvas({
     const holder = holderRef.current
     if (!holder) return
     if (!rendered) {
+      shownRef.current = null
       releaseCanvases(holder)
       holder.replaceChildren()
       return
     }
     let cancelled = false
     let renderTask: RenderTask | null = null
+    let photosTask: RenderTask | null = null
     let endRender: (() => void) | null = null
 
     /** Draws the page once without the annotations of `key`, and shows it. */
@@ -96,7 +107,13 @@ export function PdfPageCanvas({
       const page = await doc.getPage(pageNo)
       if (cancelled) return
       const viewport = page.getViewport({ scale, rotation: (page.rotate + rotationDelta) % 360 })
-      const dpr = pageRenderDpr(viewport.width, viewport.height, window.devicePixelRatio)
+      const dpr = pageRenderDpr(
+        viewport.width,
+        viewport.height,
+        window.devicePixelRatio,
+        // the photos are a second canvas of the same size
+        MOBILE_MAX_PAGE_RENDER_PIXELS / (keepPhotosRef.current ? 2 : 1),
+      )
       const canvas = document.createElement('canvas')
       canvas.width = Math.floor(viewport.width * dpr)
       canvas.height = Math.floor(viewport.height * dpr)
@@ -130,16 +147,32 @@ export function PdfPageCanvas({
         releaseCanvas(canvas)
         return
       }
+      const picture = { doc, page, task: renderTask, canvas, viewport, dpr, annots: plan }
+      const started = keepPhotosRef.current ? startPhotos(picture) : null
+      photosTask = started?.task ?? null
+      // photos that show already must not flash in turned colors
+      const wait = started && holder.querySelector(`.${PHOTOS_CLASS}`) !== null
+      const early = wait ? await started.done : null
+      if (cancelled) {
+        releaseCanvas(canvas)
+        if (early) releaseCanvas(early)
+        return
+      }
       const textDiv = document.createElement('div')
       textDiv.className = 'textLayer'
       releaseCanvases(holder)
-      holder.replaceChildren(canvas, textDiv)
+      holder.replaceChildren(canvas, ...(early ? [early] : []), textDiv)
+      shownRef.current = picture
       const textLayer = new TextLayer({
         textContentSource: page.streamTextContent(),
         container: textDiv,
         viewport,
       })
       void textLayer.render().catch(() => {})
+      const late = wait ? null : ((await started?.done) ?? null)
+      if (!late) return
+      if (cancelled || !keepPhotosRef.current) releaseCanvas(late)
+      else canvas.after(late)
     }
 
     // a page PDF.js cannot draw stays blank; the probe already reported it
@@ -157,9 +190,34 @@ export function PdfPageCanvas({
       cancelled = true
       redrawRef.current = null
       renderTask?.cancel()
+      photosTask?.cancel()
       endRender?.()
     }
   }, [doc, pageNo, scale, rotationDelta, rendered, annotationMode])
+
+  // the paper changed under a page already drawn: only its photos come or go
+  useEffect(() => {
+    const holder = holderRef.current
+    if (!holder) return
+    if (!keepPhotos) return removePhotos(holder)
+    const shown = shownRef.current
+    if (!shown || holder.querySelector(`.${PHOTOS_CLASS}`)) return
+    let gone = false
+    const photos = startPhotos(shown)
+    const end = photos && beginPageRender()
+    void photos?.done
+      .then((canvas) => {
+        if (!canvas) return
+        if (gone || shownRef.current !== shown) releaseCanvas(canvas)
+        else shown.canvas.after(canvas)
+      })
+      .finally(() => end?.())
+    return () => {
+      gone = true
+      photos?.task.cancel()
+      end?.()
+    }
+  }, [keepPhotos])
   return (
     <div
       ref={holderRef}

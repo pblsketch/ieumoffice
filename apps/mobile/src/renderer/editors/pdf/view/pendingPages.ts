@@ -2,7 +2,7 @@
 // added while editing is drawn in its place among the document's pages at once, so it can be
 // written on before the save. Pages keep their original index (the edit ops' addressing: a
 // pending page is numbered after the document's pages); only the column order differs.
-import type { NotePaper } from '../../../../../../pdf/src/shared/ipc'
+import type { NotePaper, NotePaperStyle } from '../../../../../../pdf/src/shared/ipc'
 import type { PageGeom } from '../../../../../../pdf/src/shared/page-geom'
 
 /** A page added while editing, not in the file yet (PC `BlankPageInput`). */
@@ -13,6 +13,7 @@ export interface PdfPendingPage {
   readonly width: number
   readonly height: number
   readonly paper?: NotePaper
+  readonly paperStyle?: NotePaperStyle
 }
 
 /** Which pages the viewer shows, top to bottom, when some are not in the file yet. */

@@ -1,6 +1,6 @@
 // "Go to page" sheet: a page number, checked against the page count.
 import { Button } from '../../../ds'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Params } from '@genoffice/i18n'
 import { Sheet } from '../../../components/Sheet'
 import type { MobileStringKey } from '../../../i18n/strings'
@@ -31,12 +31,19 @@ export function PdfGoToPageSheet({
 }) {
   const [value, setValue] = useState('')
   const [invalid, setInvalid] = useState(false)
-  useEffect(() => {
+  // the number is there when the field takes the focus, which picks it: typing replaces it
+  const [openWas, setOpenWas] = useState(false)
+  if (openWas !== open) {
+    setOpenWas(open)
     if (open) {
       setValue(String(currentPage + 1))
       setInvalid(false)
     }
-  }, [open, currentPage])
+  }
+  const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (open) inputRef.current?.focus()
+  }, [open])
 
   const submit = () => {
     const index = parseGoToPage(value, pageCount)
@@ -66,12 +73,12 @@ export function PdfGoToPageSheet({
         <label className="m-pdf-field">
           <span>{t('pdfViewGoToPageLabel', { count: pageCount })}</span>
           <input
+            ref={inputRef}
             className="mobile-input"
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
             value={value}
-            // the field starts with the current page: a tap selects it so typing replaces it
             onFocus={(e) => e.currentTarget.select()}
             aria-invalid={invalid}
             onChange={(e) => {
