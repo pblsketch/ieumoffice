@@ -3,7 +3,7 @@
  * at all. The recorder goes on without it; this asks it how it is, and keeps the marks
  * and memos.
  */
-import { newId, type FolderNote, type NoteItem } from '@genoffice/voice-note'
+import { newId, placeItem, type FolderNote, type NoteItem } from '@genoffice/voice-note'
 import {
   VoiceRefusal,
   type RecorderNews,
@@ -35,6 +35,8 @@ export type RecorderEnd = Extract<RecorderNews, { type: 'finished' }>
 /** Often enough for the time and the wave while somebody looks. */
 const SHOWN_MS = 200
 const HIDDEN_MS = 2_000
+/** Each letter of a memo is a change. The disk is not asked more often than this. */
+const WRITE_EVERY_MS = 500
 const WRITE_AGAIN_MS = 2_000
 
 export class RecordingDesk {
@@ -53,7 +55,11 @@ export class RecordingDesk {
   private beginning: string | null = null
   private items: readonly NoteItem[] = []
   private appendFromMs = 0
+  /** Marks and memos that are shown and not on the disk. */
+  private unwritten: { session: string; items: readonly NoteItem[] } | null = null
   private writing: Promise<void> = Promise.resolve()
+  /** The disk was asked a moment ago. */
+  private resting: ReturnType<typeof setTimeout> | null = null
   /** [Discard what followed]: marks and memos after this time go as well. */
   private cutAtMs: number | null = null
   /** What the recorder has told and nobody has shown yet, the latest of each kind. */
@@ -70,11 +76,19 @@ export class RecordingDesk {
   ) {
     this.answered = new Promise((done) => (this.hasAnswered = done))
     this.unlisten = bridge.onRecorder(() => void this.look())
+    document.addEventListener('visibilitychange', this.onVisibility)
   }
 
   stop(): void {
     this.unlisten()
+    document.removeEventListener('visibilitychange', this.onVisibility)
     if (this.timer) clearTimeout(this.timer)
+    void this.write()
+  }
+
+  /** An app that nobody looks at may be closed at any moment. */
+  private readonly onVisibility = (): void => {
+    if (document.hidden) void this.write()
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -246,7 +260,7 @@ export class RecordingDesk {
         this.items.filter(({ atMs }) => atMs <= cutAtMs),
       )
     }
-    await this.writing
+    await this.write()
     this.items = []
   }
 
@@ -304,16 +318,17 @@ export class RecordingDesk {
 
   // ---- marks and memos -------------------------------------------------------------
 
-  addItem(kind: NoteItem['kind'], text: string, atMs?: number): void {
+  /** Now, unless `atMs` says when. `after` as in `placeItem`. */
+  addItem(
+    kind: NoteItem['kind'],
+    text: string,
+    { atMs, id = newId(), after }: { atMs?: number; id?: string; after?: string | null } = {},
+  ): void {
     const { live } = this.view
     if (!live) return
     const lengthMs = live.status?.durationMs ?? 0
     const at = Math.max(0, Math.min(lengthMs, Math.round(atMs ?? lengthMs)))
-    const item: NoteItem = { id: newId(), kind, atMs: at, text }
-    this.keep(
-      live.session,
-      [...this.items, item].sort((a, b) => a.atMs - b.atMs),
-    )
+    this.keep(live.session, placeItem(this.items, { id, kind, atMs: at, text }, after))
   }
   editItem(id: string, text: string): void {
     const { live } = this.view
@@ -329,22 +344,37 @@ export class RecordingDesk {
       )
   }
 
-  /** At once: they are few and small, and must outlive a crash. */
   private keep(session: string, items: readonly NoteItem[]): void {
     this.items = items
     if (this.view.live) this.view = { ...this.view, live: { ...this.view.live, items } }
     this.tell()
-    this.writing = this.writing.then(() => this.write(session, items))
+    this.unwritten = { session, items }
+    if (!this.resting) void this.write()
   }
 
-  private async write(session: string, items: readonly NoteItem[]): Promise<void> {
-    try {
-      await this.folders.writeItems(session, items)
-    } catch {
-      // Shown all the same, and tried again unless something newer is to be written.
-      setTimeout(() => {
-        if (this.items === items) this.writing = this.writing.then(() => this.write(session, items))
-      }, WRITE_AGAIN_MS)
+  /**
+   * What is newest, now: they are few and small, and must outlive a crash. When the disk does not
+   * take them they are shown all the same, and tried again unless there is something newer by then.
+   */
+  private write(): Promise<void> {
+    const due = this.unwritten
+    this.unwritten = null
+    if (due) {
+      this.rest(WRITE_EVERY_MS)
+      this.writing = this.writing
+        .then(() => this.folders.writeItems(due.session, due.items))
+        .catch(() => {
+          this.unwritten ??= due
+          this.rest(WRITE_AGAIN_MS)
+        })
     }
+    return this.writing
+  }
+  private rest(ms: number): void {
+    if (this.resting) clearTimeout(this.resting)
+    this.resting = setTimeout(() => {
+      this.resting = null
+      void this.write()
+    }, ms)
   }
 }

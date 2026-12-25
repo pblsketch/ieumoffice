@@ -1,27 +1,59 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { AppPlatform } from '@genoffice/mobile-bridge/home'
 import type {
   RecorderNotice,
   RecorderRequest,
   RecorderStatus,
 } from '@genoffice/mobile-bridge/voice'
-import { formatNoteTime } from '@genoffice/voice-note'
+import { formatNoteTime, type NoteItem } from '@genoffice/voice-note'
+import { watchComposing } from '../../../../../../voice/src/renderer/editor/composing'
+import { NotePad, type PadParts } from '../../../../../../voice/src/renderer/record/NotePad'
+import type { PadDesk } from '../../../../../../voice/src/renderer/record/pad'
 import {
   IconVoiceFlag,
   IconVoiceMic,
   IconVoicePause,
   IconVoiceStop,
+  IconVoiceTrash,
 } from '../../../components/icons/voice'
 import { Button, IconButton, iconPx } from '../../../ds'
 import { useMobileLocale, type MobileStringKey } from '../../../i18n'
 import { whyNotRecording } from '../document'
+import type { Say } from '../format'
+import type { RecordingDesk } from '../host/recorder'
 import type { VoiceService } from '../host/service'
 import { VoiceFrame } from '../VoiceFrame'
-import { Memos, type TypedMemo } from './Memos'
 import { Questions } from './Questions'
 import { Wave } from './Wave'
 
-const MARKED_MS = 2_500
+const NO_ITEMS: readonly NoteItem[] = []
+
+/** Every letter is kept at once: Back, or [Finish] in the notification, takes this page away. */
+const padDesk = (desk: RecordingDesk): PadDesk => ({
+  add: ({ id, kind, text, atMs }, after) => desk.addItem(kind, text, { atMs, id, after }),
+  edit: (id, text) => desk.editItem(id, text),
+  remove: (id) => desk.removeItem(id),
+})
+/** The desk has them at once, and tries the disk again by itself. */
+const noTrouble = () => {}
+/** The keyboard stays where somebody writes. */
+const leaveCaret = (event: { preventDefault(): void }) => event.preventDefault()
+
+const padParts = (t: Say): PadParts => ({
+  write: t('voiceWriteMemo'),
+  edit: (time) => t('voiceEditMemo', { time }),
+  hint: t('voiceMemoHint'),
+  mark: t('voiceMark'),
+  markIcon: <IconVoiceFlag size={iconPx('s')} />,
+  remove: (time, onRemove) => (
+    <IconButton
+      label={t('voiceRemoveMemo', { time })}
+      icon={<IconVoiceTrash size={iconPx('m')} />}
+      onMouseDown={leaveCaret}
+      onClick={onRemove}
+    />
+  ),
+})
 
 /** Sound is being kept right now. Nobody may take anything else for that. */
 export const isRecording = (status: RecorderStatus | null): boolean =>
@@ -69,20 +101,18 @@ export function RecordScreen({
   readonly platform: AppPlatform
   readonly onBack: () => void
 }) {
-  const { t } = useMobileLocale()
+  const { lang, t } = useMobileLocale()
   const { desk, bridge } = service
   const { live, recorder } = useSyncExternalStore(desk.subscribe, desk.getView, desk.getView)
   const broken = live === null ? (recorder?.interrupted ?? null) : null
-  const typed = useRef<TypedMemo>({ text: '', atMs: null })
   const [failure, setFailure] = useState<MobileStringKey | null>(null)
   const [finishing, setFinishing] = useState(false)
   useEffect(() => desk.watch(), [desk])
-  const [marked, setMarked] = useState<string | null>(null)
-  useEffect(() => {
-    if (marked === null) return
-    const timer = setTimeout(() => setMarked(null), MARKED_MS)
-    return () => clearTimeout(timer)
-  }, [marked])
+  useEffect(watchComposing, [])
+  const lines = useMemo(() => padDesk(desk), [desk])
+  const nowMs = useCallback(() => desk.view.live?.status?.durationMs ?? 0, [desk])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` is a new function each time
+  const parts = useMemo(() => padParts(t), [lang])
 
   const status = live?.status ?? null
   const fromMs = live?.appendFromMs ?? 0
@@ -105,11 +135,7 @@ export function RecordScreen({
       return false
     }
   }
-  const mark = () => {
-    const atMs = desk.view.live?.status?.durationMs ?? 0
-    desk.addItem('mark', '', atMs)
-    setMarked(t('voiceMarkAdded', { time: formatNoteTime(fromMs + atMs) }))
-  }
+  const mark = () => desk.addItem('mark', '')
   const resumeBroken = async () => {
     setFailure(null)
     await desk.resume(broken!).catch((error) => setFailure(whyNotRecording(error)))
@@ -120,30 +146,34 @@ export function RecordScreen({
       await desk.finishBroken(broken).catch(() => setFailure('voiceFinishFailed'))
       return setFinishing(false)
     }
-    const { text, atMs } = typed.current
-    if (text.trim()) desk.addItem('memo', text.trim(), atMs ?? undefined)
-    typed.current = { text: '', atMs: null }
     // When it worked, the note takes the place of this screen.
     if (!(await order({ type: 'finish' }, 'voiceFinishFailed'))) setFinishing(false)
   }
 
   return (
     <VoiceFrame
-      title={t('voiceNewNote')}
+      title={formatNoteTime(fromMs + (status?.durationMs ?? 0))}
       state={t(state)}
       live={state === 'voiceRecording'}
+      beside={
+        <Wave at={status?.durationMs ?? 0} level={status?.level ?? 0} live={isRecording(status)} />
+      }
       onBack={onBack}
       foot={
         <>
-          <IconButton
-            className="voice-foot-icon"
-            label={t('voiceAddMark')}
+          <Button
+            className="voice-foot-side"
             icon={<IconVoiceFlag size={iconPx('m')} />}
+            aria-label={t('voiceAddMark')}
             disabled={busy}
+            onMouseDown={leaveCaret}
             onClick={mark}
             data-testid="voice-mark"
-          />
+          >
+            {t('voiceMark')}
+          </Button>
           <Button
+            className="voice-foot-side"
             icon={
               stands ? <IconVoiceMic size={iconPx('m')} /> : <IconVoicePause size={iconPx('m')} />
             }
@@ -168,20 +198,19 @@ export function RecordScreen({
         </>
       }
     >
-      <div className="voice-group">
-        <div className="voice-clock">
-          <p className="voice-title voice-num" role="timer">
-            {formatNoteTime(fromMs + (status?.durationMs ?? 0))}
-          </p>
-          <span className="mobile-muted">{status?.microphone?.name}</span>
+      {(status?.microphone || fromMs > 0) && (
+        <div className="voice-group">
+          {status?.microphone && <p className="voice-caption">{status.microphone.name}</p>}
+          {status && !isRecording(status) && !busy && (
+            <p className="voice-not-now">{t('voiceNotNow')}</p>
+          )}
+          {fromMs > 0 && (
+            <p className="voice-caption">
+              {t('voiceGoesOnFrom', { time: formatNoteTime(fromMs) })}
+            </p>
+          )}
         </div>
-        {status && !isRecording(status) && !busy && (
-          <p className="voice-not-now">{t('voiceNotNow')}</p>
-        )}
-        {fromMs > 0 && (
-          <p className="voice-caption">{t('voiceGoesOnFrom', { time: formatNoteTime(fromMs) })}</p>
-        )}
-      </div>
+      )}
       {failure && (
         <p className="voice-say voice-danger" role="alert">
           {t(failure)}
@@ -220,18 +249,24 @@ export function RecordScreen({
           </div>
         ),
       )}
-      <div className="voice-wave-box">
-        <Wave at={status?.durationMs ?? 0} level={status?.level ?? 0} live={isRecording(status)} />
-        <span className="voice-marked" role="status">
-          {marked}
-        </span>
-      </div>
-      <Memos desk={desk} items={live?.items ?? []} fromMs={fromMs} typed={typed} />
-      {isRecording(status) && (
-        <p className="voice-caption">
-          {t(platform === 'ios' ? 'voiceStaysIos' : 'voiceStaysAndroid')}
-        </p>
-      )}
+      <section className="voice-pad" aria-labelledby="voice-notes">
+        <h2 id="voice-notes" className="voice-label">
+          {t('voiceNotes')}
+        </h2>
+        <NotePad
+          items={live?.items ?? NO_ITEMS}
+          fromMs={fromMs}
+          desk={lines}
+          nowMs={nowMs}
+          parts={parts}
+          onFailed={noTrouble}
+        />
+        {isRecording(status) && live?.items.length === 0 && (
+          <p className="voice-caption">
+            {t(platform === 'ios' ? 'voiceStaysIos' : 'voiceStaysAndroid')}
+          </p>
+        )}
+      </section>
     </VoiceFrame>
   )
 }

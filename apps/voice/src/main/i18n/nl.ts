@@ -13,6 +13,8 @@ export const nl = {
   dlgMakeTitle: 'Document maken',
   filesHwp: 'HWP-documenten',
   filesWord: 'Word-documenten',
+  filesExcel: 'Excel-werkmappen',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: 'Tekst',
   filesSubtitles: 'Ondertitels',

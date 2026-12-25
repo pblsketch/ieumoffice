@@ -53,7 +53,7 @@ const ITEM_LABEL: Readonly<Record<EditorItemId, string>> = {
 const SETTINGS_PLACE = 'Settings → Editors and AI'
 
 /** the tools that make a new document of a chosen type */
-const CREATE_TOOL_NAMES: ReadonlySet<string> = new Set(['create_document'])
+const CREATE_TOOL_NAMES: ReadonlySet<string> = new Set(['create_document', 'export_transcript'])
 
 /** the item whose editor opens a file of this type; null = no editor known */
 export function editorItemOfCreateType(type: unknown): EditorItemId | null {

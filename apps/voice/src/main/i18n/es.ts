@@ -13,6 +13,8 @@ export const es = {
   dlgMakeTitle: 'Crear un documento',
   filesHwp: 'Documentos HWP',
   filesWord: 'Documentos de Word',
+  filesExcel: 'Libros de Excel',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: 'Texto',
   filesSubtitles: 'Subtítulos',

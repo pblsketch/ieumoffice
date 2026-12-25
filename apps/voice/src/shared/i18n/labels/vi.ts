@@ -16,4 +16,12 @@ export const vi = {
   recorder: 'lỗi ghi âm',
   system: 'hệ thống',
   memo: 'Ghi nhớ',
+  transcript: 'Bản chép lời',
+  columnStart: 'Bắt đầu',
+  columnEnd: 'Kết thúc',
+  columnSpeaker: 'Người nói',
+  columnText: 'Lời nói',
+  columnTime: 'Thời điểm',
+  columnKind: 'Loại',
+  columnContent: 'Nội dung',
 } satisfies Record<keyof typeof zh, string>

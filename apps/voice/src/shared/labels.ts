@@ -20,6 +20,16 @@ export function noteLabels(lang: Lang): Omit<ExportLabels, 'title'> {
     itemsHeading: t('items'),
     mark: t('mark'),
     memo: t('memo'),
+    table: {
+      transcript: t('transcript'),
+      start: t('columnStart'),
+      end: t('columnEnd'),
+      speaker: t('columnSpeaker'),
+      text: t('columnText'),
+      time: t('columnTime'),
+      kind: t('columnKind'),
+      content: t('columnContent'),
+    },
   }
 }
 

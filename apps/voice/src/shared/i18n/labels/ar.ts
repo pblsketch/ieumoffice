@@ -16,4 +16,12 @@ export const ar = {
   recorder: 'خطأ في التسجيل',
   system: 'النظام',
   memo: 'مذكرة',
+  transcript: 'النص المفرَّغ',
+  columnStart: 'البداية',
+  columnEnd: 'النهاية',
+  columnSpeaker: 'المتحدث',
+  columnText: 'النص',
+  columnTime: 'الوقت',
+  columnKind: 'النوع',
+  columnContent: 'المحتوى',
 } satisfies Record<keyof typeof zh, string>

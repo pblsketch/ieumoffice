@@ -13,6 +13,8 @@ export const id = {
   dlgMakeTitle: 'Buat dokumen',
   filesHwp: 'Dokumen HWP',
   filesWord: 'Dokumen Word',
+  filesExcel: 'Buku kerja Excel',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: 'Teks',
   filesSubtitles: 'Takarir',

@@ -94,6 +94,8 @@ import {
   useSubscriptionUsageUpdates,
 } from '@genoffice/ui'
 import { ATTACHMENT_IMAGE_EXTS, type AttachmentMeta } from '../../shared/ai-api'
+import type { DocumentKind } from '../../shared/ipc'
+import { noteLabels } from '../../shared/labels'
 import { t as tGlobal, useI18n } from '../i18n/locale'
 import {
   blockedRunFor,
@@ -103,9 +105,9 @@ import {
 import { aiLangDirective } from '../../../../image/src/renderer/ai/lang-directive'
 import { modelSeesPictures } from '../../../../image/src/renderer/ai/vision'
 import { createFilesSkill } from './files-skill'
-import { createNoteSkill } from './note-skill'
+import { createNoteSkill, type DocumentByAi } from './note-skill'
 import { AiRun, type NoteAiHost } from './run'
-import { documentBytes } from '../export/make'
+import { documentBytes, noteBytes } from '../export/make'
 import { createSearchSkill } from './search-skill'
 import { useSubscriptionConnection } from './subscription-client'
 import { createElectronTransport } from './transport'
@@ -155,6 +157,23 @@ const MODEL_BRIDGE: AiModelPickerBridge = {
 interface TurnChanges {
   run: AiRun
   state: AiChangesState
+}
+
+/** Makes a file for the AI in the folder for new documents, and opens it. */
+async function openByAi(
+  kind: DocumentKind,
+  title: string,
+  bytes: Uint8Array,
+  signal: AbortSignal | undefined,
+): Promise<DocumentByAi> {
+  if (signal?.aborted) return { ok: false, canceled: true, error: '' }
+  const made = await window.voiceApi.makeDocument({ kind, title, bytes, byAi: true })
+  if (made.ok) {
+    const told = `Made "${made.fileName}" and opened it in a tab of its own.`
+    return { ok: true, fileName: made.fileName, told }
+  }
+  const canceled = made.why === 'canceled'
+  return { ok: false, canceled, error: made.why === 'failed' ? made.error : '' }
 }
 
 interface ToolActivity extends AiWorkStep {
@@ -754,16 +773,12 @@ export function AiPanel({ host, filePath, onCollapse }: NoteAiPanelProps): React
       run: () => (runRef.current ??= new AiRun()),
       t: tGlobal,
       documentsGo: ', in the folder for new documents, and opens it in a tab of its own',
-      makeDocument: async ({ kind, title, markdown, signal }) => {
-        const bytes = await documentBytes(kind, markdown)
-        if (signal?.aborted) return { ok: false, canceled: true, error: '' }
-        const made = await window.voiceApi.makeDocument({ kind, title, bytes, byAi: true })
-        if (made.ok) {
-          const told = `Made "${made.fileName}" and opened it in a tab of its own.`
-          return { ok: true, fileName: made.fileName, told }
-        }
-        const canceled = made.why === 'canceled'
-        return { ok: false, canceled, error: made.why === 'failed' ? made.error : '' }
+      makeDocument: async ({ kind, title, markdown, signal }) =>
+        openByAi(kind, title, await documentBytes(kind, markdown), signal),
+      makeTranscript: async ({ kind, choice, signal }) => {
+        const { open, title } = hostRef.current
+        const labels = { ...noteLabels(langRef.current), title }
+        return openByAi(kind, title, await noteBytes(kind, open.note, labels, choice), signal)
       },
     })
     const composed = composeWithDrive('voice+search', '', () => loopRef.current?.messages ?? [], [

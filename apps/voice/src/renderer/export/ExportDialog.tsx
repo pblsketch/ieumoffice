@@ -6,6 +6,7 @@ import fileHwp from '../../../../shell/src/renderer/src/assets/file-hwp.svg'
 import fileMd from '../../../../shell/src/renderer/src/assets/file-md.svg'
 import fileTxt from '../../../../shell/src/renderer/src/assets/file-txt.svg'
 import fileVoice from '../../../../shell/src/renderer/src/assets/file-voice.svg'
+import fileXlsx from '../../../../shell/src/renderer/src/assets/file-xlsx.svg'
 import type { DocumentKind, MakeResult } from '../../shared/ipc'
 import { noteLabels } from '../../shared/labels'
 import { Button, Dialog } from '../components/controls'
@@ -18,6 +19,8 @@ type Kind = DocumentKind | 'voicenote'
 const KINDS: readonly [Kind, icon: string, name: StringKey][] = [
   ['hwp', fileHwp, 'kindHwp'],
   ['docx', fileDocx, 'kindWord'],
+  ['xlsx', fileXlsx, 'kindExcel'],
+  ['csv', fileXlsx, 'kindCsv'],
   ['md', fileMd, 'kindMarkdown'],
   ['txt', fileTxt, 'kindText'],
   ['srt', fileTxt, 'kindSubtitles'],
@@ -161,7 +164,7 @@ export function ExportDialog({
             ))}
           </div>
         </div>
-        <Preview note={note} labels={labels} choice={shown} subtitles={kind === 'srt'} />
+        <Preview note={note} labels={labels} choice={shown} kind={kind} />
       </div>
       {note.transcript.state !== 'done' && text && <p className="vn-cap">{t('onlySoFar')}</p>}
       {error && (

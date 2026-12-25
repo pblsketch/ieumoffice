@@ -13,6 +13,8 @@ export const th = {
   dlgMakeTitle: 'สร้างเอกสาร',
   filesHwp: 'เอกสาร HWP',
   filesWord: 'เอกสาร Word',
+  filesExcel: 'สมุดงาน Excel',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: 'ข้อความ',
   filesSubtitles: 'คำบรรยาย',

@@ -5,6 +5,7 @@
 
 import type { GapReason, Transcript, VoiceNote } from '../model/types'
 import { speakerNumbers } from '../ops/speakers'
+import type { TableLabels } from './table'
 
 /** The words only the app can know, in the language of its screen. */
 export interface ExportLabels {
@@ -17,6 +18,7 @@ export interface ExportLabels {
   itemsHeading: string
   mark: string
   memo: string
+  table: TableLabels
 }
 
 /** What a person can leave out of a document. */
@@ -29,7 +31,8 @@ export interface ExportChoice {
 
 export type TimelineEntry =
   | { kind: 'turn'; id: string; atMs: number; endMs: number; speaker: string; text: string }
-  | { kind: 'mark' | 'memo'; atMs: number; text: string }
+  /** `text` is all of it in one line; a person may have written several. */
+  | { kind: 'mark' | 'memo'; atMs: number; text: string; lines: readonly string[] }
   | { kind: 'gap'; atMs: number; text: string }
 
 const GAP_REASONS: Record<GapReason, true> = {
@@ -73,7 +76,13 @@ export function timelineOf(
 ): TimelineEntry[] {
   const names = speakerNames(transcript, labels)
   const entries: TimelineEntry[] = []
-  for (const { kind, atMs, text } of notes.items) entries.push({ kind, atMs, text: oneLine(text) })
+  for (const { kind, atMs, text } of notes.items) {
+    const lines = text
+      .split(/[\r\n\u2028\u2029]+/)
+      .map(oneLine)
+      .filter(Boolean)
+    entries.push({ kind, atMs, text: lines.join(' '), lines })
+  }
   for (const { atMs, lengthMs, reason } of notes.gaps) {
     entries.push({ kind: 'gap', atMs, text: oneLine(labels.gap(lengthMs, knownReason(reason))) })
   }

@@ -16,4 +16,12 @@ export const hi = {
   recorder: 'रिकॉर्डिंग त्रुटि',
   system: 'सिस्टम',
   memo: 'मेमो',
+  transcript: 'प्रतिलेख',
+  columnStart: 'शुरुआत',
+  columnEnd: 'अंत',
+  columnSpeaker: 'वक्ता',
+  columnText: 'पाठ',
+  columnTime: 'समय',
+  columnKind: 'प्रकार',
+  columnContent: 'सामग्री',
 } satisfies Record<keyof typeof zh, string>

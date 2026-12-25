@@ -8,6 +8,7 @@ import App from '../src/renderer/App'
 import { barsOf } from '../src/renderer/start/StartScreen'
 import { WHY_NOT_OPENED } from '../src/renderer/start/why-not'
 import type {
+  LiveRecording,
   OpenSoundFailure,
   OpenSoundResult,
   SaveResult,
@@ -64,17 +65,32 @@ const button = (name: string): HTMLButtonElement => {
 const has = (name: string) => buttons().some((one) => one.textContent === name)
 const click = (name: string) => act(async () => button(name).click())
 const dialog = () => host.querySelector('[role="dialog"]')
-const key = (target: EventTarget, init: KeyboardEventInit) =>
+const key = (target: EventTarget, init: KeyboardEventInit): Promise<Event> =>
   act(async () => {
-    target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+    target.dispatchEvent(event)
+    return event
   })
-async function type(input: HTMLInputElement, text: string): Promise<void> {
-  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-  await act(async () => {
-    set.call(input, text)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
+
+/** The lines of the notes; the last one is empty. */
+const lines = () => [...host.querySelectorAll<HTMLTextAreaElement>('.vn-pad textarea')]
+const noted = () => lines().map(({ value }) => value)
+const write = (line: HTMLTextAreaElement, text: string): Promise<void> =>
+  act(async () => {
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
+    line.focus()
+    set.call(line, text)
+    line.dispatchEvent(new Event('input', { bubbles: true }))
   })
-}
+/** What a browser does with Enter, before the line would break. */
+const enter = (line: HTMLTextAreaElement, shiftKey = false): Promise<Event> =>
+  act(async () => {
+    const init = { bubbles: true, cancelable: true }
+    line.dispatchEvent(new KeyboardEvent('keydown', { ...init, key: 'Enter', shiftKey }))
+    const event = new InputEvent('beforeinput', { ...init, inputType: 'insertLineBreak' })
+    line.dispatchEvent(event)
+    return event
+  })
 
 describe('the start screen', () => {
   it('opens the microphone only while it is looked at', async () => {
@@ -228,57 +244,158 @@ describe('the recording', () => {
     expect(clock()).toBe('03:05')
   })
 
-  it('takes marks and memos, and one that was being written when it ends', async () => {
+  const at = (durationMs: number, change: Partial<LiveRecording> = {}) => {
+    const { screen: _screen, items: _items, ...live } = recordingOf(change)
+    return say(() => page.status({ ...live, status: statusOf({ durationMs }) }))
+  }
+
+  it('keeps what is noted from its first letter on, with the time at which it was begun', async () => {
     await show(recordingOf())
     await key(window, { code: 'KeyM', key: 'm', ctrlKey: true })
     expect(page.api.addItem).toHaveBeenLastCalledWith({ kind: 'mark', text: '' })
-    const input = host.querySelector<HTMLInputElement>('.vn-field')!
-    await type(input, ' 사진은 새로 ')
-    await key(input, { key: 'Enter', isComposing: true })
-    expect(page.api.addItem).toHaveBeenCalledTimes(1)
-    await key(input, { key: 'Enter' })
-    const atMs = 65_000
-    expect(page.api.addItem).toHaveBeenLastCalledWith({ kind: 'memo', text: '사진은 새로', atMs })
-    expect(input.value).toBe('')
 
-    await type(input, '인쇄 부수')
+    await at(130_000)
+    const [first] = lines()
+    await write(first!, '사')
+    const { id } = page.api.addItem.mock.lastCall![0]
+    const memo = { id, kind: 'memo', text: '사', atMs: 130_000, after: undefined }
+    expect(page.api.addItem).toHaveBeenLastCalledWith(memo)
+    await at(190_000)
+    await write(first!, '사진은 새로')
+    expect(page.api.editItem).toHaveBeenLastCalledWith(id, '사진은 새로')
+
+    // The next paragraph is about the moment in which it is begun.
+    expect((await enter(first!)).defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(lines()[1])
+    await at(250_000)
+    await write(lines()[1]!, '인쇄 부수')
+    const next = { kind: 'memo', text: '인쇄 부수', atMs: 250_000 }
+    expect(page.api.addItem).toHaveBeenLastCalledWith(expect.objectContaining(next))
+    expect(noted()).toEqual(['사진은 새로', '인쇄 부수', ''])
+    expect(host.querySelector('.vn-pad')!.textContent).toContain('02:10')
+
+    // There is nothing left to be kept when it ends.
+    const asked = page.api.addItem.mock.calls.length
     await click('녹음 마치기')
-    expect(page.api.addItem).toHaveBeenLastCalledWith({ kind: 'memo', text: '인쇄 부수', atMs })
+    expect(page.api.addItem).toHaveBeenCalledTimes(asked)
     expect(page.api.command).toHaveBeenCalledWith({ type: 'finish' })
   })
 
-  it('gives a memo the time it was begun, not the time it was entered', async () => {
+  it('breaks a line with Shift+Enter, and leaves a letter that is put together alone', async () => {
     await show(recordingOf())
-    const { screen: _screen, items: _items, ...live } = recordingOf()
-    const at = (durationMs: number) =>
-      say(() => page.status({ ...live, status: statusOf({ durationMs }) }))
-    const input = host.querySelector<HTMLInputElement>('.vn-field')!
-    await at(130_000)
-    await type(input, '사진')
-    await at(190_000)
-    await type(input, '사진은 새로')
-    await key(input, { key: 'Enter' })
-    const memo = { kind: 'memo', text: '사진은 새로', atMs: 130_000 }
-    expect(page.api.addItem).toHaveBeenLastCalledWith(memo)
+    const [first] = lines()
+    await write(first!, '사진')
+    expect((await enter(first!, true)).defaultPrevented).toBe(false)
+    await write(first!, '사진\n화요일')
+    expect(noted()).toEqual(['사진\n화요일', ''])
 
-    // One that was given up does not leave its time to the next.
-    await type(input, '아')
-    await type(input, '')
-    await at(250_000)
-    await type(input, '인쇄 부수')
-    await at(260_000)
-    await click('녹음 마치기')
-    const next = { kind: 'memo', text: '인쇄 부수', atMs: 250_000 }
-    expect(page.api.addItem).toHaveBeenLastCalledWith(next)
+    first!.setSelectionRange(6, 6)
+    await act(
+      async () => void first!.dispatchEvent(new Event('compositionstart', { bubbles: true })),
+    )
+    await enter(first!)
+    expect(document.activeElement).toBe(first)
+    await act(async () => {
+      first!.dispatchEvent(new Event('compositionend', { bubbles: true }))
+      await new Promise((done) => setTimeout(done, 5))
+    })
+    expect(document.activeElement).toBe(lines()[1])
+    expect(noted()).toEqual(['사진\n화요일', ''])
+  })
+
+  it('moves between the lines with the keys, and joins them', async () => {
+    // Nothing is laid out here: a line ends where the text says so.
+    Range.prototype.getBoundingClientRect = function () {
+      const above = this.startContainer.textContent!.slice(0, this.startOffset).split('\n').length
+      return { top: above * 20, height: 20 } as DOMRect
+    }
+    const items = [
+      { id: 'a', kind: 'memo' as const, atMs: 1_000, text: '사진은 ' },
+      { id: 'b', kind: 'memo' as const, atMs: 2_000, text: '새로\n찍기' },
+    ]
+    await show(recordingOf({ items }))
+    const [a, b, end] = lines()
+    await act(async () => a!.focus())
+    a!.setSelectionRange(4, 4)
+    await key(a!, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(b)
+    // Inside a paragraph the keys do what they always do.
+    expect((await key(b!, { key: 'ArrowDown' })).defaultPrevented).toBe(false)
+    b!.setSelectionRange(4, 4)
+    expect((await key(b!, { key: 'ArrowUp' })).defaultPrevented).toBe(false)
+    expect(document.activeElement).toBe(b)
+    await key(b!, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(end)
+    await key(end!, { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(b)
+    b!.setSelectionRange(1, 1)
+    await key(b!, { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(a)
+    await act(async () => b!.focus())
+    b!.setSelectionRange(0, 0)
+    await key(b!, { key: 'Backspace' })
+    expect(noted()).toEqual(['사진은 새로\n찍기', ''])
+    expect([document.activeElement, a!.selectionStart]).toEqual([a, 4])
+    expect(page.api.removeItem).toHaveBeenCalledWith('b')
+  })
+
+  it('takes back what was done to the notes, with the keys and from the menu', async () => {
+    const items = [{ id: 'a', kind: 'memo' as const, atMs: 1_000, text: '사진은 새로' }]
+    await show(recordingOf({ items }))
+    const [a] = lines()
+    await act(async () => a!.focus())
+    a!.setSelectionRange(3, 3)
+    await enter(a!)
+    expect(noted()).toEqual(['사진은', ' 새로', ''])
+    const undo = await key(document.activeElement!, { code: 'KeyZ', key: 'z', ctrlKey: true })
+    expect(undo.defaultPrevented).toBe(true)
+    expect(noted()).toEqual(['사진은 새로', ''])
+    expect(document.activeElement).toBe(a)
+    await key(a!, { code: 'KeyZ', key: 'Z', ctrlKey: true, shiftKey: true })
+    expect(noted()).toEqual(['사진은', ' 새로', ''])
+    await say(() => page.menu('undo'))
+    expect(noted()).toEqual(['사진은 새로', ''])
+    await say(() => page.menu('redo'))
+    expect(noted()).toEqual(['사진은', ' 새로', ''])
+    // A phone or a pad has other ways to ask for it.
+    const shaken = new InputEvent('beforeinput', { inputType: 'historyUndo', cancelable: true })
+    await act(async () => void lines()[0]!.dispatchEvent(shaken))
+    expect([noted(), shaken.defaultPrevented]).toEqual([['사진은 새로', ''], true])
+  })
+
+  it('deletes a line with its button, and writes on where the keyboard was', async () => {
+    const items = [
+      { id: 'a', kind: 'memo' as const, atMs: 1_000, text: '사진' },
+      { id: 'm', kind: 'mark' as const, atMs: 2_000, text: '' },
+    ]
+    await show(recordingOf({ items }))
+    await act(async () => lines()[0]!.focus())
+    const mouse = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    button('00:02 메모 지우기').dispatchEvent(mouse)
+    expect(mouse.defaultPrevented).toBe(true)
+    await click('00:02 메모 지우기')
+    expect(page.api.removeItem).toHaveBeenCalledWith('m')
+    expect(document.activeElement).toBe(lines()[0])
+    expect(noted()).toEqual(['사진', ''])
+  })
+
+  it('shows the marks that a button makes without taking the keyboard away', async () => {
+    await show(recordingOf())
+    await write(lines()[0]!, '사진')
+    const { id } = page.api.addItem.mock.lastCall![0]
+    const memo = { id: id!, kind: 'memo' as const, atMs: 65_000, text: '사진' }
+    const field = document.activeElement
+    await say(() => page.items([memo, { id: 'm', kind: 'mark', atMs: 70_000, text: '' }]))
+    expect(noted()).toEqual(['사진', '', ''])
+    expect(lines()[1]!.placeholder).toBe('표시')
+    expect(document.activeElement).toBe(field)
   })
 
   it('keeps the words of a memo that could not be kept', async () => {
     await show(recordingOf())
     page.api.addItem.mockRejectedValue(new Error('disk'))
-    const input = host.querySelector<HTMLInputElement>('.vn-field')!
-    await type(input, '메모')
-    await key(input, { key: 'Enter' })
-    expect(input.value).toBe('메모')
+    await write(lines()[0]!, '메모')
+    expect(noted()).toEqual(['메모', ''])
     expect(host.querySelector('[role="alert"]')!.textContent).toContain('메모를 남기지 못했습니다')
   })
 
@@ -290,24 +407,13 @@ describe('the recording', () => {
     expect(button('녹음 마치기').disabled).toBe(false)
   })
 
-  it('keeps a memo once, however often it has to be finished', async () => {
-    await show(recordingOf())
-    page.api.command.mockResolvedValueOnce(false)
-    await type(host.querySelector<HTMLInputElement>('.vn-field')!, '인쇄 부수')
-    await click('녹음 마치기')
-    await click('녹음 마치기')
-    expect(page.api.command).toHaveBeenCalledTimes(2)
-    expect(page.api.addItem).toHaveBeenCalledTimes(1)
-  })
-
   it('keeps every letter of a memo that is written over, whenever the app answers', async () => {
     const items = [{ id: 'm', kind: 'memo' as const, atMs: 1_000, text: '인쇄' }]
     await show(recordingOf({ items }))
-    const memo = host.querySelector<HTMLInputElement>('.vn-memo')!
-    await type(memo, '인쇄 3')
-    await type(memo, '인쇄 300')
+    await write(lines()[0]!, '인쇄 3')
+    await write(lines()[0]!, '인쇄 300')
     await say(() => page.items([{ ...items[0]!, text: '인쇄 3' }]))
-    expect(memo.value).toBe('인쇄 300')
+    expect(noted()).toEqual(['인쇄 300', ''])
     expect(page.api.editItem).toHaveBeenLastCalledWith('m', '인쇄 300')
   })
 
@@ -342,7 +448,7 @@ describe('the recording', () => {
     expect(host.querySelector('.vn-record')!.getAttribute('data-state')).not.toBe('recording')
     await click('이어서 녹음')
     expect(page.api.command).toHaveBeenCalledWith({ type: 'resume' })
-    await type(host.querySelector<HTMLInputElement>('.vn-field')!, '인쇄 부수')
+    await write(lines()[0]!, '인쇄 부수')
     await click('여기서 마치기')
     expect(page.api.addItem).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'memo', text: '인쇄 부수' }),

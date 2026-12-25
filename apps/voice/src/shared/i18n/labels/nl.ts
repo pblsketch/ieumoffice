@@ -16,4 +16,12 @@ export const nl = {
   recorder: 'opnamefout',
   system: 'systeem',
   memo: 'Memo',
+  transcript: 'Transcriptie',
+  columnStart: 'Begin',
+  columnEnd: 'Einde',
+  columnSpeaker: 'Spreker',
+  columnText: 'Tekst',
+  columnTime: 'Tijd',
+  columnKind: 'Soort',
+  columnContent: 'Inhoud',
 } satisfies Record<keyof typeof zh, string>
