@@ -112,9 +112,15 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .unwrap_or_else(|_| std::env::temp_dir().join("ieumoffice-mobile"));
-            app.manage(Arc::new(commands::scan::MobileScanState::for_bridge(
-                scan_file_bridge.as_ref(),
-            )));
+            let scan_received = scan_app_data_dir.join(commands::scan::SCAN_RECEIVED_DIR_NAME);
+            if std::fs::create_dir_all(&scan_received).is_ok() {
+                let _ = scan_file_bridge.exclude_from_backup(&scan_received);
+            }
+            app.manage(Arc::new(
+                commands::scan::MobileScanState::for_bridge(scan_file_bridge.as_ref())
+                    // Android keeps a scanner result for an app it stopped; iOS scans inside the app.
+                    .with_received(scan_received, cfg!(target_os = "android")),
+            ));
             app.manage(Arc::new(commands::scan::ScanDraftStore::new(
                 scan_app_data_dir,
                 Some(scan_file_bridge.as_ref()),
@@ -327,6 +333,7 @@ pub fn run() {
             commands::scan::mobile_scan_export_pages_zip,
             commands::scan::mobile_scan_draft_list,
             commands::scan::mobile_scan_draft_adopt_session,
+            commands::scan::mobile_scan_draft_take_recovered,
             commands::scan::mobile_scan_draft_open,
             commands::scan::mobile_scan_draft_close,
             commands::scan::mobile_scan_draft_create_temp,

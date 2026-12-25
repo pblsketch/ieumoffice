@@ -118,13 +118,21 @@ export function checkScanCapability(client: MobileClient): Promise<ScanCapabilit
   return invokeMobileCommand<ScanCapability>(client.transport, 'mobile_scan_capability')
 }
 
+/** Where the pages go when the app is stopped before they are added to a draft. */
+export interface ScanLaunchTarget {
+  readonly draftId?: string
+  readonly defaultName?: string
+  readonly hidden?: boolean
+}
+
 /** Launches the OS document scanner, creating a new temp session or appending to `sessionId`. */
 export function launchDocumentScanner(
   client: MobileClient,
-  options?: { readonly sessionId?: string },
+  options?: { readonly sessionId?: string; readonly target?: ScanLaunchTarget },
 ): Promise<ScanLaunchResult> {
   const args: Record<string, unknown> = {}
   if (options?.sessionId !== undefined) args.sessionId = options.sessionId
+  if (options?.target !== undefined) args.target = { ...options.target }
   return invokeMobileCommand<ScanLaunchResult>(client.transport, 'mobile_scan_launch', args)
 }
 
@@ -400,6 +408,18 @@ export interface ScanDraftSummary {
   readonly damaged: boolean
 }
 
+/** Pages that came into a bundle after the app was closed while they were scanned. */
+export interface ScanRecoveredPages {
+  /** Absent when no page could be read. */
+  readonly draftId?: string
+  readonly name: string
+  readonly pages: number
+  /** Pages that could not be read; they are in no bundle. */
+  readonly unread: number
+  /** They were on their way into a PDF ("Scan to insert"). */
+  readonly fromInsert: boolean
+}
+
 export interface ScanDraftOpenResult {
   readonly lockToken: string
   readonly draft: ScanDraftDetail
@@ -539,6 +559,14 @@ export function adoptScanDraftSession(
     client.transport,
     'mobile_scan_draft_adopt_session',
     { sessionNonce },
+  )
+}
+
+/** What came back after the app was closed during a scan. Each is returned once. */
+export function takeRecoveredScanPages(client: MobileClient): Promise<ScanRecoveredPages[]> {
+  return invokeMobileCommand<ScanRecoveredPages[]>(
+    client.transport,
+    'mobile_scan_draft_take_recovered',
   )
 }
 

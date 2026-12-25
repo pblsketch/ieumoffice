@@ -11,6 +11,7 @@
 //! close, and swept on app startup. All mutations use atomic write-then-rename.
 
 use crate::commands::scan::pdf_output::output_io_err;
+use crate::commands::scan::received::RecoveredPages;
 use crate::commands::scan::{
     DraftStagedPdfPage, MAX_IMPORT_IMAGE_BYTES, MobileScanState, map_scan_error,
     sanitize_scan_file_name, validate_opaque_id,
@@ -392,6 +393,8 @@ pub struct ScanDraftStore {
     draft_locks: Mutex<HashMap<String, Arc<Mutex<()>>>>,
     recent_names_lock: Mutex<()>,
     open_locks: Mutex<HashMap<String, OpenLock>>,
+    /// Pages that came back after the app was closed and were not told yet.
+    pub(in crate::commands::scan) recovered: Mutex<Vec<RecoveredPages>>,
 }
 
 fn now_ms() -> u64 {
@@ -401,7 +404,7 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-fn io_err(detail: impl ToString) -> MobileError {
+pub(in crate::commands::scan) fn io_err(detail: impl ToString) -> MobileError {
     MobileError::with_detail(
         MobileErrorCode::InternalError,
         "mobile.scan.ioError",
@@ -574,7 +577,7 @@ fn inspect_image_header(bytes: &[u8]) -> MobileResult<(u32, u32)> {
 }
 
 /// Natural numeric-aware filename comparison (`shot-9999.jpg` < `shot-10000.jpg`).
-fn natural_cmp(a: &str, b: &str) -> Ordering {
+pub(in crate::commands::scan) fn natural_cmp(a: &str, b: &str) -> Ordering {
     let ab = a.as_bytes();
     let bb = b.as_bytes();
     let mut i = 0usize;
@@ -664,6 +667,41 @@ fn is_incoming_image_name(name: &str) -> bool {
     lower.ends_with(".jpg") || lower.ends_with(".jpeg") || lower.ends_with(".png")
 }
 
+/// A finished page image, as opposed to one still being written.
+pub(in crate::commands::scan) fn is_page_image_name(name: &str) -> bool {
+    is_valid_safe_filename(name) && !is_incomplete_incoming_name(name) && is_incoming_image_name(name)
+}
+
+/// What `add_scanned_pages` did; pages that were there already count in `result` only.
+pub(in crate::commands::scan) struct AddedPages {
+    pub new_sources: usize,
+    /// Pages left out with `skip_unreadable`, by their place in the list, and why.
+    pub skipped: Vec<(usize, MobileError)>,
+    pub result: DraftMutationResult,
+}
+
+/// One page of the OS scanner with its size, or why it cannot go into a draft.
+fn read_scanned_page(path: &Path) -> MobileResult<(Vec<u8>, (u32, u32))> {
+    let size = fs::metadata(path).map_err(io_err)?.len();
+    if size == 0 {
+        return Err(MobileError::with_detail(
+            MobileErrorCode::InvalidArgument,
+            "mobile.scan.emptyImage",
+            "the scanned page is empty",
+        ));
+    }
+    if size > MAX_IMPORT_IMAGE_BYTES as u64 {
+        return Err(MobileError::with_detail(
+            MobileErrorCode::FileTooLarge,
+            "mobile.scan.imageTooLarge",
+            format!("{size} bytes"),
+        ));
+    }
+    let bytes = fs::read(path).map_err(io_err)?;
+    let dims = inspect_image_header(&bytes)?;
+    Ok((bytes, dims))
+}
+
 fn sidecar_meta_path_for(image_path: &Path) -> Option<PathBuf> {
     let stem = image_path.file_stem()?.to_str()?;
     Some(image_path.with_file_name(format!("{stem}.meta.json")))
@@ -732,7 +770,7 @@ enum LoadedDraft {
 
 impl ScanDraftStore {
     /// Initializes the draft store under `<app_data_dir>/scan-drafts/`, applies iOS backup
-    /// exclusion on the root folder, sweeps leftover hidden temporary drafts, recovers
+    /// exclusion on the root folder, keeps the pages of leftover hidden temporary drafts, recovers
     /// orphaned completed `incoming/` shots from crashes, and sweeps empty 0-page drafts.
     pub fn new(app_data_dir: PathBuf, bridge: Option<&dyn NativeFileBridge>) -> Self {
         let drafts_root = app_data_dir.join(SCAN_DRAFTS_DIR_NAME);
@@ -749,9 +787,10 @@ impl ScanDraftStore {
             draft_locks: Mutex::new(HashMap::new()),
             recent_names_lock: Mutex::new(()),
             open_locks: Mutex::new(HashMap::new()),
+            recovered: Mutex::new(Vec::new()),
         };
-        store.cleanup_hidden_drafts_on_startup();
-        store.recover_orphaned_incoming_on_startup();
+        store.keep_hidden_drafts_on_startup();
+        store.recover_orphaned_incoming();
         store.cleanup_empty_drafts_on_startup();
         store
     }
@@ -779,7 +818,9 @@ impl ScanDraftStore {
         Ok(self.drafts_root.join(draft_id))
     }
 
-    fn cleanup_hidden_drafts_on_startup(&self) {
+    /// A hidden draft still here was not closed: the app stopped while its pages were on their
+    /// way into a PDF. Closing deletes it, also once the pages are in the PDF.
+    fn keep_hidden_drafts_on_startup(&self) {
         let Ok(entries) = fs::read_dir(&self.drafts_root) else {
             return;
         };
@@ -788,22 +829,59 @@ impl ScanDraftStore {
             if !dir.is_dir() {
                 continue;
             }
-            if dir.join(HIDDEN_MARKER_FILE).exists() {
-                let _ = fs::remove_dir_all(&dir);
-                continue;
+            let hidden = dir.join(HIDDEN_MARKER_FILE).exists()
+                || fs::read_to_string(dir.join(DRAFT_FILE_NAME))
+                    .ok()
+                    .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+                    .is_some_and(|val| val.get("hidden").and_then(|v| v.as_bool()) == Some(true));
+            if hidden && let Some(id) = dir.file_name().and_then(|n| n.to_str()) {
+                self.keep_hidden_draft(id);
             }
-            if let Ok(text) = fs::read_to_string(dir.join(DRAFT_FILE_NAME))
-                && let Ok(val) = serde_json::from_str::<serde_json::Value>(&text)
-                && val.get("hidden").and_then(|v| v.as_bool()) == Some(true)
-            {
+        }
+    }
+
+    /// Turns the hidden draft of a screen that is gone into one on the scan home, with the shots
+    /// a book camera left for it. Without pages, or when it cannot be read, it is deleted.
+    fn keep_hidden_draft(&self, draft_id: &str) {
+        let Ok(dir) = self.draft_dir(draft_id) else {
+            return;
+        };
+        let draft_mutex = self.draft_lock(draft_id);
+        let _guard = draft_mutex.lock().unwrap_or_else(|p| p.into_inner());
+        if self.is_open(draft_id) {
+            return;
+        }
+        let _ = self.ingest_incoming_locked(draft_id, None, true);
+        let kept = match self.read_draft_file(&dir) {
+            Ok(LoadedDraft::Valid(mut draft)) if !draft.pages.is_empty() => {
+                draft.hidden = false;
+                self.write_draft_file(&dir, &draft).ok().map(|()| draft)
+            }
+            _ => None,
+        };
+        match kept {
+            Some(draft) => {
+                let _ = fs::remove_file(dir.join(HIDDEN_MARKER_FILE));
+                self.note_recovered(RecoveredPages {
+                    draft_id: Some(draft_id.to_string()),
+                    name: draft.name,
+                    pages: draft.pages.len(),
+                    unread: 0,
+                    from_insert: true,
+                });
+            }
+            None => {
                 let _ = fs::remove_dir_all(&dir);
+                self.remove_draft_lock_entry(draft_id);
             }
         }
     }
 
     /// Recovers completed `incoming/` shots and orphaned `sources/` files left behind without
-    /// `draft.json` by a prior crash. Runs only at app startup when no camera capture can be in progress.
-    fn recover_orphaned_incoming_on_startup(&self) {
+    /// `draft.json`. Runs when nobody can still ask for them: at app startup after a crash, and
+    /// when a new renderer takes over (Android rebuilds the main screen while the camera is open,
+    /// for example on a text size change, and the camera's answer then reaches no one).
+    fn recover_orphaned_incoming(&self) {
         let Ok(entries) = fs::read_dir(&self.drafts_root) else {
             return;
         };
@@ -818,9 +896,21 @@ impl ScanDraftStore {
             if validate_opaque_id(id, "draftId").is_err() {
                 continue;
             }
+            let draft_mutex = self.draft_lock(id);
+            let _guard = draft_mutex.lock().unwrap_or_else(|p| p.into_inner());
             if !dir.join(DRAFT_FILE_NAME).exists() {
-                if dir.join(INCOMING_SUBDIR).is_dir() {
-                    let _ = self.ingest_incoming_locked(id, None, false);
+                if dir.join(INCOMING_SUBDIR).is_dir()
+                    && let Ok(ingested) = self.ingest_incoming_locked(id, None, false)
+                    && let Some(draft) = ingested.draft
+                    && !draft.pages.is_empty()
+                {
+                    self.note_recovered(RecoveredPages {
+                        draft_id: Some(id.to_string()),
+                        name: draft.name,
+                        pages: draft.pages.len(),
+                        unread: 0,
+                        from_insert: false,
+                    });
                 }
                 if !dir.join(DRAFT_FILE_NAME).exists()
                     && dir.join(SOURCES_SUBDIR).is_dir()
@@ -1796,7 +1886,8 @@ impl ScanDraftStore {
     }
 
     /// Adopts a new renderer session nonce and drops all locks belonging to any other session
-    /// (cleaning up any abandoned hidden temporary drafts whose locks were evicted).
+    /// (their hidden temporary drafts keep their pages as drafts on the scan home). Shots that the
+    /// earlier renderer never collected from the book camera become drafts too.
     pub fn adopt_session(&self, session_nonce: &str) -> MobileResult<DraftAdoptSessionResult> {
         validate_opaque_id(session_nonce, "sessionNonce")?;
         let evicted_ids: Vec<String> = {
@@ -1813,8 +1904,11 @@ impl ScanDraftStore {
         };
         let released_count = evicted_ids.len();
         for id in evicted_ids {
-            let _ = self.discard_temp_draft(&id);
+            if self.is_hidden_draft(&id) {
+                self.keep_hidden_draft(&id);
+            }
         }
+        self.recover_orphaned_incoming();
         Ok(DraftAdoptSessionResult { released_count })
     }
 
@@ -1970,29 +2064,6 @@ impl ScanDraftStore {
         Ok(())
     }
 
-    /// Internal cleanup path for an unlocked hidden temporary draft (used after session adoption
-    /// or insert-flow abort when no lock is held).
-    pub fn discard_temp_draft(&self, draft_id: &str) -> MobileResult<()> {
-        let dir = self.draft_dir(draft_id)?;
-        let draft_mutex = self.draft_lock(draft_id);
-        let _guard = draft_mutex.lock().unwrap_or_else(|p| p.into_inner());
-        if self
-            .open_locks
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .contains_key(draft_id)
-        {
-            return Ok(());
-        }
-        let is_hidden = dir.join(HIDDEN_MARKER_FILE).exists()
-            || matches!(self.read_draft_file(&dir), Ok(LoadedDraft::Valid(d)) if d.hidden);
-        if is_hidden {
-            let _ = fs::remove_dir_all(&dir);
-            self.remove_draft_lock_entry(draft_id);
-        }
-        Ok(())
-    }
-
     /// Creates a hidden temporary draft (`hidden: true`) for ephemeral flows such as PDF insert.
     pub fn create_temp(
         &self,
@@ -2094,35 +2165,151 @@ impl ScanDraftStore {
             ));
         }
 
-        let mut items = Vec::with_capacity(page_ids.len());
-        for pid in page_ids {
-            let path = session_state.resolve_page_path(session_id, pid)?;
-            let bytes = fs::read(&path).map_err(io_err)?;
-            if bytes.is_empty() {
-                return Err(MobileError::with_detail(
-                    MobileErrorCode::InvalidArgument,
-                    "mobile.scan.emptyImage",
-                    pid.clone(),
-                ));
-            }
-            if bytes.len() > MAX_IMPORT_IMAGE_BYTES {
-                return Err(MobileError::with_detail(
-                    MobileErrorCode::FileTooLarge,
-                    "mobile.scan.imageTooLarge",
-                    format!("{} bytes", bytes.len()),
-                ));
-            }
-            let dims = inspect_image_header(&bytes)?;
-            items.push((bytes, dims, None));
-        }
+        let paths = page_ids
+            .iter()
+            .map(|pid| session_state.resolve_page_path(session_id, pid))
+            .collect::<MobileResult<Vec<_>>>()?;
+        // A draft made here is named after the session, so adding the same pages again after a
+        // crash finds it instead of making a second one.
+        let id = draft_id.unwrap_or(session_id);
+        let added = self.add_scanned_pages(id, session_id, &paths, default_name, hidden, false)?;
+        Ok(added.result)
+    }
 
-        self.append_sources(
-            draft_id,
-            DraftSourceOrigin::DocumentScanner,
-            items,
-            default_name,
-            hidden,
-        )
+    pub(in crate::commands::scan) fn is_open(&self, draft_id: &str) -> bool {
+        self.open_locks
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .contains_key(draft_id)
+    }
+
+    fn is_hidden_draft(&self, draft_id: &str) -> bool {
+        self.draft_dir(draft_id).is_ok_and(|dir| {
+            dir.join(HIDDEN_MARKER_FILE).exists()
+                || matches!(self.read_draft_file(&dir), Ok(LoadedDraft::Valid(d)) if d.hidden)
+        })
+    }
+
+    pub(in crate::commands::scan) fn is_visible_draft(&self, draft_id: &str) -> bool {
+        self.draft_dir(draft_id).is_ok_and(|dir| {
+            matches!(self.read_draft_file(&dir), Ok(LoadedDraft::Valid(d)) if !d.hidden)
+        })
+    }
+
+    /// Copies pages of one scanner launch into a draft, reading one page at a time. The draft is
+    /// created when it does not exist and is named after the launch. Every page has a fixed
+    /// source file name, so a page that is already in the draft is not added again. With
+    /// `skip_unreadable` a page that cannot be read, is no picture or is too large does not keep
+    /// the others out.
+    pub(in crate::commands::scan) fn add_scanned_pages(
+        &self,
+        draft_id: &str,
+        session_id: &str,
+        paths: &[PathBuf],
+        default_name: Option<&str>,
+        hidden: bool,
+        skip_unreadable: bool,
+    ) -> MobileResult<AddedPages> {
+        let dir = self.draft_dir(draft_id)?;
+        let draft_mutex = self.draft_lock(draft_id);
+        let _guard = draft_mutex.lock().unwrap_or_else(|p| p.into_inner());
+        let now = now_ms();
+        let mut draft = if draft_id != session_id || dir.join(DRAFT_FILE_NAME).exists() {
+            self.load_valid_or_err(&dir, draft_id)?
+        } else {
+            DraftFile {
+                format_version: DRAFT_FORMAT_VERSION,
+                name: default_draft_name(default_name),
+                created_at: now,
+                updated_at: now,
+                exported_at: None,
+                hidden,
+                sources: Vec::new(),
+                pages: Vec::new(),
+                pending_incoming_cleanup: Vec::new(),
+            }
+        };
+        let sources_dir = dir.join(SOURCES_SUBDIR);
+        fs::create_dir_all(&sources_dir).map_err(output_io_err)?;
+
+        let launch = session_id.replace('-', "");
+        let mut written: Vec<PathBuf> = Vec::new();
+        let mut skipped = Vec::new();
+        let mut added_source_ids = Vec::with_capacity(paths.len());
+        let mut added_page_ids = Vec::with_capacity(paths.len());
+        let mut copy_all = || -> MobileResult<()> {
+            for (index, path) in paths.iter().enumerate() {
+                let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("page");
+                let name = format!("src-{launch}-{stem}");
+                let known = draft
+                    .sources
+                    .iter()
+                    .find(|s| Path::new(&s.file).file_stem().is_some_and(|f| f == name.as_str()))
+                    .map(|s| s.id.clone());
+                if let Some(source_id) = known {
+                    let of_source = draft.pages.iter().filter(|p| p.source_id == source_id);
+                    added_page_ids.extend(of_source.map(|p| p.id.clone()));
+                    added_source_ids.push(source_id);
+                    continue;
+                }
+                let (bytes, (width, height)) = match read_scanned_page(path) {
+                    Ok(page) => page,
+                    Err(err) if skip_unreadable => {
+                        skipped.push((index, err));
+                        continue;
+                    }
+                    Err(err) => return Err(err),
+                };
+                let (ext, _) = detect_image_ext_and_mime(&bytes);
+                let file = format!("{name}.{ext}");
+                let dest = sources_dir.join(&file);
+                written.push(dest.clone());
+                write_bytes_atomic(&dest, &bytes)?;
+                let settings = SourceSettings::default();
+                let new_pages = build_pages_for_source(&name, &settings, None, false, false);
+                added_page_ids.extend(new_pages.iter().map(|p| p.id.clone()));
+                added_source_ids.push(name.clone());
+                draft.sources.push(DraftSource {
+                    id: name,
+                    file,
+                    sha256: sha256_hex(&bytes),
+                    origin: DraftSourceOrigin::DocumentScanner,
+                    settings,
+                    diagnostics: SourceDiagnostics {
+                        width,
+                        height,
+                        ..Default::default()
+                    },
+                });
+                draft.pages.extend(new_pages);
+            }
+            Ok(())
+        };
+        let copied = copy_all();
+        let saved = copied.and_then(|()| {
+            draft.updated_at = now_ms();
+            draft.exported_at = None;
+            self.write_draft_file(&dir, &draft)
+        });
+        if let Err(err) = saved {
+            // Left in place they would be taken for lost originals when the draft opens.
+            for path in &written {
+                let _ = fs::remove_file(path);
+            }
+            if !dir.join(DRAFT_FILE_NAME).exists() {
+                let _ = fs::remove_dir_all(&dir);
+            }
+            return Err(err);
+        }
+        Ok(AddedPages {
+            new_sources: written.len(),
+            skipped,
+            result: DraftMutationResult {
+                draft: self.build_detail(draft_id, &dir, &draft),
+                added_source_ids,
+                added_page_ids,
+            },
+        })
     }
 
     /// Adds one imported photo into a draft, creating the draft when `draft_id` is `None`.

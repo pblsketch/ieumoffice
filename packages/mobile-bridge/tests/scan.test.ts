@@ -289,4 +289,12 @@ describe('mobile-bridge scan module', () => {
       reason: 'why',
     })
   })
+
+  it('tells the scanner launch where its pages belong', async () => {
+    const { client, invoke } = fakeClient(async () => ({ sessionId: 's', pages: [] }))
+    await launchDocumentScanner(client, { target: { draftId: 'd', hidden: true } })
+    expect(invoke).toHaveBeenCalledWith('mobile_scan_launch', {
+      target: { draftId: 'd', hidden: true },
+    })
+  })
 })

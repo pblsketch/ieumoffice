@@ -11,6 +11,7 @@ pub mod book;
 pub mod draft_commands;
 pub mod draft_store;
 pub mod pdf_output;
+pub mod received;
 
 pub use book::*;
 pub use draft_commands::*;
@@ -25,6 +26,7 @@ pub use draft_store::{
 };
 
 pub use pdf_output::*;
+pub use received::{ReceiptTarget, RecoveredPages, SCAN_RECEIVED_DIR_NAME};
 
 use crate::commands::files::OkResult;
 use crate::error::{MobileError, MobileErrorCode, MobileResult};
@@ -65,12 +67,29 @@ pub const SCAN_ALLOWED_MIMES: [&str; 5] = [
 struct ScanSessionEntry {
     dir: PathBuf,
     next_page_index: u32,
+    /// The renderer it was made for (`MobileScanState::adopt` counts them).
+    renderer: u64,
+    /// The OS scanner is in front and has not answered yet.
+    scanning: bool,
+}
+
+/// Which renderer uses the scan sessions; a reloaded one cannot ask for the old ones.
+#[derive(Debug, Default)]
+struct ScanRenderer {
+    nonce: Option<String>,
+    count: u64,
 }
 
 /// Managed scan session directory registry.
 pub struct MobileScanState {
     temp_root: PathBuf,
     sessions: Mutex<HashMap<String, ScanSessionEntry>>,
+    renderer: Mutex<ScanRenderer>,
+    /// Folder of scanner results that survive a restart (`received.rs`).
+    received_root: Option<PathBuf>,
+    /// Whether the system may hand a scanner result to a later process of the app.
+    late_results: bool,
+    claiming: Mutex<()>,
 }
 
 impl MobileScanState {
@@ -80,7 +99,102 @@ impl MobileScanState {
         Self {
             temp_root,
             sessions: Mutex::new(HashMap::new()),
+            renderer: Mutex::new(ScanRenderer::default()),
+            received_root: None,
+            late_results: false,
+            claiming: Mutex::new(()),
         }
+    }
+
+    /// Keeps scanner results under `root`, where a restart does not wipe them.
+    pub fn with_received(mut self, root: PathBuf, late_results: bool) -> Self {
+        self.received_root = Some(root);
+        self.late_results = late_results;
+        self
+    }
+
+    pub(in crate::commands::scan) fn received_root(&self) -> Option<&std::path::Path> {
+        self.received_root.as_deref()
+    }
+
+    pub(in crate::commands::scan) fn late_results(&self) -> bool {
+        self.late_results
+    }
+
+    pub(in crate::commands::scan) fn claim_guard(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.claiming.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    fn current_renderer(&self) -> u64 {
+        self.renderer.lock().unwrap_or_else(|p| p.into_inner()).count
+    }
+
+    /// Notes which renderer runs now. When it is a new one, output files staged for the old one
+    /// are deleted; its scanner results stay for `ScanDraftStore::claim_received`.
+    pub fn adopt(&self, session_nonce: &str) {
+        let current = {
+            let mut renderer = self.renderer.lock().unwrap_or_else(|p| p.into_inner());
+            if renderer.nonce.as_deref() == Some(session_nonce) {
+                return;
+            }
+            renderer.nonce = Some(session_nonce.to_string());
+            renderer.count += 1;
+            renderer.count
+        };
+        let mut sessions = self.sessions.lock().unwrap_or_else(|p| p.into_inner());
+        sessions.retain(|_, entry| {
+            let keep = entry.renderer == current
+                || entry.scanning
+                || self
+                    .received_root
+                    .as_deref()
+                    .is_some_and(|root| entry.dir.starts_with(root));
+            if !keep {
+                let _ = fs::remove_dir_all(&entry.dir);
+            }
+            keep
+        });
+    }
+
+    /// True while the scanner or the renderer that asked for this session still needs it.
+    pub(in crate::commands::scan) fn is_awaited(&self, session_id: &str) -> bool {
+        let current = self.current_renderer();
+        self.sessions
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(session_id)
+            .is_some_and(|entry| entry.scanning || entry.renderer == current)
+    }
+
+    fn set_scanning(&self, session_id: &str, scanning: bool) {
+        let mut guard = self.sessions.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(entry) = guard.get_mut(session_id) {
+            entry.scanning = scanning;
+        }
+    }
+
+    /// A session for one scanner launch, kept across a restart when a target is known.
+    fn open_scan_session(&self, target: &ReceiptTarget) -> MobileResult<(String, PathBuf, u32)> {
+        let Some(root) = &self.received_root else {
+            return self.ensure_session(None);
+        };
+        let id = Uuid::new_v4().to_string();
+        let dir = root.join(&id);
+        // Registered first: a claim running now must not take the new folder for a left-over.
+        self.sessions.lock().unwrap_or_else(|p| p.into_inner()).insert(
+            id.clone(),
+            ScanSessionEntry {
+                dir: dir.clone(),
+                next_page_index: 1,
+                renderer: self.current_renderer(),
+                scanning: true,
+            },
+        );
+        if let Err(err) = received::open_receipt(&dir, target) {
+            let _ = self.discard_session(&id);
+            return Err(err);
+        }
+        Ok((id, dir, 1))
     }
 
     pub fn for_bridge(file_bridge: &dyn NativeFileBridge) -> Self {
@@ -118,6 +232,8 @@ impl MobileScanState {
             ScanSessionEntry {
                 dir: dir.clone(),
                 next_page_index: 1,
+                renderer: self.current_renderer(),
+                scanning: false,
             },
         );
         Ok((id, dir, 1))
@@ -173,6 +289,14 @@ impl MobileScanState {
             ));
         }
         Ok(canon_file)
+    }
+
+    /// Forgets a session without touching its folder.
+    pub(in crate::commands::scan) fn forget_session(&self, session_id: &str) {
+        self.sessions
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(session_id);
     }
 
     pub fn discard_session(&self, session_id: &str) -> MobileResult<()> {
@@ -374,9 +498,28 @@ pub fn launch_scan_impl(
     scan_bridge: &dyn NativeScanBridge,
     session_id: Option<&str>,
 ) -> MobileResult<ScanLaunchResult> {
+    launch_scan_into(state, scan_bridge, session_id, None)
+}
+
+/// Runs the OS scanner. With a target, the pages survive the app being stopped meanwhile and
+/// `ScanDraftStore::claim_received` puts them where the target says.
+pub fn launch_scan_into(
+    state: &MobileScanState,
+    scan_bridge: &dyn NativeScanBridge,
+    session_id: Option<&str>,
+    target: Option<&ReceiptTarget>,
+) -> MobileResult<ScanLaunchResult> {
     let created_new = session_id.is_none();
-    let (id, dir, start_index) = state.ensure_session(session_id)?;
-    let scanned = match scan_bridge.launch_scanner(&dir, start_index) {
+    let (id, dir, start_index) = match (session_id, target) {
+        (None, Some(target)) => state.open_scan_session(target)?,
+        _ => state.ensure_session(session_id)?,
+    };
+    let answer = scan_bridge.launch_scanner(&dir, start_index);
+    if answer.is_ok() && target.is_some() && state.has_session(&id) {
+        received::mark_received(&dir);
+    }
+    state.set_scanning(&id, false);
+    let scanned = match answer {
         Ok(pages) => pages,
         Err(err) => {
             if created_new || !state.has_session(&id) {
@@ -853,11 +996,19 @@ pub async fn mobile_scan_launch<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, std::sync::Arc<MobileScanState>>,
     session_id: Option<String>,
+    target: Option<ReceiptTarget>,
 ) -> MobileResult<ScanLaunchResult> {
     let scan_bridge = resolve_scan_bridge(&app);
     let state = state.inner().clone();
-    run_blocking(move || launch_scan_impl(state.as_ref(), scan_bridge.as_ref(), session_id.as_deref()))
-        .await
+    run_blocking(move || {
+        launch_scan_into(
+            state.as_ref(),
+            scan_bridge.as_ref(),
+            session_id.as_deref(),
+            Some(&target.unwrap_or_default()),
+        )
+    })
+    .await
 }
 
 #[tauri::command]

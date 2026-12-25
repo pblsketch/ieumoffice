@@ -287,7 +287,7 @@ fn draft_locking_prevents_concurrent_open() {
 }
 
 #[test]
-fn hidden_temp_draft_excluded_from_list_and_deleted_on_close_and_startup() {
+fn hidden_temp_draft_is_deleted_on_close_and_kept_when_the_app_stops() {
     let tmp = tempfile::tempdir().unwrap();
     let app_data = tmp.path().to_path_buf();
     let store = ScanDraftStore::new(app_data.clone(), None);
@@ -308,19 +308,52 @@ fn hidden_temp_draft_excluded_from_list_and_deleted_on_close_and_startup() {
     store.close(&temp1.draft.id, Some(&temp1.lock_token), None).unwrap();
     assert!(!app_data.join("scan-drafts").join(&temp1.draft.id).exists());
 
-    // Hidden temp draft #2: left unclosed (simulating app crash) -> deleted on next startup.
+    // Hidden temp draft #2: left unclosed (the app stopped) -> its pages are a draft from then on.
     let temp2 = store.create_temp(Some("Crash Temp"), None, None).unwrap();
     store
         .add_photo(Some(&temp2.draft.id), &jpg, None, true, false)
         .unwrap();
-    assert!(app_data.join("scan-drafts").join(&temp2.draft.id).exists());
+    // One without pages has nothing to keep.
+    let empty = store.create_temp(None, None, None).unwrap();
     drop(store);
 
     let restarted = ScanDraftStore::new(app_data.clone(), None);
-    assert!(!app_data.join("scan-drafts").join(&temp2.draft.id).exists());
-    assert!(app_data.join("scan-drafts").join(&visible.draft.id).exists());
-    assert_eq!(restarted.list().unwrap().len(), 1);
-    assert_eq!(restarted.list().unwrap()[0].id, visible.draft.id);
+    assert!(!app_data.join("scan-drafts").join(&empty.draft.id).exists());
+    let mut listed: Vec<String> = restarted.list().unwrap().into_iter().map(|d| d.id).collect();
+    let mut expected = vec![visible.draft.id, temp2.draft.id.clone()];
+    listed.sort();
+    expected.sort();
+    assert_eq!(listed, expected);
+    let told = restarted.take_recovered();
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].draft_id.as_deref(), Some(temp2.draft.id.as_str()));
+    assert_eq!((told[0].pages, told[0].from_insert), (1, true));
+
+    // It is an ordinary draft now: closing keeps it, and the next start tells nothing.
+    let open = restarted.open(&temp2.draft.id, None, None).unwrap();
+    assert!(!open.draft.hidden);
+    restarted.close(&temp2.draft.id, Some(&open.lock_token), None).unwrap();
+    drop(restarted);
+    let again = ScanDraftStore::new(app_data, None);
+    assert_eq!(again.list().unwrap().len(), 2);
+    assert!(again.take_recovered().is_empty());
+}
+
+#[test]
+fn book_shots_for_a_pdf_are_kept_when_the_app_stops_in_the_camera() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app_data = tmp.path().to_path_buf();
+    let store = ScanDraftStore::new(app_data.clone(), None);
+    let temp = store.create_temp(Some("Insert"), None, None).unwrap();
+    let target = store.prepare_incoming(Some(&temp.draft.id)).unwrap();
+    fs::create_dir_all(&target.incoming_dir).unwrap();
+    fs::write(target.incoming_dir.join("cap-001.jpg"), make_jpeg(80, 60, [240, 240, 240])).unwrap();
+    drop(store);
+
+    let restarted = ScanDraftStore::new(app_data, None);
+    let listed = restarted.list().unwrap();
+    assert_eq!((listed.len(), listed[0].page_count), (1, 1));
+    assert!(restarted.take_recovered()[0].from_insert);
 }
 
 #[test]
@@ -1088,7 +1121,8 @@ fn adopt_session_clears_stale_locks_and_close_requires_matching_token() {
     assert!(store.close(&temp.draft.id, None, None).is_err());
     assert!(app_data.join("scan-drafts").join(&temp.draft.id).exists());
 
-    // Simulate renderer reload adopting "nonce-2": stale "nonce-1" locks are released and temp draft cleaned up.
+    // Simulate renderer reload adopting "nonce-2": stale "nonce-1" locks are released, and the
+    // temp draft goes too because it has no pages.
     let adopted = store.adopt_session("nonce-2").unwrap();
     assert_eq!(adopted.released_count, 2);
     assert!(!store.list().unwrap()[0].is_open);

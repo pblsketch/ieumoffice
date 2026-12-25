@@ -2,16 +2,14 @@ package com.ieumoffice.mobile.plugin
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.util.Base64
-import androidx.activity.ComponentActivity
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
@@ -29,19 +27,18 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
  * Isolated Google ML Kit runtime. MlKitInitProvider is stripped from the Android manifest so ML Kit
  * is never initialized at app startup; this object initializes ML Kit lazily via
- * [MlKit.initialize] only when the user actually runs Document Scan or on-device OCR.
+ * [MlKit.initialize] only when the user actually runs Document Scan or on-device OCR, or when the
+ * scanner they opened hands its result to a process started for that ([ScannerReturn]).
  */
 internal object MlKitScanRuntime {
     private const val THUMB_MAX_PX = 320
     private const val THUMB_JPEG_QUALITY = 80
-    private val launchCounter = AtomicInteger(0)
 
     @Volatile
     private var mlKitInitialized = false
@@ -62,6 +59,15 @@ internal object MlKitScanRuntime {
                 }
             }
             mlKitInitialized = true
+        }
+    }
+
+    /** Before the system makes ML Kit's own activity again. A failure shows there as before. */
+    fun readyForScannerActivity(context: Context) {
+        try {
+            ensureMlKitInitialized(context)
+        } catch (err: Exception) {
+            android.util.Log.w(SCAN_LOG_TAG, "failed to initialize ML Kit for a scanner result", err)
         }
     }
 
@@ -103,17 +109,10 @@ internal object MlKitScanRuntime {
 
     fun launchScanner(
         activity: Activity,
-        ioExecutor: ExecutorService,
         destDir: String,
         startIndex: Int,
         invoke: Invoke,
     ) {
-        val componentActivity = activity as? ComponentActivity
-        if (componentActivity == null) {
-            invoke.rejectLogged("INTERNAL_ERROR: host activity is not a ComponentActivity")
-            return
-        }
-
         try {
             ensureMlKitInitialized(activity.applicationContext)
         } catch (err: Exception) {
@@ -130,77 +129,65 @@ internal object MlKitScanRuntime {
         scanner.getStartScanIntent(activity)
             .addOnSuccessListener { intentSender ->
                 activity.runOnUiThread {
-                    var launcher: ActivityResultLauncher<IntentSenderRequest>? = null
-                    val key = "ieum_doc_scan_${launchCounter.incrementAndGet()}"
-                    launcher = componentActivity.activityResultRegistry.register(
-                        key,
-                        ActivityResultContracts.StartIntentSenderForResult(),
-                    ) { result ->
-                        launcher?.unregister()
-                        if (result.resultCode != Activity.RESULT_OK || result.data == null) {
-                            invoke.rejectLogged("USER_CANCELLED: document scanner cancelled")
-                            return@register
-                        }
-                        val scanResult =
-                            GmsDocumentScanningResult.fromActivityResultIntent(result.data)
-                        val pages = scanResult?.pages
-                        if (pages.isNullOrEmpty()) {
-                            invoke.rejectLogged("USER_CANCELLED: no pages scanned")
-                            return@register
-                        }
-                        ioExecutor.execute {
-                            val appContext = activity.applicationContext
-                            try {
-                                val outDir = File(destDir)
-                                if (!outDir.exists()) outDir.mkdirs()
-                                val jsPages = JSArray()
-                                pages.forEachIndexed { offset, page ->
-                                    val fileName = String.format(
-                                        Locale.US,
-                                        "page-%03d.jpg",
-                                        startIndex + offset,
-                                    )
-                                    val destFile = File(outDir, fileName)
-                                    copyUriToFile(appContext, page.imageUri, destFile)
-                                    ScanTempUriGuard.deleteIfOwnedTempUri(
-                                        page.imageUri,
-                                        appContext.cacheDir,
-                                        appContext.filesDir,
-                                        exclude = destFile,
-                                    )
-                                    val (width, height, thumbBase64) = readSizeAndThumb(destFile)
-                                    jsPages.put(
-                                        JSObject().apply {
-                                            put("fileName", fileName)
-                                            put("width", width)
-                                            put("height", height)
-                                            put("thumbBase64", thumbBase64)
-                                        },
-                                    )
-                                }
-                                invoke.resolve(JSObject().apply { put("pages", jsPages) })
-                            } catch (err: Exception) {
-                                invoke.rejectLogged("IO_ERROR: ${err.message ?: "failed to save scan pages"}")
-                            } finally {
-                                ScanTempUriGuard.deleteIfOwnedTempUri(
-                                    scanResult.pdf?.uri,
-                                    appContext.cacheDir,
-                                    appContext.filesDir,
-                                )
-                            }
-                        }
-                    }
-                    try {
-                        launcher.launch(IntentSenderRequest.Builder(intentSender).build())
-                    } catch (err: Exception) {
-                        launcher.unregister()
-                        invoke.rejectLogged("INTERNAL_ERROR: ${err.message ?: "failed to start scanner"}")
-                    }
+                    ScannerResults.launch(
+                        context = activity.applicationContext,
+                        request = IntentSenderRequest.Builder(intentSender).build(),
+                        destDir = destDir,
+                        startIndex = startIndex,
+                        invoke = invoke,
+                    )
                 }
             }
             .addOnFailureListener { err ->
                 invoke.rejectLogged(classifyMlKitError(err, "failed to launch document scanner"))
             }
+    }
+
+    /**
+     * Copies the scanner's pages into [dir] and removes its own temporary copies. Each page gets
+     * its name only once it is whole, so a folder left behind never holds half a picture.
+     */
+    fun savePages(
+        context: Context,
+        data: Intent,
+        dir: File,
+        startIndex: Int,
+        onPage: () -> Unit,
+    ): JSArray {
+        val scanResult = GmsDocumentScanningResult.fromActivityResultIntent(data) ?: return JSArray()
+        val saved = JSArray()
+        try {
+            scanResult.pages.orEmpty().forEachIndexed { offset, page ->
+                val fileName = String.format(Locale.US, "page-%03d.jpg", startIndex + offset)
+                val destFile = File(dir, fileName)
+                val partial = File(dir, "$fileName.part")
+                copyUriToFile(context, page.imageUri, partial)
+                if (!partial.renameTo(destFile)) throw IllegalStateException("unable to name a page")
+                ScanTempUriGuard.deleteIfOwnedTempUri(
+                    page.imageUri,
+                    context.cacheDir,
+                    context.filesDir,
+                    exclude = destFile,
+                )
+                val (width, height, thumbBase64) = readSizeAndThumb(destFile)
+                saved.put(
+                    JSObject().apply {
+                        put("fileName", fileName)
+                        put("width", width)
+                        put("height", height)
+                        put("thumbBase64", thumbBase64)
+                    },
+                )
+                onPage()
+            }
+        } finally {
+            ScanTempUriGuard.deleteIfOwnedTempUri(
+                scanResult.pdf?.uri,
+                context.cacheDir,
+                context.filesDir,
+            )
+        }
+        return saved
     }
 
     fun recognizeText(
