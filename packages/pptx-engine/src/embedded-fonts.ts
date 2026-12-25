@@ -75,6 +75,9 @@ function runStyle(r: TextRun): EmbeddedFontStyle {
 const EAST_ASIAN_RE =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\u3000-\u303F\uFF00-\uFFEF]/u
 
+/** Characters of a symbol font: they draw with a:sym where the text names one */
+const SYMBOL_SIGN_RE = /[\uf000-\uf0ff]/
+
 function collectRuns(el: SlideElement, out: TextRun[]): void {
   if (el.type === 'group') {
     for (const c of (el as GroupElement).children) collectRuns(c, out)
@@ -109,16 +112,52 @@ export function editedGlyphDemand(deck: { slides: Slide[] }): GlyphDemand | null
     const style = runStyle(r)
     const fam = r.fontFamily ?? '*'
     const latin = r.latinFamily
+    const faceOf = (ch: string): string =>
+      SYMBOL_SIGN_RE.test(ch) ? (r.symFamily ?? fam) : EAST_ASIAN_RE.test(ch) ? fam : (latin ?? fam)
     for (const ch of r.text) {
       const cp = ch.codePointAt(0)!
       if (cp <= 0x20 || /\s/u.test(ch)) continue
-      const key = demandKey(latin && !EAST_ASIAN_RE.test(ch) ? latin : fam, style)
+      const key = demandKey(faceOf(ch), style)
       let set = demand.get(key)
       if (!set) demand.set(key, (set = new Set()))
       set.add(cp)
     }
   }
   return demand
+}
+
+/** Offset of a table of an sfnt's (first) face; -1 when it has none. */
+function sfntTable(dv: DataView, tag: number): number {
+  const base = dv.getUint32(0, false) === 0x74746366 ? dv.getUint32(12, false) : 0
+  const numTables = dv.getUint16(base + 4, false)
+  for (let i = 0; i < numTables; i++) {
+    const rec = base + 12 + 16 * i
+    if (dv.getUint32(rec, false) === tag) return dv.getUint32(rec + 8, false)
+  }
+  return -1
+}
+
+/** ulUnicodeRange bits of East Asian scripts: jamo, CJK symbols, kana, hangul, han, fullwidth */
+const EAST_ASIAN_RANGES = [28, 48, 49, 50, 51, 52, 54, 55, 56, 59, 61, 68]
+/** ulCodePageRange1 bits 17-21: Japanese, Chinese and Korean code pages */
+const EAST_ASIAN_CODE_PAGES = 0x003e0000
+
+/**
+ * Whether the font says it is made for East Asian text. A subset keeps the statement of the
+ * whole font, so this tells a Latin font from the Latin letters cut out of a Korean one. True
+ * when the font does not say.
+ */
+export function sfntServesEastAsian(sfnt: Uint8Array): boolean {
+  try {
+    const dv = new DataView(sfnt.buffer, sfnt.byteOffset, sfnt.byteLength)
+    const os2 = sfntTable(dv, 0x4f532f32)
+    if (os2 < 0) return true
+    const range = (bit: number) => (dv.getUint32(os2 + 42 + 4 * (bit >> 5)) >>> (bit & 31)) & 1
+    if (EAST_ASIAN_RANGES.some(range)) return true
+    return dv.getUint16(os2) >= 1 && (dv.getUint32(os2 + 78) & EAST_ASIAN_CODE_PAGES) !== 0
+  } catch {
+    return true
+  }
 }
 
 /** Code-point lookup over the sfnt's cmap (formats 4 and 12); null when unreadable. */
@@ -128,14 +167,7 @@ export function sfntCmapLookup(sfnt: Uint8Array): ((cp: number) => boolean) | nu
     // The lookups pushed below are invoked after this try has returned, so a
     // crafted idRangeOffset/numRanges would throw out of the caller's frame.
     const inBounds = (off: number, len: number) => off >= 0 && off + len <= sfnt.byteLength
-    let base = 0
-    if (dv.getUint32(0, false) === 0x74746366) base = dv.getUint32(12, false)
-    const numTables = dv.getUint16(base + 4, false)
-    let cmap = -1
-    for (let i = 0; i < numTables; i++) {
-      const rec = base + 12 + 16 * i
-      if (dv.getUint32(rec, false) === 0x636d6170) cmap = dv.getUint32(rec + 8, false)
-    }
+    const cmap = sfntTable(dv, 0x636d6170)
     if (cmap < 0) return null
     const lookups: ((cp: number) => boolean)[] = []
     const n = dv.getUint16(cmap + 2, false)
@@ -213,6 +245,10 @@ function embeddedFontBlocks(pres: string): EmbeddedFontBlock[] {
  * part of its own renders from the regular one (synthetic bold/italic). A part
  * that cannot be decoded or has no readable cmap counts as stale when anything
  * demands it: unverifiable is not safe.
+ *
+ * East Asian text is not asked of a font that was never made for it: whatever draws the
+ * Hangul of a run set in Montserrat, it was not the embedded Montserrat, and dropping that
+ * would take the font from every Latin letter of the deck.
  */
 export function staleEmbeddedTypefaces(archive: PackageArchive, demand: GlyphDemand): string[] {
   const pres = archive.readText('ppt/presentation.xml')
@@ -226,7 +262,12 @@ export function staleEmbeddedTypefaces(archive: PackageArchive, demand: GlyphDem
         ? archive.readBytes(resolveTarget('ppt/presentation.xml', rel.target))
         : null
       const sfnt = bytes ? eotToSfnt(bytes) : null
-      lookups.set(relId, sfnt ? sfntCmapLookup(sfnt) : null)
+      const has = sfnt && sfntCmapLookup(sfnt)
+      const latinOnly = !!sfnt && !sfntServesEastAsian(sfnt)
+      lookups.set(
+        relId,
+        has && ((cp) => has(cp) || (latinOnly && EAST_ASIAN_RE.test(String.fromCodePoint(cp)))),
+      )
     }
     return lookups.get(relId) ?? null
   }

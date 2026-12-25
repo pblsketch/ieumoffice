@@ -276,4 +276,11 @@ export const tr = {
   appStatusMergeUnsupported:
     'Bu şekiller birleştirilemiyor (çizgiler, resimler, tablolar, grafikler ve bazı şekiller dışarıda kalır)',
   appStatusMergeEmpty: 'Birleştirmeden sonra hiçbir şey kalmıyor (şekiller çakışmıyor)',
+  appLangTitle: 'Dil',
+  appLangScopeDocument: 'Belge',
+  appLangScopeSlide: 'Slayt',
+  appLangScopeSelected: 'Seçili nesneler',
+  appLangNote:
+    'PowerPoint satırları metnin diline göre böler. Korece sözcükler satır sonunda bölünüyorsa dili Korece yapın.',
+  appLangNoText: 'Dili ayarlanacak metin yok',
 } satisfies Record<keyof typeof zh, string>

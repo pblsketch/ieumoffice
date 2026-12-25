@@ -306,6 +306,8 @@ export interface Props {
   onRedo: () => void
   onSaveAs: () => void
   onOpenPassword: () => void
+  /** Review > Language: the language the text is marked as */
+  onOpenLanguage: () => void
   /** Export as PDF (hidden slides skipped) */
   onExportPdf: () => void
   onPrint: (initialDestination?: string) => void

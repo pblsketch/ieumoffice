@@ -28,6 +28,31 @@ const workspaceAlias = {
     here,
     '../../packages/pptx-engine/src/chart-workbook.ts',
   ),
+  '@genoffice/pptx-engine/transition-kinds': resolve(
+    here,
+    '../../packages/pptx-engine/src/transition-kinds.ts',
+  ),
+  '@genoffice/pptx-engine/chart-subkind': resolve(
+    here,
+    '../../packages/pptx-engine/src/chart-subkind.ts',
+  ),
+  '@genoffice/pptx-engine/text-rect': resolve(here, '../../packages/pptx-engine/src/text-rect.ts'),
+  '@genoffice/pptx-engine/anim-presets': resolve(
+    here,
+    '../../packages/pptx-engine/src/anim-presets.ts',
+  ),
+  '@genoffice/pptx-engine/anim-behaviors': resolve(
+    here,
+    '../../packages/pptx-engine/src/anim-behaviors.ts',
+  ),
+  '@genoffice/pptx-engine/chart-part': resolve(
+    here,
+    '../../packages/pptx-engine/src/chart-part.ts',
+  ),
+  '@genoffice/pptx-engine/chartex-build': resolve(
+    here,
+    '../../packages/pptx-engine/src/chartex-build.ts',
+  ),
   '@genoffice/pptx-engine': resolve(here, '../../packages/pptx-engine/src/index.ts'),
   '@genoffice/pptx-ops/op-docs': resolve(here, '../../packages/pptx-ops/src/op-docs.ts'),
   '@genoffice/pptx-ops/font-size': resolve(here, '../../packages/pptx-ops/src/font-size.ts'),

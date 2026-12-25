@@ -371,6 +371,7 @@ export const de = {
     'Animationsbereich ein-/ausblenden (Reihenfolge anzeigen, neu anordnen, löschen)',
   ribbonAnimStart: 'Start:',
   ribbonAnimTriggerTip: 'Auslöser (beim Klicken / mit vorheriger / nach vorheriger)',
+  ribbonAnimTriggerOf: 'Trigger: {name}',
   ribbonAnimOnClick: 'Beim Klicken',
   ribbonAnimWithPrev: 'Mit vorheriger',
   ribbonAnimAfterPrev: 'Nach vorheriger',

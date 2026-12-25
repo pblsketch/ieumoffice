@@ -17,7 +17,7 @@ import type {
   PictureRenderNode,
   GlyphRun,
 } from '@genoffice/pptx-render'
-import { patternGrid } from '@genoffice/pptx-render'
+import { graphemes, patternGrid } from '@genoffice/pptx-render'
 import { classifyCjkScript } from '../shared/cjk-script'
 
 /**
@@ -1467,6 +1467,8 @@ export interface GlyphDraw {
   textDecoration: string // 'underline' / 'line-through' space-joined combination, '' = none
   /** Letter spacing (px/char, may be negative) — layout width already includes it; drawing must feed it to Konva too */
   letterSpacing?: number
+  /** The layout measured the run without kerning; the text node's `unkerned` attribute draws it so */
+  unkerned?: boolean
   /** Text outline (WordArt): stroke first then fill, so the stroke does not eat into glyph interiors */
   stroke?: string
   strokeWidth?: number
@@ -1595,7 +1597,16 @@ const FONT_STACK: Record<string, string> = {
 // for Mac renders their b="1" runs at regular weight, while Chromium would fake-bold them
 const NO_SYNTHETIC_BOLD = new Set(['lucida sans unicode', 'lucida sans', 'lucida grande'])
 
-export function displayFontFamily(name: string): string {
+/** The fonts to draw text of a family in. `standIn` = the one that has the characters the family
+ *  has no glyph for: it comes right after it. */
+export function displayFontFamily(name: string, standIn?: string): string {
+  const stack = familyStack(name)
+  if (!standIn) return stack
+  const first = `${stack},`.indexOf(',')
+  return `${stack.slice(0, first)}, '${standIn}'${stack.slice(first)}`
+}
+
+function familyStack(name: string): string {
   const stack = FONT_STACK[name.normalize('NFKC').toLowerCase()]
   if (stack) return stack
   // Unknown fonts first get script detection by family name and same-script fallback, so Japanese/Korean/Traditional glyphs don't render as Simplified Chinese shapes
@@ -1696,7 +1707,7 @@ function measureBaselineAnchor(
 }
 
 /** baselineY − node top for painted text (see measureBaselineAnchor for the split). */
-function konvaBaselineAscent(
+export function konvaBaselineAscent(
   familyList: string,
   sizePx: number,
   bold?: boolean,
@@ -1717,17 +1728,45 @@ export function konvaBaselineDrop(
   return a.resolved ? 0 : (a.ratio - 0.8) * sizePx
 }
 
+/** Whether a run is drawn bold. */
+const drawnBold = (run: GlyphRun): boolean =>
+  run.bold && !NO_SYNTHETIC_BOLD.has(run.fontFamily.normalize('NFKC').toLowerCase())
+
+let fitCtx: CanvasRenderingContext2D | null | undefined
+
+/**
+ * What to add after each letter of a run so that it fills the width it was set in (px). A face that
+ * has to be made bold is stepped by the browser as it is, or a fiftieth of an em wider, and by
+ * PowerPoint mostly narrower: ten letters of a title would be off by the gap between two words.
+ */
+export function letterFit(run: GlyphRun): number {
+  if (run.setWidthPx === undefined || !run.text.trim()) return 0
+  if (fitCtx === undefined)
+    fitCtx =
+      typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null
+  if (!fitCtx) return 0
+  if ('fontKerning' in fitCtx) fitCtx.fontKerning = 'none'
+  const style = `${run.italic ? 'italic ' : ''}${drawnBold(run) ? 'bold ' : ''}`
+  fitCtx.font = `${style}${run.fontSizePx}px ${displayFontFamily(run.fontFamily, run.standIn)}`
+  const drawn = fitCtx.measureText(run.text).width
+  return drawn > 0 ? (run.setWidthPx - drawn) / graphemes(run.text).length : 0
+}
+
 export function glyphToDraw(run: GlyphRun): GlyphDraw {
   const styleParts: string[] = []
-  const effectiveBold =
-    !!run.bold && !NO_SYNTHETIC_BOLD.has(run.fontFamily.normalize('NFKC').toLowerCase())
+  const effectiveBold = drawnBold(run)
   if (effectiveBold) styleParts.push('bold')
   if (run.italic) styleParts.push('italic')
-  const family = displayFontFamily(run.fontFamily)
+  const family = displayFontFamily(run.fontFamily, run.standIn)
+  const spacing = (run.letterSpacingPx ?? 0) + (run.justifyExtraPx ?? 0) + letterFit(run)
+  const ascent = konvaBaselineAscent(family, run.fontSizePx, effectiveBold, run.italic)
+  // A turned run hangs beside its baseline: the layout put the node 0.8em from it, sideways
+  const hang = 0.8 * run.fontSizePx
+  const turned = run.rotate90 ? 1 : run.rotate270 ? -1 : 0
   return {
     text: run.text,
-    x: run.x,
-    y: run.baselineY - konvaBaselineAscent(family, run.fontSizePx, effectiveBold, run.italic),
+    x: run.x + turned * (ascent - hang),
+    y: run.baselineY - (turned ? hang : ascent),
     fontSize: run.fontSizePx,
     fontFamily: family,
     fill: normalizeColor(run.color),
@@ -1735,14 +1774,9 @@ export function glyphToDraw(run: GlyphRun): GlyphDraw {
     textDecoration: [run.underline ? 'underline' : '', run.strike ? 'line-through' : '']
       .filter(Boolean)
       .join(' '),
-    ...((run.letterSpacingPx ?? 0) + (run.justifyExtraPx ?? 0)
-      ? { letterSpacing: (run.letterSpacingPx ?? 0) + (run.justifyExtraPx ?? 0) }
-      : run.kerningOff && !run.rtl
-        ? // Kerning must stay off (fontSize below the rPr kern threshold): a negligible
-          // letterSpacing flips Konva into per-letter drawing, which never kerns —
-          // matching the unkerned measurement (canvas fillText would kern the string)
-          { letterSpacing: 1e-4 }
-        : {}),
+    ...(spacing ? { letterSpacing: spacing } : {}),
+    // measured without kerning, so drawn without it (canvas-kerning.ts)
+    ...(run.kerningOff && !run.rtl ? { unkerned: true } : {}),
     ...(run.outline
       ? {
           stroke: normalizeColor(run.outline.color),

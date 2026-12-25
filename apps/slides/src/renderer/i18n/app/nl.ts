@@ -286,4 +286,11 @@ export const nl = {
   appStatusMergeUnsupported:
     'Deze vormen kunnen niet worden samengevoegd (lijnen, afbeeldingen, tabellen, grafieken en sommige vormen worden overgeslagen)',
   appStatusMergeEmpty: 'Na het samenvoegen blijft er niets over (de vormen overlappen niet)',
+  appLangTitle: 'Taal',
+  appLangScopeDocument: 'Document',
+  appLangScopeSlide: 'Dia',
+  appLangScopeSelected: 'Geselecteerde objecten',
+  appLangNote:
+    'PowerPoint breekt regels af op basis van de taal van de tekst. Worden Koreaanse woorden aan het regeleinde gesplitst, kies dan Koreaans.',
+  appLangNoText: 'Er is geen tekst om de taal van in te stellen',
 } satisfies Record<keyof typeof zh, string>

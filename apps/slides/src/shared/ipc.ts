@@ -14,6 +14,7 @@ import type { SlidesAiFonts } from '@genoffice/ui/slides-ai-fonts'
 import type { RenderSlide } from '@genoffice/pptx-render'
 import type { SlideTemplatePreviewRole } from '@genoffice/pipelines/slides/templates'
 import type { CustGeomPathCmd, SlideComment, SectionInfo } from '@genoffice/pptx-engine'
+import type { AnimPresetKind } from '@genoffice/pptx-engine/anim-presets'
 import type { FontSizeStep } from '@genoffice/pptx-ops/font-size'
 import type { LayoutSkeleton } from '../renderer/ai/layout-skeleton'
 import type { AiSettings, AiStreamChunk, AiStreamRequest } from '@genoffice/ai-provider'
@@ -237,6 +238,16 @@ export interface SetElementFontOp {
   letterSpacingPt?: number | null
   /** In-group editing: all sourceIds are direct children of that group */
   groupId?: string
+}
+
+/** Review > Language: marks text as being in a language (a:rPr lang) */
+export interface SetTextLanguageOp {
+  /** a tag as PowerPoint writes it, e.g. ko-KR */
+  lang: string
+  /** left out: every slide */
+  slideIndex?: number
+  /** objects of that slide, group members included; left out: all of them */
+  sourceIds?: string[]
 }
 
 /**
@@ -585,8 +596,9 @@ export type TransitionKind =
 
 // ── Shape animations (the "Animations" tab) ──────────────────────────
 
-/** Reveal direction for the directional effects. 'bottom' reveals upward (default). */
-export type AnimDirection = 'top' | 'bottom' | 'left' | 'right'
+/** Reveal direction for the directional effects. 'bottom' reveals upward (default); the corners are fly only. */
+export type AnimDirection =
+  'top' | 'bottom' | 'left' | 'right' | 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight'
 
 export type AnimEffectKind =
   | 'appear'
@@ -613,12 +625,16 @@ export type AnimEffectKind =
   | 'mediaPlay'
   | 'mediaPause'
   | 'mediaStop' // media commands on a video/audio shape
+  // the rest of PowerPoint's galleries: read, kept and written back as what they are
+  | AnimPresetKind
 
 export type AnimTrigger = 'onClick' | 'withPrev' | 'afterPrev'
 
 /** One animation (list order = play order); sourceId locates the target element. */
 export interface AnimationItem {
   sourceId: string
+  /** the target is a member of this top-level group, at any depth (`sourceId` is the member's id) */
+  groupId?: string
   /** Target element display name (shown in the animation pane, filled by the main process) */
   targetName: string
   effect: AnimEffectKind
@@ -627,11 +643,29 @@ export interface AnimationItem {
   delayMs: number
   /** Path when effect='motionPath' (SVG subset M/L/C/Z, coordinates 0..1 relative to slide width/height) */
   motionPath?: string
+  /** PowerPoint's preset path the effect is (its presetID), while motionPath is still that preset's */
+  pathPreset?: number
+  /** Effect Options > Origin > Locked: the path stays where it is on the slide when its object moves */
+  pathLocked?: boolean
   /** Wipe/fly direction (enters only when the engine models one); the player reads it
    *  so a top wipe does not play bottom-up. Defaults per effect when absent. */
   direction?: AnimDirection
+  /** Effect Options off their default, as the engine names them ('vertical', 'out+box') */
+  variant?: string
   /** Per-paragraph animation: 0-based paragraph number; default = the whole shape */
   paragraph?: number
+  /** Trigger > On Click of: the object whose click plays the effect, outside the slide's own order */
+  triggerId?: string
+  /** the top-level group that object is a member of */
+  triggerGroupId?: string
+  /** that object's name (filled by the main process) */
+  triggerName?: string
+  /**
+   * The effect's own XML, for one the file wrote differently from what `effect` writes:
+   * it is saved back as it came. Whatever changes the effect itself (another target,
+   * length, direction, paragraph) drops it.
+   */
+  presetXml?: string
 }
 
 /** Element pairing key for Morph transitions: cNvPr id / name are stable across pages; sourceId is per-page temporary. */
@@ -646,7 +680,7 @@ export interface ShapeKey {
 /** Overwrite-set the whole page's animation list (add/remove/reorder/param changes all use this). */
 export interface SetAnimationsOp {
   slideIndex: number
-  items: Array<Omit<AnimationItem, 'targetName'>>
+  items: Array<Omit<AnimationItem, 'targetName' | 'triggerName'>>
 }
 
 /** Set the transition effect; slideIndex=-1 applies to all pages. */
@@ -1377,8 +1411,9 @@ export interface SlidesApi {
   /** Korean name and Hangul coverage of the enumerated families (read from the font
    *  files); families that are not Korean are left out */
   fontFamilyInfo: (families: readonly string[]) => Promise<Array<[string, FontFamilyInfo]>>
-  /** Office-private faces referenced by layouts so far; the renderer registers them as FontFaces
-   *  (files invisible to Chromium — DFonts/cloud fonts), so drawing uses the measuring font. */
+  /** Faces referenced by layouts so far, so that drawing uses the measuring font: private ones
+   *  (files invisible to Chromium — DFonts/cloud fonts), which the renderer registers as
+   *  FontFaces, and `installed` ones, which it registers where the page cannot draw them by name. */
   privateFontFaces: () => Promise<
     Array<{
       id: string
@@ -1388,10 +1423,15 @@ export interface SlidesApi {
       weight?: string
       /** the file face the id serves now; changes when an installed font replaces a deck subset */
       src: string
+      installed?: true
+      /** it carries pictures of its letters for small sizes, by which the page may set its text */
+      strikes?: true
     }>
   >
   /** Single-face sfnt bytes for one private face (null = gone/unreadable) */
   privateFontData: (id: string) => Promise<ArrayBuffer | null>
+  /** Faces (by their `src`) the page could not load: the layout stops using them */
+  privateFontRejected: (srcs: string[]) => Promise<void>
   /** File picker → install local font files into the user font store */
   fontInstallLocal: () => Promise<{ families: string[] }>
   /** Open the bundled template font folder in Explorer; false when it could not be opened */
@@ -1444,6 +1484,8 @@ export interface SlidesApi {
   editText: (op: EditTextOp) => Promise<RenderSlide | null>
   /** Change font/size on selected elements wholesale (elements without text ignored; returns null if all ignored) */
   setElementFont: (op: SetElementFontOp) => Promise<RenderSlide | null>
+  /** One undo step whatever the scope; null when no text there took the language */
+  setTextLanguage: (op: SetTextLanguageOp) => Promise<SlideUpdate | null>
   /** Change paragraph format on selected elements (bullet/line spacing/paragraph spacing/align; elements without text ignored) */
   setElementParagraphFormat: (op: SetElementParagraphFormatOp) => Promise<RenderSlide | null>
   /** Replace (when count=0, update is null and no history step is created) */

@@ -271,4 +271,11 @@ export const ja = {
   appStatusMergeUnsupported:
     'これらの図形は結合できません（線、図、表、グラフと一部の図形は対象外です）',
   appStatusMergeEmpty: '結合した結果、何も残りませんでした（図形が重なっていません）',
+  appLangTitle: '言語',
+  appLangScopeDocument: 'ドキュメント',
+  appLangScopeSlide: 'スライド',
+  appLangScopeSelected: '選択したオブジェクト',
+  appLangNote:
+    'PowerPoint は文字の言語に合わせて改行します。韓国語の単語が行末で分かれる場合は、言語を韓国語にしてください。',
+  appLangNoText: '言語を設定する文字がありません',
 } satisfies Record<keyof typeof zh, string>

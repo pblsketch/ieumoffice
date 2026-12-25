@@ -354,6 +354,7 @@ export const ar = {
   ribbonAnimPaneTip: 'إظهار أو إخفاء جزء الحركة (عرض الترتيب وإعادة الترتيب والحذف)',
   ribbonAnimStart: 'البدء:',
   ribbonAnimTriggerTip: 'طريقة البدء (عند النقر / مع السابق / بعد السابق)',
+  ribbonAnimTriggerOf: 'المشغّل: {name}',
   ribbonAnimOnClick: 'عند النقر',
   ribbonAnimWithPrev: 'مع السابق',
   ribbonAnimAfterPrev: 'بعد السابق',

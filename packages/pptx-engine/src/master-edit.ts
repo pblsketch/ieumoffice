@@ -63,7 +63,9 @@ function partMedia(archive: PackageArchive, partPath: string): Map<string, strin
 
 /** A layout/master part's theme with its colour map in place, and the master it hangs off. */
 function partThemeChain(archive: PackageArchive, partPath: string, xml: string) {
-  const isMaster = partPath.includes('/slideMasters/')
+  // a notes or handout master stands alone like a slide master: its own theme, no layer above it
+  const isMaster = /\/(?:slide|notes|handout)Masters\//.test(partPath)
+
   let masterPath: string | undefined = isMaster ? partPath : undefined
   if (!isMaster) {
     for (const rel of archive.readRels(partPath).values()) {
@@ -73,6 +75,7 @@ function partThemeChain(archive: PackageArchive, partPath: string, xml: string) 
       }
     }
   }
+
   let theme: Theme | undefined
   if (masterPath) {
     for (const rel of archive.readRels(masterPath).values()) {
@@ -89,7 +92,7 @@ function partThemeChain(archive: PackageArchive, partPath: string, xml: string) 
 }
 
 export function isMasterPartPath(path: string): boolean {
-  return /\/(?:slideLayouts|slideMasters)\//.test(path)
+  return /\/(?:slideLayouts|slideMasters|notesMasters|handoutMasters)\//.test(path)
 }
 
 export function partTheme(archive: PackageArchive, partPath: string): Theme | undefined {

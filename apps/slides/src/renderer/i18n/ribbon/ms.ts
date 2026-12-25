@@ -368,6 +368,7 @@ export const ms = {
     'Tunjukkan atau sembunyikan anak tetingkap Animasi (lihat urutan, susun semula, padam)',
   ribbonAnimStart: 'Mula:',
   ribbonAnimTriggerTip: 'Pencetus (semasa klik / dengan sebelumnya / selepas sebelumnya)',
+  ribbonAnimTriggerOf: 'Pencetus: {name}',
   ribbonAnimOnClick: 'Semasa Klik',
   ribbonAnimWithPrev: 'Dengan Sebelumnya',
   ribbonAnimAfterPrev: 'Selepas Sebelumnya',

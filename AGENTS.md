@@ -51,6 +51,7 @@ openoffice/
 │   │   ├── project-folder.md      ← 프로젝트 폴더(AI 맥락을 폴더 단위로) 계획(확정)
 │   │   ├── scan-upgrade.md        ← 모바일 문서 스캔 고도화(묶음·보정·책 스캔·엔진) 계획(구현됨, 사람 확인 남음)
 │   │   ├── skills-v2.md           ← 스킬 고도화(만들기·고치기·나누기·스킬 모음) 계획(방향 확정)
+│   │   ├── slides-powerpoint-parity.md ← 슬라이드 편집기를 PowerPoint와 맞추기 계획(확정, 진행 중)
 │   │   ├── update-details.md      ← 업데이트 상세 내역 표시 계획(확정)
 │   │   ├── video-editor.md        ← 영상 편집기 계획(들이기로 확정, 배포는 오래 시험한 뒤)
 │   │   └── voice-note.md          ← 녹음 노트(녹음, 화자 나눈 받아쓰기) 계획(PC와 모바일 배포, 실기기 확인 남음)

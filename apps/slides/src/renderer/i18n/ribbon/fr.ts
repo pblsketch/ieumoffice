@@ -374,6 +374,7 @@ export const fr = {
     "Afficher ou masquer le volet Animation (voir l'ordre, réorganiser, supprimer)",
   ribbonAnimStart: 'Début :',
   ribbonAnimTriggerTip: 'Déclencheur (au clic / avec la précédente / après la précédente)',
+  ribbonAnimTriggerOf: 'Déclencheur : {name}',
   ribbonAnimOnClick: 'Au clic',
   ribbonAnimWithPrev: 'Avec la précédente',
   ribbonAnimAfterPrev: 'Après la précédente',

@@ -360,6 +360,7 @@ export const tr = {
     'Animasyon bölmesini göster veya gizle (sırayı görüntüle, yeniden sırala, sil)',
   ribbonAnimStart: 'Başlangıç:',
   ribbonAnimTriggerTip: 'Tetikleyici (tıklamayla / öncekiyle birlikte / öncekinden sonra)',
+  ribbonAnimTriggerOf: 'Tetikleyici: {name}',
   ribbonAnimOnClick: 'Tıklamayla',
   ribbonAnimWithPrev: 'Öncekiyle Birlikte',
   ribbonAnimAfterPrev: 'Öncekinden Sonra',

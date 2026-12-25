@@ -363,6 +363,7 @@ export const vi = {
   ribbonAnimPaneTip: 'Hiện hoặc ẩn ngăn Hoạt hình (xem thứ tự, sắp xếp lại, xóa)',
   ribbonAnimStart: 'Bắt đầu:',
   ribbonAnimTriggerTip: 'Kích hoạt (khi nhấp chuột / cùng với trước đó / sau trước đó)',
+  ribbonAnimTriggerOf: 'Trình kích hoạt: {name}',
   ribbonAnimOnClick: 'Khi nhấp chuột',
   ribbonAnimWithPrev: 'Cùng với trước đó',
   ribbonAnimAfterPrev: 'Sau trước đó',

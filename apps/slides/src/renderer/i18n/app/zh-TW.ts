@@ -255,4 +255,10 @@ export const zhTW = {
   appStatusAnimPainted: '已套用動畫',
   appStatusMergeUnsupported: '無法合併這些圖案（線條、圖片、表格、圖表和部分圖案除外）',
   appStatusMergeEmpty: '合併後沒有剩下任何內容（圖案沒有重疊）',
+  appLangTitle: '語言',
+  appLangScopeDocument: '文件',
+  appLangScopeSlide: '投影片',
+  appLangScopeSelected: '選取的物件',
+  appLangNote: 'PowerPoint 依文字的語言換行。如果韓文單字在行尾被拆開，請將語言設為韓文。',
+  appLangNoText: '沒有可設定語言的文字',
 } satisfies Record<keyof typeof zh, string>

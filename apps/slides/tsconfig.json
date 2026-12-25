@@ -14,6 +14,10 @@
       "@genoffice/pptx-engine/background-promote": [
         "../../packages/pptx-engine/src/background-promote.ts"
       ],
+      "@genoffice/pptx-engine/transition-kinds": [
+        "../../packages/pptx-engine/src/transition-kinds.ts"
+      ],
+      "@genoffice/pptx-engine/chart-subkind": ["../../packages/pptx-engine/src/chart-subkind.ts"],
       "@genoffice/pptx-ops": ["../../packages/pptx-ops/src/index.ts"],
       "@genoffice/pptx-ops/op-docs": ["../../packages/pptx-ops/src/op-docs.ts"],
       "@genoffice/pptx-ops/font-size": ["../../packages/pptx-ops/src/font-size.ts"],
