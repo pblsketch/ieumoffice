@@ -2194,9 +2194,9 @@
 - **왜 중요한가.** 스캔은 묶음이 남아 다시 만들 수 있다. PDF 도구의 결과(합치기 등)는 원본에서 다시 만들어야 한다.
 - **지금 못 푸는 이유.** 열자마자 사본을 쓰면 큰 PDF 전체를 다시 base64로 보내 이번에 줄인 메모리가 도로 커진다. 결과 파일을 디스크에서 바로 복구 폴더로 옮기는 길이 필요하다.
 
-## 모바일(Android): 함께 쓰는 PC 코드의 `toBlob`은 아직 부를 때마다 4초를 기다린다
+## 모바일(Android): 함께 쓰는 PC 코드의 `toBlob`은 아직 부를 때마다 4초를 기다릴 수 있다
 
-- **조건.** 화면에 움직이는 것이 없을 때 모바일 앱이 PC 코드로 그림을 만든다. 마인드맵을 PNG나 PDF로 내보낼 때(`apps/mindmap/src/renderer/export/render.ts`의 `snapshotPng`)가 그렇다. 아래는 모바일 코드에서 import로 닿는 것만 확인했고, 앱에서 실제로 불리는지는 보지 않았다: `apps/pdf/src/renderer/ai-read/render-page.ts`, `apps/pdf/src/renderer/ocr-layer.tsx`, `apps/docs/src/renderer/file-actions.ts`, `apps/docs/src/renderer/odt-label-png.ts`, `packages/docx-engine/src/tiff.ts`, `packages/docx-engine/src/vendor/emf-converter/index.mjs`, `packages/ui/src/print-layout/overlay-render.ts`.
-- **보이는 것.** 한 번에 4초쯤 더 걸린다(원인은 `docs/engineering-notes.md`의 "모바일 메모리와 꺼짐"). 마인드맵은 저장할 때도 미리보기 그림을 같은 길로 만들고 4초까지만 기다리므로(`editors/mindmap/exportMap.ts`의 `THUMBNAIL_TIMEOUT_MS`), 코드로 보면 저장이 4초 늦어지고 파일에 미리보기 그림이 빠진다. 기기에서 확인하지 않았다.
-- **왜 중요한가.** 저장은 자주 하는 일이라, 맞다면 마인드맵을 고칠 때마다 느리다.
-- **지금 못 푸는 이유.** 모바일 화면 쪽 호출은 2026-12-25에 `canvasToBlob`으로 바꿨지만, 이 코드는 PC 앱과 함께 쓰는 것이라 이번에는 고치지 않기로 했다. 모바일 쪽에서 `snapshotPng`을 부르는 동안 프레임을 이어 거는 길이 있다.
+- **조건.** 화면에 움직이는 것이 없을 때 모바일 앱이 PC 코드로 그림을 만든다. 모바일 코드에서 import로 닿는 것만 확인했고, 앱에서 실제로 불리는지는 보지 않았다: `apps/pdf/src/renderer/ai-read/render-page.ts`, `apps/pdf/src/renderer/ocr-layer.tsx`, `apps/docs/src/renderer/file-actions.ts`, `apps/docs/src/renderer/odt-label-png.ts`, `packages/docx-engine/src/tiff.ts`, `packages/docx-engine/src/vendor/emf-converter/index.mjs`, `packages/ui/src/print-layout/overlay-render.ts`. 마인드맵의 저장과 내보내기는 2026-12-25에 고쳤다.
+- **보이는 것.** 불린다면 그림 하나에 4초쯤 더 걸린다(원인은 `docs/engineering-notes.md`의 "모바일 메모리와 꺼짐").
+- **왜 중요한가.** 그림이 여럿인 문서에서는 그 수만큼 늘어난다.
+- **지금 못 푸는 이유.** PC 앱과 함께 쓰는 코드라 이번에는 고치지 않기로 했다. 불리는 것이 확인되면 모바일의 부르는 자리를 `withFrames`로 감싼다.
