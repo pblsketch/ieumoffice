@@ -441,6 +441,35 @@ describe('the recording', () => {
     expect(page.api.command).toHaveBeenCalledWith(order)
   })
 
+  it('lets a person try another microphone when nothing is heard', async () => {
+    const notices = [{ type: 'no-sound' } as const]
+    const [usb, headset] = [
+      { id: 'u', name: 'USB 마이크' },
+      { id: 'h', name: '헤드셋' },
+    ]
+    const now = (change: Parameters<typeof statusOf>[0]) => {
+      const { screen: _screen, items: _items, ...live } = recordingOf()
+      return say(() => page.status({ ...live, status: statusOf({ noSound: true, ...change }) }))
+    }
+    await show(recordingOf({ status: statusOf({ noSound: true, notices }) }))
+    // Nothing else is plugged in, or the recorder is an old one.
+    expect(host.textContent).not.toContain('다른 마이크 써 보기')
+
+    await now({ notices, others: [usb!, headset!], pick: null })
+    await click('USB 마이크')
+    expect(page.api.command).toHaveBeenCalledWith({ type: 'pick', device: 'u' })
+    await now({ notices, others: [usb!, headset!], pick: { device: usb!, silent: false } })
+    expect(host.textContent).toContain('USB 마이크 확인 중입니다. 말해 보세요.')
+    expect([button('USB 마이크').disabled, button('헤드셋').disabled]).toEqual([true, false])
+    await now({ notices, others: [usb!, headset!], pick: { device: usb!, silent: true } })
+    expect(host.textContent).toContain('USB 마이크에서도 소리가 들어오지 않습니다.')
+    expect(button('USB 마이크').disabled).toBe(false)
+
+    await now({ noSound: false, others: [], pick: null, microphone: headset! })
+    expect(host.textContent).not.toContain('다른 마이크 써 보기')
+    expect(host.textContent).toContain('마이크가 바뀌었습니다. 지금은 헤드셋입니다.')
+  })
+
   it('does not go on by itself after a long sleep', async () => {
     const notices = [{ type: 'ask-after-sleep', lengthMs: 3_600_000 } as const]
     await show(recordingOf({ status: statusOf({ state: 'asking', notices }) }))

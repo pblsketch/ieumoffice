@@ -19,6 +19,7 @@ Catatan suara merekam rapat, wawancara, atau kuliah dan mengubahnya menjadi teks
 | Anda bekerja di tab lain, atau menutup tab atau jendela dan memilih **Terus merekam** | Berlanjut. Tombol **Sedang merekam** di atas membawa Anda kembali.                                                |
 | Aplikasi mogok                                                                        | Berlanjut, dan aplikasi terbuka lagi.                                                                             |
 | Mikrofon terlepas                                                                     | Berlanjut dengan mikrofon lain, dan Anda diberi tahu yang mana.                                                   |
+| Tidak ada suara dari mikrofon                                                         | Terus berjalan, dan Anda diberi tahu. Di pemberitahuan itu Anda dapat mencoba mikrofon lain.                      |
 | Komputer tidur, atau Anda menutup laptop                                              | Berhenti. Jika komputer aktif lagi dalam 10 menit, perekaman berlanjut sendiri. Setelah itu, Anda ditanya dahulu. |
 | Komputer dimatikan                                                                    | Berakhir. Yang terekam sampai saat itu tetap ada.                                                                 |
 | Disk penuh                                                                            | Disimpan lalu berakhir. Sebelumnya Anda diberi peringatan.                                                        |

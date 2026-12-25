@@ -104,6 +104,9 @@ export const pl = {
   stays:
     'Nagrywanie trwa, gdy pracujesz w innych kartach. Nawet jeśli aplikacja ulegnie awarii, dźwięk do tej chwili pozostanie.',
   microphoneNow: 'Mikrofon się zmienił. Teraz to {name}.',
+  otherMicrophones: 'Wypróbuj inny mikrofon',
+  tryingMicrophone: 'Sprawdzanie: {name}. Powiedz coś.',
+  silentToo: 'Z mikrofonu {name} też nie dochodzi dźwięk.',
   writingHere: 'Zapisywanie na tym komputerze',
   notWriting: 'Dźwięk nie jest zapisywany',
   freeSpace: 'Wolne: {size}',

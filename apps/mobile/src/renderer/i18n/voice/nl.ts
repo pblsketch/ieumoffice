@@ -72,6 +72,9 @@ export const nl = {
   voiceNoticeNotRecording: 'Een gesprek of een andere app gebruikt de microfoon.',
   voiceNoticeOpenApp: 'Houd de app open om te blijven opnemen.',
   voiceNoticeNoSound: 'Er komt geen geluid van de microfoon. De opname gaat door.',
+  voiceOtherMicrophones: 'Een andere microfoon proberen',
+  voiceTryingMicrophone: '{name} wordt gecontroleerd. Zeg iets.',
+  voiceSilentToo: 'Ook van {name} komt geen geluid.',
   voiceNoticeNoSpeech: 'Er is al 30 minuten niet gesproken. Ben je nog aan het opnemen?',
   voiceNoticePausedLong: 'De opname is al 30 minuten gepauzeerd. Doorgaan of beëindigen?',
   voiceNoticeDiskLow:

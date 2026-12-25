@@ -19,6 +19,7 @@ A voice note records a meeting, an interview or a lecture and turns it into text
 | You work in another tab, or close the tab or the window and choose **Keep recording** | Goes on. The **Recording** button at the top brings you back.                                                  |
 | The app crashes                                                                       | Goes on, and the app opens again.                                                                              |
 | The microphone is unplugged                                                           | Goes on with another microphone, and you are told which one.                                                   |
+| No sound comes from the microphone                                                    | Goes on, and you are told. In that notice you can try another microphone.                                      |
 | The computer goes to sleep, or you close the laptop                                   | Stops. It starts again by itself when the computer wakes up within 10 minutes. After that you are asked first. |
 | The computer shuts down                                                               | Ends. What was recorded until then is kept.                                                                    |
 | The disk is full                                                                      | Ends, and is saved. You are warned before that.                                                                |

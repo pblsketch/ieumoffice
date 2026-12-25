@@ -74,6 +74,9 @@ export const es = {
   voiceNoticeNotRecording: 'Una llamada u otra aplicación está usando el micrófono.',
   voiceNoticeOpenApp: 'Mantén la aplicación abierta para seguir grabando.',
   voiceNoticeNoSound: 'No llega sonido del micrófono. La grabación sigue.',
+  voiceOtherMicrophones: 'Probar otro micrófono',
+  voiceTryingMicrophone: 'Comprobando {name}. Di algo.',
+  voiceSilentToo: 'Tampoco llega sonido de {name}.',
   voiceNoticeNoSpeech: 'Nadie ha hablado en 30 minutos. ¿Sigues grabando?',
   voiceNoticePausedLong: 'La grabación lleva 30 minutos en pausa. ¿Seguir grabando o terminar?',
   voiceNoticeDiskLow:

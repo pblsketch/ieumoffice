@@ -19,6 +19,7 @@ Ghi chú giọng nói ghi lại cuộc họp, buổi phỏng vấn hoặc bài g
 | Bạn làm việc ở thẻ khác, hoặc đóng thẻ hay cửa sổ và chọn **Tiếp tục ghi âm** | Tiếp tục. Nút **Đang ghi âm** ở phía trên đưa bạn trở lại.                                        |
 | Ứng dụng bị treo                                                              | Tiếp tục, và ứng dụng tự mở lại.                                                                  |
 | Micrô bị rút ra                                                               | Tiếp tục bằng micrô khác và cho bạn biết đó là micrô nào.                                         |
+| Không có âm thanh từ micrô                                                    | Vẫn tiếp tục và báo cho bạn biết. Trong thông báo đó, bạn có thể thử micrô khác.                  |
 | Máy tính ngủ, hoặc bạn gập máy xách tay                                       | Dừng. Nếu máy thức dậy trong vòng 10 phút, bản ghi tự tiếp tục. Sau đó thì bạn sẽ được hỏi trước. |
 | Máy tính tắt                                                                  | Kết thúc. Phần đã ghi đến lúc đó vẫn còn.                                                         |
 | Ổ đĩa đầy                                                                     | Được lưu rồi kết thúc. Bạn được cảnh báo trước đó.                                                |

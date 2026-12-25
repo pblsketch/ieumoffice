@@ -111,6 +111,9 @@ export const de = {
   stays:
     'Die Aufnahme läuft weiter, während du in anderen Tabs arbeitest. Auch wenn die App abstürzt, bleibt der Ton bis dahin erhalten.',
   microphoneNow: 'Das Mikrofon hat gewechselt. Jetzt ist es {name}.',
+  otherMicrophones: 'Anderes Mikrofon ausprobieren',
+  tryingMicrophone: '{name} wird geprüft. Sag etwas.',
+  silentToo: 'Auch von {name} kommt kein Ton.',
   writingHere: 'Wird auf diesem Computer gespeichert',
   notWriting: 'Es wird kein Ton gespeichert',
   freeSpace: '{size} frei',
