@@ -96,6 +96,9 @@ export async function noteToXlsx(
   return joinChunks(chunks)
 }
 
+/** Hebrew and Arabic. */
+const RIGHT_TO_LEFT = /[\u0590-\u08ff]/
+
 function sheet({ columns, rows }: Table, isShown: boolean): string {
   const row = (at: number, cells: string[]) => `<row r="${at}">${cells.join('')}</row>`
   const head = columns.map(({ name }, i) => cell(name, `${LETTERS[i]}1`, STYLE.head))
@@ -107,7 +110,9 @@ function sheet({ columns, rows }: Table, isShown: boolean): string {
   )
   return (
     `${HEAD}<worksheet xmlns="${MAIN}"><sheetViews>` +
-    `<sheetView${isShown ? ' tabSelected="1"' : ''} workbookViewId="0">` +
+    // Where one reads from the right, the first column stands there.
+    `<sheetView${RIGHT_TO_LEFT.test(columns[0]!.name) ? ' rightToLeft="1"' : ''}` +
+    `${isShown ? ' tabSelected="1"' : ''} workbookViewId="0">` +
     // The head stays in sight.
     '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' +
     columns
