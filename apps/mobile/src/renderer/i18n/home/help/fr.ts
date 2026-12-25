@@ -91,6 +91,16 @@ export const fr = {
   homeHelpInkBody14:
     'Pour vous déplacer à l’aide de petites images des pages, touchez [Vignettes de pages]. Dans une fenêtre d’au moins 840 px de large, c’est un bouton en haut, et les images restent ouvertes à côté du document pendant que vous lisez et écrivez. Sur un écran plus étroit, il se trouve dans [⋯]. L’écriture pas encore enregistrée apparaît aussi sur les images.',
 
+  homeHelpScanTextTitle: 'Texte des PDF numérisés',
+  homeHelpScanTextBody1:
+    'Les pages d’un PDF numérisé sont des images : au début, on ne peut ni rechercher ni copier leur texte. Quand vous regardez une page numérisée, un avis s’affiche une fois en haut. Touchez [Reconnaître le texte] pour lire de la page affichée jusqu’à la fin. Vous pouvez continuer à consulter le document pendant ce temps.',
+  homeHelpScanTextBody2:
+    'Si vous avez fermé l’avis, touchez [⋯] > [Reconnaître le texte des pages numérisées]. Une fois le texte lu, vous pouvez le rechercher, le sélectionner d’un appui long, le copier et interroger l’IA.',
+  homeHelpScanTextBody3:
+    'Le texte est lu uniquement sur cet appareil. Sur Android, le modèle de reconnaissance est téléchargé une seule fois par Internet.',
+  homeHelpScanTextBody4:
+    'La lecture seule ne change pas le fichier. Quand vous enregistrez une modification ou utilisez « Enregistrer sous », le texte est aussi ajouté au fichier, de façon invisible. Cela ne fonctionne pas dans les documents protégés par mot de passe.',
+
   homeHelpFeedbackTitle: 'Envoyer un commentaire',
   homeHelpFeedbackBody:
     "Le questionnaire s'ouvre dans votre navigateur. Les informations ci-dessous sont copiées dans le presse-papiers pour que vous puissiez les coller dans le questionnaire. L'application n'envoie rien elle-même et le contenu des documents n'est jamais inclus.",

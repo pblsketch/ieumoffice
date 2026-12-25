@@ -26,7 +26,7 @@ export interface PdfKindDeps {
   /** Replaces the edit frame with the bare viewer and these options (view-only tests). */
   readonly documentOptions?: PdfDocumentOptions
   /** Options of the edit frame (tests: feature slots, the recovery clock). */
-  readonly edit?: Pick<PdfEditDocumentOptions, 'features' | 'now' | 'engine'>
+  readonly edit?: Pick<PdfEditDocumentOptions, 'features' | 'now' | 'engine' | 'ocr'>
 }
 
 const OPEN_ERROR_KEYS: Record<PdfOpenErrorKind, MobileStringKey> = {
@@ -129,9 +129,11 @@ export function createPdfEditorKind(deps: PdfKindDeps = {}): EditorKind {
             get: () => current.readOnlyReason === null,
             enumerable: true,
           })
+          const stop = doc.dispose
           return Object.assign(doc, {
             // closed or replaced: free the PDF.js document and the engine worker (PDFium)
             dispose: () => {
+              stop?.()
               release()
               void import('./engine').then((engine) => engine.disposePdfEngine())
             },

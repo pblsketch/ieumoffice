@@ -87,6 +87,16 @@ export const en = {
   homeHelpInkBody14:
     'To move around by small pictures of the pages, tap [Page thumbnails]. In a window 840px wide or wider it is a button at the top, and the pictures stay open beside the document while you read and write. On a narrower screen it is in [⋯]. Handwriting you have not saved yet shows in the pictures too.',
 
+  homeHelpScanTextTitle: 'Text in scanned PDFs',
+  homeHelpScanTextBody1:
+    'The pages of a scanned PDF are pictures, so at first you cannot search or copy their text. When you look at a scanned page, a notice appears once at the top. Tap [Recognize text] to read from the page you are on to the end. You can keep reading the document meanwhile.',
+  homeHelpScanTextBody2:
+    'If you closed the notice, tap [⋯] > [Recognize text on scanned pages]. Once the text has been read, you can search it, press and hold to select and copy it, and ask the AI about it.',
+  homeHelpScanTextBody3:
+    'The text is read only on this device. On Android, the recognition model is downloaded once over the internet.',
+  homeHelpScanTextBody4:
+    'Reading alone does not change the file. When you save a change or use "Save As", the text goes into the file too, invisibly. This does not work in password-protected documents.',
+
   homeHelpFeedbackTitle: 'Send feedback',
   homeHelpFeedbackBody:
     'The survey opens in your browser. The details below are copied to the clipboard so you can paste them into the survey. The app sends nothing itself, and document contents are never included.',

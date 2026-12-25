@@ -36,6 +36,7 @@ import {
 } from '../features/form/formModel'
 import { pageDisplaySize } from '../features/pages/pageOps'
 import { pdfPageGeom, type PdfOpenedDocument } from '../view'
+import { indexWithOcr, ocrPagesOf } from '../ocr/ocrPages'
 import type { PdfAiEnv } from './createAiRun'
 
 /** Author of everything the AI writes into notes (PC `aiApi`). */
@@ -239,13 +240,21 @@ export function createMobilePdfAiDeps(env: PdfAiEnv, options: MobilePdfDepsOptio
       const reason = model().readOnlyReason
       return reason === 'encrypted' || reason === 'damaged'
     },
-    ocrText: () => null,
+    // asked only for a page without text; one that was not read says on screen what can be done
+    ocrText: (pageIndex) => {
+      const text = ocrPagesOf(model()).get(pageIndex)?.data.entry.text ?? null
+      if (text === null) env.wantText?.(pageIndex)
+      return text
+    },
     // the text selection of the highlighter stays in its feature; questions name the passage
     selection: () => null,
     pendingSummary: () => pendingSummaryOf(edits()),
     annotationSummary: () => annotationSummaryOf(edits(), factsOf(model()).counts),
     outline: () => factsOf(model()).outline,
-    searchIndex: () => model().searchIndex.get(model().proxy),
+    searchIndex: () => {
+      const current = model()
+      return current.searchIndex.get(current.proxy).then((index) => indexWithOcr(current, index))
+    },
     isDeleted: (i) => edits().deleted.has(i),
     gotoPage: (page) => {
       const index = page - 1

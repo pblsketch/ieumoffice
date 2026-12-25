@@ -92,6 +92,16 @@ export const es = {
   homeHelpInkBody14:
     'Para moverte viendo imágenes pequeñas de las páginas, toca [Miniaturas de página]. En una ventana de 840 px de ancho o más es un botón de la parte superior, y las imágenes quedan abiertas junto al documento mientras lees y escribes. En una pantalla más estrecha está en [⋯]. La escritura que aún no has guardado también se ve en las imágenes.',
 
+  homeHelpScanTextTitle: 'Texto de los PDF escaneados',
+  homeHelpScanTextBody1:
+    'Las páginas de un PDF escaneado son imágenes, así que al principio no se puede buscar ni copiar su texto. Al ver una página escaneada aparece un aviso una vez en la parte superior. Toca [Reconocer texto] para leer desde la página actual hasta el final. Mientras tanto puedes seguir viendo el documento.',
+  homeHelpScanTextBody2:
+    'Si cerraste el aviso, toca [⋯] > [Reconocer texto de páginas escaneadas]. Cuando se haya leído el texto, podrás buscarlo, mantener pulsado para seleccionarlo y copiarlo, y preguntar a la IA.',
+  homeHelpScanTextBody3:
+    'El texto se lee solo en este dispositivo. En Android, el modelo de reconocimiento se descarga una vez por internet.',
+  homeHelpScanTextBody4:
+    'Leer el texto no cambia el archivo. Cuando guardas un cambio o usas «Guardar como», el texto también se añade al archivo de forma invisible. No funciona en documentos protegidos con contraseña.',
+
   homeHelpFeedbackTitle: 'Enviar comentarios',
   homeHelpFeedbackBody:
     'La encuesta se abre en el navegador. Los datos de abajo se copian al portapapeles para que los pegues en la encuesta. La aplicación no envía nada por sí misma y el contenido de los documentos nunca se incluye.',
