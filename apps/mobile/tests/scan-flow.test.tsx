@@ -204,6 +204,24 @@ function makeInMemoryDraftStore() {
       return draft
     },
   )
+  /** Quarter turns are the only thing these tests do to several pages. */
+  const batchUpdatePages = vi.fn(async (_h: HomeHost, _id: string, pageIds: readonly string[]) => {
+    draft = {
+      ...draft!,
+      pages: draft!.pages.map((p) =>
+        pageIds.includes(p.id)
+          ? {
+              ...p,
+              settings: {
+                ...p.settings,
+                rotation90: ((p.settings.rotation90 + 90) % 360) as ScanRotation90,
+              },
+            }
+          : p,
+      ),
+    }
+    return draft
+  })
   const deletePages = vi.fn(async (_h: HomeHost, _draftId: string, pageIds: readonly string[]) => {
     const rm = new Set(pageIds)
     draft = { ...draft!, pages: draft!.pages.filter((p) => !rm.has(p.id)) }
@@ -274,6 +292,7 @@ function makeInMemoryDraftStore() {
       addPhotoToDraft,
       reorderPages,
       updatePageSettings,
+      batchUpdatePages,
       deletePages,
       thumbnailDraftPage,
       renderDraftPage,
@@ -436,7 +455,7 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
     expect(byTestId('scan-review-step')).not.toBeNull()
 
     // Closing review releases the lock and preserves the draft (does not delete it).
-    clickEl(byTestId('scan-review-cancel'))
+    clickEl(byTestId('scan-back-btn'))
     await flush()
     expect(store.spies.closeDraft).toHaveBeenCalledTimes(1)
     expect(store.spies.deleteDraft).not.toHaveBeenCalled()
@@ -477,6 +496,7 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
     expect(launchScanner).not.toHaveBeenCalled()
     expect(store.spies.addPhotoToDraft).toHaveBeenCalledTimes(1)
     expect(byTestId('scan-review-step')).not.toBeNull()
+    clickEl(byTestId('scan-review-next'))
     // OCR switch is disabled and text-only formats are disabled when ML Kit is bypassed.
     expect(byTestId('scan-ocr-switch')).toHaveProperty('disabled', true)
     expect(byTestId('scan-format-txt')).toHaveProperty('disabled', true)
@@ -511,7 +531,8 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
 
     expect(byTestId('scan-notice-sheet')).toBeNull()
     expect(launchScanner).toHaveBeenCalledTimes(1)
-    expect(byTestId('scan-review-step')?.textContent).toContain('iOS 16 이상에서 한국어 글자 인식')
+    clickEl(byTestId('scan-review-next'))
+    expect(byTestId('scan-output-step')?.textContent).toContain('iOS 16 이상에서 한국어 글자 인식')
   })
 
   it('shows unavailable fallback for permission denied and supports photo import with OCR', async () => {
@@ -540,6 +561,7 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
 
     expect(store.spies.addPhotoToDraft).toHaveBeenCalledTimes(1)
     expect(byTestId('scan-review-step')).not.toBeNull()
+    clickEl(byTestId('scan-review-next'))
     // On-device OCR stays enabled for imported photos.
     expect(byTestId('scan-ocr-switch')).toHaveProperty('disabled', false)
     expect(byTestId('scan-ocr-switch')).toHaveProperty('checked', true)
@@ -577,35 +599,43 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
     clickEl(byTestId('scan-home-doc'))
     await flush()
 
-    expect(document.querySelectorAll('.scan-thumb-btn')).toHaveLength(2)
+    const pageCount = () => document.querySelectorAll('button.scan-page-btn').length
+    expect(pageCount()).toBe(2)
 
-    // Rotate page 0 -> 90 deg via draft bridge
-    clickEl(byTestId('scan-page-rotate'))
+    // Rotate the first page, then move it behind the second
+    clickEl(byTestId('scan-multiselect-toggle'))
+    clickEl(byTestId('scan-thumb-0'))
+    clickEl(byTestId('scan-batch-rotate'))
     await flush()
-    expect(byTestId('scan-thumb-0')?.querySelector('img')?.getAttribute('data-rot')).toBe('90')
-
-    // Move page 0 right -> becomes page 1
+    expect(store.getDraft()!.pages[0]!.settings.rotation90).toBe(90)
     clickEl(byTestId('scan-page-move-next'))
     await flush()
-    expect(byTestId('scan-thumb-1')?.getAttribute('aria-current')).toBe('true')
+    expect(store.getDraft()!.pages[1]!.settings.rotation90).toBe(90)
+    clickEl(byTestId('scan-select-close'))
 
     // Scan more appends page 3 into the same draft
+    clickEl(byTestId('scan-add-pages'))
     clickEl(byTestId('scan-add-more'))
     await flush()
-    expect(document.querySelectorAll('.scan-thumb-btn')).toHaveLength(3)
+    expect(pageCount()).toBe(3)
 
-    // Delete selected page
-    clickEl(byTestId('scan-page-delete'))
+    // Delete a page from its editor, which asks first
+    clickEl(byTestId('scan-thumb-2'))
+    clickEl(byTestId('scan-editor-delete'))
+    expect(byTestId('scan-delete-pages-confirm')?.textContent).toContain('3쪽을 지울까요?')
+    clickEl(byTestId('scan-delete-pages-confirm')?.querySelectorAll('button')[1] ?? null)
     await flush()
-    expect(document.querySelectorAll('.scan-thumb-btn')).toHaveLength(2)
+    expect(pageCount()).toBe(2)
+    expect(byTestId('scan-page-editor')).toBeNull()
 
+    clickEl(byTestId('scan-review-next'))
     // Format JPEG disables OCR switch
     clickEl(byTestId('scan-format-jpeg'))
     await flush()
     expect(byTestId('scan-ocr-switch')).toHaveProperty('checked', false)
     expect(byTestId('scan-ocr-switch')).toHaveProperty('disabled', true)
 
-    // Format TXT forces OCR switch on + disabled, and no-text returns to review with notice
+    // Format TXT forces OCR switch on + disabled, and no-text returns here with a notice
     clickEl(byTestId('scan-format-txt'))
     await flush()
     expect(byTestId('scan-ocr-switch')).toHaveProperty('checked', true)
@@ -616,22 +646,20 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
     expect(byTestId('scan-review-error')?.textContent).toContain('글자를 찾지 못했습니다')
   })
 
-  it('offers image-only PDF fallback when offline OCR model is not downloaded', async () => {
+  it('tells that the recognition model is downloading, tries again, or goes on without it', async () => {
     const { host } = makeFakeHost()
     const store = makeInMemoryDraftStore()
-    let attempt = 0
-    const buildOutput = vi.fn(async (opts) => {
-      attempt += 1
-      if (attempt === 1) return { ok: false as const, reason: 'offline-ocr' as const }
-      expect(opts.ocrEnabled).toBe(false)
-      return {
-        ok: true as const,
-        files: [
-          { name: 'offline.pdf', mime: 'application/pdf' as const, bytes: new Uint8Array([9]) },
-        ],
-      }
-    })
-
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    const buildOutput = vi.fn(async (opts: { ocrEnabled: boolean }) =>
+      opts.ocrEnabled
+        ? { ok: false as const, reason: 'offline-ocr' as const }
+        : {
+            ok: true as const,
+            files: [
+              { name: 'a.pdf', mime: 'application/pdf' as const, bytes: new Uint8Array([9]) },
+            ],
+          },
+    )
     mountScan(host, {
       ...store.env,
       checkCapability: async () => IOS16_CAP,
@@ -644,20 +672,34 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
       buildOutput,
     })
     await flush()
-
     clickEl(byTestId('scan-home-doc'))
     await flush()
-
+    clickEl(byTestId('scan-review-next'))
     clickEl(byTestId('scan-review-create'))
     await flush()
-    expect(byTestId('scan-offline-ocr-confirm')).not.toBeNull()
+    const dialog = () => byTestId('scan-offline-ocr-confirm')
+    const button = (name: string) =>
+      [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === name) ?? null
+    expect(dialog()?.textContent).toContain('내려받고 있어요')
 
-    // Confirm creating PDF without OCR
-    const actionBtn = byTestId('scan-offline-ocr-confirm')?.querySelectorAll('button')[1] ?? null
-    clickEl(actionBtn)
+    // The model is still not there: the same answer, with recognition still on.
+    clickEl(button('다시 시도'))
     await flush()
     expect(buildOutput).toHaveBeenCalledTimes(2)
+    expect(buildOutput.mock.calls[1]![0].ocrEnabled).toBe(true)
+    expect(dialog()).not.toBeNull()
+
+    // Without a connection it says what is missing.
+    online.mockReturnValue(false)
+    clickEl(button('다시 시도'))
+    await flush()
+    expect(dialog()?.textContent).toContain('인터넷이 필요해요')
+
+    clickEl(button('글자 인식 없이 PDF 만들기'))
+    await flush()
+    expect(buildOutput.mock.calls[3]![0].ocrEnabled).toBe(false)
     expect(byTestId('scan-result-sheet')).not.toBeNull()
+    online.mockRestore()
   })
 
   it('handles result sheet Open/Save/Share without showing legacy discard confirm', async () => {
@@ -695,11 +737,13 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
     )
     await flush()
 
-    // Save shows saved toast
+    // Save shows saved toast, and the file counts as kept from then on
+    expect(byTestId('scan-result-keep')).not.toBeNull()
     clickEl(byTestId('scan-result-save'))
     await flush()
     expect(saveCopy).toHaveBeenCalledTimes(1)
     expect(toasts).toContain('저장했습니다.')
+    expect(byTestId('scan-result-keep')).toBeNull()
 
     // Share invokes share handler
     clickEl(byTestId('scan-result-share'))
@@ -713,6 +757,116 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
       expect.objectContaining({ format: 'pdf', name: 'scan.pdf' }),
     )
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('says why scanning more failed on the review screen until the user moves on', async () => {
+    const { host } = makeFakeHost()
+    const store = makeInMemoryDraftStore()
+    const failures = [
+      { code: 'PERMISSION_DENIED', messageKey: 'mobile.scan.permissionDenied', says: '카메라를' },
+      {
+        code: 'NETWORK_ERROR',
+        messageKey: 'mobile.scan.offlineModelRequired',
+        says: '인터넷이 필요해요',
+      },
+      { code: 'INVALID_ARGUMENT', messageKey: 'mobile.scan.unsupported', says: '쓸 수 없어요' },
+    ] as const
+    let failure: (typeof failures)[number] | null = null
+    mountScan(host, {
+      ...store.env,
+      checkCapability: async () => IOS16_CAP,
+      listDrafts: async () => [],
+      discardSession: async () => ({ ok: true }),
+      launchScanner: async () => {
+        if (failure) {
+          throw new MobileCommandError({
+            code: failure.code,
+            messageKey: failure.messageKey,
+            detail: 'test',
+          })
+        }
+        return {
+          sessionId: 'sess',
+          pages: [{ pageId: 'p1', width: 1000, height: 1400, thumbBase64: '' }],
+        }
+      },
+    })
+    await flush()
+    clickEl(byTestId('scan-home-doc'))
+    await flush()
+    expect(byTestId('scan-review-step')).not.toBeNull()
+    expect(byTestId('scan-more-failure')).toBeNull()
+
+    for (const next of failures) {
+      failure = next
+      clickEl(byTestId('scan-add-pages'))
+      clickEl(byTestId('scan-add-more'))
+      await flush()
+      expect(byTestId('scan-review-step'), next.code).not.toBeNull()
+      expect(byTestId('scan-more-failure')?.textContent ?? '', next.code).toContain(next.says)
+    }
+
+    // Doing something else takes it away.
+    clickEl(byTestId('scan-page-rotate'))
+    await flush()
+    expect(byTestId('scan-more-failure')).toBeNull()
+
+    // So does the next scan that works.
+    clickEl(byTestId('scan-add-pages'))
+    clickEl(byTestId('scan-add-more'))
+    await flush()
+    expect(byTestId('scan-more-failure')).not.toBeNull()
+    failure = null
+    clickEl(byTestId('scan-add-pages'))
+    clickEl(byTestId('scan-add-more'))
+    await flush()
+    expect(byTestId('scan-more-failure')).toBeNull()
+    expect(byTestId('scan-thumb-1')).not.toBeNull()
+  })
+
+  it('goes back one step at a time: result, file settings, pages, start', async () => {
+    const { host } = makeFakeHost()
+    const store = makeInMemoryDraftStore()
+    mountScan(host, {
+      ...store.env,
+      checkCapability: async () => IOS16_CAP,
+      listDrafts: async () => [],
+      launchScanner: async () => ({
+        sessionId: 'sess-back',
+        pages: [{ pageId: 'page-001.jpg', width: 1000, height: 1400, thumbBase64: '' }],
+      }),
+      discardSession: async () => ({ ok: true }),
+      buildOutput: async () => ({
+        ok: true,
+        files: [{ name: 'a.pdf', mime: 'application/pdf', bytes: new Uint8Array([9]) }],
+      }),
+    })
+    await flush()
+    clickEl(byTestId('scan-home-doc'))
+    await flush()
+    clickEl(byTestId('scan-review-next'))
+    clickEl(byTestId('scan-review-create'))
+    await flush()
+    expect(byTestId('scan-result-sheet')).not.toBeNull()
+    for (const step of ['scan-output-step', 'scan-review-step', 'scan-home-step']) {
+      clickEl(byTestId('scan-back-btn'))
+      await flush()
+      expect(byTestId('scan-result-sheet')).toBeNull()
+      expect(byTestId(step), step).not.toBeNull()
+    }
+    expect(store.spies.deleteDraft).not.toHaveBeenCalled()
+  })
+
+  it('fills the progress bar by the pages done, not to the end at once', async () => {
+    const { host } = makeFakeHost()
+    mountScan(host, {
+      initialPhase: 'processing',
+      initialCapability: IOS16_CAP,
+      initialProgress: { stage: 'ocr', done: 3, total: 12 },
+    })
+    await flush()
+    const bar = byTestId('scan-processing')!.querySelector('[role="progressbar"]')
+    expect(bar?.getAttribute('aria-valuenow')).toBe('25')
   })
 
   it('shows offline scanner fallback when native scanner throws offlineModelRequired', async () => {
@@ -838,19 +992,20 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
     await flush()
 
     // Start first build.
+    clickEl(byTestId('scan-review-next'))
     clickEl(byTestId('scan-review-create'))
     await flush()
     expect(runs).toHaveLength(1)
     expect(byTestId('scan-processing')).not.toBeNull()
 
-    // Stop first build and return to review while run #1 promise is still pending.
+    // Stop first build and return to its settings while run #1 promise is still pending.
     clickEl(byTestId('scan-stop-btn'))
     await flush()
     const confirmStop = byTestId('scan-stop-confirm')?.querySelectorAll('button')[1] ?? null
     clickEl(confirmStop)
     await flush()
     expect(runs[0]!.signal?.aborted).toBe(true)
-    expect(byTestId('scan-review-step')).not.toBeNull()
+    expect(byTestId('scan-output-step')).not.toBeNull()
 
     // Immediately start second build.
     clickEl(byTestId('scan-review-create'))
@@ -866,7 +1021,7 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
     })
     await flush()
     expect(byTestId('scan-processing')).not.toBeNull()
-    expect(byTestId('scan-review-step')).toBeNull()
+    expect(byTestId('scan-output-step')).toBeNull()
 
     // Run #2 finishes cleanly -> result sheet opens with run #2's file.
     act(() => {
@@ -1096,6 +1251,8 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
     clickEl(byTestId('scan-home-doc'))
     await flush()
 
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    clickEl(byTestId('scan-review-next'))
     for (const fmtId of ['scan-format-txt', 'scan-format-md'] as const) {
       clickEl(byTestId(fmtId))
       await flush()
@@ -1137,6 +1294,7 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
     clickEl(byTestId('scan-home-doc'))
     await flush()
 
+    clickEl(byTestId('scan-review-next'))
     clickEl(byTestId('scan-format-jpeg'))
     await flush()
     clickEl(byTestId('scan-review-create'))
@@ -1201,11 +1359,18 @@ describe('V2 ScanFlow UI and flows (draft-backed)', () => {
     clickEl(byTestId('scan-home-doc'))
     await flush()
 
-    expect(launchScanner).toHaveBeenCalledWith(host, {})
+    // Where the pages belong goes along: the app may be stopped before it can add them.
+    expect(launchScanner).toHaveBeenCalledWith(host, {
+      target: { defaultName: expect.any(String) },
+    })
+    clickEl(byTestId('scan-add-pages'))
     clickEl(byTestId('scan-add-more'))
     await flush()
-    expect(launchScanner).toHaveBeenLastCalledWith(host, {})
+    expect(launchScanner).toHaveBeenLastCalledWith(host, {
+      target: { draftId: expect.any(String), defaultName: expect.any(String) },
+    })
 
+    clickEl(byTestId('scan-review-next'))
     clickEl(byTestId('scan-format-txt'))
     await flush()
     clickEl(byTestId('scan-review-create'))

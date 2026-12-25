@@ -6,7 +6,6 @@ export const zh = {
   scanQualityOriginal: '原始画质',
   scanQualityBalanced: '标准',
   scanQualityCompact: '较小',
-  scanQualityEstimate: '预计大小：约 {size}',
   scanRecentNamesLabel: '最近名称',
   scanCopyAllText: '复制全部文字',
   scanCopiedTextToast: '已复制所有页面的文字。',
@@ -16,4 +15,8 @@ export const zh = {
   scanDeleteAfterExportKeep: '保留',
   scanErrStorageFull: '存储空间不足。扫描组仍保留在设备中。',
   scanErrCopyFailed: '无法复制文字。',
+  scanMakeFile: '生成文件',
+  scanSizeAbout: '约 {size}',
+  scanResultKeep: '尚未保存。保存或分享后文件才会保留。',
+  scanOcrModelLoading: '正在下载文字识别模型。请保持联网，稍后再试。',
 } as const

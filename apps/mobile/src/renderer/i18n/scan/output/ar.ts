@@ -7,7 +7,6 @@ export const ar = {
   scanQualityOriginal: 'الجودة الأصلية',
   scanQualityBalanced: 'متوازنة',
   scanQualityCompact: 'صغيرة',
-  scanQualityEstimate: 'الحجم التقديري: ~{size}',
   scanRecentNamesLabel: 'الأسماء الأخيرة',
   scanCopyAllText: 'نسخ كل النص',
   scanCopiedTextToast: 'تم نسخ النص من جميع الصفحات.',
@@ -17,4 +16,9 @@ export const ar = {
   scanDeleteAfterExportKeep: 'إبقاء',
   scanErrStorageFull: 'مساحة التخزين غير كافية. لا تزال مجموعتك محفوظة.',
   scanErrCopyFailed: 'تعذر نسخ النص.',
+  scanMakeFile: 'إنشاء ملف',
+  scanSizeAbout: 'حوالي {size}',
+  scanResultKeep: 'لم يُحفظ بعد. احفظ الملف أو شاركه للاحتفاظ به.',
+  scanOcrModelLoading:
+    'يجري تنزيل نموذج التعرف على النص. ابقَ متصلاً بالإنترنت وحاول مجدداً بعد قليل.',
 } as const satisfies Record<keyof typeof zh, string>

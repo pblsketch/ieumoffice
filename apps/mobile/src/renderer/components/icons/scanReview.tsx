@@ -23,17 +23,6 @@ export function ScanCropIcon(props: IconProps) {
   )
 }
 
-/** Fine rotation angle dial outline. */
-export function ScanFineRotateIcon(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M4.5 16.5h15" />
-      <path d="M7.5 16.5L16.5 7.5" />
-      <path d="M12 16.5a4.5 4.5 0 0 0-1.3-3.2" />
-    </SvgIcon>
-  )
-}
-
 /** Look / tone adjustment sliders outline. */
 export function ScanLookIcon(props: IconProps) {
   return (
@@ -57,32 +46,11 @@ export function ScanResetIcon(props: IconProps) {
   )
 }
 
-/** Multi-select checklist square outline. */
-export function ScanMultiSelectIcon(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <rect x="4" y="4" width="13" height="13" rx="2" />
-      <path d="M7.5 10.5l2 2 4-4" />
-      <path d="M8.5 20H18a2 2 0 0 0 2-2V8.5" />
-    </SvgIcon>
-  )
-}
-
 /** Checkmark outline for selected items and apply actions. */
 export function ScanCheckIcon(props: IconProps) {
   return (
     <SvgIcon {...props}>
       <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </SvgIcon>
-  )
-}
-
-/** Page expand / edit pencil-in-frame outline. */
-export function ScanEditPageIcon(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M15.5 4.5l4 4L9 19H5v-4L15.5 4.5z" />
-      <path d="M13 7l4 4" />
     </SvgIcon>
   )
 }

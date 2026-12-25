@@ -11,9 +11,6 @@ export const ru = {
   scanHomeDraftDelete: 'Удалить',
   scanHomeDraftDeleteConfirm: 'Удалить «{name}» навсегда? Это действие нельзя отменить.',
   scanHomeDraftDeletedToast: 'Набор сканов удалён.',
-  scanHomeEmptyTitle: 'Нет незавершённых сканов.',
-  scanHomeEmptyBody:
-    'Начните сканирование документа или импортируйте фото выше — черновики сохранятся здесь.',
   scanHomeMlKitDeclinedHint:
     'Уведомление сканера Google отклонено: «Документ» импортирует фото, а распознавание текста отключено.',
   scanStorageTitle: 'Незавершённые сканы',
@@ -29,4 +26,15 @@ export const ru = {
   scanStorageDeleteAllPartial: 'Освобождено {size}. Оставлено {remaining} используемых наборов.',
   scanStorageDeleteAllBusy:
     'Нельзя удалить {remaining} наборов сканов, которые сейчас используются.',
+  scanHomeNewHeading: 'Новое сканирование',
+  scanHomeActionDocumentDesc: 'Снимайте бумажные страницы по одной',
+  scanHomeActionBookDesc: 'Разделяет разворот и выравнивает изгиб',
+  scanHomeActionPhotosDesc: 'Выберите несколько снимков из галереи',
+  scanHomeKeepHint:
+    'Отсканированные страницы остаются на этом устройстве как набор: можно закрыть и продолжить позже.',
+  scanHomeDraftPageOne: '1 стр.',
+  scanRecovered: 'Приложение закрылось во время сканирования. Страниц сохранено в «{name}»: {n}.',
+  scanRecoveredInsert:
+    'Приложение закрылось до вставки страниц в PDF. Страниц сохранено в «{name}»: {n}.',
+  scanRecoveredUnread: 'Страниц не удалось прочитать: {n}.',
 } as const satisfies Record<keyof typeof zh, string>

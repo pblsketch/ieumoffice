@@ -1,24 +1,18 @@
 import type { zh } from './zh'
 
 export const es = {
-  scanAddDocument: 'Seguir escaneando — Documento',
-  scanAddBook: 'Seguir escaneando — Libro',
   scanDiscardDraft: 'Descartar lote',
   scanDiscardDraftConfirm:
     '¿Eliminar este lote y todas las páginas escaneadas? Esta acción no se puede deshacer.',
   scanDiscardDraftAction: 'Descartar',
-  scanMultiSelect: 'Seleccionar páginas',
-  scanMultiSelectDone: 'Listo',
   scanMultiSelectCount: '{n} seleccionadas',
   scanSelectAll: 'Seleccionar todo',
   scanDeselectAll: 'Deseleccionar todo',
-  scanBatchRotate: 'Girar 90°',
   scanBatchLook: 'Aspecto',
   scanBatchDelete: 'Eliminar',
-  scanEditPage: 'Ver en grande y editar',
   scanEditorTitle: 'Página {n} de {total}',
   scanEditorReset: 'Restablecer',
-  scanEditorTabCrop: 'Recortar de nuevo',
+  scanEditorTabCrop: 'Recortar',
   scanEditorTabRotate: 'Girar',
   scanEditorTabLook: 'Aspecto',
   scanCropApply: 'Aplicar recorte',
@@ -55,4 +49,21 @@ export const es = {
   scanErrDraftCorruptTitle: 'Este lote está dañado.',
   scanErrDraftCorruptBody: 'No se pudo leer el archivo.',
   scanDraftAlreadyOpenToast: 'Se cambió al lote que ya estaba abierto.',
+  scanSelect: 'Seleccionar',
+  scanAddPages: 'Añadir páginas',
+  scanBundleMenu: 'Menú del lote',
+  scanMoveEarlierShort: 'Antes',
+  scanMoveLaterShort: 'Después',
+  scanMovedStatus: 'Movido a la página {n}',
+  scanFlagSummary: 'Páginas por revisar: {n}',
+  scanFlagShowFirst: 'Ver',
+  scanDeletePageConfirm: '¿Eliminar la página {n}? Esta acción no se puede deshacer.',
+  scanDeletePagesConfirm:
+    '¿Eliminar las páginas seleccionadas ({n})? Esta acción no se puede deshacer.',
+  scanDeleteLastPagesConfirm:
+    'Al eliminar todas las páginas también se elimina el lote. ¿Eliminarlo?',
+  scanEditorHeading: 'Editar página',
+  scanToolDone: 'Listo',
+  scanCropWhole: 'Imagen completa',
+  scanSourceReadFailed: 'No se pudo leer la foto original.',
 } as const satisfies Record<keyof typeof zh, string>

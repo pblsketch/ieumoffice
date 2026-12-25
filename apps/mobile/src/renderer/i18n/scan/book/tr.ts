@@ -1,7 +1,7 @@
 import type { zh } from './zh'
 
 export const tr = {
-  scanBookTabSource: 'Kaynak',
+  scanBookTabSource: 'Kitap',
   scanBookKindLabel: 'İşleme türü',
   scanBookKindDocument: 'Belge',
   scanBookKindBook: 'Kitap',
@@ -13,13 +13,12 @@ export const tr = {
   scanBookOrderRightFirst: 'Önce sağ',
   scanBookFingerTitle: 'Parmak silme',
   scanBookFingerHint: 'Sayfa kenarlarını tutan parmakları temizler.',
-  scanBookSplitLabel: 'Ayırma çizgisi',
-  scanBookSplitAdjust: 'Ayırma çizgisini ayarla',
-  scanBookSplitApply: 'Çizgiyi uygula',
-  scanBookSplitReset: 'Ortala',
   scanBookSplitHandleTop: 'Üst ayırma çizgisi tutamacı',
   scanBookSplitHandleCenter: 'Orta ayırma çizgisi tutamacı',
   scanBookSplitHandleBottom: 'Alt ayırma çizgisi tutamacı',
   scanBookErrPermissionDenied:
     'Kamera izni gerekiyor. Lütfen cihaz ayarlarından kamera erişimine izin verin.',
+  scanBookScope: 'Bu fotoğraftan çıkan {a}. ve {b}. sayfalara uygulanır.',
+  scanBookApply: 'Uygula',
+  scanSplitCenter: 'Çizgiyi ortala',
 } as const satisfies Record<keyof typeof zh, string>

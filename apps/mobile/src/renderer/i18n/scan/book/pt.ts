@@ -1,7 +1,7 @@
 import type { zh } from './zh'
 
 export const pt = {
-  scanBookTabSource: 'Origem',
+  scanBookTabSource: 'Livro',
   scanBookKindLabel: 'Tipo de processamento',
   scanBookKindDocument: 'Documento',
   scanBookKindBook: 'Livro',
@@ -13,13 +13,12 @@ export const pt = {
   scanBookOrderRightFirst: 'Direita primeiro',
   scanBookFingerTitle: 'Remover dedos',
   scanBookFingerHint: 'Remove os dedos que seguram as bordas da página.',
-  scanBookSplitLabel: 'Linha divisória',
-  scanBookSplitAdjust: 'Ajustar linha divisória',
-  scanBookSplitApply: 'Aplicar linha divisória',
-  scanBookSplitReset: 'Centralizar',
   scanBookSplitHandleTop: 'Alça superior da linha divisória',
   scanBookSplitHandleCenter: 'Alça central da linha divisória',
   scanBookSplitHandleBottom: 'Alça inferior da linha divisória',
   scanBookErrPermissionDenied:
     'Permissão da câmera necessária. Permita o acesso nas configurações do dispositivo.',
+  scanBookScope: 'Aplica-se às páginas {a} e {b}, que vêm desta foto.',
+  scanBookApply: 'Aplicar',
+  scanSplitCenter: 'Centralizar linha',
 } as const satisfies Record<keyof typeof zh, string>

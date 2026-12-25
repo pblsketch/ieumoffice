@@ -1,7 +1,7 @@
 import type { zh } from './zh'
 
 export const cs = {
-  scanBookTabSource: 'Zdroj',
+  scanBookTabSource: 'Kniha',
   scanBookKindLabel: 'Typ zpracování',
   scanBookKindDocument: 'Dokument',
   scanBookKindBook: 'Kniha',
@@ -13,13 +13,12 @@ export const cs = {
   scanBookOrderRightFirst: 'Nejprve pravá',
   scanBookFingerTitle: 'Odstranění prstů',
   scanBookFingerHint: 'Odstraní prsty přidržující okraje stránky.',
-  scanBookSplitLabel: 'Dělicí čára',
-  scanBookSplitAdjust: 'Upravit dělicí čáru',
-  scanBookSplitApply: 'Použít rozdělení',
-  scanBookSplitReset: 'Vystředit',
   scanBookSplitHandleTop: 'Horní úchyt dělicí čáry',
   scanBookSplitHandleCenter: 'Střední úchyt dělicí čáry',
   scanBookSplitHandleBottom: 'Dolní úchyt dělicí čáry',
   scanBookErrPermissionDenied:
     'Je vyžadováno oprávnění k fotoaparátu. Povolte přístup v nastavení zařízení.',
+  scanBookScope: 'Platí pro stránky {a} a {b}, které pocházejí z této fotky.',
+  scanBookApply: 'Použít',
+  scanSplitCenter: 'Čáru na střed',
 } as const satisfies Record<keyof typeof zh, string>

@@ -1,24 +1,18 @@
 import type { zh } from './zh'
 
 export const de = {
-  scanAddDocument: 'Weiter scannen — Dokument',
-  scanAddBook: 'Weiter scannen — Buch',
   scanDiscardDraft: 'Stapel verwerfen',
   scanDiscardDraftConfirm:
     'Diesen Stapel und alle gescannten Seiten löschen? Dies kann nicht rückgängig gemacht werden.',
   scanDiscardDraftAction: 'Verwerfen',
-  scanMultiSelect: 'Seiten auswählen',
-  scanMultiSelectDone: 'Fertig',
   scanMultiSelectCount: '{n} ausgewählt',
   scanSelectAll: 'Alle auswählen',
   scanDeselectAll: 'Auswahl aufheben',
-  scanBatchRotate: 'Um 90° drehen',
   scanBatchLook: 'Ansicht',
   scanBatchDelete: 'Löschen',
-  scanEditPage: 'Vergrößern und bearbeiten',
   scanEditorTitle: 'Seite {n} von {total}',
   scanEditorReset: 'Zurücksetzen',
-  scanEditorTabCrop: 'Neu zuschneiden',
+  scanEditorTabCrop: 'Zuschneiden',
   scanEditorTabRotate: 'Drehen',
   scanEditorTabLook: 'Ansicht',
   scanCropApply: 'Zuschnitt anwenden',
@@ -57,4 +51,21 @@ export const de = {
   scanErrDraftCorruptTitle: 'Dieser Stapel ist beschädigt.',
   scanErrDraftCorruptBody: 'Die Datei konnte nicht gelesen werden.',
   scanDraftAlreadyOpenToast: 'Zum bereits geöffneten Stapel gewechselt.',
+  scanSelect: 'Auswählen',
+  scanAddPages: 'Seiten hinzufügen',
+  scanBundleMenu: 'Stapelmenü',
+  scanMoveEarlierShort: 'Nach vorn',
+  scanMoveLaterShort: 'Nach hinten',
+  scanMovedStatus: 'Auf Seite {n} verschoben',
+  scanFlagSummary: 'Zu prüfende Seiten: {n}',
+  scanFlagShowFirst: 'Anzeigen',
+  scanDeletePageConfirm: 'Seite {n} löschen? Dies kann nicht rückgängig gemacht werden.',
+  scanDeletePagesConfirm:
+    'Ausgewählte Seiten ({n}) löschen? Dies kann nicht rückgängig gemacht werden.',
+  scanDeleteLastPagesConfirm:
+    'Wenn alle Seiten gelöscht werden, wird auch der Stapel gelöscht. Löschen?',
+  scanEditorHeading: 'Seite bearbeiten',
+  scanToolDone: 'Fertig',
+  scanCropWhole: 'Ganzes Bild',
+  scanSourceReadFailed: 'Das Originalbild konnte nicht gelesen werden.',
 } as const satisfies Record<keyof typeof zh, string>

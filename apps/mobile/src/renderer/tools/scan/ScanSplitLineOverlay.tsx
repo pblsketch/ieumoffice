@@ -1,14 +1,14 @@
 /**
- * Interactive spread split-line adjustment overlay over the untouched original source image
- * (spec section 6.2).
+ * The untouched original source image with the line that splits an open book (spec section
+ * 6.2). The line belongs to the book settings around it, which keep it until [Apply].
  *
  * Renders the vertical/tilted spine split line with top, center, and bottom draggable handles
  * (48px touch targets + keyboard nudging), clamping coordinates strictly inside (0, 1).
  */
 import type { ScanSplitLine } from '@genoffice/mobile-bridge/scan'
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { Button } from '../../ds'
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useMobileLocale } from '../../i18n'
+import { usePictureStage } from './pictureStage'
 
 export type SplitHandleKey = 'top' | 'center' | 'bottom'
 
@@ -48,30 +48,28 @@ export interface ScanSplitLineOverlayProps {
   readonly imageUrl: string
   readonly imageWidth: number
   readonly imageHeight: number
-  readonly initialSplit: ScanSplitLine | null | undefined
+  /** Null leaves the line out: the picture is one page. */
+  readonly split: ScanSplitLine | null
   readonly disabled?: boolean
-  readonly onApply: (split: ScanSplitLine) => void
-  readonly onCancel: () => void
+  readonly onChange: (split: ScanSplitLine) => void
 }
 
 export function ScanSplitLineOverlay({
   imageUrl,
   imageWidth,
   imageHeight,
-  initialSplit,
+  split: line,
   disabled = false,
-  onApply,
-  onCancel,
+  onChange,
 }: ScanSplitLineOverlayProps) {
   const { t } = useMobileLocale()
   const stageRef = useRef<HTMLDivElement | null>(null)
+  const { wrapRef, stageStyle, onPictureLoad } = usePictureStage(imageWidth, imageHeight)
   const dragOriginRef = useRef<{
     readonly startNx: number
     readonly startLine: ScanSplitLine
   } | null>(null)
-  const [split, setSplit] = useState<ScanSplitLine>(() =>
-    initialSplit ? clampSplitLine(initialSplit) : DEFAULT_SPLIT_LINE,
-  )
+  const split = clampSplitLine(line ?? DEFAULT_SPLIT_LINE)
   const [activeHandle, setActiveHandle] = useState<SplitHandleKey | null>(null)
 
   const normalizedXFromClient = (clientX: number): number | null => {
@@ -99,12 +97,12 @@ export function ScanSplitLineOverlay({
     const nx = normalizedXFromClient(e.clientX)
     if (nx === null) return
     if (handle === 'top') {
-      setSplit((prev) => clampSplitLine({ topX: nx, bottomX: prev.bottomX }))
+      onChange(clampSplitLine({ topX: nx, bottomX: split.bottomX }))
     } else if (handle === 'bottom') {
-      setSplit((prev) => clampSplitLine({ topX: prev.topX, bottomX: nx }))
+      onChange(clampSplitLine({ topX: split.topX, bottomX: nx }))
     } else if (dragOriginRef.current) {
       const delta = nx - dragOriginRef.current.startNx
-      setSplit(shiftSplitLine(dragOriginRef.current.startLine, delta))
+      onChange(shiftSplitLine(dragOriginRef.current.startLine, delta))
     }
   }
 
@@ -119,132 +117,101 @@ export function ScanSplitLineOverlay({
   const handleKeyDown = (handle: SplitHandleKey, e: KeyboardEvent<HTMLButtonElement>) => {
     if (disabled) return
     const step = e.shiftKey ? 0.05 : 0.01
-    let delta = 0
-    if (e.key === 'ArrowLeft') delta = -step
-    else if (e.key === 'ArrowRight') delta = step
-    else return
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    const delta = e.key === 'ArrowLeft' ? -step : step
     e.preventDefault()
-    setSplit((prev) => {
-      if (handle === 'top') {
-        return clampSplitLine({ topX: prev.topX + delta, bottomX: prev.bottomX })
-      }
-      if (handle === 'bottom') {
-        return clampSplitLine({ topX: prev.topX, bottomX: prev.bottomX + delta })
-      }
-      return shiftSplitLine(prev, delta)
-    })
+    if (handle === 'top') {
+      onChange(clampSplitLine({ topX: split.topX + delta, bottomX: split.bottomX }))
+    } else if (handle === 'bottom') {
+      onChange(clampSplitLine({ topX: split.topX, bottomX: split.bottomX + delta }))
+    } else {
+      onChange(shiftSplitLine(split, delta))
+    }
   }
 
   const centerX = (split.topX + split.bottomX) / 2
-  const aspectStyle: CSSProperties =
-    imageWidth > 0 && imageHeight > 0 ? { aspectRatio: `${imageWidth} / ${imageHeight}` } : {}
-  const isCentered = Math.abs(split.topX - 0.5) < 0.001 && Math.abs(split.bottomX - 0.5) < 0.001
 
   return (
     <div className="scan-split-workspace" data-testid="scan-split-overlay">
-      <div className="scan-split-stage-wrap">
-        <div ref={stageRef} className="scan-split-stage" style={aspectStyle}>
+      <div ref={wrapRef} className="scan-split-stage-wrap">
+        <div ref={stageRef} className="scan-split-stage" style={stageStyle}>
           <img
             src={imageUrl}
             alt=""
             className="scan-split-source-img"
             draggable={false}
+            onLoad={onPictureLoad}
             data-testid="scan-split-source-img"
           />
-          <svg
-            className="scan-split-svg"
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <line
-              className="scan-split-line"
-              x1={split.topX * 100}
-              y1={0}
-              x2={split.bottomX * 100}
-              y2={100}
-            />
-          </svg>
+          {line && (
+            <>
+              <svg
+                className="scan-split-svg"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <line
+                  className="scan-split-line"
+                  x1={split.topX * 100}
+                  y1={0}
+                  x2={split.bottomX * 100}
+                  y2={100}
+                />
+              </svg>
 
-          <button
-            type="button"
-            className="scan-split-handle"
-            aria-label={t('scanBookSplitHandleTop')}
-            aria-pressed={activeHandle === 'top'}
-            disabled={disabled}
-            style={{ left: `${split.topX * 100}%`, top: '0%' }}
-            data-testid="scan-split-handle-top"
-            onPointerDown={(e) => handlePointerDown('top', e)}
-            onPointerMove={(e) => handlePointerMove('top', e)}
-            onPointerUp={(e) => handlePointerUp('top', e)}
-            onPointerCancel={(e) => handlePointerUp('top', e)}
-            onKeyDown={(e) => handleKeyDown('top', e)}
-          >
-            <span className="scan-split-handle-dot" aria-hidden="true" />
-          </button>
+              <button
+                type="button"
+                className="scan-split-handle"
+                aria-label={t('scanBookSplitHandleTop')}
+                aria-pressed={activeHandle === 'top'}
+                disabled={disabled}
+                style={{ left: `${split.topX * 100}%`, top: '0%' }}
+                data-testid="scan-split-handle-top"
+                onPointerDown={(e) => handlePointerDown('top', e)}
+                onPointerMove={(e) => handlePointerMove('top', e)}
+                onPointerUp={(e) => handlePointerUp('top', e)}
+                onPointerCancel={(e) => handlePointerUp('top', e)}
+                onKeyDown={(e) => handleKeyDown('top', e)}
+              >
+                <span className="scan-split-handle-dot" aria-hidden="true" />
+              </button>
 
-          <button
-            type="button"
-            className="scan-split-handle"
-            aria-label={t('scanBookSplitHandleCenter')}
-            aria-pressed={activeHandle === 'center'}
-            disabled={disabled}
-            style={{ left: `${centerX * 100}%`, top: '50%' }}
-            data-testid="scan-split-handle-center"
-            onPointerDown={(e) => handlePointerDown('center', e)}
-            onPointerMove={(e) => handlePointerMove('center', e)}
-            onPointerUp={(e) => handlePointerUp('center', e)}
-            onPointerCancel={(e) => handlePointerUp('center', e)}
-            onKeyDown={(e) => handleKeyDown('center', e)}
-          >
-            <span className="scan-split-handle-center-bar" aria-hidden="true" />
-          </button>
+              <button
+                type="button"
+                className="scan-split-handle"
+                aria-label={t('scanBookSplitHandleCenter')}
+                aria-pressed={activeHandle === 'center'}
+                disabled={disabled}
+                style={{ left: `${centerX * 100}%`, top: '50%' }}
+                data-testid="scan-split-handle-center"
+                onPointerDown={(e) => handlePointerDown('center', e)}
+                onPointerMove={(e) => handlePointerMove('center', e)}
+                onPointerUp={(e) => handlePointerUp('center', e)}
+                onPointerCancel={(e) => handlePointerUp('center', e)}
+                onKeyDown={(e) => handleKeyDown('center', e)}
+              >
+                <span className="scan-split-handle-center-bar" aria-hidden="true" />
+              </button>
 
-          <button
-            type="button"
-            className="scan-split-handle"
-            aria-label={t('scanBookSplitHandleBottom')}
-            aria-pressed={activeHandle === 'bottom'}
-            disabled={disabled}
-            style={{ left: `${split.bottomX * 100}%`, top: '100%' }}
-            data-testid="scan-split-handle-bottom"
-            onPointerDown={(e) => handlePointerDown('bottom', e)}
-            onPointerMove={(e) => handlePointerMove('bottom', e)}
-            onPointerUp={(e) => handlePointerUp('bottom', e)}
-            onPointerCancel={(e) => handlePointerUp('bottom', e)}
-            onKeyDown={(e) => handleKeyDown('bottom', e)}
-          >
-            <span className="scan-split-handle-dot" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      <div className="scan-split-actions">
-        <Button
-          variant="ghost"
-          disabled={disabled || isCentered}
-          onClick={() => setSplit(DEFAULT_SPLIT_LINE)}
-          data-testid="scan-split-reset"
-        >
-          {t('scanBookSplitReset')}
-        </Button>
-        <div className="scan-split-actions-right">
-          <Button
-            variant="secondary"
-            disabled={disabled}
-            onClick={onCancel}
-            data-testid="scan-split-cancel"
-          >
-            {t('scanNoticeCancel')}
-          </Button>
-          <Button
-            variant="primary"
-            disabled={disabled}
-            onClick={() => onApply(clampSplitLine(split))}
-            data-testid="scan-split-apply"
-          >
-            {t('scanBookSplitApply')}
-          </Button>
+              <button
+                type="button"
+                className="scan-split-handle"
+                aria-label={t('scanBookSplitHandleBottom')}
+                aria-pressed={activeHandle === 'bottom'}
+                disabled={disabled}
+                style={{ left: `${split.bottomX * 100}%`, top: '100%' }}
+                data-testid="scan-split-handle-bottom"
+                onPointerDown={(e) => handlePointerDown('bottom', e)}
+                onPointerMove={(e) => handlePointerMove('bottom', e)}
+                onPointerUp={(e) => handlePointerUp('bottom', e)}
+                onPointerCancel={(e) => handlePointerUp('bottom', e)}
+                onKeyDown={(e) => handleKeyDown('bottom', e)}
+              >
+                <span className="scan-split-handle-dot" aria-hidden="true" />
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

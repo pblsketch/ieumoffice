@@ -11,9 +11,6 @@ export const vi = {
   scanHomeDraftDelete: 'Xóa',
   scanHomeDraftDeleteConfirm: 'Xóa vĩnh viễn "{name}"? Thao tác này không thể hoàn tác.',
   scanHomeDraftDeletedToast: 'Đã xóa bộ quét.',
-  scanHomeEmptyTitle: 'Chưa có bản quét đang làm.',
-  scanHomeEmptyBody:
-    'Bắt đầu quét tài liệu hoặc nhập ảnh ở trên, tiến trình của bạn sẽ được lưu tại đây.',
   scanHomeMlKitDeclinedHint:
     'Đã từ chối thông báo trình quét Google: Tài liệu sẽ nhập ảnh và nhận dạng chữ đã tắt.',
   scanStorageTitle: 'Bản quét đang làm',
@@ -27,4 +24,15 @@ export const vi = {
   scanHomeDraftDeleteBusy: 'Không thể xóa gói quét đang mở hoặc đang chụp.',
   scanStorageDeleteAllPartial: 'Đã giải phóng {size}. Giữ lại {remaining} gói đang sử dụng.',
   scanStorageDeleteAllBusy: 'Không thể xóa {remaining} gói quét đang được sử dụng.',
+  scanHomeNewHeading: 'Quét mới',
+  scanHomeActionDocumentDesc: 'Chụp từng trang giấy một',
+  scanHomeActionBookDesc: 'Tách hai trang đang mở và làm phẳng chỗ cong',
+  scanHomeActionPhotosDesc: 'Chọn nhiều ảnh từ thư viện',
+  scanHomeKeepHint:
+    'Các trang đã quét được giữ trên thiết bị này thành tập, bạn có thể đóng và làm tiếp sau.',
+  scanHomeDraftPageOne: '1 trang',
+  scanRecovered: 'Ứng dụng đã đóng khi đang quét. Đã giữ {n} trang trong "{name}".',
+  scanRecoveredInsert:
+    'Ứng dụng đã đóng trước khi chèn trang vào PDF. Đã giữ {n} trang trong "{name}".',
+  scanRecoveredUnread: 'Không đọc được {n} trang.',
 } as const satisfies Record<keyof typeof zh, string>

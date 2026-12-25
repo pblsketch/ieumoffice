@@ -11,9 +11,6 @@ export const ms = {
   scanHomeDraftDelete: 'Padam',
   scanHomeDraftDeleteConfirm: 'Padam "{name}" secara kekal? Tindakan ini tidak boleh dibuat asal.',
   scanHomeDraftDeletedToast: 'Himpunan imbasan dipadam.',
-  scanHomeEmptyTitle: 'Tiada imbasan dalam proses.',
-  scanHomeEmptyBody:
-    'Mula mengimbas dokumen atau import foto di atas dan kerja anda akan kekal di sini.',
   scanHomeMlKitDeclinedHint:
     'Notis pengimbas Google ditolak: Dokumen mengimport foto dan pengecaman teks dimatikan.',
   scanStorageTitle: 'Imbasan dalam proses',
@@ -30,4 +27,15 @@ export const ms = {
     '{size} dikosongkan. {remaining} himpunan yang sedang digunakan dikekalkan.',
   scanStorageDeleteAllBusy:
     'Tidak dapat memadamkan {remaining} himpunan imbasan yang sedang digunakan.',
+  scanHomeNewHeading: 'Imbasan baharu',
+  scanHomeActionDocumentDesc: 'Tangkap halaman kertas satu demi satu',
+  scanHomeActionBookDesc: 'Memisahkan dua halaman dan meratakan lengkungan',
+  scanHomeActionPhotosDesc: 'Pilih beberapa gambar daripada galeri',
+  scanHomeKeepHint:
+    'Halaman yang diimbas kekal pada peranti ini sebagai berkas, jadi anda boleh menutup dan menyambung kemudian.',
+  scanHomeDraftPageOne: '1 halaman',
+  scanRecovered: 'Aplikasi tertutup semasa mengimbas. Halaman yang disimpan dalam "{name}": {n}.',
+  scanRecoveredInsert:
+    'Aplikasi tertutup sebelum halaman disisipkan ke dalam PDF. Halaman yang disimpan dalam "{name}": {n}.',
+  scanRecoveredUnread: 'Halaman yang tidak dapat dibaca: {n}.',
 } as const satisfies Record<keyof typeof zh, string>

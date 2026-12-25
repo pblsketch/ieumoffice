@@ -30,8 +30,11 @@ import {
   nextNumberedScanName,
   saveScanOutputPrefs,
 } from '../src/renderer/tools/scan/scanOutputPrefs'
-import { resolveScanOcrSwitchState } from '../src/renderer/tools/scan/ScanOutputOptions'
-import { scanBuildFailureErrorKey } from '../src/renderer/tools/scan/scanOutputActions'
+import { resolveScanOcrSwitchState } from '../src/renderer/tools/scan/scanOcrSwitch'
+import {
+  ocrModelMissingKey,
+  scanBuildFailureErrorKey,
+} from '../src/renderer/tools/scan/scanOutputActions'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -274,7 +277,10 @@ describe('scanOutputPrefs pure helpers', () => {
     ).toEqual({ checked: false, disabled: true, hintKey: 'scanOcrHintMlKitSkipped' })
 
     expect(scanBuildFailureErrorKey('no-text')).toBe('scanErrNoText')
-    expect(scanBuildFailureErrorKey('offline-ocr')).toBe('scanOfflineOcrMessage')
+    // a missing model is on its way when there is a connection
+    expect(ocrModelMissingKey(true)).toBe('scanOcrModelLoading')
+    expect(ocrModelMissingKey(false)).toBe('scanOfflineOcrMessage')
+    expect(scanBuildFailureErrorKey('offline-ocr')).toBe('scanOcrModelLoading')
     expect(scanBuildFailureErrorKey('storage-full')).toBe('scanErrStorageFull')
     expect(scanBuildFailureErrorKey('too-large')).toBe('scanErrTooLarge')
     expect(scanBuildFailureErrorKey('failed')).toBe('scanErrFailed')
@@ -319,7 +325,7 @@ describe('scan output settings UI, recent names, and quality/paper plumbing', ()
     })
 
     const { container } = mountScan(host, {
-      initialPhase: 'review',
+      initialPhase: 'output',
       initialCapability: IOS16_CAP,
       initialDraft: draft,
       renameDraft,
@@ -330,13 +336,16 @@ describe('scan output settings UI, recent names, and quality/paper plumbing', ()
     })
     await flush()
 
+    // The rows say the values; a press opens the choices in a sheet
+    expect(byTestId('scan-paper-row')?.textContent).toContain('A4')
+    expect(byTestId('scan-quality-row')?.textContent).toMatch(/원래 화질 · 약 [\d.]+MB/)
+    clickEl(byTestId('scan-paper-row'))
+
     // All 7 paper choices present with A4 selected initially
     for (const p of ['image', 'A4', 'A3', 'A5', 'B5', 'Letter', 'Legal']) {
       expect(byTestId(`scan-paper-${p}`)).not.toBeNull()
     }
     expect(byTestId('scan-paper-A4')?.getAttribute('aria-checked')).toBe('true')
-    expect(byTestId('scan-quality-original')?.getAttribute('aria-checked')).toBe('true')
-    expect(byTestId('scan-quality-estimate')?.textContent).toBeTruthy()
 
     // Recent name chips appear and clicking one fills max+1
     expect(byTestId('scan-recent-names')).not.toBeNull()
@@ -345,9 +354,16 @@ describe('scan output settings UI, recent names, and quality/paper plumbing', ()
     const input = container.querySelector<HTMLInputElement>('[data-testid="scan-filename-input"]')
     expect(input?.value).toBe('수학 학습지 3')
 
-    // Pick B5 and Compact quality
+    // Pick B5 and Compact quality; each choice closes its sheet
     clickEl(byTestId('scan-paper-B5'))
+    expect(byTestId('scan-paper-sheet')).toBeNull()
+    clickEl(byTestId('scan-quality-row'))
+    expect(byTestId('scan-quality-original')?.getAttribute('aria-checked')).toBe('true')
+    for (const q of ['original', 'balanced', 'compact']) {
+      expect(byTestId(`scan-quality-${q}`)?.textContent, q).toContain('약 ')
+    }
     clickEl(byTestId('scan-quality-compact'))
+    expect(byTestId('scan-quality-sheet')).toBeNull()
     await flush()
 
     expect(loadScanOutputPrefs()).toEqual({
@@ -401,7 +417,7 @@ describe('scan output settings UI, recent names, and quality/paper plumbing', ()
     })
 
     mountScan(host, {
-      initialPhase: 'review',
+      initialPhase: 'output',
       initialCapability: IOS16_CAP,
       initialDraft: draft,
       renderDraftPage,
@@ -412,8 +428,11 @@ describe('scan output settings UI, recent names, and quality/paper plumbing', ()
     await flush()
 
     expect(byTestId('scan-format-jpeg')?.getAttribute('aria-checked')).toBe('true')
-    expect(byTestId('scan-paper-group')).toBeNull() // hidden for JPEG
-    expect(byTestId('scan-quality-balanced')?.getAttribute('aria-checked')).toBe('true')
+    expect(byTestId('scan-paper-row')).toBeNull() // no paper for JPEG
+    expect(byTestId('scan-quality-row')?.textContent).toContain('보통')
+    clickEl(byTestId('scan-format-txt'))
+    expect(byTestId('scan-quality-row')).toBeNull() // no picture in a text file
+    clickEl(byTestId('scan-format-jpeg'))
 
     clickEl(byTestId('scan-review-create'))
     await flush()
@@ -558,7 +577,7 @@ describe('scan result sheet: copy all text, Ask AI, post-export delete prompt, e
     })
     const onClose = vi.fn()
 
-    // Start in review with OCR turned OFF, build image-only PDF, then tap [Ask AI].
+    // Start with OCR turned OFF, build image-only PDF, then tap [Ask AI].
     saveScanOutputPrefs({ format: 'pdf', paper: 'A4', quality: 'original', ocrEnabled: false })
     let buildCalls = 0
     const twoStageBuild = vi.fn(async (opts) => {
@@ -578,7 +597,7 @@ describe('scan result sheet: copy all text, Ask AI, post-export delete prompt, e
     mountScan(
       host,
       {
-        initialPhase: 'review',
+        initialPhase: 'output',
         initialCapability: IOS16_CAP,
         initialDraft: draft,
         buildOutput: twoStageBuild,
@@ -744,7 +763,7 @@ describe('scan result sheet: copy all text, Ask AI, post-export delete prompt, e
 
     // 1. Storage full during build
     mountScan(host, {
-      initialPhase: 'review',
+      initialPhase: 'output',
       initialCapability: IOS16_CAP,
       initialDraft: draft,
       buildOutput: async () => ({ ok: false, reason: 'storage-full' }),
@@ -841,7 +860,7 @@ describe('scan result sheet: copy all text, Ask AI, post-export delete prompt, e
     mountScan(
       host,
       {
-        initialPhase: 'review',
+        initialPhase: 'output',
         initialCapability: IOS16_CAP,
         initialDraft: draft,
         renderDraftPage,

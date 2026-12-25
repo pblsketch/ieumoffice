@@ -7,7 +7,6 @@ export const vi = {
   scanQualityOriginal: 'Gốc',
   scanQualityBalanced: 'Cân bằng',
   scanQualityCompact: 'Nhỏ gọn',
-  scanQualityEstimate: 'Dung lượng ước tính: ~{size}',
   scanRecentNamesLabel: 'Tên gần đây',
   scanCopyAllText: 'Sao chép toàn bộ chữ',
   scanCopiedTextToast: 'Đã sao chép chữ từ tất cả các trang.',
@@ -17,4 +16,9 @@ export const vi = {
   scanDeleteAfterExportKeep: 'Giữ lại',
   scanErrStorageFull: 'Không đủ dung lượng lưu trữ. Bộ quét của bạn vẫn được giữ nguyên.',
   scanErrCopyFailed: 'Không thể sao chép chữ.',
+  scanMakeFile: 'Tạo tệp',
+  scanSizeAbout: 'Khoảng {size}',
+  scanResultKeep: 'Chưa lưu. Hãy lưu hoặc chia sẻ để giữ tệp.',
+  scanOcrModelLoading:
+    'Đang tải mô hình nhận dạng văn bản. Hãy giữ kết nối mạng và thử lại sau giây lát.',
 } as const satisfies Record<keyof typeof zh, string>
