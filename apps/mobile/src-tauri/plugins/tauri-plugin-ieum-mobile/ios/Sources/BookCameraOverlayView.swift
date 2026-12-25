@@ -5,6 +5,9 @@ import UIKit
 /// using the app's design tokens.
 internal final class BookCameraOverlayView: UIView {
     private let quadFillLayer = CAShapeLayer()
+    // White under the accent lines, so that they show on dark wood and on light paper alike.
+    private let quadUnderLayer = CAShapeLayer()
+    private let spineUnderLayer = CAShapeLayer()
     private let quadStrokeLayer = CAShapeLayer()
     private let spineLayer = CAShapeLayer()
     private let flashLayer = CAShapeLayer()
@@ -42,6 +45,14 @@ internal final class BookCameraOverlayView: UIView {
         quadStrokeLayer.lineCap = .round
         quadStrokeLayer.lineJoin = .round
 
+        for under in [quadUnderLayer, spineUnderLayer] {
+            under.fillColor = nil
+            under.lineWidth = 6
+            under.lineCap = .round
+            under.lineJoin = .round
+            under.strokeColor = BookCameraTokens.docPaper.cgColor
+        }
+
         spineLayer.fillColor = nil
         spineLayer.lineWidth = 2.0
         spineLayer.lineCap = .round
@@ -51,7 +62,9 @@ internal final class BookCameraOverlayView: UIView {
         flashLayer.isHidden = true
 
         layer.addSublayer(quadFillLayer)
+        layer.addSublayer(quadUnderLayer)
         layer.addSublayer(quadStrokeLayer)
+        layer.addSublayer(spineUnderLayer)
         layer.addSublayer(spineLayer)
         layer.addSublayer(flashLayer)
 
@@ -111,7 +124,9 @@ internal final class BookCameraOverlayView: UIView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         quadFillLayer.frame = bounds
+        quadUnderLayer.frame = bounds
         quadStrokeLayer.frame = bounds
+        spineUnderLayer.frame = bounds
         spineLayer.frame = bounds
         flashLayer.frame = bounds
         CATransaction.commit()
@@ -126,7 +141,7 @@ internal final class BookCameraOverlayView: UIView {
     }
 
     private func applyColors() {
-        let accent = BookCameraTokens.accent.resolvedColor(with: traitCollection)
+        let accent = BookCameraTokens.cameraLine
         let surface = BookCameraTokens.surface.resolvedColor(with: traitCollection)
 
         CATransaction.begin()
@@ -188,9 +203,17 @@ internal final class BookCameraOverlayView: UIView {
         )
     }
 
+    private func setPaths(quads: CGPath?, spine: CGPath?) {
+        quadFillLayer.path = quads
+        quadUnderLayer.path = quads
+        quadStrokeLayer.path = quads
+        spineUnderLayer.path = spine
+        spineLayer.path = spine
+    }
+
     private func redrawPaths() {
         let rect = computeContentRect()
-        let accent = BookCameraTokens.accent.resolvedColor(with: traitCollection)
+        let accent = BookCameraTokens.cameraLine
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -198,61 +221,38 @@ internal final class BookCameraOverlayView: UIView {
         quadFillLayer.fillColor = accent.withAlphaComponent(isReady ? 0.13 : 0.06).cgColor
 
         guard rect.width > 0, rect.height > 0 else {
-            quadFillLayer.path = nil
-            quadStrokeLayer.path = nil
-            spineLayer.path = nil
+            setPaths(quads: nil, spine: nil)
             CATransaction.commit()
             return
         }
 
-        if pages.isEmpty {
-            quadFillLayer.path = nil
-            quadStrokeLayer.path = nil
-        } else {
-            let combined = UIBezierPath()
-            for quad in pages {
-                let tl = mapNormalizedPoint(u: quad.topLeft.x, v: quad.topLeft.y, in: rect)
-                let tr = mapNormalizedPoint(u: quad.topRight.x, v: quad.topRight.y, in: rect)
-                let br = mapNormalizedPoint(u: quad.bottomRight.x, v: quad.bottomRight.y, in: rect)
-                let bl = mapNormalizedPoint(u: quad.bottomLeft.x, v: quad.bottomLeft.y, in: rect)
-                combined.move(to: tl)
-                combined.addLine(to: tr)
-                combined.addLine(to: br)
-                combined.addLine(to: bl)
-                combined.close()
-            }
-            quadFillLayer.path = combined.cgPath
-            quadStrokeLayer.path = combined.cgPath
+        guard !pages.isEmpty else {
+            setPaths(quads: nil, spine: nil)
+            CATransaction.commit()
+            return
         }
 
-        if let currentSpine = spine {
-            let topU = CGFloat(max(0.0, min(1.0, currentSpine.topX)))
-            let bottomU = CGFloat(max(0.0, min(1.0, currentSpine.bottomX)))
-            let topV: CGFloat
-            let bottomV: CGFloat
-            if !pages.isEmpty {
-                var minY: CGFloat = 1.0
-                var maxY: CGFloat = 0.0
-                for quad in pages {
-                    minY = min(minY, min(quad.topLeft.y, quad.topRight.y))
-                    maxY = max(maxY, max(quad.bottomLeft.y, quad.bottomRight.y))
-                }
-                topV = minY
-                bottomV = maxY
-            } else {
-                topV = 0.0
-                bottomV = 1.0
-            }
-
-            let startPt = mapNormalizedPoint(u: topU, v: topV, in: rect)
-            let endPt = mapNormalizedPoint(u: bottomU, v: bottomV, in: rect)
-            let spinePath = UIBezierPath()
-            spinePath.move(to: startPt)
-            spinePath.addLine(to: endPt)
-            spineLayer.path = spinePath.cgPath
-        } else {
-            spineLayer.path = nil
+        let combined = UIBezierPath()
+        for quad in pages {
+            let tl = mapNormalizedPoint(u: quad.topLeft.x, v: quad.topLeft.y, in: rect)
+            let tr = mapNormalizedPoint(u: quad.topRight.x, v: quad.topRight.y, in: rect)
+            let br = mapNormalizedPoint(u: quad.bottomRight.x, v: quad.bottomRight.y, in: rect)
+            let bl = mapNormalizedPoint(u: quad.bottomLeft.x, v: quad.bottomLeft.y, in: rect)
+            combined.move(to: tl)
+            combined.addLine(to: tr)
+            combined.addLine(to: br)
+            combined.addLine(to: bl)
+            combined.close()
         }
+
+        var spinePath: UIBezierPath?
+        if let spine, let ends = bookCameraSpineEnds(pages: pages, spine: spine) {
+            let path = UIBezierPath()
+            path.move(to: mapNormalizedPoint(u: ends.top.x, v: ends.top.y, in: rect))
+            path.addLine(to: mapNormalizedPoint(u: ends.bottom.x, v: ends.bottom.y, in: rect))
+            spinePath = path
+        }
+        setPaths(quads: combined.cgPath, spine: spinePath?.cgPath)
 
         CATransaction.commit()
     }

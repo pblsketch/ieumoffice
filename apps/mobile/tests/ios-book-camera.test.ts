@@ -48,6 +48,7 @@ const IOS_LPROJ_FOR_LANG: Record<Lang, string> = {
 const CAMERA_KEY_PAIRS: readonly (readonly [string, string])[] = [
   ['scanCameraTitle', 'ieum_book_camera_title'],
   ['scanCameraClose', 'ieum_book_camera_close'],
+  ['scanCameraCloseKept', 'ieum_book_camera_close_kept'],
   ['scanCameraDone', 'ieum_book_camera_done'],
   ['scanCameraCapturedCount', 'ieum_book_camera_captured_count'],
   ['scanCameraShutter', 'ieum_book_camera_shutter'],
@@ -56,6 +57,7 @@ const CAMERA_KEY_PAIRS: readonly (readonly [string, string])[] = [
   ['scanCameraGuideMoveCloser', 'ieum_book_camera_guide_move_closer'],
   ['scanCameraGuideHoldSteady', 'ieum_book_camera_guide_hold_steady'],
   ['scanCameraGuideReady', 'ieum_book_camera_guide_ready'],
+  ['scanCameraGuideReadyAuto', 'ieum_book_camera_guide_ready_auto'],
   ['scanCameraGuideTurnPage', 'ieum_book_camera_guide_turn_page'],
   ['scanCameraLayoutLabel', 'ieum_book_camera_layout_label'],
   ['scanCameraLayoutSingle', 'ieum_book_camera_layout_single'],
@@ -63,15 +65,20 @@ const CAMERA_KEY_PAIRS: readonly (readonly [string, string])[] = [
   ['scanCameraLayoutAuto', 'ieum_book_camera_layout_auto'],
   ['scanCameraModeLabel', 'ieum_book_camera_mode_label'],
   ['scanCameraModePageTurn', 'ieum_book_camera_mode_page_turn'],
+  ['scanCameraModePageTurnDesc', 'ieum_book_camera_mode_page_turn_desc'],
   ['scanCameraModeInterval', 'ieum_book_camera_mode_interval'],
+  ['scanCameraModeIntervalDesc', 'ieum_book_camera_mode_interval_desc'],
   ['scanCameraModeManual', 'ieum_book_camera_mode_manual'],
+  ['scanCameraModeManualDesc', 'ieum_book_camera_mode_manual_desc'],
   ['scanCameraIntervalLabel', 'ieum_book_camera_interval_label'],
   ['scanCameraIntervalSeconds', 'ieum_book_camera_interval_seconds'],
+  ['scanCameraIntervalEvery', 'ieum_book_camera_interval_every'],
   ['scanCameraIntervalStart', 'ieum_book_camera_interval_start'],
   ['scanCameraIntervalPause', 'ieum_book_camera_interval_pause'],
   ['scanCameraIntervalResume', 'ieum_book_camera_interval_resume'],
   ['scanCameraIntervalCountdown', 'ieum_book_camera_interval_countdown'],
   ['scanCameraFingerLabel', 'ieum_book_camera_finger_label'],
+  ['scanCameraFingerHint', 'ieum_book_camera_finger_hint'],
   ['scanCameraOn', 'ieum_book_camera_on'],
   ['scanCameraOff', 'ieum_book_camera_off'],
   ['scanCameraOrderLabel', 'ieum_book_camera_order_label'],
@@ -85,6 +92,7 @@ const CAMERA_KEY_PAIRS: readonly (readonly [string, string])[] = [
   ['scanCameraImportPhotos', 'ieum_book_camera_import_photos'],
   ['scanCameraLowStorageTitle', 'ieum_book_camera_low_storage_title'],
   ['scanCameraLowStorageBody', 'ieum_book_camera_low_storage_body'],
+  ['scanCameraShotFailed', 'ieum_book_camera_shot_failed'],
   ['scanCameraInitError', 'ieum_book_camera_init_error'],
 ] as const
 
@@ -220,6 +228,11 @@ describe('iOS book camera design token parity with mobile web tokens', () => {
       expect(hexColors[lightKey], lightKey).toBe(expectedLight.hex)
       expect(hexColors[darkKey], darkKey).toBe(expectedDark.hex)
     }
+
+    // one value: paper is white in both themes
+    expect(hexColors.docPaperHex).toBe(
+      cssColorToRgbAlpha(resolveCssVar(webLightVars, '--m-doc-paper')).hex,
+    )
 
     const scrimLight = cssColorToRgbAlpha(resolveCssVar(webLightVars, '--m-scrim'))
     const scrimDark = cssColorToRgbAlpha(resolveCssVar(webDarkVars, '--m-scrim'))
@@ -389,5 +402,41 @@ describe('iOS book camera Swift implementation contract', () => {
     expect(vcSwift).not.toContain(
       'context.settings.captureMode == BookCameraSettingsState.modePageTurn',
     )
+  })
+
+  it('tells about every shot that was not saved', () => {
+    const vcSwift = readFileSync(join(PLUGIN_SWIFT_DIR, 'BookCameraViewController.swift'), 'utf8')
+    // each way out that throws a shot away also tells about it
+    const dropped = vcSwift.split('captureWriter.cleanupTemp(').length - 1
+    const told = vcSwift.split('reportShotFailed()').length - 1
+    expect(dropped).toBe(5)
+    expect(told).toBe(5) // three direct calls, the defer of the two others, and the function
+    expect(vcSwift).toMatch(/defer \{\s+if !saved \{ self\.reportShotFailed\(\) \}/)
+    expect(vcSwift.match(/saved = true/g)).toHaveLength(1)
+  })
+
+  it('captures nothing by itself while the settings sheet is open', () => {
+    const vcSwift = readFileSync(join(PLUGIN_SWIFT_DIR, 'BookCameraViewController.swift'), 'utf8')
+    expect(vcSwift).toContain('let busy = isCapturing || settingsOpen')
+    const tick = vcSwift.slice(vcSwift.indexOf('func handleIntervalTick()'))
+    expect(tick.indexOf('if readSettingsOpen() { return }')).toBeGreaterThan(-1)
+    expect(tick.indexOf('if readSettingsOpen() { return }')).toBeLessThan(
+      tick.indexOf('triggerCapture(.autoInterval)'),
+    )
+  })
+
+  it('measures storage again when the app becomes active, and lifts the block', () => {
+    const vcSwift = readFileSync(join(PLUGIN_SWIFT_DIR, 'BookCameraViewController.swift'), 'utf8')
+    const body = (name: string) =>
+      new RegExp(`func ${name}\\(\\) \\{\\r?\\n([\\s\\S]*?)\\r?\\n    \\}\\r?\\n`).exec(
+        vcSwift,
+      )?.[1] ?? ''
+    expect(body('handleDidBecomeActive')).toContain('liftStorageBlockIfFreed()')
+    const lift = body('liftStorageBlockIfFreed')
+    const measured = lift.indexOf('BookCameraStorageGuard.hasEnoughStorage(for: incomingDir)')
+    expect(measured).toBeGreaterThan(-1)
+    expect(lift.indexOf('storageBlocked = false')).toBeGreaterThan(measured)
+    expect(lift).toContain('alertBanner.isHidden = true')
+    expect(lift).toContain('refreshAllControls()')
   })
 })

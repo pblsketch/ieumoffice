@@ -13,6 +13,9 @@
     <color name="ieum_token_selected_bg">#EEF0FF</color>
     <color name="ieum_token_danger">#D13438</color>
     <color name="ieum_token_scrim">#80000000</color>
+    <!-- the frame over the camera picture: the light accent in both themes, the picture has none -->
+    <color name="ieum_token_camera_line">#4338CA</color>
+    <color name="ieum_token_doc_paper">#FFFFFF</color>
     <color name="ieum_token_camera_canvas">#111214</color>
 
     <!-- Type scale (sp, matching rem scale at 16px root) -->

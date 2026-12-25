@@ -39,6 +39,8 @@ internal enum BookCameraTokens {
     static let scrimDarkAlpha: CGFloat = 0.60
 
     static let cameraCanvasHex: UInt32 = 0x111214
+    /// Paper is white in the dark theme too.
+    static let docPaperHex: UInt32 = 0xFFFFFF
 
     // Type scale (points, matching rem scale at 16px root).
     static let textTitleL: CGFloat = 22
@@ -84,6 +86,9 @@ internal enum BookCameraTokens {
         return rgbColor(scrimHex, alpha: alpha)
     }
     static let cameraCanvas = rgbColor(cameraCanvasHex, alpha: 1.0)
+    static let docPaper = rgbColor(docPaperHex, alpha: 1.0)
+    /// The frame over the camera picture: the light accent in both themes, the picture has none.
+    static let cameraLine = rgbColor(accentLightHex, alpha: 1.0)
 
     static func rgbColor(_ hex: UInt32, alpha: CGFloat = 1.0) -> UIColor {
         let r = CGFloat((hex >> 16) & 0xFF) / 255.0
