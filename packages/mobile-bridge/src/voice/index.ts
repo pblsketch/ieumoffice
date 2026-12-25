@@ -315,6 +315,8 @@ export function voiceBridge(transport: MobileTransport) {
     /** Hands it to another app; the build is used up by it. */
     shareBuild: (build: string, name: string) =>
       file<null>('mobile_voice_build_share', { build, name }),
+    /** Deletes one that nobody needs any more; it may be gone already. */
+    dropBuild: (build: string) => file<null>('mobile_voice_build_drop', { build }),
     /** Null: the person backed out. The copy has no file yet. */
     pickPlace: (name: string) => file<NoteCopy | null>('mobile_voice_note_pick', { name }),
     writeNote: (key: string, build: string) =>

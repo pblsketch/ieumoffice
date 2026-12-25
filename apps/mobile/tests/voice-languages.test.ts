@@ -84,7 +84,7 @@ describe.each(LANGS)('in %s', (lang) => {
     saysTheSame(onIphone(lang), onIphone('en'), lang)
   })
 
-  it('says why it asks for the microphone, the same on an iPhone and a Mac', () => {
+  it('says why it asks for the microphone, on an iPhone for PDFs too, and what both do not do', () => {
     const asked = (text: string) => /^"NSMicrophoneUsageDescription" = "([^"]+)";$/m.exec(text)![1]
     const apple = { zh: 'zh-Hans', 'zh-TW': 'zh-Hant' }[lang as string] ?? lang
     const native = join(ROOT, 'native-config/ios')
@@ -92,6 +92,16 @@ describe.each(LANGS)('in %s', (lang) => {
       lang === 'en' // It stands in voice-fragment.plist.
         ? /<string>(The microphone [^<]+)</.exec(read(native, 'voice-fragment.plist'))![1]
         : asked(read(native, `${apple}.lproj/InfoPlist.voice.strings`))
+    // Recording while writing in a PDF is there on the phone only.
+    expect(iphone).toContain('PDF')
+    // What the app does not do with a recording. Thai ends no sentence with a mark.
+    const promise = (text: string) =>
+      text
+        .split(lang === 'th' ? ' ' : /(?<=[.。।])\s*/)
+        .filter(Boolean)
+        .at(-1)!
+    expect(promise(iphone).length).toBeGreaterThan(10)
+    expect(promise(iphone)).not.toContain('PDF')
     const folders = {
       zh: ['zh_CN'],
       'zh-TW': ['zh_TW'],
@@ -100,9 +110,13 @@ describe.each(LANGS)('in %s', (lang) => {
     }
     for (const mac of folders[lang as 'zh'] ?? [lang]) {
       const strings = resolve(ROOT, '../shell/build/mac-info-strings', `${mac}.lproj`)
-      expect(asked(read(strings, 'InfoPlist.strings')), mac).toBe(iphone)
+      const onMac = asked(read(strings, 'InfoPlist.strings'))
+      expect(onMac, mac).not.toContain('PDF')
+      expect(promise(onMac), mac).toBe(promise(iphone))
     }
-    if (lang === 'en') expect(read(ROOT, '../shell/voice-packaging.cjs')).toContain(iphone)
+    if (lang === 'en') {
+      expect(read(ROOT, '../shell/voice-packaging.cjs')).toContain(promise(iphone))
+    }
   })
 })
 
