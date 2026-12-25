@@ -22,6 +22,7 @@ import { NOT_ON_MOBILE } from '../src/renderer/editors/pdf/engine/node-shims/uns
 import {
   MANIFEST_FILE,
   PC_RESULTS_FILE,
+  manifestText,
   seedOf,
   type ParityCase,
   type ParityOutcome,
@@ -99,7 +100,7 @@ beforeAll(async () => {
   cases = samples.cases
   for (const [name, bytes] of Object.entries(samples.files))
     writeFileSync(join(runDir, name), bytes)
-  writeFileSync(join(runDir, MANIFEST_FILE), JSON.stringify({ cases }))
+  writeFileSync(join(runDir, MANIFEST_FILE), manifestText({ cases }))
 
   // PC reference: real Node, no stand-ins
   const child = spawnSync(
@@ -167,6 +168,7 @@ describe('mobile engine writes the PC bytes', () => {
       'annot-strip',
       'freetext-annot',
       'image-edit',
+      'own-marks',
       'text-edit',
     ])
   })

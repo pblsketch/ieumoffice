@@ -22,11 +22,12 @@ import type { PdfUnlockProbe } from '../openTypes'
 import { pdfPageGeom, setPendingPageGeometry, type PdfOpenedDocument } from '../view/model'
 import { grownPageGeom, growthOf } from '../view/pageGrowth'
 import { openPdfModel } from '../view/openPdf'
+import { pagesMoved, setPagesMoved, type PagesMoved } from '../view/pagesMoved'
 import { sharePdfOriginal } from '../view/startPdfDocument'
 import { createPdfEditStore, newEditId, snapshotHasEdits, type PdfEditStore } from './editStore'
 import { pickPdfFile } from './pickPdfFile'
 import { createRecoveryGate } from './recoveryGate'
-import { pendingPageGeometry } from './shownPages'
+import { pendingPageGeometry, shownPageSlots } from './shownPages'
 import { hasIntactSignature } from './signatureRisk'
 import {
   assertAnnotationChoice,
@@ -70,6 +71,8 @@ export interface PdfEditSessionOptions {
   readonly engine?: () => PdfEngine
   /** The open document was replaced (after a save or `reopenFromBytes`). */
   readonly onModelReplaced?: (next: PdfOpenedDocument, previous: PdfOpenedDocument) => void
+  /** A save gave the pages new places; called before the saved document is shown. */
+  readonly onPagesMoved?: (moved: PagesMoved) => void
 }
 
 export interface PdfEditSession {
@@ -81,6 +84,11 @@ export interface PdfEditSession {
   getSession(): MobileDocSession
   isSaving(): boolean
   hasPendingRedactions(): boolean
+  /**
+   * Nothing is unsaved but bookmarks on pages, and they can go into the file as it is. A step
+   * before leaving writes them without asking.
+   */
+  onlyBookmarks(): boolean
   isRedactedCopy(): boolean
   /** The mounted Workspace asks with the Save As sheet; without one a copy keeps annotations. */
   setAnnotationPrompt(prompt: PdfAnnotationPrompt | null): void
@@ -90,6 +98,12 @@ export interface PdfEditSession {
   share(doc: ActiveDocState): Promise<void>
   exportPdf(doc: ActiveDocState, target: 'print' | 'share'): Promise<EditorPdfExportResult | null>
   writeRecovery(doc: ActiveDocState): Promise<void>
+  /**
+   * The document with the changes not saved yet and the text recognized on scans, for a file made
+   * from it, and its pages in order by original index. Null when an open text box holds what the
+   * document cannot take, which has been said.
+   */
+  editedBytes(): Promise<{ readonly bytes: Uint8Array; readonly pages: readonly number[] } | null>
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
@@ -260,6 +274,18 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     }
   }
 
+  /** Before `next` is shown: whoever looks at a page of the old document stays at it. */
+  const followPages = (
+    next: PdfOpenedDocument,
+    before: readonly number[],
+    after: readonly number[],
+  ) => {
+    const moved = pagesMoved(before, after)
+    if (!moved) return
+    setPagesMoved(next, moved)
+    options.onPagesMoved?.(moved)
+  }
+
   const openFromBytes = (
     bytes: Uint8Array,
     session: MobileDocSession,
@@ -306,6 +332,17 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     }
   }
 
+  /** The bytes of `of` as a save would write them now. */
+  const withEdits = async (of: PdfOpenedDocument): Promise<Uint8Array> => {
+    const edits = store.getSnapshot()
+    const { result } = await withRecognizedText(
+      buildSavePdfRequest(edits, of, extras),
+      recognizedText(edits, of),
+      (request) => engine().applyEdits(of.originalBytes, request),
+    )
+    return result
+  }
+
   /** What a save had to leave out, by page (null when nothing): the text and image edits, then
       the ink tools' changes (rewrites, text boxes, margins, moves: skipped and said, decision 0259).
       `shown` is the page order the save wrote: the person sees the pages by it from here on */
@@ -323,6 +360,7 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       ...(result.skippedFreeTexts ?? []),
       ...(result.skippedPageMargins ?? []),
       ...(result.skippedAnnotMoves ?? []),
+      ...(result.skippedPictureMoves ?? []),
     ]
     const parts: string[] = []
     if (edits.length > 0) parts.push(t('pdfEditSaveSkipped', { pages: pagesOf(edits) }))
@@ -505,9 +543,12 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       if (!session) return false
       // one toast at a time: what the save left out says more than "saved", so it comes last;
       // a file that could not be opened again has said so, and "saved" would cover it
-      const reopened = await reloadAfterWrite(bytes, session, false, (next, previous) =>
-        carryOcrPages(previous, next, shown, ocr),
-      )
+      const inViewer =
+        shownPageSlots(edits, current.pages.length)?.order ?? current.pages.map((_, i) => i)
+      const reopened = await reloadAfterWrite(bytes, session, false, (next, previous) => {
+        carryOcrPages(previous, next, shown, ocr)
+        followPages(next, inViewer, shown)
+      })
       if (reopened) host.showToast(skipped ?? t('savedNotice'))
       await host.refreshHome().catch(() => {})
       return true
@@ -750,7 +791,7 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     getModel: () => model,
     getSession: () => docSession,
     saveNow: () => save(docState(), false),
-    async reopenFromBytes(bytes) {
+    async reopenFromBytes(bytes, pages) {
       const previous = model
       let next: PdfOpenedDocument
       try {
@@ -758,6 +799,10 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       } catch (err) {
         loseModel(docSession)
         throw err
+      }
+      if (pages) {
+        const before = previous.pages.map((_, i) => i)
+        followPages(next, before, pages)
       }
       replaceModel(next)
       store.reset()
@@ -846,6 +891,14 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     getSession: () => docSession,
     isSaving: () => saving !== null || applyingRedaction,
     hasPendingRedactions: () => pendingRedactions > 0,
+    onlyBookmarks: () =>
+      drafts.size === 0 &&
+      !model.fromRecovery &&
+      !model.isUntitled &&
+      docSession.writable &&
+      !docSession.ephemeral &&
+      store.hasEdits() &&
+      !snapshotHasEdits({ ...store.getSnapshot(), bookmarks: undefined }),
     isRedactedCopy,
     setAnnotationPrompt(prompt) {
       annotationPrompt = prompt
@@ -866,12 +919,7 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       }
       try {
         // unsaved edits are shared as the document would be saved
-        const edits = store.getSnapshot()
-        const { result: bytes } = await withRecognizedText(
-          buildSavePdfRequest(edits, current, extras),
-          recognizedText(edits, current),
-          (request) => engine().applyEdits(current.originalBytes, request),
-        )
+        const bytes = await withEdits(current)
         await host.client.shareFile({
           sessionId: doc.session.sessionId,
           suggestedName: doc.session.name,
@@ -881,6 +929,15 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       } catch {
         toastError(t('pdfEditShareFailed'))
       }
+    },
+
+    async editedBytes() {
+      if (modelLost || (drafts.size > 0 && !(await flushDrafts()))) return null
+      const current = model
+      const edits = store.getSnapshot()
+      const pages = visiblePageList(edits, current.pages.length)
+      const same = !store.hasEdits() && recognizedText(edits, current).length === 0
+      return { bytes: same ? current.originalBytes.slice() : await withEdits(current), pages }
     },
 
     async exportPdf(doc, target) {

@@ -116,8 +116,8 @@ function inside(el: Element, x: number, y: number): boolean {
   return r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
 }
 
-/** What a short press opens in view mode by a click: links and memo pins. */
-const CLICK_TARGETS = '.m-pdf-link, .m-pdf-annot-pin'
+/** What a short press opens in view mode by a click: links, memo pins and strips of tape. */
+const CLICK_TARGETS = '.m-pdf-link, .m-pdf-annot-pin, button.m-pdf-tape'
 
 /** The side button (or eraser end) is held, as the web or the Android app says it. */
 const erases = (event: PointerEvent) => isPenEraserSignal(event) || nativePenEraserActive()
