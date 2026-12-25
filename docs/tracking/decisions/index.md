@@ -261,3 +261,4 @@
 | [0267](0267-copilot-subscription-trial.md)                    | GitHub Copilot 구독을 시험 연결로 붙이고, `자동`은 고르지 않는다                                                  | 2026-12-25 |
 | [0268](0268-voice-note-pad-and-tables.md)                     | 녹음하면서 적는 노트는 문단 하나가 메모 하나이고, 녹취록 표(엑셀·CSV)는 앱이 만든다                               | 2026-12-25 |
 | [0269](0269-epub-pictures.md)                                 | EPUB 편집기의 AI가 삽화를 만들어 책에 넣고, 엔진의 저장이 새 그림을 더한다                                        | 2026-12-25 |
+| [0276](0276-translated-pdf-keeps-protection.md)               | 암호나 제한이 걸린 PDF의 번역 PDF에는 원본의 암호와 제한을 다시 건다                                              | 2026-12-25 |

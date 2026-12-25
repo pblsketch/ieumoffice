@@ -11,7 +11,7 @@ PDF düzenleyicisinin beş şerit sekmesi vardır: **Giriş / Açıklama / Düze
 - Döndürme: Sayfa menüsünden sayfa başına ya da tüm sayfalar; döndürmeler kaydetmede geri yazılır.
 - Arama: ctrl+F ile tam metin, tüm eşleşmeler vurgulanır.
 - Değiştirme: değiştirme satırını açmak için arama çubuğunun solundaki oka tıklayın veya ctrl+H tuşlarına basın. **Değiştir** geçerli eşleşmeyi, **Tümünü değiştir** tüm belgeyi değiştirir; tek bir geri alma hepsini eski hâline getirir. Yeni metnin uzunluğu farklıysa satırın kalanı kayar, ancak hiçbir şey sonraki satıra geçmez. Sonuçta, bir satırın metin alanının dışına taşabileceği veya yandaki metnin üzerine binebileceği sayfalar belirtilir. Taranmış resimlerdeki sözcükler değiştirilmez.
-- Şifreli PDF'ler: bir parola istemi (kendi küçük penceresi) onları açar; parola yalnızca bu oturum için kullanılır. Böyle bir belgeyi düzenleyip kaydedebilirsiniz; kaydetme parolasını korur. **Açıklama → Koru** parolayı ve okuyucuların neler yapabileceğini ayarlar, değiştirir veya kaldırır.
+- Şifreli PDF'ler: bir parola istemi (kendi küçük penceresi) onları açar; parola yalnızca bu oturum için kullanılır. Böyle bir belgeyi düzenleyip kaydedebilirsiniz; kaydetme parolasını korur. **Belgeyi çevir** ile oluşturulan çevrilmiş PDF aynı parolayı ve kısıtlamaları korur; Markdown ve EPUB dosyalarında parola olmaz. **Açıklama → Koru** parolayı ve okuyucuların neler yapabileceğini ayarlar, değiştirir veya kaldırır.
 - **Görünüm** sekmesinde **Sun** düğmesini seçin veya ilk sayfadan tam ekranda başlamak için F5 tuşuna basın. Ctrl+F5 geçerli sayfadan başlatır. Önceki veya sonraki sayfaya geçmek için Page Up ve Page Down tuşlarını, çıkmak için Esc tuşunu kullanın.
 
 ## Metin seçimi ve işaretleme (Açıklama)
