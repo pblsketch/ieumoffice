@@ -1,11 +1,15 @@
 // The pen slot window (approved layout, picture 05; order changed 2026-12-22): pressing the chosen
-// slot again opens it to change that slot's pen kind (the two pens as pictures, side by side, at
-// the top), width and color. A change is kept in the slot on this device.
+// slot again opens it to change that slot's pen kind (the pens as pictures, side by side, at
+// the top), width and color; [+] puts the table of more colors in its place. A change is kept in the
+// slot on this device.
+import { useState } from 'react'
 import { ChoiceGroup, Swatch } from '../../../../ds'
 import type { Params } from '@genoffice/i18n'
 import { cssRgb } from '../../../../../../../pdf/src/renderer/DrawLayer'
 import type { MobileStringKey } from '../../../../i18n/strings'
-import { IconInkBallpoint, IconInkFountain } from './icons'
+import { IconInkBallpoint, IconInkBrush, IconInkDashed, IconInkFountain } from './icons'
+import { MoreColors, MoreColorsButton } from './color/MoreColors'
+import { colorName as moreColorName } from './color/colorTable'
 import { PenKindPicture } from './toolPictures'
 import {
   INK_COLOR_NAMES,
@@ -22,6 +26,8 @@ type T = (key: MobileStringKey, params?: Params) => string
 export const INK_KIND_LABELS: Readonly<Record<InkPenKind, MobileStringKey>> = {
   fountain: 'pdfInkFountain',
   ballpoint: 'pdfInkBallpoint',
+  brush: 'pdfPensBrush',
+  dashed: 'pdfPensDashed',
 }
 
 export const INK_COLOR_LABELS: Readonly<Record<InkColorName, MobileStringKey>> = {
@@ -43,8 +49,16 @@ export const INK_WIDTH_LABELS: readonly MobileStringKey[] = [
 export const inkWidthLabel = (width: number): MobileStringKey =>
   INK_WIDTH_LABELS[Math.max(0, INK_WIDTHS.indexOf(width))]!
 
+const KIND_ICONS = {
+  fountain: IconInkFountain,
+  ballpoint: IconInkBallpoint,
+  brush: IconInkBrush,
+  dashed: IconInkDashed,
+} as const
+
 export function InkKindIcon({ kind, size }: { readonly kind: InkPenKind; readonly size: number }) {
-  return kind === 'fountain' ? <IconInkFountain size={size} /> : <IconInkBallpoint size={size} />
+  const Icon = KIND_ICONS[kind]
+  return <Icon size={size} />
 }
 
 /** Shown height of a width sample, CSS px (document points, scaled like the old pen window). */
@@ -56,7 +70,7 @@ export function presetLabel(t: T, index: number, preset: InkPreset): string {
   return t('pdfInkPresetLabel', {
     n: index + 1,
     kind: t(INK_KIND_LABELS[preset.kind]),
-    color: colorName ? t(INK_COLOR_LABELS[colorName]) : '',
+    color: colorName ? t(INK_COLOR_LABELS[colorName]) : moreColorName(t, preset.color),
     width: t(inkWidthLabel(preset.width)),
   })
 }
@@ -69,7 +83,21 @@ export interface PresetWindowProps {
 }
 
 export function PresetWindow({ t, index, preset, onChange }: PresetWindowProps) {
+  const [more, setMore] = useState(false)
   const colorName = inkColorName(preset.color)
+  if (more) {
+    return (
+      <div className="m-pdf-ink-window m-pdf-ink-preset-window">
+        <MoreColors
+          t={t}
+          color={preset.color}
+          hint={t('pdfPensMoreColorsHint')}
+          onPick={(color) => onChange({ ...preset, color })}
+          onBack={() => setMore(false)}
+        />
+      </div>
+    )
+  }
   const widths = (
     <>
       <span className="m-pdf-ink-label">{t('pdfInkWidth')}</span>
@@ -106,7 +134,7 @@ export function PresetWindow({ t, index, preset, onChange }: PresetWindowProps) 
       <span className="m-pdf-ink-label">{t('pdfInkKind')}</span>
       <ChoiceGroup
         label={t('pdfInkKind')}
-        layout="row"
+        tiles="quarters"
         value={preset.kind}
         onChange={(kind) => onChange({ ...preset, kind })}
         options={INK_PEN_KINDS.map((kind) => ({
@@ -129,6 +157,11 @@ export function PresetWindow({ t, index, preset, onChange }: PresetWindowProps) 
             testId={`pdf-ink-color-${name}`}
           />
         ))}
+        <MoreColorsButton
+          t={t}
+          other={colorName ? null : preset.color}
+          onOpen={() => setMore(true)}
+        />
       </div>
     </div>
   )

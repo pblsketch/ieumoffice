@@ -47,6 +47,7 @@ import {
 import { useInkEngine, useInkLayer } from '../layer'
 import { INK_WIDTHS } from '../prefs'
 import type { InkToolChrome, InkToolModule } from '../types'
+import { useTypedWriting } from '../words/useTypedWriting'
 
 interface Picked {
   readonly pageIndex: number
@@ -72,12 +73,13 @@ export function lassoWidthFor(step: number, highlighter: boolean): number {
   return HIGHLIGHTER_WIDTHS[Math.round((step * last) / Math.max(1, INK_WIDTHS.length - 1))]!
 }
 
-/** The color every picked thing shares, or null. */
-function sharedColor(sel: LassoSelection): Rgb | null {
-  const colors = [...sel.strokes.map((s) => s.color), ...sel.boxes.map((b) => b.style.color as Rgb)]
-  const first = colors[0]
-  if (!first) return null
-  return colors.every((c) => c.every((v, i) => Math.abs(v - first[i]!) < 1e-6)) ? first : null
+/** The colors of what is picked, each of them once. */
+function colorsOf(sel: LassoSelection): Rgb[] {
+  const colors: Rgb[] = []
+  for (const c of [...sel.strokes.map((s) => s.color), ...sel.boxes.map((b) => b.style.color)])
+    if (!colors.some((known) => known.every((v, i) => Math.abs(v - c[i]!) < 1e-6)))
+      colors.push(c as Rgb)
+  return colors
 }
 
 function useLasso(ctx: PdfFeatureContext): InkToolChrome {
@@ -147,6 +149,8 @@ function useLasso(ctx: PdfFeatureContext): InkToolChrome {
     return true
   }
 
+  const typed = useTypedWriting(ctx, pageOf, run)
+
   const withSelection = (act: (page: LassoPage, sel: LassoSelection) => void) => () => {
     if (!picked) return
     const page = pageOf(picked.pageIndex)
@@ -213,6 +217,7 @@ function useLasso(ctx: PdfFeatureContext): InkToolChrome {
     blocksTextSelection: true,
     // what the lasso does, said by the bar until something is picked (spec S3, 2026-12-22)
     toolHint: current === null && pasteSpot === null ? t('pdfInkLassoHint') : undefined,
+    stageExtras: typed.sheets,
     renderPageOverlay: (page: PdfFeaturePage) => {
       if (edits.deleted.has(page.pageIndex)) return null
       const sel = selectionOn(page.pageIndex)
@@ -245,8 +250,13 @@ function useLasso(ctx: PdfFeatureContext): InkToolChrome {
                     pageHeight={page.height}
                     picked={sel !== null}
                     widths={sel !== null && sel.strokes.length > 0}
-                    color={sel ? sharedColor(sel) : null}
+                    colors={sel ? colorsOf(sel) : []}
                     canPaste={clip !== null}
+                    onType={
+                      sel && typed.canType(pageOf(page.pageIndex), sel)
+                        ? withSelection(typed.type)
+                        : undefined
+                    }
                     onColor={(color) =>
                       withSelection((p, s) => run(planRestyle(p, s, { color }), p.pageIndex))()
                     }

@@ -19,16 +19,28 @@
 //
 // The coordinate work is ../zoom/zoomModel.ts; the strip and the box are ../zoom/*.tsx.
 import '../zoom/zoom.css'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import type { LocalDrawing } from '../../../../../../../../pdf/src/renderer/DrawLayer'
 import { viewToPdf } from '../../../../../../../../pdf/src/renderer/annotations'
-import { hiddenAnnotIdsByPage } from '../../../../../../../../pdf/src/renderer/hidden-annots'
+import {
+  hiddenAnnotIdsByPage,
+  pdfjsAnnotId,
+} from '../../../../../../../../pdf/src/renderer/hidden-annots'
 import { useBackLayer } from '../../../../../shell/backStack'
 import { MOBILE_WINDOW_MEDIUM_PX, useViewportLayout } from '../../../../../shell/useViewportLayout'
 import { fingerDrawsWith } from '../../../../shared/penInput'
 import { shownPageSlots } from '../../../edit/shownPages'
 import type { PdfFeatureContext, PdfFeaturePage } from '../../../edit/types'
 import { isStrokeDrawing } from '../../draw/drawGeometry'
+import { strokeStamp } from '../../recording/strokeStamp'
 import { freeTextBoxesOn } from '../../text/freeTextModel'
 import type { EraserOptions } from '../eraser/erasePlan'
 import { loadEraserOptions } from '../eraser/eraserPrefs'
@@ -36,10 +48,16 @@ import { useInkEraser } from '../eraser/useInkEraser'
 import {
   canvasInkItems,
   commitWrittenStroke,
+  savedInkStoreFor,
   useInkEngine,
   useInkLayer,
   type WrittenStroke,
 } from '../layer'
+import { mainPageElement, mainPageElements } from '../mainPages'
+import { picturesOn } from '../picture/pictureModel'
+import { savedPictureStoreFor } from '../picture/savedPictures'
+import { useLiftedTape } from '../tape/liftedTape'
+import { savedTapesOf } from '../tape/savedTapes'
 import type { InkToolChrome, InkToolModule } from '../types'
 import { ZoomBoxOverlay } from '../zoom/ZoomBoxOverlay'
 import { ZoomStrip, type ZoomStripTool, type ZoomStripView } from '../zoom/ZoomStrip'
@@ -69,7 +87,7 @@ const NO_DRAWINGS: readonly LocalDrawing[] = []
 /** The top of what is shown of a page, view units (0 when the page is not laid out). */
 function visibleTopOf(pageIndex: number, pageHeight: number): number {
   if (typeof document === 'undefined') return 0
-  const pageEl = document.querySelector<HTMLElement>(`.m-pdf-page[data-page="${pageIndex}"]`)
+  const pageEl = mainPageElement(pageIndex)
   const scroller = pageEl?.closest<HTMLElement>('.m-pdf-scroll')
   if (!pageEl || !scroller) return 0
   const page = pageEl.getBoundingClientRect()
@@ -81,7 +99,7 @@ function visibleTopOf(pageIndex: number, pageHeight: number): number {
 /** The page box under a screen point, with its index, or null. */
 function pageAt(clientX: number, clientY: number): { index: number; rect: DOMRect } | null {
   if (typeof document === 'undefined') return null
-  for (const el of document.querySelectorAll<HTMLElement>('.m-pdf-page[data-page]')) {
+  for (const el of mainPageElements()) {
     const rect = el.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) continue
     if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom)
@@ -250,16 +268,24 @@ function useZoomWriting(ctx: PdfFeatureContext): InkToolChrome {
     [edits, boxPage, savedOnBox],
   )
   // saved annotations a pending delete, rewrite or move holds leave the picture, as on the page
-  const hidden = useMemo(
-    () =>
-      boxPage < 0
-        ? undefined
-        : hiddenAnnotIdsByPage({
-            annotDeletes: edits.annotDeletes,
-            annotMoves: edits.annotMoves,
-          }).get(boxPage),
-    [edits.annotDeletes, edits.annotMoves, boxPage],
-  )
+  const lifted = useLiftedTape(ctx.services)
+  const savedInk = savedInkStoreFor(model, ctx.services.engine)
+  const savedPictures = savedPictureStoreFor(model, ctx.services.engine)
+  useSyncExternalStore(savedPictures.subscribe, savedPictures.version)
+  const tapeIds = savedTapesOf(savedInk, model.pages.length).hidden.get(boxPage)
+  const { pictureMoves } = edits
+  const hidden = useMemo(() => {
+    if (boxPage < 0) return undefined
+    const ids = hiddenAnnotIdsByPage({
+      annotDeletes: edits.annotDeletes,
+      annotMoves: edits.annotMoves,
+    }).get(boxPage)
+    const moved = (pictureMoves ?? [])
+      .filter(({ annot }) => annot.pageIndex === boxPage && savedPictures.get(annot.objNum))
+      .map(({ annot }) => pdfjsAnnotId(annot.objNum))
+    if (!tapeIds && moved.length === 0) return ids
+    return [...new Set([...(ids ?? []), ...(tapeIds ?? []), ...moved])].sort()
+  }, [edits.annotDeletes, edits.annotMoves, pictureMoves, savedPictures, boxPage, tapeIds])
 
   if (!open) return {}
 
@@ -285,6 +311,15 @@ function useZoomWriting(ctx: PdfFeatureContext): InkToolChrome {
       pendingPage: slots?.pending.get(box.pageIndex) ?? null,
       ...others,
       painted: canvasInkItems(inkLayer.strokesOn(box.pageIndex)),
+      tapes: inkLayer.strokesOn(box.pageIndex).filter((item) => item.kind === 'tape'),
+      liftedTape: lifted,
+      pictures: picturesOn(box.pageIndex, edits, savedInk.picturesOn(box.pageIndex)),
+      pictureOf: ({ source }) =>
+        source.kind === 'pending'
+          ? source.drawing
+          : source.moved
+            ? savedPictures.get(source.annot.objNum)
+            : undefined,
       drawings,
       pen: { tool: preset.kind, color: preset.color, width: preset.width },
       smoothing: ink.settings.smoothing,
@@ -292,6 +327,7 @@ function useZoomWriting(ctx: PdfFeatureContext): InkToolChrome {
       fingerDraws: fingerDrawsWith(ink.penPrefs),
       router: ink.router,
       onStroke,
+      stamp: strokeStamp(ctx.services),
       onEngineFailed,
       eraser,
       eraserOptions,

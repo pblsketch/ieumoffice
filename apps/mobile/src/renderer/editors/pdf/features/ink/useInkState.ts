@@ -27,6 +27,8 @@ import {
   type InkPresetMemory,
   type InkSettingsMemory,
 } from './prefs'
+import { loadTapeColor, saveTapeColor } from './tape/tapePrefs'
+import type { Rgb } from '../draw/drawGeometry'
 import type {
   InkPreset,
   InkSettings,
@@ -77,6 +79,7 @@ export function useInkState(): InkStateHandle {
   )
   const [shape, setShapeState] = useState<InkShape | null>(null)
   const [zoomWriting, setZoomWriting] = useState(false)
+  const [barWindow, setBarWindow] = useState(false)
   const [handHighlighter, setHandHighlighterState] =
     useState<HandHighlighterStyle>(loadHandHighlighter)
   const [textHighlighter, setTextHighlighter] =
@@ -95,6 +98,11 @@ export function useInkState(): InkStateHandle {
   const setHandHighlighter = useCallback((style: HandHighlighterStyle) => {
     setHandHighlighterState(style)
     saveHandHighlighter(style)
+  }, [])
+  const [tapeColor, setTapeColorState] = useState<Rgb>(loadTapeColor)
+  const setTapeColor = useCallback((color: Rgb) => {
+    setTapeColorState(color)
+    saveTapeColor(color)
   }, [])
   const showTextHighlighter = useCallback(
     (look: InkTextHighlighterLook) =>
@@ -153,12 +161,16 @@ export function useInkState(): InkStateHandle {
       fingerTapUndo,
       lastTool: settingsMemory.lastTool,
       zoomWriting,
+      barWindow,
       handHighlighter,
       textHighlighter,
+      tapeColor,
       router,
       setShape,
       setZoomWriting,
+      setBarWindow,
       setHandHighlighter,
+      setTapeColor,
       showTextHighlighter,
     }),
     [
@@ -168,11 +180,14 @@ export function useInkState(): InkStateHandle {
       fingerTapUndo,
       shape,
       zoomWriting,
+      barWindow,
       handHighlighter,
       textHighlighter,
+      tapeColor,
       router,
       setShape,
       setHandHighlighter,
+      setTapeColor,
       showTextHighlighter,
     ],
   )

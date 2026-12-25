@@ -37,6 +37,4 @@ export const he = {
   pdfInkPagesPaperBlank: 'ריק',
   pdfInkPagesPaperLined: 'שורות',
   pdfInkPagesPaperGrid: 'משבצות',
-  pdfInkPagesNoteWhere: 'מוסיף עמוד באותו גודל אחרי עמוד {n}.',
-  pdfInkPagesNoteInsert: 'הוספה',
 } as const satisfies Record<keyof typeof zh, string>

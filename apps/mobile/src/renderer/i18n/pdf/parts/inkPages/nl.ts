@@ -38,6 +38,4 @@ export const nl = {
   pdfInkPagesPaperBlank: 'Leeg',
   pdfInkPagesPaperLined: 'Gelinieerd',
   pdfInkPagesPaperGrid: 'Geruit',
-  pdfInkPagesNoteWhere: 'Voegt na pagina {n} een pagina van dezelfde grootte in.',
-  pdfInkPagesNoteInsert: 'Invoegen',
 } as const satisfies Record<keyof typeof zh, string>

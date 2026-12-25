@@ -3,11 +3,12 @@
 import { MARKUP_PALETTE } from '../../../../../../../pdf/src/renderer/annotations'
 import { HIGHLIGHTER_WIDTHS } from '../../../../../../../pdf/src/renderer/ink/ink-prefs'
 import type { Rgb } from '../draw/drawGeometry'
+import { MORE_COLORS, sameInk } from './color/colorTable'
 
 /** localStorage key of the hand highlighter's color and width. */
 export const HAND_HIGHLIGHTER_KEY = 'ieum-mobile-pdf-hand-highlighter'
 
-/** The colors to choose from: the text highlighter's palette (document colors). */
+/** The colors shown first: the text highlighter's palette (document colors). */
 export const HAND_HIGHLIGHTER_PALETTE = MARKUP_PALETTE
 
 /** The three widths, PDF points, thin to thick (tunable, spec S19). */
@@ -57,13 +58,14 @@ export function loadHandHighlighter(
     record = null
   }
   const color = record?.color
-  const colorIndex = Array.isArray(color) ? handHighlighterColorIndex(color as number[]) : -1
+  const known = Array.isArray(color)
+    ? [...HAND_HIGHLIGHTER_PALETTE.map((p) => p.color), ...MORE_COLORS].find((c) =>
+        sameInk(c, color as number[]),
+      )
+    : undefined
   const width = record?.width
   return {
-    color:
-      colorIndex >= 0
-        ? [...HAND_HIGHLIGHTER_PALETTE[colorIndex]!.color]
-        : [...DEFAULT_HAND_HIGHLIGHTER.color],
+    color: [...(known ?? DEFAULT_HAND_HIGHLIGHTER.color)] as Rgb,
     width:
       typeof width === 'number' && HAND_HIGHLIGHTER_WIDTHS.includes(width)
         ? width

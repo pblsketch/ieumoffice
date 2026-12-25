@@ -12,6 +12,15 @@ export function IconLassoWidth(props: IconProps) {
   )
 }
 
+/** Handwriting to text: lines of print. */
+export function IconLassoType(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M4.5 6.5h15M4.5 10.5h15M4.5 14.5h15M4.5 18.5h9" />
+    </SvgIcon>
+  )
+}
+
 /** Copy: two sheets. */
 export function IconLassoCopy(props: IconProps) {
   return (

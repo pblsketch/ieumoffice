@@ -13,7 +13,7 @@ export const INK_SETTINGS_KEY = 'ieum-mobile-pdf-ink-settings'
 /** How many pen slots the bar shows (spec S19: 4, tunable). */
 export const INK_PRESET_COUNT = 4
 
-export const INK_PEN_KINDS: readonly InkPenKind[] = ['fountain', 'ballpoint']
+export const INK_PEN_KINDS: readonly InkPenKind[] = ['fountain', 'ballpoint', 'brush', 'dashed']
 
 /** Color names of the pen slot window, in its order (PC `DRAW_COLORS` names). */
 export const INK_COLOR_NAMES = ['black', 'blue', 'red', 'green', 'yellow'] as const

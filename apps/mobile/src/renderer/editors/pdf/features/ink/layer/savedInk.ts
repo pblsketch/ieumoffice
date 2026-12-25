@@ -10,11 +10,14 @@ import type { PdfOpenedDocument } from '../../../view'
 import type {
   SavedEditableAnnot,
   SavedPageAnnots,
+  SavedPictureRead,
 } from '../../../../../../../../pdf/src/shared/saved-annots'
 
 export interface SavedInkStore {
   /** The page's saved annotations; undefined while not read yet. */
   get(pageIndex: number): readonly SavedEditableAnnot[] | undefined
+  /** This app's pictures on the page as the file has them; undefined while not read yet. */
+  picturesOn(pageIndex: number): readonly SavedPictureRead[] | undefined
   /** These pages are needed: the first ask reads every page of the file, later ones do nothing. */
   request(pages: readonly number[]): void
   /** Bumped whenever pages arrive. */
@@ -62,6 +65,7 @@ export function savedInkStoreFor(model: PdfOpenedDocument, engine: () => PdfEngi
 
 export function createSavedInkStore(model: ReadModel, read: ReadSaved): SavedInkStore {
   let pages: ReadonlyMap<number, readonly SavedEditableAnnot[]> | null = null
+  let pictures: ReadonlyMap<number, readonly SavedPictureRead[]> = new Map()
   const listeners = new Set<() => void>()
   let asked = false
   let tries = 0
@@ -69,6 +73,7 @@ export function createSavedInkStore(model: ReadModel, read: ReadSaved): SavedInk
 
   const settle = (answer: readonly SavedPageAnnots[]) => {
     pages = new Map(answer.map((p) => [p.pageIndex, p.annots]))
+    pictures = new Map(answer.flatMap((p) => (p.pictures ? [[p.pageIndex, p.pictures]] : [])))
     version += 1
     for (const listener of [...listeners]) listener()
   }
@@ -94,6 +99,7 @@ export function createSavedInkStore(model: ReadModel, read: ReadSaved): SavedInk
         : pages
           ? (pages.get(pageIndex) ?? NO_SAVED)
           : undefined,
+    picturesOn: (pageIndex) => (pages ? (pictures.get(pageIndex) ?? []) : undefined),
     request(wanted) {
       if (asked || !wanted.some((p) => p >= 0 && p < model.pages.length)) return
       start()

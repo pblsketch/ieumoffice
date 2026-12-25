@@ -14,6 +14,7 @@ import { recordInkTiming } from '../../../../../../../../pdf/src/renderer/ink/in
 import type { PdfFeatureContext, PdfFeaturePage } from '../../../edit/types'
 import { fingerDrawsWith } from '../../../../shared/penInput'
 import { useInkEraser } from '../eraser/useInkEraser'
+import { strokeStamp } from '../../recording/strokeStamp'
 import type { InkToolChrome } from '../types'
 import type { InkPenStyle } from './inkStroke'
 import { InkWriteLayer, type WrittenStroke } from './InkWriteLayer'
@@ -45,7 +46,12 @@ export function commitWrittenStroke(
   stroke: WrittenStroke,
 ): string | null {
   const { services } = ctx
-  const ink = { ...stroke.ink, pageIndex }
+  const { recorded } = stroke
+  const ink = {
+    ...stroke.ink,
+    pageIndex,
+    ...(recorded && { recording: recorded.id, times: [recorded.ms] }),
+  }
   recordInkTiming(ink, stroke.startMs, stroke.endMs)
   const plan = services.dispatch([{ op: 'addDrawing', drawing: ink }])
   if (plan.failures.length > 0) {
@@ -112,6 +118,7 @@ export function useInkWriting(ctx: PdfFeatureContext, spec: InkWritingSpec): Ink
           onStroke={onStroke}
           onEngineFailed={onEngineFailed}
           eraser={eraser}
+          stamp={strokeStamp(ctx.services)}
         />
       ),
   }

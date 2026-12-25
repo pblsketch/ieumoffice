@@ -38,6 +38,4 @@ export const hi = {
   pdfInkPagesPaperBlank: 'खाली',
   pdfInkPagesPaperLined: 'लाइन वाला',
   pdfInkPagesPaperGrid: 'ग्रिड',
-  pdfInkPagesNoteWhere: 'पेज {n} के बाद उसी आकार का एक पेज डालता है।',
-  pdfInkPagesNoteInsert: 'डालें',
 } as const satisfies Record<keyof typeof zh, string>
