@@ -18,13 +18,7 @@ import {
   toolMinInputs,
   toolTakesMany,
 } from '@genoffice/pdf-ops/tool-rules'
-import {
-  bytesToBase64,
-  savePdfToolResultCopy,
-  sharePdfToolResult,
-} from '@genoffice/mobile-bridge/pdf-tools'
 import { checkScanCapability, type ScanCapability } from '@genoffice/mobile-bridge/scan'
-import { isMobileCommandError, type MobileDocFormat } from '@genoffice/mobile-bridge/transport'
 import { pdfToolsIcons } from '../../components/icons/pdfTools'
 import { IconBack } from '../../components/MobileIcons'
 import { Sheet } from '../../components/Sheet'
@@ -44,7 +38,7 @@ import type {
   ToolResultFile,
   ToolRunOutcome,
 } from '../engine/types'
-import { useEditorOpens, usePdfToolsEnv } from '../env'
+import { usePdfToolsEnv } from '../env'
 import type { PdfToolsFlowProps } from '../link'
 import { createClientOcrDeps, preferredOcrLangsFor, runOcrPdfTool } from '../ocr/runOcrTool'
 import { initialToolOptions, ToolOptionsForm, type ToolOptionsError } from '../options'
@@ -57,15 +51,7 @@ import { OptionsSheet } from './OptionsSheet'
 import { ProblemNote } from './ProblemNote'
 import { ResultSheet } from './ResultSheet'
 import { RunningStep } from './RunningStep'
-
-/** HomeHost with T6's optional untitled-copy opener (not in the base HomeHost yet) */
-type HostWithCopy = HomeHost & {
-  openUntitledCopy?(params: {
-    format: MobileDocFormat
-    name: string
-    bytesBase64: string
-  }): Promise<boolean | void>
-}
+import { useResultFiles } from './useResultFiles'
 
 const BlankIcon = pdfToolsIcons.blankPages
 const OcrIcon = pdfToolsIcons.ocr
@@ -122,10 +108,6 @@ function withoutPasswords(raw: Record<string, unknown>): Record<string, unknown>
   return next
 }
 
-const extOf = (file: ToolResultFile): 'pdf' | 'txt' => (file.mime === 'text/plain' ? 'txt' : 'pdf')
-
-const isCancelled = (err: unknown) => isMobileCommandError(err) && err.code === 'USER_CANCELLED'
-
 /**
  * A handler that keeps its identity across renders: Sheet moves focus again
  * whenever its onClose changes, which would pull focus out of a form field.
@@ -139,8 +121,8 @@ function useStableHandler<A extends unknown[]>(fn: (...args: A) => void): (...ar
 export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlowProps) {
   const { t, lang } = useMobileLocale()
   const env = usePdfToolsEnv()
-  const editorOpens = useEditorOpens()
-  const copyHost = host as HostWithCopy
+  const taken = useResultFiles(host, t)
+  const { handled, busy, setBusy } = taken
 
   /** the tools list is the first step only when the screen was opened on it */
   const rootIsList = start.kind === 'menu'
@@ -173,8 +155,6 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
   const [blank, setBlank] = useState<BlankFound | null>(null)
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set())
   const [results, setResults] = useState<Results | null>(null)
-  const [handled, setHandled] = useState<ReadonlySet<number>>(new Set())
-  const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [ocrGate, setOcrGate] = useState<OcrGate>(() => (firstTool === 'ocr' ? 'checking' : 'idle'))
   const [ocrCap, setOcrCap] = useState<ScanCapability | null>(null)
@@ -335,7 +315,7 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
     setBlank(null)
     setChosen(new Set())
     setResults(null)
-    setHandled(new Set())
+    taken.reset()
     zipRef.current = null
   }
 
@@ -456,7 +436,7 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
       return
     }
     zipRef.current = null
-    setHandled(new Set())
+    taken.reset()
     setResults({
       files: outcome.files,
       ...(outcome.sizeBefore !== undefined ? { sizeBefore: outcome.sizeBefore } : {}),
@@ -538,12 +518,6 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
   const unhandledOther = (except: number | null) =>
     results ? results.files.some((_, index) => index !== except && !handled.has(index)) : false
 
-  const markHandled = (indices: readonly number[]) =>
-    setHandled((done) => new Set([...done, ...indices]))
-
-  const canOpen = (file: ToolResultFile) =>
-    typeof copyHost.openUntitledCopy === 'function' && editorOpens(extOf(file))
-
   const finishResult = () => {
     setConfirm(null)
     if (rootIsList) resetTool(null)
@@ -562,19 +536,7 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
   const openResult = async (index: number) => {
     setConfirm(null)
     const file = results?.files[index]
-    const open = copyHost.openUntitledCopy
-    if (!file || !open) return
-    try {
-      const opened = await open.call(copyHost, {
-        format: extOf(file),
-        name: file.name,
-        bytesBase64: bytesToBase64(file.bytes),
-      })
-      if (opened !== false && mountedRef.current) onClose()
-    } catch (err) {
-      if (isCancelled(err)) return
-      host.showToast({ message: t('pdfToolsErrFailed'), tone: 'error' })
-    }
+    if (file && (await taken.open(file)) && mountedRef.current) onClose()
   }
 
   const askOpen = (index: number) => {
@@ -582,30 +544,7 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
     else void openResult(index)
   }
 
-  const share = async (file: ToolResultFile, indices: readonly number[]) => {
-    setBusy(true)
-    try {
-      const shared = await sharePdfToolResult(host.client, file)
-      if (shared.ok !== false) markHandled(indices)
-    } catch (err) {
-      if (!isCancelled(err)) host.showToast({ message: t('pdfToolsShareFailed'), tone: 'error' })
-    } finally {
-      if (mountedRef.current) setBusy(false)
-    }
-  }
-
-  const save = async (file: ToolResultFile, indices: readonly number[]) => {
-    setBusy(true)
-    try {
-      await savePdfToolResultCopy(host.client, file)
-      markHandled(indices)
-      host.showToast(t('pdfToolsSaved'))
-    } catch (err) {
-      if (!isCancelled(err)) host.showToast({ message: t('pdfToolsSaveFailed'), tone: 'error' })
-    } finally {
-      if (mountedRef.current) setBusy(false)
-    }
-  }
+  const { canOpen, share, save } = taken
 
   /** The split parts as one ZIP named after the source, made once */
   const zipAll = async (): Promise<ToolResultFile | null> => {
