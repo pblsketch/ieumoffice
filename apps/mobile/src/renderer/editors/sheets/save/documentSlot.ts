@@ -798,7 +798,17 @@ export function createSheetsSaveActions(
           kind: 'file' as const,
           file,
           fileName: doc.session.name,
-          ...(result.missingGlyphs > 0 ? { noticeKey: 'homePdfMissingGlyphs' as const } : {}),
+          notices: [
+            ...(result.skippedVisuals > 0
+              ? [
+                  {
+                    key: 'sheetsPdfSkippedVisuals',
+                    params: { count: result.skippedVisuals },
+                  } as const,
+                ]
+              : []),
+            ...(result.missingGlyphs > 0 ? [{ key: 'homePdfMissingGlyphs' } as const] : []),
+          ],
         }
       })
     },

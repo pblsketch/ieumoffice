@@ -187,6 +187,30 @@ describe.skipIf(!existsSync(chromium.executablePath()))('the text of a Hangul PD
     expect(squeeze(texts[4]!)).toBe('보이는글')
   })
 
+  it('does not take the ink of a close line for that of a hidden one', async () => {
+    // Black on black: only where the ink is tells them apart.
+    const line = (text: string, y: number) =>
+      [...text]
+        .map((char, at) => `<text x="${20 + at * 20}" y="${y}" font-size="20">${char}</text>`)
+        .join('')
+    const hidden = (gap: number) =>
+      gap === 0.6 ? ['숨은줄비밀이야', '아래에도감춤'] : ['숨은', '감춤']
+    const pages = [0.6, 0.8, 1, 1.1, 1.2].map((gap) => ({
+      svg:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200">' +
+        '<defs><clipPath id="c"><rect width="400" height="20"/></clipPath></defs>' +
+        '<rect width="400" height="200" fill="#fff"/>' +
+        `<g clip-path="url(#c)">${line(hidden(gap)[0]!, 100 - gap * 20)}</g>` +
+        `${line('ㅎ보이는글자들은남는다', 100)}` +
+        `<g clip-path="url(#c)">${line(hidden(gap)[1]!, 100 + gap * 20)}</g></svg>`,
+      width: 400,
+      height: 200,
+      textLayout: '',
+    }))
+    const { texts } = await exported('close', pages)
+    expect(texts.map(squeeze)).toEqual(pages.map(() => 'ㅎ보이는글자들은남는다'))
+  })
+
   it('reads old Hangul, Hanja, kana and emoji back', async () => {
     const { all, painted } = await exported('scripts', pagesOf(scriptsDocument()))
     for (const text of [

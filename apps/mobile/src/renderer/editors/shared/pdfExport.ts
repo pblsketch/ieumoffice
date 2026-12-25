@@ -22,6 +22,7 @@ import {
   linesOf,
   markSpaces,
   readSvgGlyphs,
+  type SvgGlyph,
   type TextLine,
 } from './textLayer'
 import { PdfFileWriter } from './pdfFile'
@@ -1070,8 +1071,29 @@ export async function renderSvgPageToJpeg(
   images: readonly string[] = [],
   options: SvgRasterOptions = {},
 ): Promise<RasterPdfPageInput> {
-  const safeW = Math.max(100, widthPx || 794)
-  const safeH = Math.max(100, heightPx || 1123)
+  const expandedSvg = expandSharedSvgImages(svg, images)
+  const inlineCss = await getInlineFontFaceCssForSvg(expandedSvg, options.fontCssCache)
+  const { textLayout } = options
+  return svgPageToJpeg(
+    expandedSvg,
+    inlineCss,
+    Math.max(100, widthPx || 794),
+    Math.max(100, heightPx || 1123),
+    textLayout === undefined ? null : (glyphs) => markSpaces(glyphs, textLayout),
+  )
+}
+
+/**
+ * One page SVG as a JPEG, with the text that can be seen on it unless `spaces` (which tells
+ * where the text has spaces) is null. `fontCss`: the fonts it needs, as data.
+ */
+export async function svgPageToJpeg(
+  svg: string,
+  fontCss: string,
+  safeW: number,
+  safeH: number,
+  spaces: ((glyphs: readonly SvgGlyph[]) => void) | null,
+): Promise<RasterPdfPageInput> {
   const widthPt = safeW * PX_TO_PT
   const heightPt = safeH * PX_TO_PT
 
@@ -1080,17 +1102,12 @@ export async function renderSvgPageToJpeg(
   const pixelW = Math.max(1, Math.round(safeW * scale))
   const pixelH = Math.max(1, Math.round(safeH * scale))
 
-  const expandedSvg = expandSharedSvgImages(svg, images)
-  const inlineCss = await getInlineFontFaceCssForSvg(expandedSvg, options.fontCssCache)
   const canvas = document.createElement('canvas')
   canvas.width = pixelW
   canvas.height = pixelH
   try {
-    const ctx = await drawSvgOn(canvas, injectSvgFonts(expandedSvg, inlineCss))
-    const text =
-      options.textLayout === undefined
-        ? undefined
-        : await textOfPage(expandedSvg, inlineCss, ctx, safeW, safeH, options.textLayout)
+    const ctx = await drawSvgOn(canvas, injectSvgFonts(svg, fontCss))
+    const text = spaces ? await textOfPage(svg, fontCss, ctx, safeW, safeH, spaces) : undefined
 
     const jpegBlob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', RASTER_QUALITY),
@@ -1114,7 +1131,7 @@ async function textOfPage(
   page: CanvasRenderingContext2D,
   widthPx: number,
   heightPx: number,
-  layout: string,
+  spaces: (glyphs: readonly SvgGlyph[]) => void,
 ): Promise<readonly TextLine[]> {
   const { width, height } = page.canvas
   const canvas = document.createElement('canvas')
@@ -1122,7 +1139,7 @@ async function textOfPage(
   canvas.height = height
   try {
     const glyphs = readSvgGlyphs(svg, widthPx, heightPx)
-    markSpaces(glyphs, layout)
+    spaces(glyphs)
     const visible = await findVisibleGlyphs(
       svg,
       glyphs,
