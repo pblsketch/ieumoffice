@@ -4,7 +4,7 @@ use ink_engine::erase::{InkPath, Target, erase_parts, hit_targets};
 use ink_engine::geom::{Point, distance_to_segment};
 use ink_engine::group::{GroupOptions, GroupStroke, plan_groups};
 use ink_engine::lasso::lasso_select;
-use ink_engine::outline::{Tool, stroke_outline};
+use ink_engine::outline::{Tool, outline_from_widths, outline_so_far, stroke_outline};
 use ink_engine::shape::{Shape, ShapeOptions, recognize_shape, straight_line};
 use ink_engine::simplify::{simplify_indices, simplify_stroke};
 use ink_engine::smooth::{SmoothedPoint, Smoother, Strength, smooth_stroke};
@@ -446,9 +446,15 @@ fn a_dot_is_a_circle_and_duplicates_keep_their_widths() {
 #[test]
 fn every_outline_winds_the_same_way() {
     // one path of several outlines, filled with the nonzero rule: a dot on a line is ink
-    let tools = [Tool::Fountain, Tool::Ballpoint, Tool::Highlighter];
+    let tools = [
+        Tool::Fountain,
+        Tool::Ballpoint,
+        Tool::Highlighter,
+        Tool::Brush,
+    ];
     for tool in tools {
-        let line = stroke_outline(&[[0.0, 0.0, 0.5], [40.0, 0.0, 0.5]], 4.0, tool, true).polygon;
+        let points = [0.0, 10.0, 20.0, 30.0, 40.0].map(|x| [x, 0.0, 0.5]);
+        let line = stroke_outline(&points, 4.0, tool, true).polygon;
         for x in [0.0, 20.0, 40.0] {
             for y in [0.0, 1.0, -2.0] {
                 let dot = stroke_outline(&[[x, y, 0.9]], 4.0, Tool::Fountain, true).polygon;
@@ -459,6 +465,83 @@ fn every_outline_winds_the_same_way() {
             }
         }
     }
+}
+
+/// A brush stroke along the x axis, a point each unit, pressed evenly.
+fn brushed(length: usize, pressure: f64) -> Vec<[f64; 3]> {
+    (0..=length).map(|i| [i as f64, 0.0, pressure]).collect()
+}
+
+#[test]
+fn a_brush_swells_with_pressure_and_runs_thin_at_the_ends() {
+    let light = stroke_outline(&brushed(40, 0.2), 4.0, Tool::Brush, true).widths;
+    let heavy = stroke_outline(&brushed(40, 1.0), 4.0, Tool::Brush, true).widths;
+    // the middle: a brush spans far more than the fountain pen does
+    assert!((heavy[20] - 6.0).abs() < 1e-9, "{}", heavy[20]);
+    assert!(heavy[20] / light[20] > 4.0, "{} {}", heavy[20], light[20]);
+    // it lands blunt within a width and thins out over the last four
+    assert!((heavy[0] - 3.3).abs() < 1e-9 && heavy[40] < 0.5);
+    assert!(heavy[4] == heavy[20] && heavy[24] == heavy[20]);
+    assert!(heavy[..=4].windows(2).all(|w| w[0] < w[1]));
+    assert!(heavy[24..].windows(2).all(|w| w[0] > w[1]));
+    // no corner where it begins to thin: the first unit of the way out costs next to nothing
+    assert!(heavy[24] - heavy[25] < 0.1);
+    // no pressure to follow: an even middle, the same ends
+    let even = stroke_outline(&brushed(40, 0.9), 4.0, Tool::Brush, false).widths;
+    assert!(even[20] < heavy[20] && even[40] < even[20] * 0.1 && even[10] == even[22]);
+}
+
+#[test]
+fn a_brush_still_writing_keeps_its_width_at_the_pen_and_a_dab_all_of_it() {
+    let writing = outline_so_far(&brushed(40, 0.5), 4.0, Tool::Brush, true, false).widths;
+    assert!(writing[40] == writing[20] && writing[0] < writing[20] * 0.6);
+    // a mark shorter than the brush is wide
+    let dab = stroke_outline(&brushed(4, 0.5), 4.0, Tool::Brush, true).widths;
+    assert!(dab.iter().all(|w| *w == dab[0] && *w > 2.5), "{dab:?}");
+    let dot = stroke_outline(&[[1.0, 1.0, 0.5]], 4.0, Tool::Brush, true);
+    assert!(dot.widths[0] == dab[0] && dot.polygon.len() >= 12);
+    // a little longer and the ends thin a little: no jump between the two
+    let longer = stroke_outline(&brushed(5, 0.5), 4.0, Tool::Brush, true).widths;
+    assert!(longer[5] < dab[0] && longer[5] > dab[0] * 0.7, "{longer:?}");
+}
+
+#[test]
+fn an_outline_comes_back_from_the_widths_it_had() {
+    let points: Vec<[f64; 3]> = (0..=30)
+        .map(|i| {
+            let t = i as f64 / 30.0;
+            [t * 40.0, (t * 7.0).sin() * 9.0, 0.2 + 0.6 * t]
+        })
+        .collect();
+    let centers: Vec<Point> = points.iter().map(|q| p(q[0], q[1])).collect();
+    for tool in [Tool::Fountain, Tool::Ballpoint, Tool::Brush] {
+        let whole = stroke_outline(&points, 5.0, tool, true);
+        assert_eq!(outline_from_widths(&centers, &whole.widths), whole.polygon);
+    }
+    // points without a width, or without a place, are left out
+    assert_eq!(outline_from_widths(&centers, &[2.0]).len(), 16);
+    assert!(outline_from_widths(&centers, &[]).is_empty());
+    assert!(outline_from_widths(&[p(f64::NAN, 0.0)], &[2.0]).is_empty());
+}
+
+#[test]
+fn a_brush_stroke_with_fewer_points_keeps_its_thin_ends() {
+    let pts = brushed(120, 0.6);
+    let kept = simplify_stroke(&pts, 6.0, Tool::Brush, true, 0.12);
+    assert!((5..=24).contains(&kept.len()), "{}", kept.len());
+    let fewer: Vec<[f64; 3]> = kept.iter().map(|&i| pts[i]).collect();
+    let full = stroke_outline(&pts, 6.0, Tool::Brush, true).widths;
+    let drawn = stroke_outline(&fewer, 6.0, Tool::Brush, true).widths;
+    for (w, &i) in drawn.iter().zip(&kept) {
+        assert!((w - full[i]).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn a_dashed_pen_is_an_even_one() {
+    assert_eq!(Tool::parse("dashed"), Some(Tool::Ballpoint));
+    assert_eq!(Tool::parse("brush"), Some(Tool::Brush));
+    assert_eq!(Tool::parse("crayon"), None);
 }
 
 /// How often the closed polygon goes round `q` (counterclockwise positive).
