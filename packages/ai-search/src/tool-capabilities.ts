@@ -13,6 +13,7 @@ import { selectedSearchKey } from './search-tools'
 import {
   SCREEN_TOOL_CONTEXT,
   imageGenerationUnavailableMessage,
+  imageRouteAwaits,
   resolveImageAnalysisRoute,
   resolveImageRoute,
   resolveVideoAnalysisRoute,
@@ -30,6 +31,8 @@ export interface AiToolCapability {
   provider: string | null
   /** the route is a metered CLI login the user accepted: reported as `key`, because it is billed like one */
   metered?: true
+  /** the provider's program is still being checked: the tool waits for its answer, then says whether it can */
+  checking?: true
   /** unavailable only: what the tool itself answers, including where to connect or configure */
   message?: string
 }
@@ -75,14 +78,16 @@ export function aiToolCapabilities(
   const imageSearchKeyed = search === 'serper' || search === 'serply'
 
   const image = resolveImageRoute(resolved, context)
+  const awaited = imageRouteAwaits(resolved, context)
   const analysis = resolveImageAnalysisRoute(resolved, context)
   const video = resolveVideoAnalysisRoute(resolved)
 
   return {
     webSearch: search ? via('key', search) : via('free', 'parallel'),
     imageSearch: imageSearchKeyed ? via('key', search) : via('free', 'duckduckgo'),
-    imageGeneration:
-      image.kind === 'none'
+    imageGeneration: awaited
+      ? { ...via('subscription', awaited), checking: true }
+      : image.kind === 'none'
         ? unavailable(imageGenerationUnavailableMessage(resolved, context))
         : image.kind === 'key'
           ? via('key', image.provider)
