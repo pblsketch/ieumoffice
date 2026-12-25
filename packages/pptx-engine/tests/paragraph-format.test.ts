@@ -429,6 +429,30 @@ describe('East Asian language tag (line-breaking rules)', () => {
     )
   })
 
+  // PowerPoint for Windows, a box as wide as six letters: 저마다의생각을 goes to the next line
+  // whole where the text counts as Korean and is cut otherwise. Rows are the tags of the list
+  // level, columns those of the run; each tag is inherited on its own, and altLang is read first.
+  it('takes each tag the run lacks from the level', () => {
+    const tag = { none: '', en: 'lang="en-US"', ko: 'lang="ko-KR"', ja: 'lang="ja-JP"' }
+    const runTags = [...Object.values(tag), 'altLang="en-US"', 'altLang="ko-KR"']
+    const whole: Record<string, string> = {
+      '': '..x..x',
+      'lang="ko-KR"': 'x.x.xx',
+      'lang="en-US"': '..x..x',
+      'lang="en-US" altLang="ko-KR"': 'xxxx.x',
+      'lang="ko-KR" altLang="en-US"': 'x.x.xx',
+      'altLang="ko-KR"': 'xxxx.x',
+    }
+    for (const [level, row] of Object.entries(whole)) {
+      const read = eaLang(
+        `<a:bodyPr/><a:lstStyle><a:lvl1pPr><a:defRPr ${level}/></a:lvl1pPr></a:lstStyle><a:p>${runTags
+          .map((t) => `<a:r><a:rPr ${t}/><a:t>\uac00</a:t></a:r>`)
+          .join('')}</a:p>`,
+      )
+      expect(read.map((l) => (l === 'ko' ? 'x' : '.')).join(''), level).toBe(row)
+    }
+  })
+
   it('the run keeps its own lang/altLang, and a regenerated run writes them back', () => {
     const [run] = runs(
       '<a:bodyPr/><a:p><a:r><a:rPr lang="ja-JP" altLang="en-US" sz="1800"/><a:t>\u3042</a:t></a:r></a:p>',

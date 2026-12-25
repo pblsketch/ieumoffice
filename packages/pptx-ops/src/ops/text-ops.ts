@@ -37,6 +37,8 @@ import {
   type TextBody,
   type TextElement,
   resolveSchemePick,
+  runFacesMoved,
+  traceElementText,
 } from '@genoffice/pptx-engine'
 import type { EditParagraph } from '../types'
 import {
@@ -60,6 +62,7 @@ import {
   resolveGroup,
   resolveGroupChildId,
   resolveSlide,
+  retypedText,
   type OpRecord,
 } from './registry'
 
@@ -116,7 +119,7 @@ function textMovedInPlace(paragraphs: EditParagraph[]): boolean {
   return paragraphs.some(
     (p, pi) =>
       (p.srcPara != null && p.srcPara !== pi) ||
-      p.runs.some((r, ri) => r.srcRun != null && r.srcRun !== ri),
+      p.runs.some((r, ri) => r.srcRun != null && (r.srcRun !== ri || r.srcPara != null)),
   )
 }
 
@@ -210,6 +213,7 @@ register({
       }
       const childBody = textChild.text!
       const previousXml = patchSlideXml(slide)
+      traceElementText(slide, textChild, groupId)
       const before = plainText(childBody.paragraphs)
       const oldParas = childBody.paragraphs
       childBody.paragraphs = applyEditParagraphs(oldParas, paragraphs, deckTextLang(ctx.opened))
@@ -230,6 +234,7 @@ register({
         const fmt = landBulletImage(ctx.opened, slide, patch, landed, 'setText')
         setGroupChildParagraphFormat(slide, groupId, id, fmt, [pi])
       }
+      if (runFacesMoved(oldParas, childBody.paragraphs)) retypedText(ctx, slide, found!.grp)
       cleanupSupersededSlideResources(ctx.opened, slide, previousXml, patchSlideXml(slide))
       return { op, before, after: { levelDirty: false, note } }
     }
@@ -244,6 +249,7 @@ register({
     }
     const body = te.text!
     const previousXml = patchSlideXml(slide)
+    traceElementText(slide, te)
     const before = plainText(body.paragraphs)
     const levelDirty = levelsChanged(body.paragraphs, paragraphs)
     const oldParas = body.paragraphs
@@ -260,10 +266,11 @@ register({
       const fmt = landBulletImage(ctx.opened, slide, patch, landed, 'setText')
       setElementParagraphFormat(slide, te.id, fmt, [pi])
     }
+    if (runFacesMoved(oldParas, body.paragraphs)) retypedText(ctx, slide, te)
     cleanupSupersededSlideResources(ctx.opened, slide, previousXml, patchSlideXml(slide))
     if (levelDirty && index >= 0) {
       // Level changes affect inheritance (font size/bullet/indent take master defaults by lvl); bake into bytes then reparse
-      te.dirtyPPr = { ...te.dirtyPPr, level: true, indents: true }
+      if (!body.srcKey) te.dirtyPPr = { ...te.dirtyPPr, level: true, indents: true }
       materializeSlide(ctx.opened, index)
     }
     return { op, before, after: { levelDirty, note } }

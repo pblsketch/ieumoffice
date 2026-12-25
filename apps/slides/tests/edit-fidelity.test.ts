@@ -6,7 +6,7 @@
  * by index (wrong inheritance when splitting paragraphs).
  */
 import { describe, it, expect } from 'vitest'
-import { layoutText, makeViewport, HeuristicMetrics } from '@genoffice/pptx-render'
+import { fitText, layoutText, makeViewport, HeuristicMetrics } from '@genoffice/pptx-render'
 import {
   generateParagraphXml,
   patchTextElementXml,
@@ -709,7 +709,7 @@ describe('normAutofit fontScale: files already shrunk by PowerPoint render at th
     expect(out.lines[0]!.runs[0]!.fontSizePx).toBeCloseTo(13 * (96 / 72), 1)
   })
 
-  it('stored scale renders as-is; refitAutofit (edit flow) bisects downward below it', () => {
+  it('stored scale renders as-is however much overflows; an edit works it out anew', () => {
     const body = {
       paragraphs: Array.from({ length: 20 }, () => ({
         runs: [{ text: '很长的一行文字内容', fontSize: 20 }],
@@ -719,17 +719,11 @@ describe('normAutofit fontScale: files already shrunk by PowerPoint render at th
       fontScale: 0.8,
     }
     // Probe-measured: PowerPoint renders the cached ratio as-is on open and overflows
-    const plain = layoutText({ body, boxWidthPx: 400, boxHeightPx: 120, metrics, vp })
-    expect(plain.fontScale).toBe(0.8)
-    const refit = layoutText({
-      body,
-      boxWidthPx: 400,
-      boxHeightPx: 120,
-      metrics,
-      vp,
-      refitAutofit: true,
-    })
-    expect(refit.fontScale).toBeLessThan(0.8)
+    const input = { body, boxWidthPx: 400, boxHeightPx: 120, metrics, vp }
+    expect(layoutText(input).fontScale).toBe(0.8)
+    expect(fitText(input).fontScale).toBeLessThan(0.8)
+    // and back up to full size once there is room
+    expect(fitText({ ...input, boxHeightPx: 2000 })).toEqual({ fontScale: 1, lnSpcReduction: 0 })
   })
 
   it('lnSpcReduction compresses line spacing (fixed lineExact unaffected)', () => {
@@ -1274,14 +1268,14 @@ describe('vertical text editing (bodyPr vert)', () => {
     div.remove()
   })
 
-  it('eaVert cells carry the engine pitch as letter-spacing (CSS advances 1em, the canvas by the line box)', () => {
-    // CJK-like face: ascent+descent = 1.2em, so each upright cell must gain 0.2em after it;
-    // its ink drops by ascent − 0.88em (the canvas draws at the cell baseline)
+  it('eaVert cells carry the engine pitch as letter-spacing (CSS advances 1em, the canvas by the step of the face)', () => {
+    // A face whose letters step by 1.2em: each upright cell must gain 0.2em after it; its ink
+    // drops by the baseline − 0.88em (the canvas draws at the cell baseline)
     const cjkMetrics: typeof metrics = Object.assign(Object.create(metrics), {
-      metrics: (st: { fontSizePx: number }) => ({
-        ascent: st.fontSizePx * 1.0,
-        descent: st.fontSizePx * 0.2,
-        lineHeight: st.fontSizePx * 1.2,
+      upright: (_ch: string, st: { fontSizePx: number }) => ({
+        advance: st.fontSizePx * 1.2,
+        down: st.fontSizePx,
+        across: -st.fontSizePx / 2,
       }),
     })
     const lines = layoutText({
@@ -1311,7 +1305,7 @@ describe('vertical text editing (bodyPr vert)', () => {
     const latin = frags.find((f) => f.textContent === '2024')!
     expect(latin.style.letterSpacing).toBe('')
     expect(latin.style.top).toBe('')
-    // mixed sizes in one column: each cell's pitch is its own line box, not the baseline delta
+    // mixed sizes in one column: each cell's pitch is its own step, not the baseline delta
     populateEditorDom(
       div,
       layoutText({

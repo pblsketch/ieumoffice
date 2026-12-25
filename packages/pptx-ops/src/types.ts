@@ -60,6 +60,9 @@ export interface EditRun {
   equationXml?: string
   /** Source model run index (index into the original paragraph's runs); the main process uses it to backtrack unedited format fields */
   srcRun?: number
+  /** The paragraph srcRun counts in, when it is not the one this paragraph came from (two
+   *  paragraphs joined into one) */
+  srcPara?: number
   /** Run hyperlink. undefined = keep the original run's link (programmatic paths that can't
    * express links); null = explicitly none (the editor DOM is authoritative, link removed) */
   link?: LinkTargetOp | null

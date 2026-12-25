@@ -11,12 +11,14 @@
  */
 import type { OpenedPptx } from './index'
 import { resolveTarget, type PackageArchive } from './zip'
-import { decodeNumericCharRefs, escapeXmlText } from './xml-utils'
+import { escapeXmlText, unescapeXml } from './xml-utils'
 import { wrapMathAnchor } from './generate'
 import { ommlToText } from './omml-text'
 import { addContentTypeOverride, appendRelationship } from './part-registry'
 import { ensurePageMaster, newNotesSlideHfShapes } from './page-master'
 import { textLangAttrs, withTextLang } from './text-lang'
+
+export { unescapeXml }
 
 export { addContentTypeOverride, appendRelationship }
 
@@ -34,16 +36,6 @@ const NOTES_SLIDE_CT = 'application/vnd.openxmlformats-officedocument.presentati
 
 function setEntry(archive: PackageArchive, path: string, xml: string): void {
   archive.entries.set(path, Buffer.from(xml, 'utf8'))
-}
-
-/** Unescape XML text (for reading <a:t>). */
-export function unescapeXml(s: string): string {
-  return decodeNumericCharRefs(s)
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&')
 }
 
 /** Path of the slide's notesSlide part (null if there is no notes slide). */

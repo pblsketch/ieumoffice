@@ -282,11 +282,15 @@ export function shapedMeasure(
  * Send complex-script strings that missed during layout to the renderer's measureText (same
  * engine measures and draws) and backfill the cache. Returns true when new widths were stored,
  * meaning the caller should rebuild the layout. If the page is not ready or the call fails,
- * keep them pending and retry next time.
+ * keep them pending and retry next time. `refused` is told the faces (faceToken) the page could
+ * not load; the layout is due again for those as well.
  */
-export async function refineComplexWidths(wc: {
-  executeJavaScript(code: string): Promise<unknown>
-}): Promise<boolean> {
+export async function refineComplexWidths(
+  wc: {
+    executeJavaScript(code: string): Promise<unknown>
+  },
+  refused?: (srcs: string[]) => void,
+): Promise<boolean> {
   if (!gtPending.size) return false
   const items = [...gtPending]
   gtPending.clear()
@@ -302,7 +306,7 @@ export async function refineComplexWidths(wc: {
     }
   })
   try {
-    const widths = (await wc.executeJavaScript(`(async () => {
+    const { widths, rejected } = (await wc.executeJavaScript(`(async () => {
       const items = ${JSON.stringify(payload)}
       // Ground truth requires the REAL faces: layout may resolve to Office-private
       // fonts Chromium cannot see by name, and this refinement can run before
@@ -311,12 +315,14 @@ export async function refineComplexWidths(wc: {
       let privateFams = new Set()
       // Shared with doc-fonts.ts: id -> { src, family, face } of the FontFaces this page holds
       const reg = window.__genofficePrivateFaces || (window.__genofficePrivateFaces = new Map())
+      const rejected = []
       try {
         const faces = await window.slidesApi.privateFontFaces()
         privateFams = new Set((Array.isArray(faces) ? faces : []).map((f) => f.family))
         for (const f of Array.isArray(faces) ? faces : []) {
           if (!need.has(f.family)) continue
           // Each face registers independently: one bad face must not skip the rest
+          let face
           try {
             const weight = f.weight ?? (f.bold ? '700' : '400')
             const style = f.italic ? 'italic' : 'normal'
@@ -324,14 +330,17 @@ export async function refineComplexWidths(wc: {
             if (prev && prev.src === f.src) continue
             const data = await window.slidesApi.privateFontData(f.id)
             if (!data) continue
-            const face = new FontFace(f.family, data, { weight, style })
+            face = new FontFace(f.family, data, { weight, style })
             document.fonts.add(face)
             await face.load()
             // The id now serves another file (an installed font replacing a deck subset):
             // drop the old face, or it keeps drawing and measuring the family
             if (prev && prev.face) document.fonts.delete(prev.face)
             reg.set(f.id, { src: f.src, family: f.family, face })
-          } catch { /* this face keeps the fallback; check() below skips it */ }
+          } catch {
+            if (face) document.fonts.delete(face)
+            if (f.src) rejected.push(f.src)
+          }
         }
       } catch { /* no private-face listing: system fonts still pass check() */ }
       const regSrc = new Set()
@@ -364,9 +373,10 @@ export async function refineComplexWidths(wc: {
           '100px ' + stackOf(it.family)
         out[it.key] = ctx.measureText(it.text).width
       }
-      return out
-    })()`)) as Record<string, number | null | 'stale'>
-    let added = false
+      return { widths: out, rejected }
+    })()`)) as { widths: Record<string, number | null | 'stale'>; rejected: string[] }
+    if (rejected.length) refused?.(rejected)
+    let added = rejected.length > 0
     for (const [k, w] of Object.entries(widths)) {
       if (typeof w === 'number' && Number.isFinite(w)) {
         gtCache.set(k, w)

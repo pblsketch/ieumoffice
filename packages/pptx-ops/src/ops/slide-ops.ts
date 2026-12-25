@@ -74,6 +74,7 @@ import {
   setSlideSize,
   setSlideTransition,
   setSlideTransitionOptions,
+  textFacesChanged,
   ANIM_EFFECTS,
   ANIM_TRIGGERS,
   resolveTransitionKind,
@@ -93,6 +94,7 @@ import {
   requireHexColor,
   resolveAnimTarget,
   resolveSlide,
+  retypedText,
   slideDurableId,
   type Op,
   type OpContext,
@@ -757,6 +759,11 @@ register({
     if (!count) {
       throw new GuidedError(`op "findReplace": "${op.find}" was not found anywhere in the deck.`)
     }
+    if (textFacesChanged(String(op.find), String(op.replace)))
+      for (const i of changedSlides) {
+        const slide = ctx.opened.deck.slides[i]!
+        for (const el of slide.elements) retypedText(ctx, slide, el)
+      }
     return { op, after: { count, changedSlides } }
   },
 })

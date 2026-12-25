@@ -74,6 +74,16 @@ export function escapeXmlAttr(text: string): string {
   return escapeXmlText(text).replace(/"/g, '&quot;')
 }
 
+/** Unescape XML text (for reading <a:t>). */
+export function unescapeXml(s: string): string {
+  return decodeNumericCharRefs(s)
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+}
+
 /**
  * An `<a:srgbClr val="…">` value as `#RRGGBB`. ST_HexColorRGB is six hex
  * digits; anything else is a broken attribute, and handing it to a lenient

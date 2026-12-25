@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { syncPrivateFonts } from '../src/renderer/doc-fonts'
+
+// The canvas draws with FontFaces registered under family names, one set for the whole page.
+// Decks carry their own subsets of the same families, so the page has to hold those of the
+// deck it shows and no others.
+
+interface Listed {
+  id: string
+  family: string
+  bold: boolean
+  italic: boolean
+  src: string
+}
+
+const listed = (family: string, src: string): Listed => ({
+  id: `${family}|00`,
+  family,
+  bold: false,
+  italic: false,
+  src,
+})
+
+class FakeFace {
+  /** What the bytes say they are: see `faceData` */
+  readonly from: string
+  constructor(
+    readonly family: string,
+    data: ArrayBuffer,
+  ) {
+    this.from = new TextDecoder().decode(data)
+  }
+  load(): Promise<this> {
+    return this.from.startsWith('broken')
+      ? Promise.reject(new Error('OTS parsing error'))
+      : Promise.resolve(this)
+  }
+}
+
+let faces: FakeFace[]
+let main: Listed[]
+let rejected: string[][]
+/** Bytes of a face name the file they came from */
+let faceData: (id: string) => Promise<ArrayBuffer | null>
+
+const drawn = () => faces.map((f) => `${f.family}=${f.from}`).sort()
+
+beforeEach(() => {
+  faces = []
+  main = []
+  rejected = []
+  faceData = async (id) =>
+    new TextEncoder().encode(main.find((f) => f.id === id)!.src).buffer as ArrayBuffer
+  vi.stubGlobal('FontFace', FakeFace)
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: {
+      add: (f: FakeFace) => faces.push(f),
+      delete: (f: FakeFace) => {
+        const at = faces.indexOf(f)
+        if (at >= 0) faces.splice(at, 1)
+        return at >= 0
+      },
+      dispatchEvent: () => true,
+    },
+  })
+  ;(window as { slidesApi?: unknown }).slidesApi = {
+    privateFontFaces: async () => main,
+    privateFontData: (id: string) => faceData(id),
+    privateFontRejected: async (srcs: string[]) => {
+      rejected.push(srcs)
+    },
+  }
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete (window as { slidesApi?: unknown }).slidesApi
+  delete window.__genofficePrivateFaces
+  delete window.__genofficeDocFontsSynced
+})
+
+describe('syncPrivateFonts', () => {
+  it('takes down the fonts of the deck shown before', async () => {
+    main = [listed('Shared', 'first deck'), listed('Only First', 'first deck')]
+    await syncPrivateFonts()
+    expect(drawn()).toEqual(['Only First=first deck', 'Shared=first deck'])
+
+    // The next deck in the same tab carries its own cut of one of them
+    main = [listed('Shared', 'second deck')]
+    await syncPrivateFonts()
+    expect(drawn()).toEqual(['Shared=second deck'])
+    expect(rejected).toEqual([])
+  })
+
+  it('reports a font the page cannot load and does not leave it behind', async () => {
+    main = [listed('Whole', 'fine'), listed('Cut', 'broken')]
+    await syncPrivateFonts()
+    expect(drawn()).toEqual(['Whole=fine'])
+    expect(rejected).toEqual([['broken']])
+
+    // Main lists it no more, and nothing is asked again
+    main = [listed('Whole', 'fine')]
+    await syncPrivateFonts()
+    expect(drawn()).toEqual(['Whole=fine'])
+    expect(rejected).toHaveLength(1)
+  })
+
+  it('drops a font that finishes loading after the deck was replaced', async () => {
+    main = [listed('Slow', 'first deck')]
+    let deliver!: (data: ArrayBuffer) => void
+    faceData = () => new Promise((resolve) => (deliver = resolve))
+    const first = syncPrivateFonts()
+    await vi.waitFor(() => expect(deliver).toBeDefined())
+
+    main = []
+    await syncPrivateFonts()
+    deliver(new TextEncoder().encode('first deck').buffer as ArrayBuffer)
+    await first
+    expect(drawn()).toEqual([])
+  })
+})

@@ -25,6 +25,7 @@ import {
   lockedPathOrigins,
   materializeSlide,
   patchSlideXml,
+  settleRunFaces,
   syncDiagramFrames,
   type ConnectorGlue,
   type OpenedPptx,
@@ -288,6 +289,19 @@ function flushTouchedParts(opened: OpenedPptx, ctx: OpContext): void {
   for (let i = 0; i < opened.deck.slides.length; i++) materializeSlide(opened, i)
 }
 
+/** Picks the faces of the text whose letters changed kind; an element reparsed since has them. */
+function settleRetypedText(opened: OpenedPptx, ctx: OpContext): void {
+  for (const [path, ids] of ctx.retyped) {
+    const slide = ctx.parts.get(path) ?? opened.deck.slides.find((s) => s.path === path)
+    if (slide)
+      settleRunFaces(
+        opened,
+        slide,
+        slide.elements.filter((el) => ids.has(el.id)),
+      )
+  }
+}
+
 export function runTxn(opened: OpenedPptx, req: TxnRequest): TxnResult {
   if (!Array.isArray(req.ops) || req.ops.length === 0) {
     return {
@@ -295,7 +309,12 @@ export function runTxn(opened: OpenedPptx, req: TxnRequest): TxnResult {
       failures: [{ index: 0, op: { op: '(none)' }, error: 'ops must be a non-empty array.' }],
     }
   }
-  const ctx: OpContext = { opened, parts: new Map(req.parts ?? []), touchedParts: new Set() }
+  const ctx: OpContext = {
+    opened,
+    parts: new Map(req.parts ?? []),
+    touchedParts: new Set(),
+    retyped: new Map(),
+  }
   const isolation = req.isolation ?? 'atomic'
 
   // ── plan: validate everything up front (against the pre-transaction state) ──
@@ -362,6 +381,7 @@ export function runTxn(opened: OpenedPptx, req: TxnRequest): TxnResult {
         }
       }
     }
+    settleRetypedText(opened, ctx)
     flushTouchedParts(opened, ctx)
     syncDiagramFrames(opened)
     holdLockedPaths(opened.deck.slides, origins, opened.deck.size)
@@ -384,6 +404,7 @@ export function runTxn(opened: OpenedPptx, req: TxnRequest): TxnResult {
     }
   }
   if (records.length > 0) {
+    settleRetypedText(opened, ctx)
     flushTouchedParts(opened, ctx)
     // whatever op changed a diagram's frame, the diagram is laid out for it before the edit is over
     syncDiagramFrames(opened)

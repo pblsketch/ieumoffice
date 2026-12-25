@@ -19,7 +19,7 @@ const LATIN_RE = /[A-Za-z\u00c0-\u024f]/
 
 type TextScript = 'ko' | 'ja' | 'han' | 'latin' | 'neutral'
 
-function scriptOf(text: string): TextScript {
+export function textScript(text: string): TextScript {
   if (HANGUL_RE.test(text)) return 'ko'
   if (KANA_RE.test(text)) return 'ja'
   if (HAN_RE.test(text)) return 'han'
@@ -37,7 +37,7 @@ export interface TextLangTags {
  * no tag is then what PowerPoint would treat it as anyway.
  */
 export function textLangTags(text: string, context?: string): TextLangTags | undefined {
-  const script = scriptOf(text)
+  const script = textScript(text)
   if (script === 'ko') return { lang: 'ko-KR', altLang: 'en-US' }
   if (script === 'ja') return { lang: 'ja-JP', altLang: 'en-US' }
   if (!context || !eaScriptOfLang(context)) return undefined
@@ -94,7 +94,7 @@ export function tagWrittenRuns(
   deckLang: string | undefined,
   isNew: (run: TextRun, index: number) => boolean,
 ): void {
-  const script = scriptOf(runs.map((r) => (r.rawXml ? '' : r.text)).join(''))
+  const script = textScript(runs.map((r) => (r.rawXml ? '' : r.text)).join(''))
   const context = script === 'ko' ? 'ko-KR' : script === 'ja' ? 'ja-JP' : deckLang
   runs.forEach((run, i) => {
     if (!written(run) || !isNew(run, i)) return
@@ -123,5 +123,5 @@ export function tagNewParagraphs(paragraphs: Paragraph[], deckLang?: string): Pa
  * has, or the lack of them, no longer describe its text.
  */
 export function textScriptChanged(before: string, after: string): boolean {
-  return !before || (before !== after && scriptOf(before) !== scriptOf(after))
+  return !before || (before !== after && textScript(before) !== textScript(after))
 }

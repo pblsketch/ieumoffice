@@ -15,6 +15,8 @@
  *      switches to exact metrics automatically.
  */
 
+import type { VerticalForm } from './vertical-forms'
+
 export interface RunStyle {
   fontFamily: string
   fontSizePx: number
@@ -27,6 +29,8 @@ export interface RunStyle {
   /** CJK substitution script for a missing fontFamily (from run altLang/lang or the
    *  bucket @charset, PowerPoint semantics); overrides name-based classification */
   substScript?: 'ja' | 'ko' | 'sc' | 'tc'
+  /** The run's East Asian language: in vertical text its curly quotes stand upright then */
+  eaLang?: 'ja' | 'ko' | 'sc' | 'tc'
   /** The text has no CJK characters: a missing family substitutes as western even when
    *  its name looks CJK (PowerPoint picks the substitute per character script — prod_026's
    *  "ISO 45001" in a missing NanumSquare face sets in Calibri, not Malgun) */
@@ -50,6 +54,25 @@ export interface FontMetrics {
   /** External leading (hhea lineGap, px): advances the next line but sits outside the
    *  line box (CoreText/PowerPoint single-spacing = lineHeight + externalLeading) */
   externalLeading?: number
+  /** What Windows lets the face reach above and below the baseline, and the gap it leaves between
+   *  two lines beyond that (px); unset = the two above */
+  win?: { ascent: number; descent: number; gap?: number }
+}
+
+/** An upright letter in a column of vertical text (px). */
+export interface UprightLetter {
+  /** Step down the column to the next letter */
+  advance: number
+  /** Origin of its glyph, down from the start of the step and right from the middle of the column */
+  down: number
+  across: number
+  /** The glyph lies on its side: a bracket turns with the column */
+  turned?: true
+}
+
+/** An upright letter `wide` px across whose face says nothing about vertical text. */
+export function uprightByWidth(wide: number, em: number): UprightLetter {
+  return { advance: wide, down: (wide - em) / 2 + 0.88 * em, across: -wide / 2 }
 }
 
 /** One glyph's outline at 1000 units per em, y down, origin on the baseline. */
@@ -99,6 +122,8 @@ export interface FontMetricsProvider {
    * typeset from these, so a provider without it leaves them as text.
    */
   glyphOutline?(char: string, style: RunStyle): GlyphOutline | null
+  /** How a letter stands in vertical text; absent = by its width, in the middle of the column */
+  upright?(char: string, style: RunStyle): UprightLetter
 }
 
 // ── Grapheme clusters ───────────────────────────────────────────────
@@ -143,7 +168,7 @@ function typesetWidths(style: RunStyle, metrics: FontMetricsProvider): Map<strin
   let entry = typesetCache.get(metrics)
   if (!entry || entry.version !== version)
     typesetCache.set(metrics, (entry = { version, styles: new Map() }))
-  const key = `${style.fontFamily}|${style.fontSizePx}|${style.unitPx}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}${style.latinOnly ? 1 : 0}|${style.substScript ?? ''}`
+  const key = `${style.fontFamily}|${style.fontSizePx}|${style.unitPx}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}${style.latinOnly ? 1 : 0}|${style.substScript ?? ''}|${style.eaLang ?? ''}`
   let widths = entry.styles.get(key)
   if (!widths) entry.styles.set(key, (widths = new Map()))
   return widths
@@ -303,6 +328,12 @@ export interface OpentypeFontLike {
   descender: number
   /** hhea lineGap (external leading, font units); part of the single-spacing line height */
   lineGap?: number
+  /** Unset = read from the parsed font's own OS/2 table */
+  extent?: FaceExtent
+  /** 'truetype' or 'cff', as opentype.js names them */
+  outlinesFormat?: string
+  /** The character in vertical text; null when the face has no such glyph */
+  vertical?(char: string): VerticalForm | null
   /** options matches opentype.js Font.getAdvanceWidth (kerning defaults to true) */
   getAdvanceWidth(text: string, fontSize: number, options?: { kerning?: boolean }): number
   /** Optional: char → glyph index (0 = missing glyph). Used for the missing-glyph heuristic fallback. */
@@ -333,6 +364,43 @@ export function kernTableReader(
   return read
 }
 
+/** What the OS/2 table of a face says about its lines (font units). */
+export interface FaceExtent {
+  /** What Windows lets the face reach above and below the baseline */
+  ascent: number
+  descent: number
+  /** What is left of the line gap beyond that (the external leading of GDI) */
+  gap: number
+  /** sTypoAscender and sTypoDescender: the em box of an East Asian face */
+  typoAscent: number
+  typoDescent: number
+}
+
+const USE_TYPO_METRICS = 1 << 7
+
+/** Reads the extent of a parsed face; undefined when its file does not say. */
+export function faceExtent(font: OpentypeFontLike): FaceExtent | undefined {
+  if (font.extent) return font.extent
+  const { os2, fvar } =
+    (font as { tables?: { os2?: Record<string, number | undefined>; fvar?: unknown } }).tables ?? {}
+  const hhea = (font as { tables?: { hhea?: { lineGap?: number } } }).tables?.hhea
+  if (!os2?.usWinAscent || os2.usWinDescent === undefined) return undefined
+  const typoAscent = os2.sTypoAscender ?? 0
+  const typoDescent = Math.abs(os2.sTypoDescender ?? 0)
+  // A face can ask for its typographic extent instead. PowerPoint then counts the line gap in,
+  // though not that of a variable face (measured with nine faces).
+  const typo = !!((os2.fsSelection ?? 0) & USE_TYPO_METRICS) && typoAscent + typoDescent > 0
+  const winHeight = os2.usWinAscent + Math.abs(os2.usWinDescent)
+  const inWin = winHeight - (font.ascender + Math.abs(font.descender))
+  return {
+    ascent: typo ? typoAscent + (fvar ? 0 : (os2.sTypoLineGap ?? 0)) : os2.usWinAscent,
+    descent: typo ? typoDescent : Math.abs(os2.usWinDescent),
+    gap: typo ? 0 : Math.max((hhea?.lineGap ?? 0) - inWin, 0),
+    typoAscent,
+    typoDescent,
+  }
+}
+
 /**
  * Exact metrics using fonts already loaded via opentype.js.
  * fontResolver: returns the font instance for family+bold+italic (undefined if not found → caller falls back).
@@ -354,11 +422,45 @@ export class OpentypeMetrics implements FontMetricsProvider {
     // not the bare asc+desc 1.107/1.117em (dropping the gap made multi-line text creep
     // upward). The gap advances lines but stays outside the line box.
     const lineGap = (font.lineGap ?? 0) * scale
+    const win = faceExtent(font)
     return {
       ascent,
       descent,
       lineHeight: ascent + descent,
       ...(lineGap > 0 ? { externalLeading: lineGap } : {}),
+      ...(win
+        ? {
+            win: { ascent: win.ascent * scale, descent: win.descent * scale, gap: win.gap * scale },
+          }
+        : {}),
+    }
+  }
+
+  /**
+   * Measured on PowerPoint for Windows with ten TrueType faces, to 0.01em: the middle of the
+   * column is the middle of the face's own Windows height, and the em box stands with its left
+   * edge one typographic descent left of the baseline. PowerPoint for Windows lays the letters of
+   * a face with CFF outlines down like Latin ones; they stand here, taking the same step.
+   */
+  upright(char: string, style: RunStyle): UprightLetter {
+    const em = style.fontSizePx
+    const wide = this.measure(char, style)
+    const font = this.fontResolver(style)
+    const face = font && faceExtent(font)
+    if (!face?.typoAscent || font?.outlinesFormat === 'cff') return uprightByWidth(wide, em)
+    const { typoAscent, typoDescent } = face
+    const form = font!.vertical?.(char) ?? {
+      advance: typoAscent + typoDescent,
+      down: typoAscent,
+      across: 0,
+    }
+    const scale = em / font!.unitsPerEm
+    const baseline = (face.descent - face.ascent) / 2
+    return {
+      advance: form.advance * scale,
+      down: form.down * scale,
+      across: (baseline - typoDescent + form.across) * scale,
+      ...(form.turned ? { turned: true } : {}),
     }
   }
 

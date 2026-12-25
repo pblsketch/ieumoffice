@@ -5,6 +5,7 @@ import {
   createBlankPptx,
   groupElements,
   openPptx,
+  patchTextElementXml,
   savePptx,
   setElementTextBodyProps,
   setGroupChildTextBodyProps,
@@ -66,6 +67,38 @@ describe('setElementTextBodyProps', () => {
     expect(setElementTextBodyProps(slide, el.id, { autofit: 'none' })).toBe(true)
     expect(el.anchor.originalXml).toMatch(/<a:noAutofit\/>/)
     expect(el.text!.autofit).toBe('none')
+  })
+
+  it('writes the ratio text is shrunk by, and drops it at full size', async () => {
+    const { slide, el } = await textboxSlide()
+    const fit = (fontScale: number, lnSpcReduction: number) =>
+      setElementTextBodyProps(slide, el.id, {
+        autofit: 'shrink',
+        shrink: { fontScale, lnSpcReduction },
+      })
+    fit(0.625, 0.2)
+    expect(el.anchor.originalXml).toContain(
+      '<a:normAutofit fontScale="62500" lnSpcReduction="20000"/>',
+    )
+    expect(el.text).toMatchObject({ autofit: 'shrink', fontScale: 0.625, lnSpcReduction: 0.2 })
+    fit(1, 0.1)
+    expect(el.anchor.originalXml).toContain('<a:normAutofit lnSpcReduction="10000"/>')
+    fit(1, 0)
+    expect(el.anchor.originalXml).toContain('<a:normAutofit/>')
+    expect(el.text!.fontScale).toBeUndefined()
+    expect(el.text!.lnSpcReduction).toBeUndefined()
+  })
+
+  it('keeps the ratio when the text is written anew', async () => {
+    const { slide, el } = await textboxSlide()
+    setElementTextBodyProps(slide, el.id, {
+      autofit: 'shrink',
+      shrink: { fontScale: 0.7, lnSpcReduction: 0.2 },
+    })
+    el.text!.paragraphs = [{ runs: [{ text: 'edited' }] }]
+    const xml = patchTextElementXml(el, el.anchor.originalXml)
+    expect(xml).toContain('fontScale="70000"')
+    expect(xml).toContain('edited')
   })
 
   it('combined patch applies attributes and autofit together', async () => {

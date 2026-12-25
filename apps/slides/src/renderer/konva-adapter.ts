@@ -1698,7 +1698,7 @@ function measureBaselineAnchor(
 }
 
 /** baselineY − node top for painted text (see measureBaselineAnchor for the split). */
-function konvaBaselineAscent(
+export function konvaBaselineAscent(
   familyList: string,
   sizePx: number,
   bold?: boolean,
@@ -1726,10 +1726,14 @@ export function glyphToDraw(run: GlyphRun): GlyphDraw {
   if (effectiveBold) styleParts.push('bold')
   if (run.italic) styleParts.push('italic')
   const family = displayFontFamily(run.fontFamily)
+  const ascent = konvaBaselineAscent(family, run.fontSizePx, effectiveBold, run.italic)
+  // A turned run hangs beside its baseline: the layout put the node 0.8em from it, sideways
+  const hang = 0.8 * run.fontSizePx
+  const turned = run.rotate90 ? 1 : run.rotate270 ? -1 : 0
   return {
     text: run.text,
-    x: run.x,
-    y: run.baselineY - konvaBaselineAscent(family, run.fontSizePx, effectiveBold, run.italic),
+    x: run.x + turned * (ascent - hang),
+    y: run.baselineY - (turned ? hang : ascent),
     fontSize: run.fontSizePx,
     fontFamily: family,
     fill: normalizeColor(run.color),

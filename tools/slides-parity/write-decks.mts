@@ -10,17 +10,24 @@ import {
   DECKS,
   fingerprint,
   FONT_FILES,
+  REFITS,
 } from '../../packages/pptx-render/tests/ppt-parity/decks'
 
 const out = resolve(process.argv[2] ?? '')
 if (!process.argv[2]) throw new Error('usage: write-decks.mts <folder>')
 mkdirSync(out, { recursive: true })
-for (const deck of DECKS) writeFileSync(join(out, `${deck.id}.pptx`), await buildDeck(deck))
+for (const deck of [...DECKS, REFITS])
+  writeFileSync(join(out, `${deck.id}.pptx`), await buildDeck(deck))
 writeFileSync(
   join(out, 'manifest.json'),
   JSON.stringify(
     {
-      decks: DECKS.map((d) => ({ id: d.id, fingerprint: fingerprint(d) })),
+      decks: DECKS.map((d) => ({
+        id: d.id,
+        fingerprint: fingerprint(d),
+        letters: d.slides.flatMap((s) => s.boxes ?? []).flatMap((b) => (b.letters ? [b.name] : [])),
+      })),
+      refits: { id: REFITS.id, fingerprint: fingerprint(REFITS) },
       fonts: Object.fromEntries(
         Object.entries(FONT_FILES).map(([family, f]) => [
           family,

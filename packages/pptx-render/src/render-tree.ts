@@ -347,8 +347,11 @@ export interface ParaFormat {
 
 export interface RenderTextLayout {
   lines: TextLine[]
-  /** Insets (px) */
+  /** Where the text starts, from each side of the box (px): the body's insets and what the
+   *  geometry keeps free */
   insets: { l: number; t: number; r: number; b: number }
+  /** The body's insets alone (px), when the geometry keeps some of the box free of text */
+  bodyInsets?: { l: number; t: number; r: number; b: number }
   /** Vertical alignment */
   anchor: 'top' | 'middle' | 'bottom'
   /** The text block is centred across the box as well (anchorCtr) */

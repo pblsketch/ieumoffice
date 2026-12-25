@@ -16,6 +16,7 @@ export default defineConfig({
         '../pptx-engine/src/background-promote.ts',
       ),
       '@genoffice/pptx-engine/chart-subkind': resolve(here, '../pptx-engine/src/chart-subkind.ts'),
+      '@genoffice/pptx-engine/text-rect': resolve(here, '../pptx-engine/src/text-rect.ts'),
       '@genoffice/pptx-engine': resolve(here, '../pptx-engine/src/index.ts'),
     },
   },

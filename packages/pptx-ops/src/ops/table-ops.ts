@@ -16,13 +16,16 @@ import {
   cleanupSupersededSlideResources,
   mergeTableCells,
   patchSlideXml,
+  runFacesMoved,
   setTableCellAnchor,
   setTableCellMargins,
   setTableCellVert,
   setTableColWidth,
   setTableRowHeight,
   TABLE_STYLE_PRESETS,
+  traceTableCellText,
   EMU_PER_PT,
+  type PPrDirty,
   type Slide,
   type SlideElement,
   type TableElement,
@@ -45,6 +48,7 @@ import {
   resolveGroup,
   resolveGroupChildId,
   resolveSlide,
+  retypedText,
   type Op,
   type OpContext,
   type OpRecord,
@@ -108,28 +112,28 @@ register({
     // of falling back to the table-style defaults.
     const cell = (el as TableElement).rows[row]?.[col]
     const previousXml = patchSlideXml(slide)
+    traceTableCellText(el as TableElement, row, col)
     const edited = op.paragraphs as EditParagraph[]
-    const paragraphs = applyEditParagraphs(
-      cell?.text?.paragraphs ?? [],
-      edited,
-      deckTextLang(ctx.opened),
-    )
+    const oldParas = cell?.text?.paragraphs ?? []
+    const paragraphs = applyEditParagraphs(oldParas, edited, deckTextLang(ctx.opened))
     // Bullets, spacing and direction toggled during the edit session ride along
     // as per-paragraph patches (bullet/lineSpacingPct/spaceBeforePt/spaceAfterPt/
     // rtl); setText applies them through setElementParagraphFormat, which is
     // table-wide for a table, so patch the cell's rebuilt paragraphs directly.
+    const formatted = new Map<number, PPrDirty>()
     for (const { index: pi, patch } of collectParagraphFormatPatches(edited)) {
       const target = paragraphs[pi]
       if (!target) continue
       // the rebuild spread shares pPrExplicit with the cell's current paragraph
       if (target.pPrExplicit) target.pPrExplicit = { ...target.pPrExplicit }
-      applyParagraphFormat([target], patch)
+      formatted.set(pi, applyParagraphFormat([target], patch))
     }
-    if (!editTableCellText(slide, el.id, row, col, paragraphs)) {
+    if (!editTableCellText(slide, el.id, row, col, paragraphs, (i) => formatted.get(i))) {
       throw new GuidedError(
         `op "setTableCell": cell (${op.row}, ${op.col}) does not exist on table "${el.id}".`,
       )
     }
+    if (runFacesMoved(oldParas, paragraphs)) retypedText(ctx, slide, el)
     // a Fallback picture that went with the table's last equation leaves no relationship behind
     cleanupSupersededSlideResources(ctx.opened, slide, previousXml, patchSlideXml(slide))
     return { op }

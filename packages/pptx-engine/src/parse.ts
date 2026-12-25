@@ -26,12 +26,17 @@ import {
   resolvePlaceholderTransform,
   resolvePlaceholderAnchor,
   resolvePlaceholderAnchorCtr,
+  parseAlgn,
+  parseTabs,
+  parseBodyFlow,
+  resolvePlaceholderFlow,
   resolvePlaceholderInsets,
   resolvePlaceholderFillSpPr,
   parseLstStyleLevels,
   parseDefRPrStyle,
   placeholderStyleChain,
   mergeTextStyleChain,
+  type BodyFlow,
   type PlaceholderMap,
   type MasterTextStyles,
   type TextStyleLevels,
@@ -82,7 +87,6 @@ import {
   decodeNumericCharRefs,
   escapeXmlText,
   isObjectBlock,
-  percentFraction,
   percentPoints,
 } from './xml-utils'
 
@@ -615,7 +619,10 @@ function parseSpShape(
   const phInsets = hasPh
     ? resolvePlaceholderInsets(ctx.layoutPlaceholders, ctx.masterPlaceholders, phType, phIdx)
     : undefined
-  const text = txBody ? parseTextBody(txBody, ctx, chainLayers, phInsets) : undefined
+  const phFlow = hasPh
+    ? resolvePlaceholderFlow(ctx.layoutPlaceholders, ctx.masterPlaceholders, phType, phIdx)
+    : undefined
+  const text = txBody ? parseTextBody(txBody, ctx, chainLayers, phInsets, phFlow) : undefined
   // bodyPr anchor inherits along the placeholder chain (e.g. master titles anchor="ctr")
   if (hasPh && text && !text.anchor) {
     const inherited = resolvePlaceholderAnchor(
@@ -3951,6 +3958,7 @@ function parseTextBody(
   // Per-attribute bodyPr inset inheritance from the placeholder chain (layout over master);
   // only attrs absent on this bodyPr fall through to it (then to the spec defaults)
   inheritedInsets?: { l?: number; t?: number; r?: number; b?: number },
+  inheritedFlow?: BodyFlow,
 ): TextBody {
   const bodyPrRaw = txBody['a:bodyPr']
   const bodyPr = bodyPrRaw && typeof bodyPrRaw === 'object' ? bodyPrRaw : {}
@@ -3968,26 +3976,10 @@ function parseTextBody(
     ownStyle ? { ...ownStyle, src: 'shape lstStyle' } : undefined,
     ...phChain,
   ]
-  const paragraphs: Paragraph[] = paras.map((p: any) => parseParagraph(p, ctx, chain))
+  const ends: ParagraphEnds = {}
+  const paragraphs: Paragraph[] = paras.map((p: any) => parseParagraph(p, ctx, chain, ends))
 
-  let autofit: TextBody['autofit'] = 'none'
-  if ('a:normAutofit' in bodyPr) autofit = 'shrink'
-  else if ('a:spAutoFit' in bodyPr) autofit = 'resize'
-  // Font-shrink/line-spacing-reduction ratios precomputed by PowerPoint (1/1000 %):
-  // used directly for rendering; otherwise files with shrunk text would display too large per our own metrics
-  const naf = bodyPr['a:normAutofit']
-  const nafAttr = (k: string): number | undefined => {
-    const v = naf && typeof naf === 'object' ? naf[k] : undefined
-    const ratio = percentFraction(v)
-    return ratio != null && ratio > 0 ? ratio : undefined
-  }
-  const fontScale = nafAttr('@_fontScale')
-  const lnSpcReduction = nafAttr('@_lnSpcReduction')
-  const vertRaw = bodyPr['@_vert']
-  const vert: TextBody['vert'] =
-    vertRaw === 'eaVert' || vertRaw === 'vert' || vertRaw === 'vert270' || vertRaw === 'wordArtVert'
-      ? vertRaw
-      : undefined
+  const flow: BodyFlow = { ...inheritedFlow, ...parseBodyFlow(bodyPr) }
 
   // WordArt text extrusion: bodyPr-level sp3d depth + camera tilt decide the offset direction
   let extrusion3d: TextBody['extrusion3d']
@@ -4037,14 +4029,10 @@ function parseTextBody(
       r: intOr(bodyPr['@_rIns'], inheritedInsets?.r ?? DEFAULT_BODY_INSETS.r),
       b: intOr(bodyPr['@_bIns'], inheritedInsets?.b ?? DEFAULT_BODY_INSETS.b),
     },
-    autofit,
-    ...(fontScale != null ? { fontScale } : {}),
-    ...(lnSpcReduction != null ? { lnSpcReduction } : {}),
-    wrap: bodyPr['@_wrap'] !== 'none',
-    ...(vert ? { vert } : {}),
-    ...(intOr(bodyPr['@_numCol'], 1) > 1
-      ? { numCol: intOr(bodyPr['@_numCol'], 1), spcCol: intOr(bodyPr['@_spcCol'], 0) }
-      : {}),
+    ...(flow.autofit ?? { autofit: 'none' }),
+    wrap: flow.wrap ?? true,
+    ...(flow.vert && flow.vert !== 'horz' ? { vert: flow.vert } : {}),
+    ...((flow.numCol ?? 1) > 1 ? { numCol: flow.numCol, spcCol: flow.spcCol ?? 0 } : {}),
     ...(extrusion3d ? { extrusion3d } : {}),
     ...(bodyScene3d ? { scene3d: bodyScene3d } : {}),
     ...(txWarp ? { txWarp } : {}),
@@ -4062,20 +4050,33 @@ function spcPts(node: any): number | undefined {
   return v != null ? (parseInt(v, 10) || 0) / 100 : undefined
 }
 
+/** How the paragraph before ends: the style of its mark, or of its last run when it states none. */
+interface ParagraphEnds {
+  run?: TextRun
+}
+
+/** A textless run in the style another one has: what an empty paragraph is measured by. */
+function markLike(run: TextRun): TextRun {
+  const mark: TextRun = { ...run, text: '', paraMark: true }
+  delete mark.field
+  delete mark.fieldId
+  delete mark.rawXml
+  delete mark.hyperlink
+  delete mark.hyperlinkRId
+  delete mark.hyperlinkAction
+  delete mark.hyperlinkTooltip
+  return mark
+}
+
 function parseParagraph(
   p: any,
   ctx: ParseContext,
   chain: Array<TextStyleLevels | undefined> = [],
+  ends: ParagraphEnds = {},
 ): Paragraph {
   // Some generators repeat <a:pPr> after the runs; the first one is the one the save path patches
   const pPrNode = p['a:pPr']
   const pPr = (Array.isArray(pPrNode) ? pPrNode[0] : pPrNode) ?? {}
-  const alignMap: Record<string, Paragraph['align']> = {
-    l: 'left',
-    ctr: 'center',
-    r: 'right',
-    just: 'justify',
-  }
   const parsedLevel = pPr['@_lvl'] ? parseInt(pPr['@_lvl'], 10) : undefined
   const level =
     parsedLevel != null && Number.isFinite(parsedLevel)
@@ -4125,12 +4126,17 @@ function parseParagraph(
   // on this with 80pt marks between text blocks). Parsed as a textless marker run.
   // A field with no cached text (<a:fld type="slidenum"> straight from the layout,
   // never opened in PowerPoint) is not empty: its value is substituted at render time.
+  // Without a mark it goes on in the style the paragraph before ends in (PowerPoint for Windows).
   const endPr = p['a:endParaRPr']
-  if (endPr && typeof endPr === 'object' && runs.every((r) => !r.text && !r.field && !r.rawXml)) {
-    const mark = parseRun({ 'a:rPr': endPr, 'a:t': '' }, ctx, runDflt)
-    mark.paraMark = true
-    runs.splice(0, runs.length, mark)
-  }
+  const empty = runs.every((r) => !r.text && !r.field && !r.rawXml)
+  const mark =
+    endPr && typeof endPr === 'object'
+      ? markLike(parseRun({ 'a:rPr': endPr, 'a:t': '' }, ctx, runDflt))
+      : endPr === undefined && empty && ends.run
+        ? markLike(ends.run)
+        : undefined
+  if (empty && mark) runs.splice(0, runs.length, mark)
+  ends.run = mark ?? runs[runs.length - 1]
 
   // Line spacing: spcPct (%) or spcPts (absolute pt); space before/after: spcPts / spcPct (as % of single line height).
   // An explicit node overrides wholesale; otherwise inherited from the lstStyle/placeholder/master txStyles chain
@@ -4183,15 +4189,7 @@ function parseParagraph(
   const marLRaw = pPr['@_marL'] != null ? parseInt(pPr['@_marL'], 10) : undefined
   const marRRaw = pPr['@_marR'] != null ? parseInt(pPr['@_marR'], 10) : undefined
   const indentRaw = pPr['@_indent'] != null ? parseInt(pPr['@_indent'], 10) : undefined
-  const defTabSzRaw = pPr['@_defTabSz'] != null ? parseInt(pPr['@_defTabSz'], 10) : undefined
-  const tabNodes = pPr['a:tabLst']?.['a:tab']
-  const tabStops = (Array.isArray(tabNodes) ? tabNodes : tabNodes ? [tabNodes] : [])
-    .map((t: any) => ({
-      pos: parseInt(t['@_pos'], 10),
-      ...(t['@_algn'] ? { algn: String(t['@_algn']) } : {}),
-    }))
-    .filter((t: { pos: number }) => Number.isFinite(t.pos))
-    .sort((a: { pos: number }, b: { pos: number }) => a.pos - b.pos)
+  const tabs = parseTabs(pPr)
   // Inheritance fallback: explicit pPr wins, level defaults from the placeholder/lstStyle chain fill gaps
   // (the master bodyStyle's buChar/marL/indent is where classic-template body bullets come from).
   // No field-wise merge: a paragraph redefining its bullet resets unspecified buClr/buSzPct/buFont
@@ -4211,10 +4209,18 @@ function parseParagraph(
       if (tx('a:buClrTx')) delete effBullet.color
     }
   }
+  // A bullet like ■ takes the East Asian face of the text, which a run of Latin letters
+  // does not record for itself
+  const first = runs[0]
+  const symbol = effBullet?.type === 'char' && !effBullet.font ? (effBullet.char ?? '') : ''
+  if (first && !first.latinFamily && !first.eaFamily && EA_SYMBOLS_RE.test(symbol)) {
+    const { eaFamily } = parseRun({ ...runsRaw[0], 'a:t': symbol }, ctx, runDflt)
+    if (eaFamily) first.eaFamily = eaFamily
+  }
+  const algn = pPr['@_algn'] ? parseAlgn(pPr['@_algn']) : (dflt ?? {})
   const hasMarL = marLRaw != null && !Number.isNaN(marLRaw)
   const hasMarR = marRRaw != null && !Number.isNaN(marRRaw)
   const hasIndent = indentRaw != null && !Number.isNaN(indentRaw)
-  const hasDefTabSz = defTabSzRaw != null && !Number.isNaN(defTabSzRaw)
   const marL = hasMarL ? marLRaw : dflt?.marL
   const indent = hasIndent ? indentRaw : dflt?.indent
 
@@ -4248,8 +4254,8 @@ function parseParagraph(
     ...(hasMarL ? { marL: true } : {}),
     ...(hasMarR ? { marR: true } : {}),
     ...(hasIndent ? { indent: true } : {}),
-    ...(tabStops.length ? { tabLst: true } : {}),
-    ...(hasDefTabSz ? { defTabSz: true } : {}),
+    ...(tabs.tabStops ? { tabLst: true } : {}),
+    ...(tabs.defTabSz != null ? { defTabSz: true } : {}),
     ...(pPr['@_hangingPunct'] != null ? { hangingPunct: true } : {}),
     ...(pPr['@_latinLnBrk'] != null ? { latinLnBrk: true } : {}),
     ...(pPr['@_eaLnBrk'] != null ? { eaLnBrk: true } : {}),
@@ -4257,7 +4263,8 @@ function parseParagraph(
 
   return {
     runs,
-    align: pPr['@_algn'] ? alignMap[pPr['@_algn']] : dflt?.align,
+    align: algn.align,
+    ...(algn.justifyKind ? { justifyKind: algn.justifyKind } : {}),
     ...(pPr['@_algn'] || dflt?.align != null
       ? { alignSrc: pPr['@_algn'] ? 'paragraph' : (dflt?.src?.align ?? 'inherited') }
       : {}),
@@ -4277,8 +4284,9 @@ function parseParagraph(
     ...(marL != null ? { marL } : {}),
     ...(hasMarR ? { marR: marRRaw } : {}),
     ...(indent != null ? { indent } : {}),
-    ...(tabStops.length ? { tabStops } : {}),
-    ...(hasDefTabSz ? { defTabSz: defTabSzRaw } : {}),
+    ...(dflt?.tabStops ? { tabStops: dflt.tabStops } : {}),
+    ...(dflt?.defTabSz != null ? { defTabSz: dflt.defTabSz } : {}),
+    ...tabs,
     ...(defRPr ? { defRPr } : {}),
   }
 }
@@ -4317,7 +4325,7 @@ export const EA_SYMBOLS_RE = /[\u00a7\u00a8\u00b0\u00b1\u00b4\u00d7\u00f7\u2010-
 export const CJK_RE =
   /[\u1100-\u11ff\u2e80-\u303e\u3041-\u33ff\u3400-\u9fff\ua960-\ua97f\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]/
 // Complex Script (OOXML a:cs bucket): Hebrew/Arabic/Indic/Thai/Lao/Myanmar/Khmer + presentation forms
-const CS_RE =
+export const CS_RE =
   /[\u0590-\u07bf\u08a0-\u08ff\u0900-\u0dff\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\ufb1d-\ufdff\ufe70-\ufeff]/
 
 const SOURCE_FIELDS = [
@@ -4400,32 +4408,41 @@ function parseRun(r: any, ctx: ParseContext, dflt?: LevelTextStyle): TextRun {
   // Text highlight <a:highlight> (PowerPoint draws it as a background behind the run)
   const highlightNode = rPr['a:highlight']
   const highlight = highlightNode ? resolveColorNode(highlightNode, ctx) : undefined
-  const langScript = eaScriptOfLang
-  const runLangScript = langScript(rPr['@_altLang']) ?? langScript(rPr['@_lang'])
-  // Line-breaking rules follow the language tag alone (not the text's script): a run's own
-  // lang/altLang overrides the inherited level default (an explicit en-US has no EA rules);
-  // no tag anywhere leaves eaLang unset for the layout's default editing language
-  const ownLang = rPr['@_altLang'] != null || rPr['@_lang'] != null
-  const eaLang = ownLang ? (runLangScript ?? 'none') : dflt?.eaLang
-  // An ea theme ref on a theme with an empty <a:ea/>: the run's East Asian language (altLang
-  // first), else the text's own kana/hangul, else the placeholder level's lang, else — for
-  // bare ideographs — the theme's single Han script, picks the fontScheme per-script entry
+  // The language of the text steers its line breaking and which of the theme's East Asian faces
+  // it takes, whatever its script. A run inherits lang and altLang each by itself, and altLang
+  // is read first (Windows probe: 36 pairs of run and list-level tags); no tag anywhere leaves
+  // eaLang unset for the layout's default editing language
+  const lang = rPr['@_lang'] ?? dflt?.lang
+  const altLang = rPr['@_altLang'] ?? dflt?.altLang
+  const langScript = eaScriptOfLang(altLang) ?? eaScriptOfLang(lang)
+  const eaLang = lang != null || altLang != null ? (langScript ?? 'none') : undefined
+  // An ea theme ref on a theme with an empty <a:ea/>: that language, else the text's own
+  // kana/hangul, else — for bare ideographs — the theme's single Han script, picks the
+  // fontScheme per-script entry
   const eaScript: EaScript | undefined =
-    runLangScript ??
+    langScript ??
     (/[\u3040-\u30ff\u31f0-\u31ff]/.test(text)
       ? 'ja'
       : /[\uac00-\ud7af\u1100-\u11ff]/.test(text)
         ? 'ko'
         : undefined) ??
-    dflt?.eaScript ??
     (/[\u3400-\u9fff\uf900-\ufaff]/.test(text) ? 'han' : undefined)
-  // Font: run explicit (incl. +mj/+mn theme refs) → inherited default → theme font
+  // Font: run explicit (incl. +mj/+mn theme refs) → inherited default → the theme's minor
+  // font, slot by slot (Windows probe: a deck with no default text style, a run naming only
+  // a:latin; its Hangul took the theme's East Asian face)
   const latin =
-    resolveFontRef(rPr['a:latin']?.['@_typeface'], ctx.theme, eaScript) ?? dflt?.latinFont
+    resolveFontRef(rPr['a:latin']?.['@_typeface'], ctx.theme, eaScript) ??
+    dflt?.latinFont ??
+    ctx.theme?.minorFont
   // An inherited ea theme ref was resolved without this run's script; redo it with the script
   const ea =
-    resolveFontRef(rPr['a:ea']?.['@_typeface'] ?? dflt?.eaFontRef, ctx.theme, eaScript) ??
-    dflt?.eaFont
+    resolveFontRef(
+      rPr['a:ea']?.['@_typeface'] ?? dflt?.eaFontRef ?? (dflt?.eaFont ? undefined : '+mn-ea'),
+      ctx.theme,
+      eaScript,
+      undefined,
+      langScript,
+    ) ?? dflt?.eaFont
   const cs =
     resolveFontRef(
       rPr['a:cs']?.['@_typeface'] ?? dflt?.csFontRef,
@@ -4438,7 +4455,7 @@ function parseRun(r: any, ctx: ParseContext, dflt?: LevelTextStyle): TextRun {
   // not the latin font; applied when the run is entirely PUA (the common single-glyph case)
   const puaOnly =
     sym != null && /^[\uf000-\uf0ff]+$/.test(text.replace(/\s+/g, '')) && !!text.trim()
-  // Substitution script hint (PowerPoint order): run altLang/lang CJK tag first,
+  // Substitution script hint (PowerPoint order): the altLang/lang CJK tag first,
   // then the @charset declared on the bucket the family came from (own rPr only)
   const CHARSET_SCRIPT: Record<number, 'ja' | 'ko' | 'sc' | 'tc'> = {
     128: 'ja', // SHIFTJIS
@@ -4448,7 +4465,7 @@ function parseRun(r: any, ctx: ParseContext, dflt?: LevelTextStyle): TextRun {
     136: 'tc', // CHINESEBIG5
   }
   const charsetOf = (bucket: string): ('ja' | 'ko' | 'sc' | 'tc') | undefined => {
-    if (runLangScript) return runLangScript
+    if (langScript) return langScript
     if (rPr[bucket]?.['@_typeface'] == null) return undefined
     const v = rPr[bucket]['@_charset']
     if (v == null) return undefined
@@ -4472,17 +4489,12 @@ function parseRun(r: any, ctx: ParseContext, dflt?: LevelTextStyle): TextRun {
       ? { f: latin, cset: charsetOf('a:latin'), decl: charsetAttrOf('a:latin') }
       : undefined
   const picked = puaOnly
-    ? sym != null
-      ? { f: sym, cset: undefined, decl: undefined }
-      : undefined
-    : ((CS_RE.test(text)
-        ? (csPair ?? latinPair ?? eaPair)
-        : CJK_RE.test(text)
-          ? (eaPair ?? latinPair)
-          : (latinPair ?? eaPair)) ??
-      (ctx.theme?.minorFont != null
-        ? { f: ctx.theme.minorFont, cset: undefined, decl: undefined }
-        : undefined))
+    ? { f: sym, cset: undefined, decl: undefined }
+    : CS_RE.test(text)
+      ? (csPair ?? latinPair ?? eaPair)
+      : CJK_RE.test(text)
+        ? (eaPair ?? latinPair)
+        : (latinPair ?? eaPair)
   const fontFamily = picked?.f
   // Only ea-bucket runs record it: complex-script runs keep a:cs for everything non-wide
   const latinFamily =
@@ -4532,26 +4544,17 @@ function parseRun(r: any, ctx: ParseContext, dflt?: LevelTextStyle): TextRun {
   const fontSource = (): string => {
     if (picked === undefined) return 'default'
     if (puaOnly) return 'run'
-    const slot =
+    const [slot, font, ref] = (
       picked === csPair
-        ? 'a:cs'
+        ? ['a:cs', 'csFont', dflt?.csFontRef]
         : picked === eaPair
-          ? 'a:ea'
-          : picked === latinPair
-            ? 'a:latin'
-            : null
-    if (slot === null) return 'theme minor'
+          ? ['a:ea', 'eaFont', dflt?.eaFontRef]
+          : ['a:latin', 'latinFont', dflt?.latinFontRef]
+    ) as [string, 'csFont' | 'eaFont' | 'latinFont', string | undefined]
     const own = rPr[slot]?.['@_typeface']
     if (own != null) return themeFontSource(String(own)) ?? 'run'
-    const ref =
-      slot === 'a:latin' ? dflt?.latinFontRef : slot === 'a:ea' ? dflt?.eaFontRef : dflt?.csFontRef
-    const layer =
-      slot === 'a:latin'
-        ? dflt?.src?.latinFont
-        : slot === 'a:ea'
-          ? dflt?.src?.eaFont
-          : dflt?.src?.csFont
-    return [themeFontSource(ref), layer ?? 'inherited'].filter(Boolean).join(' via ')
+    if (!ref && dflt?.[font] == null) return 'theme minor'
+    return [themeFontSource(ref), dflt?.src?.[font] ?? 'inherited'].filter(Boolean).join(' via ')
   }
   // sz/spc are integer hundredths. `?? dflt` does not catch NaN, so one malformed
   // attribute used to put NaN into every downstream glyph size and line height.

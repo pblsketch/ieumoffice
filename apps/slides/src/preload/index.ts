@@ -227,6 +227,7 @@ const api: SlidesApi = {
   setShowFullScreen: (on) => ipcRenderer.invoke('slides:show-fullscreen', on),
   privateFontFaces: () => ipcRenderer.invoke('slides:private-font-faces'),
   privateFontData: (id) => ipcRenderer.invoke('slides:private-font-data', id),
+  privateFontRejected: (srcs) => ipcRenderer.invoke('slides:private-font-rejected', srcs),
   fontInstallLocal: () => ipcRenderer.invoke('slides:font-install-local'),
   openTemplateFontsFolder: () => ipcRenderer.invoke('slides:open-template-fonts-folder'),
   renderTemplateCover: (id, lang) => ipcRenderer.invoke('slides:template-cover-render', id, lang),

@@ -229,6 +229,17 @@ export interface OpContext {
   parts: Map<string, Slide>
   /** Parts resolved during apply; the executor flushes these back to entries once per transaction. */
   touchedParts: Set<string>
+  /** Element ids by slide path (retypedText); the executor picks their faces once per transaction. */
+  retyped: Map<string, Set<string>>
+}
+
+/**
+ * Notes that text of `el` now holds letters of another kind than the text its faces were read
+ * for: Hangul typed into Latin text draws with the run's other face.
+ */
+export function retypedText(ctx: OpContext, slide: Slide, el: SlideElement): void {
+  const ids = ctx.retyped.get(slide.path) ?? new Set<string>()
+  ctx.retyped.set(slide.path, ids.add(el.id))
 }
 
 export interface OpDef {

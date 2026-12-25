@@ -9,8 +9,8 @@
  *   - wrap=true: wrap to the available width; prefer breaking at whitespace, CJK may
  *     break per character, over-long words without whitespace hard-break.
  *   - wrap=false: no wrapping (overflow handled by clipping/autofit).
- *   - autofit=shrink: when content is too tall, shrink font sizes proportionally
- *     (bisection) until it fits or hits the floor.
+ *   - autofit=shrink: laid out at the ratio the file states; fitText works out a new one
+ *     once the box is edited.
  *
  * Alignment (baked into glyph coordinates; the renderer computes nothing):
  *   - Paragraph align (l/ctr/r/just) → each line offsets horizontally within the
@@ -29,12 +29,15 @@ import {
   typesetKern,
   typesetPieces,
   typesetWidth,
+  type FontMetrics,
   type FontMetricsProvider,
   type RunStyle,
 } from './metrics'
 import { emuToPx, ptToPx, type Viewport } from './coords'
 import type { MediaResolver } from './fill'
 import { formatAutoNum } from './auto-num'
+import { justifyLine } from './justify'
+import { columnMetrics, columnRuns } from './column-metrics'
 import { cacheKeyFor, jpegSize } from './image-dpi'
 import {
   BREAK_AFTER_DASH,
@@ -144,6 +147,7 @@ function runStyle(run: TextRun, scale: number, fontScale: number): RunStyle {
   return {
     fontFamily: run.fontFamily || DEFAULT_FONT,
     ...(run.fontScriptHint != null ? { substScript: run.fontScriptHint } : {}),
+    ...(run.eaLang && run.eaLang !== 'none' ? { eaLang: run.eaLang } : {}),
     ...(run.text && !hasWideChar(run.text) ? { latinOnly: true } : {}),
     // travels with the run so every token it splits into keeps the mark
     ...(run.redact ? { redact: run.redact } : {}),
@@ -775,6 +779,46 @@ function bulletRunStyle(
   return base
 }
 
+/**
+ * The text of a paragraph's bullet and the style it is drawn in (measured on PowerPoint for
+ * Windows). A character takes the font the file names for it; without one, or where that font
+ * lacks it, the face the text would set it in. A number is text: it always takes the Latin face.
+ */
+function bulletGlyph(
+  p: Paragraph,
+  num: number | undefined,
+  scale: number,
+  fontScale: number,
+  metrics: FontMetricsProvider,
+): { text: string; style: RunStyle } {
+  const run = p.runs[0]!
+  const b = p.bullet
+  const base = bulletRunStyle(runStyle(run, scale, fontScale), b, scale, fontScale)
+  const chars = b?.type === 'char'
+  const symbols = chars ? symbolBulletText(b.font, b.char ?? '') : undefined
+  if (symbols) return { text: symbols, style: { ...base, fontFamily: b!.font! } }
+  const text = b?.type === 'number' ? formatAutoNum(num ?? 1, b.numType) : (chars && b.char) || '•'
+  const ch = graphemes(text)[0] ?? ''
+  const eaLang = run.eaLang === 'none' ? undefined : run.eaLang
+  const eaText = hasWideChar(run.text) || HALFWIDTH_KANA_RE.test(run.text)
+  const { substScript: _hint, ...plain } = base
+  const latin: RunStyle = {
+    ...plain,
+    fontFamily: run.latinFamily ?? base.fontFamily,
+    latinOnly: true,
+  }
+  const eaFace = run.eaFamily ?? (eaText ? base.fontFamily : undefined)
+  const ea: RunStyle | undefined = eaFace
+    ? { ...base, fontFamily: eaFace, latinOnly: false, ...(eaLang ? { substScript: eaLang } : {}) }
+    : undefined
+  // a theme reference is only ever written for numbers
+  const own =
+    chars && b.font && !b.font.startsWith('+') ? { ...latin, fontFamily: b.font } : undefined
+  const slot = chars ? faceSlot(ch, eaLang) : 'latin'
+  const faces = [own, slot === 'latin' ? latin : ea, ea, latin].filter((f) => f !== undefined)
+  return { text, style: faces.find((f) => metrics.covers?.(ch, f) !== false) ?? faces[0]! }
+}
+
 const isBulletKind = (t: string | undefined): boolean =>
   t === 'char' || t === 'number' || t === 'blip'
 
@@ -878,6 +922,9 @@ const lastOf = (text: string): string => {
 
 /** Whether a line may end between two neighbouring tokens. */
 function mayBreakBetween(prev: Token, next: Token, p: Paragraph): boolean {
+  // A tab moves to the next line together with the word after it (measured)
+  if (next.isTab) return true
+  if (prev.isTab) return false
   // whitespace stays on the line it follows
   if (next.isSpace) return false
   const last = lastOf(prev.text)
@@ -891,6 +938,18 @@ function mayBreakBetween(prev: Token, next: Token, p: Paragraph): boolean {
     BREAK_AFTER_DASH.has(last.codePointAt(0) ?? 0)
   if (!open || p.eaLnBrk === false) return open
   return !marksOf(next)?.noStart.has(firstOf(next.text)) && !marksOf(prev)?.noEnd.has(last)
+}
+
+/** Index after the last token of what stays together from token i on, spaces after it included. */
+function wordEnd(tokens: readonly Token[], i: number, p: Paragraph): number {
+  let j = i + 1
+  while (
+    j < tokens.length &&
+    !tokens[j]!.isBreak &&
+    !mayBreakBetween(tokens[j - 1]!, tokens[j]!, p)
+  )
+    j++
+  return j
 }
 
 /** Width the last mark of a token may hang past the right edge: its own advance, or nothing. */
@@ -991,6 +1050,7 @@ interface LaidLine {
   runs: GlyphRun[]
   height: number
   ascent: number
+  /** What the line reaches below its baseline */
   descent: number
   /** Single line height (without lnSpc multiplier/reduction; the basis for spcPct paragraph spacing) */
   singleH: number
@@ -1004,6 +1064,38 @@ interface LaidLine {
   trailingText?: string
   /** The line ends at a soft-break sentinel; value = the sentinel run's model index */
   softBreakAfter?: number
+}
+
+interface TabStop {
+  px: number
+  align: 'left' | 'center' | 'right' | 'decimal'
+}
+
+const TAB_ALIGN: Record<string, TabStop['align']> = { ctr: 'center', r: 'right', dec: 'decimal' }
+
+/**
+ * How much of the text after a tab stands left of its stop. A decimal stop takes a number up to
+ * its point, and text without a number whole.
+ */
+function leftOfStop(
+  text: readonly Token[],
+  align: TabStop['align'],
+  metrics: FontMetricsProvider,
+): number {
+  const width = (toks: readonly Token[]): number =>
+    toks.reduce((sum, t) => sum + tokenWidth(t, metrics), 0)
+  if (align === 'left') return 0
+  if (align === 'center') return width(text) / 2
+  const number = align === 'decimal' ? /\d[\d,]*/.exec(text.map((t) => t.text).join('')) : null
+  if (!number) return width(text)
+  let rest = number.index + number[0].length
+  let left = 0
+  for (const t of text) {
+    if (rest <= 0) break
+    left += rest < t.text.length ? width([{ ...t, text: t.text.slice(0, rest) }]) : width([t])
+    rest -= t.text.length
+  }
+  return left
 }
 
 /** Wraps a single paragraph → array of lines (coordinates relative to the x origin; y added uniformly later). */
@@ -1021,7 +1113,7 @@ function layoutParagraph(
   firstLineShrinkPx = 0,
   /** Tab geometry: stops + default grid in px measured from the text-frame left inset,
    *  originPx = the line's x offset (marL) in that same space. */
-  tabs?: { stopsPx: number[]; defaultPx: number; originPx: number },
+  tabs?: { stops: TabStop[]; defaultPx: number; originPx: number },
 ): LaidLine[] {
   const tokens = applyBidi(
     tokenizeParagraph(
@@ -1082,7 +1174,9 @@ function layoutParagraph(
             }
       const m = metrics.metrics(st)
       const box = lineH(p, st.fontSizePx, scale, lnSpcRed)
-      const leadAbove = baselineOff(p, box, m.descent) - m.ascent
+      const extent = new LineExtent()
+      extent.add(m, st.fontSizePx)
+      const leadAbove = extent.baseline(box) - m.ascent
       lines.push({
         runs: src
           ? [
@@ -1106,8 +1200,8 @@ function layoutParagraph(
         height: box,
         ...(leadAbove ? { leadAbove } : {}),
         ascent: m.ascent,
-        descent: m.descent,
-        singleH: PPT_SINGLE * st.fontSizePx,
+        descent: extent.below,
+        singleH: extent.single,
         ...(trailingSpace ? { trailingSpace, trailingText } : {}),
       })
       return
@@ -1129,28 +1223,51 @@ function layoutParagraph(
     ) +
       1e-3) *
     unitPx
+  /** The last tab on the line, while what stands after it still decides how wide it is */
+  let openTab: { at: number; room: number; align: TabStop['align'] } | undefined
+  const closeTab = () => {
+    if (!openTab) return
+    const { at, room, align } = openTab
+    openTab = undefined
+    let end = cur.length
+    while (end > at + 1 && cur[end - 1]!.isSpace) end--
+    const wide = Math.max(room - leftOfStop(cur.slice(at + 1, end), align, metrics), 0)
+    cur[at] = { ...cur[at]!, wOverride: wide }
+    curW += wide
+  }
   const endLine = () => {
+    closeTab()
     pushLine(cur)
     cur = []
     curW = 0
     lastStop = -1
   }
+  /** Sets a tab on the line at its stop; `keep` = no word is being tried out with it. */
+  const setTab = (tok: Token, keep: boolean): number => {
+    const first = lines.length === 0
+    const cursor = tabs!.originPx + (first ? firstLineShrinkPx : 0) + curW
+    // Each tab takes the first unused stop at or past the pen (PowerPoint-measured on a ruler
+    // with a stop at 0: the first tab of the line consumes it at zero width, the second lands
+    // on the next stop); past the last stop, the default grid. The text margin is a stop to a
+    // first line that hangs left of it.
+    const idx = tabs!.stops.findIndex((s, i) => i > lastStop && s.px >= cursor - 0.5)
+    const stated = idx >= 0 ? tabs!.stops[idx]! : undefined
+    const grid = (Math.floor(cursor / tabs!.defaultPx + 1e-6) + 1) * tabs!.defaultPx
+    const margin = first && cursor < tabs!.originPx - 0.5 ? tabs!.originPx : Infinity
+    const byMargin = margin < (stated?.px ?? grid)
+    if (keep && stated && !byMargin) lastStop = idx
+    const stop = byMargin ? margin : (stated?.px ?? grid)
+    const align = byMargin || !stated ? 'left' : stated.align
+    if (align === 'left') return Math.max(stop - cursor, 0)
+    // Text may only be moved as far as the line goes
+    const room = Math.min(stop, tabs!.originPx + availWidth) - cursor
+    if (keep) openTab = { at: cur.length, room, align }
+    return 0
+  }
   const kernAfterCur = (tok: Token) =>
     cur.length ? pairKern(cur[cur.length - 1]!, tok, metrics, kerns) : 0
   // <a:pPr hangingPunct="0"> keeps every mark inside
   const hangOf = (tok: Token) => (p.hangingPunct !== false ? hangingTailWidth(tok, metrics) : 0)
-  /** Index after the last token of what stays together from token i on, spaces after it included. */
-  const wordEnd = (i: number): number => {
-    let j = i + 1
-    while (
-      j < tokens.length &&
-      !tokens[j]!.isBreak &&
-      !mayBreakBetween(tokens[j - 1]!, tokens[j]!, p)
-    )
-      j++
-    return j
-  }
-
   let endedWithBreak = false
   let wordStop = 0
   let lastOfWord = 0
@@ -1165,22 +1282,13 @@ function layoutParagraph(
     }
     endedWithBreak = false
     if (tok.isTab && tabs) {
-      // Each tab takes the first unused stop at or past the pen (PowerPoint-measured on a
-      // ruler with a stop at 0: the first tab of the line consumes it at zero width, the
-      // second lands on the next stop); past the last stop, the default grid
-      const cursor = tabs.originPx + (lines.length === 0 ? firstLineShrinkPx : 0) + curW
-      const idx = tabs.stopsPx.findIndex((s, i) => i > lastStop && s >= cursor - 0.5)
-      if (idx >= 0) lastStop = idx
-      const stop = idx >= 0 ? tabs.stopsPx[idx]! : undefined
-      tok.wOverride = Math.max(
-        (stop ?? (Math.floor(cursor / tabs.defaultPx) + 1) * tabs.defaultPx) - cursor,
-        0,
-      )
+      closeTab()
+      tok.wOverride = setTab(tok, false)
     }
-    if (wrap && !tok.isSpace && i >= wordStop) {
+    if (wrap && (!tok.isSpace || tok.isTab) && i >= wordStop) {
       // A word starts here: it goes to the next line whole unless it fits, its last mark
       // hanging. Text that may split anywhere fills the rest of this line instead (below).
-      wordStop = wordEnd(i)
+      wordStop = wordEnd(tokens, i, p)
       lastOfWord = wordStop - 1
       while (lastOfWord > i && tokens[lastOfWord]!.isSpace) lastOfWord--
       if (cur.length && !tok.midBreak) {
@@ -1192,6 +1300,7 @@ function layoutParagraph(
         if (need > lineAvail()) endLine()
       }
     }
+    if (tok.isTab && tabs) tok.wOverride = setTab(tok, true)
     if (wrap && !tok.isSpace && !tok.eq) {
       // What is longer than a line is cut where the line is full; its last piece stays open so
       // that the following words continue on that line
@@ -1211,6 +1320,7 @@ function layoutParagraph(
     curW += kernAfterCur(tok) + w
     cur.push(tok)
   }
+  closeTab()
   if (cur.length) pushLine(cur)
   // A trailing <a:br/> shows an empty last line (PowerPoint counts it when anchoring)
   else if (endedWithBreak) pushLine([])
@@ -1271,13 +1381,11 @@ function buildLine(
 ): LaidLine {
   let x = 0
   let ascent = 0
-  let descent = 0
-  let sizeM = 0
+  const extent = new LineExtent()
   for (const tok of metricOnly) {
     const m = metrics.metrics(tok.style)
     ascent = Math.max(ascent, m.ascent)
-    descent = Math.max(descent, m.descent)
-    sizeM = Math.max(sizeM, tok.style.fontSizePx)
+    extent.add(m, tok.style.fontSizePx)
   }
   const runs: GlyphRun[] = []
   let eqAscent = 0
@@ -1287,8 +1395,7 @@ function buildLine(
   for (const tok of visualOrder(toks)) {
     const m = metrics.metrics(tok.style)
     ascent = Math.max(ascent, m.ascent)
-    descent = Math.max(descent, m.descent)
-    sizeM = Math.max(sizeM, tok.style.fontSizePx)
+    extent.add(m, tok.style.fontSizePx)
     const w = tokenWidth(tok, metrics)
     if (prev && !prev.level && !tok.level) x += pairKern(prev, tok, metrics, kerns)
     prev = tok
@@ -1342,8 +1449,8 @@ function buildLine(
     }
     x += w
   }
-  const box = lineH(p, sizeM, scale, lnSpcRed)
-  const baseline = baselineOff(p, box, descent)
+  const box = lineH(p, extent.sizePx, scale, lnSpcRed)
+  const baseline = extent.baseline(box)
   // A line grows to hold an equation taller than its text; exact spacing stays exact
   const grow = p.lineExact == null
   const above = grow ? Math.max(eqAscent - baseline, 0) : 0
@@ -1354,53 +1461,76 @@ function buildLine(
     height: box + above + below,
     ...(leadAbove ? { leadAbove } : {}),
     ascent,
-    descent: Math.max(descent, eqDescent),
-    singleH: PPT_SINGLE * sizeM,
+    descent: Math.max(extent.below, eqDescent),
+    singleH: extent.single,
   }
 }
 
 /**
- * PowerPoint line model (mac PPT, 48pt probe deck, 2026-08-16 — font-independent):
- *   - default / explicit 100%: line box = 1.2 × fontSize (regardless of font metrics);
- *     the baseline is BOTTOM-anchored: box − the font's real descent.
- *   - explicit spcPct ≠ 100 (incl. <100) and spcPts: box = pct × 1.2em (or the absolute
- *     points), and the baseline sits at 0.7333 × box (a generic 0.88/0.32 em split scaled
- *     with the box) — real ascent/descent are NOT consulted, so at 70% the ink pokes
- *     above the box top exactly like PowerPoint.
- * All ten probed fonts (incl. MS PGothic 1.0em and Malgun 1.32em hhea) pace at 1.2em.
+ * PowerPoint's line (Windows, 36 and 60pt, 27 fonts at up to 21 spacings, read off the drawn
+ * ink; 0.2pt):
+ *   - A single-spaced line is 1.2 × the largest font size, whatever the fonts. spcPct takes that
+ *     percentage of it, spcPts replaces it.
+ *   - Each font's Windows ascent and descent are stretched or squeezed to fill 1.2em. Over fonts
+ *     and sizes that share a line the largest of each count, fitted once more to the line.
+ *   - A single-spaced line stands on that descent.
+ *   - At any other height a line has a quarter of itself below the baseline, and in fonts that
+ *     reach lower than a quarter of a single line that much more. A shorter line does not go
+ *     past the descent for it, and a taller one leaves it only once its quarter is larger.
  */
 const PPT_SINGLE = 1.2
-const PPT_BASELINE_FRAC = 0.88 / 1.2
+
+class LineExtent {
+  /** Largest font size on the line (px) */
+  sizePx = 0
+  private up = 0
+  private down = 0
+
+  add(m: FontMetrics, sizePx: number): void {
+    const { ascent, descent } = m.win ?? m
+    const fit = ascent + descent > 0 ? (PPT_SINGLE * sizePx) / (ascent + descent) : 0
+    this.sizePx = Math.max(this.sizePx, sizePx)
+    this.up = Math.max(this.up, ascent * fit)
+    this.down = Math.max(this.down, descent * fit)
+  }
+
+  /** Height of the line at single spacing */
+  get single(): number {
+    return PPT_SINGLE * this.sizePx
+  }
+
+  /** What the line reaches below its baseline */
+  get below(): number {
+    const both = this.up + this.down
+    return both > 0 ? (this.single * this.down) / both : 0
+  }
+
+  /** Baseline of a line `box` px tall, from its top */
+  baseline(box: number): number {
+    const own = this.below
+    const quarter = box / 4 + Math.max(0, own - this.single / 4)
+    if (box > this.single * 1.0001) return box - (box / 4 > own ? quarter : own)
+    return box - Math.min(own, quarter)
+  }
+}
 
 function lineH(p: Paragraph, sizePx: number, scale: number, lnSpcRed = 0): number {
   if (p.lineExact != null) return ptToPx(p.lineExact, scale) // exact line spacing is unaffected by autofit spacing reduction
-  const single = PPT_SINGLE * sizePx
-  const base = p.lineHeight != null ? single * (p.lineHeight / 100) : single
-  return base * (1 - lnSpcRed)
-}
-
-/** Baseline offset from the line-box top (see the model above). */
-function baselineOff(p: Paragraph, box: number, descent: number): number {
-  // Explicit spacing (spcPct != 100 and spcPts at every size — 36..120pt probed): the
-  // generic 0.7333 split; only default/100% consults the font's real descent.
-  if (p.lineExact != null || (p.lineHeight != null && p.lineHeight !== 100)) {
-    return PPT_BASELINE_FRAC * box
-  }
-  return box - descent
+  // the reduction is taken off the percentage itself: 150% less 20% is 130%, not 120%
+  return PPT_SINGLE * sizePx * ((p.lineHeight ?? 100) / 100 - lnSpcRed)
 }
 
 export interface TextLayoutInput {
   body: TextBody
   boxWidthPx: number
   boxHeightPx: number
+  /** What the shape's geometry keeps free of text at each side of the box (px) */
+  textRect?: { l: number; t: number; r: number; b: number }
   metrics: FontMetricsProvider
   vp: Viewport
   /** Table cells: PowerPoint drops the first paragraph's space-before and the last
       paragraph's space-after (rows stay at their minimum height regardless of them). */
   trimEdgeSpacing?: boolean
-  /** Re-run the autofit ladder below a stored fontScale (edit flows only): plain rendering
-      honors the cache as-is like PowerPoint on open. */
-  refitAutofit?: boolean
   /** Picture bullets (<a:buBlip>) resolve their image through this, like picture fills */
   media?: MediaResolver
   /** Line-breaking language for runs with no language tag anywhere in their inheritance
@@ -1429,18 +1559,18 @@ function withDefaultEaLang(body: TextBody, ea: EaLang | undefined): TextBody {
  * by whole column strides; the last column keeps any overflow.
  */
 function flowIntoColumns(
-  result: { lines: TextLine[]; contentHeight: number },
+  result: { lines: TextLine[]; contentHeight: number; inkBottom?: number },
   availHeight: number,
   numCol: number,
   stride: number,
-): { lines: TextLine[]; contentHeight: number } {
+): { lines: TextLine[]; contentHeight: number; inkBottom?: number } {
   const out: TextLine[] = []
   let col = 0
   let colTop = 0 // original-stream top of the current column's first line
   let maxBottom = 0
   for (const ln of result.lines) {
     let top = ln.top - colTop
-    if (col < numCol - 1 && top > 0 && top + ln.height > availHeight) {
+    if (col < numCol - 1 && top > 0 && top + ln.height > availHeight * 1.0001) {
       col += 1
       colTop = ln.top
       top = 0
@@ -1460,42 +1590,64 @@ function flowIntoColumns(
   return { lines: out, contentHeight: maxBottom }
 }
 
-/** Main entry: TextBody → RenderTextLayout (including autofit shrink stepping). */
-export function layoutText(input: TextLayoutInput): RenderTextLayout {
+/** The least height at which the lines fill no more than `numCol` columns (px). */
+export function columnsHeight(lines: readonly TextLine[], numCol: number): number {
+  const reach = (from: number, to: number): number =>
+    lines[to]!.top + lines[to]!.height - lines[from]!.top
+  // the first column ends after some line; the lowest end that leaves room for the rest wins
+  for (let end = 0; end < lines.length; end++) {
+    const height = reach(0, end)
+    let columns = 1
+    let from = 0
+    for (let i = 1; i < lines.length; i++)
+      if (reach(from, i) > height * 1.0001) {
+        columns++
+        from = i
+      }
+    if (columns <= numCol) return height
+  }
+  return 0
+}
+
+type Sides = { l: number; t: number; r: number; b: number }
+const addRect = (a: Sides, b: Sides | undefined): Sides =>
+  b ? { l: a.l + b.l, t: a.t + b.t, r: a.r + b.r, b: a.b + b.b } : a
+
+/** What a layout pass knows beyond what is drawn. */
+export interface LaidText extends RenderTextLayout {
+  /** Room the lines take the way they follow one another (px; across the box for turned text),
+   *  the last of them counted to its ink. This is what has to fit the box. */
+  stackedPx: number
+}
+
+/** Main entry: TextBody → RenderTextLayout, at the autofit ratio the body is stored with. */
+export function layoutText(input: TextLayoutInput): LaidText {
   const tagged = withDefaultEaLang(input.body, input.defaultEaLang)
   if (tagged !== input.body) return layoutText({ ...input, body: tagged })
   const { body, boxWidthPx, boxHeightPx, metrics, vp } = input
-  const insets = {
+  const bodyInsets = {
     l: emuToPx(body.insets?.l ?? DEFAULT_INSETS_EMU.l, vp.scale),
     t: emuToPx(body.insets?.t ?? DEFAULT_INSETS_EMU.t, vp.scale),
     r: emuToPx(body.insets?.r ?? DEFAULT_INSETS_EMU.r, vp.scale),
     b: emuToPx(body.insets?.b ?? DEFAULT_INSETS_EMU.b, vp.scale),
   }
+  const insets = addRect(bodyInsets, input.textRect)
   const availWidth = Math.max(boxWidthPx - insets.l - insets.r, 1)
   const availHeight = Math.max(boxHeightPx - insets.t - insets.b, 1)
   const wrap = body.wrap !== false
 
-  // vert/vert270 rotate the whole block (CJK glyphs included); eaVert/wordArtVert
-  // are upright column layouts (wordArtVert additionally keeps Latin upright)
   // every direction reports the centring the body states, whether or not it draws it
-  const centred = body.anchorCtr ? { anchorCtr: true as const } : {}
-  if (body.vert === 'vert' || body.vert === 'vert270')
-    return { ...layoutTextRotated(input, body.vert), ...centred }
-  if (body.vert)
+  const centred = {
+    ...(body.anchorCtr ? { anchorCtr: true as const } : {}),
+    ...(input.textRect ? { bodyInsets } : {}),
+  }
+  if (body.vert === 'wordArtVert')
     return {
       ...centred,
-      ...layoutTextVertical(
-        body,
-        body.vert,
-        availWidth,
-        availHeight,
-        insets,
-        wrap,
-        metrics,
-        vp.scale,
-      ),
+      ...layoutTextStacked(body, availWidth, availHeight, insets, wrap, metrics, vp.scale),
       autofit: body.autofit ?? 'none',
     }
+  if (body.vert) return { ...layoutTextRotated(input, body.vert), ...centred }
 
   // bodyPr numCol: paragraphs wrap at the column width and fill column after column
   const numCol = body.numCol && body.numCol > 1 ? Math.floor(body.numCol) : 1
@@ -1517,53 +1669,14 @@ export function layoutText(input: TextLayoutInput): RenderTextLayout {
       input.media,
     )
 
-  // PowerPoint's stored shrink ratio takes priority (files with shrunk text render
-  // as-is; we don't scale back up per our own metrics). Only if content still
-  // overflows (we edited text / metric differences) do we step further down the
-  // discrete autofit ladder (see SHRINK_STEPS), capped at the stored value
-  const storedScale = body.autofit === 'shrink' ? (body.fontScale ?? 1) : 1
-  const storedRed = body.autofit === 'shrink' ? (body.lnSpcReduction ?? 0) : 0
-  let fontScale = storedScale
-  let lnSpcReduction = storedRed
+  // The stored ratio stands as it is: PowerPoint works it out again only when the box is
+  // edited (see fitText), and one that has none opens at full size even where it overflows
+  const { fontScale, lnSpcReduction } = storedShrink(body)
   let result = build(fontScale, lnSpcReduction)
-  // PowerPoint's autofit ignores blank lines on both ends (files where the stored
-  // ratio only fits when they are excluded), so overflow is judged by the span from
-  // the first to the last non-blank line — plus 3% slack for residual metric drift,
-  // since PowerPoint renders the authored scale as-is.
-  const fitSpan = (r: { lines: TextLine[]; contentHeight: number }): number => {
-    let top: number | undefined
-    let bottom: number | undefined
-    for (const ln of r.lines) {
-      if (!ln.runs.some((run) => run.text.trim())) continue
-      top ??= ln.top
-      bottom = ln.top + ln.height
-    }
-    return bottom === undefined ? r.contentHeight : bottom - (top ?? 0)
-  }
-  // With columns, the single-stream span may spread over numCol columns of availHeight
-  const fitTarget = availHeight * numCol
-  // A stored fontScale is authoritative: PowerPoint renders the cached ratio as-is on
-  // open/export and never re-fits (probe-measured — a bare <a:normAutofit/> even renders
-  // at 100% overflowing the box). Stepping below the cache when our metrics run a hair
-  // long shrank whole pages a visible notch (autofit ladder only serves cache-less boxes,
-  // i.e. live edits).
-  if (
-    body.autofit === 'shrink' &&
-    (input.refitAutofit || body.fontScale == null) &&
-    fitSpan(result) > fitTarget * 1.03
-  ) {
-    for (const [fs, red] of SHRINK_STEPS) {
-      if (fs >= storedScale - 1e-6) continue
-      const effRed = Math.max(red, storedRed)
-      const r = build(fs, effRed)
-      fontScale = fs
-      lnSpcReduction = effRed
-      result = r
-      if (fitSpan(r) <= fitTarget) break
-      // Still doesn't fit after all steps → stop at 25% (overflow allowed)
-    }
-  }
+  const last = result.lines[result.lines.length - 1]
+  const lastInk = (result.inkBottom ?? result.contentHeight) - (last?.top ?? 0)
   if (numCol > 1) result = flowIntoColumns(result, availHeight, numCol, colWidth + colGapPx)
+  const stackedPx = (result.lines[result.lines.length - 1]?.top ?? 0) + lastInk
 
   // Vertical anchor: middle/bottom shift everything down (negative offsets allowed
   // when content is too tall → overflow upward/on both sides),
@@ -1622,6 +1735,7 @@ export function layoutText(input: TextLayoutInput): RenderTextLayout {
     ...(lnSpcReduction ? { lnSpcReduction } : {}),
     contentHeight: result.contentHeight,
     ...(result.inkBottom ? { inkBottom: result.inkBottom } : {}),
+    stackedPx,
     ...(numCol > 1 ? { columns: { count: numCol, gapEmu: body.spcCol ?? 0 } } : {}),
     wrap,
     autofit: body.autofit ?? 'none',
@@ -1631,16 +1745,27 @@ export function layoutText(input: TextLayoutInput): RenderTextLayout {
   }
 }
 
-/**
- * PowerPoint autofit's discrete shrink steps (fontScale in 7.5% increments +
- * lnSpcReduction in 0/10/20% bands), observed from real files
- * (92500/0, 85000/10000, 62500/20000…).
- * Step down and take the first that fits; floor 25%.
- */
+/** The ratio text is shrunk by to fit its box: <a:normAutofit fontScale lnSpcReduction>, 0..1. */
+export interface TextShrink {
+  fontScale: number
+  lnSpcReduction: number
+}
+
+const storedShrink = (body: TextBody): TextShrink =>
+  body.autofit === 'shrink'
+    ? { fontScale: body.fontScale ?? 1, lnSpcReduction: body.lnSpcReduction ?? 0 }
+    : { fontScale: 1, lnSpcReduction: 0 }
+
+/** Every step PowerPoint for Windows takes, in its order: 100%, then on down to 25%. */
 const SHRINK_STEPS: Array<[number, number]> = [
+  [1, 0],
+  [1, 0.1],
   [0.925, 0],
+  [0.925, 0.1],
+  [0.925, 0.2],
   [0.85, 0.1],
-  [0.775, 0.1],
+  [0.85, 0.2],
+  [0.775, 0.2],
   [0.7, 0.2],
   [0.625, 0.2],
   [0.55, 0.2],
@@ -1649,22 +1774,64 @@ const SHRINK_STEPS: Array<[number, number]> = [
   [0.325, 0.2],
   [0.25, 0.2],
 ]
-
-// ── Rotated text (bodyPr vert="vert"/"vert270") ─────────────────────
+/** A title goes one step down and stays there, whether it fits or not. */
+const TITLE_SHRINK_STEPS: Array<[number, number]> = [
+  [1, 0],
+  [0.9, 0],
+]
 
 /**
- * vert / vert270 ("rotate all text 90°/270°"): true whole-block rotation. The text is
- * laid out HORIZONTALLY in the 90°-swapped box (width↔height, insets swapped in
- * rotation-consistent pairs), then every glyph maps into real box coordinates with a
- * rotate90/rotate270 flag — the renderer rotates each glyph node, so CJK rotates with
- * the block (unlike eaVert's upright columns). Autofit/wrap/anchor run inside the
- * recursive horizontal pass and stay semantically correct; the anchor axis maps to the
- * horizontal stacking direction (top = right edge for vert, left edge for vert270,
- * matching PowerPoint). Line top/height stay in layout (pre-rotation) space — same
- * convention as eaVert columns, whose consumers skip them when `vert` is set.
+ * The ratio PowerPoint gives a box that shrinks its text once the box or its text has been
+ * edited: the first step at which the text fits, starting at full size each time, so text grows
+ * back when there is room again. Blank lines at the end do not count, blank lines at the start do.
  */
-function layoutTextRotated(input: TextLayoutInput, vert: 'vert' | 'vert270'): RenderTextLayout {
-  const { body, boxWidthPx, boxHeightPx, vp } = input
+export function fitText(input: TextLayoutInput, title = false): TextShrink {
+  const steps = title ? TITLE_SHRINK_STEPS : SHRINK_STEPS
+  for (const [fontScale, lnSpcReduction] of steps) {
+    const body: TextBody = { ...input.body, autofit: 'shrink', fontScale, lnSpcReduction }
+    if (textFits({ ...input, body })) return { fontScale, lnSpcReduction }
+  }
+  const [fontScale, lnSpcReduction] = steps[steps.length - 1]!
+  return { fontScale, lnSpcReduction }
+}
+
+/** What adding up the lines may lose to rounding; PowerPoint turns down 0.03pt too much. */
+const FIT_SLACK_PT = 0.01
+
+function textFits(input: TextLayoutInput): boolean {
+  const { vert } = input.body
+  let last = input.body.paragraphs.length
+  const blank = (p: Paragraph): boolean => !p.runs.some((r) => r.rawXml || r.text.trim())
+  while (last > 0 && blank(input.body.paragraphs[last - 1]!)) last--
+  if (last === 0) return true
+  const laid = layoutText({
+    ...input,
+    body: { ...input.body, anchor: 'top', paragraphs: input.body.paragraphs.slice(0, last) },
+  })
+  const { insets } = laid
+  const across = !!vert
+  const room = across
+    ? input.boxWidthPx - insets.l - insets.r
+    : input.boxHeightPx - insets.t - insets.b
+  return laid.stackedPx <= room + ptToPx(FIT_SLACK_PT, input.vp.scale)
+}
+
+// ── Vertical text (bodyPr vert) ─────────────────────────────────────
+
+/** How far above its baseline the renderer hangs a run (Konva's browser-text approximation). */
+const DRAW_ASCENT = 0.8
+
+/**
+ * vert / vert270 turn the whole block a quarter, East Asian letters included; eaVert is `vert`
+ * with those letters upright again (column-metrics.ts). The text is laid out LEVEL in the box
+ * turned the other way (width↔height, insets swapped in rotation-consistent pairs), then every
+ * run maps into real box coordinates with a rotate90/rotate270 flag, which the renderer turns
+ * its node by. Autofit/wrap/anchor/columns run inside the recursive level pass and stay
+ * semantically correct; the anchor axis maps to the direction the lines stack in (top = right
+ * edge for vert and eaVert, left edge for vert270, matching PowerPoint).
+ */
+function layoutTextRotated(input: TextLayoutInput, vert: 'vert' | 'vert270' | 'eaVert'): LaidText {
+  const { body, boxWidthPx, boxHeightPx, vp, metrics, textRect: rect } = input
   const ins = {
     l: body.insets?.l ?? DEFAULT_INSETS_EMU.l,
     t: body.insets?.t ?? DEFAULT_INSETS_EMU.t,
@@ -1673,6 +1840,7 @@ function layoutTextRotated(input: TextLayoutInput, vert: 'vert' | 'vert270'): Re
   }
   const h = layoutText({
     ...input,
+    ...(vert === 'eaVert' ? { metrics: columnMetrics(metrics) } : {}),
     body: {
       ...body,
       vert: undefined,
@@ -1682,248 +1850,229 @@ function layoutTextRotated(input: TextLayoutInput, vert: 'vert' | 'vert270'): Re
     },
     boxWidthPx: boxHeightPx,
     boxHeightPx: boxWidthPx,
+    ...(rect ? { textRect: { l: rect.t, r: rect.b, t: rect.l, b: rect.r } } : {}),
   })
-  const realInsets = {
-    l: emuToPx(ins.l, vp.scale),
-    t: emuToPx(ins.t, vp.scale),
-    r: emuToPx(ins.r, vp.scale),
-    b: emuToPx(ins.b, vp.scale),
-  }
+  const realInsets = addRect(
+    {
+      l: emuToPx(ins.l, vp.scale),
+      t: emuToPx(ins.t, vp.scale),
+      r: emuToPx(ins.r, vp.scale),
+      b: emuToPx(ins.b, vp.scale),
+    },
+    rect,
+  )
   // Real content-area dims (glyph coords stay relative to the content-area top-left)
   const wc = Math.max(boxWidthPx - realInsets.l - realInsets.r, 1)
   const hc = Math.max(boxHeightPx - realInsets.t - realInsets.b, 1)
   // Plane map: vert (90° cw) sends layout (u,v) → (wc - v, u); vert270 (90° ccw) sends
   // (u,v) → (v, hc - u). The renderer positions a glyph node at (x, baselineY - 0.8em)
   // and rotates about that origin, so the emitted x/baselineY place the node origin at
-  // the mapped glyph-box top-left (0.8em = Konva's browser-text baseline approximation,
-  // the same constant glyphToDraw subtracts).
-  const lines = h.lines.map((ln) => ({
-    ...ln,
-    runs: ln.runs.map((r) => {
-      // an equation's picture hangs from its own ascent, not from the text's 0.8em
-      const topOff = r.equation ? (r.ascentPx ?? 0) : 0.8 * r.fontSizePx
-      return vert === 'vert'
-        ? { ...r, x: wc - (r.baselineY - topOff), baselineY: r.x + topOff, rotate90: true }
-        : { ...r, x: r.baselineY - topOff, baselineY: hc - r.x + topOff, rotate270: true }
-    }),
-  }))
+  // the mapped glyph-box top-left.
+  // An equation's picture hangs from its own ascent, not from the text's 0.8em
+  const lift = (r: GlyphRun): number =>
+    r.equation ? (r.ascentPx ?? 0) : DRAW_ASCENT * r.fontSizePx
+  const reach = (ln: TextLine): number =>
+    ln.runs.reduce((end, r) => Math.max(end, r.x + r.widthPx), 0)
+  const unitPx = ptToPx(LAYOUT_UNIT_PT, vp.scale)
+  let para = -1
+  const lines = h.lines.map((ln): TextLine => {
+    if (ln.paraStart) para++
+    if (vert === 'eaVert') {
+      // The consumers read a column as the box it is, not as the level line it was
+      const { leadAbove: _lead, ...line } = ln
+      const top = ln.runs.reduce((min, r) => Math.min(min, r.x), Infinity)
+      return {
+        ...line,
+        top: ln.runs.length ? top : 0,
+        height: ln.runs.length ? reach(ln) - top : 0,
+        runs: ln.runs.flatMap((r) => {
+          const eaLang = body.paragraphs[para]?.runs[r.srcRunIdx ?? 0]?.eaLang
+          const middle = wc - r.baselineY
+          return columnRuns(r, {
+            middle,
+            lift: lift(r),
+            metrics,
+            unitPx,
+            ...(eaLang && eaLang !== 'none' ? { eaLang } : {}),
+          })
+        }),
+      }
+    }
+    // Line top/height stay in layout (pre-rotation) space; consumers skip them for these two
+    return {
+      ...ln,
+      runs: ln.runs.map((r) =>
+        vert === 'vert'
+          ? { ...r, x: wc - (r.baselineY - lift(r)), baselineY: r.x + lift(r), rotate90: true }
+          : { ...r, x: r.baselineY - lift(r), baselineY: hc - r.x + lift(r), rotate270: true },
+      ),
+    }
+  })
   // contentHeight stays a REAL vertical extent (autofit-resize writes it into the shape
   // height): after rotation that is the pre-rotation layout's horizontal extent. The
   // layout-space inkBottom would likewise measure the wrong axis — drop it.
-  let contentHeight = 0
-  for (const ln of h.lines)
-    for (const r of ln.runs) contentHeight = Math.max(contentHeight, r.x + r.widthPx)
+  const contentHeight = Math.max(0, ...h.lines.map(reach))
   const { inkBottom: _layoutSpaceInk, ...rest } = h
   return { ...rest, lines, insets: realInsets, vert, contentHeight }
 }
 
-// ── Vertical text (bodyPr vert) ─────────────────────────────────────
-
 /**
- * Vertical column layout (eaVert / wordArtVert): horizontal "lines" become "columns"
- * and characters within a column stack top to bottom. eaVert columns run right→left
- * and Latin words rotate 90° as whole words; wordArtVert ("stacked") columns run
- * left→right and every glyph stays upright, one letter on top of another. vert/vert270
- * rotate the whole block instead — see layoutTextRotated.
- * Approximations (v1):
- * - autofit doesn't self-iterate (only reuses the stored fontScale);
- *   justify/bidi/marL/super-subscript shifts are skipped.
- * Coordinate conventions match horizontal layout: GlyphRun.x/baselineY are relative
- * to the content area's (inside insets) top-left, zero renderer changes.
- * TextLine = one column; paraStart/srcRunIdx semantics unchanged, editor round-trips work.
+ * Stacked text (vert="wordArtVert"): every letter upright, one on top of another, the columns
+ * from left to right (wordArtVertRtl is the separate right-to-left variant). Measured on
+ * PowerPoint for Windows with 21 faces: a letter takes 7/6 of its face's height, or that height
+ * and one and a half times the gap the face leaves between lines where that is more. A column is
+ * as wide as its largest letter is high, times the line spacing.
+ * Approximations: margins, indents, tabs, justification and super/subscript shifts are skipped.
  */
-function layoutTextVertical(
+function layoutTextStacked(
   body: TextBody,
-  vert: NonNullable<TextBody['vert']>,
   availWidth: number,
   availHeight: number,
   insets: { l: number; t: number; r: number; b: number },
   wrap: boolean,
   metrics: FontMetricsProvider,
   scale: number,
-): RenderTextLayout {
-  const fontScale = body.autofit === 'shrink' ? (body.fontScale ?? 1) : 1
+): LaidText {
+  const { fontScale, lnSpcReduction } = storedShrink(body)
+  const room = availHeight * 1.0001
 
   interface Col {
-    runs: GlyphRun[] // baselineY fixed relative to column top; x parked at 0, backfilled by column position in pass two
+    /** baselineY fixed relative to the column top; x parked at 0 until the columns are placed */
+    runs: GlyphRun[]
     usedH: number
-    colW: number
+    /** Height of its largest letter */
+    step: number
     paraStart: boolean
-    align?: Paragraph['align']
-    alignExplicit?: boolean
-    rtl?: boolean
+    para: Paragraph
     softBreakAfter?: number
-    /** Space-before/after maps to horizontal gaps between columns (carried by a paragraph's first/last column) */
+    /** Space-before/after maps to horizontal gaps between columns */
     gapBefore: number
     gapAfter: number
   }
   const cols: Col[] = []
   const autoNum = new AutoNumCounter()
+  const cellOf = (style: RunStyle): { step: number; baseline: number } => {
+    const m = metrics.metrics(style)
+    const { ascent, descent, gap = 0 } = m.win ?? { ascent: m.ascent, descent: m.descent }
+    const tall = ascent + descent
+    const step = Math.max((tall * 7) / 6, tall + 1.5 * gap)
+    return { step, baseline: step - descent }
+  }
+  const widthOf = (c: Col): number =>
+    c.para.lineExact != null
+      ? ptToPx(c.para.lineExact, scale)
+      : c.step * ((c.para.lineHeight ?? 100) / 100 - lnSpcReduction)
 
   for (const p of body.paragraphs) {
     const paraCols: Col[] = []
     let cur: GlyphRun[] = []
     let curH = 0
-    let agg = { ascent: 0, descent: 0, size: 0 }
+    let tallest = 0
 
     const finishCol = (soft?: number) => {
-      let size = agg.size
-      if (!cur.length)
-        size = ptToPx(
-          fontScale !== 1 ? Math.max(1, Math.round(DEFAULT_SIZE_PT * fontScale)) : DEFAULT_SIZE_PT,
-          scale,
-        )
+      const src = p.runs[0]
       paraCols.push({
         runs: cur,
         usedH: curH,
-        // Line height maps to column width: 1.2em of the column's max font size × the paragraph line-spacing setting
-        colW: lineH(p, size, scale, 0),
+        step:
+          tallest ||
+          cellOf(
+            src
+              ? runStyle(src, scale, fontScale)
+              : {
+                  fontFamily: DEFAULT_FONT,
+                  fontSizePx: ptToPx(Math.max(1, DEFAULT_SIZE_PT * fontScale), scale),
+                  bold: false,
+                  italic: false,
+                },
+          ).step,
         paraStart: false,
+        para: p,
         ...(soft != null ? { softBreakAfter: soft } : {}),
         gapBefore: 0,
         gapAfter: 0,
       })
       cur = []
       curH = 0
-      agg = { ascent: 0, descent: 0, size: 0 }
+      tallest = 0
     }
 
-    const pushCell = (
-      tok: Token,
-      g: string,
-      isBullet = false,
-      numType?: string,
-      startAt?: number,
-    ) => {
-      const m = metrics.metrics(tok.style)
-      // Vertical advance = the char style's line box height (CJK ≈ 1em; upright Latin also approximated by the line box)
-      const adv = m.ascent + m.descent + tok.ls
-      if (wrap && cur.length && curH + adv > availHeight) finishCol()
-      agg = {
-        ascent: Math.max(agg.ascent, m.ascent),
-        descent: Math.max(agg.descent, m.descent),
-        size: Math.max(agg.size, tok.style.fontSizePx),
-      }
-      cur.push({
-        text: g,
-        x: 0,
-        baselineY: curH + m.ascent,
-        fontFamily: metrics.displayFamily?.(tok.style, g) ?? tok.style.fontFamily,
-        ...(tok.srcFont ? { srcFontFamily: tok.srcFont } : {}),
-        fontSizePx: tok.style.fontSizePx,
-        color: tok.color,
-        bold: tok.style.bold,
-        italic: tok.style.italic,
-        underline: tok.underline,
-        ...(tok.strike ? { strike: true } : {}),
-        ...(tok.highlight ? { highlight: tok.highlight } : {}),
-        ...(tok.outline ? { outline: tok.outline } : {}),
-        ...(tok.gradient ? { gradient: tok.gradient } : {}),
-        ...(tok.glow ? { glow: tok.glow } : {}),
-        ...(tok.reflection ? { reflection: true } : {}),
-        ...(tok.shadow ? { shadow: tok.shadow } : {}),
-        widthPx: metrics.measure(g, tok.style),
-        ...(tok.blPct ? { baselinePct: tok.blPct } : {}),
-        ...(isBullet ? { isBullet: true } : { srcRunIdx: tok.srcRun }),
-        ...(numType ? { numType } : {}),
-        ...(numType && startAt != null ? { startAt } : {}),
-        ...(!isBullet && tok.link ? { link: tok.link } : {}),
-        ascentPx: m.ascent,
-      })
-      curH += adv
+    const push = (run: GlyphRun, step: number) => {
+      if (wrap && cur.length && run.text !== ' ' && curH + step > room) finishCol()
+      cur.push({ ...run, baselineY: curH + run.baselineY })
+      curH += step
     }
 
-    // An equation is one unit in the column: turned with the line as a Latin word is, or
-    // upright where every glyph stands upright (wordArtVert). Along the column it takes its
-    // width (its height when upright); across, the column widens to hold it.
+    const pushCell = (tok: Token, g: string, bullet?: Partial<GlyphRun>) => {
+      const { step, baseline } = cellOf(tok.style)
+      push(
+        {
+          text: g,
+          x: 0,
+          baselineY: baseline,
+          fontFamily: metrics.displayFamily?.(tok.style, g) ?? tok.style.fontFamily,
+          ...(tok.srcFont ? { srcFontFamily: tok.srcFont } : {}),
+          fontSizePx: tok.style.fontSizePx,
+          color: tok.color,
+          bold: tok.style.bold,
+          italic: tok.style.italic,
+          underline: tok.underline,
+          ...(tok.strike ? { strike: true } : {}),
+          ...(tok.highlight ? { highlight: tok.highlight } : {}),
+          ...(tok.outline ? { outline: tok.outline } : {}),
+          ...(tok.gradient ? { gradient: tok.gradient } : {}),
+          ...(tok.glow ? { glow: tok.glow } : {}),
+          ...(tok.reflection ? { reflection: true } : {}),
+          ...(tok.shadow ? { shadow: tok.shadow } : {}),
+          widthPx: metrics.measure(g, tok.style),
+          ...(tok.blPct ? { baselinePct: tok.blPct } : {}),
+          ...(tok.style.redact ? { redact: tok.style.redact } : {}),
+          ...(bullet ?? { srcRunIdx: tok.srcRun, ...(tok.link ? { link: tok.link } : {}) }),
+          ascentPx: baseline,
+        },
+        step + tok.ls,
+      )
+      tallest = Math.max(tallest, step)
+    }
+
+    // An equation is one unit in the column, upright as every letter is: it takes its height
+    // down the column, which widens to hold it
     const pushEquation = (tok: Token) => {
       const eq = tok.eq!
-      const tall = eq.ascentPx + eq.descentPx
-      const upright = vert === 'wordArtVert'
-      const adv = upright ? tall : eq.widthPx
-      if (wrap && cur.length && curH + adv > availHeight) finishCol()
-      agg = { ...agg, size: Math.max(agg.size, (upright ? eq.widthPx : tall) / 1.2) }
-      cur.push({
-        text: tok.text,
-        x: 0,
-        baselineY: curH + eq.ascentPx,
-        fontFamily: tok.style.fontFamily,
-        ...(tok.srcFont ? { srcFontFamily: tok.srcFont } : {}),
-        fontSizePx: tok.style.fontSizePx,
-        color: tok.color,
-        bold: false,
-        italic: false,
-        underline: false,
-        widthPx: eq.widthPx,
-        image: eq.image,
-        ascentPx: eq.ascentPx,
-        equation: { descentPx: eq.descentPx, xml: tok.eqXml ?? '' },
-        ...(upright ? {} : { rotate90: true }),
-        srcRunIdx: tok.srcRun,
-      })
-      curH += adv
-    }
-
-    // Latin words rotate 90° as whole words: vertical advance = word width (vertical length after rotation), column width contribution = line box height
-    const pushRotated = (tok: Token) => {
-      const m = metrics.metrics(tok.style)
-      const adv = tokenWidth(tok, metrics)
-      if (wrap && cur.length && curH + adv > availHeight) finishCol()
-      agg = {
-        ascent: Math.max(agg.ascent, m.ascent),
-        descent: Math.max(agg.descent, m.descent),
-        size: Math.max(agg.size, tok.style.fontSizePx),
-      }
-      cur.push({
-        text: tok.text,
-        x: 0,
-        baselineY: curH + m.ascent,
-        fontFamily: metrics.displayFamily?.(tok.style, tok.text) ?? tok.style.fontFamily,
-        ...(tok.srcFont ? { srcFontFamily: tok.srcFont } : {}),
-        fontSizePx: tok.style.fontSizePx,
-        color: tok.color,
-        bold: tok.style.bold,
-        italic: tok.style.italic,
-        underline: tok.underline,
-        ...(tok.strike ? { strike: true } : {}),
-        ...(tok.highlight ? { highlight: tok.highlight } : {}),
-        ...(tok.outline ? { outline: tok.outline } : {}),
-        ...(tok.gradient ? { gradient: tok.gradient } : {}),
-        ...(tok.glow ? { glow: tok.glow } : {}),
-        ...(tok.reflection ? { reflection: true } : {}),
-        ...(tok.shadow ? { shadow: tok.shadow } : {}),
-        widthPx: adv,
-        // Rotated Latin words draw as whole strings too: keep draw kerning in step with the measure
-        ...(drawsUnkerned(tok) ? { kerningOff: true } : {}),
-        rotate90: true,
-        srcRunIdx: tok.srcRun,
-        ...(tok.link ? { link: tok.link } : {}),
-        ascentPx: m.ascent,
-      })
-      curH += adv
+      push(
+        {
+          text: tok.text,
+          x: 0,
+          baselineY: eq.ascentPx,
+          fontFamily: tok.style.fontFamily,
+          ...(tok.srcFont ? { srcFontFamily: tok.srcFont } : {}),
+          fontSizePx: tok.style.fontSizePx,
+          color: tok.color,
+          bold: false,
+          italic: false,
+          underline: false,
+          widthPx: eq.widthPx,
+          image: eq.image,
+          ascentPx: eq.ascentPx,
+          equation: { descentPx: eq.descentPx, xml: tok.eqXml ?? '' },
+          srcRunIdx: tok.srcRun,
+        },
+        eq.ascentPx + eq.descentPx,
+      )
+      tallest = Math.max(tallest, eq.widthPx)
     }
 
     const hasText = p.runs.some((r) => r.text.trim())
     const bulletType = p.bullet?.type
-    const hasBullet = hasText && isBulletKind(bulletType)
     const num = autoNum.next(p, hasText)
-    if (hasBullet && p.runs[0]) {
-      const base = runStyle(p.runs[0], scale, fontScale)
-      let st = bulletRunStyle(base, p.bullet, scale, fontScale)
+    if (hasText && isBulletKind(bulletType) && p.runs[0]) {
       // Picture bullets have no vertical-text form: a dot stands in
-      let glyph =
-        bulletType === 'number'
-          ? formatAutoNum(num ?? 1, p.bullet?.numType)
-          : (p.bullet?.char ?? '•')
-      const sym = bulletType === 'char' ? symbolBulletText(p.bullet?.font, glyph) : undefined
-      if (sym) {
-        glyph = sym
-        st = { ...st, fontFamily: p.bullet!.font! }
-      }
+      const { text: glyph, style } = bulletGlyph(p, num, scale, fontScale, metrics)
+      const numbered = bulletType === 'number'
       pushCell(
         {
           text: '',
-          style: st,
+          style,
           color: p.bullet?.color ?? p.runs[0].color ?? '#000000',
           underline: false,
           ls: 0,
@@ -1932,103 +2081,91 @@ function layoutTextVertical(
           srcRun: 0,
         },
         glyph,
-        true,
-        bulletType === 'number' ? (p.bullet?.numType ?? 'arabicPeriod') : undefined,
-        bulletType === 'number' ? p.bullet?.startAt : undefined,
+        {
+          isBullet: true,
+          ...(numbered ? { numType: p.bullet?.numType ?? 'arabicPeriod' } : {}),
+          ...(numbered && p.bullet?.startAt != null ? { startAt: p.bullet.startAt } : {}),
+        },
       )
     }
 
-    for (const rawTok of tokenizeParagraph(p, scale, fontScale, metrics)) {
-      const tok = substituteStyle(rawTok, metrics)
+    const tokens = tokenizeParagraph(p, scale, fontScale, metrics).map((tok) =>
+      substituteStyle(tok, metrics),
+    )
+    const heightOf = (tok: Token): number =>
+      tok.eq
+        ? tok.eq.ascentPx + tok.eq.descentPx
+        : (cellOf(tok.style).step + tok.ls) * graphemes(tok.text).length
+    let wordStop = 0
+    for (const [i, tok] of tokens.entries()) {
       if (tok.isBreak) {
         finishCol(tok.srcRun)
         continue
       }
-      if (tok.eq) {
-        pushEquation(tok)
-        continue
+      if (wrap && !tok.isSpace && i >= wordStop) {
+        // Words go to the next column whole, as they go to the next line of level text
+        wordStop = wordEnd(tokens, i, p)
+        const word = tokens.slice(i, wordStop).filter((t) => !t.isSpace)
+        if (cur.length && curH + word.reduce((sum, t) => sum + heightOf(t), 0) > room) finishCol()
       }
-      // Latin/digit words (no wide chars) rotate 90° whole per PowerPoint vertical-writing
-      // semantics; CJK stays upright per char. wordArtVert ("stacked") keeps EVERY glyph
-      // upright, one letter on top of another, so Latin also goes through the per-cell path.
-      const hasWide = [...tok.text].some((ch) => isWideChar(ch.codePointAt(0) ?? 0))
-      if (vert !== 'wordArtVert' && !hasWide && tok.text.trim()) {
-        pushRotated(tok)
-        continue
-      }
-      for (const g of graphemes(tok.text)) pushCell(tok, g)
+      if (tok.eq) pushEquation(tok)
+      else for (const g of graphemes(tok.text)) pushCell(tok, g)
     }
     if (cur.length || !paraCols.length) finishCol()
 
     paraCols[0]!.paraStart = true
-    const singleW = paraCols[0]!.colW
+    const single = paraCols[0]!.step
     paraCols[0]!.gapBefore =
-      ptToPx(p.spaceBefore ?? 0, scale) +
-      (p.spaceBeforePct ? singleW * (p.spaceBeforePct / 100) : 0)
+      ptToPx(p.spaceBefore ?? 0, scale) + (p.spaceBeforePct ? single * (p.spaceBeforePct / 100) : 0)
     paraCols[paraCols.length - 1]!.gapAfter =
-      ptToPx(p.spaceAfter ?? 0, scale) + (p.spaceAfterPct ? singleW * (p.spaceAfterPct / 100) : 0)
-    if (p.align) {
-      for (const c of paraCols) {
-        c.align = p.align
-        c.alignExplicit = true
-      }
-    }
-    if (paraBaseRtl(p)) for (const c of paraCols) c.rtl = true
+      ptToPx(p.spaceAfter ?? 0, scale) + (p.spaceAfterPct ? single * (p.spaceAfterPct / 100) : 0)
     cols.push(...paraCols)
   }
 
-  // anchor acts along the text flow: East Asian columns run right→left (top starts at
-  // the right, bottom hugs the left); wordArtVert stacked columns run left→right per
-  // ECMA-376 (wordArtVertRtl is the separate right-to-left variant)
-  const ltr = vert === 'wordArtVert'
-  const contentW = cols.reduce((a, c) => a + c.gapBefore + c.colW + c.gapAfter, 0)
+  const contentW = cols.reduce((a, c) => a + c.gapBefore + widthOf(c) + c.gapAfter, 0)
   const anchor = body.anchor ?? 'top'
   const extraW = availWidth - contentW
-  const anchorOff = anchor === 'middle' ? extraW / 2 : anchor === 'bottom' ? extraW : 0
-  let xFlow = ltr ? anchorOff : availWidth - anchorOff
+  let xFlow = anchor === 'middle' ? extraW / 2 : anchor === 'bottom' ? extraW : 0
   let contentHeight = 0
   const lines: TextLine[] = cols.map((c) => {
-    let colX: number
-    if (ltr) {
-      xFlow += c.gapBefore
-      colX = xFlow
-      xFlow = colX + c.colW + c.gapAfter
-    } else {
-      xFlow -= c.gapBefore
-      colX = xFlow - c.colW
-      xFlow = colX - c.gapAfter
-    }
-    // Paragraph alignment acts vertically within a column: ctr centers, r hugs the bottom (justify treated as left)
+    const { align } = c.para
+    const middle = xFlow + c.gapBefore + c.step / 2
+    xFlow += c.gapBefore + widthOf(c) + c.gapAfter
+    // Paragraph alignment acts down the column: ctr centers, r hugs the bottom (justify treated as left)
     const dy =
-      c.align === 'center'
+      align === 'center'
         ? (availHeight - c.usedH) / 2
-        : c.align === 'right'
+        : align === 'right'
           ? availHeight - c.usedH
           : 0
     contentHeight = Math.max(contentHeight, dy + c.usedH)
     return {
-      runs: c.runs.map((r) => ({
-        ...r,
-        // Rotated word anchor = column center shifted right by half the font size (after 90° clockwise the text box lands back on the column center)
-        // a turned run hangs to the left of its anchor by its own height: a word's font
-        // size, an equation's full height
-        x: r.rotate90
-          ? colX +
-            (c.colW + (r.equation ? (r.ascentPx ?? 0) + r.equation.descentPx : r.fontSizePx)) / 2
-          : colX + (c.colW - r.widthPx) / 2,
-        baselineY: r.baselineY + dy,
-      })),
+      runs: c.runs.map((r) => ({ ...r, x: middle - r.widthPx / 2, baselineY: r.baselineY + dy })),
       top: dy,
       height: c.usedH,
       paraStart: c.paraStart,
       ...(c.softBreakAfter != null ? { softBreakAfter: c.softBreakAfter } : {}),
-      ...(c.alignExplicit && c.align ? { align: c.align } : {}),
-      ...(c.rtl ? { rtl: true } : {}),
+      ...(align ? { align } : {}),
+      ...(paraBaseRtl(c.para) ? { rtl: true } : {}),
     }
   })
 
-  return { lines, insets, anchor, fontScale, contentHeight, wrap, vert }
+  return {
+    lines,
+    insets,
+    anchor,
+    fontScale,
+    ...(lnSpcReduction ? { lnSpcReduction } : {}),
+    contentHeight,
+    stackedPx: contentW,
+    wrap,
+    vert: 'wordArtVert',
+  }
 }
+
+/** Whether a run's own language is East Asian: its alternate one says nothing about spacing. */
+const isEaTagged = (run: TextRun | undefined): boolean =>
+  run?.lang ? /^(?:ja|ko|zh)\b/i.test(run.lang) : !!run?.eaLang && run.eaLang !== 'none'
 
 /** Paragraph horizontal alignment → line x offset (center/right; justify treated as left for now). */
 function alignOffset(align: Paragraph['align'], availWidth: number, lineWidth: number): number {
@@ -2070,14 +2207,8 @@ function layoutAll(
       hasBullet && bulletType === 'blip' && p.bullet?.mediaRef
         ? media?.(p.bullet.mediaRef)
         : undefined
-    let bulletText =
-      bulletType === 'number'
-        ? formatAutoNum(num ?? 1, p.bullet?.numType)
-        : bulletImage
-          ? ''
-          : (p.bullet?.char ?? '•')
-    const symText = bulletType === 'char' ? symbolBulletText(p.bullet?.font, bulletText) : undefined
-    if (symText) bulletText = symText
+    const bullet = hasBullet ? bulletGlyph(p, num, scale, fontScale, metrics) : undefined
+    const bulletText = bulletImage ? '' : (bullet?.text ?? '')
 
     const textX = marLPx
     const marRPx = emuToPx(p.marR ?? 0, scale)
@@ -2092,12 +2223,10 @@ function layoutAll(
     // Bullet glyph style/advance (drawn on the first line only). PowerPoint reserves
     // the glyph's advance like a tab stop: body text can never start before the glyph
     // ends, even when the glyph is wider than the hanging indent (-indent).
-    let bulletSt: RunStyle | undefined
+    const bulletSt = bullet?.style
     let bulletW = 0
     let bulletImgH = 0
-    if (hasBullet) {
-      bulletSt = bulletRunStyle(runStyle(p.runs[0]!, scale, fontScale), p.bullet, scale, fontScale)
-      if (symText) bulletSt = { ...bulletSt, fontFamily: p.bullet!.font! }
+    if (bulletSt) {
       // Picture bullets stand on the baseline about cap-height tall (PowerPoint sizes them to
       // the text, real decks fit them inside a hanging indent smaller than the em), keeping their aspect
       if (bulletImage) {
@@ -2115,7 +2244,9 @@ function layoutAll(
     // (PowerPoint's ruler clamps marL+indent at 0; prod deck: marL 0 / indent -0.44in)
     const firstLineDx = hasBullet ? bulletOverflowPx : Math.max(indentPx, -marLPx)
     const laid = layoutParagraph(p, avail, wrap, metrics, scale, fontScale, lnSpcRed, firstLineDx, {
-      stopsPx: (p.tabStops ?? []).map((t) => emuToPx(t.pos, scale)).sort((a, b) => a - b),
+      stops: (p.tabStops ?? [])
+        .map((t) => ({ px: emuToPx(t.pos, scale), align: TAB_ALIGN[t.algn ?? ''] ?? 'left' }))
+        .sort((a, b) => a.px - b.px),
       defaultPx: Math.max(emuToPx(p.defTabSz ?? 914400, scale), 1),
       originPx: textX,
     })
@@ -2137,76 +2268,26 @@ function layoutAll(
       // overflows the hanging indent
       const firstShift = !hasBullet && li === 0 ? firstLineDx : 0
       const bulletShift = li === 0 ? bulletOverflowPx : 0
-      // justify: lines filled by wrapping (not paragraph-final, not hard breaks) spread
-      // the remaining width into word gaps (U+0020 only), like PowerPoint — letter
-      // spacing stays untouched. Lines with no space (CJK) spread between characters
-      // instead, via justifyExtraPx (a draw-only field) so letterSpacing round-trips
-      // stay clean. Bidi lines keep the character spread: fragment repositioning
-      // assumes LTR visual order.
+      // A justified line that ends where the text wrapped fills the width; distributed text fills
+      // it on its last line too. Bidi lines open every letter: their pieces are in visual order.
       let lineRuns = ln.runs
+      const everyLetter = p.justifyKind === 'dist' || ln.runs.some((r) => r.rtl)
       if (
         align === 'justify' &&
         wrap &&
-        li < laid.length - 1 &&
-        ln.softBreakAfter == null &&
-        ln.runs.length &&
+        (p.justifyKind === 'dist' || (li < laid.length - 1 && ln.softBreakAfter == null)) &&
         !ln.runs.some((r) => r.equation)
       ) {
         const extra = avail - firstShift - bulletShift - lineWidth
-        // line-trailing spaces get no share (nothing follows them)
-        const last = ln.runs.length - 1
-        const spaceCount = ln.runs.reduce(
-          (acc, r, i) =>
-            acc + ((i === last ? r.text.replace(/ +$/, '') : r.text).match(/ /g)?.length ?? 0),
-          0,
+        lineRuns = justifyLine(
+          ln.runs,
+          extra,
+          (r) => everyLetter || (!p.justifyKind && isEaTagged(p.runs[r.srcRunIdx ?? -1])),
+          metrics,
         )
-        if (extra > 0 && spaceCount > 0 && !ln.runs.some((r) => r.rtl)) {
-          const per = extra / spaceCount
-          let remaining = spaceCount
-          let shift = 0
-          lineRuns = ln.runs.flatMap((r) => {
-            if (remaining <= 0 || !r.text.includes(' ')) return [{ ...r, x: r.x + shift }]
-            const style = {
-              fontFamily: r.fontFamily,
-              fontSizePx: r.fontSizePx,
-              bold: r.bold,
-              italic: r.italic,
-            }
-            const ls = r.letterSpacingPx ?? 0
-            const frags = r.text.match(/[^ ]+ *| +/g) ?? [r.text]
-            const widths = frags.map((f) => metrics.measure(f, style) + ls * [...f].length)
-            const wSum = widths.reduce((a, b) => a + b, 0)
-            // normalize so fragment widths keep summing to the measured run width
-            const norm = wSum > 0 ? r.widthPx / wSum : 1
-            let fx = r.x + shift
-            return frags.map((f, i) => {
-              const natural = widths[i]! * norm
-              const nSp = Math.min(/ +$/.exec(f)?.[0].length ?? 0, remaining)
-              remaining -= nSp
-              const frag = { ...r, text: f, x: fx, widthPx: natural + nSp * per }
-              fx += natural + nSp * per
-              shift += nSp * per
-              return frag
-            })
-          })
-        } else {
-          const totalChars = ln.runs.reduce((acc, r) => acc + [...r.text].length, 0)
-          if (totalChars > 1 && extra > 0) {
-            const per = extra / (totalChars - 1)
-            let consumed = 0
-            lineRuns = ln.runs.map((r) => {
-              const chars = [...r.text].length
-              const jr = {
-                ...r,
-                x: r.x + consumed * per,
-                widthPx: r.widthPx + chars * per,
-                justifyExtraPx: per,
-              }
-              consumed += chars
-              return jr
-            })
-          }
-        }
+        // Distributed over its line a single letter stands in the middle
+        if (p.justifyKind === 'dist' && lineRuns === ln.runs && extra > 0)
+          lineRuns = ln.runs.map((r) => ({ ...r, x: r.x + extra / 2 }))
       }
       // Center/right alignment counts the overflow push so the text stays inside the box,
       // and the first line aligns within its own (indent-shifted) span: a right-aligned

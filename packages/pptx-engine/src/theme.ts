@@ -251,6 +251,11 @@ export function resolveFontRef(
   /** Script of the text using a cs theme ref: an empty <a:cs typeface=""/> takes the
    *  fontScheme's per-script entry (Arab/Hebr/Thai…) before the Latin font. */
   csScript?: string,
+  /** East Asian script of the language the text is tagged with, by its run or a level default:
+   *  the per-script entry of that script goes before the theme's <a:ea> as well. PowerPoint for
+   *  Windows set ko-KR Hangul in the Hang entry of a theme that named another font in <a:ea>,
+   *  and untagged, en-US and ja-JP Hangul in <a:ea>. */
+  langScript?: EaScript,
 ): string | undefined {
   if (!typeface) return undefined
   if (!typeface.startsWith('+')) return typeface
@@ -260,6 +265,8 @@ export function resolveFontRef(
     const han = HAN_SCRIPT_TAGS.filter((t) => fonts[t])
     return han.length === 1 ? fonts[han[0]!] : undefined
   }
+  const langFont = (fonts: Record<string, string> | undefined): string | undefined =>
+    langScript && langScript !== 'han' ? fonts?.[EA_SCRIPT_TAG[langScript]] : undefined
   const csScriptFont = (fonts: Record<string, string> | undefined): string | undefined =>
     csScript ? fonts?.[csScript] : undefined
   switch (typeface) {
@@ -268,9 +275,19 @@ export function resolveFontRef(
     case '+mn-lt':
       return theme?.minorFont
     case '+mj-ea':
-      return theme?.majorEaFont ?? scriptFont(theme?.majorScriptFonts) ?? theme?.majorFont
+      return (
+        langFont(theme?.majorScriptFonts) ??
+        theme?.majorEaFont ??
+        scriptFont(theme?.majorScriptFonts) ??
+        theme?.majorFont
+      )
     case '+mn-ea':
-      return theme?.minorEaFont ?? scriptFont(theme?.minorScriptFonts) ?? theme?.minorFont
+      return (
+        langFont(theme?.minorScriptFonts) ??
+        theme?.minorEaFont ??
+        scriptFont(theme?.minorScriptFonts) ??
+        theme?.minorFont
+      )
     case '+mj-cs':
       return theme?.majorCsFont ?? csScriptFont(theme?.majorScriptFonts) ?? theme?.majorFont
     case '+mn-cs':

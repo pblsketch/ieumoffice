@@ -96,6 +96,8 @@ function effectiveAutoFit(
   return bodyPr?.autoFit ?? (isTextbox ? 'resize' : undefined)
 }
 
+const ANCHORS = { t: 'top', ctr: 'middle', b: 'bottom' } as const
+
 /** <a:bodyPr> for generated sp fragments (defaults match the historical output). */
 function buildBodyPrXml(bodyPr: NewElementBodyPr | undefined, isTextbox: boolean): string {
   const ins = bodyPr?.insetsEmu
@@ -290,6 +292,8 @@ export function addElement(slide: Slide, options: NewElementOptions): TextElemen
       paragraphs: opts.paragraphs?.length ? opts.paragraphs : [{ runs: [{ text: '' }] }],
       ...(autoFit ? { autofit: autoFit } : {}),
       ...(opts.bodyPr?.wrap === 'none' ? { wrap: false } : {}),
+      ...(opts.bodyPr?.anchor ? { anchor: ANCHORS[opts.bodyPr.anchor] } : {}),
+      ...(opts.bodyPr?.insetsEmu ? { insets: { ...opts.bodyPr.insetsEmu } } : {}),
     },
   }
   slide.elements.push(el)

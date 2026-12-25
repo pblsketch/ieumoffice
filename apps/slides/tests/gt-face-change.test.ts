@@ -13,9 +13,11 @@ import {
   createSystemFontMetrics,
   getPrivateFontData,
   listPrivateFontFaces,
-  registerEmbeddedFonts,
+  rejectPrivateFaces,
   resetFontRegistry,
   setUserFontDir,
+  storeDeckFonts,
+  type DeckFonts,
 } from '../src/main/fonts'
 import { refineComplexWidths } from '../src/main/shaped-metrics'
 
@@ -67,9 +69,10 @@ function sfnt(missingAdvance: number): Uint8Array {
 /**
  * A renderer page as far as refineComplexWidths sees it: FontFaces registered from the bytes
  * main serves, and measureText drawing with the newest face of the family (Chromium matches the
- * last added face among equal descriptors).
+ * last added face among equal descriptors). `refuses` plays Chromium's font checks, which turn
+ * away bytes that opentype.js still reads.
  */
-function rendererPage() {
+function rendererPage(deck?: DeckFonts, refuses = false) {
   type Face = { family: string; adv: Map<string, number>; upm: number }
   const faces: Face[] = []
   class FontFace {
@@ -91,7 +94,7 @@ function rendererPage() {
       }
     }
     load() {
-      return Promise.resolve(this)
+      return refuses ? Promise.reject(new Error('rejected by OTS')) : Promise.resolve(this)
     }
   }
   const fontSet = {
@@ -116,8 +119,8 @@ function rendererPage() {
   }
   const window: Record<string, unknown> = {
     slidesApi: {
-      privateFontFaces: async () => listPrivateFontFaces(),
-      privateFontData: async (id: string) => getPrivateFontData(id),
+      privateFontFaces: async () => listPrivateFontFaces(deck),
+      privateFontData: async (id: string) => getPrivateFontData(id, deck),
     },
   }
   const document = { fonts: fontSet, createElement: () => ({ getContext: () => ctx }) }
@@ -129,7 +132,7 @@ function rendererPage() {
         FontFace,
       ) as Promise<unknown>,
   }
-  return { wc }
+  return { wc, faces, deck }
 }
 
 const style: RunStyle = { fontFamily: FAMILY, fontSizePx: 100, bold: false, italic: false }
@@ -137,21 +140,20 @@ const store = mkdtempSync(join(tmpdir(), 'slides-gt-face-change-'))
 afterAll(() => rmSync(store, { recursive: true, force: true }))
 
 /** First layout pass, renderer ground truth for the misses, second pass (what openAndBuild does). */
-async function layoutWidth(text: string, page: ReturnType<typeof rendererPage>) {
-  const m = createSystemFontMetrics()
-  m.measure(text, style)
-  await refineComplexWidths(page.wc)
-  return createSystemFontMetrics().measure(text, style)
+async function layoutWidth(text: string, page: ReturnType<typeof rendererPage>, st = style) {
+  createSystemFontMetrics(page.deck).measure(text, st)
+  await refineComplexWidths(page.wc, (srcs) => rejectPrivateFaces(srcs, page.deck))
+  return createSystemFontMetrics(page.deck).measure(text, st)
 }
 
 describe('ground-truth widths after the face behind a family changes', () => {
   it('a deck reopened after installing the full font measures the installed face', async () => {
     setUserFontDir(store)
     resetFontRegistry()
-    registerEmbeddedFonts([{ typeface: FAMILY, style: 'regular', sfnt: sfnt(0) }])
+    const deck = storeDeckFonts([{ typeface: FAMILY, style: 'regular', sfnt: sfnt(0) }])
 
     // Opened with only the embedded subset: 'B' is blank and zero-width, measured and drawn alike
-    const before = rendererPage()
+    const before = rendererPage(deck)
     expect(await layoutWidth('B', before)).toBe(0)
 
     // "Install font file": the full font lands in the store and the registry is rebuilt
@@ -159,7 +161,7 @@ describe('ground-truth widths after the face behind a family changes', () => {
     resetFontRegistry()
 
     // The deck opened again in a new tab (fresh renderer, same main process)
-    const fresh = rendererPage()
+    const fresh = rendererPage(deck)
     // the installed face draws 'B' 0.6em wide; laying it out 0 wide stacks it on its neighbour
     expect(await layoutWidth('B', fresh)).toBeCloseTo(60, 3)
   })
@@ -171,26 +173,40 @@ describe('ground-truth widths after the face behind a family changes', () => {
     try {
       setUserFontDir(store2)
       resetFontRegistry()
-      registerEmbeddedFonts([
+      const deck = storeDeckFonts([
         { typeface: 'Zz Swap Tab', style: 'regular', sfnt: renamed(sfnt(0), 'Zz Swap Tab') },
       ])
-      const tab = rendererPage()
+      const tab = rendererPage(deck)
       const tabStyle = { ...style, fontFamily: 'Zz Swap Tab' }
-      const m1 = createSystemFontMetrics()
-      m1.measure('AB', tabStyle)
-      await refineComplexWidths(tab.wc)
-      expect(createSystemFontMetrics().measure('AB', tabStyle)).toBeCloseTo(60, 3)
+      expect(await layoutWidth('AB', tab, tabStyle)).toBeCloseTo(60, 3)
 
       writeFileSync(join(store2, 'Zz Swap Tab.ttf'), renamed(sfnt(600), 'Zz Swap Tab'))
       resetFontRegistry()
-      const m2 = createSystemFontMetrics()
-      m2.measure('AB', tabStyle)
-      await refineComplexWidths(tab.wc)
       // laid out and drawn with the installed face: 'A' + 'B' = 1.2em
-      expect(createSystemFontMetrics().measure('AB', tabStyle)).toBeCloseTo(120, 3)
+      expect(await layoutWidth('AB', tab, tabStyle)).toBeCloseTo(120, 3)
     } finally {
       rmSync(store2, { recursive: true, force: true })
     }
+  })
+})
+
+describe('a deck font the page turns away', () => {
+  it('is measured with the font drawn in its place', async () => {
+    resetFontRegistry()
+    const family = 'Zz Swap Refused'
+    const refusedStyle = { ...style, fontFamily: family }
+    const deck = storeDeckFonts([
+      // 'A' 0.6em and 'B' 0: laid out with these, the drawn 'B' lands on its neighbour
+      { typeface: family, style: 'regular', sfnt: renamed(sfnt(0), family) },
+    ])
+    const page = rendererPage(deck, true)
+    const nowhere = { ...style, fontFamily: 'Zz Swap Nowhere' }
+    expect(await layoutWidth('BB', page, refusedStyle)).toBe(
+      createSystemFontMetrics(deck).measure('BB', nowhere),
+    )
+    // Nothing is left behind for the canvas to pick up half loaded
+    expect(page.faces).toEqual([])
+    expect(listPrivateFontFaces(deck).some((f) => f.family === family)).toBe(false)
   })
 })
 

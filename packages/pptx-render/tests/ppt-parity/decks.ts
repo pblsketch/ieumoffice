@@ -5,8 +5,8 @@
  * review. PowerPoint's answers live in `expected.json`; `fingerprint` ties each answer to the
  * exact XML it was measured on, so changing a case without measuring it again fails the test.
  *
- * Only fonts that ship with the app are used (Pretendard, IBM Plex Mono): the result is the same
- * on every PC and in CI. To measure again see `tools/slides-parity/README.md`.
+ * Only fonts that ship with the app are used (FONT_FILES): the result is the same on every PC and
+ * in CI. To measure again see `tools/slides-parity/README.md`.
  */
 import { createHash } from 'node:crypto'
 import JSZip from 'jszip'
@@ -41,8 +41,13 @@ export interface ParityBox {
   body?: string
   fit?: string
   paras: ParityPara[]
-  /** <p:ph .../> attributes: the box is a placeholder and takes its place from the layout */
+  /** <p:ph .../> attributes: the box is a placeholder, and takes its place from the layout unless
+   *  it has an xfrm */
   ph?: string
+  /** <a:xfrm> attributes, written as is */
+  xfrm?: string
+  /** Ask PowerPoint for the place of every letter as well */
+  letters?: true
 }
 
 export interface ParityTable {
@@ -54,7 +59,7 @@ export interface ParityTable {
 }
 
 export interface ParitySlide {
-  /** 1 = no placeholders; 2..4 = body placeholder variants (see LAYOUTS) */
+  /** 1 = no placeholders; 2..8 = body placeholder variants (see LAYOUTS) */
   layout?: number
   boxes?: ParityBox[]
   tables?: ParityTable[]
@@ -72,6 +77,9 @@ const esc = (s: string): string =>
 
 const SANS = 'Pretendard'
 const MONO = 'IBM Plex Mono'
+/** TrueType faces: one with vertical metrics, and one without that asks for its typographic extent */
+const DODUM = 'Gowun Dodum'
+const ROUND = 'Do Hyeon'
 /** Marks a Korean PowerPoint writes on Korean text */
 const KO = { lang: 'ko-KR', alt: 'en-US' }
 
@@ -105,10 +113,11 @@ function boxXml(b: ParityBox, id: number, x: number, y: number): string {
   const av = Object.entries(b.adj ?? {})
     .map(([k, v]) => `<a:gd name="${k}" fmla="val ${v}"/>`)
     .join('')
-  const place = b.ph
-    ? '<p:spPr/>'
-    : `<p:spPr><a:xfrm><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(b.w)}" cy="${emu(b.h ?? 60)}"/></a:xfrm>` +
-      `<a:prstGeom prst="${b.geom ?? 'rect'}"><a:avLst>${av}</a:avLst></a:prstGeom></p:spPr>`
+  const place =
+    b.ph && b.xfrm === undefined
+      ? '<p:spPr/>'
+      : `<p:spPr><a:xfrm${b.xfrm ? ` ${b.xfrm}` : ''}><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(b.w)}" cy="${emu(b.h ?? 60)}"/></a:xfrm>` +
+        `<a:prstGeom prst="${b.geom ?? 'rect'}"><a:avLst>${av}</a:avLst></a:prstGeom></p:spPr>`
   const nv = b.ph
     ? `<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph ${b.ph}/></p:nvPr>`
     : `<p:cNvSpPr${b.geom ? '' : ' txBox="1"'}/><p:nvPr/>`
@@ -162,12 +171,17 @@ const bodyPh = (name: string, bodyPr: string, place = true): string =>
     : '<p:spPr/>') +
   `<p:txBody>${bodyPr}<a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>Body</a:t></a:r></a:p></p:txBody></p:sp>`
 
-/** Layouts: 1 has no body; 2 leaves the fit to the master (shrink); 3 shrinks itself; 4 never shrinks */
+/** Layouts: 1 has no body; 2 leaves the fit to the master (shrink); 3 shrinks itself; 4 never
+ *  shrinks; 5 has a ratio stored; 6 to 8 state columns, a direction and no wrapping */
 const LAYOUTS = [
   '',
   bodyPh('Body', '<a:bodyPr/>'),
   bodyPh('Body', '<a:bodyPr><a:normAutofit/></a:bodyPr>'),
   bodyPh('Body', '<a:bodyPr><a:noAutofit/></a:bodyPr>'),
+  bodyPh('Body', '<a:bodyPr><a:normAutofit fontScale="70000" lnSpcReduction="20000"/></a:bodyPr>'),
+  bodyPh('Body', '<a:bodyPr numCol="2" spcCol="180000"/>'),
+  bodyPh('Body', '<a:bodyPr vert="eaVert"/>'),
+  bodyPh('Body', '<a:bodyPr wrap="none"/>'),
 ]
 
 function levels(size: number): string {
@@ -611,6 +625,36 @@ const inheritedShrink: ParityDeck = {
   ),
 }
 
+const inheritedBody: ParityDeck = {
+  id: 'inherited-body',
+  slides: (
+    [
+      [5, 'stored scale'],
+      [6, 'columns'],
+      [7, 'upright columns'],
+      [8, 'no wrap'],
+    ] as Array<[number, string]>
+  ).flatMap(([layout, name]) =>
+    [
+      [name, undefined],
+      // what the shape says itself comes first
+      [`${name}, overruled`, 'wrap="square" numCol="1" vert="horz"'],
+    ].map(([n, own]) => ({
+      layout,
+      boxes: [
+        {
+          name: n!,
+          w: 420,
+          h: 200,
+          ph: 'type="body" idx="1"',
+          ...(own ? { body: own, fit: '<a:normAutofit/>' } : {}),
+          paras: body(LONG.slice(0, 2)),
+        },
+      ],
+    })),
+  ),
+}
+
 const storedShrink: ParityDeck = {
   id: 'stored-shrink',
   slides: [
@@ -637,6 +681,40 @@ const storedShrink: ParityDeck = {
       ),
     },
   ],
+}
+
+/** What a stored ratio does to the spacing of lines and paragraphs */
+const shrunkSpacing: ParityDeck = {
+  id: 'shrunk-spacing',
+  slides: (
+    [
+      ['100% -10%', '<a:normAutofit lnSpcReduction="10000"/>'],
+      ['85% -20%', '<a:normAutofit fontScale="85000" lnSpcReduction="20000"/>'],
+      ['55% -20%', '<a:normAutofit fontScale="55000" lnSpcReduction="20000"/>'],
+    ] as Array<[string, string]>
+  ).map(([ratio, fit]) => ({
+    boxes: (
+      [
+        ['lines 150%', '<a:lnSpc><a:spcPct val="150000"/></a:lnSpc>'],
+        ['lines 90%', '<a:lnSpc><a:spcPct val="90000"/></a:lnSpc>'],
+        ['lines 26pt', '<a:lnSpc><a:spcPts val="2600"/></a:lnSpc>'],
+        ['before 50%', '<a:spcBef><a:spcPct val="50000"/></a:spcBef>'],
+        ['before 10pt', '<a:spcBef><a:spcPts val="1000"/></a:spcBef>'],
+        ['after 10pt', '<a:spcAft><a:spcPts val="1000"/></a:spcAft>'],
+        [
+          'lines 120%, before 50%',
+          '<a:lnSpc><a:spcPct val="120000"/></a:lnSpc><a:spcBef><a:spcPct val="50000"/></a:spcBef>',
+        ],
+      ] as Array<[string, string]>
+    ).map(([name, inner]) => ({
+      name: `${ratio} | ${name}`,
+      w: 300,
+      h: 150,
+      body: 'wrap="square"',
+      fit,
+      paras: body(LONG.slice(0, 3), 18).map((p) => ({ ...p, inner })),
+    })),
+  })),
 }
 
 const bullet = (
@@ -917,6 +995,282 @@ const columnsAndVertical: ParityDeck = {
   ],
 }
 
+/** How the room left on a justified line is shared out between spaces and letters */
+const justifiedLetters: ParityDeck = {
+  id: 'justified-letters',
+  slides: (['just', 'justLow', 'dist'] as const).map((algn) => ({
+    boxes: (
+      [
+        ['korean', one({ t: LONG[1]!, sz: 16, ...KO })],
+        [
+          'english',
+          one({ t: 'Extraordinarily complicated questions of the day', sz: 16, lang: 'en-US' }),
+        ],
+        [
+          'english, korean tag',
+          one({ t: 'Taking a wide view of the whole question', sz: 16, ...KO }),
+        ],
+        ['korean, english tag', one({ t: LONG[1]!, sz: 16, lang: 'en-US', alt: 'ko-KR' })],
+        [
+          'english, then korean',
+          one({ t: 'Taking a view ', sz: 16, lang: 'en-US' }, { t: LONG[1]!, sz: 16, ...KO }),
+        ],
+        [
+          'two sizes',
+          one({ t: '모둠에서 서로의 ', sz: 24, ...KO }, { t: LONG[2]!, sz: 12, ...KO }),
+        ],
+        ['after a tab', one({ t: '모둠\t서로의 생각을 견주고 비슷한 것끼리', sz: 16, ...KO })],
+      ] as Array<[string, ParityPara[]]>
+    ).flatMap(([name, paras]) =>
+      sweep(`${algn}, ${name}`, [170, 205, 240], () => ({
+        body: FLUSH,
+        letters: true as const,
+        paras: paras.map((p) => ({ ...p, ppr: `algn="${algn}" latinLnBrk="0"` })),
+      })),
+    ),
+  })),
+}
+
+/**
+ * How far down its column every letter of vertical text starts. Pretendard is no use here:
+ * PowerPoint for Windows lays East Asian letters with CFF outlines down.
+ */
+const verticalLetters: ParityDeck = {
+  id: 'vertical-letters',
+  slides: [DODUM, ROUND].map((face) => ({
+    boxes: (
+      [
+        ['plain', LONG[1]!],
+        ['bullet', LONG[1]!, 'marL="342900" indent="-342900"', '<a:buChar char="•"/>'],
+        [
+          'number',
+          LONG[1]!,
+          'marL="457200" indent="-457200"',
+          '<a:buAutoNum type="arabicPeriod"/>',
+        ],
+        ['first line in', LONG[1]!, 'marL="342900" indent="171450"'],
+        ['margins', LONG[1]!, 'marL="342900" marR="342900"'],
+        ['centered', LONG[1]!, 'algn="ctr"'],
+        ['right', LONG[1]!, 'algn="r"'],
+        ['justified', LONG[1]!, 'algn="just"'],
+        ['distributed', LONG[1]!, 'algn="dist"'],
+        ['at 150%', LONG[1]!, '', '<a:lnSpc><a:spcPct val="150000"/></a:lnSpc>'],
+        ['tabs', '가\t나\t다'],
+        ['long word', '모둠에서서로의생각을견주고비슷한것끼리묶어이름을붙인다'],
+        ['brackets', face === DODUM ? '「가」（나）〈다〉、라。마：바～' : '（나）（다） 마～바'],
+        ['signs', '①가 ②나 ■다 →라 ×사'],
+        ['quotes', '“왜 그럴까?” ‘가’'],
+        ['words between', '2026년 (한)글 PowerPoint와 b!'],
+        ['stacked', '모둠에서 서로의 생각을 견주고', '', '', 'wordArtVert'],
+        ['turned whole', LONG[1]!, '', '', 'vert'],
+      ] as Array<[string, string, string?, string?, string?]>
+    ).map(([name, t, ppr, inner, vert]) => ({
+      name: `${face}, ${name}`,
+      w: 240,
+      h: 200,
+      body: `${FLUSH} vert="${vert ?? 'eaVert'}"`,
+      letters: true as const,
+      paras: [
+        {
+          ppr: `${ppr ? `${ppr} ` : ''}latinLnBrk="0"`,
+          ...(inner ? { inner } : {}),
+          runs: [{ t, sz: 16, latin: face, ea: face, ...KO }],
+        },
+      ],
+    })),
+  })),
+}
+
+/** Which stop a tab goes to, what stands at it, and which line it is on when its word wraps */
+const tabStops: ParityDeck = {
+  id: 'tab-stops',
+  slides: [
+    {
+      boxes: (
+        [
+          ['left', 300, '100 l', '가나\t다라 마바'],
+          ['right', 300, '150 r', '가나\t다라 마바'],
+          ['center', 300, '150 ctr', '가나\t다라 마바'],
+          ['decimal', 300, '150 dec', '가나\t1,123.45원'],
+          ['decimal without a point', 300, '150 dec', '가나\t123원'],
+          ['decimal without a number', 300, '150 dec', '가나\t다라 마바'],
+          ['right, no room', 300, '100 r', '가나다라\t마바사아자차카'],
+          ['right, past the box', 200, '250 r', '가나\t다라'],
+          ['two right', 300, '120 r 240 r', '가\t나다\t라마바'],
+          ['right, then the grid', 300, '100 r', '가\t나다\t라마바'],
+          ['right, wraps', 200, '190 r', '가나\t다라 마바 사아 자차 카타 파하'],
+          ['left, wraps', 200, '100 l', '가나\t다라 마바 사아 자차 카타 파하'],
+          ['left, word too long', 150, '100 l', '가나\t다라마바사'],
+          ['grid, word too long', 150, '', '가나 다라 마바\t사아자차'],
+          ['tabs only', 300, '50 l 100 l', '\t\t가나'],
+          ['stop behind', 300, '20 l 100 l', '가나다\t라'],
+          ['hanging', 300, '', '가\t나다라\t마', 'marL="381000" indent="-381000"'],
+          ['hanging, right', 300, '250 r', '가\t나다라\t3', 'marL="381000" indent="-381000"'],
+          ['centered line', 300, '100 l', '가나\t다라', 'algn="ctr"'],
+          ['own grid', 300, '', '가\t나\t다', 'defTabSz="381000"'],
+        ] as Array<[string, number, string, string, string?]>
+      ).map(([name, w, stops, t, ppr]) => ({
+        name,
+        w,
+        body: FLUSH,
+        letters: true as const,
+        paras: [
+          {
+            ppr: `${ppr ? `${ppr} ` : ''}latinLnBrk="0"`,
+            inner: stops
+              ? `<a:tabLst>${stops.replace(/(\d+) (\w+) ?/g, (_, pt, algn) => `<a:tab pos="${emu(Number(pt))}" algn="${algn}"/>`)}</a:tabLst>`
+              : '',
+            runs: [{ t, sz: 16, ...KO }],
+          },
+        ],
+      })),
+    },
+  ],
+}
+
+/** Which font a bullet is drawn with: without an indent the text starts where the bullet ends */
+const bulletFonts: ParityDeck = {
+  id: 'bullet-fonts',
+  slides: (
+    [
+      ['no font', ''],
+      ['sans', `<a:buFont typeface="${SANS}"/>`],
+      ['mono', `<a:buFont typeface="${MONO}"/>`],
+    ] as Array<[string, string]>
+  ).map(([font, buFont]) => ({
+    boxes: (['한글', 'Latin'] as const).flatMap((t) =>
+      // the monospaced font has none of the last four: what stands in is up to the PC
+      ['•', '-', '–', '·', '1.', ...(font === 'mono' ? [] : ['■', '●', '○', '▶'])].map(
+        (bullet) => ({
+          name: `${font} | ${bullet} ${t}`,
+          w: 150,
+          body: FLUSH,
+          letters: true as const,
+          paras: [
+            {
+              ppr: 'marL="0" indent="0" latinLnBrk="0"',
+              inner:
+                buFont +
+                (bullet === '1.'
+                  ? '<a:buAutoNum type="arabicPeriod"/>'
+                  : `<a:buChar char="${bullet}"/>`),
+              runs: [{ t, sz: 24, latin: MONO, ea: SANS, ...KO }],
+            },
+          ],
+        }),
+      ),
+    ),
+  })),
+}
+
+const refitText = (sz: number, inner?: string, lines = LONG): ParityPara[] =>
+  body(lines, sz).map((p) => ({ ...p, ...(inner ? { inner } : {}) }))
+const BLANK: ParityPara = { runs: [] }
+const SHRINK: Array<[string, Omit<ParityBox, 'name' | 'w' | 'h'>]> = [
+  ['18pt', { paras: refitText(18) }],
+  ['24, 18, 14 and 12pt', { paras: LONG.flatMap((t, i) => body([t], [24, 18, 14, 12][i])) }],
+  [
+    'lines 150%, before 6pt',
+    {
+      paras: refitText(
+        18,
+        '<a:lnSpc><a:spcPct val="150000"/></a:lnSpc><a:spcBef><a:spcPts val="600"/></a:spcBef>',
+      ),
+    },
+  ],
+  [
+    'lines 26pt, before 50%',
+    {
+      paras: refitText(
+        18,
+        '<a:lnSpc><a:spcPts val="2600"/></a:lnSpc><a:spcBef><a:spcPct val="50000"/></a:spcBef>',
+      ),
+    },
+  ],
+  ['lines 90%', { paras: refitText(16, '<a:lnSpc><a:spcPct val="90000"/></a:lnSpc>') }],
+  ['10.5pt', { paras: refitText(10.5, undefined, [...LONG, ...LONG]) }],
+  [
+    'blank lines at the end',
+    { paras: [...refitText(18, undefined, LONG.slice(0, 2)), BLANK, BLANK] },
+  ],
+  ['blank line at the start', { paras: [BLANK, ...refitText(18, undefined, LONG.slice(0, 2))] }],
+  // a ratio is not kept: text grows back when there is room
+  [
+    'stored ratio',
+    { paras: refitText(14), fit: '<a:normAutofit fontScale="40000" lnSpcReduction="20000"/>' },
+  ],
+  ['title', { paras: refitText(24, undefined, LONG.slice(0, 2)), ph: 'type="title"', xfrm: '' }],
+  ['subtitle', { paras: refitText(20), ph: 'type="subTitle" idx="7"', xfrm: '' }],
+  ['vert', { paras: refitText(14), body: 'wrap="square" vert="vert"' }],
+  ['roundRect', { paras: refitText(14), geom: 'roundRect' }],
+  ['ellipse', { paras: refitText(14, undefined, LONG.slice(0, 2)), geom: 'ellipse' }],
+]
+const GROW: Array<[string, Omit<ParityBox, 'name'>]> = [
+  ...(['t', 'ctr', 'b'] as const).flatMap((anchor) =>
+    ['', 'rot="1800000"', 'rot="5400000"', 'flipV="1"'].map(
+      (xfrm): [string, Omit<ParityBox, 'name'>] => [
+        `anchor ${anchor}${xfrm ? `, ${xfrm.replace(/"/g, '')}` : ''}`,
+        { w: 200, h: 60, xfrm, body: `wrap="square" anchor="${anchor}"`, paras: refitText(16) },
+      ],
+    ),
+  ),
+  ...(['l', 'ctr', 'r', 'just'] as const).map((algn): [string, Omit<ParityBox, 'name'>] => [
+    `no wrap, ${algn}`,
+    {
+      w: 200,
+      h: 60,
+      body: 'wrap="none"',
+      paras: LONG.slice(0, 2).map((t) => ({
+        ppr: `algn="${algn}" latinLnBrk="0"`,
+        runs: [{ t, sz: 16, ...KO }],
+      })),
+    },
+  ]),
+  ...(['vert', 'vert270'] as const).flatMap((vert) =>
+    (['t', 'ctr', 'b'] as const).map((anchor): [string, Omit<ParityBox, 'name'>] => [
+      `${vert}, anchor ${anchor}`,
+      {
+        w: 60,
+        h: 200,
+        body: `wrap="square" vert="${vert}" anchor="${anchor}"`,
+        paras: refitText(16),
+      },
+    ]),
+  ),
+  [
+    'lines 150%',
+    { w: 200, h: 60, paras: refitText(16, '<a:lnSpc><a:spcPct val="150000"/></a:lnSpc>') },
+  ],
+  [
+    'columns',
+    { w: 300, h: 60, body: 'wrap="square" numCol="2" spcCol="180000"', paras: refitText(14) },
+  ],
+  ['blank lines at the end', { w: 200, h: 60, paras: [...refitText(16), BLANK] }],
+  ['taller than its text', { w: 300, h: 300, paras: refitText(16) }],
+]
+
+/** Boxes PowerPoint fits anew when they are edited; it is measured with an edit that changes nothing. */
+export const REFITS: ParityDeck = {
+  id: 'refits',
+  slides: [
+    ...SHRINK.flatMap(([name, box]) =>
+      range(40, 200, 20).map((h) => ({
+        boxes: [
+          {
+            fit: '<a:normAutofit/>',
+            ...box,
+            name: `shrink | ${name} | ${h}`,
+            ...(name === 'vert' ? { w: h, h: 300 } : { w: 300, h }),
+          },
+        ],
+      })),
+    ),
+    ...GROW.map(([name, box]) => ({
+      boxes: [{ ...box, name: `grow | ${name}`, fit: '<a:spAutoFit/>' }],
+    })),
+  ],
+}
+
 export const DECKS: ParityDeck[] = [
   languageMarks,
   runBoundaries,
@@ -925,16 +1279,22 @@ export const DECKS: ParityDeck[] = [
   lineEndMarks,
   shapeTextArea,
   inheritedShrink,
+  inheritedBody,
   storedShrink,
+  shrunkSpacing,
   bulletsAndIndents,
+  bulletFonts,
+  tabStops,
+  justifiedLetters,
   lineSpacing,
   tables,
   characterFormat,
   mixedText,
   columnsAndVertical,
+  verticalLetters,
 ]
 
-/** Font files each family resolves to (repo-relative); both ship with the app. */
+/** Font files each family resolves to (repo-relative); all ship with the app. */
 export const FONT_FILES: Record<string, { regular: string; bold: string }> = {
   [SANS]: {
     regular: 'packages/ui/template-fonts/Pretendard-Regular.otf',
@@ -943,5 +1303,13 @@ export const FONT_FILES: Record<string, { regular: string; bold: string }> = {
   [MONO]: {
     regular: 'packages/ui/template-fonts/IBMPlexMono-Regular.ttf',
     bold: 'packages/ui/template-fonts/IBMPlexMono-Bold.ttf',
+  },
+  [DODUM]: {
+    regular: 'packages/ui/template-fonts/GowunDodum-Regular.ttf',
+    bold: 'packages/ui/template-fonts/GowunDodum-Regular.ttf',
+  },
+  [ROUND]: {
+    regular: 'packages/ui/template-fonts/DoHyeon-Regular.ttf',
+    bold: 'packages/ui/template-fonts/DoHyeon-Regular.ttf',
   },
 }

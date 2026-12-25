@@ -27,7 +27,7 @@ import type {
   TableCellRender,
   TableRenderNode,
 } from '@genoffice/pptx-render'
-import { extrusionFrontFace } from '@genoffice/pptx-render'
+import { extrusionFrontFace, isMirrored } from '@genoffice/pptx-render'
 import {
   anchoredTileCanvas,
   averageColor,
@@ -40,6 +40,7 @@ import {
   insetFillTile,
   isDegenerateImage,
   isOverlayShadow,
+  konvaBaselineAscent,
   konvaBaselineDrop,
   linearGradientDirection,
   linearRampStops,
@@ -733,7 +734,7 @@ function konvaPointer(
 function glyphText(
   b: PageBuilder,
   g: GlyphDraw,
-  run: { baselineY: number; widthPx: number; text: string; justifyExtraPx?: number },
+  run: { widthPx: number; text: string; justifyExtraPx?: number },
   x0: number,
   y0: number,
   extra: Record<string, string | number | undefined> = {},
@@ -742,8 +743,9 @@ function glyphText(
   const italic = g.fontStyle.includes('italic')
   // Konva's top-anchored y lands the alphabetic baseline on baselineY for resolved faces
   // and konvaBaselineDrop below it for fallback-drawn ones (the engine's legacy 0.8em rule)
-  const baseline = run.baselineY + konvaBaselineDrop(g.fontFamily, g.fontSize, bold, italic)
-  const dy = baseline - g.y
+  const dy =
+    konvaBaselineAscent(g.fontFamily, g.fontSize, bold, italic) +
+    konvaBaselineDrop(g.fontFamily, g.fontSize, bold, italic)
   b.fontFamilies.add(g.fontFamily)
   const trailing = g.letterSpacing ?? 0
   const chars = [...run.text]
@@ -1484,13 +1486,9 @@ function emitShape(b: PageBuilder, shape: ShapeRenderNode, flip: FlipParity): st
 
   const text = textBody(b, shape.text)
   if (text) {
-    // PowerPoint flips geometry only: counter-flip the text layer like NodeBody
-    const fh = !!box.flipH !== flip.h
-    const fv = !!box.flipV !== flip.v
-    if (fh || fv)
-      out.push(
-        `<g transform="translate(${n(fh ? box.w : 0)} ${n(fv ? box.h : 0)}) scale(${fh ? -1 : 1} ${fv ? -1 : 1})">${text}</g>`,
-      )
+    // The box transform mirrors everything; text is mirrored back like in NodeBody
+    if (isMirrored(box, flip.h !== flip.v))
+      out.push(`<g transform="translate(${n(box.w)} 0) scale(-1 1)">${text}</g>`)
     else out.push(text)
   }
   return out.join('')

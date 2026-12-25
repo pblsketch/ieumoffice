@@ -507,6 +507,7 @@ export function populateEditorDom(
         const span = reuse ? prev! : document.createElement(run.link ? 'a' : 'span')
         if (!reuse) {
           span.dataset.runContainer = 'true'
+          span.dataset.runPara = String(pi)
           if (src) span.dataset.srcRun = src
           if (run.link) span.setAttribute('href', run.link)
           if (run.bold) span.style.fontWeight = 'bold'
@@ -560,8 +561,13 @@ export function populateEditorDom(
         }
         // Keep the browser editor visually aligned with the canvas renderer. This is display-only:
         // extraction intentionally preserves the source run's PPT letter spacing through srcRun.
-        const ls = stackAdvPx != null ? stackAdvPx - run.fontSizePx : run.letterSpacingPx
-        if (ls && Math.abs(ls) > 0.05) fragment.style.letterSpacing = `${ls}px`
+        const open = run.justifyExtraPx ?? 0
+        const own =
+          stackAdvPx != null ? stackAdvPx - open - run.fontSizePx : (run.letterSpacingPx ?? 0)
+        const ls = own + open
+        if (Math.abs(ls) > 0.05) fragment.style.letterSpacing = `${ls}px`
+        // A justified line opens its letters only until it is typed into (releaseFragment)
+        if (run.justifyExtraPx) fragment.dataset.ownSpacing = Math.abs(own) > 0.05 ? `${own}px` : ''
         // CSS pins the ideographic em box (0.88em above the baseline) to the cell top; the canvas draws at cell top + ascent
         if (stackAdvPx != null && isWideChar(text.codePointAt(0) ?? 0)) {
           const drop = (run.ascentPx ?? run.fontSizePx * 0.8) - run.fontSizePx * 0.88
@@ -588,11 +594,7 @@ export function populateEditorDom(
 export function releaseEditorLayoutConstraints(root: HTMLElement): void {
   if (root.dataset.layoutReleased === 'true') return
   root.dataset.layoutReleased = 'true'
-  root.querySelectorAll<HTMLElement>('[data-layout-fragment]').forEach((fragment) => {
-    fragment.style.display = ''
-    fragment.style.width = ''
-    fragment.style.whiteSpace = ''
-  })
+  root.querySelectorAll<HTMLElement>('[data-layout-fragment]').forEach(releaseFragment)
 }
 
 /** Release one fragment's fixed advance (stale once its text or format changes). */
@@ -601,6 +603,7 @@ function releaseFragment(el: Element | null | undefined): void {
   el.style.display = ''
   el.style.width = ''
   el.style.whiteSpace = ''
+  if (el.dataset.ownSpacing !== undefined) el.style.letterSpacing = el.dataset.ownSpacing
 }
 
 /** Nearest enclosing layout fragment of a DOM point (bounded by the editor root). */
@@ -899,8 +902,9 @@ export function TextEditOverlay({
         minWidth: growW && !vertText ? box.w : undefined,
         height: growH && !vertText ? 'auto' : box.h,
         minHeight: growH && !vertText ? box.h : undefined,
-        // Rotation only — the canvas counter-flips text in flipped shapes (NodeBody), so the editor must not mirror
-        transform: `rotate(${box.rotationDeg ?? 0}deg)`,
+        // Never mirrored: the canvas mirrors a flipped shape's text back (NodeBody), and a
+        // top-bottom flip turns it half round
+        transform: `rotate(${(box.rotationDeg ?? 0) + (box.flipV ? 180 : 0)}deg)`,
         transformOrigin: 'center center',
         zIndex: 20,
         display: 'flex',
@@ -1200,6 +1204,7 @@ function cssAlign(v: string): EditParagraph['align'] | undefined {
 function sameRunFormat(a: EditRun, b: EditRun): boolean {
   return (
     a.srcRun === b.srcRun &&
+    a.srcPara === b.srcPara &&
     a.bold === b.bold &&
     a.italic === b.italic &&
     a.underline === b.underline &&
@@ -1245,6 +1250,9 @@ function splitSoftBreaks(runs: EditRun[]): EditRun[] {
           underline: false,
           strike: false,
           baseline: 0,
+          // the break ends a line of this run's text: it takes its size and language
+          ...(r.srcRun != null ? { srcRun: r.srcRun } : {}),
+          ...(r.srcPara != null ? { srcPara: r.srcPara } : {}),
         })
       if (part) out.push({ ...r, text: part })
     })
@@ -1299,6 +1307,10 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
             ? { letterSpacing: inherited.letterSpacing }
             : {}),
           ...(inherited.srcRun != null ? { srcRun: inherited.srcRun } : {}),
+          // a run Backspace brought here from the next paragraph counts in that one
+          ...(inherited.srcPara != null && inherited.srcPara !== curSrcPara
+            ? { srcPara: inherited.srcPara }
+            : {}),
           // explicit null = not withheld (the DOM is authoritative here, exactly as for `link`):
           // absent would mean "keep whatever the model had", so a run whose mark the reader just
           // cleared in the editor could never actually lose it
@@ -1364,7 +1376,11 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
     const cs = window.getComputedStyle(el)
     const next: Partial<EditRun> = { ...inherited }
     const sr = el.dataset ? parseInt(el.dataset.srcRun ?? '', 10) : NaN
-    if (!Number.isNaN(sr)) next.srcRun = sr
+    if (!Number.isNaN(sr)) {
+      next.srcRun = sr
+      const from = parseInt(el.dataset.runPara ?? '', 10)
+      if (!Number.isNaN(from)) next.srcPara = from
+    }
     // The withholding mark rides on the run span, read back off the element the same way
     // bold/colour/underline are. Inherited like them, so a wrapper inside a run container
     // (what applySelectionRedaction creates) marks the text under it without touching srcRun.
@@ -1444,9 +1460,11 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
   }
 
   for (const child of Array.from(root.childNodes)) walk(child, {})
-  pushPara()
-  // Drop trailing empty paragraphs (unless everything is empty)
-  while (paragraphs.length > 1 && paragraphs[paragraphs.length - 1]!.runs.every((r) => !r.text)) {
+  if (cur.length || !paragraphs.length) pushPara()
+  // A line break the browser leaves at the end is no paragraph; blank ones of the text stay
+  while (paragraphs.length > 1) {
+    const last = paragraphs[paragraphs.length - 1]!
+    if (last.srcPara != null || last.runs.some((r) => r.text)) break
     paragraphs.pop()
   }
   return paragraphs

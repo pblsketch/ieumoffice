@@ -49,6 +49,14 @@ export async function syncPrivateFonts(): Promise<void> {
     return
   }
   const reg = registry()
+  // Faces of the deck this page showed before
+  const listed = new Set(faces.map((f) => f.id))
+  for (const [id, { face }] of reg) {
+    if (listed.has(id)) continue
+    if (face) document.fonts.delete(face)
+    reg.delete(id)
+  }
+  const rejected: string[] = []
   const added = await Promise.all(
     faces
       // An id whose source changed (the deck's subset replaced by an installed font) registers again
@@ -58,25 +66,34 @@ export async function syncPrivateFonts(): Promise<void> {
         // Until the new face loads, the old one is what the page draws (and may delete later)
         const entry: RegisteredFace = { src: f.src ?? '', family: f.family, face: prev?.face }
         reg.set(f.id, entry)
+        let face: FontFace | undefined
         try {
           const data = await window.slidesApi.privateFontData(f.id)
           if (!data) return false
-          const face = new FontFace(f.family, data, {
+          face = new FontFace(f.family, data, {
             weight: f.weight ?? (f.bold ? '700' : '400'),
             style: f.italic ? 'italic' : 'normal',
           })
           document.fonts.add(face)
           await face.load()
+          // Another deck took the page over in the meantime
+          if (reg.get(f.id) !== entry) {
+            document.fonts.delete(face)
+            return false
+          }
           // The old face of this id would keep winning glyphs it has (blank ones included)
           if (prev?.face) document.fonts.delete(prev.face)
           entry.face = face
           return true
         } catch {
-          /* unparseable face: keep the CSS fallback chain */
+          // The text was measured with this face and would be drawn with another
+          if (face) document.fonts.delete(face)
+          if (f.src) rejected.push(f.src)
           return false
         }
       }),
   )
+  if (rejected.length) await window.slidesApi.privateFontRejected?.(rejected)
   // ArrayBuffer-backed FontFaces parse synchronously in the constructor, so the set never
   // enters the loading state and never emits a real 'loadingdone' — canvases already
   // rastered with a fallback face would keep the stale pixels. Fire it by hand.

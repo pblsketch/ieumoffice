@@ -6,13 +6,16 @@ import * as opentype from 'opentype.js'
 import { openPptx } from '@genoffice/pptx-engine'
 import {
   buildRenderSlide,
+  LAYOUT_UNIT_PT,
   OpentypeMetrics,
+  verticalReader,
   type FontMetricsProvider,
   type OpentypeFontLike,
   type RenderNode,
   type RenderTextLayout,
   type RunStyle,
 } from '../../src/index'
+import { faceSlot } from '../../src/line-rules'
 import { buildDeck, FONT_FILES, type ParityDeck } from './decks'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -25,13 +28,16 @@ export interface BoxAnswer {
   /** Shape height, or the row height for a table cell */
   h: number
   lines: Line[]
+  /** Where every letter starts, line by line, without the spaces a line ends in: from the left
+   *  edge of the box, from its top in vertical text */
+  letters?: number[][]
 }
 export interface Expected {
   powerpoint: string
   decks: Record<string, { fingerprint: string; boxes: Record<string, BoxAnswer> }>
 }
 
-export const CHECKS = ['lines', 'width', 'left', 'top', 'height'] as const
+export const CHECKS = ['lines', 'width', 'left', 'top', 'end', 'height', 'letters'] as const
 export type Check = (typeof CHECKS)[number]
 /** Box names that differ, per check */
 export type Gaps = Record<Check, string[]>
@@ -44,9 +50,9 @@ function font(style: RunStyle): OpentypeFontLike | undefined {
   let f = fonts.get(file)
   if (!f) {
     const b = readFileSync(file)
-    f = opentype.parse(
-      b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer,
-    ) as unknown as OpentypeFontLike
+    const bytes = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
+    f = opentype.parse(bytes) as unknown as OpentypeFontLike
+    f.vertical = verticalReader(bytes, f)
     fonts.set(file, f)
   }
   return f
@@ -74,13 +80,44 @@ function linesOf(text: RenderTextLayout, k: number): Line[] {
   })
 }
 
+function lettersOf(text: RenderTextLayout, k: number, metrics: FontMetricsProvider): number[][] {
+  // every letter is as wide as a whole number of layout units
+  const unit = LAYOUT_UNIT_PT * k
+  return text.lines.map((l) =>
+    l.runs
+      .filter((r) => !r.isBullet)
+      .flatMap((r) => {
+        let x = text.insets.l + r.x
+        if (text.vert) {
+          // An upright letter hangs from the start of its step. A bracket is drawn by its ink,
+          // which says nothing about that start
+          if (!r.rotate90) return [(text.insets.t + r.baselineY - r.ascentPx!) / k]
+          if (text.vert === 'eaVert' && faceSlot(r.text, 'ko') === 'ea') return [NaN]
+          x = text.insets.t + r.baselineY - 0.8 * r.fontSizePx
+        }
+        return [...r.text].map((letter) => {
+          const at = x / k
+          x += Math.round(metrics.measure(letter, r) / unit) * unit
+          x += (r.letterSpacingPx ?? 0) + (r.justifyExtraPx ?? 0)
+          return at
+        })
+      }),
+  )
+}
+
+interface OurAnswer extends BoxAnswer {
+  turned: boolean
+  /** What the last line reaches, from the top of the box; absent where it says nothing */
+  end?: number
+}
+
 /** Name -> our answer, in the same shape as PowerPoint's */
 export async function layOut(
   deck: ParityDeck,
   metrics: FontMetricsProvider,
-): Promise<Map<string, BoxAnswer & { turned: boolean }>> {
+): Promise<Map<string, OurAnswer>> {
   const { deck: model } = await openPptx(await buildDeck(deck))
-  const out = new Map<string, BoxAnswer & { turned: boolean }>()
+  const out = new Map<string, OurAnswer>()
   for (const slide of model.slides) {
     const names = new Map(slide.elements.map((e) => [e.id, e.name ?? '']))
     const rs = buildRenderSlide(slide, model.size, { fitWidthPx: 1920, metrics })
@@ -96,7 +133,16 @@ export async function layOut(
             turned: false,
           })
       } else if ((n.type === 'shape' || n.type === 'text') && n.text) {
-        out.set(name, { h: n.box.h / k, lines: linesOf(n.text, k), turned: !!n.text.vert })
+        const { insets, lines, inkBottom, columns, vert } = n.text
+        out.set(name, {
+          h: n.box.h / k,
+          lines: linesOf(n.text, k),
+          turned: !!vert,
+          letters: lettersOf(n.text, k, metrics),
+          ...(inkBottom && !columns && !vert
+            ? { end: (insets.t + (lines[0]?.top ?? 0) + inkBottom) / k }
+            : {}),
+        })
       }
     }
     rs.nodes.forEach(visit)
@@ -108,9 +154,17 @@ const near = (a: number, b: number, tolerance: number): boolean => Math.abs(a - 
 
 export function differences(
   expected: Record<string, BoxAnswer>,
-  ours: Map<string, BoxAnswer & { turned: boolean }>,
+  ours: Map<string, OurAnswer>,
 ): Gaps {
-  const gaps: Gaps = { lines: [], width: [], left: [], top: [], height: [] }
+  const gaps: Gaps = {
+    lines: [],
+    width: [],
+    left: [],
+    top: [],
+    end: [],
+    height: [],
+    letters: [],
+  }
   for (const [name, want] of Object.entries(expected)) {
     const got = ours.get(name)
     const w = want.lines.filter((l) => key(l[0]))
@@ -119,6 +173,9 @@ export function differences(
       gaps.lines.push(name)
       continue // positions of different lines say nothing
     }
+    const apart = (a: number, b: number): boolean => !Number.isNaN(b) && !near(a, b, 0.3)
+    if (want.letters?.some((row, i) => row.some((x, j) => apart(x, got!.letters![i]![j]!))))
+      gaps.letters.push(name)
     if (got!.turned || !w.length) continue
     const cell = / \| \d+,\d+$/.test(name)
     if (!w.every((l, i) => l[4] === null || near(l[4], g[i]![4]!, Math.max(0.8, l[4] * 0.006))))
@@ -131,6 +188,9 @@ export function differences(
     const inside = (l: Line, m: Line, last: boolean): boolean =>
       m[2] - dg >= l[2] - dw - 0.8 && (last || m[2] - dg + m[3] <= l[2] - dw + l[3] + 0.8)
     if (!w.every((l, i) => inside(l, g[i]!, i === w.length - 1))) gaps.top.push(name)
+    // Down to the ink of the last line, which holds the spacing of every line above it as well
+    const bottom = want.lines[want.lines.length - 1]!
+    if (got!.end !== undefined && !near(bottom[2] + bottom[3], got!.end, 0.25)) gaps.end.push(name)
     if (cell && !near(want.h, got!.h, 0.8)) gaps.height.push(name)
   }
   return gaps

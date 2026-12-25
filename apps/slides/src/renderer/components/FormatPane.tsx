@@ -2395,7 +2395,7 @@ export function FormatPane({
                   ).map(([side, key]) =>
                     spinRow(
                       t(key),
-                      fmtCm(shape.text!.insets[side]),
+                      fmtCm((shape.text!.bodyInsets ?? shape.text!.insets)[side]),
                       (raw) => {
                         const v = parseFloat(raw)
                         if (!Number.isNaN(v) && v >= 0)
@@ -2404,7 +2404,7 @@ export function FormatPane({
                           })
                       },
                       (dir) => {
-                        const curCm = shape.text!.insets[side] / pxPerCm
+                        const curCm = (shape.text!.bodyInsets ?? shape.text!.insets)[side] / pxPerCm
                         const next = Math.max(0, Math.round((curCm + dir * 0.1) * 100) / 100)
                         onTextBodyProps(node.sourceId, {
                           insets: { [side]: Math.round(next * 360000) },

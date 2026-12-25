@@ -19,7 +19,7 @@ import {
   type TextRun,
 } from '@genoffice/pptx-engine'
 import { equationRun, pastedEquation } from './equation-run'
-import type { EditParagraph } from './types'
+import type { EditParagraph, EditRun } from './types'
 
 /** Normalize a color to 6-digit uppercase hex (strip #/alpha), for comparison. */
 function hex6(c?: string): string | undefined {
@@ -79,6 +79,12 @@ function dominantRun(runs: TextRun[]): TextRun | undefined {
   return best
 }
 
+const looksOther = (a: Partial<TextRun>, b: TextRun): boolean =>
+  (['bold', 'italic', 'underline', 'strike'] as const).some((k) => !!a[k] !== !!b[k]) ||
+  a.fontSize !== b.fontSize ||
+  hex6(a.color) !== hex6(b.color) ||
+  fontKey(a.fontFamily) !== fontKey(b.fontFamily)
+
 const FIELD_ID_RE = /^\{[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}$/
 
 /**
@@ -92,11 +98,15 @@ export function applyEditParagraphs(
 ): Paragraph[] {
   // a field copied in the editor arrives twice: the copy is a field of its own
   const fieldIds = new Set<string>()
+  const tracedRun = (r: EditRun, oldPara: Paragraph | undefined): TextRun | undefined =>
+    r.srcRun == null
+      ? undefined
+      : (r.srcPara == null ? oldPara : oldParas[r.srcPara])?.runs[r.srcRun]
   // the ids of the fields that stay where they were: a copy pasted beside one takes none of them
   const own = new Set(
     edited.flatMap((p, pi) => {
-      const runs = templateParagraph(oldParas, p, pi)?.runs
-      return p.runs.flatMap((r) => (r.field && r.srcRun != null && runs?.[r.srcRun]?.fieldId) || [])
+      const oldPara = templateParagraph(oldParas, p, pi)
+      return p.runs.flatMap((r) => (r.field && tracedRun(r, oldPara)?.fieldId) || [])
     }),
   )
   return edited.map((p, pi) => {
@@ -111,7 +121,7 @@ export function applyEditParagraphs(
         : undefined
     // the fields this edit accounts for itself, by the run each came from
     const keptFields = new Set(
-      p.runs.filter((r) => r.field && r.srcRun != null).map((r) => r.srcRun),
+      p.runs.filter((r) => r.field && r.srcRun != null && r.srcPara == null).map((r) => r.srcRun),
     )
     // what each run said before the edit; '' for text the edit brings in
     const before: string[] = []
@@ -120,7 +130,7 @@ export function applyEditParagraphs(
       runs: p.runs.map((r, ri) => {
         let oldRun =
           r.srcRun != null
-            ? oldPara?.runs[r.srcRun]
+            ? tracedRun(r, oldPara)
             : (collapsed ?? oldPara?.runs[ri] ?? oldPara?.runs[0])
         // Text pasted beside a field has no run of its own and can fall on the field's
         // place: it takes the field's look, and is not a second copy of the field.
@@ -259,7 +269,10 @@ export function applyEditParagraphs(
         if (r.fontFamily != null && fontKey(r.fontFamily) !== fontKey(oldRun?.fontFamily)) {
           delete merged.latinFont
           delete merged.eaFont
+          delete merged.csFont
           delete merged.fontImplicit
+          delete merged.latinFamily
+          delete merged.eaFamily
         }
         // After removing underline, re-enabling starts fresh with sng;
         // do not revive the old style
@@ -359,6 +372,8 @@ export function applyEditParagraphs(
         // value keeps the implicit marker so the rebuild writes no b/i attribute
         if (r.bold != null && r.bold !== (oldRun?.bold ?? false)) delete merged.boldImplicit
         if (r.italic != null && r.italic !== (oldRun?.italic ?? false)) delete merged.italicImplicit
+        // An empty paragraph is its mark until it is typed into or given another look
+        if (merged.paraMark && (merged.text || looksOther(merged, oldRun!))) delete merged.paraMark
         return merged
       }),
       align: p.align ?? oldPara?.align,
@@ -377,7 +392,7 @@ export function applyEditParagraphs(
       // Only mark alignment explicit on a real change (the editor always returns the computed
       // display value; untouched paragraphs keep inheriting)
       ...(p.align != null && oldPara && p.align !== oldPara.align
-        ? { pPrExplicit: { ...oldPara.pPrExplicit, align: true } }
+        ? { pPrExplicit: { ...oldPara.pPrExplicit, align: true }, justifyKind: undefined }
         : {}),
     }
     tagWrittenRuns(

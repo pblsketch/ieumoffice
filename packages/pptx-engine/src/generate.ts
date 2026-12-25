@@ -29,7 +29,7 @@ import type {
   Transform,
   PPrDirty,
 } from './types'
-import { escapeXmlText, escapeXmlAttr } from './xml-utils'
+import { escapeXmlText, escapeXmlAttr, unescapeXml } from './xml-utils'
 import { schemeClrWithAlpha } from './scheme-color'
 import { ommlToText } from './omml-text'
 import { hasRedactExtIn, redactExtXml, syncRedactExt } from './redaction-xml'
@@ -172,6 +172,12 @@ function buildPPrGroup(p: Paragraph, group: 'lnSpc' | 'spcBef' | 'spcAft' | 'bul
   }
 }
 
+const ALGN = { left: 'l', center: 'ctr', right: 'r', justify: 'just' } as const
+
+/** The algn attribute of a paragraph; undefined when it states no alignment. */
+const algnOf = (p: Paragraph): string | undefined =>
+  p.align && ((p.align === 'justify' && p.justifyKind) || ALGN[p.align])
+
 /**
  * Surgically patch the <a:pPr> of one <a:p>…</a:p> slice: only reorder groups we
  * model that are flagged dirty (lnSpc/spcBef/spcAft/bu*); non-dirty groups keep
@@ -180,14 +186,8 @@ function buildPPrGroup(p: Paragraph, group: 'lnSpc' | 'spcBef' | 'spcAft' | 'bul
  * still valid). Attrs (algn/marL/indent) are set in place.
  */
 export function patchParagraphPPrXml(paraXml: string, p: Paragraph, which: PPrDirty): string {
-  const ALIGN_MAP: Record<string, string> = {
-    left: 'l',
-    center: 'ctr',
-    right: 'r',
-    justify: 'just',
-  }
-
   // Locate/create pPr (self-closing expanded to a pair for uniform handling)
+  paraXml = paraXml.replace(/^<a:p\s*\/>$/, '<a:p></a:p>')
   let m = /<a:pPr\b([^>]*?)(\/?)>/.exec(paraXml)
   if (!m) {
     paraXml = paraXml.replace(/^<a:p>/, '<a:p><a:pPr></a:pPr>')
@@ -213,7 +213,7 @@ export function patchParagraphPPrXml(paraXml: string, p: Paragraph, which: PPrDi
     if (re.test(openTag)) openTag = openTag.replace(re, ` ${name}="${escapeXmlAttr(value)}"`)
     else openTag = openTag.replace(/^<a:pPr/, `<a:pPr ${name}="${escapeXmlAttr(value)}"`)
   }
-  if (which.align) setPPrAttr('algn', p.align ? ALIGN_MAP[p.align] : undefined)
+  if (which.align) setPPrAttr('algn', algnOf(p))
   if (which.rtl) setPPrAttr('rtl', p.rtl != null ? (p.rtl ? '1' : '0') : undefined)
   if (which.level) setPPrAttr('lvl', p.level ? String(p.level) : undefined)
   if (which.indents) {
@@ -238,17 +238,27 @@ export function patchParagraphPPrXml(paraXml: string, p: Paragraph, which: PPrDi
     kept[g] = (inner.match(re) ?? []).join('')
     inner = inner.replace(re, '')
   }
-  const block = groups.map((g) => (which[g] ? buildPPrGroup(p, g) : kept[g])).join('')
+  const children = groups.map((g) => (which[g] ? buildPPrGroup(p, g) : kept[g])).join('') + inner
+  const rest = paraXml.slice(closeAt + '</a:pPr>'.length)
+  const pPr = children.trim()
+    ? `${openTag}${children}</a:pPr>`
+    : openTag === '<a:pPr>'
+      ? ''
+      : openTag.replace(/>$/, '/>')
 
-  return paraXml.slice(0, m.index) + openTag + block + inner + paraXml.slice(closeAt)
+  return paraXml.slice(0, m.index) + pPr + rest
 }
 
 /** Locate all top-level <a:p>…</a:p> spans in the txBody in document order. */
 function findParagraphSpans(xml: string): Array<{ start: number; end: number }> {
   const spans: Array<{ start: number; end: number }> = []
-  const re = /<a:p>/g
+  const re = /<a:p\s*(\/?)>/g
   let m: RegExpExecArray | null
   while ((m = re.exec(xml)) !== null) {
+    if (m[1]) {
+      spans.push({ start: m.index, end: re.lastIndex })
+      continue
+    }
     const close = xml.indexOf('</a:p>', re.lastIndex)
     if (close < 0) break
     const end = close + '</a:p>'.length
@@ -264,18 +274,27 @@ function findParagraphSpans(xml: string): Array<{ start: number; end: number }> 
  * (the caller falls back to rebuild).
  */
 export function patchElementPPr(el: TextElement, xml: string, which: PPrDirty): string | null {
-  const paras = el.text?.paragraphs ?? []
+  return patchParagraphs(xml, el.text?.paragraphs ?? [], (i) =>
+    which.paraIndices && !which.paraIndices.includes(i) ? undefined : which,
+  )
+}
+
+/** The same with what to patch named for each paragraph. */
+export function patchParagraphs(
+  xml: string,
+  paras: Paragraph[],
+  which: (index: number) => PPrDirty | undefined,
+): string | null {
   const spans = findParagraphSpans(xml)
   if (spans.length !== paras.length || !spans.length) return null
   let out = ''
   let cursor = 0
   for (let i = 0; i < spans.length; i++) {
     const s = spans[i]!
+    const own = xml.slice(s.start, s.end)
+    const dirty = which(i)
     out += xml.slice(cursor, s.start)
-    out +=
-      which.paraIndices && !which.paraIndices.includes(i)
-        ? xml.slice(s.start, s.end)
-        : patchParagraphPPrXml(xml.slice(s.start, s.end), paras[i]!, which)
+    out += dirty ? patchParagraphPPrXml(own, paras[i]!, dirty) : own
     cursor = s.end
   }
   out += xml.slice(cursor)
@@ -283,7 +302,7 @@ export function patchElementPPr(el: TextElement, xml: string, which: PPrDirty): 
 }
 
 /** Soft-break sentinel run (parse rewrites <a:br/> as a run with text="\n"). */
-function isSoftBreakRun(r: TextRun): boolean {
+export function isSoftBreakRun(r: TextRun): boolean {
   return r.text === '\n' && !r.field
 }
 
@@ -378,7 +397,7 @@ const spcPctXml = (pct: number) => `<a:spcPct val="${clampInt(pct * 1000, 0, 132
 const literal = (s: string) => s.replace(/\$/g, '$$$$')
 
 /** Patch a single <a:r>: replace the <a:t> text + adjust <a:rPr> formatting as needed. */
-function patchRun(runXml: string, run: TextRun): string {
+export function patchRun(runXml: string, run: TextRun): string {
   let out = runXml
 
   // 1. Replace the <a:t> text content (keeping attributes like xml:space); a self-closing
@@ -391,9 +410,9 @@ function patchRun(runXml: string, run: TextRun): string {
   }
   out = out.replace(
     /(<a:t(?:\s[^>]*)?>)([\s\S]*?)(<\/a:t>)/,
-    (_all, open: string, _text: string, close: string) => {
-      return `${open}${escapeXmlText(run.text)}${close}`
-    },
+    (all, open: string, text: string, close: string) =>
+      // characters the file writes as references stay so in text nobody changed
+      unescapeXml(text) === run.text ? all : `${open}${escapeXmlText(run.text)}${close}`,
   )
   // If the original run has no <a:t> (rare), leave it alone
   if (!/<a:t/.test(runXml)) return out
@@ -518,8 +537,12 @@ function patchRunProps(runXml: string, run: TextRun): string {
     const highlight = run.highlight ? highlightXml(run.highlight) : ''
     // schema order: line, fill, effects, highlight, uFill, the font slots, hlinkClick
     const inner = ln + color + fx + highlight + underlineFillXml(run) + font + hlinkXml(run)
-    const rpr = inner ? `<a:rPr${attrs}>${inner}</a:rPr>` : `<a:rPr${attrs}/>`
-    runXml = runXml.replace(/(<a:r(?:\s[^>]*)?>)/, `$1${rpr}`)
+    const rpr = inner
+      ? `<a:rPr${attrs}>${inner}</a:rPr>`
+      : attrs || run.redact
+        ? `<a:rPr${attrs}/>`
+        : ''
+    runXml = runXml.replace(/(<a:(?:r|fld)(?:\s[^>]*)?>)/, (open) => open + rpr)
   }
   // "Withheld from the model" is not one of the attributes patched above, so an
   // existing mark would be left alone here — which is right for an untouched
@@ -914,6 +937,8 @@ function patchRunColor(runXml: string, color: string, nodeXml?: string): string 
   const existing = children.find((c) => FILL_TAGS.has(c.name))
   if (existing) {
     const existingXml = runXml.slice(existing.start, existing.end)
+    const stated = /^<a:solidFill>\s*<a:srgbClr\b[^>]*?\bval="([^"]*)"/.exec(existingXml)?.[1]
+    if (!linked && stated?.toUpperCase() === hex) return runXml
     // solidFill/srgbClr keeps its modifiers (alpha…) and only changes val
     const patched =
       !linked && /^<a:solidFill>\s*<a:srgbClr\b/.test(existingXml)
@@ -955,6 +980,8 @@ function buildRPrAttrs(run: TextRun): string {
 /** Set a boolean attribute (true→="1", false→explicit ="0" overriding inheritance, undefined→untouched). */
 function setBoolAttr(tag: string, name: string, val: boolean | undefined): string {
   if (val === undefined) return tag
+  // the file may spell it out; a value that says the same stays as written
+  if (new RegExp(`\\s${name}="${val ? '(?:1|true)' : '(?:0|false)'}"`).test(tag)) return tag
   return setAttr(tag, name, val ? '1' : '0', new RegExp(`\\s${name}="[^"]*"`))
 }
 
@@ -1061,7 +1088,6 @@ export function keepFieldParagraphProps(paras: string, oldXml: string): string {
  * the original chain in PowerPoint.
  */
 export function generateParagraphXml(p: Paragraph): string {
-  const alignMap: Record<string, string> = { left: 'l', center: 'ctr', right: 'r', justify: 'just' }
   const ex = p.pPrExplicit
   const want = (k: keyof NonNullable<Paragraph['pPrExplicit']>) => !ex || !!ex[k]
 
@@ -1071,7 +1097,7 @@ export function generateParagraphXml(p: Paragraph): string {
   if (p.defTabSz != null && want('defTabSz')) pPrAttrs.push(`defTabSz="${Math.round(p.defTabSz)}"`)
   if (p.indent != null && want('indent'))
     pPrAttrs.push(`indent="${clampInt(p.indent, -51206400, 51206400)}"`)
-  if (p.align && want('align')) pPrAttrs.push(`algn="${alignMap[p.align]}"`)
+  if (p.align && want('align')) pPrAttrs.push(`algn="${algnOf(p)}"`)
   if (p.rtl != null) pPrAttrs.push(`rtl="${p.rtl ? 1 : 0}"`)
   if (p.eaLnBrk != null && want('eaLnBrk')) pPrAttrs.push(`eaLnBrk="${p.eaLnBrk ? 1 : 0}"`)
   if (p.latinLnBrk != null && want('latinLnBrk'))
@@ -1234,7 +1260,7 @@ function equationXml(r: TextRun): string {
     : raw.slice(0, math.index) + out + raw.slice(math.index + math[0].length)
 }
 
-function generateRunXml(r: TextRun): string {
+export function generateRunXml(r: TextRun): string {
   if (r.rawXml) return equationXml(r)
   // Soft-break sentinel → <a:br/>; embedded line endings in text (new editor Shift+Enter input) splits into alternating run+br
   if (isSoftBreakRun(r)) return '<a:br/>'
@@ -2272,22 +2298,13 @@ export function tryPatchElementXfrm(el: SlideElement, originalXml: string): stri
   return originalXml.slice(0, insertAt) + generateXfrmXml(t) + originalXml.slice(insertAt)
 }
 
-/**
- * Write back <a:normAutofit>'s fontScale/lnSpcReduction (thousandths of a percent,
- * 62500 = 62.5%). Clears the attribute when the ratio ≈1 / no reduction
- * (defaults are not written). Only effective when bodyPr already has
- * normAutofit (elements with autofit=shrink always do).
- */
-export function patchBodyPrAutofit(
-  xml: string,
-  fontScale: number,
-  lnSpcReduction?: number,
-): string {
+/** <a:normAutofit> with the ratio the text is shown at (1/1000 %); 100% and no reduction are not written. */
+export function normAutofitXml(ratio?: { fontScale: number; lnSpcReduction: number }): string {
+  const { fontScale = 1, lnSpcReduction = 0 } = ratio ?? {}
   const attrs =
     (fontScale < 0.999 ? ` fontScale="${clampInt(fontScale * 100000, 1000, 100000)}"` : '') +
-    (lnSpcReduction ? ` lnSpcReduction="${clampInt(lnSpcReduction * 100000, 0, 13200000)}"` : '')
-  return xml.replace(
-    /<a:normAutofit\b[^>]*?(?:\/>|>\s*<\/a:normAutofit>)/,
-    `<a:normAutofit${attrs}/>`,
-  )
+    (lnSpcReduction > 0
+      ? ` lnSpcReduction="${clampInt(lnSpcReduction * 100000, 0, 13200000)}"`
+      : '')
+  return `<a:normAutofit${attrs}/>`
 }

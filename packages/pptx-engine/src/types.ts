@@ -166,6 +166,9 @@ export interface RunStyleSource {
 
 export interface TextRun {
   text: string
+  /** Which paragraph and which run of the element's XML it came from; run -1 is the paragraph
+   *  mark (text-source.ts) */
+  src?: [number, number]
   /**
    * Verbatim paragraph child that is not an <a:r> (an <mc:AlternateContent> math
    * block); `text` is its plain-text fallback for layout and display, save emits
@@ -347,6 +350,9 @@ export interface TextRun {
 }
 
 export type TextAlign = 'left' | 'center' | 'right' | 'justify'
+/** a:pPr algn of justified text that is not plain `just`: `dist` opens every letter on every line,
+ *  the other two only ever open spaces */
+export type JustifyKind = 'dist' | 'justLow' | 'thaiDist'
 
 /**
  * Modeled subset of <a:pPr><a:defRPr> (see Paragraph.defRPr). Typefaces keep the raw
@@ -373,7 +379,11 @@ export interface ParagraphDefaultRunProps {
 
 export interface Paragraph {
   runs: TextRun[]
+  /** Which paragraph of the element's XML it came from (text-source.ts) */
+  src?: number
   align?: TextAlign
+  /** With align 'justify': the kind, when it is not the plain one */
+  justifyKind?: JustifyKind
   /** provenance of align: 'paragraph' or the inheritance layer */
   alignSrc?: string
   /** Paragraph base direction (a:pPr rtl): true = RTL base, false = explicit LTR base, absent = inferred from the first strong character */
@@ -461,6 +471,8 @@ export interface Paragraph {
 /** Text-box body-level properties */
 export interface TextBody {
   paragraphs: Paragraph[]
+  /** Names the version of the element's XML the `src` of its paragraphs and runs refer to */
+  srcKey?: string
   /** Vertical alignment */
   anchor?: 'top' | 'middle' | 'bottom'
   /** <a:bodyPr anchorCtr="1">: center the text block's bounding box horizontally */
@@ -613,6 +625,8 @@ export interface CustomGeometry {
   fillPath?: string
   /** fill="none" subpath: stroke only (e.g. guide arcs) */
   strokePath?: string
+  /** <a:rect>: how far the text keeps from each side of the box (0..1 of it); absent = the whole box */
+  textRect?: { l: number; t: number; r: number; b: number }
 }
 
 /**

@@ -52,11 +52,13 @@ import {
   generateParagraphXml,
   patchElementFill,
   patchElementPPr,
+  patchParagraphs,
   patchElementStroke,
   patchElementXfrm,
   tryPatchElementXfrm,
   patchPictureSrcRect,
   copySlideTransitionXml,
+  normAutofitXml,
   patchSlideAdvanceOnClickXml,
   patchSlideAdvanceTimeXml,
   patchSlideBackgroundXml,
@@ -82,6 +84,7 @@ import {
   type SlideTransitionVariant,
   type StrokePatch,
 } from './generate'
+import { sourcedTextXml, traceText } from './text-source'
 import {
   LINKABLE_SCHEME_SLOTS,
   schemeClrNodeXml,
@@ -136,6 +139,7 @@ import type {
   PictureElement,
   PictureSrcRect,
   Stroke,
+  TextBody,
   Scene3D,
   ShadowEffect,
   GlowEffect,
@@ -346,7 +350,6 @@ export {
   patchElementPPr,
   patchParagraphPPrXml,
   patchElementStroke,
-  patchBodyPrAutofit,
   patchPictureSrcRect,
   SRC_RECT_LIMIT,
   patchSlideAdvanceTimeXml,
@@ -448,6 +451,7 @@ export {
   withTextLang,
   type TextLangTags,
 } from './text-lang'
+export { runFacesMoved, settleRunFaces, textFacesChanged } from './run-faces'
 export { escapeXmlText, escapeXmlAttr } from './xml-utils'
 export {
   custGeomXml,
@@ -1516,6 +1520,30 @@ function patchMemberSlice(xml: string, patch: (xml: string) => string, el?: Slid
   return settleMathWrapper(patched)
 }
 
+/** An element's XML with its text as the model has it now. */
+const writtenTextXml = (el: TextElement, xml: string): string =>
+  (el.text?.paragraphs.length ? sourcedTextXml(el.text, xml, el.textMoved) : null) ??
+  patchTextElementXml(el, xml)
+
+/**
+ * Marks where the text of a shape stands in its XML. Call it before an edit that may split, join
+ * or move paragraphs or runs: they keep what the model does not hold only from there.
+ */
+export function traceElementText(slide: Slide, el: TextElement, groupId?: string): void {
+  const { text } = el
+  if (!text) return
+  const mark = (xml: string): string => {
+    traceText(text, xml)
+    return xml
+  }
+  if (groupId === undefined) {
+    patchAnchorXml(el, el.anchor.originalXml, mark)
+    return
+  }
+  const grp = slide.elements.find((e) => e.id === groupId && e.type === 'group')
+  if (grp) patchGroupChildXml(grp as GroupElement, el, mark)
+}
+
 /** One element's current XML slice (dirty elements patch-regenerated, clean elements original bytes). */
 export function patchedElementXml(el: SlideElement): string {
   // Progressive identity hardening: an element whose bytes are being rewritten
@@ -1534,7 +1562,7 @@ export function patchedElementXml(el: SlideElement): string {
   }
   let xml = el.anchor.originalXml
   if (el.dirty && (el.type === 'text' || el.type === 'shape')) {
-    xml = patchAnchorXml(el, xml, (x) => patchTextElementXml(el as TextElement, x))
+    xml = patchAnchorXml(el, xml, (x) => writtenTextXml(el as TextElement, x))
     if (el.mathChoice) xml = unwrapMathChoice(xml)
   }
   // an edit that brought the first equation into a shape or table gives it PowerPoint's wrapper
@@ -2120,6 +2148,8 @@ export interface TextBodyPropsPatch {
   vert?: 'horz' | 'eaVert' | 'vert' | 'vert270' | 'wordArtVert'
   /** Autofit mode (noAutofit / normAutofit / spAutoFit) */
   autofit?: 'none' | 'shrink' | 'resize'
+  /** The ratio 'shrink' is stored with; without one PowerPoint opens the text at full size */
+  shrink?: { fontScale: number; lnSpcReduction: number }
   /** Internal margins (EMU); only the provided sides are written */
   insets?: Partial<{ l: number; t: number; r: number; b: number }>
   wrap?: boolean
@@ -2197,7 +2227,10 @@ function patchTextBodyPropsXml(
     if (value != null) openTag = openTag.replace(/^<a:bodyPr/, `<a:bodyPr ${name}="${value}"`)
   }
 
-  if (patch.vert !== undefined) setAttr('vert', patch.vert === 'horz' ? null : patch.vert)
+  // Left out, a setting of a placeholder falls back to its layout's, not to the default
+  const inherits = !!t.placeholder
+  if (patch.vert !== undefined)
+    setAttr('vert', patch.vert === 'horz' && !inherits ? null : patch.vert)
   if (patch.wrap !== undefined) setAttr('wrap', patch.wrap ? 'square' : 'none')
   if (patch.insets) {
     for (const side of ['l', 't', 'r', 'b'] as const) {
@@ -2209,10 +2242,10 @@ function patchTextBodyPropsXml(
     patch.numCol !== undefined
       ? Math.min(16, Math.max(1, Math.round(patch.numCol)))
       : (t.text.numCol ?? 1)
-  if (patch.numCol !== undefined) setAttr('numCol', numCol > 1 ? String(numCol) : null)
+  if (patch.numCol !== undefined) setAttr('numCol', numCol > 1 || inherits ? String(numCol) : null)
   if (patch.numCol !== undefined || patch.spcCol !== undefined) {
     const gap = Math.max(0, Math.round(patch.spcCol ?? t.text.spcCol ?? 0))
-    setAttr('spcCol', numCol > 1 && gap > 0 ? String(gap) : null)
+    setAttr('spcCol', numCol > 1 && (gap > 0 || inherits) ? String(gap) : null)
   }
   if (patch.autofit) {
     inner = inner.replace(
@@ -2223,7 +2256,7 @@ function patchTextBodyPropsXml(
       patch.autofit === 'none'
         ? '<a:noAutofit/>'
         : patch.autofit === 'shrink'
-          ? '<a:normAutofit/>'
+          ? normAutofitXml(patch.shrink)
           : '<a:spAutoFit/>'
     // schema order: the autofit choice sits after <a:prstTxWarp> when present, else first
     const warp = /<a:prstTxWarp\b(?:[^>]*?\/>|[\s\S]*?<\/a:prstTxWarp>)/.exec(inner)
@@ -2301,9 +2334,12 @@ function patchTextBodyPropsXml(
   }
   if (patch.autofit) {
     t.text.autofit = patch.autofit
-    if (patch.autofit !== 'shrink') {
-      delete t.text.fontScale
-      delete t.text.lnSpcReduction
+    delete t.text.fontScale
+    delete t.text.lnSpcReduction
+    if (patch.autofit === 'shrink' && patch.shrink) {
+      const { fontScale, lnSpcReduction } = patch.shrink
+      if (fontScale < 1) t.text.fontScale = fontScale
+      if (lnSpcReduction > 0) t.text.lnSpcReduction = lnSpcReduction
     }
   }
   return xml
@@ -4244,10 +4280,26 @@ function nthTagSpan(xml: string, tag: string, n: number): { start: number; end: 
   return null
 }
 
+/** Where the col-th a:tc of the row-th a:tr stands in a table's XML. */
+function cellSpan(xml: string, row: number, col: number): { start: number; end: number } | null {
+  const tr = nthTagSpan(xml, 'a:tr', row)
+  const tc = tr && nthTagSpan(xml.slice(tr.start, tr.end), 'a:tc', col)
+  return tc ? { start: tr.start + tc.start, end: tr.start + tc.end } : null
+}
+
+/** `traceElementText` for one cell of a table. */
+export function traceTableCellText(table: TableElement, row: number, col: number): void {
+  const xml = table.anchor.originalXml
+  const span = cellSpan(xml, row, col)
+  const text = table.rows[row]?.[col]?.text
+  if (span && text) traceText(text, xml.slice(span.start, span.end))
+}
+
 /**
  * Rewrite table cell text: XML surgery (replacing the txBody paragraphs of the
  * col-th a:tc inside the row-th a:tr, keeping bodyPr/lstStyle/tcPr) with the model
- * synced. col is the tc index (not the logical column).
+ * synced. col is the tc index (not the logical column). Paragraph properties are taken over
+ * from the cell's XML except the ones `formatted` names, by paragraph.
  */
 export function editTableCellText(
   slide: Slide,
@@ -4255,6 +4307,7 @@ export function editTableCellText(
   row: number,
   col: number,
   paragraphs: Paragraph[],
+  formatted?: (index: number) => PPrDirty | undefined,
 ): boolean {
   const el = slide.elements.find((e) => e.id === elementId)
   if (!el || el.type !== 'table') return false
@@ -4263,16 +4316,35 @@ export function editTableCellText(
   if (!cell || cell.merged) return false
 
   const xml = el.anchor.originalXml
-  const tr = nthTagSpan(xml, 'a:tr', row)
-  if (!tr) return false
-  const trXml = xml.slice(tr.start, tr.end)
-  const tc = nthTagSpan(trXml, 'a:tc', col)
-  if (!tc) return false
-  const tcXml = trXml.slice(tc.start, tc.end)
+  const span = cellSpan(xml, row, col)
+  if (!span) return false
+  const tcXml = xml.slice(span.start, span.end)
 
+  // Model sync: keep anchor/insets (for render layout), replace paragraphs
+  const text: TextBody = {
+    ...(cell.text ?? { insets: { l: 91440, r: 91440, t: 45720, b: 45720 } }),
+    paragraphs,
+  }
+  const sourced = paragraphs.length ? sourcedTextXml(text, tcXml) : null
+  const newTc = sourced
+    ? patchParagraphs(sourced, paragraphs, formatted ?? (() => undefined))
+    : generatedCellXml(tcXml, paragraphs)
+  if (!newTc) return false
+  const next = xml.slice(0, span.start) + newTc + xml.slice(span.end)
+  // a table that holds an equation is wrapped as PowerPoint wraps one; one already wrapped
+  // loses the wrapper with its last equation, else its Fallback says what its cells now say
+  el.anchor.originalXml = next.startsWith('<mc:') ? settleMathWrapper(next) : wrapMathAnchor(next)
+
+  cell.text = text
+  slide.structureDirty = true
+  return true
+}
+
+/** A cell's XML with its paragraphs generated from the model; null without a text body. */
+function generatedCellXml(tcXml: string, paragraphs: Paragraph[]): string | null {
   const txOpen = /<a:txBody(\s[^>]*)?>/.exec(tcXml)
   const txEnd = tcXml.lastIndexOf('</a:txBody>')
-  if (!txOpen || txEnd < 0) return false
+  if (!txOpen || txEnd < 0) return null
   const inner = tcXml.slice(txOpen.index + txOpen[0].length, txEnd)
   const bodyPr =
     /<a:bodyPr\b(?:[^>]*?)(?:\/>|>[\s\S]*?<\/a:bodyPr>)/.exec(inner)?.[0] ?? '<a:bodyPr/>'
@@ -4281,25 +4353,13 @@ export function editTableCellText(
     .map((p) => generateParagraphXml(p))
     .join('')
 
-  const newTc =
+  return (
     tcXml.slice(0, txOpen.index + txOpen[0].length) +
     bodyPr +
     lstStyle +
     keepFieldParagraphProps(paras, inner) +
     tcXml.slice(txEnd)
-  const newTr = trXml.slice(0, tc.start) + newTc + trXml.slice(tc.end)
-  const next = xml.slice(0, tr.start) + newTr + xml.slice(tr.end)
-  // a table that holds an equation is wrapped as PowerPoint wraps one; one already wrapped
-  // loses the wrapper with its last equation, else its Fallback says what its cells now say
-  el.anchor.originalXml = next.startsWith('<mc:') ? settleMathWrapper(next) : wrapMathAnchor(next)
-
-  // Model sync: keep anchor/insets (for render layout), replace paragraphs
-  cell.text = {
-    ...(cell.text ?? { insets: { l: 91440, r: 91440, t: 45720, b: 45720 } }),
-    paragraphs,
-  }
-  slide.structureDirty = true
-  return true
+  )
 }
 
 /**
@@ -5063,6 +5123,8 @@ function applyFontPatch(
     // format persists and text typed later inherits it
     if (!p.runs.length) p.runs.push({ text: '' })
     for (const r of p.runs) {
+      // the mark of an empty paragraph has a look of its own from here on
+      delete r.paraMark
       if (patch.fontFamily !== undefined) {
         r.fontFamily = patch.fontFamily
         // User explicitly changed the font: the original latin/ea/cs keep-flags no longer
@@ -5559,6 +5621,7 @@ export function applyParagraphFormat(
     }
     if (patch.align) {
       p.align = patch.align
+      delete p.justifyKind
       mark('align')
       dirty.align = true
     }
@@ -5634,8 +5697,9 @@ export function setElementParagraphFormat(
         const cell = row[c]!
         if (cell.merged || !cell.text?.paragraphs.length) continue
         if (cells && !cells.some((x) => x.row === r && x.col === c)) continue
-        applyParagraphFormat(cell.text.paragraphs, patch)
-        if (editTableCellText(slide, elementId, r, c, cell.text.paragraphs)) changed = true
+        const dirty = applyParagraphFormat(cell.text.paragraphs, patch)
+        if (editTableCellText(slide, elementId, r, c, cell.text.paragraphs, () => dirty))
+          changed = true
       }
     }
     return changed
@@ -6694,10 +6758,10 @@ export function groupElements(
  * - This implementation sets chOff=off, chExt=ext (1:1 mapping) in buildGrpSpXml,
  *   so child coordinates are directly slide coordinates; groups from old files
  *   get the generic conversion too.
- * - Conversion: slideX = childX - chOff.x + group.off.x (plus * ext/chExt when scaled)
- * - Group rot: quarter turns (90/180/270) rotate each child box about the group
- *   centre and add to the child's own rot; off/ext describe the unrotated box,
- *   so the extents stay as they are
+ * - A member keeps the place it is seen in: its box is scaled (ext/chExt), then mirrored and
+ *   turned with the group about the group's centre. Its own turn runs the other way in a
+ *   mirrored group, and the group's is added to it; the flips add up as well. off/ext describe
+ *   the unturned box (measured on PowerPoint for Windows at quarter turns, 30 degrees and flips)
  *
  * Old-file groups pass their bytes through wholesale; after ungrouping they take
  * the rebuild path (structureDirty=true). Passthrough children (charts etc.)
@@ -6726,14 +6790,9 @@ export function ungroupElement(
   const scaleX = chOff.cx > 0 ? gOff.cx / chOff.cx : 1
   const scaleY = chOff.cy > 0 ? gOff.cy / chOff.cy : 1
 
-  // The group's rot turns the scaled result about the group centre (rot applies
-  // after the chOff/chExt scale). Only quarter turns keep boxes axis-aligned, so
-  // only they are representable as a plain off/ext/rot: the box centre turns, the
-  // extents stay (off/ext describe the unrotated box) and each child inherits the
-  // group's rotation on top of its own. Other angles
-  // are not expressible and keep the unrotated mapping.
-  const gRot = ((grp.transform.rot % 21600000) + 21600000) % 21600000
-  const quarter = gRot % 5400000 === 0 ? Math.round(gRot / 5400000) % 4 : 0
+  const { rot: gRot, flipH: gFlipH, flipV: gFlipV } = grp.transform
+  const turn = (gRot / 60000 / 180) * Math.PI
+  const mirrored = !!gFlipH !== !!gFlipV
 
   // Direct child fragments in document order — same order as grp.children (parseGroup
   // sorts by source offset), so index i on both sides refers to the same child
@@ -6752,47 +6811,28 @@ export function ungroupElement(
       liftedXmls.push(childXml)
       continue
     }
-    const co = child.transform.offset
-    // Child box mapped into the group's slide-space extent (pre-rotation)
-    const gx = (co.x - chOff.x) * scaleX
-    const gy = (co.y - chOff.y) * scaleY
-    const gcx = co.cx * scaleX
-    const gcy = co.cy * scaleY
-    let slideX = gx + gOff.x
-    let slideY = gy + gOff.y
-    const slideCx = gcx
-    const slideCy = gcy
-    if (quarter !== 0) {
-      // Turn the box centre about the group centre
-      const dx = gx + gcx / 2 - gOff.cx / 2
-      const dy = gy + gcy / 2 - gOff.cy / 2
-      const ndx = quarter === 1 ? -dy : quarter === 2 ? -dx : dy
-      const ndy = quarter === 1 ? dx : quarter === 2 ? -dy : -dx
-      slideX = gOff.x + gOff.cx / 2 + ndx - slideCx / 2
-      slideY = gOff.y + gOff.cy / 2 + ndy - slideCy / 2
-    }
-    const rot = quarter
-      ? (((child.transform.rot + gRot) % 21600000) + 21600000) % 21600000
-      : child.transform.rot
-    const lift = (xml: string) =>
-      patchElementXfrmDirect(
-        xml,
-        Math.round(slideX),
-        Math.round(slideY),
-        Math.round(slideCx),
-        Math.round(slideCy),
-        rot,
-      )
+    const { offset: co, rot, flipH, flipV } = child.transform
+    const [kx, ky] = turnsToSide(rot) ? [scaleY, scaleX] : [scaleX, scaleY]
+    const cx = co.cx * kx
+    const cy = co.cy * ky
+    // Its middle from the middle of the group, before the group is mirrored and turned
+    const dx = ((co.x + co.cx / 2 - chOff.x) * scaleX - gOff.cx / 2) * (gFlipH ? -1 : 1)
+    const dy = ((co.y + co.cy / 2 - chOff.y) * scaleY - gOff.cy / 2) * (gFlipV ? -1 : 1)
+    const midX = gOff.x + gOff.cx / 2 + dx * Math.cos(turn) - dy * Math.sin(turn)
+    const midY = gOff.y + gOff.cy / 2 + dx * Math.sin(turn) + dy * Math.cos(turn)
     const lifted = {
       ...child.transform,
       offset: {
-        x: Math.round(slideX),
-        y: Math.round(slideY),
-        cx: Math.round(slideCx),
-        cy: Math.round(slideCy),
+        x: Math.round(midX - cx / 2),
+        y: Math.round(midY - cy / 2),
+        cx: Math.round(cx),
+        cy: Math.round(cy),
       },
-      rot,
+      rot: (((gRot + (mirrored ? -rot : rot)) % 21600000) + 21600000) % 21600000,
+      flipH: !!flipH !== !!gFlipH,
+      flipV: !!flipV !== !!gFlipV,
     }
+    const lift = (xml: string) => writeOwnXfrm(xml, lifted)
     liftedXmls.push(memberPlacedAt(childXml, child, lifted, lift))
   }
   // a block that is no member this model reads leaves the group as it is, not with it
@@ -6814,38 +6854,11 @@ export function ungroupElement(
   return result?.slide ?? null
 }
 
-/**
- * Replace the xfrm coordinates in an XML slice with new values directly (a:xfrm
- * or p:xfrm). Only changes <a:off>/<a:ext>, leaving rot/flip alone.
- * Conservative strategy: find the first xfrm block and replace off/ext inside it;
- * do nothing if none is found.
- */
-function patchElementXfrmDirect(
-  xml: string,
-  x: number,
-  y: number,
-  cx: number,
-  cy: number,
-  rot: number,
-): string {
-  // Match an a:xfrm or p:xfrm block (non-greedy)
-  const xfrmRe = /(<(?:a|p):xfrm\b[^>]*>)([\s\S]*?)(<\/(?:a|p):xfrm>)/
-  const m = xfrmRe.exec(xml)
-  if (!m) return xml
-
-  const openTag = m[1]!
-  const closeTag = m[3]!
-  // A nested group's child coordinate system is kept verbatim (losing it scrambles all child coordinates)
-  const chOff = /<a:chOff\b[^>]*\/>/.exec(m[2]!)?.[0] ?? ''
-  const chExt = /<a:chExt\b[^>]*\/>/.exec(m[2]!)?.[0] ?? ''
-  const inner = `<a:off x="${x}" y="${y}"/>` + `<a:ext cx="${cx}" cy="${cy}"/>` + chOff + chExt
-  const rotAttr = rot ? ` rot="${rot}"` : ''
-  // Keep the flipH/flipV attributes (extracted from openTag)
-  const flipH = /flipH="1"/.test(openTag) ? ' flipH="1"' : ''
-  const flipV = /flipV="1"/.test(openTag) ? ' flipV="1"' : ''
-  const tag = openTag.startsWith('<a:') ? 'a:xfrm' : 'p:xfrm'
-  const newOpen = `<${tag}${rotAttr}${flipH}${flipV}>`
-  return xml.slice(0, m.index) + newOpen + inner + closeTag + xml.slice(m.index + m[0].length)
+/** Whether a box turned by `rot` lies on its side for the scaling of its group: PowerPoint counts
+ *  from 45 to 135 degrees, and the same half a turn on. */
+const turnsToSide = (rot: number): boolean => {
+  const half = ((rot % 10800000) + 10800000) % 10800000
+  return half >= 2700000 && half < 8100000
 }
 
 // ── In-group editing (patching group children; no ungrouping) ────────────
@@ -7680,7 +7693,7 @@ export function patchGroupChildText(slide: Slide, groupId: string, child: TextEl
   const grp = slide.elements.find((e) => e.id === groupId && e.type === 'group') as
     GroupElement | undefined
   if (!grp) return false
-  if (!patchGroupChildXml(grp, child, (xml) => patchTextElementXml(child, xml))) return false
+  if (!patchGroupChildXml(grp, child, (xml) => writtenTextXml(child, xml))) return false
   slide.structureDirty = true
   return true
 }
@@ -7700,8 +7713,7 @@ export function setGroupChildFont(
   const t = child as TextElement
   if (!t.text?.paragraphs.length) return false
   applyFontPatch(t.text.paragraphs, patch, sizeMap)
-  if (!patchGroupMemberXml(found!.grp, found!.chain, (xml) => patchTextElementXml(t, xml)))
-    return false
+  if (!patchGroupMemberXml(found!.grp, found!.chain, (xml) => writtenTextXml(t, xml))) return false
   slide.structureDirty = true
   return true
 }

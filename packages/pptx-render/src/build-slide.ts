@@ -6,6 +6,7 @@ import type {
   Slide,
   SlideDeck,
   SlideElement,
+  TextBody,
   TextElement,
   TextRun,
   PictureElement,
@@ -18,6 +19,7 @@ import type {
 // Subpath import: the renderer bundles this package, so pulling the engine's index
 // (Node-only imports like node:crypto) would break the browser build
 import { tableRowGridCols } from '@genoffice/pptx-engine/table-grid'
+import { presetTextRect, type TextRect } from '@genoffice/pptx-engine/text-rect'
 import {
   elementDurableId,
   elementAspectLocked,
@@ -48,6 +50,7 @@ import type {
   ArrowEndRender,
 } from './render-tree'
 import {
+  isMirrored,
   makeViewport,
   placeTransform,
   emuToPx,
@@ -287,11 +290,28 @@ function buildNodeInner(
   switch (el.type) {
     case 'text':
     case 'shape':
-      return buildShape(el as TextElement, box, vp, metrics, media, defaultEaLang)
+      return buildShape(
+        el as TextElement,
+        box,
+        vp,
+        metrics,
+        media,
+        defaultEaLang,
+        parentOffset.mirrored,
+      )
     case 'picture':
       return buildPicture(el as PictureElement, box, vp, media)
     case 'group':
-      return buildGroup(el as GroupElement, box, vp, metrics, media, defaultEaLang, topGroup)
+      return buildGroup(
+        el as GroupElement,
+        box,
+        vp,
+        metrics,
+        media,
+        defaultEaLang,
+        topGroup,
+        parentOffset.mirrored,
+      )
     case 'table':
       return buildTable(el as TableElement, box, vp, metrics, media, defaultEaLang)
     case 'chart': {
@@ -368,7 +388,16 @@ function buildNodeInner(
             cy: by > fy * 1.2 ? by : fy,
           },
         }
-        const group = buildGroup(pseudo, box, vp, metrics, media, defaultEaLang)
+        const group = buildGroup(
+          pseudo,
+          box,
+          vp,
+          metrics,
+          media,
+          defaultEaLang,
+          pseudo,
+          parentOffset.mirrored,
+        )
         if (pt.diagram) {
           const { layout, items } = pt.diagram
           const sx = fx > 0 ? box.w / fx : 0
@@ -469,6 +498,7 @@ function buildShape(
   metrics: FontMetricsProvider,
   media: MediaResolver | undefined,
   defaultEaLang: DefaultEaLang,
+  mirrored = false,
 ): ShapeRenderNode {
   const node: ShapeRenderNode = {
     id: `r_${el.id}`,
@@ -548,9 +578,7 @@ function buildShape(
   }
   if (el.text && el.text.paragraphs.length) {
     node.text = layoutText({
-      body: el.text,
-      boxWidthPx: box.w,
-      boxHeightPx: box.h,
+      ...boxTextInput(el, el.text, box, mirrored),
       metrics,
       vp,
       media,
@@ -558,6 +586,35 @@ function buildShape(
     })
   }
   return node
+}
+
+/** What the text of a shape is laid out in when the shape is drawn in `box` (px). */
+export function boxTextInput(
+  el: TextElement,
+  body: TextBody,
+  box: { w: number; h: number; flipH?: boolean; flipV?: boolean },
+  mirrored = false,
+): Pick<TextLayoutInput, 'body' | 'boxWidthPx' | 'boxHeightPx' | 'textRect'> {
+  const textRect = textRectOf(el, box, mirrored)
+  return { body, boxWidthPx: box.w, boxHeightPx: box.h, ...(textRect ? { textRect } : {}) }
+}
+
+/**
+ * What the geometry keeps free of text at each side of the box (px), as the text sees it.
+ * A flip mirrors the geometry and its rectangle; the text itself never reads backwards. Left for
+ * right it stays as it is, top to bottom it is turned half round. Either one leaves the
+ * rectangle's own left where the text has its right.
+ */
+function textRectOf(
+  el: TextElement,
+  box: { w: number; h: number; flipH?: boolean; flipV?: boolean },
+  mirrored: boolean,
+): TextRect | undefined {
+  const own = el.customGeometry?.textRect
+  const rect = el.customGeometry
+    ? own && { l: own.l * box.w, t: own.t * box.h, r: own.r * box.w, b: own.b * box.h }
+    : presetTextRect(el.presetGeometry, box.w, box.h, el.adjust)
+  return rect && isMirrored(box, mirrored) ? { ...rect, l: rect.r, r: rect.l } : rect
 }
 
 const QUARTER_POINT_EMU = 3175
@@ -888,6 +945,7 @@ function buildGroup(
   defaultEaLang: DefaultEaLang,
   // a member's lock list and creation id are read from the bytes of its top-level group
   topGroup: SlideElement = el,
+  mirrored = false,
 ): GroupRenderNode {
   // Child coordinate system: child element EMU coords are based on <a:chOff>/<a:chExt>.
   // The size difference between the group box and the child coordinate system (the group
@@ -913,6 +971,7 @@ function buildGroup(
     y: -emuToPx(chY, vp.scale) * childScaleY,
     scaleX: childScaleX,
     scaleY: childScaleY,
+    ...(isMirrored(box, mirrored) ? { mirrored: true } : {}),
   }
 
   const children: RenderNode[] = []

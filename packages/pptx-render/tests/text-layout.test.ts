@@ -6,7 +6,7 @@ import {
   type OpentypeFontLike,
   type RunStyle,
 } from '../src/metrics'
-import { DEFAULT_INSETS_EMU, layoutText, type TextLayoutInput } from '../src/text-layout'
+import { DEFAULT_INSETS_EMU, fitText, layoutText, type TextLayoutInput } from '../src/text-layout'
 import { makeViewport } from '../src/coords'
 import { DEFAULT_BODY_INSETS, type Paragraph, type TextBody } from '@genoffice/pptx-engine'
 
@@ -461,22 +461,6 @@ describe('2.3 text layout', () => {
     expect(lines[1]!.startsWith('「い')).toBe(true)
   })
 
-  it('autofit=shrink reduces font scale when content overflows height', () => {
-    const many = Array.from({ length: 30 }, (_, i) => ({
-      runs: [{ text: `Line ${i} of text`, fontSize: 40 }],
-    }))
-    const layout = layoutText({
-      body: body({ autofit: 'shrink', paragraphs: many }),
-      boxWidthPx: 400,
-      boxHeightPx: 200,
-      metrics: new HeuristicMetrics(),
-      vp,
-    })
-    expect(layout.fontScale).toBeLessThan(1)
-    // Step floor 25%: with very heavy content, stop at 25% and allow overflow
-    expect(layout.fontScale).toBeGreaterThanOrEqual(0.25)
-  })
-
   it('"\\n" sentinel (from <a:br/>) forces a line break even without wrap', () => {
     const layout = layoutText({
       body: body({ wrap: false, paragraphs: [{ runs: [{ text: 'A\nB', fontSize: 18 }] }] }),
@@ -883,19 +867,22 @@ describe('spcPct paragraph spacing + justify alignment', () => {
     }
   })
 
-  it('justify without spaces (CJK) falls back to spreading between characters', () => {
-    const layout = layoutText({
-      body: body({
-        paragraphs: [{ runs: [{ text: '字'.repeat(30), fontSize: 18 }], align: 'justify' }],
-      }),
-      boxWidthPx: 200,
-      boxHeightPx: 2000,
-      metrics: new HeuristicMetrics(),
-      vp,
-    })
-    expect(layout.lines.length).toBeGreaterThan(1)
-    const first = layout.lines[0]!.runs[0]!
-    expect(first.justifyExtraPx ?? 0).toBeGreaterThan(0)
+  it('justify opens between the letters of text tagged as East Asian, and of no other', () => {
+    const opened = (lang?: string) => {
+      const run = { text: '字'.repeat(30), fontSize: 18, ...(lang ? { lang } : {}) }
+      const layout = layoutText({
+        body: body({ paragraphs: [{ runs: [run], align: 'justify' }] }),
+        boxWidthPx: 210,
+        boxHeightPx: 2000,
+        metrics: new HeuristicMetrics(),
+        vp,
+      })
+      expect(layout.lines.length).toBeGreaterThan(1)
+      return layout.lines[0]!.runs[0]!.justifyExtraPx ?? 0
+    }
+    expect(opened('ja-JP')).toBeGreaterThan(0)
+    expect(opened('en-US')).toBe(0)
+    expect(opened()).toBe(0)
   })
 
   it('justify does not affect lines ended by a soft break', () => {
@@ -923,23 +910,23 @@ describe('spcPct paragraph spacing + justify alignment', () => {
 })
 
 describe('shrink discrete steps + superscript/subscript baseline', () => {
-  it('shrink scale lands on a PowerPoint step (7.5% increments), lnSpcReduction follows', () => {
+  it('text without a stored ratio is laid out at full size, whether it fits or not', () => {
     const many = Array.from({ length: 8 }, (_, i) => ({
       runs: [{ text: `Row ${i}`, fontSize: 20 }],
     }))
-    // 8 lines × 20pt (26.7px×1.2=32px) = 256px, box height 210 → needs ≤82% → step 0.775/0.1
-    const layout = layoutText({
-      body: body({ autofit: 'shrink', paragraphs: many }),
+    const input = {
+      body: body({ autofit: 'shrink' as const, paragraphs: many }),
       boxWidthPx: 400,
       boxHeightPx: 210,
       metrics: new HeuristicMetrics(),
       vp,
-    })
-    const STEPS = [0.925, 0.85, 0.775, 0.7, 0.625, 0.55, 0.475, 0.4, 0.325, 0.25]
-    expect(STEPS.some((s) => Math.abs(s - layout.fontScale) < 1e-9)).toBe(true)
-    expect(layout.contentHeight).toBeLessThanOrEqual(210)
-    // Step pairing: below 85% comes with line-spacing reduction
-    if (layout.fontScale <= 0.85) expect(layout.lnSpcReduction).toBeGreaterThan(0)
+    }
+    expect(layoutText(input).fontScale).toBe(1)
+    // 8 lines of 20pt are 256px high; an edit takes the first step that holds them in 210
+    const fit = fitText(input)
+    expect(fit).toEqual({ fontScale: 0.925, lnSpcReduction: 0.2 })
+    const fitted = layoutText({ ...input, body: { ...input.body, ...fit } })
+    expect(fitted.contentHeight).toBeLessThanOrEqual(210)
   })
 
   it('a stored fontScale renders as-is (PowerPoint-on-open: no re-fit even when overflowing)', () => {
@@ -986,21 +973,18 @@ describe('shrink discrete steps + superscript/subscript baseline', () => {
     expect(layoutAt(1, 10.5)).toBeCloseTo(px(10.5), 4)
   })
 
-  it('refitAutofit (edit flows): steps below the stored scale, capped by it', () => {
-    const many = Array.from({ length: 20 }, () => ({
+  it('stops at 25% however long the text is', () => {
+    const many = Array.from({ length: 80 }, () => ({
       runs: [{ text: '很长的一行文字内容', fontSize: 20 }],
     }))
-    const layout = layoutText({
-      body: body({ autofit: 'shrink', fontScale: 0.7, lnSpcReduction: 0.2, paragraphs: many }),
+    const fit = fitText({
+      body: body({ autofit: 'shrink', paragraphs: many }),
       boxWidthPx: 400,
       boxHeightPx: 120,
       metrics: new HeuristicMetrics(),
       vp,
-      refitAutofit: true,
     })
-    expect(layout.fontScale).toBeLessThan(0.7)
-    // Existing 20% line-spacing reduction: stepping down further never regresses to a smaller reduction
-    expect(layout.lnSpcReduction).toBe(0.2)
+    expect(fit).toEqual({ fontScale: 0.25, lnSpcReduction: 0.2 })
   })
 
   it('superscript baseline=30 → baseline rises 30% of font size, subscript goes the other way', () => {
@@ -1320,42 +1304,6 @@ describe('table cell edge spacing (trimEdgeSpacing)', () => {
   })
 })
 
-describe('autofit ignores trailing blank paragraphs', () => {
-  it('keeps the stored scale when only trailing blanks overflow', () => {
-    // 3 content lines fit the box; 4 trailing blanks push contentHeight past it
-    const paragraphs = [
-      { runs: [{ text: 'one', fontSize: 18 }] },
-      { runs: [{ text: 'two', fontSize: 18 }] },
-      { runs: [{ text: 'three', fontSize: 18 }] },
-      { runs: [] },
-      { runs: [] },
-      { runs: [] },
-      { runs: [] },
-    ]
-    const layout = layoutText({
-      body: body({ paragraphs, autofit: 'shrink' }),
-      boxWidthPx: 400,
-      boxHeightPx: 100,
-      metrics: new HeuristicMetrics(),
-      vp,
-    })
-    expect(layout.fontScale).toBe(1)
-  })
-  it('still shrinks when real content overflows', () => {
-    const paragraphs = Array.from({ length: 12 }, () => ({
-      runs: [{ text: 'line of text', fontSize: 18 }],
-    }))
-    const layout = layoutText({
-      body: body({ paragraphs, autofit: 'shrink' }),
-      boxWidthPx: 400,
-      boxHeightPx: 100,
-      metrics: new HeuristicMetrics(),
-      vp,
-    })
-    expect(layout.fontScale).toBeLessThan(1)
-  })
-})
-
 describe('buAutoNum startAt', () => {
   const m = new HeuristicMetrics()
   const style = { fontFamily: 'Arial', fontSizePx: 20, bold: false, italic: false }
@@ -1453,7 +1401,7 @@ describe('lnSpc > 100%: excess spacing sits above the glyphs', () => {
     ...(lineHeight != null ? { lineHeight } : {}),
   })
 
-  it('150% spacing pushes the first baseline down by the half-line excess', () => {
+  it('150% spacing puts the baseline three quarters down the line', () => {
     const single = layoutText({
       body: body({ paragraphs: [para('watermark')] as any }),
       boxWidthPx: 800,
@@ -1468,14 +1416,12 @@ describe('lnSpc > 100%: excess spacing sits above the glyphs', () => {
       metrics: m,
       vp,
     })
-    // PowerPoint model (48pt probe): explicit pct spacing places the baseline at
-    // 0.7333 x the line box, ignoring font metrics; single spacing bottom-anchors
-    // (box - descent). Heuristic metrics: descent 0.2em.
+    // Single spacing stands on the descent, fitted to 1.2em with the ascent: 0.2 of 0.8 + 0.2
     const b1 = single.lines[0]!.runs[0]!.baselineY
     const b2 = spaced.lines[0]!.runs[0]!.baselineY
     expect(single.lines[0]!.height).toBeCloseTo(spaced.lines[0]!.height / 1.5, 1)
-    expect(b1).toBeCloseTo(single.lines[0]!.height - 0.2 * (single.lines[0]!.height / 1.2), 1)
-    expect(b2).toBeCloseTo(spaced.lines[0]!.height * (0.88 / 1.2), 1)
+    expect(b1).toBeCloseTo(single.lines[0]!.height * 0.8, 1)
+    expect(b2).toBeCloseTo(spaced.lines[0]!.height * 0.75, 1)
   })
 
   it('sub-100% spacing shrinks the box and lifts the baseline with it (ink may poke above)', () => {
@@ -1494,8 +1440,8 @@ describe('lnSpc > 100%: excess spacing sits above the glyphs', () => {
       vp,
     })
     expect(tight.lines[0]!.height).toBeCloseTo(single.lines[0]!.height * 0.7, 1)
-    // generic law: baseline = 0.7333 x box — above the single-spacing baseline
-    expect(tight.lines[0]!.runs[0]!.baselineY).toBeCloseTo(tight.lines[0]!.height * (0.88 / 1.2), 1)
+    // never higher than three quarters down
+    expect(tight.lines[0]!.runs[0]!.baselineY).toBeCloseTo(tight.lines[0]!.height * 0.75, 1)
     expect(tight.lines[0]!.runs[0]!.baselineY).toBeLessThan(single.lines[0]!.runs[0]!.baselineY)
   })
 })

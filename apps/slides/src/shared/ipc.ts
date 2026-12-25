@@ -1426,6 +1426,8 @@ export interface SlidesApi {
   >
   /** Single-face sfnt bytes for one private face (null = gone/unreadable) */
   privateFontData: (id: string) => Promise<ArrayBuffer | null>
+  /** Faces (by their `src`) the page could not load: the layout stops using them */
+  privateFontRejected: (srcs: string[]) => Promise<void>
   /** File picker → install local font files into the user font store */
   fontInstallLocal: () => Promise<{ families: string[] }>
   /** Open the bundled template font folder in Explorer; false when it could not be opened */
