@@ -1,7 +1,7 @@
 import type { zh } from './zh'
 
 export const nl = {
-  scanBookTabSource: 'Bron',
+  scanBookTabSource: 'Boek',
   scanBookKindLabel: 'Verwerkingstype',
   scanBookKindDocument: 'Document',
   scanBookKindBook: 'Boek',
@@ -13,13 +13,12 @@ export const nl = {
   scanBookOrderRightFirst: 'Rechts eerst',
   scanBookFingerTitle: 'Vingers verwijderen',
   scanBookFingerHint: 'Verwijdert vingers langs de randen van de pagina.',
-  scanBookSplitLabel: 'Scheidingslijn',
-  scanBookSplitAdjust: 'Scheidingslijn aanpassen',
-  scanBookSplitApply: 'Scheidingslijn toepassen',
-  scanBookSplitReset: 'Centreren',
   scanBookSplitHandleTop: 'Bovenste handvat scheidingslijn',
   scanBookSplitHandleCenter: 'Middelste handvat scheidingslijn',
   scanBookSplitHandleBottom: 'Onderste handvat scheidingslijn',
   scanBookErrPermissionDenied:
     'Cameratoestemming vereist. Sta cameratoegang toe in de apparaatinstellingen.',
+  scanBookScope: 'Geldt voor pagina’s {a} en {b}, die van deze foto komen.',
+  scanBookApply: 'Toepassen',
+  scanSplitCenter: 'Lijn centreren',
 } as const satisfies Record<keyof typeof zh, string>

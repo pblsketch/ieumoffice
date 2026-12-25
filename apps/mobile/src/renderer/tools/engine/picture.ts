@@ -11,6 +11,7 @@
  */
 import type { ImageRecoder, RecodedImage, SourceImage } from '@genoffice/pdf-ops'
 import { isOutOfMemory, type PictureCall, type PictureResult } from './protocol'
+import { canvasToBlob } from './canvasBlob'
 
 /** JPEG quality for a photo of another kind put into "images to PDF" (spec 5.4) */
 export const PHOTO_JPEG_QUALITY = 0.92
@@ -91,10 +92,7 @@ export function elementSurface(width: number, height: number): Surface | null {
   if (!context) return null
   return {
     context,
-    toJpeg: (quality) =>
-      new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality)).then(
-        blobToJpeg,
-      ),
+    toJpeg: (quality) => canvasToBlob(canvas, 'image/jpeg', quality).then(blobToJpeg),
     release() {
       canvas.width = 0
       canvas.height = 0

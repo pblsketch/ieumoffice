@@ -12,7 +12,7 @@ import {
 } from '@genoffice/mobile-bridge/transport'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import { DocumentSession } from '../../mindmap/src/renderer/document/session'
-import { copyDrawing } from '../../mindmap/src/renderer/export/snapshot'
+import * as pcSnapshot from '../../mindmap/src/renderer/export/snapshot'
 import * as pcRender from '../../mindmap/src/renderer/export/render'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
@@ -20,6 +20,8 @@ import { MindmapDocumentController } from '../src/renderer/editors/mindmap/docum
 import {
   buildMarkdownOutlineBytes,
   buildPdfFromSnapshot,
+  buildPngBytes,
+  buildSaveThumbnail,
   buildSvgBytes,
   LANDSCAPE_A4_HEIGHT_PT,
   LANDSCAPE_A4_WIDTH_PT,
@@ -165,7 +167,7 @@ describe('V1 mindmap M3 exports (PC equivalence), share sheet, and presentation 
   it('produces clean chrome-free SVG and landscape A4 PDF matching PC pageFit', async () => {
     const { doc } = await renderTwoSheetWorkspace()
     const controller = doc.getActiveController()!
-    const snapshot = await copyDrawing(
+    const snapshot = await pcSnapshot.copyDrawing(
       {
         mind: controller.mind,
         readEntry: (name) => doc.session.document.readEntry(name),
@@ -184,7 +186,7 @@ describe('V1 mindmap M3 exports (PC equivalence), share sheet, and presentation 
     // App theme (light vs dark) must not change exported SVG content.
     document.documentElement.dataset.theme = 'dark'
     try {
-      const darkSnapshot = await copyDrawing(
+      const darkSnapshot = await pcSnapshot.copyDrawing(
         {
           mind: controller.mind,
           readEntry: (name) => doc.session.document.readEntry(name),
@@ -261,7 +263,7 @@ describe('V1 mindmap M3 exports (PC equivalence), share sheet, and presentation 
   it('renders raster PDF PNG at pageFit.scale * 300dpi capped by PC pictureScale', async () => {
     const { doc } = await renderTwoSheetWorkspace()
     const controller = doc.getActiveController()!
-    const snapshot = await copyDrawing(
+    const snapshot = await pcSnapshot.copyDrawing(
       {
         mind: controller.mind,
         readEntry: (name) => doc.session.document.readEntry(name),
@@ -278,6 +280,34 @@ describe('V1 mindmap M3 exports (PC equivalence), share sheet, and presentation 
       expect(expectedScale).toBeGreaterThan(5)
     } finally {
       pngSpy.mockRestore()
+    }
+  })
+
+  it('asks for frames while a picture is made, for a save, a PNG and a PDF', async () => {
+    const { doc } = await renderTwoSheetWorkspace()
+    const controller = doc.getActiveController()!
+    const snapshot = await pcSnapshot.copyDrawing(
+      { mind: controller.mind, readEntry: (name) => doc.session.document.readEntry(name) },
+      { left: 0, top: 0, width: 400, height: 200 },
+    )
+    // jsdom cannot measure the drawing
+    const sheet = vi.spyOn(pcSnapshot, 'snapshotSheet').mockResolvedValue(snapshot)
+    // the picture is there only once the screen has drawn, as in Android's WebView
+    const drawn = vi.spyOn(globalThis, 'requestAnimationFrame')
+    const png = vi.spyOn(pcRender, 'snapshotPng').mockImplementation(async () => {
+      const before = drawn.mock.calls.length
+      await vi.waitFor(() => expect(drawn.mock.calls.length).toBeGreaterThan(before + 1))
+      return SAMPLE_PNG_1X1
+    })
+    try {
+      expect(await buildSaveThumbnail(doc.session, controller)).toBe(SAMPLE_PNG_1X1)
+      expect(await buildPngBytes(snapshot)).toBe(SAMPLE_PNG_1X1)
+      await buildPdfFromSnapshot(snapshot)
+      expect(png).toHaveBeenCalledTimes(3)
+    } finally {
+      sheet.mockRestore()
+      png.mockRestore()
+      drawn.mockRestore()
     }
   })
 

@@ -196,7 +196,8 @@ private class HomeDoc(val uri: Uri, val treeUri: Uri, val docId: String, val fla
  * Android SAF, ContentResolver, FileProvider Share Sheet, and incoming Open-With intent bridge.
  */
 @TauriPlugin
-class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
+class IeumFilePlugin(private val first: Activity) : Plugin(first) {
+    private val activity: Activity get() = currentActivity(first)
     private val pendingIntents = ConcurrentLinkedQueue<JSObject>()
     private val pendingScanShortcutSeq = AtomicLong(0)
     /** Name of the shared text waiting to open (see `queueSharedText`). */
@@ -222,6 +223,17 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
 
     override fun load(webView: WebView) {
         super.load(webView)
+        setUpScreen(webView)
+        captureIncomingIntent(activity.intent, notifyWebView = false)
+        announcePending(webView)
+    }
+
+    /**
+     * Everything that belongs to one window and its page: bars, insets, text size, Back, the pen
+     * button. Tauri calls [load] for the first screen only, so [onResume] does this for one that
+     * the system made anew.
+     */
+    private fun setUpScreen(webView: WebView) {
         activeWebView = webView
         paintLaunchSurface(webView)
         // Keep Android WebView from pinch-zooming app chrome (bars/sheets);
@@ -245,8 +257,10 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         inputAccessMonitor.start(webView)
         // A held pen side button reaches the page as its eraser signal (spec S4).
         PenButtonEraser.install(activity, webView)
-        captureIncomingIntent(activity.intent, notifyWebView = false)
-        // The page may not exist yet on the first push; repeat while it loads.
+    }
+
+    /** The page may not exist yet on the first push; repeat while it loads. */
+    private fun announcePending(webView: WebView) {
         for (delay in longArrayOf(0, 150, 400, 1500, 3000)) {
             webView.postDelayed({
                 announcePendingDocument(webView)
@@ -470,6 +484,14 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
     override fun onResume(activity: AppCompatActivity) {
         super.onResume(activity)
         frontActivity = WeakReference(activity)
+        activity.whenPageIsThere { page ->
+            // Before [load] there is no known page: the first screen is set up there.
+            val known = activeWebView
+            if (known != null && page !== known && activity === this.activity) {
+                setUpScreen(page)
+                announcePending(page)
+            }
+        }
         val webView = activeWebView ?: return
         inputAccessMonitor.start(webView)
         inputAccessMonitor.announce()

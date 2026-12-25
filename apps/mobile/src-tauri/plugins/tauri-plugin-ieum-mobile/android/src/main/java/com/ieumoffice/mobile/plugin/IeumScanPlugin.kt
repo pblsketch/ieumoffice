@@ -5,6 +5,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,8 +15,8 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.util.UUID
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicInteger
 
 @InvokeArg
 class LaunchScannerArgs {
@@ -37,14 +38,19 @@ class RecognizeTextArgs {
  * triggers document scanning or OCR.
  */
 @TauriPlugin
-class IeumScanPlugin(private val activity: Activity) : Plugin(activity) {
+class IeumScanPlugin(private val first: Activity) : Plugin(first) {
+    private val activity: Activity get() = currentActivity(first)
     companion object {
         private const val GMS_PACKAGE = "com.google.android.gms"
         private const val MIN_SCANNER_RAM_BYTES = 1_700_000_000L
     }
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
-    private val bookLaunchCounter = AtomicInteger(0)
+
+    override fun load(webView: WebView) {
+        super.load(webView)
+        ScannerResults.attach(activity)
+    }
 
     @Command
     fun checkCapability(invoke: Invoke) {
@@ -94,7 +100,6 @@ class IeumScanPlugin(private val activity: Activity) : Plugin(activity) {
         }
         MlKitScanRuntime.launchScanner(
             activity = activity,
-            ioExecutor = ioExecutor,
             destDir = args.destDir,
             startIndex = args.startIndex.coerceAtLeast(1),
             invoke = invoke,
@@ -155,7 +160,9 @@ class IeumScanPlugin(private val activity: Activity) : Plugin(activity) {
         }
         activity.runOnUiThread {
             var launcher: ActivityResultLauncher<Intent>? = null
-            val key = "ieum_book_camera_${bookLaunchCounter.incrementAndGet()}"
+            // Never the same key twice, also across restarts: a result left over from a stopped
+            // process would be answered to this launch.
+            val key = "ieum_book_camera_${UUID.randomUUID()}"
             launcher = componentActivity.activityResultRegistry.register(
                 key,
                 ActivityResultContracts.StartActivityForResult(),

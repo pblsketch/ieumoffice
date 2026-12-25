@@ -7,7 +7,6 @@ export const nl = {
   scanQualityOriginal: 'Origineel',
   scanQualityBalanced: 'Gebalanceerd',
   scanQualityCompact: 'Klein',
-  scanQualityEstimate: 'Geschatte grootte: ~{size}',
   scanRecentNamesLabel: 'Recente namen',
   scanCopyAllText: 'Alle tekst kopiëren',
   scanCopiedTextToast: 'Tekst van alle pagina’s gekopieerd.',
@@ -17,4 +16,9 @@ export const nl = {
   scanDeleteAfterExportKeep: 'Bewaren',
   scanErrStorageFull: 'Onvoldoende opslagruimte. Uw bundel blijft bewaard.',
   scanErrCopyFailed: 'Kan tekst niet kopiëren.',
+  scanMakeFile: 'Bestand maken',
+  scanSizeAbout: 'Ongeveer {size}',
+  scanResultKeep: 'Nog niet opgeslagen. Sla het bestand op of deel het om het te bewaren.',
+  scanOcrModelLoading:
+    'Het tekstherkenningsmodel wordt gedownload. Blijf online en probeer het zo opnieuw.',
 } as const satisfies Record<keyof typeof zh, string>

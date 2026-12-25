@@ -29,6 +29,16 @@ import {
   type ScanPdfPaper,
 } from '../engine/scanOps'
 
+import {
+  jpegHeaderLength,
+  makeScanPdfStandIn,
+  newScanPdfMarkerPrefix,
+  planScanPdfSplice,
+  type ScanPdfPlan,
+  type ScanPdfStandIn,
+} from '../engine/scanPdfSplice'
+import { canvasToBlob } from '../engine/canvasBlob'
+
 export {
   SCAN_PDF_PAPERS,
   computeA4ImagePlacement,
@@ -62,6 +72,25 @@ export interface ScanResultFile {
   readonly stagedPageId?: string
   /** Active scan staging session id owning `stagedPageId` on disk. */
   readonly stagedSessionId?: string
+}
+
+/** A page's picture waiting on disk, with the first bytes of the file. */
+export interface ScanStagedPdfPicture {
+  readonly pageId: string
+  readonly sizeBytes: number
+  readonly head: Uint8Array
+}
+
+/** The native side of building a PDF without its pictures in WebView memory. */
+export interface ScanPdfStager {
+  /** Puts the bytes `readPageBytes` would give on disk; null when they are not a JPEG. */
+  stagePage(page: ScanReviewPage, headBytes: number): Promise<ScanStagedPdfPicture | null>
+  readHead(pageId: string, length: number): Promise<Uint8Array>
+  assemble(
+    plan: ScanPdfPlan,
+  ): Promise<{ readonly pageId: string; readonly sizeBytes: number; readonly sessionId?: string }>
+  /** Drops what was staged and records why the PDF is built in WebView memory after all. */
+  giveUp(reason: string, pages: number): void
 }
 
 export type ScanBuildOutcome =
@@ -99,6 +128,8 @@ export interface ScanBuildOptions {
     readonly sizeBytes: number
     readonly sessionId?: string
   }>
+  /** Keeps the pictures of a PDF on disk; without it the PDF is built whole in memory. */
+  readonly pdfStager?: ScanPdfStager
   readonly isOfflineOcrError?: (err: unknown) => boolean
   readonly isStorageFullError?: (err: unknown) => boolean
   readonly onProgress?: (stage: 'ocr' | 'build', done: number, total: number) => void
@@ -286,9 +317,7 @@ async function defaultRotateJpeg(bytes: Uint8Array, rotation: ScanRotation): Pro
       ctx.translate(w / 2, h / 2)
       ctx.rotate((rotation * Math.PI) / 180)
       ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2)
-      const outBlob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, 'image/jpeg', 0.9),
-      )
+      const outBlob = await canvasToBlob(canvas, 'image/jpeg', 0.9)
       if (!outBlob) return bytes
       return new Uint8Array(await outBlob.arrayBuffer())
     } finally {
@@ -331,6 +360,29 @@ export function isScanOutOfMemoryError(err: unknown): boolean {
   if (isMobileCommandError(err) && err.code === 'FILE_TOO_LARGE') return true
   const msg = err instanceof Error ? err.message : String(err)
   return /out of memory|memory|allocation|oom/i.test(msg)
+}
+
+/** Enough for a camera or scanner JPEG's header; a longer one is read again. */
+const FIRST_HEAD_BYTES = 64 * 1024
+
+/** The picture's header, or null when it has to be embedded whole. */
+async function stagedJpegHeader(
+  stager: ScanPdfStager,
+  picture: ScanStagedPdfPicture,
+): Promise<Uint8Array | null> {
+  let head = picture.head
+  for (;;) {
+    const length = jpegHeaderLength(head)
+    if (length === null) return null
+    if (length !== 'more') return head.slice(0, length)
+    if (head.length >= picture.sizeBytes) return null
+    const longer = await stager.readHead(
+      picture.pageId,
+      Math.min(picture.sizeBytes, head.length * 4),
+    )
+    if (longer.length <= head.length) return null
+    head = longer
+  }
 }
 
 /** Builds the requested scan output (PDF, per-page JPEG, .txt, or .md). */
@@ -420,51 +472,86 @@ export async function buildScanOutput(options: ScanBuildOptions): Promise<ScanBu
     }
 
     // format === 'pdf'
-    options.onProgress?.('build', 0, pages.length)
-    const placements: PageImagePlacement[] = []
     const rotations = pages.map((p) => p.rotation)
+    const hasText = options.ocrEnabled && ocrLinesPerPage.some((lines) => lines.length > 0)
 
-    async function* streamImages(): AsyncGenerator<Uint8Array> {
-      for (let i = 0; i < pages.length; i++) {
-        if (checkCancelled()) return
-        const bytes = await options.readPageBytes(pages[i]!)
-        const info = readScanImageInfo(bytes) ?? {
-          kind: 'jpg' as const,
-          width: pages[i]!.width || 1240,
-          height: pages[i]!.height || 1754,
-          orientation: 1,
+    /** The PDF with each page's picture as `pictureOf` gives it; null when cancelled. */
+    const buildPdf = async (
+      pictureOf: (page: ScanReviewPage, index: number) => Promise<Uint8Array>,
+    ): Promise<Uint8Array | null> => {
+      options.onProgress?.('build', 0, pages.length)
+      const placements: PageImagePlacement[] = []
+      async function* streamImages(): AsyncGenerator<Uint8Array> {
+        for (let i = 0; i < pages.length; i++) {
+          if (checkCancelled()) return
+          const bytes = await pictureOf(pages[i]!, i)
+          const info = readScanImageInfo(bytes) ?? {
+            kind: 'jpg' as const,
+            width: pages[i]!.width || 1240,
+            height: pages[i]!.height || 1754,
+            orientation: 1,
+          }
+          placements.push(computeScanImagePlacement(info, rotations[i]!, paper))
+          options.onProgress?.('build', i + 1, pages.length)
+          yield bytes
         }
-        placements.push(computeScanImagePlacement(info, rotations[i]!, paper))
-        options.onProgress?.('build', i + 1, pages.length)
-        yield bytes
       }
-    }
-
-    const imagePdf = await buildScanImagePdf(streamImages(), rotations, paper)
-
-    if (checkCancelled()) return { ok: false, reason: 'cancelled' }
-
-    let finalPdf = imagePdf
-    if (options.ocrEnabled && ocrLinesPerPage.some((lines) => lines.length > 0)) {
+      const imagePdf = await buildScanImagePdf(streamImages(), rotations, paper)
+      if (checkCancelled()) return null
+      if (!hasText) return imagePdf
       const inserts = buildScanOcrTextInserts(placements, rotations, ocrLinesPerPage)
-      if (inserts.length > 0) {
-        const bake = options.bakePdfText ?? defaultBakePdfText
-        finalPdf = await bake(imagePdf, inserts)
+      if (inserts.length === 0) return imagePdf
+      const bake = options.bakePdfText ?? defaultBakePdfText
+      const baked = await bake(imagePdf, inserts)
+      return checkCancelled() ? null : baked
+    }
+    const resultFile = { name: `${baseName}.pdf`, mime: 'application/pdf' as const }
+
+    const stager = options.pdfStager
+    if (stager) {
+      try {
+        const prefix = newScanPdfMarkerPrefix()
+        const standIns: ScanPdfStandIn[] = []
+        const small = await buildPdf(async (page, index) => {
+          const picture = page.inlineBytes ? null : await stager.stagePage(page, FIRST_HEAD_BYTES)
+          const header = picture && (await stagedJpegHeader(stager, picture))
+          if (!picture || !header) return options.readPageBytes(page)
+          const standIn = makeScanPdfStandIn(prefix, index, { ...picture, header })
+          standIns.push(standIn)
+          return standIn.bytes
+        })
+        if (!small) return { ok: false, reason: 'cancelled' }
+        // Every page was embedded whole: the PDF is already finished.
+        if (standIns.length === 0) {
+          return { ok: true, files: [{ ...resultFile, bytes: small }] }
+        }
+        const staged = await stager.assemble(planScanPdfSplice(small, standIns))
+        if (checkCancelled()) return { ok: false, reason: 'cancelled' }
+        return {
+          ok: true,
+          files: [
+            {
+              ...resultFile,
+              bytes: new Uint8Array(0),
+              sizeBytes: staged.sizeBytes,
+              stagedPageId: staged.pageId,
+              ...(staged.sessionId ? { stagedSessionId: staged.sessionId } : {}),
+            },
+          ],
+        }
+      } catch (err) {
+        if (checkCancelled() || checkStorageFull(err)) throw err
+        // Build it whole in memory as before, but leave a trace: a long scan can run out there.
+        stager.giveUp(
+          isMobileCommandError(err) ? `${err.code} ${err.messageKey}` : String(err),
+          pages.length,
+        )
       }
     }
 
-    if (checkCancelled()) return { ok: false, reason: 'cancelled' }
-
-    return {
-      ok: true,
-      files: [
-        {
-          name: `${baseName}.pdf`,
-          mime: 'application/pdf',
-          bytes: finalPdf,
-        },
-      ],
-    }
+    const whole = await buildPdf((page) => options.readPageBytes(page))
+    if (!whole) return { ok: false, reason: 'cancelled' }
+    return { ok: true, files: [{ ...resultFile, bytes: whole }] }
   } catch (err) {
     if (checkCancelled()) return { ok: false, reason: 'cancelled' }
     if (options.isOfflineOcrError?.(err)) return { ok: false, reason: 'offline-ocr' }

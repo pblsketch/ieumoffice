@@ -16,6 +16,7 @@ import { vi as inkLasso } from './parts/inkLasso/vi'
 import { vi as inkText } from './parts/inkText/vi'
 import { vi as inkZoom } from './parts/inkZoom/vi'
 import { vi as inkPages } from './parts/inkPages/vi'
+import { vi as ocr } from './parts/ocr/vi'
 
 // Each feature of track T2 fills its own part under ./parts; this file only joins them.
 export const vi = {
@@ -36,4 +37,5 @@ export const vi = {
   ...inkText,
   ...inkZoom,
   ...inkPages,
+  ...ocr,
 } as const satisfies Record<keyof typeof zh, string>

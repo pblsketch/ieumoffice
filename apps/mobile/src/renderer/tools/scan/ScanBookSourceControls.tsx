@@ -1,187 +1,110 @@
 /**
- * Per-source book & layout settings controls rendered inside `ScanPageEditor` (spec sections
- * 3, 6.2, 6.3, 11).
- *
- * Lets the user switch a source between Document and Book processing, toggle Single vs Two-page
- * spread layout (plus spread reading order and split-line dragging), and enable/disable finger
- * removal for Book sources.
+ * How one source picture becomes pages (spec sections 3, 6.2, 6.3, 11): document or book, one
+ * or two pages, their order, and finger removal for a book. Changes stay here until [Apply].
  */
-import type {
-  ScanDraftSource,
-  ScanPageLayout,
-  ScanSourceKind,
-  ScanSourceSettings,
-  ScanSpreadOrder,
-} from '@genoffice/mobile-bridge/scan'
-import { ScanSplitLineIcon } from '../../components/icons/scanBook'
-import { Button, ChoiceGroup, SwitchRow, iconPx, type ChoiceOption } from '../../ds'
-import { useMobileLocale } from '../../i18n'
-import './scan-book.css'
+import type { ScanSourceSettings } from '@genoffice/mobile-bridge/scan'
+import { ChoiceGroup, SwitchRow } from '../../ds'
+import { useMobileLocale, type MobileStringKey } from '../../i18n'
 
 export interface ScanBookSourceControlsProps {
-  readonly source: ScanDraftSource
-  readonly busy: boolean
-  readonly onUpdateSource: (settings: ScanSourceSettings) => Promise<void>
-  readonly onOpenSplitLine: () => void
+  readonly settings: ScanSourceSettings
+  readonly disabled: boolean
+  readonly onChange: (settings: ScanSourceSettings) => void
 }
 
 export function ScanBookSourceControls({
-  source,
-  busy,
-  onUpdateSource,
-  onOpenSplitLine,
+  settings,
+  disabled,
+  onChange,
 }: ScanBookSourceControlsProps) {
   const { t } = useMobileLocale()
-  const { settings } = source
-
-  const kindOptions: readonly ChoiceOption<ScanSourceKind>[] = [
-    {
-      value: 'document',
-      label: t('scanBookKindDocument'),
-      disabled: busy,
-      testId: 'scan-book-kind-document',
-    },
-    {
-      value: 'book',
-      label: t('scanBookKindBook'),
-      disabled: busy,
-      testId: 'scan-book-kind-book',
-    },
-  ]
-
-  const layoutOptions: readonly ChoiceOption<ScanPageLayout>[] = [
-    {
-      value: 'single',
-      label: t('scanBookLayoutSingle'),
-      disabled: busy,
-      testId: 'scan-book-layout-single',
-    },
-    {
-      value: 'spread',
-      label: t('scanBookLayoutSpread'),
-      disabled: busy,
-      testId: 'scan-book-layout-spread',
-    },
-  ]
-
-  const orderOptions: readonly ChoiceOption<ScanSpreadOrder>[] = [
-    {
-      value: 'left-first',
-      label: t('scanBookOrderLeftFirst'),
-      disabled: busy,
-      testId: 'scan-book-order-left-first',
-    },
-    {
-      value: 'right-first',
-      label: t('scanBookOrderRightFirst'),
-      disabled: busy,
-      testId: 'scan-book-order-right-first',
-    },
-  ]
-
-  const handleKindChange = (kind: ScanSourceKind) => {
-    if (busy || kind === settings.kind) return
-    void onUpdateSource({
-      ...settings,
-      kind,
-      // Book mode enables finger removal by default (spec 5.2); document mode disables it
-      // so unchanged document sources remain eligible for engine passthrough (spec 2-6).
-      finger: kind === 'book',
-    })
-  }
-
-  const handleLayoutChange = (layout: ScanPageLayout) => {
-    if (busy || layout === settings.layout) return
-    void onUpdateSource({
-      ...settings,
-      layout,
-      split: layout === 'single' ? null : (settings.split ?? null),
-    })
-  }
-
-  const handleOrderChange = (order: ScanSpreadOrder) => {
-    if (busy || order === settings.order) return
-    void onUpdateSource({ ...settings, order })
-  }
-
-  const handleFingerChange = (finger: boolean) => {
-    if (busy) return
-    void onUpdateSource({ ...settings, finger })
-  }
-
   return (
-    <div className="scan-book-controls" data-testid="scan-book-source-controls">
-      <div className="scan-book-field">
-        <span className="scan-book-field-label">{t('scanBookKindLabel')}</span>
-        <ChoiceGroup
-          label={t('scanBookKindLabel')}
-          options={kindOptions}
-          value={settings.kind}
-          onChange={handleKindChange}
-          layout="grid"
-          tiles="normal"
-          activation="manual"
-          testId="scan-book-kind-group"
-        />
-      </div>
-
-      <div className="scan-book-field">
-        <span className="scan-book-field-label">{t('scanBookLayoutLabel')}</span>
-        <ChoiceGroup
-          label={t('scanBookLayoutLabel')}
-          options={layoutOptions}
-          value={settings.layout}
-          onChange={handleLayoutChange}
-          layout="grid"
-          tiles="normal"
-          activation="manual"
-          testId="scan-book-layout-group"
-        />
-      </div>
-
+    <div className="scan-book-rows" data-testid="scan-book-source-controls">
+      <Pair
+        labelKey="scanBookKindLabel"
+        value={settings.kind}
+        disabled={disabled}
+        // Book mode removes fingers by default (spec 5.2). Document mode does not, so an
+        // unchanged document still passes through the engine as it is (spec 2-6).
+        onChange={(kind) => onChange({ ...settings, kind, finger: kind === 'book' })}
+        options={[
+          ['document', 'scanBookKindDocument'],
+          ['book', 'scanBookKindBook'],
+        ]}
+        testId="scan-book-kind"
+      />
+      <Pair
+        labelKey="scanBookLayoutLabel"
+        value={settings.layout}
+        disabled={disabled}
+        onChange={(layout) => onChange({ ...settings, layout })}
+        options={[
+          ['single', 'scanBookLayoutSingle'],
+          ['spread', 'scanBookLayoutSpread'],
+        ]}
+        testId="scan-book-layout"
+      />
       {settings.layout === 'spread' && (
-        <>
-          <div className="scan-book-field">
-            <span className="scan-book-field-label">{t('scanBookOrderLabel')}</span>
-            <ChoiceGroup
-              label={t('scanBookOrderLabel')}
-              options={orderOptions}
-              value={settings.order}
-              onChange={handleOrderChange}
-              layout="grid"
-              tiles="normal"
-              activation="manual"
-              testId="scan-book-order-group"
-            />
-          </div>
-
-          <div className="scan-book-split-row">
-            <span className="scan-book-field-label">{t('scanBookSplitLabel')}</span>
-            <Button
-              variant="secondary"
-              icon={<ScanSplitLineIcon size={iconPx('s')} />}
-              disabled={busy}
-              onClick={onOpenSplitLine}
-              data-testid="scan-book-open-split"
-            >
-              {t('scanBookSplitAdjust')}
-            </Button>
-          </div>
-        </>
+        <Pair
+          labelKey="scanBookOrderLabel"
+          value={settings.order}
+          disabled={disabled}
+          onChange={(order) => onChange({ ...settings, order })}
+          options={[
+            ['left-first', 'scanBookOrderLeftFirst'],
+            ['right-first', 'scanBookOrderRightFirst'],
+          ]}
+          testId="scan-book-order"
+        />
       )}
-
       {settings.kind === 'book' && (
-        <div className="mobile-set-card">
-          <SwitchRow
-            title={t('scanBookFingerTitle')}
-            hint={t('scanBookFingerHint')}
-            checked={settings.finger}
-            disabled={busy}
-            onChange={handleFingerChange}
-            testId="scan-book-finger-switch"
-          />
-        </div>
+        <SwitchRow
+          title={t('scanBookFingerTitle')}
+          hint={t('scanBookFingerHint')}
+          checked={settings.finger}
+          disabled={disabled}
+          onChange={(finger) => onChange({ ...settings, finger })}
+          testId="scan-book-finger-switch"
+        />
       )}
+    </div>
+  )
+}
+
+function Pair<T extends string>({
+  labelKey,
+  value,
+  disabled,
+  options,
+  onChange,
+  testId,
+}: {
+  readonly labelKey: MobileStringKey
+  readonly value: T
+  readonly disabled: boolean
+  readonly options: readonly (readonly [T, MobileStringKey])[]
+  readonly onChange: (value: T) => void
+  readonly testId: string
+}) {
+  const { t } = useMobileLocale()
+  return (
+    <div className="mobile-set-row scan-book-pair">
+      <span className="mobile-set-label">{t(labelKey)}</span>
+      <ChoiceGroup
+        label={t(labelKey)}
+        layout="pair"
+        value={value}
+        onChange={(next) => {
+          if (next !== value) onChange(next)
+        }}
+        options={options.map(([option, optionKey]) => ({
+          value: option,
+          label: t(optionKey),
+          disabled,
+          testId: `${testId}-${option}`,
+        }))}
+        testId={`${testId}-group`}
+      />
     </div>
   )
 }

@@ -86,6 +86,16 @@ export const vi = {
   homeHelpInkBody14:
     'Để di chuyển bằng các hình nhỏ của trang, chạm [Hình thu nhỏ trang]. Trong cửa sổ rộng từ 840px trở lên, đó là nút ở phía trên, và các hình vẫn mở cạnh tài liệu khi bạn đọc và viết. Trên màn hình hẹp hơn, mục này nằm trong [⋯]. Chữ viết chưa lưu cũng hiện trên các hình.',
 
+  homeHelpScanTextTitle: 'Chữ trong PDF quét',
+  homeHelpScanTextBody1:
+    'Các trang của PDF quét là hình ảnh, nên lúc đầu không thể tìm hay sao chép chữ. Khi bạn xem một trang quét, thông báo hiện một lần ở phía trên. Chạm [Nhận dạng chữ] để đọc từ trang đang xem đến hết. Trong lúc đó bạn vẫn xem tài liệu được.',
+  homeHelpScanTextBody2:
+    'Nếu đã đóng thông báo, hãy chạm [⋯] > [Nhận dạng chữ trên trang quét]. Khi đã đọc xong, bạn có thể tìm chữ, nhấn giữ để chọn và sao chép, và hỏi AI.',
+  homeHelpScanTextBody3:
+    'Chữ chỉ được đọc trên thiết bị này. Trên Android, mô hình nhận dạng được tải một lần qua internet.',
+  homeHelpScanTextBody4:
+    'Chỉ đọc thì tệp không thay đổi. Khi bạn lưu một thay đổi hoặc dùng "Lưu thành", chữ cũng được đưa vào tệp mà không hiện ra. Tính năng này không dùng được với tài liệu có mật khẩu.',
+
   homeHelpFeedbackTitle: 'Gửi phản hồi',
   homeHelpFeedbackBody:
     'Bảng hỏi mở trong trình duyệt. Thông tin bên dưới được sao chép vào bộ nhớ tạm để bạn dán vào bảng hỏi. Ứng dụng không tự gửi gì và không bao giờ kèm nội dung tài liệu.',

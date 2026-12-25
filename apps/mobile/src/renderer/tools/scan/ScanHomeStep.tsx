@@ -1,22 +1,28 @@
 /**
  * Scan home screen (spec section 4.1, section 10):
- *   - Entry actions: [Document] (OS scanner), [Book] (gated by `canShowScanHomeBookAction`
- *     and device book availability), and [Import from photos].
- *   - In-progress scan bundles list: name, page count, modified time, first-page thumbnail,
- *     "Exported" badge, tap to open review (or focus existing view), and row menu [Delete]
- *     with permanent deletion confirmation.
+ *   - [New scan]: Document (OS scanner), Book (gated by `canShowScanHomeBookAction` and device
+ *     book availability) and Import from photos.
+ *   - In-progress bundles: name, page count, last change, first page, whether it was exported.
+ *     A press opens the bundle (or focuses the view that has it), the row menu deletes it.
+ *   - Pages recovered after the app was closed during a scan are told above the list.
  */
 import { htmlLang, type Lang } from '@genoffice/i18n'
-import type { ScanCapability, ScanDraftSummary } from '@genoffice/mobile-bridge/scan'
 import { useState } from 'react'
 import { Sheet } from '../../components/Sheet'
-import { ScanDeleteIcon, ScanDocumentIcon, ScanPhotoIcon } from '../../components/icons/scan'
+import type {
+  ScanCapability,
+  ScanDraftSummary,
+  ScanRecoveredPages,
+} from '@genoffice/mobile-bridge/scan'
+import { IconClose } from '../../components/MobileIcons'
+import { ScanDeleteIcon, ScanDocumentIcon } from '../../components/icons/scan'
 import { ScanMoreIcon } from '../../components/icons/scanHome'
-import { ScanBookIcon } from '../../components/icons/scanReview'
-import { Button, EmptyState, IconButton, SettingsGroup, Spinner, iconPx } from '../../ds'
+import { ActionList, Button, IconButton, InlineNotice, Spinner, iconPx } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { ConfirmDialog } from '../flow/ConfirmDialog'
 import { isBookScanAvailable, type BookScanAvailabilityOptions } from './bookAvailability'
+import { pageCountText } from './ScanScreen'
+import { ScanSourceList } from './ScanSourceList'
 import './scan-home.css'
 
 /**
@@ -43,15 +49,19 @@ export function canShowScanHomeBookAction(
   return ready && Boolean(onScanBook) && isBookScanAvailable(capability, options)
 }
 
-function formatModifiedTime(timestamp: number, lang: Lang): string {
+/** The time for today, the day for the rest of this year, the year too before that. */
+export function formatDraftTime(timestamp: number, lang: Lang, now = new Date()): string {
   if (!Number.isFinite(timestamp) || timestamp <= 0) return ''
+  const at = new Date(timestamp)
+  const sameYear = at.getFullYear() === now.getFullYear()
+  const options: Intl.DateTimeFormatOptions =
+    at.toDateString() === now.toDateString()
+      ? { hour: 'numeric', minute: '2-digit' }
+      : { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) }
   try {
-    return new Intl.DateTimeFormat(htmlLang(lang), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(timestamp))
+    return new Intl.DateTimeFormat(htmlLang(lang), options).format(at)
   } catch {
-    return new Date(timestamp).toLocaleString()
+    return at.toLocaleString()
   }
 }
 
@@ -70,6 +80,10 @@ export interface ScanHomeStepProps {
   readonly onImportPhotos: () => void
   readonly onOpenDraft: (draft: ScanDraftSummary) => void
   readonly onDeleteDraft: (draft: ScanDraftSummary) => void
+  /** Pages of a scan during which the app was closed; one at a time. */
+  readonly recovered?: ScanRecoveredPages | null
+  readonly onOpenRecovered?: (recovered: ScanRecoveredPages) => void
+  readonly onDismissRecovered?: (recovered: ScanRecoveredPages) => void
 }
 
 export function ScanHomeStep({
@@ -84,6 +98,9 @@ export function ScanHomeStep({
   onImportPhotos,
   onOpenDraft,
   onDeleteDraft,
+  recovered = null,
+  onOpenRecovered,
+  onDismissRecovered,
 }: ScanHomeStepProps) {
   const { t, lang } = useMobileLocale()
   const [menuDraft, setMenuDraft] = useState<ScanDraftSummary | null>(null)
@@ -93,117 +110,95 @@ export function ScanHomeStep({
 
   return (
     <div className="scan-home" data-testid="scan-home-step">
-      <div className="scan-home-actions" data-testid="scan-home-actions">
-        <Button
-          variant="primary"
-          disabled={busy}
-          onClick={onScanDocument}
-          data-testid="scan-home-doc"
-        >
-          <ScanDocumentIcon size={iconPx('m')} />
-          <span>{t('scanHomeActionDocument')}</span>
-        </Button>
-
-        {showBook && onScanBook && (
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={onScanBook}
-            data-testid="scan-home-book"
-          >
-            <ScanBookIcon size={iconPx('m')} />
-            <span>{t('scanHomeActionBook')}</span>
-          </Button>
-        )}
-
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={onImportPhotos}
-          data-testid="scan-home-photos"
-        >
-          <ScanPhotoIcon size={iconPx('m')} />
-          <span>{t('scanHomeActionPhotos')}</span>
-        </Button>
-      </div>
-
-      {mlKitDeclined && (
-        <p className="scan-home-declined-hint" data-testid="scan-home-mlkit-declined-hint">
-          {t('scanHomeMlKitDeclinedHint')}
-        </p>
+      {recovered && (
+        <RecoveredNotice
+          recovered={recovered}
+          busy={busy}
+          onOpen={onOpenRecovered}
+          onDismiss={onDismissRecovered}
+        />
       )}
 
-      <SettingsGroup title={t('scanHomeDraftsHeading')} testId="scan-home-drafts-group">
-        {loadingDrafts ? (
-          <div className="scan-loading" data-testid="scan-home-drafts-loading">
-            <Spinner label={t('scanHomeDraftsHeading')} />
-          </div>
-        ) : drafts.length === 0 ? (
-          <div className="scan-home-empty" data-testid="scan-home-empty">
-            <EmptyState
-              icon={<ScanDocumentIcon size={iconPx('xl')} />}
-              title={t('scanHomeEmptyTitle')}
-              body={t('scanHomeEmptyBody')}
-            />
-          </div>
-        ) : (
-          <ul className="scan-draft-list" data-testid="scan-home-draft-list">
-            {drafts.map((draft) => {
-              const updatedText = formatModifiedTime(draft.updatedAt, lang)
-              const pageText = t('scanHomeDraftPages', { n: draft.pageCount })
-              const metaText = updatedText ? `${pageText} · ${updatedText}` : pageText
-              return (
-                <li
-                  key={draft.id}
-                  className="scan-draft-row"
-                  data-testid={`scan-draft-row-${draft.id}`}
-                >
-                  <button
-                    type="button"
-                    className="scan-draft-row-main"
-                    disabled={busy}
-                    onClick={() => onOpenDraft(draft)}
-                    data-testid={`scan-draft-open-${draft.id}`}
+      <section className="ds-settings-group" data-testid="scan-home-actions">
+        <h2 className="mobile-section-heading">{t('scanHomeNewHeading')}</h2>
+        <ScanSourceList
+          onDocument={onScanDocument}
+          onBook={showBook ? onScanBook : undefined}
+          onPhotos={onImportPhotos}
+          busy={busy}
+        />
+        {mlKitDeclined && (
+          <p className="mobile-muted ds-settings-note" data-testid="scan-home-mlkit-declined-hint">
+            {t('scanHomeMlKitDeclinedHint')}
+          </p>
+        )}
+        {!loadingDrafts && drafts.length === 0 && (
+          <p className="mobile-muted ds-settings-note" data-testid="scan-home-empty">
+            {t('scanHomeKeepHint')}
+          </p>
+        )}
+      </section>
+
+      {(loadingDrafts || drafts.length > 0) && (
+        <section className="ds-settings-group" data-testid="scan-home-drafts-group">
+          <h2 className="mobile-section-heading">{t('scanHomeDraftsHeading')}</h2>
+          {loadingDrafts && drafts.length === 0 ? (
+            <div className="scan-home-loading" data-testid="scan-home-drafts-loading">
+              <Spinner label={t('scanHomeDraftsHeading')} />
+            </div>
+          ) : (
+            <ul className="scan-list" data-testid="scan-home-draft-list">
+              {drafts.map((draft) => {
+                const details = [
+                  pageCountText(t, draft.pageCount),
+                  formatDraftTime(draft.updatedAt, lang),
+                ].filter(Boolean)
+                return (
+                  <li
+                    key={draft.id}
+                    className="scan-draft"
+                    data-testid={`scan-draft-row-${draft.id}`}
                   >
-                    <span className="scan-draft-thumb" aria-hidden="true">
-                      {draft.thumbBase64 ? (
-                        <img
-                          className="scan-draft-thumb-img"
-                          src={`data:image/jpeg;base64,${draft.thumbBase64}`}
-                          alt=""
-                        />
-                      ) : (
-                        <ScanDocumentIcon size={iconPx('m')} />
-                      )}
-                    </span>
-                    <span className="scan-draft-text">
-                      <span className="scan-draft-title-line">
-                        <span className="scan-draft-name">{draft.name}</span>
-                        {draft.exportedAt !== undefined && (
-                          <span
-                            className="scan-draft-exported-badge"
-                            data-testid={`scan-draft-exported-${draft.id}`}
-                          >
-                            {t('scanHomeDraftExported')}
-                          </span>
+                    <button
+                      type="button"
+                      className="ds-list-row ds-list-row-two"
+                      disabled={busy}
+                      onClick={() => onOpenDraft(draft)}
+                      data-testid={`scan-draft-open-${draft.id}`}
+                    >
+                      <span className="scan-draft-thumb" aria-hidden="true">
+                        {draft.thumbBase64 ? (
+                          <img src={`data:image/jpeg;base64,${draft.thumbBase64}`} alt="" />
+                        ) : (
+                          <ScanDocumentIcon size={iconPx('m')} />
                         )}
                       </span>
-                      <span className="scan-draft-meta">{metaText}</span>
-                    </span>
-                  </button>
-                  <IconButton
-                    label={t('scanHomeDraftMenu', { name: draft.name })}
-                    icon={<ScanMoreIcon size={iconPx('m')} />}
-                    disabled={busy}
-                    onClick={() => setMenuDraft(draft)}
-                    data-testid={`scan-draft-menu-${draft.id}`}
-                  />
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </SettingsGroup>
+                      <span className="ds-row-text">
+                        <span className="ds-list-row-title">{draft.name}</span>
+                        <span className="ds-row-hint">
+                          {details.join(' · ')}
+                          {draft.exportedAt !== undefined && (
+                            <span data-testid={`scan-draft-exported-${draft.id}`}>
+                              {` · ${t('scanHomeDraftExported')}`}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                    <IconButton
+                      label={t('scanHomeDraftMenu', { name: draft.name })}
+                      icon={<ScanMoreIcon size={iconPx('m')} />}
+                      disabled={busy}
+                      onClick={() => setMenuDraft(draft)}
+                      data-testid={`scan-draft-menu-${draft.id}`}
+                    />
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      )}
 
       <Sheet
         open={menuDraft !== null}
@@ -213,23 +208,23 @@ export function ScanHomeStep({
         initialDetent="auto"
         testId="scan-draft-menu-sheet"
       >
-        <div className="mobile-menu-stack">
-          {menuDraft && (
-            <button
-              type="button"
-              className="mobile-menu-row-btn mobile-btn-danger-text"
-              data-testid="scan-draft-menu-delete"
-              onClick={() => {
-                const target = menuDraft
-                setMenuDraft(null)
-                setConfirmDelete(target)
-              }}
-            >
-              <ScanDeleteIcon size={iconPx('m')} />
-              <span>{t('scanHomeDraftDelete')}</span>
-            </button>
-          )}
-        </div>
+        {menuDraft && (
+          <ActionList
+            items={[
+              {
+                id: 'delete',
+                label: t('scanHomeDraftDelete'),
+                icon: <ScanDeleteIcon size={iconPx('m')} />,
+                danger: true,
+                testId: 'scan-draft-menu-delete',
+                onSelect: () => {
+                  setMenuDraft(null)
+                  setConfirmDelete(menuDraft)
+                },
+              },
+            ]}
+          />
+        )}
       </Sheet>
 
       {confirmDelete && (
@@ -247,6 +242,59 @@ export function ScanHomeStep({
           }}
         />
       )}
+    </div>
+  )
+}
+
+function RecoveredNotice({
+  recovered,
+  busy,
+  onOpen,
+  onDismiss,
+}: {
+  readonly recovered: ScanRecoveredPages
+  readonly busy: boolean
+  readonly onOpen?: (recovered: ScanRecoveredPages) => void
+  readonly onDismiss?: (recovered: ScanRecoveredPages) => void
+}) {
+  const { t } = useMobileLocale()
+  const { pages, unread, name, fromInsert, draftId } = recovered
+  // the name keeps its own writing direction inside the sentence
+  const words = [
+    pages > 0
+      ? t(fromInsert ? 'scanRecoveredInsert' : 'scanRecovered', {
+          n: pages,
+          name: `\u2068${name}\u2069`,
+        })
+      : null,
+    unread > 0 ? t('scanRecoveredUnread', { n: unread }) : null,
+  ].filter(Boolean)
+  return (
+    <div className="scan-notice">
+      <InlineNotice
+        message={words.join(' ')}
+        testId="scan-home-recovered"
+        action={
+          <span className="scan-notice-actions">
+            {pages > 0 && draftId && onOpen && (
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => onOpen(recovered)}
+                data-testid="scan-home-recovered-open"
+              >
+                {t('scanOpen')}
+              </Button>
+            )}
+            <IconButton
+              label={t('scanClose')}
+              icon={<IconClose size={iconPx('m')} />}
+              onClick={() => onDismiss?.(recovered)}
+              data-testid="scan-home-recovered-dismiss"
+            />
+          </span>
+        }
+      />
     </div>
   )
 }

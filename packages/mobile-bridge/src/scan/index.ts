@@ -118,13 +118,21 @@ export function checkScanCapability(client: MobileClient): Promise<ScanCapabilit
   return invokeMobileCommand<ScanCapability>(client.transport, 'mobile_scan_capability')
 }
 
+/** Where the pages go when the app is stopped before they are added to a draft. */
+export interface ScanLaunchTarget {
+  readonly draftId?: string
+  readonly defaultName?: string
+  readonly hidden?: boolean
+}
+
 /** Launches the OS document scanner, creating a new temp session or appending to `sessionId`. */
 export function launchDocumentScanner(
   client: MobileClient,
-  options?: { readonly sessionId?: string },
+  options?: { readonly sessionId?: string; readonly target?: ScanLaunchTarget },
 ): Promise<ScanLaunchResult> {
   const args: Record<string, unknown> = {}
   if (options?.sessionId !== undefined) args.sessionId = options.sessionId
+  if (options?.target !== undefined) args.target = { ...options.target }
   return invokeMobileCommand<ScanLaunchResult>(client.transport, 'mobile_scan_launch', args)
 }
 
@@ -400,6 +408,18 @@ export interface ScanDraftSummary {
   readonly damaged: boolean
 }
 
+/** Pages that came into a bundle after the app was closed while they were scanned. */
+export interface ScanRecoveredPages {
+  /** Absent when no page could be read. */
+  readonly draftId?: string
+  readonly name: string
+  readonly pages: number
+  /** Pages that could not be read; they are in no bundle. */
+  readonly unread: number
+  /** They were on their way into a PDF ("Scan to insert"). */
+  readonly fromInsert: boolean
+}
+
 export interface ScanDraftOpenResult {
   readonly lockToken: string
   readonly draft: ScanDraftDetail
@@ -539,6 +559,14 @@ export function adoptScanDraftSession(
     client.transport,
     'mobile_scan_draft_adopt_session',
     { sessionNonce },
+  )
+}
+
+/** What came back after the app was closed during a scan. Each is returned once. */
+export function takeRecoveredScanPages(client: MobileClient): Promise<ScanRecoveredPages[]> {
+  return invokeMobileCommand<ScanRecoveredPages[]>(
+    client.transport,
+    'mobile_scan_draft_take_recovered',
   )
 }
 
@@ -788,6 +816,119 @@ export function stageScanDraftJpegOutput(
     'mobile_scan_draft_stage_jpeg_output',
     args,
   )
+}
+
+/** One run of a PDF written on disk: literal bytes, or a whole staged picture. */
+export type ScanPdfOutputPart =
+  { readonly bytes: Uint8Array } | { readonly pageId: string; readonly sizeBytes: number }
+
+export interface ScanDraftStagedPdfPage {
+  readonly sessionId: string
+  readonly pageId: string
+  readonly sizeBytes: number
+  /** The first bytes of the picture. */
+  readonly head: Uint8Array
+}
+
+/**
+ * Stages the bytes `renderScanDraftPage` would answer on disk, for a PDF whose pictures are
+ * put in there. Answers null when the page is not a JPEG (nothing is staged then).
+ */
+export async function stageScanDraftPdfPage(
+  client: MobileClient,
+  payload: {
+    readonly draftId: string
+    readonly pageId: string
+    readonly quality?: ScanQuality
+    readonly sessionId?: string
+    readonly headBytes: number
+  },
+): Promise<ScanDraftStagedPdfPage | null> {
+  const args: Record<string, unknown> = {
+    draftId: payload.draftId,
+    pageId: payload.pageId,
+    headBytes: payload.headBytes,
+  }
+  if (payload.quality !== undefined) args.quality = payload.quality
+  if (payload.sessionId !== undefined) args.sessionId = payload.sessionId
+  const res = await invokeMobileCommand<{
+    sessionId: string | null
+    pageId: string | null
+    sizeBytes: number
+    headBase64: string
+  }>(client.transport, 'mobile_scan_draft_stage_pdf_page', args)
+  if (!res.sessionId || !res.pageId) return null
+  return {
+    sessionId: res.sessionId,
+    pageId: res.pageId,
+    sizeBytes: res.sizeBytes,
+    head: base64ToBytes(res.headBase64),
+  }
+}
+
+/** Reads more of a staged picture's start, for a header longer than the first answer held. */
+export async function readScanPageHead(
+  client: MobileClient,
+  sessionId: string,
+  pageId: string,
+  length: number,
+): Promise<Uint8Array> {
+  const res = await invokeMobileCommand<{ bytesBase64: string }>(
+    client.transport,
+    'mobile_scan_read_page_head',
+    { sessionId, pageId, length },
+  )
+  return base64ToBytes(res.bytesBase64)
+}
+
+/** Writes a PDF from literal bytes and staged pictures inside the scan session. */
+export function assembleScanPdfOutput(
+  client: MobileClient,
+  payload: {
+    readonly sessionId: string
+    readonly parts: readonly ScanPdfOutputPart[]
+    readonly sizeBytes: number
+  },
+): Promise<ScanStagedPageResult> {
+  return invokeMobileCommand<ScanStagedPageResult>(
+    client.transport,
+    'mobile_scan_assemble_pdf_output',
+    {
+      sessionId: payload.sessionId,
+      sizeBytes: payload.sizeBytes,
+      parts: payload.parts.map((part) =>
+        'bytes' in part
+          ? { bytesBase64: bytesToBase64(part.bytes) }
+          : { pageId: part.pageId, sizeBytes: part.sizeBytes },
+      ),
+    },
+  )
+}
+
+/** Reads a finished output of the scan session as raw bytes, for opening it in an editor. */
+export async function readScanOutput(
+  client: MobileClient,
+  sessionId: string,
+  pageId: string,
+): Promise<Uint8Array> {
+  const raw = await invokeMobileCommand<ArrayBuffer | Uint8Array | number[]>(
+    client.transport,
+    'mobile_scan_read_output',
+    { sessionId, pageId },
+  )
+  return raw instanceof Uint8Array ? raw : new Uint8Array(raw)
+}
+
+/** Leaves a line in the device log: this PDF was built whole in WebView memory. */
+export function noteScanPdfFallback(
+  client: MobileClient,
+  pages: number,
+  reason: string,
+): Promise<{ ok: boolean }> {
+  return invokeMobileCommand<{ ok: boolean }>(client.transport, 'mobile_scan_note_pdf_fallback', {
+    pages,
+    reason,
+  })
 }
 
 /** Reads the untouched original source image bytes for re-cropping. */

@@ -46,6 +46,7 @@ export const ms = {
   homePdfSaved: 'Disimpan: {name}',
   homePdfShareFailed: 'Tidak dapat menghantar PDF.',
   homePdfSaveFailed: 'Tidak dapat menyimpan PDF.',
+  homePdfNoSpace: 'Ruang storan tidak mencukupi untuk PDF. Kosongkan sedikit ruang dan cuba lagi.',
   homePdfExportFailed: 'Tidak dapat mencipta PDF.',
   homePrintFailed: 'Tidak dapat mencetak dokumen ini.',
   homePrintProtected: 'Dokumen dilindungi tidak boleh dicetak atau dieksport sebagai PDF.',

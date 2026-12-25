@@ -18,7 +18,8 @@ export interface ScanUnavailableViewProps {
   readonly onRetry?: () => void
 }
 
-function copyFor(reason: ScanFallbackKind): {
+/** Words for one reason, shared with the notice on the review screen. */
+export function scanUnavailableCopy(reason: ScanFallbackKind): {
   readonly title: MobileStringKey
   readonly body: MobileStringKey
   readonly canRetry: boolean
@@ -65,7 +66,7 @@ function copyFor(reason: ScanFallbackKind): {
 
 export function ScanUnavailableView({ reason, onImportPhotos, onRetry }: ScanUnavailableViewProps) {
   const { t } = useMobileLocale()
-  const copy = copyFor(reason)
+  const copy = scanUnavailableCopy(reason)
   return (
     <div className="scan-unavailable" data-testid="scan-unavailable-view" data-reason={reason}>
       <EmptyState

@@ -3,6 +3,7 @@
 /* Book camera UI strings. */
 "ieum_book_camera_title" = "Book scan";
 "ieum_book_camera_close" = "Close";
+"ieum_book_camera_close_kept" = "Close. Shots kept: %1$d";
 "ieum_book_camera_done" = "Done";
 "ieum_book_camera_captured_count" = "%1$d captured";
 "ieum_book_camera_shutter" = "Capture";
@@ -10,7 +11,8 @@
 "ieum_book_camera_guide_move_farther" = "Move a little farther";
 "ieum_book_camera_guide_move_closer" = "Move a little closer";
 "ieum_book_camera_guide_hold_steady" = "Hold steady";
-"ieum_book_camera_guide_ready" = "Ready to capture";
+"ieum_book_camera_guide_ready" = "Found the page edges";
+"ieum_book_camera_guide_ready_auto" = "Hold still to capture";
 "ieum_book_camera_guide_turn_page" = "Turn to the next page";
 "ieum_book_camera_layout_label" = "Page layout";
 "ieum_book_camera_layout_single" = "Single page";
@@ -18,15 +20,20 @@
 "ieum_book_camera_layout_auto" = "Auto";
 "ieum_book_camera_mode_label" = "Capture mode";
 "ieum_book_camera_mode_page_turn" = "On page turn";
+"ieum_book_camera_mode_page_turn_desc" = "Captures when a turned page settles";
 "ieum_book_camera_mode_interval" = "Interval";
+"ieum_book_camera_mode_interval_desc" = "Captures on a timer after you press [Start]";
 "ieum_book_camera_mode_manual" = "Manual";
+"ieum_book_camera_mode_manual_desc" = "Captures only when you press the shutter or a volume button";
 "ieum_book_camera_interval_label" = "Interval";
 "ieum_book_camera_interval_seconds" = "%1$ds";
+"ieum_book_camera_interval_every" = "Every %1$ds";
 "ieum_book_camera_interval_start" = "Start";
 "ieum_book_camera_interval_pause" = "Pause";
 "ieum_book_camera_interval_resume" = "Resume";
 "ieum_book_camera_interval_countdown" = "Capturing in %1$ds";
 "ieum_book_camera_finger_label" = "Remove fingers";
+"ieum_book_camera_finger_hint" = "Removes fingers pressing near the page edges.";
 "ieum_book_camera_on" = "On";
 "ieum_book_camera_off" = "Off";
 "ieum_book_camera_order_label" = "Page order";
@@ -40,4 +47,5 @@
 "ieum_book_camera_import_photos" = "Import from photos";
 "ieum_book_camera_low_storage_title" = "Not enough storage";
 "ieum_book_camera_low_storage_body" = "Stopped capturing because storage is low. Pages captured so far are kept.";
+"ieum_book_camera_shot_failed" = "A shot could not be saved. Please take it again.";
 "ieum_book_camera_init_error" = "Could not open the camera";

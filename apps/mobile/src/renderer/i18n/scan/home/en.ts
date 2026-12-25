@@ -11,9 +11,6 @@ export const en = {
   scanHomeDraftDelete: 'Delete',
   scanHomeDraftDeleteConfirm: 'Permanently delete "{name}"? This cannot be undone.',
   scanHomeDraftDeletedToast: 'Scan bundle deleted.',
-  scanHomeEmptyTitle: 'No scans in progress.',
-  scanHomeEmptyBody:
-    'Start scanning a document or import photos above and your work will stay here.',
   scanHomeMlKitDeclinedHint:
     'Google scanner notice was declined: Document imports photos and text recognition is turned off.',
   scanStorageTitle: 'In-progress scans',
@@ -27,4 +24,15 @@ export const en = {
   scanHomeDraftDeleteBusy: 'Cannot delete a scan bundle that is open or capturing.',
   scanStorageDeleteAllPartial: 'Freed {size}. Kept {remaining} scan bundles in use.',
   scanStorageDeleteAllBusy: 'Cannot delete {remaining} scan bundles currently in use.',
+  scanHomeNewHeading: 'New scan',
+  scanHomeActionDocumentDesc: 'Capture paper pages one at a time',
+  scanHomeActionBookDesc: 'Splits open pages and flattens the curve',
+  scanHomeActionPhotosDesc: 'Pick several pictures from your library',
+  scanHomeKeepHint:
+    'Scanned pages stay on this device as a bundle, so you can close this and come back later.',
+  scanHomeDraftPageOne: '1 page',
+  scanRecovered: 'The app closed while you were scanning. Pages kept in “{name}”: {n}.',
+  scanRecoveredInsert:
+    'The app closed before the pages were inserted into the PDF. Pages kept in “{name}”: {n}.',
+  scanRecoveredUnread: 'Pages that could not be read: {n}.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -11,9 +11,6 @@ export const tr = {
   scanHomeDraftDelete: 'Sil',
   scanHomeDraftDeleteConfirm: '"{name}" kalıcı olarak silinsin mi? Bu işlem geri alınamaz.',
   scanHomeDraftDeletedToast: 'Tarama paketi silindi.',
-  scanHomeEmptyTitle: 'Devam eden tarama yok.',
-  scanHomeEmptyBody:
-    'Yukarıdan belge taramaya başlayın veya fotoğraf içe aktarın; çalışmanız burada kalır.',
   scanHomeMlKitDeclinedHint:
     'Google tarayıcı bildirimi reddedildi: Belge fotoğraf içe aktarır ve metin tanıma kapalıdır.',
   scanStorageTitle: 'Devam eden taramalar',
@@ -27,4 +24,15 @@ export const tr = {
   scanHomeDraftDeleteBusy: 'Açık olan veya çekim yapılan tarama grubu silinemez.',
   scanStorageDeleteAllPartial: '{size} boşaltıldı. Kullanımdaki {remaining} tarama grubu korundu.',
   scanStorageDeleteAllBusy: 'Şu anda kullanımda olan {remaining} tarama grubu silinemez.',
+  scanHomeNewHeading: 'Yeni tarama',
+  scanHomeActionDocumentDesc: 'Kâğıt sayfaları tek tek çekin',
+  scanHomeActionBookDesc: 'Açık iki sayfayı ayırır ve kıvrımı düzeltir',
+  scanHomeActionPhotosDesc: 'Fotoğraf arşivinizden birkaç resim seçin',
+  scanHomeKeepHint:
+    'Taranan sayfalar bu cihazda demet olarak kalır; kapatıp sonra devam edebilirsiniz.',
+  scanHomeDraftPageOne: '1 sayfa',
+  scanRecovered: 'Tarama sırasında uygulama kapandı. “{name}” içinde saklanan sayfa: {n}.',
+  scanRecoveredInsert:
+    'Uygulama, sayfalar PDF’ye eklenmeden kapandı. “{name}” içinde saklanan sayfa: {n}.',
+  scanRecoveredUnread: 'Okunamayan sayfa: {n}.',
 } as const satisfies Record<keyof typeof zh, string>

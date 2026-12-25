@@ -3,6 +3,7 @@
 /* Book camera UI strings. */
 "ieum_book_camera_title" = "סריקת ספר";
 "ieum_book_camera_close" = "סגירה";
+"ieum_book_camera_close_kept" = "סגירה. צילומים שנשמרים: %1$d";
 "ieum_book_camera_done" = "סיום";
 "ieum_book_camera_captured_count" = "צולמו %1$d";
 "ieum_book_camera_shutter" = "צילום";
@@ -10,7 +11,8 @@
 "ieum_book_camera_guide_move_farther" = "הרחק מעט";
 "ieum_book_camera_guide_move_closer" = "קרב מעט";
 "ieum_book_camera_guide_hold_steady" = "החזק יציב";
-"ieum_book_camera_guide_ready" = "מוכן לצילום";
+"ieum_book_camera_guide_ready" = "קצוות העמוד נמצאו";
+"ieum_book_camera_guide_ready_auto" = "החזיקו יציב כדי לצלם";
 "ieum_book_camera_guide_turn_page" = "הפוך לעמוד הבא";
 "ieum_book_camera_layout_label" = "פריסת עמוד";
 "ieum_book_camera_layout_single" = "עמוד אחד";
@@ -18,15 +20,20 @@
 "ieum_book_camera_layout_auto" = "אוטומטי";
 "ieum_book_camera_mode_label" = "מצב צילום";
 "ieum_book_camera_mode_page_turn" = "בהפיכת עמוד";
+"ieum_book_camera_mode_page_turn_desc" = "מצלם כשהעמוד שהפכתם מתייצב";
 "ieum_book_camera_mode_interval" = "במרווחי זמן";
+"ieum_book_camera_mode_interval_desc" = "מצלם במרווחי זמן קבועים אחרי לחיצה על [התחלה]";
 "ieum_book_camera_mode_manual" = "ידני";
+"ieum_book_camera_mode_manual_desc" = "מצלם רק בלחיצה על לחצן הצילום או על לחצן עוצמת הקול";
 "ieum_book_camera_interval_label" = "מרווח";
 "ieum_book_camera_interval_seconds" = "%1$d שנ׳";
+"ieum_book_camera_interval_every" = "כל %1$d שנ׳";
 "ieum_book_camera_interval_start" = "התחלה";
 "ieum_book_camera_interval_pause" = "השהיה";
 "ieum_book_camera_interval_resume" = "המשך";
 "ieum_book_camera_interval_countdown" = "צילום בעוד %1$d שנ׳";
 "ieum_book_camera_finger_label" = "הסרת אצבעות";
+"ieum_book_camera_finger_hint" = "מסיר אצבעות האוחזות בקצוות העמוד.";
 "ieum_book_camera_on" = "פועל";
 "ieum_book_camera_off" = "כבוי";
 "ieum_book_camera_order_label" = "סדר העמודים";
@@ -40,4 +47,5 @@
 "ieum_book_camera_import_photos" = "ייבוא מתמונות";
 "ieum_book_camera_low_storage_title" = "אין מספיק שטח אחסון";
 "ieum_book_camera_low_storage_body" = "הצילום נעצר עקב מחסור במקום פנוי. העמודים שצולמו עד כה נשמרו.";
+"ieum_book_camera_shot_failed" = "לא ניתן היה לשמור צילום אחד. צלמו שוב.";
 "ieum_book_camera_init_error" = "לא ניתן לפתוח את המצלמה";

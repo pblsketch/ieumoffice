@@ -15,13 +15,16 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::Duration;
 use tauri_plugin_ieum_mobile::fs::{
     NativeFileBridge, NativeFsError, NativeFsErrorKind, PRINT_WORK_RELATIVE_DIR, PickedFile,
     write_new_uri_from_file,
 };
 use uuid::Uuid;
 
-/// Hard upper bound for a staged PDF (32 MiB) to protect low-RAM mobile devices.
+/// Hard upper bound for a PDF handed over as bytes (32 MiB) to protect low-RAM mobile devices:
+/// the WebView holds such a PDF whole. A held PDF (`PdfStageTarget::Hold`) is written page by
+/// page and only ever read as a file, so it has no bound (decision 0271).
 pub const MAX_PRINT_PDF_BYTES: usize = 32 * 1024 * 1024;
 const PDF_MAGIC: &[u8; 5] = b"%PDF-";
 const PDF_MIME: &str = "application/pdf";
@@ -33,7 +36,16 @@ pub enum PdfStageTarget {
     Share,
     /// Writes the PDF to a new file the person picks in the system "create file" dialog.
     Save,
+    /// Keeps the PDF as a file until it is aborted; `send` prints, shares, or saves it.
+    Hold,
 }
+
+/// Folder of a held PDF under the share folder until it is first shared.
+const HELD_DIR_PREFIX: &str = "held-";
+/// Folder of a PDF another app was given: it may still be reading it.
+const SHARED_DIR_PREFIX: &str = "pdf-";
+/// A shared PDF is deleted at the first app start this long after it was made.
+const SHARED_KEEP: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Snapshot of the session facts Rust needs to enforce protection rules without holding
 /// the session mutex while doing disk I/O.
@@ -56,6 +68,11 @@ struct ActiveStage {
     parent_dir_to_clean: Option<PathBuf>,
     written: usize,
     header_checked: bool,
+    /// Another app was given this file: it is left for that app when the stage ends.
+    shared: bool,
+    /// A `send` is using the file; an abort meanwhile waits for it.
+    sending: bool,
+    aborted: bool,
 }
 
 #[derive(Default)]
@@ -84,6 +101,40 @@ impl PrintStagingService {
         }
     }
 
+    /// Removes PDFs left in the share folder: held ones of earlier runs, which nobody else has,
+    /// and shared ones old enough that the app that got them is done.
+    pub fn cleanup_stale_shared_pdfs(&self, share_dir: &Path) {
+        let Ok(entries) = std::fs::read_dir(share_dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            let old = || {
+                entry
+                    .metadata()
+                    .and_then(|meta| meta.modified())
+                    .ok()
+                    .and_then(|at| at.elapsed().ok())
+                    .is_some_and(|age| age > SHARED_KEEP)
+            };
+            if name.starts_with(HELD_DIR_PREFIX) || (name.starts_with(SHARED_DIR_PREFIX) && old()) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+
+    fn drop_held(&self) {
+        let mut guard = self.stages.lock().unwrap();
+        guard.retain(|_, stage| {
+            let done = stage.target == PdfStageTarget::Hold && !stage.sending;
+            if done {
+                cleanup_stage_files(stage);
+            }
+            !done
+        });
+    }
+
     /// Starts a chunked PDF upload for printing or sharing.
     pub fn begin(
         &self,
@@ -95,6 +146,7 @@ impl PrintStagingService {
     ) -> MobileResult<String> {
         enforce_session_printable(ctx)?;
         if let Some(expected) = expected_bytes
+            && target != PdfStageTarget::Hold
             && expected > MAX_PRINT_PDF_BYTES
         {
             return Err(MobileError::with_detail(
@@ -121,9 +173,20 @@ impl PrintStagingService {
                 (print_dir.join(format!("{stage_id}-{pdf_name}")), None)
             }
             PdfStageTarget::Share => {
-                let share_dir = dirs.share_temp_dir.join(format!("pdf-{stage_id}"));
+                let share_dir = dirs
+                    .share_temp_dir
+                    .join(format!("{SHARED_DIR_PREFIX}{stage_id}"));
                 std::fs::create_dir_all(&share_dir).map_err(io_err)?;
                 (share_dir.join(&pdf_name), Some(share_dir))
+            }
+            PdfStageTarget::Hold => {
+                // One at a time: a page that was reloaded meanwhile cannot close the last one.
+                self.drop_held();
+                let held_dir = dirs
+                    .share_temp_dir
+                    .join(format!("{HELD_DIR_PREFIX}{stage_id}"));
+                std::fs::create_dir_all(&held_dir).map_err(io_err)?;
+                (held_dir.join(&pdf_name), Some(held_dir))
             }
         };
 
@@ -141,6 +204,9 @@ impl PrintStagingService {
                 parent_dir_to_clean,
                 written: 0,
                 header_checked: false,
+                shared: false,
+                sending: false,
+                aborted: false,
             },
         );
         Ok(stage_id)
@@ -166,7 +232,7 @@ impl PrintStagingService {
         };
 
         let next_total = stage.written.saturating_add(bytes.len());
-        if next_total > MAX_PRINT_PDF_BYTES {
+        if stage.target != PdfStageTarget::Hold && next_total > MAX_PRINT_PDF_BYTES {
             let removed = guard.remove(stage_id).expect("checked above");
             cleanup_stage_files(&removed);
             return Err(MobileError::with_detail(
@@ -271,9 +337,28 @@ impl PrintStagingService {
                 .share_file_from_path(&stage.path, &stage.suggested_name, PDF_MIME)
                 .map(|()| None)
                 .map_err(map_print_fs_error),
+            PdfStageTarget::Hold => {
+                cleanup_stage_files(&stage);
+                return Err(MobileError::with_detail(
+                    MobileErrorCode::InvalidArgument,
+                    "mobile.print.stageNotFound",
+                    "a held PDF is sent, not finished",
+                ));
+            }
             PdfStageTarget::Save => {
                 // The staged file is ours alone: delete it whether saving worked or not.
-                let saved = save_staged_pdf(&stage, bridge, is_original_target);
+                let work_dir = stage
+                    .path
+                    .parent()
+                    .map(Path::to_path_buf)
+                    .unwrap_or_else(std::env::temp_dir);
+                let saved = save_staged_pdf(
+                    &stage.path,
+                    &stage.suggested_name,
+                    &work_dir,
+                    bridge,
+                    is_original_target,
+                );
                 cleanup_stage_files(&stage);
                 return saved.map(Some);
             }
@@ -284,9 +369,123 @@ impl PrintStagingService {
         result
     }
 
-    /// Cancels an in-flight stage and deletes its temporary file.
+    /// Prints, shares, or saves a held PDF from its file, without loading it. Printing takes the
+    /// file and ends the hold; after sharing or saving it can be sent again. Returns the picked
+    /// file name for `Save`.
+    pub fn send(
+        &self,
+        stage_id: &str,
+        session_id: &str,
+        target: PdfStageTarget,
+        bridge: &dyn NativeFileBridge,
+        is_original_target: &dyn Fn(&PickedFile) -> bool,
+    ) -> MobileResult<Option<String>> {
+        let (path, name) = {
+            let mut guard = self.stages.lock().unwrap();
+            let stage = guard
+                .get_mut(stage_id)
+                .filter(|s| {
+                    s.session_id == session_id && s.target == PdfStageTarget::Hold && !s.sending
+                })
+                .ok_or_else(|| {
+                    MobileError::with_detail(
+                        MobileErrorCode::InvalidArgument,
+                        "mobile.print.stageNotFound",
+                        "unknown, mismatched, or busy held PDF",
+                    )
+                })?;
+            if !stage.header_checked {
+                return Err(MobileError::with_detail(
+                    MobileErrorCode::InvalidArgument,
+                    "mobile.print.invalidPdf",
+                    "held PDF is empty or missing a PDF header",
+                ));
+            }
+            if target == PdfStageTarget::Share && !stage.shared {
+                // Its folder is no longer ours alone. The name stays from now on: the other app
+                // may read it again, and sharing twice gives the same file.
+                share_folder_of(stage)?;
+            }
+            stage.sending = true;
+            (stage.path.clone(), stage.suggested_name.clone())
+        };
+        let result = self.send_file(&path, &name, target, bridge, is_original_target);
+        let ended = {
+            let mut guard = self.stages.lock().unwrap();
+            let done = guard.get_mut(stage_id).is_some_and(|stage| {
+                stage.sending = false;
+                stage.aborted || target == PdfStageTarget::Print
+            });
+            if done { guard.remove(stage_id) } else { None }
+        };
+        if let Some(stage) = ended {
+            cleanup_stage_files(&stage);
+        }
+        result
+    }
+
+    fn send_file(
+        &self,
+        path: &Path,
+        name: &str,
+        target: PdfStageTarget,
+        bridge: &dyn NativeFileBridge,
+        is_original_target: &dyn Fn(&PickedFile) -> bool,
+    ) -> MobileResult<Option<String>> {
+        let print_dir = bridge
+            .native_dirs()
+            .map_err(|e| {
+                MobileError::with_detail(
+                    MobileErrorCode::InternalError,
+                    "mobile.fs.ioError",
+                    e.detail,
+                )
+            })?
+            .cache_dir
+            .join(PRINT_WORK_RELATIVE_DIR);
+        std::fs::create_dir_all(&print_dir).map_err(io_err)?;
+        match target {
+            PdfStageTarget::Share => bridge
+                .share_file_from_path(path, name, PDF_MIME)
+                .map(|()| None)
+                .map_err(map_print_fs_error),
+            PdfStageTarget::Save => {
+                save_staged_pdf(path, name, &print_dir, bridge, is_original_target).map(Some)
+            }
+            PdfStageTarget::Print => {
+                // The system prints from the print folder and deletes the file when it is done.
+                let dest = print_dir.join(format!("{}-{name}", Uuid::new_v4()));
+                std::fs::rename(path, &dest).map_err(io_err)?;
+                let printed = bridge
+                    .print_pdf_from_path(&dest, name)
+                    .map(|()| None)
+                    .map_err(map_print_fs_error);
+                if printed.is_err() {
+                    let _ = std::fs::remove_file(&dest);
+                }
+                printed
+            }
+            PdfStageTarget::Hold => Err(MobileError::with_detail(
+                MobileErrorCode::InvalidArgument,
+                "mobile.print.stageNotFound",
+                "a held PDF can be printed, shared, or saved",
+            )),
+        }
+    }
+
+    /// Cancels an in-flight stage and deletes its temporary file, unless another app was given
+    /// it (`cleanup_stale_shared_pdfs` deletes that one later). A file being sent goes after that.
     pub fn abort(&self, stage_id: &str) {
-        let removed = self.stages.lock().unwrap().remove(stage_id);
+        let removed = {
+            let mut guard = self.stages.lock().unwrap();
+            match guard.get_mut(stage_id) {
+                Some(stage) if stage.sending => {
+                    stage.aborted = true;
+                    None
+                }
+                _ => guard.remove(stage_id),
+            }
+        };
         if let Some(stage) = removed {
             cleanup_stage_files(&stage);
         }
@@ -389,12 +588,14 @@ pub fn pdf_bytes_have_encrypt_dict(bytes: &[u8]) -> bool {
 /// Asks for a new file through the system "create file" dialog and streams the staged PDF
 /// into it. Returns the name the person picked (or the suggested one if none is reported).
 fn save_staged_pdf(
-    stage: &ActiveStage,
+    path: &Path,
+    suggested_name: &str,
+    work_dir: &Path,
     bridge: &dyn NativeFileBridge,
     is_original_target: &dyn Fn(&PickedFile) -> bool,
 ) -> MobileResult<String> {
     let picked = bridge
-        .create_save_file(&stage.suggested_name, PDF_MIME)
+        .create_save_file(suggested_name, PDF_MIME)
         .map_err(map_print_fs_error)?;
     if is_original_target(&picked) {
         return Err(MobileError::with_detail(
@@ -403,15 +604,10 @@ fn save_staged_pdf(
             "the picked file is the open document; a PDF copy must go to a new file",
         ));
     }
-    let work_dir = stage
-        .path
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(std::env::temp_dir);
-    write_new_uri_from_file(bridge, &picked.uri, &stage.path, &work_dir)
+    write_new_uri_from_file(bridge, &picked.uri, path, work_dir)
         .map_err(map_print_fs_error)?;
     Ok(if picked.name.trim().is_empty() {
-        stage.suggested_name.clone()
+        suggested_name.to_string()
     } else {
         picked.name
     })
@@ -481,14 +677,55 @@ pub fn sanitize_pdf_name(raw: &str) -> String {
     format!("{stem}.pdf")
 }
 
+/// Moves a held PDF to the folder of files other apps were given.
+fn share_folder_of(stage: &mut ActiveStage) -> MobileResult<()> {
+    let from = stage.parent_dir_to_clean.clone();
+    let moved = from.as_deref().and_then(|dir| {
+        let id = dir.file_name()?.to_str()?.strip_prefix(HELD_DIR_PREFIX)?;
+        Some((
+            dir.with_file_name(format!("{SHARED_DIR_PREFIX}{id}")),
+            stage.path.file_name()?.to_owned(),
+        ))
+    });
+    if let (Some(dir), Some((shared_dir, file))) = (from, moved) {
+        std::fs::rename(&dir, &shared_dir).map_err(io_err)?;
+        stage.path = shared_dir.join(file);
+        stage.parent_dir_to_clean = Some(shared_dir);
+    }
+    stage.shared = true;
+    Ok(())
+}
+
 fn cleanup_stage_files(stage: &ActiveStage) {
+    if stage.shared {
+        return;
+    }
     let _ = std::fs::remove_file(&stage.path);
     if let Some(dir) = &stage.parent_dir_to_clean {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
 
+/// The person can only act on a full device when told so.
+fn no_space(detail: impl Into<String>) -> MobileError {
+    MobileError::with_detail(MobileErrorCode::InternalError, "mobile.fs.noSpace", detail)
+}
+
+/// Whether a native write failed because the device is full (Android `ENOSPC`, Cocoa 640).
+fn says_no_space(detail: &str) -> bool {
+    let detail = detail.to_ascii_lowercase();
+    ["enospc", "no space left", "code=640", "(os error 28)"]
+        .iter()
+        .any(|sign| detail.contains(sign))
+}
+
 fn io_err(e: std::io::Error) -> MobileError {
+    if matches!(
+        e.kind(),
+        std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded
+    ) {
+        return no_space(e.to_string());
+    }
     MobileError::with_detail(MobileErrorCode::InternalError, "mobile.fs.ioError", e.to_string())
 }
 
@@ -509,6 +746,7 @@ fn map_print_fs_error(err: NativeFsError) -> MobileError {
             "mobile.fs.readOnlyUri",
             err.detail,
         ),
+        NativeFsErrorKind::IoError if says_no_space(&err.detail) => no_space(err.detail),
         NativeFsErrorKind::IoError => MobileError::with_detail(
             MobileErrorCode::InternalError,
             "mobile.fs.ioError",
@@ -996,6 +1234,169 @@ mod tests {
                 .unwrap();
             assert_eq!(saved, None);
         }
+    }
+
+    fn held(
+        svc: &PrintStagingService,
+        ctx: &PrintSessionContext,
+        bridge: &dyn NativeFileBridge,
+    ) -> String {
+        let id = svc
+            .begin(ctx, "long report.hwpx", PdfStageTarget::Hold, None, bridge)
+            .unwrap();
+        svc.append(&id, &B64.encode(sample_pdf())).unwrap();
+        id
+    }
+
+    fn names_in(dir: &Path) -> Vec<String> {
+        std::fs::read_dir(dir)
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn a_held_pdf_has_no_size_bound() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = HostFileBridge::new();
+        bridge.set_cache_dir(tmp.path());
+        let svc = PrintStagingService::new();
+        let ctx = make_ctx(MobileDocFormat::Hwp, false, false);
+        let id = svc
+            .begin(&ctx, "a.hwp", PdfStageTarget::Hold, Some(MAX_PRINT_PDF_BYTES * 2), &bridge)
+            .unwrap();
+        svc.append(&id, &B64.encode(sample_pdf())).unwrap();
+        let chunk = B64.encode(vec![b' '; 3 * 1024 * 1024]);
+        let mut written = 0;
+        for _ in 0..12 {
+            written = svc.append(&id, &chunk).unwrap();
+        }
+        assert!(written > MAX_PRINT_PDF_BYTES);
+        svc.abort(&id);
+        assert!(names_in(&tmp.path().join("shared")).is_empty());
+
+        // The same amount as bytes for one target is still refused.
+        let id = svc.begin(&ctx, "a.hwp", PdfStageTarget::Share, None, &bridge).unwrap();
+        svc.append(&id, &B64.encode(sample_pdf())).unwrap();
+        let refused = (0..12).find_map(|_| svc.append(&id, &chunk).err()).unwrap();
+        assert_eq!(refused.message_key, "mobile.print.tooLarge");
+    }
+
+    #[test]
+    fn a_held_pdf_is_saved_and_shared_more_than_once_and_left_for_the_app_that_got_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = SaveDialogBridge::new(tmp.path(), false, None);
+        let svc = PrintStagingService::new();
+        let ctx = make_ctx(MobileDocFormat::Hwpx, false, false);
+        let id = held(&svc, &ctx, &bridge);
+        let shared_dir = tmp.path().join("shared");
+        assert_eq!(names_in(&shared_dir), vec![format!("held-{id}")]);
+
+        for _ in 0..2 {
+            let saved = svc
+                .send(&id, "sess-1", PdfStageTarget::Save, &bridge, &|_| false)
+                .unwrap();
+            assert_eq!(saved.as_deref(), Some("long report.pdf"));
+            let uri = bridge.picked_uris.lock().unwrap().last().unwrap().clone();
+            assert_eq!(bridge.inner.read_stored_uri(&uri).unwrap(), sample_pdf());
+        }
+        assert!(print_dir_is_empty(tmp.path()));
+
+        for _ in 0..2 {
+            svc.send(&id, "sess-1", PdfStageTarget::Share, &bridge, &|_| false)
+                .unwrap();
+            let shared = bridge.inner.last_shared_meta().unwrap();
+            assert_eq!((shared.0.as_str(), shared.2), ("long report.pdf", sample_pdf()));
+        }
+        svc.abort(&id);
+        assert_eq!(names_in(&shared_dir), vec![format!("pdf-{id}")]);
+        assert!(svc.send(&id, "sess-1", PdfStageTarget::Save, &bridge, &|_| false).is_err());
+    }
+
+    #[test]
+    fn closing_an_unshared_held_pdf_deletes_it_and_printing_takes_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = HostFileBridge::new();
+        bridge.set_cache_dir(tmp.path());
+        let svc = PrintStagingService::new();
+        let ctx = make_ctx(MobileDocFormat::Hwp, false, false);
+        let shared_dir = tmp.path().join("shared");
+
+        let id = held(&svc, &ctx, &bridge);
+        svc.abort(&id);
+        assert!(names_in(&shared_dir).is_empty());
+
+        let id = held(&svc, &ctx, &bridge);
+        svc.send(&id, "sess-1", PdfStageTarget::Print, &bridge, &|_| false)
+            .unwrap();
+        assert_eq!(bridge.printed_pdfs().last().unwrap().1, sample_pdf());
+        assert!(names_in(&shared_dir).is_empty());
+        assert!(print_dir_is_empty(tmp.path()));
+    }
+
+    #[test]
+    fn a_held_pdf_belongs_to_its_session_and_never_replaces_the_original() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = SaveDialogBridge::new(tmp.path(), false, None);
+        let svc = PrintStagingService::new();
+        let locked = make_ctx(MobileDocFormat::Hwp, true, false);
+        let refused = svc
+            .begin(&locked, "a.hwp", PdfStageTarget::Hold, None, &bridge)
+            .unwrap_err();
+        assert_eq!(refused.code, MobileErrorCode::PasswordProtected);
+
+        let ctx = make_ctx(MobileDocFormat::Hwp, false, false);
+        let id = held(&svc, &ctx, &bridge);
+        assert!(svc.send(&id, "other", PdfStageTarget::Save, &bridge, &|_| false).is_err());
+        let same = svc
+            .send(&id, "sess-1", PdfStageTarget::Save, &bridge, &|_| true)
+            .unwrap_err();
+        assert_eq!(same.message_key, "mobile.saveAs.sameAsOriginal");
+        // It is still there for another try.
+        svc.send(&id, "sess-1", PdfStageTarget::Save, &bridge, &|_| false)
+            .unwrap();
+    }
+
+    #[test]
+    fn the_next_start_deletes_held_pdfs_and_keeps_ones_just_shared() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = HostFileBridge::new();
+        bridge.set_cache_dir(tmp.path());
+        let svc = PrintStagingService::new();
+        let ctx = make_ctx(MobileDocFormat::Hwp, false, false);
+        let dropped = held(&svc, &ctx, &bridge);
+        let given = held(&svc, &ctx, &bridge);
+        svc.send(&given, "sess-1", PdfStageTarget::Share, &bridge, &|_| false)
+            .unwrap();
+        // A new one takes the place of the last.
+        let left = held(&svc, &ctx, &bridge);
+        assert!(svc.append(&dropped, "").is_err());
+        let shared_dir = tmp.path().join("shared");
+        std::fs::create_dir_all(shared_dir.join("orig-1")).unwrap();
+        assert_eq!(names_in(&shared_dir).len(), 3);
+
+        PrintStagingService::new().cleanup_stale_shared_pdfs(&shared_dir);
+        let mut rest = names_in(&shared_dir);
+        rest.sort();
+        assert_eq!(rest, vec!["orig-1".to_string(), format!("pdf-{given}")]);
+        assert!(!rest.contains(&format!("held-{left}")));
+    }
+
+    #[test]
+    fn a_full_device_is_told_apart() {
+        let full = io_err(std::io::Error::from(std::io::ErrorKind::StorageFull));
+        assert_eq!(full.message_key, "mobile.fs.noSpace");
+        let native = NativeFsError::new(
+            NativeFsErrorKind::IoError,
+            "write failed: ENOSPC (No space left on device)",
+        );
+        assert_eq!(map_print_fs_error(native).message_key, "mobile.fs.noSpace");
+        let other = NativeFsError::new(NativeFsErrorKind::IoError, "write failed: EIO");
+        assert_eq!(map_print_fs_error(other).message_key, "mobile.fs.ioError");
     }
 
     #[test]

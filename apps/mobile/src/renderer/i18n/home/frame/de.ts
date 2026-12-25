@@ -47,6 +47,8 @@ export const de = {
   homePdfSaved: 'Gespeichert: {name}',
   homePdfShareFailed: 'PDF konnte nicht gesendet werden.',
   homePdfSaveFailed: 'PDF konnte nicht gespeichert werden.',
+  homePdfNoSpace:
+    'Für die PDF-Datei ist nicht genügend Speicherplatz frei. Geben Sie Speicherplatz frei und versuchen Sie es erneut.',
   homePdfExportFailed: 'PDF konnte nicht erstellt werden.',
   homePrintFailed: 'Dieses Dokument konnte nicht gedruckt werden.',
   homePrintProtected: 'Geschützte Dokumente können nicht gedruckt oder als PDF exportiert werden.',

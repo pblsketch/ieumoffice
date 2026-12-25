@@ -381,6 +381,14 @@
 - **다른 이름으로 저장하는 중에 다른 문서를 열었더니 그 문서를 저장할 수 없다.** 앱 뒷단(Rust)은 다른 이름으로 저장이 끝날 때 새 파일을 열린 문서의 자리에 넣는다. → 문서를 떠날 때 다른 이름으로 저장을 10초(`App.tsx`의 `SAVE_AS_WAIT_MS`)까지 기다린다. 파일 고르기 창은 답하지 않을 수 있어서 더 기다리지 않는다. 늦은 답은 버리고, 그 답이 올 때까지 뒷단의 자리를 확정하지 않는다(`documentClient.ts`, `afterSavesAs`).
 - **공유했더니 고친 글이 아니라 원래 파일이 나간다(한글).** 보호 여부를 물었는데 답이 없으면 보호 문서로 치던 코드가, 고친 글 대신 원본 파일을 공유했다. → 답이 없으면 오류다. 보호 여부를 모르는 것과 보호된 것은 다르다(`packages/mobile-bridge/src/hwp/index.ts`의 `isProtected`).
 
+## 모바일 메모리와 꺼짐
+
+- **쪽이 많은 결과를 저장·공유할 때 웹뷰 메모리가 쪽 수의 몇 배로 커진다.** 바이트를 base64로 바꾸고 다시 JSON 글 하나로 만들어 다리를 건넌다. 70MB PDF 하나에 1.8GB까지 갔다(PC Chromium, 쪽당 약 2.3MB인 30쪽). → 큰 결과는 디스크에 두고 이름만 넘긴다. 바이트가 꼭 필요하면 `tauri::ipc::Response`로 받는다.
+- **웹뷰의 화면 프로세스가 죽으면 앱 전체가 꺼진다(Android), 빈 화면이 남는다(iOS).** Android는 `onRenderProcessGone`에 답하지 않으면 앱을 끝낸다. → 스캔 절의 "다시 시작한다". wry가 만드는 Kotlin은 손으로 고치지 않고 `WRY_<파일>_CLASS_EXTENSION`을 쓴다.
+- **다른 앱의 화면(스캐너, 고르기 창)을 띄운 동안 앱이 내려가면 결과를 잃는다.** `ActivityResultRegistry`는 같은 열쇠로 다시 등록한 쪽에 결과를 준다. 열쇠에 실행 중에 세는 수를 넣으면 다시 시작한 앱이 받지 못하고, 수가 처음부터 다시 세어져 다음 실행이 옛 결과를 받기도 한다. → 결과를 꼭 받아야 하면 고정된 열쇠, 받을 필요가 없으면 겹치지 않는 열쇠를 쓴다.
+- **스캐너에서 [다음]을 누르면 앱이 꺼지고 찍은 쪽이 모두 사라진다(Android, 앱이 스캐너 뒤에서 내려간 경우).** `MlKitContext has not been initialized`. 스캐너 결과는 우리 앱 안의 ML Kit 창(`GmsDocumentScanningDelegateActivity`)을 거쳐 온다. 앱이 내려갔으면 시스템이 새 프로세스를 띄워 `MainActivity`보다 그 창을 먼저 만드는데, 그 생성자가 초기화되지 않은 ML Kit을 부른다. 우리는 `MlKitInitProvider`를 빼 두었으므로 아무도 초기화하지 않는다. → `ScannerReturn.kt`가 그 창을 만들기 바로 전에만 초기화한다. 늦게 초기화하는 라이브러리가 자기 Activity나 Service를 매니페스트에 더하면, 그것이 새 프로세스에서 맨 먼저 만들어질 때도 되는지 본다(`adb shell am kill <앱>`으로 재현).
+- **모바일에서 그림을 만드는 일마다 4초씩 멈춘 듯 기다린다(Android: 스캔본 글자 인식, 한글·워드 PDF 내보내기).** 화면에 움직이는 것이 없으면 `canvas.toBlob`이 그림 크기와 상관없이 4.0초 걸린다(Galaxy S21, 웹뷰 159). 화면 쪽 `OffscreenCanvas.convertToBlob`도 같다. 인코딩이 한가할 때 하는 일로 잡히는데 그릴 것이 없으면 그때가 오지 않아, 시간 초과로만 시작하는 것으로 보인다. PC Chromium에서는 나타나지 않는다. → 끝날 때까지 `requestAnimationFrame`을 이어 거는 `canvasToBlob`(`apps/mobile/src/renderer/tools/engine/canvasBlob.ts`)을 쓴다. 같은 기기에서 0.08초였다. 워커의 `convertToBlob`(0.16초)은 괜찮다. 앱이 뒤로 가 있으면 프레임이 오지 않아 전처럼 4초 뒤에 끝난다. `toBlob`이 PC 코드 안에 있으면 그 호출을 `withFrames`로 감싼다(마인드맵의 저장과 내보내기). 아직 감싸지 않은 곳은 `docs/tracking/findings.md`에 있다.
+
 ## 업데이트
 
 - **"다시 시작 및 설치" 뒤 앱이 꺼졌는데 새 버전이 깔리지 않았다.** 조용한 NSIS 설치 프로그램은 모든 사용자용 설치의 관리자 승인을 받지 못했거나, 설치 폴더의 프로세스(관리자 권한으로 띄운 앱 등)를 끝내지 못하면 창 없이 끝난다. → 다음 실행이 `update-install-attempt.json`으로 알아채고 한 번 더 시도하게 한다(결정 0071). 신고자에게는 `%APPDATA%\IeumOffice\update-log.txt`를 받는다. 기록에는 앱이 무엇을 띄웠는지까지만 있고, 설치 프로그램 안에서 일어난 일은 없다. 새 버전의 실행 줄 끝에 `, reopened by the installer`가 있으면 설치 프로그램이 앱을 다시 연 것이고, 없으면 사용자가 직접 켠 것이다.

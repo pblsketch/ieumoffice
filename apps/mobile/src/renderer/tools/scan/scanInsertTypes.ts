@@ -11,6 +11,9 @@ export interface ScanInsertReadyPayload {
   /** Effective OCR toggle initialized from remembered output prefs (and gated by device support). */
   readonly ocrEnabled: boolean
   readonly ocrAllowed: boolean
+  /** Why text recognition is off or limited, for the switch where the place is chosen. */
+  readonly ios15LatinOnly?: boolean
+  readonly mlKitBypassed?: boolean
   readonly preferredLangs: readonly string[]
   readonly quality: ScanQuality
   /**

@@ -1,7 +1,7 @@
 import type { zh } from './zh'
 
 export const id = {
-  scanBookTabSource: 'Sumber',
+  scanBookTabSource: 'Buku',
   scanBookKindLabel: 'Jenis pemrosesan',
   scanBookKindDocument: 'Dokumen',
   scanBookKindBook: 'Buku',
@@ -13,13 +13,12 @@ export const id = {
   scanBookOrderRightFirst: 'Kanan dulu',
   scanBookFingerTitle: 'Hapus jari',
   scanBookFingerHint: 'Menghapus jari yang menekan tepi halaman.',
-  scanBookSplitLabel: 'Garis pemisah',
-  scanBookSplitAdjust: 'Sesuaikan garis pemisah',
-  scanBookSplitApply: 'Terapkan pemisah',
-  scanBookSplitReset: 'Tengah',
   scanBookSplitHandleTop: 'Pegangan atas garis pemisah',
   scanBookSplitHandleCenter: 'Pegangan tengah garis pemisah',
   scanBookSplitHandleBottom: 'Pegangan bawah garis pemisah',
   scanBookErrPermissionDenied:
     'Izin kamera diperlukan. Izinkan akses kamera di pengaturan perangkat.',
+  scanBookScope: 'Berlaku untuk halaman {a} dan {b} yang berasal dari foto ini.',
+  scanBookApply: 'Terapkan',
+  scanSplitCenter: 'Garis ke tengah',
 } as const satisfies Record<keyof typeof zh, string>

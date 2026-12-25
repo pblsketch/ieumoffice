@@ -47,6 +47,7 @@ export const hi = {
   homePdfSaved: 'सहेजा गया: {name}',
   homePdfShareFailed: 'PDF भेजा नहीं जा सका।',
   homePdfSaveFailed: 'PDF सहेजा नहीं जा सका।',
+  homePdfNoSpace: 'PDF के लिए पर्याप्त स्टोरेज नहीं है। कुछ जगह खाली करके फिर से कोशिश करें।',
   homePdfExportFailed: 'PDF नहीं बनाया जा सका।',
   homePrintFailed: 'यह दस्तावेज़ प्रिंट नहीं किया जा सका।',
   homePrintProtected: 'सुरक्षित दस्तावेज़ प्रिंट या PDF के रूप में एक्सपोर्ट नहीं किए जा सकते।',

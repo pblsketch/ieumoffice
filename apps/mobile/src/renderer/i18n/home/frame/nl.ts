@@ -47,6 +47,8 @@ export const nl = {
   homePdfSaved: 'Opgeslagen: {name}',
   homePdfShareFailed: 'Kan de PDF niet verzenden.',
   homePdfSaveFailed: 'Kan de PDF niet opslaan.',
+  homePdfNoSpace:
+    'Er is niet genoeg opslagruimte voor de PDF. Maak ruimte vrij en probeer het opnieuw.',
   homePdfExportFailed: 'Kan geen PDF maken.',
   homePrintFailed: 'Kan dit document niet afdrukken.',
   homePrintProtected: 'Beveiligde documenten kunnen niet worden afgedrukt of als PDF geëxporteerd.',

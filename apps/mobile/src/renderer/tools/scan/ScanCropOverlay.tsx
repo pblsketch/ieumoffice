@@ -6,9 +6,10 @@
  * active corner while dragging, and supports keyboard nudging for accessibility.
  */
 import type { ScanQuad } from '@genoffice/mobile-bridge/scan'
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { Button } from '../../ds'
 import { useMobileLocale, type MobileStringKey } from '../../i18n'
+import { usePictureStage } from './pictureStage'
 
 export type CropCornerKey = 'topLeft' | 'topRight' | 'bottomRight' | 'bottomLeft'
 
@@ -24,6 +25,12 @@ export const FULL_FRAME_QUAD: ScanQuad = {
   topRight: { x: 1, y: 0 },
   bottomRight: { x: 1, y: 1 },
   bottomLeft: { x: 0, y: 1 },
+}
+
+function isFullFrame(quad: ScanQuad): boolean {
+  return CORNERS.every(
+    ({ key }) => quad[key].x === FULL_FRAME_QUAD[key].x && quad[key].y === FULL_FRAME_QUAD[key].y,
+  )
 }
 
 const MIN_QUAD_AREA = 0.01
@@ -130,6 +137,7 @@ export function ScanCropOverlay({
 }: ScanCropOverlayProps) {
   const { t } = useMobileLocale()
   const stageRef = useRef<HTMLDivElement | null>(null)
+  const { wrapRef, stageStyle, onPictureLoad } = usePictureStage(imageWidth, imageHeight)
   const [quad, setQuad] = useState<ScanQuad>(initialQuad)
   const [activeCorner, setActiveCorner] = useState<CropCornerKey | null>(null)
 
@@ -188,8 +196,6 @@ export function ScanCropOverlay({
   ].join(' ')
 
   const activePoint = activeCorner ? quad[activeCorner] : null
-  const aspectStyle: CSSProperties =
-    imageWidth > 0 && imageHeight > 0 ? { aspectRatio: `${imageWidth} / ${imageHeight}` } : {}
 
   // Place the loupe in the upper corner opposite the active handle so the finger never blocks it.
   const loupeSideClass =
@@ -197,13 +203,14 @@ export function ScanCropOverlay({
 
   return (
     <div className="scan-crop-workspace" data-testid="scan-crop-overlay">
-      <div className="scan-crop-stage-wrap">
-        <div ref={stageRef} className="scan-crop-stage" style={aspectStyle}>
+      <div ref={wrapRef} className="scan-crop-stage-wrap">
+        <div ref={stageRef} className="scan-crop-stage" style={stageStyle}>
           <img
             src={imageUrl}
             alt=""
             className="scan-crop-source-img"
             draggable={false}
+            onLoad={onPictureLoad}
             data-testid="scan-crop-source-img"
           />
           <svg
@@ -245,20 +252,33 @@ export function ScanCropOverlay({
               aria-hidden="true"
               data-testid="scan-crop-loupe"
             >
-              <div
-                className="scan-crop-loupe-img"
-                style={{
-                  backgroundImage: `url("${imageUrl}")`,
-                  backgroundPosition: `${activePoint.x * 100}% ${activePoint.y * 100}%`,
-                }}
-              />
+              {/* The picture twice as large as on the stage, its dragged point at the cross. */}
+              <div className="scan-crop-loupe-zoom" style={stageStyle}>
+                <img
+                  src={imageUrl}
+                  alt=""
+                  className="scan-crop-loupe-img"
+                  draggable={false}
+                  style={{
+                    transform: `translate(${-activePoint.x * 100}%, ${-activePoint.y * 100}%)`,
+                  }}
+                />
+              </div>
               <span className="scan-crop-loupe-crosshair" />
             </div>
           )}
         </div>
       </div>
 
-      <div className="scan-crop-actions">
+      <div className="scan-stage-actions">
+        <Button
+          variant="ghost"
+          disabled={disabled || isFullFrame(quad)}
+          onClick={() => setQuad(FULL_FRAME_QUAD)}
+          data-testid="scan-crop-whole"
+        >
+          {t('scanCropWhole')}
+        </Button>
         <Button
           variant="secondary"
           disabled={disabled}

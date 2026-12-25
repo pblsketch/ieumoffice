@@ -2388,7 +2388,7 @@ export interface AgentPluginSurface {
     options?: AgentChangeOptions,
   ): AgentEditStyleResult
   /** pages for printing from `from`, as many as are drawn in about two seconds */
-  printPages(from: number): AgentPrintPages
+  printPages(from: number, options?: { textLayout?: boolean }): AgentPrintPages
   /** once the start-up look at the PC's fonts is over: whether print can use the screen's fonts */
   printFontsReady(): Promise<boolean>
   /** each page's size as the print path lays it out, from `from`, measured for about two seconds */
@@ -2654,7 +2654,8 @@ export interface AgentPluginSurface {
 export interface AgentPrintPages {
   pageCount: number
   from: number
-  pages: { svg: string; width: number; height: number }[]
+  /** `textLayout` (the engine's JSON) only when asked for; it also holds text no page draws */
+  pages: { svg: string; width: number; height: number; textLayout?: string }[]
 }
 
 /** Page sizes in CSS pixels as the print path lays the pages out, from page `from`. */

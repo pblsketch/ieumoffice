@@ -54,6 +54,7 @@ const ANDROID_DIR_FOR_LANG: Record<Lang, string> = {
 const CAMERA_KEY_PAIRS: readonly (readonly [string, string])[] = [
   ['scanCameraTitle', 'ieum_book_camera_title'],
   ['scanCameraClose', 'ieum_book_camera_close'],
+  ['scanCameraCloseKept', 'ieum_book_camera_close_kept'],
   ['scanCameraDone', 'ieum_book_camera_done'],
   ['scanCameraCapturedCount', 'ieum_book_camera_captured_count'],
   ['scanCameraShutter', 'ieum_book_camera_shutter'],
@@ -62,6 +63,7 @@ const CAMERA_KEY_PAIRS: readonly (readonly [string, string])[] = [
   ['scanCameraGuideMoveCloser', 'ieum_book_camera_guide_move_closer'],
   ['scanCameraGuideHoldSteady', 'ieum_book_camera_guide_hold_steady'],
   ['scanCameraGuideReady', 'ieum_book_camera_guide_ready'],
+  ['scanCameraGuideReadyAuto', 'ieum_book_camera_guide_ready_auto'],
   ['scanCameraGuideTurnPage', 'ieum_book_camera_guide_turn_page'],
   ['scanCameraLayoutLabel', 'ieum_book_camera_layout_label'],
   ['scanCameraLayoutSingle', 'ieum_book_camera_layout_single'],
@@ -69,15 +71,20 @@ const CAMERA_KEY_PAIRS: readonly (readonly [string, string])[] = [
   ['scanCameraLayoutAuto', 'ieum_book_camera_layout_auto'],
   ['scanCameraModeLabel', 'ieum_book_camera_mode_label'],
   ['scanCameraModePageTurn', 'ieum_book_camera_mode_page_turn'],
+  ['scanCameraModePageTurnDesc', 'ieum_book_camera_mode_page_turn_desc'],
   ['scanCameraModeInterval', 'ieum_book_camera_mode_interval'],
+  ['scanCameraModeIntervalDesc', 'ieum_book_camera_mode_interval_desc'],
   ['scanCameraModeManual', 'ieum_book_camera_mode_manual'],
+  ['scanCameraModeManualDesc', 'ieum_book_camera_mode_manual_desc'],
   ['scanCameraIntervalLabel', 'ieum_book_camera_interval_label'],
   ['scanCameraIntervalSeconds', 'ieum_book_camera_interval_seconds'],
+  ['scanCameraIntervalEvery', 'ieum_book_camera_interval_every'],
   ['scanCameraIntervalStart', 'ieum_book_camera_interval_start'],
   ['scanCameraIntervalPause', 'ieum_book_camera_interval_pause'],
   ['scanCameraIntervalResume', 'ieum_book_camera_interval_resume'],
   ['scanCameraIntervalCountdown', 'ieum_book_camera_interval_countdown'],
   ['scanCameraFingerLabel', 'ieum_book_camera_finger_label'],
+  ['scanCameraFingerHint', 'ieum_book_camera_finger_hint'],
   ['scanCameraOn', 'ieum_book_camera_on'],
   ['scanCameraOff', 'ieum_book_camera_off'],
   ['scanCameraOrderLabel', 'ieum_book_camera_order_label'],
@@ -91,6 +98,7 @@ const CAMERA_KEY_PAIRS: readonly (readonly [string, string])[] = [
   ['scanCameraImportPhotos', 'ieum_book_camera_import_photos'],
   ['scanCameraLowStorageTitle', 'ieum_book_camera_low_storage_title'],
   ['scanCameraLowStorageBody', 'ieum_book_camera_low_storage_body'],
+  ['scanCameraShotFailed', 'ieum_book_camera_shot_failed'],
   ['scanCameraInitError', 'ieum_book_camera_init_error'],
 ] as const
 
@@ -188,6 +196,9 @@ describe('Android book camera manifest and Gradle configuration', () => {
     )
     expect(manifest.match(/<uses-feature\b/g)?.length).toBe(2)
 
+    // without it Android never mirrors the camera for Arabic and Hebrew
+    expect(manifest).toMatch(/<application[^>]*android:supportsRtl="true"/)
+
     // BookCameraActivity is internal to the app (not exported).
     expect(manifest).toContain('com.ieumoffice.mobile.plugin.BookCameraActivity')
     expect(manifest).toMatch(
@@ -240,6 +251,17 @@ describe('Android book camera design token parity with mobile web tokens', () =>
       ['ieum_token_danger', '--danger'],
       ['ieum_token_scrim', '--m-scrim'],
     ]
+    // no dark value: paper is white in both themes
+    expect(lightColors.ieum_token_doc_paper).toBe(
+      cssColorToAndroidHex(resolveCssVar(webLightVars, '--m-doc-paper')),
+    )
+    expect(resolveCssVar(webDarkVars, '--m-doc-paper')).toBe(
+      resolveCssVar(webLightVars, '--m-doc-paper'),
+    )
+    expect(darkColors.ieum_token_doc_paper).toBeUndefined()
+    // the frame lies on the camera picture, which has no dark theme
+    expect(lightColors.ieum_token_camera_line).toBe(lightColors.ieum_token_accent)
+    expect(darkColors.ieum_token_camera_line).toBeUndefined()
 
     for (const [androidName, cssVar] of colorPairs) {
       const expectedLight = cssColorToAndroidHex(resolveCssVar(webLightVars, cssVar))
@@ -391,6 +413,51 @@ describe('Android book camera Kotlin implementation contract', () => {
     expect(activityKt).not.toContain(
       'currentSettings.captureMode == BookCameraSettingsState.MODE_PAGE_TURN ||',
     )
+  })
+
+  it('tells about every shot that was not saved', () => {
+    const activityKt = readFileSync(join(PLUGIN_KT_DIR, 'BookCameraActivity.kt'), 'utf8')
+    const saved = activityKt.slice(
+      activityKt.indexOf('override fun onImageSaved'),
+      activityKt.indexOf('override fun onError'),
+    )
+    // only a committed shot counts as saved; every other way out ends in the finally block
+    expect(saved.match(/saved = true/g)).toHaveLength(1)
+    expect(saved.indexOf('saved = true')).toBeGreaterThan(saved.indexOf('captureWriter.commit('))
+    expect(saved).toMatch(/finally \{\s+if \(!saved\) reportShotFailed\(\)\s+onCaptureSettled\(\)/)
+    const failed = activityKt.slice(activityKt.indexOf('override fun onError'))
+    expect(failed.indexOf('reportShotFailed()')).toBeLessThan(failed.indexOf('onCaptureSettled()'))
+  })
+
+  it('captures nothing by itself while the settings sheet is open', () => {
+    const activityKt = readFileSync(join(PLUGIN_KT_DIR, 'BookCameraActivity.kt'), 'utf8')
+    expect(activityKt).toMatch(/MODE_PAGE_TURN &&\s+!settingsOpen &&/)
+    const tick = activityKt.slice(activityKt.indexOf('intervalTickRunnable = object'))
+    expect(tick.indexOf('if (settingsOpen)')).toBeGreaterThan(-1)
+    expect(tick.indexOf('if (settingsOpen)')).toBeLessThan(tick.indexOf('AUTO_INTERVAL'))
+  })
+
+  it('has its base spacing before any window insets are reported', () => {
+    const activityKt = readFileSync(join(PLUGIN_KT_DIR, 'BookCameraActivity.kt'), 'utf8')
+    const insets = activityKt.slice(activityKt.indexOf('private fun applyWindowInsets()'))
+    expect(insets.indexOf('applyDockLayout()')).toBeLessThan(
+      insets.indexOf('setOnApplyWindowInsetsListener'),
+    )
+  })
+
+  it('measures storage again when the camera comes back, and lifts the block', () => {
+    const activityKt = readFileSync(join(PLUGIN_KT_DIR, 'BookCameraActivity.kt'), 'utf8')
+    const body = (name: string) =>
+      new RegExp(`fun ${name}\\(\\) \\{\\r?\\n([\\s\\S]*?)\\r?\\n    \\}\\r?\\n`).exec(
+        activityKt,
+      )?.[1] ?? ''
+    expect(body('onResume')).toContain('liftStorageBlockIfFreed()')
+    const lift = body('liftStorageBlockIfFreed')
+    const measured = lift.indexOf('!StorageGuard.hasEnoughStorage(incomingDir)) return')
+    expect(measured).toBeGreaterThan(-1)
+    expect(lift.indexOf('storageBlocked.set(false)')).toBeGreaterThan(measured)
+    expect(lift).toContain('alertBanner.visibility = View.GONE')
+    expect(lift).toContain('refreshAllControls()')
   })
 
   it('uses UI button labels [Document]/[Book] in camera docs and removes internal task IDs', async () => {

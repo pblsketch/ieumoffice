@@ -183,8 +183,11 @@ vi.mock('node:child_process', async (original) => {
 const started = vi.fn<(program: string) => void>()
 
 const speech = new FakeSpeech()
+/** Whether this computer has room to write down a recording while it goes on. */
+const beside = vi.hoisted(() => ({ hasRoom: false }))
 vi.mock('@genoffice/speech', async (original) => ({
   ...(await original<object>()),
+  canHearBeside: () => beside.hasRoom,
   appSpeech: () =>
     Object.assign(speech, {
       setRecording: (on: boolean) => void (recordingSaid = on),
@@ -284,6 +287,7 @@ beforeEach(async () => {
   speech.begin()
   FakeRecording.running = null
   silent.recorder = false
+  beside.hasRoom = false
   letGo()
   recordingSaid = false
   vi.clearAllMocks()
@@ -472,6 +476,40 @@ describe('a recording', () => {
     await until('the writing down', () => speech.asked.length === 1)
     expect(await main.listUnsavedRecordings()).toMatchObject([{ session: recorder.session }])
     expect((await tab.load('note')).justRecorded).toBe(false)
+  })
+
+  it('that was written down while it went on has its text as soon as the voices are known', async () => {
+    beside.hasRoom = true
+    const { tab, recorder } = await recording()
+    const durationMs = 6 * 60_000
+    const audio = [{ file: 'audio/0001.opus', startMs: 0, durationMs }]
+    writeFileSync(
+      join(electron.userData, 'voice', 'sessions', recorder.session, 'session.json'),
+      JSON.stringify({ version: 1, state: 'recording', durationMs, audio, gaps: [] }),
+    )
+    const { VoiceTool } = await import('../src/main/voice-tool')
+    vi.spyOn(VoiceTool.prototype, 'measure').mockResolvedValue([durationMs])
+    speech.allow(100)
+    recorder.at(durationMs)
+    await until('a hundred seconds of text', () => speech.waits)
+    recorder.at(durationMs + 2_000)
+    await tab.ask('command', { type: 'finish' })
+    await reloaded(tab)
+    expect(speech.running).toBe(0)
+    const shown = await tab.load('note')
+    // Nobody knows yet who said it, so it is not in the text.
+    expect(shown.heard).toMatchObject({ stretches: null, nextMs: 100_000 })
+    expect(shown.note.transcript).toMatchObject({ state: 'none', turns: [] })
+
+    await tab.ask('keep-for-later')
+    const news = () => tab.contents.sent.filter(([channel]) => channel === 'voice:heard')
+    await until('the voices', () => news().length === 1)
+    expect(news()).toMatchObject([['voice:heard', { record: { kind: 'voices' } }]])
+    expect(speech.asked).toMatchObject([
+      { grows: true, known: 'nothing', fromMs: 0 },
+      { known: 'start', fromMs: 100_000, durationMs: durationMs + 2_000 },
+    ])
+    expect((await tab.load('note')).note.transcript).toMatchObject({ nextMs: 100_000 })
   })
 
   it('in which nothing came in leaves nothing behind', async () => {

@@ -19,8 +19,10 @@ import type {
   ScanDraftSummary,
   ScanDraftThumbnail,
   ScanLaunchResult,
+  ScanLaunchTarget,
   ScanPageSettingsPatch,
   ScanQuality,
+  ScanRecoveredPages,
   ScanResultPayload,
   ScanSourceSettings,
   ScanZipPageEntry,
@@ -28,6 +30,7 @@ import type {
 import { createContext, createElement, useContext, type ReactNode } from 'react'
 import type { HomeHost } from '../../home/homeHost'
 import type { ScanFallbackKind } from './ScanUnavailableView'
+import type { DraftPdfStager } from './scanPdfStager'
 import type {
   ScanBuildOptions,
   ScanBuildOutcome,
@@ -49,6 +52,7 @@ export type ScanPhase =
   | 'unavailable'
   | 'draft-error'
   | 'review'
+  | 'output'
   | 'processing'
   | 'result'
 
@@ -57,7 +61,7 @@ export interface ScanEnv {
   readonly checkCapability?: (host: HomeHost) => Promise<ScanCapability>
   readonly launchScanner?: (
     host: HomeHost,
-    options?: { readonly sessionId?: string },
+    options?: { readonly sessionId?: string; readonly target?: ScanLaunchTarget },
   ) => Promise<ScanLaunchResult>
   readonly discardSession?: (host: HomeHost, sessionId: string) => Promise<{ ok: boolean }>
   readonly saveCopy?: (host: HomeHost, payload: ScanResultPayload) => Promise<{ name: string }>
@@ -71,6 +75,13 @@ export interface ScanEnv {
       readonly sessionId?: string
     },
   ) => Promise<ScanDraftStagedJpegResult>
+  /** Keeps a PDF's pictures on disk; overriding `renderDraftPage` alone turns that off. */
+  readonly createPdfStager?: (
+    host: HomeHost,
+    draftId: string,
+    quality: ScanQuality,
+  ) => DraftPdfStager
+  readonly readOutput?: (host: HomeHost, sessionId: string, pageId: string) => Promise<Uint8Array>
   readonly savePageCopy?: (
     host: HomeHost,
     payload: { readonly sessionId: string; readonly pageId: string; readonly name: string },
@@ -94,6 +105,8 @@ export interface ScanEnv {
     sessionNonce: string,
   ) => Promise<ScanDraftAdoptSessionResult>
   readonly listDrafts?: (host: HomeHost) => Promise<ScanDraftSummary[]>
+  /** Pages put into bundles after the app was closed during a scan; each is told once. */
+  readonly takeRecovered?: (host: HomeHost) => Promise<ScanRecoveredPages[]>
   readonly openDraft?: (
     host: HomeHost,
     draftId: string,

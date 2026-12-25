@@ -18,6 +18,7 @@ import { useHomeRuntime } from '../../../../home/homeRuntime'
 import type { MobileStringKey } from '../../../../i18n/strings'
 import { useScanEnv } from '../../../../tools/scan/scanEnv'
 import { scanBuildFailureErrorKey } from '../../../../tools/scan/scanOutputActions'
+import { loadScanOutputPrefs, saveScanOutputPrefs } from '../../../../tools/scan/scanOutputPrefs'
 import { ScanInsertFlow, type ScanInsertReadyPayload } from '../../../../tools/scan/ScanInsertFlow'
 import { shownPageSlots } from '../../edit/shownPages'
 import { slotIndex } from '../../view/pendingPages'
@@ -262,70 +263,74 @@ export function usePagesFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
     }
     setBusy(true)
     if (current.kind === 'scan') setScanPreparing(true)
+    // The scanned pages stay on disk until they are in the file: if the app is closed before
+    // that, they come back as a scan bundle.
+    let tryAgain = false
     try {
       let otherBytes = current.other
       if (current.kind === 'scan' && current.scan) {
         const scanPayload = current.scan
-        pendingScanDisposeRef.current = null
-        try {
-          if (!homeHost) {
-            say('scanInsertFailed', undefined, 'error')
-            return
-          }
-          const curModel = services.getModel()
-          const curEdits = services.getEdits()
-          const curVisible = visiblePages(curEdits, curModel.pages.length)
-          const targetSize = scanInsertTargetSize(
-            curEdits,
-            curModel.pages.length,
-            pageGeom,
-            curVisible,
-            current.place,
-          )
-          const renderFn =
-            scanEnv.renderDraftPage ??
-            ((h, did, pid, q) => renderScanDraftPage(h.client, did, pid, q))
-          const recognizeFn =
-            scanEnv.recognizeDraftPage ??
-            ((h, did, pid, langs) => recognizeScanDraftPage(h.client, did, pid, langs))
-
-          const built = await buildScanInsertPdf({
-            pages: scanPayload.draft.pages,
-            targetSize,
-            ocrEnabled: scanPayload.ocrEnabled,
-            preferredLangs: scanPayload.preferredLangs,
-            readPageBytes: async (page) => {
-              const rendered = await renderFn(
-                homeHost,
-                scanPayload.draft.id,
-                page.id,
-                scanPayload.quality,
-              )
-              return rendered.bytes
-            },
-            recognizePage: async (page, langs) => {
-              const res = await recognizeFn(homeHost, scanPayload.draft.id, page.id, langs)
-              return res.lines
-            },
-            bakePdfText: (pdfBytes, inserts) =>
-              services.engine().applyEdits(pdfBytes, {
-                path: '',
-                markups: [],
-                drawings: [],
-                formValues: [],
-                stamps: [],
-                textInserts: inserts,
-              }),
-            isOfflineOcrError: isScanOfflineModelError,
-          })
-          if (!built.ok) {
-            say(scanBuildFailureErrorKey(built.reason, 'scanInsertFailed'), undefined, 'error')
-            return
-          }
-          otherBytes = built.bytes
-        } finally {
-          await scanPayload.disposeTempDraft().catch(() => undefined)
+        if (!homeHost) {
+          say('scanInsertFailed', undefined, 'error')
+          return
         }
+        const curModel = services.getModel()
+        const curEdits = services.getEdits()
+        const curVisible = visiblePages(curEdits, curModel.pages.length)
+        const targetSize = scanInsertTargetSize(
+          curEdits,
+          curModel.pages.length,
+          pageGeom,
+          curVisible,
+          current.place,
+        )
+        const renderFn =
+          scanEnv.renderDraftPage ??
+          ((h, did, pid, q) => renderScanDraftPage(h.client, did, pid, q))
+        const recognizeFn =
+          scanEnv.recognizeDraftPage ??
+          ((h, did, pid, langs) => recognizeScanDraftPage(h.client, did, pid, langs))
+
+        const built = await buildScanInsertPdf({
+          pages: scanPayload.draft.pages,
+          targetSize,
+          ocrEnabled: scanPayload.ocrEnabled,
+          preferredLangs: scanPayload.preferredLangs,
+          readPageBytes: async (page) => {
+            const rendered = await renderFn(
+              homeHost,
+              scanPayload.draft.id,
+              page.id,
+              scanPayload.quality,
+            )
+            return rendered.bytes
+          },
+          recognizePage: async (page, langs) => {
+            const res = await recognizeFn(homeHost, scanPayload.draft.id, page.id, langs)
+            return res.lines
+          },
+          bakePdfText: (pdfBytes, inserts) =>
+            services.engine().applyEdits(pdfBytes, {
+              path: '',
+              markups: [],
+              drawings: [],
+              formValues: [],
+              stamps: [],
+              textInserts: inserts,
+            }),
+          isOfflineOcrError: isScanOfflineModelError,
+        })
+        if (!built.ok) {
+          const problem = scanBuildFailureErrorKey(built.reason, 'scanInsertFailed')
+          if (built.reason === 'offline-ocr' && editingRef.current) {
+            tryAgain = true
+            setDraft({ ...current, problem })
+            return
+          }
+          say(problem, undefined, 'error')
+          return
+        }
+        otherBytes = built.bytes
       }
 
       if (!otherBytes || !editingRef.current) return
@@ -346,9 +351,17 @@ export function usePagesFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
       }
       // a failed save or write already told the person why
     } finally {
+      if (!tryAgain) disposePendingScan()
       setScanPreparing(false)
       setBusy(false)
     }
+  }
+
+  const changeScanOcr = (ocrEnabled: boolean) => {
+    saveScanOutputPrefs({ ...loadScanOutputPrefs(), ocrEnabled })
+    setDraft((prev) =>
+      prev?.scan ? { ...prev, problem: undefined, scan: { ...prev.scan, ocrEnabled } } : prev,
+    )
   }
 
   const renderPageOverlay = (page: PdfFeaturePage) => {
@@ -438,6 +451,7 @@ export function usePagesFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
           t={t}
           busy={busy}
           onPlace={(place: ImportPlace) => setDraft((prev) => (prev ? { ...prev, place } : prev))}
+          onScanOcr={changeScanOcr}
           onConfirm={() => void confirmImport()}
           onCancel={cancelImport}
         />

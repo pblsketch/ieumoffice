@@ -13,9 +13,11 @@ import { imageRectKey } from '../../../../../../pdf/src/renderer/ImageEditLayer'
 import { savedAnnotsInUse } from '../../../../../../pdf/src/renderer/edit-state'
 import type { EditSnapshot } from '../../../../../../pdf/src/renderer/edit-state'
 import type { OpContext } from '../../../../../../pdf/src/renderer/edit-ops'
+import type { SavePdfRequest, TextInsertInput } from '../../../../../../pdf/src/shared/ipc'
 import type { MobileStringKey } from '../../../i18n/strings'
 import type { EditorHost, EditorPdfExportResult } from '../../editorKind'
 import { getPdfEngine, type PdfEngine, type PdfSaveResult } from '../engine'
+import { carryOcrPages, ocrTextLayer } from '../ocr/ocrPages'
 import type { PdfUnlockProbe } from '../openTypes'
 import { pdfPageGeom, setPendingPageGeometry, type PdfOpenedDocument } from '../view/model'
 import { grownPageGeom, growthOf } from '../view/pageGrowth'
@@ -275,6 +277,35 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       unlockProbe,
     })
 
+  /**
+   * The text layer of the scanned pages read in this session, which a written file carries too
+   * (as on the PC). Pages about to go are left out, and a document that must not change has none.
+   */
+  const recognizedText = (edits: EditSnapshot, of: PdfOpenedDocument) =>
+    of.readOnlyReason !== null
+      ? []
+      : ocrTextLayer(of, (index) =>
+          edits.deleted.has(index) ? null : pdfPageGeom(of, index, edits.rotations.get(index) ?? 0),
+        )
+
+  /**
+   * Runs `write` with the recognized text in the request. What the person changed does not hang on
+   * it: when the write fails with it, it is made once more without.
+   */
+  const withRecognizedText = async <T>(
+    request: SavePdfRequest,
+    layer: readonly TextInsertInput[],
+    write: (request: SavePdfRequest) => Promise<T>,
+  ): Promise<{ readonly result: T; readonly textLayer: 'none' | 'written' | 'refused' }> => {
+    if (layer.length === 0) return { result: await write(request), textLayer: 'none' }
+    try {
+      const textInserts = [...(request.textInserts ?? []), ...layer]
+      return { result: await write({ ...request, textInserts }), textLayer: 'written' }
+    } catch {
+      return { result: await write(request), textLayer: 'refused' }
+    }
+  }
+
   /** What a save had to leave out, by page (null when nothing): the text and image edits, then
       the ink tools' changes (rewrites, text boxes, margins, moves: skipped and said, decision 0259).
       `shown` is the page order the save wrote: the person sees the pages by it from here on */
@@ -380,10 +411,13 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     bytes: Uint8Array,
     session: MobileDocSession,
     isUntitled: boolean,
+    keep: (next: PdfOpenedDocument, previous: PdfOpenedDocument) => void,
   ): Promise<boolean> => {
     const previous = model
     try {
-      replaceModel(await openFromBytes(bytes, session, isUntitled, previous))
+      const next = await openFromBytes(bytes, session, isUntitled, previous)
+      keep(next, previous)
+      replaceModel(next)
     } catch {
       loseModel(session)
       return false
@@ -423,18 +457,45 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     try {
       let bytes: Uint8Array
       let skipped: string | null = null
+      const shown = visiblePageList(edits, current.pages.length)
+      const ocr = { tried: false, missing: new Set<number>() }
       try {
-        if (!hasEdits && annotations === 'keep') {
+        // a copy of a signed file with nothing changed keeps its signature, and so its bytes
+        const layer =
+          hasEdits || !hasIntactSignature(current.originalBytes)
+            ? recognizedText(edits, current)
+            : []
+        if (!hasEdits && annotations === 'keep' && layer.length === 0) {
           // a clean copy is the source bytes (PC `copyOnly`)
           bytes = current.originalBytes
         } else {
           const request = buildSavePdfRequest(edits, current, extras)
-          const result = await engine().saveBytes(
-            current.originalBytes,
-            annotations === 'keep' ? request : { ...request, annotations },
+          const { result, textLayer } = await withRecognizedText(request, layer, (r) =>
+            engine().saveBytes(
+              current.originalBytes,
+              annotations === 'keep' ? r : { ...r, annotations },
+            ),
           )
           bytes = result.bytes
-          skipped = skippedNotice(result, visiblePageList(edits, current.pages.length))
+          // lines of the text layer the app's fonts cannot draw are no edit that got lost
+          const own = request.textInserts?.length ?? 0
+          skipped = skippedNotice(
+            {
+              ...result,
+              skippedTextInserts: result.skippedTextInserts.filter((s) => s.editIndex < own),
+            },
+            shown,
+          )
+          if (textLayer !== 'none') {
+            ocr.tried = true
+            for (const s of result.skippedTextInserts) {
+              if (s.editIndex >= own) ocr.missing.add(s.pageIndex)
+            }
+          }
+          if (textLayer === 'refused') {
+            for (const insert of layer) ocr.missing.add(insert.pageIndex)
+            skipped ??= t('pdfOcrNotSaved')
+          }
         }
       } catch (err) {
         reportSaveError(err)
@@ -444,7 +505,10 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       if (!session) return false
       // one toast at a time: what the save left out says more than "saved", so it comes last;
       // a file that could not be opened again has said so, and "saved" would cover it
-      if (await reloadAfterWrite(bytes, session, false)) host.showToast(skipped ?? t('savedNotice'))
+      const reopened = await reloadAfterWrite(bytes, session, false, (next, previous) =>
+        carryOcrPages(previous, next, shown, ocr),
+      )
+      if (reopened) host.showToast(skipped ?? t('savedNotice'))
       await host.refreshHome().catch(() => {})
       return true
     } finally {
@@ -802,9 +866,11 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       }
       try {
         // unsaved edits are shared as the document would be saved
-        const bytes = await engine().applyEdits(
-          current.originalBytes,
-          buildSavePdfRequest(store.getSnapshot(), current, extras),
+        const edits = store.getSnapshot()
+        const { result: bytes } = await withRecognizedText(
+          buildSavePdfRequest(edits, current, extras),
+          recognizedText(edits, current),
+          (request) => engine().applyEdits(current.originalBytes, request),
         )
         await host.client.shareFile({
           sessionId: doc.session.sessionId,

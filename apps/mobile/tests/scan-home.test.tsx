@@ -8,6 +8,7 @@ import type {
   ScanDraftPage,
   ScanDraftSource,
   ScanDraftSummary,
+  ScanRecoveredPages,
 } from '@genoffice/mobile-bridge/scan'
 import type { HomeHost } from '../src/renderer/home/homeHost'
 import { HomeAppLayer } from '../src/renderer/home/HomeAppLayer'
@@ -28,7 +29,9 @@ import ScanFlowScreen from '../src/renderer/tools/scan/ScanFlow'
 import {
   canShowScanHomeBookAction,
   SCAN_HOME_BOOK_CAMERA_READY,
+  formatDraftTime,
 } from '../src/renderer/tools/scan/ScanHomeStep'
+import { resetRecoveredScansForTest } from '../src/renderer/tools/scan/recoveredScans'
 import {
   registerOpenScanDraft,
   resetOpenScanDraftRegistryForTest,
@@ -201,6 +204,7 @@ function clickEl(el: HTMLElement | null) {
 beforeEach(() => {
   resetHomePrefsForTest()
   resetOpenScanDraftRegistryForTest()
+  resetRecoveredScansForTest()
   resetIncomingForTest()
 })
 
@@ -234,6 +238,92 @@ describe('scan home screen and draft list', () => {
     // Book camera bridge is wired: Android with camera shows [Book] via bookAvailability.
     expect(SCAN_HOME_BOOK_CAMERA_READY).toBe(true)
     expect(byTestId('scan-home-book')).not.toBeNull()
+  })
+
+  it('starts every way the same: a row with its picture, name and what it does', async () => {
+    const { host } = makeFakeHost()
+    for (const mode of ['normal', 'insert'] as const) {
+      mount(
+        <ScanEnvProvider value={{ initialPhase: 'home', initialCapability: ANDROID_CAP }}>
+          <ScanFlowScreen host={host} onClose={vi.fn()} mode={mode} />
+        </ScanEnvProvider>,
+      )
+      await flush()
+      const step = byTestId(mode === 'insert' ? 'scan-insert-start-step' : 'scan-home-step')!
+      for (const [id, does] of [
+        ['scan-home-doc', '한 장씩'],
+        ['scan-home-book', '두 쪽을 나누고'],
+        ['scan-home-photos', '사진첩에서'],
+      ] as const) {
+        const row = step.querySelector(`[data-testid="${id}"]`)!
+        expect(row.querySelector('.ds-list-row-leading svg'), `${mode} ${id}`).not.toBeNull()
+        expect(row.querySelector('.ds-row-hint')?.textContent, `${mode} ${id}`).toContain(does)
+      }
+    }
+  })
+
+  it('says the time for today, the day for this year, and the year before that', () => {
+    const now = new Date(2026, 11, 25, 15, 0)
+    const at = (...d: [number, number, number, number, number]) =>
+      formatDraftTime(new Date(...d).getTime(), 'ko', now)
+    // the word for the morning differs between ICU versions
+    expect(at(2026, 11, 25, 9, 12)).toMatch(/^\S+ 9:12$/)
+    expect(at(2026, 11, 24, 23, 59)).toBe('12월 24일')
+    expect(at(2025, 11, 25, 9, 12)).toBe('2025년 12월 25일')
+    expect(formatDraftTime(0, 'ko', now)).toBe('')
+  })
+
+  it('tells of pages kept while the app was closed, once, and opens them', async () => {
+    const { host } = makeFakeHost()
+    const kept = { draftId: 'd1', name: '회의록', pages: 12, unread: 0, fromInsert: false }
+    const lost = { name: 'Scan', pages: 0, unread: 2, fromInsert: true }
+    // the native side hands them over once
+    const takeRecovered = vi.fn(async () => [] as ScanRecoveredPages[])
+    takeRecovered.mockResolvedValueOnce([kept, lost])
+    const openDraft = vi.fn(async () => ({
+      lockToken: 't',
+      draft: makeDraftDetail('d1', '회의록'),
+      ingestedFromIncoming: 0,
+    }))
+    const env: ScanEnv = {
+      checkCapability: async () => ANDROID_CAP,
+      listDrafts: async () => [makeSummary('d1', { name: '회의록', pageCount: 12 })],
+      closeDraft: async () => ({ ok: true }),
+      thumbnailDraftPage: async () => ({ bytesBase64: '', width: 1, height: 1 }),
+      takeRecovered,
+      openDraft,
+    }
+    const show = async () => {
+      mount(
+        <ScanEnvProvider value={env}>
+          <ScanFlowScreen host={host} onClose={vi.fn()} />
+        </ScanEnvProvider>,
+      )
+      await flush()
+    }
+    await show()
+    const said = () => byTestId('scan-home-recovered')?.textContent ?? ''
+    expect(said()).toContain('12쪽')
+    expect(said()).toContain('회의록')
+
+    // Left without a look: it is still there the next time.
+    const first = roots.pop()!
+    act(() => first.root.unmount())
+    first.container.remove()
+    await show()
+    expect(said()).toContain('12쪽')
+
+    clickEl(byTestId('scan-home-recovered-open'))
+    await flush()
+    expect(openDraft).toHaveBeenCalledWith(host, 'd1', expect.any(Object))
+    clickEl(byTestId('scan-back-btn'))
+    await flush()
+
+    // The next one has no bundle to open, only what could not be read.
+    expect(said()).toContain('2쪽은 읽지 못해')
+    expect(byTestId('scan-home-recovered-open')).toBeNull()
+    clickEl(byTestId('scan-home-recovered-dismiss'))
+    expect(byTestId('scan-home-recovered')).toBeNull()
   })
 
   it('controls [Book] visibility from one gate across Android, iOS flag, and camera capability', () => {
@@ -415,6 +505,7 @@ describe('scan home screen and draft list', () => {
     expect(launchScanner).not.toHaveBeenCalled()
     expect(addPhotoToDraft).toHaveBeenCalledTimes(1)
     expect(byTestId('scan-review-step')).not.toBeNull()
+    clickEl(byTestId('scan-review-next'))
     expect(byTestId('scan-ocr-switch')).toHaveProperty('disabled', true)
     expect(byTestId('scan-ocr-switch')).toHaveProperty('checked', false)
   })
@@ -669,6 +760,7 @@ describe('scan home screen and draft list', () => {
     )
     expect(addPhotoToDraft).toHaveBeenCalledTimes(1)
     expect(byTestId('scan-review-step')).not.toBeNull()
+    clickEl(byTestId('scan-review-next'))
     expect(byTestId('scan-ocr-switch')).toHaveProperty('disabled', false)
     expect(byTestId('scan-ocr-switch')).toHaveProperty('checked', true)
   })

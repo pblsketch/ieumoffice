@@ -13,6 +13,8 @@ export interface ConfirmDialogProps {
   readonly cancelLabel: string
   readonly actionLabel: string
   readonly danger?: boolean
+  /** A third way out, between cancel and the action. */
+  readonly other?: { readonly label: string; readonly onPress: () => void }
   onCancel(): void
   onAction(): void
   readonly testId?: string
@@ -23,6 +25,7 @@ export function ConfirmDialog({
   cancelLabel,
   actionLabel,
   danger,
+  other,
   onCancel,
   onAction,
   testId,
@@ -51,6 +54,7 @@ export function ConfirmDialog({
           <Button ref={cancelRef} onClick={onCancel}>
             {cancelLabel}
           </Button>
+          {other && <Button onClick={other.onPress}>{other.label}</Button>}
           <Button variant={danger ? 'danger' : 'primary'} onClick={onAction}>
             {actionLabel}
           </Button>

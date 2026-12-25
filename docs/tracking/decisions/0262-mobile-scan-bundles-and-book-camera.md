@@ -18,7 +18,7 @@
 
 ## 결정
 
-1. **스캔을 묶음으로 기기에 남긴다.** 찍은 원본과 원본별·쪽별 보정 설정, 글자 인식 캐시를 캐시 폴더가 아닌 앱 데이터(`scan-drafts/`)에 원자적으로 보관한다(형식 판 `formatVersion = 1`). 검토 화면을 닫아도 묶음이 남고, 설정 > 저장 공간에서 용량 확인과 전체 삭제를 제공한다. 기기 백업에서는 제외한다(Android 백업 제외 규칙, iOS `isExcludedFromBackup`). PDF 편집기 "스캔해서 넣기"만 목록에 보이지 않는 임시 묶음(`hidden: true`)을 써서 닫을 때와 앱 시작 때 지운다.
+1. **스캔을 묶음으로 기기에 남긴다.** 찍은 원본과 원본별·쪽별 보정 설정, 글자 인식 캐시를 캐시 폴더가 아닌 앱 데이터(`scan-drafts/`)에 원자적으로 보관한다(형식 판 `formatVersion = 1`). 검토 화면을 닫아도 묶음이 남고, 설정 > 저장 공간에서 용량 확인과 전체 삭제를 제공한다. 기기 백업에서는 제외한다(Android 백업 제외 규칙, iOS `isExcludedFromBackup`). PDF 편집기 "스캔해서 넣기"만 목록에 보이지 않는 임시 묶음(`hidden: true`)을 써서 닫을 때와 앱 시작 때 지운다. (2026-12-25에 바뀜: 앱이 꺼졌을 때는 지우지 않고 보통 묶음으로 남긴다. [결정 0270](0270-mobile-scan-screens-redesigned.md))
 2. **원본은 건드리지 않고, 모든 보정은 설정값으로 얹는다.** 다시 자르기·미세 회전·90° 회전·보기 모양·책 처리·나누는 선·손가락 지우기를 언제든 다시 처리하거나 되돌릴 수 있게 한다. 모든 설정이 처음 값이고 원래 화질이면 기존 앱과 같은 바이트를 낸다.
 3. **낱장은 OS 스캐너를 유지하고, 책 모드만 기기용 카메라 화면을 새로 만든다.** Android는 CameraX(`BookCameraActivity`), iOS는 AVFoundation(`BookCameraViewController`)으로 전체 화면 카메라를 만든다. Android 카메라 권한(`android.permission.CAMERA`, `required=false`)은 책 모드를 처음 열 때만 묻고, 거절 시 설정 열기와 사진에서 가져오기를 안내한다. iOS 책 모드는 TestFlight 실기기 확인 전까지 `config/tracks/scan.ts`의 `bookScanIos = false`로 숨긴다.
 4. **모든 영상 처리는 순수 Rust 처리 엔진(`packages/scan-engine`) 하나로 한다.** 1단계(원근 바로잡기·회전·보기 모양 4종·화질 축소·축소판·문서 모서리 찾기)와 2단계(실시간 미리보기 테두리 찾기·책등 나누기·한 쪽/두 쪽 판단·글줄 기반 휜 쪽 펴기·손가락 지우기·같은 쪽 판정)를 한 크레이트에 둔다. 모바일 앱 Rust가 경로 의존으로 링크하고, 책 카메라는 `src-tauri/src/scan_ffi.rs`의 JNI(Android)·C ABI(iOS)로 엔진을 직접 부른다. 부동소수 플랫폼 차이를 막아 같은 입력·설정에 Android·iOS·WASM이 같은 바이트를 내도록 정수·고정소수 경로를 쓴다. 향후 3단계 PC 연결을 위해 `wasm32-unknown-unknown` 빌드 가능성을 CI에서 유지한다.

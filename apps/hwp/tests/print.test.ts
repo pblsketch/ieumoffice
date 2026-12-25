@@ -205,6 +205,18 @@ describe('the pages for print', () => {
     expect(calls).toEqual([false, true])
   })
 
+  it('carry the engine’s text layout only when asked, and are otherwise the same', () => {
+    const { plugin, doc } = open(2)
+    const plain = plugin.printPages(0)
+    for (const page of plain.pages) expect(Object.keys(page)).toEqual(['svg', 'width', 'height'])
+    const asked = plugin.printPages(0, { textLayout: true })
+    asked.pages.forEach((page, index) => {
+      const { textLayout, ...rest } = page
+      expect(rest).toEqual(plain.pages[index])
+      expect(textLayout).toBe(doc.getPageTextLayout(index))
+    })
+  })
+
   it('are drawn in the fonts the editor’s canvas resolves, and so is the preview', () => {
     const { plugin } = open(1)
     const plain = plugin.printPages(0).pages[0]!.svg

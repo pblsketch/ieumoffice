@@ -17,7 +17,11 @@ import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
-import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/transport'
+import {
+  MobileCommandError,
+  type MobileClient,
+  type MobileDocSession,
+} from '@genoffice/mobile-bridge/transport'
 import type {
   ScanCapability,
   ScanDraftDetail,
@@ -1016,7 +1020,11 @@ describe('PDF editor Organize pages: Scan to insert flow', () => {
     await settle(() => q('scan-insert-start-step') !== null)
     click('scan-home-doc')
     await settle(() => q('scan-insert-review-step') !== null)
-    click('scan-insert-cancel')
+    click('scan-back-btn')
+    // The pages would be lost, so it asks first
+    expect(q('scan-discard-insert-confirm')).not.toBeNull()
+    expect(tracker.closedIds).toHaveLength(0)
+    act(() => q('scan-discard-insert-confirm')!.querySelectorAll('button')[1]!.click())
     await settle(() => q('scan-flow') === null)
 
     expect(tracker.drafts.size).toBe(0)
@@ -1063,13 +1071,12 @@ describe('PDF editor Organize pages: Scan to insert flow', () => {
     })
 
     await settle(() => q('scan-home-step') !== null)
-    expect(q('scan-home-drafts-group')).not.toBeNull()
     expect(tracker.listCalls.length).toBeGreaterThanOrEqual(1)
     expect(tracker.createdTempIds).toHaveLength(0)
 
     click('scan-home-doc')
     await settle(() => q('scan-review-step') !== null)
-    expect(q('scan-review-create')).not.toBeNull()
+    expect(q('scan-review-next')).not.toBeNull()
     expect(tracker.addHiddenFlags[0]).toBeFalsy()
   })
 
@@ -1166,8 +1173,11 @@ describe('PDF editor Organize pages: Scan to insert flow', () => {
     expect(bookLaunchDraftIds[0]).toBe(tracker.createdTempIds[0])
     expect(ingestHiddenFlags).toEqual([true])
     // Shared ScanReviewStep renders [Scan more - Book] and insert controls without normal output fields
+    click('scan-add-pages')
     expect(q('scan-add-book')).not.toBeNull()
+    act(() => q('scan-add-sheet')!.querySelector<HTMLElement>('.mobile-icon-btn')!.click())
     expect(q('scan-insert-confirm')).not.toBeNull()
+    expect(q('scan-bundle-menu')).toBeNull()
     expect(q('scan-filename-input')).toBeNull()
     expect(q('scan-discard-draft')).toBeNull()
 
@@ -1175,8 +1185,49 @@ describe('PDF editor Organize pages: Scan to insert flow', () => {
     click('scan-thumb-0')
     await settle(() => q('scan-editor-tab-book') !== null)
     click('scan-editor-tab-book')
-    expect(q('scan-editor-tab-book')?.getAttribute('aria-selected')).toBe('true')
+    await settle(() => q('scan-book-kind-book') !== null)
+    expect(q('scan-book-kind-book')?.getAttribute('aria-pressed')).toBe('true')
   })
+
+  it('keeps the scanned pages for another try when the recognition model is not there yet', async () => {
+    saveScanOutputPrefs({ ...DEFAULT_SCAN_OUTPUT_PREFS, ocrEnabled: true })
+    const tracker = createFakeDraftTracker()
+    const bytes = await multiSizePdf([{ text: 'P1', size: [400, 600] }])
+    const { doc, toasts, writes } = await startPdfDoc(bytes, tracker)
+    mountWorkspace(doc, {
+      ...tracker.makeEnv(),
+      recognizeDraftPage: vi.fn(async () => {
+        throw new MobileCommandError({
+          code: 'NETWORK_ERROR',
+          messageKey: 'mobile.scan.offlineModelRequired',
+          detail: 'waiting for the module',
+        })
+      }),
+    })
+    openOrganizer()
+    click('pdf-pages-scan-insert')
+    await settle(() => q('scan-insert-start-step') !== null)
+    click('scan-home-doc')
+    await settle(() => q('scan-insert-review-step') !== null)
+    click('scan-insert-confirm')
+    await settle(() => q('pdf-pages-import-sheet') !== null)
+    click('pdf-pages-import-front')
+    click('pdf-pages-import-confirm')
+
+    await settle(() => q('pdf-pages-import-problem') !== null)
+    expect(q('pdf-pages-import-problem')?.textContent).toBe(tk('scanOcrModelLoading'))
+    expect(q('pdf-pages-import-front')?.getAttribute('aria-checked')).toBe('true')
+    expect(tracker.drafts.size).toBe(1)
+    expect(writes).toHaveLength(0)
+
+    // Without recognition they go in at once, and only then the bundle goes.
+    click('scan-ocr-switch')
+    expect(q('pdf-pages-import-problem')).toBeNull()
+    click('pdf-pages-import-confirm')
+    await settle(() => toasts.includes(tk('pdfPagesImportDone', { n: 1 })))
+    expect(writes).toHaveLength(1)
+    expect(tracker.drafts.size).toBe(0)
+  }, 60_000)
 
   it('shows preparing progress screen while OCR runs after confirming scan insert, and hides it when done', async () => {
     saveScanOutputPrefs({ ...DEFAULT_SCAN_OUTPUT_PREFS, ocrEnabled: true })

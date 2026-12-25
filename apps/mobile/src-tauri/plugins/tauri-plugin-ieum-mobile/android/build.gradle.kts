@@ -62,4 +62,5 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2")
     implementation(project(":tauri-android"))
+    testImplementation("junit:junit:4.13.2")
 }

@@ -1295,16 +1295,16 @@ export const AGENT_TOOLS: AgentToolDef[] = [
  */
 export const ENCRYPTED_CONTEXT =
   'The document is encrypted, so this file is read-only: tools that change it (text, markup, images, pages, forms, saving) refuse. ' +
-  'Everything that only reads it still works: reading and searching its text, summarizing, answering questions, and document translation with start_document_translation (Markdown or EPUB output; a translated PDF cannot be written from an encrypted file). ' +
+  'Everything that only reads it still works: reading and searching its text, summarizing, answering questions, and document translation with start_document_translation (it writes new files; a translated PDF keeps the password and restrictions of this document). ' +
   'Do not refuse those because of the encryption.'
 
 const READONLY_OUTPUT =
   'The document is encrypted and read-only; this change cannot be made to it. Tell the user that editing is blocked, ' +
-  'and that reading, summarizing and document translation (start_document_translation, Markdown or EPUB output) still work.'
+  'and that reading, summarizing and document translation into a new file (start_document_translation) still work.'
 
-/** what the translation tool adds for an encrypted document: the window offers no translated PDF */
+/** what the translation tool adds for an encrypted document (decision 0276) */
 const ENCRYPTED_TRANSLATION_NOTE =
-  ' The document is encrypted, so the window offers Markdown and EPUB output only; a translated PDF cannot be written from it. Tell the user this.'
+  ' The document is encrypted: a translated PDF is locked with the same password and restrictions as this document, and Markdown and EPUB files carry no password. Where the protection cannot be put back, the window offers no translated PDF and says why. Tell the user that the translated PDF keeps the password and restrictions.'
 
 /** mirror of the docs tool-echo guard: reject tool-protocol output pasted as document content */
 function contentEchoError(content: string): string | null {

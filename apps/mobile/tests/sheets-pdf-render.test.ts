@@ -133,6 +133,54 @@ describe('sheet PDF fonts', () => {
     expect(css).toContain('font-family:"ieum-pdf-korean"')
   })
 
+  it('takes the syllables the Korean face lacks from the one that has them all', () => {
+    const all = bundledFaceSpecs({
+      calibri: 'c',
+      calibriBold: 'cb',
+      arial: 'a',
+      arialBold: 'ab',
+      korean: 'k',
+      hangul: 'h',
+    })
+    // The app names the last family of the print stack of every UI language here.
+    const printHtml = readFileSync(resolve(repo, 'apps/sheets/src/renderer/print-html.ts'), 'utf8')
+    const stacks = /function printCjkFonts[\s\S]*?\n}/.exec(printHtml)![0]
+    const last = [...stacks.matchAll(/return "([^"]+)"/g)].map((match) =>
+      parseFontFamilyList(match[1]!).at(-1)!.toLowerCase(),
+    )
+    expect(last).toHaveLength(4)
+    const hangulSpec = all.find((spec) => spec.id === 'hangul')!
+    expect([...hangulSpec.families].sort()).toEqual([...last].sort())
+
+    const hangul = loadFace(
+      hangulSpec,
+      new Uint8Array(
+        readFileSync(
+          resolve(repo, 'apps/mobile/src/renderer/assets/fonts/Pretendard-Regular.woff2'),
+        ),
+      ),
+    )
+    const both = new FaceResolver([...faces, hangul])
+    const pick = (families: readonly string[], char: string) =>
+      both.choose(families, false, char.codePointAt(0) as number)?.face.spec.id
+    expect(pick(STACK, '가')).toBe('korean')
+    expect(pick(STACK, '똠')).toBe('hangul')
+    expect(pick(['굴림', ...STACK], '뷁')).toBe('hangul')
+    for (let code = 0xac00; code <= 0xd7a3; code += 1) {
+      expect(pick(STACK, String.fromCodePoint(code))).toMatch(/korean|hangul/)
+    }
+    const css = fontFaceCss([...faces, hangul], (loaded) => `blob:${loaded.spec.id}`)
+    const rule = css.split('\n').find((line) => line.includes('"meiryo";src:url("blob:hangul")'))!
+    const ranges = /unicode-range:([^}]+)/.exec(rule)![1]!.split(',')
+    const covered = ranges.reduce((sum, range) => {
+      const [from, to] = range.slice(2).split('-')
+      return sum + parseInt(to!, 16) - parseInt(from!, 16) + 1
+    }, 0)
+    expect(covered).toBe(11172 - 2350)
+    // Later than the Korean face's rule of the same family, so it wins for those.
+    expect(css.indexOf('"meiryo";src:url("blob:korean")')).toBeLessThan(css.indexOf(rule))
+  })
+
   it('embeds a subset of the WOFF2 Korean face through pdf-lib', async () => {
     const pdf = await PDFDocument.create()
     pdf.registerFontkit(pdfLibFontkit as unknown as Parameters<PDFDocument['registerFontkit']>[0])

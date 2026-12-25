@@ -10,10 +10,13 @@ import { invokeMobileCommand, type MobileClient } from '../transport'
 /** 3 MiB raw bytes per chunk -> 4 MiB base64, well below IPC limits and multiple of 3. */
 export const PRINT_STAGE_CHUNK_BYTES = 3 * 1024 * 1024
 
-/** Hard upper bound mirrored from Rust `MAX_PRINT_PDF_BYTES`. */
+/** Hard upper bound of a PDF handed over as bytes, mirrored from Rust `MAX_PRINT_PDF_BYTES`. */
 export const MAX_PRINT_PDF_BYTES = 32 * 1024 * 1024
 
 export type PdfStageTarget = 'print' | 'share' | 'save'
+
+/** Pieces of a held PDF are sent once this much is waiting. */
+const HELD_PIECE_BYTES = 1024 * 1024
 
 const BASE64_SLICE = 0x6000 * 3
 
@@ -143,6 +146,89 @@ export async function savePdfBytes(
     'save',
   )
   return savedName || pdfSuggestedName(params.suggestedName)
+}
+
+/** A PDF written to a file on the device while it is made (Rust `PdfStageTarget::Hold`). */
+export interface HeldPdf {
+  /** Bytes appended so far. */
+  readonly size: number
+  /** Adds bytes; they go to the file in larger pieces. */
+  append(bytes: Uint8Array): Promise<void>
+  /** Sends what `append` still holds. Call once, after the last piece. */
+  flush(): Promise<void>
+  /**
+   * Hands the file to the system without loading it. Resolves with the picked name for `save`.
+   * After `print` the file is gone; after the others it can be sent again.
+   */
+  send(target: PdfStageTarget): Promise<string | undefined>
+  /** Deletes the file, unless it was shared: the other app may still be reading it. */
+  close(): Promise<void>
+}
+
+/**
+ * Starts a PDF of any size that goes to the device piece by piece. The caller closes it, also
+ * when making it fails.
+ */
+export async function holdPdf(
+  client: MobileClient,
+  params: { readonly sessionId: string; readonly suggestedName: string },
+): Promise<HeldPdf> {
+  const { sessionId } = params
+  const suggestedName = pdfSuggestedName(params.suggestedName)
+  const { stageId } = await invokeMobileCommand<{ stageId: string }>(
+    client.transport,
+    'mobile_print_stage_begin',
+    { sessionId, suggestedName, target: 'hold' },
+  )
+  let size = 0
+  let waiting: Uint8Array[] = []
+  let waitingBytes = 0
+  const flush = async () => {
+    if (waitingBytes === 0) return
+    const joined = new Uint8Array(waitingBytes)
+    let at = 0
+    for (const piece of waiting) {
+      joined.set(piece, at)
+      at += piece.length
+    }
+    waiting = []
+    waitingBytes = 0
+    for (let offset = 0; offset < joined.length; offset += PRINT_STAGE_CHUNK_BYTES) {
+      await invokeMobileCommand<{ written: number }>(
+        client.transport,
+        'mobile_print_stage_append',
+        {
+          stageId,
+          chunkBase64: encodeChunkBase64(joined.subarray(offset, offset + PRINT_STAGE_CHUNK_BYTES)),
+        },
+      )
+    }
+  }
+  return {
+    get size() {
+      return size
+    },
+    async append(bytes) {
+      size += bytes.length
+      waiting.push(bytes)
+      waitingBytes += bytes.length
+      if (waitingBytes >= HELD_PIECE_BYTES) await flush()
+    },
+    flush,
+    async send(target) {
+      const result = await invokeMobileCommand<{ ok: boolean; savedName?: string }>(
+        client.transport,
+        'mobile_print_stage_send',
+        { stageId, sessionId, target },
+      )
+      return target === 'save' ? result?.savedName || suggestedName : undefined
+    },
+    async close() {
+      await invokeMobileCommand<{ ok: boolean }>(client.transport, 'mobile_print_stage_abort', {
+        stageId,
+      }).catch(() => {})
+    },
+  }
 }
 
 /** Prints an unmodified PDF session directly from disk without routing bytes through the WebView. */

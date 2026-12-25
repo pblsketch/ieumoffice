@@ -12,6 +12,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -60,6 +61,32 @@ internal data class NormalizedQuad(
 )
 
 internal data class NormalizedSpine(val topX: Double, val bottomX: Double)
+
+/**
+ * Where the line between the two pages meets the frame drawn around them: its top and bottom end.
+ * Null without a frame.
+ */
+internal fun spineEnds(
+    pages: List<NormalizedQuad>,
+    spine: NormalizedSpine,
+): Pair<NormalizedPoint, NormalizedPoint>? {
+    if (pages.isEmpty()) return null
+    val topX = spine.topX.toFloat().coerceIn(0f, 1f)
+    val bottomX = spine.bottomX.toFloat().coerceIn(0f, 1f)
+    return NormalizedPoint(topX, edgeYAt(pages.map { it.topLeft to it.topRight }, topX)) to
+        NormalizedPoint(bottomX, edgeYAt(pages.map { it.bottomLeft to it.bottomRight }, bottomX))
+}
+
+/** The height at [x] on the edge that passes over it, else that of the corner nearest to it. */
+private fun edgeYAt(edges: List<Pair<NormalizedPoint, NormalizedPoint>>, x: Float): Float {
+    for ((a, b) in edges) {
+        val (left, right) = if (a.x <= b.x) a to b else b to a
+        if (x < left.x || x > right.x) continue
+        val width = right.x - left.x
+        return if (width <= 0f) left.y else left.y + (right.y - left.y) * (x - left.x) / width
+    }
+    return edges.flatMap { listOf(it.first, it.second) }.minByOrNull { abs(it.x - x) }?.y ?: 0f
+}
 
 internal data class LivePreviewResult(
     val pages: List<NormalizedQuad>,
@@ -488,6 +515,11 @@ internal class AtomicCaptureWriter(private val incomingDir: File) {
     /** Counts completed `shot-NNNN.(jpg|jpeg|png)` captures currently committed in `incoming/`. */
     fun countCompletedShots(): Int = countCompletedShotsIn(incomingDir)
 
+    /** The newest completed shot, for its small picture beside the count. */
+    fun lastCompletedShot(): File? = incomingDir.listFiles()
+        ?.filter { it.isFile && SHOT_PATTERN.matches(it.name) }
+        ?.maxByOrNull { SHOT_PATTERN.matchEntire(it.name)?.groupValues?.get(1)?.toIntOrNull() ?: 0 }
+
     private fun renameOrCopy(src: File, dest: File): Boolean {
         if (src.renameTo(dest)) return true
         return try {
@@ -539,6 +571,29 @@ internal class AtomicCaptureWriter(private val incomingDir: File) {
  * of decoding a full-resolution photo twice.
  */
 internal object CaptureImageDecoder {
+    /** Long side of the last shot's small picture (56 dp wide on the densest screens). */
+    const val THUMBNAIL_SIDE = 224
+
+    fun toThumbnail(frame: RgbFrame): Bitmap {
+        val pixels = IntArray(frame.width * frame.height) { i ->
+            val r = frame.bytes[i * 3].toInt() and 0xFF
+            val g = frame.bytes[i * 3 + 1].toInt() and 0xFF
+            val b = frame.bytes[i * 3 + 2].toInt() and 0xFF
+            (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        val full = Bitmap.createBitmap(pixels, frame.width, frame.height, Bitmap.Config.ARGB_8888)
+        val scale = THUMBNAIL_SIDE.toFloat() / max(frame.width, frame.height)
+        if (scale >= 1f) return full
+        val small = Bitmap.createScaledBitmap(
+            full,
+            max(1, (frame.width * scale).roundToInt()),
+            max(1, (frame.height * scale).roundToInt()),
+            true,
+        )
+        full.recycle()
+        return small
+    }
+
     fun decodeDownscaledUprightRgb(
         file: File,
         maxLongSide: Int = BookCameraTuning.CAPTURE_ANALYSIS_MAX_LONG_SIDE,

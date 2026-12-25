@@ -8,6 +8,8 @@ import type { DocumentJumpTarget } from '@genoffice/mobile-bridge/search'
 import type { MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import type { EditorDocument, EditorHost } from '../../editorKind'
 import { createPdfAiRun, type PdfAiEnv } from '../ai/createAiRun'
+import { createEditorOcr, usePdfOcr, type OcrReader } from '../ocr'
+import type { EditorOcrOptions } from '../ocr/editorOcr'
 import type { PdfUnlockProbe } from '../openTypes'
 import {
   createKeptView,
@@ -35,6 +37,8 @@ export interface PdfEditDocumentOptions {
   readonly engine?: () => PdfEngine
   /** The AI's check/cross painter (tests: jsdom has no canvas); default the PC painter. */
   readonly aiMarkPainter?: PdfAiEnv['paintMark']
+  /** The recognizer of scanned pages and its page picture (tests: jsdom has neither). */
+  readonly ocr?: Pick<EditorOcrOptions, 'device' | 'draw' | 'pageInk'>
   /** Optional initial jump target from multi-document search. */
   readonly initialLocation?: DocumentJumpTarget
 }
@@ -42,6 +46,8 @@ export interface PdfEditDocumentOptions {
 /** The document App holds, plus its edit session (tests and later tasks reach it here). */
 export interface PdfEditDocument extends EditorDocument {
   readonly editSession: PdfEditSession
+  /** Reads scanned pages when asked. */
+  readonly ocr: OcrReader
 }
 
 export function startPdfEditDocument(
@@ -61,9 +67,36 @@ export function startPdfEditDocument(
   const editExtension = createPdfEditExtension(editSession, options.features)
   // the AI tools scroll the viewer of the mounted Workspace (goto_page and after an edit)
   let viewerHandle: PdfViewerHandle | null = null
+  const keptView = createKeptView()
+  let lang = ''
+  const ocr = createEditorOcr({
+    host,
+    editSession,
+    currentPage: () => viewerHandle?.getCurrentPage() ?? keptView.get().anchorPage,
+    lang: () => lang,
+    ...options.ocr,
+  })
   const useExtension = (ctx: PdfWorkspaceContext): PdfWorkspaceChrome => {
     if (ctx.viewer) viewerHandle = ctx.viewer
-    const chrome = editExtension(ctx)
+    lang = ctx.lang
+    const edit = editExtension(ctx)
+    const reading = usePdfOcr(ocr, ctx)
+    const chrome: PdfWorkspaceChrome = {
+      ...edit,
+      notice: reading.notice,
+      onSearchMiss: reading.wantAnyText,
+      moreItems: [...reading.moreItems, ...(edit.moreItems ?? [])],
+      stageExtras: (
+        <>
+          {edit.stageExtras}
+          {reading.sheet}
+        </>
+      ),
+      textSelection: edit.textSelection && {
+        ...edit.textSelection,
+        onNoTextAtHold: edit.textSelection.onNoTextAtHold ?? reading.wantText,
+      },
+    }
     // pages added while editing show in their place at once (spec S11 "note pages")
     const edits = useSyncExternalStore(editSession.store.subscribe, editSession.store.getSnapshot)
     const documentPages = ctx.model.pages.length
@@ -74,7 +107,6 @@ export function startPdfEditDocument(
     )
     return pageSlots ? { ...chrome, pageSlots } : chrome
   }
-  const keptView = createKeptView()
   // one viewer Workspace for every model of the session: a save swaps the document
   // inside it (one Workspace per model remounted the shell and its back layers)
   const viewer = startPdfDocument(host, model, {
@@ -86,6 +118,8 @@ export function startPdfEditDocument(
 
   return {
     editSession,
+    ocr,
+    dispose: () => ocr.dispose(),
     keepsAiChat: model.lock === null,
     lost: () => editSession.isLost(),
     save: (doc, forceSaveAs) => editSession.save(doc, forceSaveAs),
@@ -100,6 +134,7 @@ export function startPdfEditDocument(
           editSession,
           viewer: () => viewerHandle,
           keptView,
+          wantText: (pageIndex) => void ocr.want(pageIndex),
           paintMark: options.aiMarkPainter,
         },
         ctx,

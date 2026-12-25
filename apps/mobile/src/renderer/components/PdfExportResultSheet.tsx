@@ -1,5 +1,6 @@
 import { Button, iconPx } from '../ds'
-import { useMobileLocale, type MobileStringKey } from '../i18n'
+import type { PdfNotice } from '../editors/editorKind'
+import { useMobileLocale } from '../i18n'
 import { formatBytes } from '../tools/flow/format'
 import { IconSave, IconShare } from './MobileIcons'
 import { Sheet } from './Sheet'
@@ -9,8 +10,8 @@ export interface PdfExportResultSheetProps {
   /** The PDF's file name (the document's name ending in .pdf). */
   readonly fileName: string
   readonly sizeBytes: number
-  /** A non-fatal note of the maker (e.g. glyphs drawn with a stand-in). */
-  readonly noticeKey?: MobileStringKey
+  /** Non-fatal notes of the maker (e.g. glyphs drawn with a stand-in, what is left out). */
+  readonly notices?: readonly PdfNotice[]
   /** A share or save is on its way: both buttons wait. */
   readonly busy: boolean
   onShare(): void
@@ -23,7 +24,7 @@ export interface PdfExportResultSheetProps {
 export function PdfExportResultSheet({
   fileName,
   sizeBytes,
-  noticeKey,
+  notices = [],
   busy,
   onShare,
   onSave,
@@ -46,11 +47,11 @@ export function PdfExportResultSheet({
         <p className="mobile-muted" data-testid="pdf-export-result-size">
           {formatBytes(sizeBytes, lang)}
         </p>
-        {noticeKey && (
-          <p className="mobile-muted" data-testid="pdf-export-result-notice">
-            {t(noticeKey)}
+        {notices.map(({ key, params }) => (
+          <p key={key} className="mobile-muted" data-testid="pdf-export-result-notice">
+            {t(key, params)}
           </p>
-        )}
+        ))}
         <div className="mobile-pdf-export-result-actions">
           <Button
             wide

@@ -325,6 +325,18 @@ jobs:
             echo "has_play_sa=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Run the Kotlin tests of the mobile plugin
+        working-directory: apps/mobile/src-tauri/gen/android
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ./gradlew :tauri-plugin-ieum-mobile:testDebugUnitTest
+
+      # A lost class extension fails nothing: the app would just end again with its page process.
+      - name: Check that the renderer restart reached the generated WebView client
+        working-directory: apps/mobile/src-tauri/gen/android
+        run: grep -qF "RendererRestart.onGone" app/src/main/java/com/ieumoffice/mobile/generated/RustWebViewClient.kt
+
       - name: Upload installable Android APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

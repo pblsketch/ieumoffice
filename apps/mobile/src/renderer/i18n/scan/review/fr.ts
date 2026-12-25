@@ -1,21 +1,15 @@
 import type { zh } from './zh'
 
 export const fr = {
-  scanAddDocument: 'Continuer — Document',
-  scanAddBook: 'Continuer — Livre',
   scanDiscardDraft: 'Supprimer le lot',
   scanDiscardDraftConfirm:
     'Supprimer ce lot et toutes les pages numérisées ? Cette action est irréversible.',
   scanDiscardDraftAction: 'Supprimer',
-  scanMultiSelect: 'Sélectionner des pages',
-  scanMultiSelectDone: 'Terminé',
   scanMultiSelectCount: '{n} sélectionnées',
   scanSelectAll: 'Tout sélectionner',
   scanDeselectAll: 'Tout désélectionner',
-  scanBatchRotate: 'Pivoter de 90°',
   scanBatchLook: 'Apparence',
   scanBatchDelete: 'Supprimer',
-  scanEditPage: 'Agrandir et modifier',
   scanEditorTitle: 'Page {n} sur {total}',
   scanEditorReset: 'Réinitialiser',
   scanEditorTabCrop: 'Recadrer',
@@ -55,4 +49,20 @@ export const fr = {
   scanErrDraftCorruptTitle: 'Ce lot est endommagé.',
   scanErrDraftCorruptBody: 'Impossible de lire le fichier.',
   scanDraftAlreadyOpenToast: 'Basculement vers le lot déjà ouvert.',
+  scanSelect: 'Sélectionner',
+  scanAddPages: 'Ajouter des pages',
+  scanBundleMenu: 'Menu du lot',
+  scanMoveEarlierShort: 'Avancer',
+  scanMoveLaterShort: 'Reculer',
+  scanMovedStatus: 'Déplacé en page {n}',
+  scanFlagSummary: 'Pages à vérifier : {n}',
+  scanFlagShowFirst: 'Voir',
+  scanDeletePageConfirm: 'Supprimer la page {n} ? Cette action est irréversible.',
+  scanDeletePagesConfirm:
+    'Supprimer les pages sélectionnées ({n}) ? Cette action est irréversible.',
+  scanDeleteLastPagesConfirm: 'Supprimer toutes les pages supprime aussi le lot. Le supprimer ?',
+  scanEditorHeading: 'Modifier la page',
+  scanToolDone: 'Terminé',
+  scanCropWhole: 'Image entière',
+  scanSourceReadFailed: 'Impossible de lire la photo d’origine.',
 } as const satisfies Record<keyof typeof zh, string>

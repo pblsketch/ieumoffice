@@ -63,6 +63,8 @@ export interface PdfWorkspaceContext {
   readonly t: (key: MobileStringKey, params?: Params) => string
   /** The document area; null before it mounted. */
   readonly viewer: PdfViewerHandle | null
+  /** The page the person looks at, 0-based original index. */
+  readonly currentPage: number
   /** Switches the document to edit mode (the app bar's [Edit]); `mode` follows later. */
   readonly enterEdit: () => void
 }
@@ -73,6 +75,10 @@ export interface PdfWorkspaceChrome {
   readonly quickActions?: readonly EditorQuickActionItem[]
   /** Opt out of the shell's default edit toolbar when a feature shows its own bar. */
   readonly showDefaultEditToolbar?: boolean
+  /** One line over the pages; it takes the place of the read-only reason while it shows. */
+  readonly notice?: ReactNode
+  /** Find went through the document's text without a hit. */
+  readonly onSearchMiss?: () => void
   /** Rows appended to the [⋯] sheet after search, outline and go to page. */
   readonly moreItems?: readonly EditorQuickActionItem[]
   /** Drawn inside the document stage above the pages (floating bars, sheets). */
@@ -256,6 +262,7 @@ export function startPdfDocument(
       lang,
       t,
       viewer: viewerRef.current,
+      currentPage,
       enterEdit: frame.onEnterEdit,
     })
 
@@ -489,7 +496,9 @@ export function startPdfDocument(
         }
       >
         <div className="m-pdf-stage" data-testid="pdf-stage">
-          {model.readOnlyReason !== null && (
+          {/* one line at a time: the app's own notice, then the document's, then the reason */}
+          {frame.noticeBanner ? null : chrome.notice}
+          {model.readOnlyReason !== null && !(chrome.notice && !frame.noticeBanner) && (
             <div className="m-pdf-readonly" role="status" data-testid="pdf-readonly-reason">
               <IconPdfLock size={iconPx('s')} />
               <span>{t(READ_ONLY_KEYS[model.readOnlyReason])}</span>
@@ -503,6 +512,7 @@ export function startPdfDocument(
               t={t}
               onHitsChange={setHits}
               onGoToMatch={goToMatch}
+              onMiss={chrome.onSearchMiss}
               onClose={() => setSearchOpen(false)}
             />
           )}

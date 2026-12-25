@@ -21,7 +21,7 @@ internal class BookCameraOverlayView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
-    private val accentColor = ContextCompat.getColor(context, R.color.ieum_token_accent)
+    private val accentColor = ContextCompat.getColor(context, R.color.ieum_token_camera_line)
     private val flashColor = ContextCompat.getColor(context, R.color.ieum_token_surface)
     private val density = resources.displayMetrics.density
 
@@ -31,6 +31,12 @@ internal class BookCameraOverlayView @JvmOverloads constructor(
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
         color = accentColor
+    }
+
+    // White under the accent line, so that it shows on dark wood and on light paper alike.
+    private val underPaint = Paint(strokePaint).apply {
+        strokeWidth = 6f * density
+        color = ContextCompat.getColor(context, R.color.ieum_token_doc_paper)
     }
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -190,28 +196,17 @@ internal class BookCameraOverlayView @JvmOverloads constructor(
             quadPath.close()
 
             canvas.drawPath(quadPath, fillPaint)
+            canvas.drawPath(quadPath, underPaint)
             canvas.drawPath(quadPath, strokePaint)
         }
 
-        val currentSpine = spine
-        if (currentSpine != null) {
-            val topU = currentSpine.topX.toFloat().coerceIn(0f, 1f)
-            val bottomU = currentSpine.bottomX.toFloat().coerceIn(0f, 1f)
-            val topV = if (pages.isNotEmpty()) {
-                pages.minOf { minOf(it.topLeft.y, it.topRight.y) }
-            } else {
-                0f
-            }
-            val bottomV = if (pages.isNotEmpty()) {
-                pages.maxOf { maxOf(it.bottomLeft.y, it.bottomRight.y) }
-            } else {
-                1f
-            }
-            val sx0 = mapNormalizedX(topU, topV, rect)
-            val sy0 = mapNormalizedY(topU, topV, rect)
-            val sx1 = mapNormalizedX(bottomU, bottomV, rect)
-            val sy1 = mapNormalizedY(bottomU, bottomV, rect)
-            canvas.drawLine(sx0, sy0, sx1, sy1, spinePaint)
+        spine?.let { spineEnds(pages, it) }?.let { (top, bottom) ->
+            val x0 = mapNormalizedX(top.x, top.y, rect)
+            val y0 = mapNormalizedY(top.x, top.y, rect)
+            val x1 = mapNormalizedX(bottom.x, bottom.y, rect)
+            val y1 = mapNormalizedY(bottom.x, bottom.y, rect)
+            canvas.drawLine(x0, y0, x1, y1, underPaint)
+            canvas.drawLine(x0, y0, x1, y1, spinePaint)
         }
 
         if (showFlash) {
