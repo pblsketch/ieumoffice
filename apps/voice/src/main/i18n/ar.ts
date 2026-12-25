@@ -13,6 +13,8 @@ export const ar = {
   dlgMakeTitle: 'إنشاء مستند',
   filesHwp: 'مستندات HWP',
   filesWord: 'مستندات Word',
+  filesExcel: 'مصنفات Excel',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: 'نص',
   filesSubtitles: 'ترجمات مصاحبة',

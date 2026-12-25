@@ -9,6 +9,16 @@ export const LABELS: ExportLabels = {
   itemsHeading: '표시와 메모',
   mark: '표시',
   memo: '메모',
+  table: {
+    transcript: '받아쓴 글',
+    start: '시작',
+    end: '끝',
+    speaker: '화자',
+    text: '말',
+    time: '시각',
+    kind: '종류',
+    content: '내용',
+  },
 }
 
 /** A turn whose words share its time by their length. */

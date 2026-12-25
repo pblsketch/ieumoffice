@@ -5,13 +5,18 @@
 import type { AgentSkill } from '@genoffice/agent-core'
 import type { AiChangeLine } from '@genoffice/ui'
 import { changedWords } from '../../../../../../voice/src/renderer/ai/changed-words'
-import { createNoteSkill, type StepText } from '../../../../../../voice/src/renderer/ai/note-skill'
+import {
+  createNoteSkill,
+  type DocumentByAi,
+  type StepText,
+} from '../../../../../../voice/src/renderer/ai/note-skill'
 import { AiRun, type NoteAiHost } from '../../../../../../voice/src/renderer/ai/run'
 import { textOfTurn } from '../../../../../../voice/src/renderer/editor/TurnText'
+import { noteLabels } from '../../../../../../voice/src/shared/labels'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import type { EditorAiContext, EditorAiRun, EditorAiStart } from '../../editorKind'
 import type { NoteView, VoiceDocument } from '../document'
-import { documentBytes, fileNameOf } from '../export/make'
+import { documentBytes, fileNameOf, noteBytes } from '../export/make'
 import { peopleOf } from '../speakers/people'
 
 const STEPS: Record<StepText, MobileStringKey> = {
@@ -110,24 +115,37 @@ export function createVoiceAiRun(doc: VoiceDocument, ctx: EditorAiContext): Edit
     },
   })
 
+  const handOver = async (
+    fileName: string,
+    bytes: Uint8Array,
+    signal: AbortSignal | undefined,
+  ): Promise<DocumentByAi> => {
+    if (signal?.aborted) return { ok: false, canceled: true, error: '' }
+    try {
+      await doc.service.files.shareBytes(fileName, bytes)
+    } catch {
+      return { ok: false, canceled: false, error: 'the phone could not write the file' }
+    }
+    const told = `Made "${fileName}". The phone now asks the user which app or folder it goes to.`
+    return { ok: true, fileName, told }
+  }
+
   const skill: AgentSkill = createNoteSkill({
     host,
     lang: () => ctx.getLang(),
     run: () => run,
     t: (key, params) => say(STEPS[key], params),
     documentsGo: ', and then the phone asks the user where it goes',
-    makeDocument: async ({ kind, title, markdown, signal }) => {
-      const stopped = { ok: false, canceled: true, error: '' } as const
-      const fileName = fileNameOf(title, kind)
-      const bytes = await documentBytes(kind, markdown)
-      if (signal?.aborted) return stopped
-      try {
-        await doc.service.files.shareBytes(fileName, bytes)
-      } catch {
-        return { ok: false, canceled: false, error: 'the phone could not write the file' }
-      }
-      const told = `Made "${fileName}". The phone now asks the user which app or folder it goes to.`
-      return { ok: true, fileName, told }
+    makeDocument: async ({ kind, title, markdown, signal }) =>
+      handOver(fileNameOf(title, kind), await documentBytes(kind, markdown), signal),
+    makeTranscript: async ({ kind, choice, signal }) => {
+      const title = viewOf(doc)?.title ?? ''
+      const labels = { ...noteLabels(ctx.getLang()), title }
+      return handOver(
+        fileNameOf(title, kind),
+        await noteBytes(kind, doc.note, labels, choice),
+        signal,
+      )
     },
   })
   return { skill }

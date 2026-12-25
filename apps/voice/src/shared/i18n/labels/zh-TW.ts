@@ -16,4 +16,12 @@ export const zhTW = {
   recorder: '錄音出錯',
   system: '系統',
   memo: '備忘',
+  transcript: '文字記錄',
+  columnStart: '開始',
+  columnEnd: '結束',
+  columnSpeaker: '說話者',
+  columnText: '說話內容',
+  columnTime: '時間',
+  columnKind: '類型',
+  columnContent: '內容',
 } satisfies Record<keyof typeof zh, string>

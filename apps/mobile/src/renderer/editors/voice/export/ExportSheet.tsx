@@ -13,11 +13,13 @@ import { fileNameOf, noteBytes, type DocumentKind } from './make'
 type Kind = DocumentKind | 'voicenote'
 const KINDS: readonly [
   Kind,
-  icon: 'hwpx' | 'docx' | 'md' | 'txt' | 'voicenote',
+  icon: 'hwpx' | 'docx' | 'xlsx' | 'md' | 'txt' | 'voicenote',
   MobileStringKey,
 ][] = [
   ['hwp', 'hwpx', 'voiceKindHwp'],
   ['docx', 'docx', 'voiceKindWord'],
+  ['xlsx', 'xlsx', 'voiceKindExcel'],
+  ['csv', 'xlsx', 'voiceKindCsv'],
   ['md', 'md', 'voiceKindMarkdown'],
   ['txt', 'txt', 'voiceKindText'],
   ['srt', 'txt', 'voiceKindSubtitles'],

@@ -46,17 +46,18 @@ export async function press(target: string | Element | null | undefined): Promis
   await settle(20)
 }
 
-export async function type(id: string, value: string, enter = true): Promise<void> {
-  const input = byId(id) as HTMLInputElement
+/** Writes in the last line of the notes of a recording, and presses Enter. */
+export async function noteDown(value: string, enter = true): Promise<void> {
+  const line = [...document.querySelectorAll<HTMLTextAreaElement>('.vn-pad textarea')].at(-1)!
   await act(async () => {
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-    set.call(input, value)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
+    line.focus()
+    set.call(line, value)
+    line.dispatchEvent(new Event('input', { bubbles: true }))
   })
   if (!enter) return
-  await act(async () => {
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-  })
+  const init = { inputType: 'insertLineBreak', bubbles: true, cancelable: true }
+  await act(async () => void line.dispatchEvent(new InputEvent('beforeinput', init)))
 }
 
 /** The app as it begins; a second call is the app begun anew on the same phone. */

@@ -16,4 +16,12 @@ export const ko = {
   recorder: '녹음 오류',
   system: '시스템',
   memo: '메모',
+  transcript: '받아쓴 글',
+  columnStart: '시작',
+  columnEnd: '끝',
+  columnSpeaker: '화자',
+  columnText: '말',
+  columnTime: '시각',
+  columnKind: '종류',
+  columnContent: '내용',
 } satisfies Record<keyof typeof zh, string>

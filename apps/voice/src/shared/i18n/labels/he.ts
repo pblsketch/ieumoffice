@@ -16,4 +16,12 @@ export const he = {
   recorder: 'שגיאת הקלטה',
   system: 'המערכת',
   memo: 'תזכורת',
+  transcript: 'תמלול',
+  columnStart: 'התחלה',
+  columnEnd: 'סוף',
+  columnSpeaker: 'דובר',
+  columnText: 'טקסט',
+  columnTime: 'זמן',
+  columnKind: 'סוג',
+  columnContent: 'תוכן',
 } satisfies Record<keyof typeof zh, string>

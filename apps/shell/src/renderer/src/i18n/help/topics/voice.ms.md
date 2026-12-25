@@ -7,7 +7,7 @@ Nota suara merakam mesyuarat, temu bual atau kuliah dan menukarkannya kepada tek
 ## Merakam
 
 - Pilih **Nota suara** pada skrin utama dan sebut sesuatu. Jika bar bergerak, mikrofon berfungsi. Kemudian tekan **Mula merakam**. Maklumkan dahulu kepada semua yang hadir.
-- Tulis memo dan tekan Enter, atau tekan **Tambah tanda**. Kedua-duanya menyimpan masa anda membuatnya.
+- Semasa merakam, tulis dalam medan **Nota** yang lebar. Enter memulakan perenggan baharu, dan setiap perenggan menyimpan masa anda mula menulisnya. Shift+Enter hanya menukar baris. **Tambah tanda** menandakan saat ini.
 - Pada akhirnya tekan **Tamatkan rakaman**. Dengan **Kemudian**, rakaman menunggu pada skrin utama di bawah **Rakaman yang belum disimpan** sehingga anda memadamkannya di situ.
 - **Sambung rakaman** menambah sambungan pada hujung nota yang terbuka.
 - **Buka fail audio** membuat nota daripada rakaman yang sudah ada, contohnya daripada telefon. Fail m4a, mp3, wav, aac, flac, ogg, opus, webm dan mp4 boleh dibuka. Fail asal tidak berubah.
@@ -35,13 +35,14 @@ Nota suara merakam mesyuarat, temu bual atau kuliah dan menukarkannya kepada tek
 ![Sebuah nota: penutur dan memo di kiri, teks di kanan dan pemain di bawah](img/voice-note.png)
 
 - Taip nama dalam senarai penutur, dan nama itu berubah dalam keseluruhan teks. Tekan nama dalam teks untuk menukar siapa yang menyebut perenggan itu.
+- Memo dan tanda anda muncul di dalam teks pada masanya. Matikan **Memo di dalam teks** supaya kekal dalam senarai di sebelah kiri sahaja.
 - Jika seorang dianggap dua orang, tekan **Gabungkan** dan pilih kedua-duanya. Jika nota memberitahu bahawa dua orang kedengaran seperti orang yang sama, dengar dahulu sebelum memutuskan.
 - F8 memainkan dan menjeda, F7 undur 5 saat dan F9 maju. Ctrl+F mencari dan mengganti perkataan.
 - **Transkripsikan semula** dalam menu nota menggantikan keseluruhan teks, contohnya selepas anda memilih bahasa lain. Buat asal mengembalikan teks lama.
 
 ## Membuat dokumen dan menghantar nota
 
-- **Buat dokumen** membuat dokumen HWP atau Word, Markdown, teks biasa atau sari kata, dengan atau tanpa nama, masa dan memo.
+- **Buat dokumen** membuat dokumen HWP, Word atau Excel, Markdown, teks biasa, CSV atau sari kata, dengan atau tanpa nama, masa dan memo. Dalam Excel dan CSV, setiap pertuturan ialah satu baris, dengan mula, tamat, penutur dan kata-katanya dalam lajur masing-masing.
 - Untuk memberikan nota kepada orang lain, pilih **Nota suara** dalam tetingkap yang sama. **Teks sahaja** tidak menyertakan bunyi. Nota anda sendiri tidak berubah.
 - Fail nota mengandungi bunyi, teks dan memo anda. Sesiapa yang mempunyai fail itu boleh mendengarnya.
 - **Padam bunyi, kekalkan teks** menjadikan fail jauh lebih kecil. Ini tidak boleh dibuat asal, dan selepas itu nota tidak boleh didengar atau ditranskripsikan semula.
@@ -49,6 +50,7 @@ Nota suara merakam mesyuarat, temu bual atau kuliah dan menukarkannya kepada tek
 ## Meminta bantuan AI
 
 - [Panel AI](help://ai-panel) boleh menulis minit mesyuarat, menyenaraikan keputusan dan membetulkan perkataan yang tersilap dengar. Satu butang membatalkan semua yang diubah oleh sesuatu jawapan.
+- Anda juga boleh meminta transkrip sebagai fail Excel atau Word. AI tidak menulis semula teks itu: apl membuat fail itu perkataan demi perkataan.
 - Hanya teks dihantar, apabila anda menghantar mesej, kepada AI yang anda pilih. Bunyi tidak pernah dihantar.
 
 ## Belum boleh dilakukan

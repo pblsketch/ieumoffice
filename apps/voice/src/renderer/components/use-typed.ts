@@ -5,15 +5,14 @@ import { useState } from 'react'
  * note may keep it in another form, as without spaces around it. As soon as the
  * note says something else, as after an undo, that stands in the field.
  *
- * `type` gets what was typed and what the note holds after it. Null: the note
- * answers later, and until the field is left only what was typed counts.
+ * `type` gets what was typed and what the note holds after it.
  */
 export function useTyped(
   kept: string,
-): [shown: string, type: (text: string, kept: string | null) => void, leave: () => void] {
-  const [typed, setTyped] = useState<{ text: string; kept: string | null } | null>(null)
+): [shown: string, type: (text: string, kept: string) => void, leave: () => void] {
+  const [typed, setTyped] = useState<{ text: string; kept: string } | null>(null)
   return [
-    typed && (typed.kept ?? kept) === kept ? typed.text : kept,
+    typed && typed.kept === kept ? typed.text : kept,
     (text, after) => setTyped({ text, kept: after }),
     () => setTyped(null),
   ]

@@ -13,6 +13,8 @@ export const tr = {
   dlgMakeTitle: 'Belge oluştur',
   filesHwp: 'HWP belgeleri',
   filesWord: 'Word belgeleri',
+  filesExcel: 'Excel çalışma kitapları',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: 'Metin',
   filesSubtitles: 'Altyazılar',

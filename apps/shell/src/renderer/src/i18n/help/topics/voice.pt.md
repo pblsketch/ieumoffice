@@ -7,7 +7,7 @@ Uma nota de voz grava uma reunião, uma entrevista ou uma aula e a transforma em
 ## Gravar
 
 - Escolha **Nota de voz** na tela inicial e diga algo. Se a barra se mover, o microfone funciona. Depois pressione **Iniciar gravação**. Avise antes todas as pessoas presentes.
-- Escreva uma anotação e pressione Enter, ou pressione **Adicionar marca**. Cada uma guarda a hora em que você a fez.
+- Durante a gravação, escreva no campo largo **Notas**. Enter começa um novo parágrafo, e cada parágrafo guarda a hora em que você o começou. Shift+Enter só quebra a linha. **Adicionar marca** marca este momento.
 - No fim, pressione **Encerrar gravação**. Com **Mais tarde**, a gravação espera na tela inicial, em **Gravações não salvas**, até que você a exclua ali.
 - **Prosseguir com a gravação** acrescenta a continuação ao fim da nota aberta.
 - **Abrir arquivo de áudio** cria uma nota a partir de uma gravação que você já tem, por exemplo do celular. Abre arquivos m4a, mp3, wav, aac, flac, ogg, opus, webm e mp4. O arquivo original não muda.
@@ -35,13 +35,14 @@ Uma nota de voz grava uma reunião, uma entrevista ou uma aula e a transforma em
 ![Uma nota: pessoas e anotações à esquerda, o texto à direita e o reprodutor embaixo](img/voice-note.png)
 
 - Digite um nome na lista de pessoas e ele muda no texto inteiro. Pressione um nome no texto para mudar quem disse aquele parágrafo.
+- Suas anotações e marcas aparecem no texto, no momento delas. Desative **Anotações no texto** para mantê-las apenas na lista à esquerda.
 - Se uma pessoa foi tomada por duas, pressione **Mesclar** e escolha as duas. Se a nota disser que duas parecem ser a mesma pessoa, ouça-as antes de decidir.
 - F8 reproduz e pausa, F7 volta 5 segundos e F9 avança. Ctrl+F localiza e substitui palavras.
 - **Transcrever de novo**, no menu da nota, substitui todo o texto, por exemplo depois de escolher outro idioma. Desfazer traz o texto antigo de volta.
 
 ## Criar documentos e enviar uma nota
 
-- **Criar um documento** cria um documento HWP ou do Word, Markdown, texto simples ou legendas, com ou sem nomes, horários e anotações.
+- **Criar um documento** cria um documento HWP, do Word ou do Excel, Markdown, texto simples, CSV ou legendas, com ou sem nomes, horários e anotações. No Excel e no CSV, cada fala é uma linha, com o início, o fim, a pessoa e o texto em colunas próprias.
 - Para dar a nota a outra pessoa, escolha **Nota de voz** na mesma janela. **Somente texto** deixa o som de fora. A sua própria nota não muda.
 - Um arquivo de nota contém o som, o texto e as suas anotações. Quem tiver o arquivo pode ouvi-lo.
 - **Excluir o som e manter o texto** deixa o arquivo bem menor. Isso não pode ser desfeito, e você não poderá mais ouvir a nota nem transcrevê-la de novo.
@@ -49,6 +50,7 @@ Uma nota de voz grava uma reunião, uma entrevista ou uma aula e a transforma em
 ## Pedir à IA
 
 - O [painel de IA](help://ai-panel) pode escrever a ata, listar decisões e corrigir palavras mal entendidas. Um botão desfaz tudo o que uma resposta mudou.
+- Você também pode pedir a transcrição em um arquivo do Excel ou do Word. A IA não reescreve o texto: o aplicativo cria o arquivo palavra por palavra.
 - Só o texto é enviado, quando você manda uma mensagem, para a IA que você escolheu. O som nunca é enviado.
 
 ## Ainda não é possível

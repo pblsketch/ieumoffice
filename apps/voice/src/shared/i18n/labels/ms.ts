@@ -16,4 +16,12 @@ export const ms = {
   recorder: 'ralat rakaman',
   system: 'sistem',
   memo: 'Memo',
+  transcript: 'Transkrip',
+  columnStart: 'Mula',
+  columnEnd: 'Tamat',
+  columnSpeaker: 'Penutur',
+  columnText: 'Teks',
+  columnTime: 'Masa',
+  columnKind: 'Jenis',
+  columnContent: 'Kandungan',
 } satisfies Record<keyof typeof zh, string>

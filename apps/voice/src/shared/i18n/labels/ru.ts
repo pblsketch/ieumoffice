@@ -16,4 +16,12 @@ export const ru = {
   recorder: 'ошибка записи',
   system: 'система',
   memo: 'Пометка',
+  transcript: 'Расшифровка',
+  columnStart: 'Начало',
+  columnEnd: 'Конец',
+  columnSpeaker: 'Говорящий',
+  columnText: 'Текст',
+  columnTime: 'Время',
+  columnKind: 'Вид',
+  columnContent: 'Содержание',
 } satisfies Record<keyof typeof zh, string>

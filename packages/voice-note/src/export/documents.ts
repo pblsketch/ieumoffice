@@ -13,7 +13,13 @@ import {
 interface Writer {
   turn: (speaker: string, time: string, text: string) => string
   gap: (text: string) => string
-  items: (heading: string, lines: readonly string[]) => string
+  items: (heading: string, items: readonly Noted[]) => string
+}
+
+/** A mark or a memo, with the lines a person wrote. */
+interface Noted {
+  time: string
+  lines: readonly string[]
 }
 
 export function noteToMarkdown(
@@ -29,8 +35,12 @@ export function noteToMarkdown(
       return (head && `${head}  \n`) + escapedLine(text)
     },
     gap: (text) => `*${escaped(text)}*`,
-    items: (heading, lines) =>
-      `## ${escapedHeading(heading)}\n\n${lines.map((line) => `- ${escaped(line)}`).join('\n')}`,
+    items: (heading, items) => {
+      // A line that is indented and follows two spaces goes on in the same point of the list.
+      const point = ({ time, lines }: Noted) =>
+        `- ${[time, lines.map(escaped).join('  \n  ')].join(' ')}`
+      return `## ${escapedHeading(heading)}\n\n${items.map(point).join('\n')}`
+    },
   })
   if (title !== '') blocks.unshift(`# ${escapedHeading(title)}`)
   return blocks.length === 0 ? '' : `${blocks.join('\n\n')}\n`
@@ -56,7 +66,13 @@ export function noteToPlainText(
     turn: (speaker, time, text) =>
       [[speaker, time].filter(Boolean).join(' '), text].filter(Boolean).join('\n'),
     gap: (text) => `[${text}]`,
-    items: (heading, lines) => [heading, ...lines].join('\n'),
+    items: (heading, items) =>
+      [
+        heading,
+        ...items.map(
+          ({ time, lines }) => `${time} ${lines.join(`\n${' '.repeat(time.length + 1)}`)}`,
+        ),
+      ].join('\n'),
   }).join('\n\n')
 }
 
@@ -67,7 +83,7 @@ function write(
   writer: Writer,
 ): string[] {
   const blocks: string[] = []
-  const items: string[] = []
+  const items: Noted[] = []
   for (const entry of timelineOf(note, labels)) {
     const time = formatNoteTime(entry.atMs)
     if (entry.kind === 'turn') {
@@ -77,7 +93,8 @@ function write(
       blocks.push(writer.gap(entry.text))
     } else {
       // A mark says nothing without its time, so the time is there whatever the choice.
-      items.push(`${time} ${entry.text || oneLine(labels.mark)}`)
+      const { lines } = entry
+      items.push({ time, lines: lines.length > 0 ? lines : [oneLine(labels.mark)] })
     }
   }
   if (choice.items && items.length > 0) {

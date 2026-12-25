@@ -131,8 +131,8 @@ const beforeInput = async (element: HTMLElement, inputType: string) => {
 }
 const composition = (element: HTMLElement, type: 'compositionstart' | 'compositionend') =>
   act(async () => void element.dispatchEvent(new CompositionEvent(type, { bubbles: true })))
-async function field(input: HTMLInputElement, text: string): Promise<void> {
-  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+async function field(input: HTMLInputElement | HTMLTextAreaElement, text: string): Promise<void> {
+  const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!
   await act(async () => {
     input.focus()
     set.call(input, text)
@@ -417,7 +417,7 @@ describe('people who sound like one', () => {
 })
 
 describe('a memo', () => {
-  const memo = () => host.querySelector<HTMLInputElement>('.vn-memo')!
+  const memo = () => host.querySelector<HTMLTextAreaElement>('.vn-item textarea')!
   const withMemo = (text = '인쇄 100부'): Partial<NoteScreen> => {
     const note = talk()
     const items = [{ id: 'm', kind: 'memo' as const, atMs: 1_000, text }]
@@ -449,6 +449,43 @@ describe('a memo', () => {
     await key(memo(), { key: 'Escape' })
     await act(async () => page.askToSave())
     expect([savedMemo(), memo().value]).toEqual(['인쇄 100부', '인쇄 100부'])
+  })
+
+  it('stands at its time in the text, unless the person hides it there', async () => {
+    const { note } = withMemo('첫 줄\n둘째 줄')
+    const items = [...note!.notes.items, { id: 'k', kind: 'mark' as const, atMs: 11_000, text: '' }]
+    await show({ note: { ...note!, notes: { ...note!.notes, items } } })
+    const rows = () =>
+      [...host.querySelectorAll('.vn-text > div > *')].map((row) =>
+        row.className === 'vn-item'
+          ? `${row.querySelector('.vn-name')!.textContent} ${row.querySelector('textarea')!.value}`
+          : row.querySelector('[data-text]')!.textContent,
+      )
+    expect(rows()).toEqual([
+      SAID[0]![3],
+      '메모 첫 줄\n둘째 줄',
+      SAID[1]![3],
+      SAID[2]![3],
+      '표시 ',
+      SAID[3]![3],
+      SAID[4]![3],
+    ])
+    expect(button('글 사이에 메모').getAttribute('aria-pressed')).toBe('true')
+    await click('글 사이에 메모')
+    expect(rows()).toEqual(SAID.map(([, , , text]) => text))
+    // The list beside the text still has them, and the choice stays.
+    expect(host.querySelectorAll('.vn-items li')).toHaveLength(2)
+    await act(async () => root.render(null))
+    await show({ note: { ...note!, notes: { ...note!.notes, items } } })
+    expect(host.querySelector('.vn-item')).toBeNull()
+  })
+
+  it('can be deleted where it stands, as one step', async () => {
+    await show(withMemo())
+    await click('00:01 메모 지우기', host.querySelector('.vn-item')!)
+    expect(host.querySelectorAll('.vn-item, .vn-items li')).toHaveLength(0)
+    await undo()
+    expect(memo().value).toBe('인쇄 100부')
   })
 })
 
