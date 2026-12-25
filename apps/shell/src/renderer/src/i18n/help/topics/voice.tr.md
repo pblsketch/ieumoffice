@@ -29,6 +29,7 @@ Sesli not; bir toplantıyı, görüşmeyi veya dersi kaydeder ve konuşanları a
 - İlk seferinde, yaklaşık 500 MB olan konuşma modellerinin indirilip indirilmeyeceği sorulur. Sonrasında internet olmadan çalışır.
 - İngilizce, Korece, Japonca ve Çince dahil 14 dili anlar ve en fazla 8 konuşanı ayırt eder.
 - Ne kadar süreceği bilgisayarınıza bağlıdır. Bu sırada çalışmaya devam edebilir ve çıkan metni düzeltebilirsiniz.
+- Prize takılı ve yeterli boş belleği olan bir bilgisayar (toplam en az 16 GB), kayıt sürerken yazıya dökmeye başlar. Böylece uzun bir kaydın metni de bittikten kısa süre sonra hazır olur.
 - Metin kusursuz değildir. Adlar, sayılar ve birkaç kişinin aynı anda konuştuğu yerler sık sık yanlış olur. Oradan dinlemek için paragrafın yanındaki zamana basın.
 
 ## Metni ve konuşanları düzeltme

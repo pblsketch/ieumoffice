@@ -3,8 +3,10 @@
  * starts it), so that the memory of one model has gone back before the next is
  * loaded, and stopping is ending the process.
  *
- * It is sent one task and answers with messages. It says what went wrong in
- * words of its own: nothing here names a file or quotes what was said.
+ * It is sent a task and answers with messages, the last of them `end` or `error`.
+ * Only one that tells voices apart in a recording that goes on is sent more: the
+ * same task with more of the sound. It says what went wrong in words of its own:
+ * nothing here names a file or quotes what was said.
  */
 import { compareVoices } from './alike.mjs'
 import { speechFinder } from './detect.mjs'
@@ -13,42 +15,64 @@ import { Leveller } from './level.mjs'
 import { hearNote, PIECE_MS } from './pieces.mjs'
 import { PER_MS, readSound, SoundError } from './sound.mjs'
 
-/** Each feed gives back every turn so far, so a long sound is fed in large parts. */
-const FEED_MS = 30_000
+/**
+ * Each feed gives back every turn so far, so a long sound is fed in large parts.
+ *
+ * Each of them is also read by itself. Packed sound that is unpacked from the middle
+ * is not the same to the last bit as from the beginning, and that is enough for other
+ * voices. So it is always unpacked from the same places, however much there is of it yet.
+ */
+const PART_MS = 60_000
 
 /** @typedef {import('../src/messages').Task} Task */
 /** @typedef {import('../src/messages').Message} Message */
 
-/**
- * Who speaks when in one sound, given in parts.
- * @param {import('./engine.mjs').Model} loaded
- * @param {number} threads
- * @param {AsyncIterable<Float32Array> | Iterable<Float32Array>} parts
- */
-async function tellApart(loaded, threads, parts) {
-  const stream = await loaded.createDiarizeSession({ nThreads: threads }).stream()
-  const leveller = new Leveller()
-  for await (const part of parts) await stream.feed(leveller.push(part))
-  await stream.feed(leveller.end())
-  return (await stream.flush()).segments
+/** Who speaks when in one sound, which is given in parts. They may come at any time. */
+class Voices {
+  /** how much of the sound it was given */
+  atMs = 0
+  leveller = new Leveller()
+
+  /** @param {import('./engine.mjs').DiarizeStream} stream */
+  constructor(stream) {
+    this.stream = stream
+  }
+
+  /** @param {import('./engine.mjs').Model} loaded @param {number} threads */
+  static async with(loaded, threads) {
+    return new Voices(await loaded.createDiarizeSession({ nThreads: threads }).stream())
+  }
+
+  /** @param {Float32Array} part */
+  async feed(part) {
+    await this.stream.feed(this.leveller.push(part))
+  }
+
+  async end() {
+    await this.stream.feed(this.leveller.end())
+    return (await this.stream.flush()).segments
+  }
 }
 
+/** Of a recording that goes on. @type {Voices | null} */
+let begun = null
+
 /** @param {Task} task @param {(message: Message) => void} tell */
-async function findVoices({ kit, model, threads, tool, sounds, durationMs }, tell) {
-  const loaded = await loading(loadModel(kit, model))
-  async function* parts() {
-    let atMs = 0
-    for await (const part of readSound(sounds, tool, {
-      fromMs: 0,
-      toMs: durationMs,
-      partMs: FEED_MS,
-    })) {
-      yield part
-      atMs = Math.min(durationMs, atMs + FEED_MS)
-      tell({ kind: 'progress', atMs })
+async function findVoices({ kit, model, threads, tool, sounds, durationMs, grows }, tell) {
+  const voices = begun ?? (await Voices.with(await loading(loadModel(kit, model)), threads))
+  begun = voices
+  while (voices.atMs < durationMs) {
+    const { atMs: fromMs } = voices
+    const toMs = Math.min(durationMs, fromMs + PART_MS)
+    if (grows && toMs - fromMs < PART_MS) break
+    for await (const part of readSound(sounds, tool, { fromMs, toMs, partMs: PART_MS })) {
+      await voices.feed(part)
     }
+    voices.atMs = toMs
+    tell({ kind: 'progress', atMs: toMs })
   }
-  const segments = await tellApart(loaded, threads, parts())
+  if (grows) return
+  const segments = await voices.end()
   const stretches = segments
     .map(({ speakerId, t0Ms, t1Ms }) => ({
       voice: speakerId,
@@ -66,12 +90,14 @@ async function findAlike({ kit, model, threads, alike, ...task }, tell) {
   const loaded = await loading(loadModel(kit, model))
   /** @param {Float32Array} pcm */
   function* parts(pcm) {
-    const size = FEED_MS * PER_MS
+    const size = PART_MS * PER_MS
     for (let at = 0; at < pcm.length; at += size) yield pcm.subarray(at, at + size)
   }
-  const compared = compareVoices({ ...task, alike }, (pcm) =>
-    tellApart(loaded, threads, parts(pcm)),
-  )
+  const compared = compareVoices({ ...task, alike }, async (pcm) => {
+    const voices = await Voices.with(loaded, threads)
+    for (const part of parts(pcm)) await voices.feed(part)
+    return voices.end()
+  })
   for await (const one of compared) tell(one)
 }
 
@@ -138,11 +164,11 @@ async function run(task, tell) {
 
 const parent = /** @type {any} */ (process).parentPort
 if (parent) {
-  parent.once('message', (/** @type {{ data: Task }} */ { data }) =>
+  parent.on('message', (/** @type {{ data: Task }} */ { data }) =>
     run(data, (message) => parent.postMessage(message)),
   )
 } else if (process.send) {
-  process.once('message', (task) =>
+  process.on('message', (task) =>
     run(/** @type {Task} */ (task), (message) => process.send?.(message)),
   )
   process.on('disconnect', () => process.exit())
