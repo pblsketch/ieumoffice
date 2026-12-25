@@ -1,4 +1,4 @@
-// Reading scanned pages in the PDF editor (decision 0269): what the recognizer's lines become
+// Reading scanned pages in the PDF editor (decision 0275): what the recognizer's lines become
 // (find, selection, AI text) and the pass itself — asked for, from the page on screen, one page
 // at a time, held while the app is away or saving, stopped and gone on with.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

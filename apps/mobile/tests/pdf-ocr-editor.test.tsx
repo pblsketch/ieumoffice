@@ -1,4 +1,4 @@
-// Scanned pages in the PDF editor, on the screen and in the file (decision 0269): the line over
+// Scanned pages in the PDF editor, on the screen and in the file (decision 0275): the line over
 // the pages, find, copy and the AI over what was read, and what a save writes — through the real
 // engine, with a recognizer and page pictures of the test's own (jsdom has neither).
 import { readFileSync } from 'node:fs'
