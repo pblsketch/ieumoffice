@@ -257,7 +257,7 @@ import {
   DocumentTranslation,
   type DocumentTranslationHandle,
 } from './translate/DocumentTranslation'
-import { languageName } from './translate/translate-model'
+import { languageName, sourceProtection } from './translate/translate-model'
 import { useBilingual } from './bilingual/useBilingual'
 import { useBilingualActions } from './bilingual/BilingualActions'
 import { hasUnsavedPageEdits, toggleBilingual, toggleSpread } from './bilingual/model'
@@ -1456,6 +1456,8 @@ export default function App() {
   /** false until a password-protected document has been opened for editing by the
       session's own decryptor (pdf.js accepting the password is not the same claim) */
   const [sessionUnlocked, setSessionUnlocked] = useState(false)
+  /** a rewritten copy of the file on disk can carry its protection (a translated PDF) */
+  const [relockable, setRelockable] = useState(false)
   /** protection the next save writes; null while the document saves plain */
   const [encryption, setEncryption] = useState<PdfEncryptionInput | null>(null)
   /** password of the file on disk (null: it is plain) — a protection change makes it
@@ -1958,6 +1960,7 @@ export default function App() {
               permissions: outcome.permissions,
             })
             setSessionUnlocked(true)
+            setRelockable(outcome.relockable)
             setDiskLock({
               unlockedAsOwner: outcome.unlockedAs === 'owner',
               modifying: outcome.permissions.modifying,
@@ -1965,6 +1968,7 @@ export default function App() {
           } else {
             setEncryption(null)
             setSessionUnlocked(false)
+            setRelockable(false)
             setDiskLock(null)
           }
           diskPasswordRef.current = password
@@ -13500,7 +13504,10 @@ export default function App() {
             pageCount={sizes.length}
             lang={lang}
             t={t}
-            encrypted={passwordRef.current !== undefined || documentEncrypted}
+            protection={sourceProtection(
+              passwordRef.current !== undefined || documentEncrypted,
+              relockable,
+            )}
             api={translateApi}
             session={jobSession}
             docInfo={metadata ?? docInfo}

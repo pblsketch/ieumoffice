@@ -232,6 +232,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set<PdfStructureErrorCode>([
   'not-available',
   'process-exited',
   'store-write-failed',
+  'protection-not-kept',
   'failed',
 ])
 
@@ -326,7 +327,11 @@ export function errorMessageOf(err: unknown): Extract<ChildMessage, { type: 'err
   }
   if (name === 'AssetConflictError') return { type: 'error', error: 'asset-conflict', message }
   if (name === 'NotAvailableError') return { type: 'error', error: 'not-available', message }
-  // a translated PDF cannot be written into an encrypted source
+  // a translated PDF that could not carry the source's password and restrictions is not written
+  if (name === 'ProtectionNotKeptError') {
+    return { type: 'error', error: 'protection-not-kept', message }
+  }
+  // the writer itself takes plain bytes only
   if (name === 'WritebackEncryptedError') return { type: 'error', error: 'unsupported', message }
   if (name === 'AbortError') return { type: 'error', error: 'cancelled', message }
   return { type: 'error', error: 'failed', message }

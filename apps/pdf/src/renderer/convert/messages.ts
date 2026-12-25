@@ -32,6 +32,8 @@ export function structureFailureText(failure: PdfStructureFailure, t: TFunc): st
       return t('cvErrTarget')
     case 'cancelled':
       return t('cvCancelled')
+    case 'protection-not-kept':
+      return t('trPdfCannotLock')
     case 'password-required':
       return t('pwWrong')
     default:

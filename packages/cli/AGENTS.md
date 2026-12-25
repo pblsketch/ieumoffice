@@ -43,7 +43,7 @@
 - 한 문서에 작업 하나다. 같은 문서에 다른 프로세스(앱 포함)의 작업이 돌고 있으면 `document-job-running`으로 거절한다(`assertNoRunningJob`, EPUB이면 `suggestion`이 `epub status`를 가리킨다).
 - 터미널 명령은 작업이 끝날 때까지 앞에서 돌고 진행을 stderr에 쓴다. Ctrl+C는 작업을 `interrupted`로 멈추고 답한다. MCP 도구는 작업을 서버 프로세스 안에 띄우고 바로 답한다(`trackBackgroundJob`). 서버가 끝나면 그 작업은 `interrupted`로 멈춘다.
 - `epub translate`는 저장된 책 파일을 읽고 원본을 바꾸지 않는다. 결과 파일이 이미 있으면 `--force`가 있어야 하고, 원본과 같은 경로는 `invalid_argument`다. 번역하지 않는 책(DRM, 고정 배치, EPUB이 아님, 손상, 너무 큼, 고른 장에 글 없음)은 보내기 전에 종료 코드 1, `unsupported`와 `detail.reason`으로 거절한다. 앱의 편집 잠금은 앱 안에서 시작한 번역에만 걸리므로, 명령어는 앱에 열린 책도 디스크의 상태로 번역한다.
-- 목표 언어가 `ar`, `he`, `hi`이거나 PDF가 암호화돼 있으면 `--format pdf`를 보내기 전에 거절한다(`PDF_UNWRITABLE_LANGUAGES`). 원본 PDF는 바꾸지 않는다.
+- 목표 언어가 `ar`, `he`, `hi`이면 `--format pdf`를 보내기 전에 거절한다(`PDF_UNWRITABLE_LANGUAGES`). 암호화된 PDF는 결과에 원본의 암호와 제한을 다시 건다(`writeTranslatedPdfFile`, 앱과 같은 `apps/pdf/src/main/protected-rewrite.ts`, 결정 0274). 다시 걸 수 없는 문서는 `assertProtectionKept`가 보내기 전에 거절한다. 원본 PDF는 바꾸지 않는다.
 - 필요 없는 상태 확인으로 벤더 프로그램을 띄우지 않는다. `subscriptionProvidersInPlay`가 결과를 바꿀 수 있는 제공자만 고르고, 없으면 상태 확인을 건너뛴다. 확인이 실패하거나 시간이 넘으면 연결되지 않은 것으로 본다.
 - 구독 프로그램을 띄울 수 있는 프로세스는 끝날 때 그것을 끝낸다(`endSubscriptionChildrenWith`: `exit`와 `SIGHUP`·`SIGINT`·`SIGTERM`). 실제 요청을 실행하는 경우에는 강제 종료에 대비해 `dataDir`에 자식 기록도 남긴다. 앱의 다음 시작이 그 기록으로 정리한다.
 - 로그인 정보를 다루지 않는다. 명령줄에는 자체 로그인이 없고 자격 증명을 저장하지 않는다. 종량 허용은 앱의 기록을 읽기만 하고(`write`는 아무것도 하지 않는다) 맞지 않는 동의는 "동의 안 됨"으로 보고 앱이 지우게 둔다.

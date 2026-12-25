@@ -11,7 +11,7 @@ Editor PDF má pět karet na pásku: **Domů / Anotace / Úpravy / Stránky / Zo
 - Otáčení: jednotlivé stránky nebo všechny z nabídky Stránky; otočení se při uložení zapíší zpět do souboru.
 - Vyhledávání: ctrl+F v celém textu se zvýrazněním všech nálezů.
 - Nahrazení: kliknutím na šipku vlevo na panelu hledání nebo stisknutím ctrl+H otevřete řádek nahrazení. **Nahradit** změní aktuální výskyt, **Nahradit vše** celý dokument; vše vrátíte jediným krokem zpět. Má-li nový text jinou délku, zbytek řádku se posune, ale nic se nezalomí na další řádek. Výsledek uvádí stránky, kde může řádek přesáhnout oblast textu nebo překrýt sousední text. Slova v naskenovaných obrázcích se nenahrazují.
-- Šifrované soubory PDF: otevře je výzva k zadání hesla (v samostatném malém okně); heslo se použije pouze pro tuto relaci. Takový dokument lze upravovat a ukládat; uložení heslo zachová. **Anotace → Chránit** nastaví, změní nebo odebere heslo a to, co smějí čtenáři.
+- Šifrované soubory PDF: otevře je výzva k zadání hesla (v samostatném malém okně); heslo se použije pouze pro tuto relaci. Takový dokument lze upravovat a ukládat; uložení heslo zachová. PDF přeložené příkazem **Překlad dokumentu** si zachová stejné heslo i omezení; soubory Markdown a EPUB heslo nemají. **Anotace → Chránit** nastaví, změní nebo odebere heslo a to, co smějí čtenáři.
 - Na kartě **Zobrazení** zvolte **Prezentovat** nebo stiskněte F5 pro spuštění od první stránky na celé obrazovce. Ctrl+F5 spustí prezentaci od aktuální stránky. Klávesami Page Up a Page Down přejdete na předchozí či další stránku, klávesou Esc prezentaci ukončíte.
 
 ## Výběr textu a značení (Anotace)
