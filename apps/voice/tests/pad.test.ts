@@ -242,6 +242,32 @@ describe('a desk that answers later', () => {
     expect(shown()).toEqual(['10 하나둘', '-'])
   })
 
+  // An iPhone tells of no composition: it deletes the letter before the caret and writes it
+  // anew. The first letter of a paragraph leaves the line empty each time.
+  it('keeps the line while an iPhone writes the first letter of a paragraph again and again', async () => {
+    const { pad, desk, clock, shown, kept, enter } = padOf(
+      [memo('a', 10, '하나'), memo('b', 30, '셋')],
+      true,
+    )
+    const between = enter({ id: 'a', at: 2 })!.id
+    const last = pad.last.id
+    clock.ms = 60_000
+    for (const id of [between, last]) {
+      pad.enter(id)
+      for (const text of ['ㄷ', '', '두', '', '둘']) {
+        pad.type(id, text)
+        expect(pad.getLines().find((line) => line.id === id)?.text).toBe(text)
+      }
+    }
+    const all = ['10 하나', '10 둘', '30 셋', '60 둘']
+    expect(shown()).toEqual([...all, '-'])
+    for (const _ of desk.told) {
+      await desk.arrive()
+      expect(shown()).toEqual([...all, '-'])
+    }
+    expect(kept()).toEqual(all)
+  })
+
   it('keeps a new line at its place until the desk has it', async () => {
     const { pad, desk, shown, write, enter } = padOf(
       [memo('a', 10, '하나'), memo('b', 10, '셋')],

@@ -7,7 +7,6 @@ export const en = {
   scanQualityOriginal: 'Original',
   scanQualityBalanced: 'Balanced',
   scanQualityCompact: 'Small',
-  scanQualityEstimate: 'Estimated size: ~{size}',
   scanRecentNamesLabel: 'Recent names',
   scanCopyAllText: 'Copy all text',
   scanCopiedTextToast: 'Copied text from all pages.',
@@ -17,4 +16,9 @@ export const en = {
   scanDeleteAfterExportKeep: 'Keep',
   scanErrStorageFull: 'Not enough storage space. Your bundle is still saved.',
   scanErrCopyFailed: 'Could not copy text.',
+  scanMakeFile: 'Create file',
+  scanSizeAbout: 'About {size}',
+  scanResultKeep: 'Not saved yet. Save or share it to keep the file.',
+  scanOcrModelLoading:
+    'Downloading the text recognition model. Stay online and try again in a moment.',
 } as const satisfies Record<keyof typeof zh, string>

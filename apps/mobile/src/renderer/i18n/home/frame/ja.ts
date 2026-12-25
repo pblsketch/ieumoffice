@@ -46,6 +46,8 @@ export const ja = {
   homePdfSaved: '保存しました: {name}',
   homePdfShareFailed: 'PDFを送れませんでした。',
   homePdfSaveFailed: 'PDFを保存できませんでした。',
+  homePdfNoSpace:
+    '空き容量が足りないため、PDFを作成または保存できませんでした。空き容量を増やしてからもう一度お試しください。',
   homePdfExportFailed: 'PDFを作成できませんでした。',
   homePrintFailed: 'この文書を印刷できませんでした。',
   homePrintProtected: '保護された文書は印刷やPDFへの書き出しができません。',

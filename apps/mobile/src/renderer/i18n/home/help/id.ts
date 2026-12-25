@@ -90,6 +90,16 @@ export const id = {
   homeHelpInkBody14:
     'Untuk berpindah dengan melihat gambar kecil halaman, ketuk [Pratinjau halaman]. Di jendela selebar 840 px atau lebih, ini berupa tombol di bagian atas, dan gambarnya tetap terbuka di samping dokumen selagi Anda membaca dan menulis. Di layar yang lebih sempit, letaknya di [⋯]. Tulisan tangan yang belum disimpan juga tampak di gambar.',
 
+  homeHelpScanTextTitle: 'Teks dalam PDF hasil pindai',
+  homeHelpScanTextBody1:
+    'Halaman PDF hasil pindai berupa gambar, jadi awalnya teksnya tidak bisa dicari atau disalin. Saat Anda melihat halaman hasil pindai, pemberitahuan muncul sekali di atas. Ketuk [Kenali teks] untuk membaca dari halaman yang sedang dibuka sampai akhir. Sementara itu Anda tetap bisa membaca dokumen.',
+  homeHelpScanTextBody2:
+    'Jika pemberitahuan sudah ditutup, ketuk [⋯] > [Kenali teks pada halaman hasil pindai]. Setelah teks dibaca, Anda bisa mencarinya, menekan lama untuk memilih dan menyalinnya, serta bertanya kepada AI.',
+  homeHelpScanTextBody3:
+    'Teks hanya dibaca di perangkat ini. Di Android, model pengenalan diunduh sekali lewat internet.',
+  homeHelpScanTextBody4:
+    'Membaca saja tidak mengubah file. Saat Anda menyimpan perubahan atau memakai "Simpan Sebagai", teksnya ikut masuk ke file tanpa terlihat. Ini tidak berfungsi di dokumen yang dilindungi kata sandi.',
+
   homeHelpFeedbackTitle: 'Kirim masukan',
   homeHelpFeedbackBody:
     'Survei terbuka di peramban. Detail di bawah disalin ke papan klip agar Anda dapat menempelkannya ke survei. Aplikasi tidak mengirim apa pun sendiri, dan isi dokumen tidak pernah disertakan.',

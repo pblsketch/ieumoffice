@@ -36,8 +36,11 @@ import {
 import type { DocxParsed } from '../contract'
 import { isLocalPicture } from '../editor/extensions'
 
+/** Pictures the file itself holds. A text watermark is drawn from its words and has no address. */
 function localImages(images: HfImage[] | undefined | null) {
-  return images?.filter((image) => isLocalPicture(image.dataUrl))
+  return images?.filter(
+    (image) => isLocalPicture(image.dataUrl) || (image.wordArt !== undefined && !image.dataUrl),
+  )
 }
 
 function footerAndHeader(parsed: DocxParsed): HfSet {

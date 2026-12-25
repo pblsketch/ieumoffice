@@ -205,6 +205,8 @@ function* smallParts(pcm, seconds) {
  * @param {number} task.fromMs
  * @param {number} task.durationMs
  * @param {readonly number[]} task.gaps where the recording was interrupted; no piece goes across
+ * @param {boolean} [task.grows] More sound is still to come. A piece that would end otherwise
+ *   once it is there is left out, with all behind it.
  * @param {number} [task.pieceMs]
  * @returns {AsyncGenerator<import('@genoffice/voice-note').HeardText>}
  */
@@ -216,6 +218,7 @@ export async function* hearNote({
   fromMs,
   durationMs,
   gaps,
+  grows = false,
   pieceMs = PIECE_MS,
 }) {
   const engines = typeof transcribe === 'function' ? [transcribe] : transcribe
@@ -224,6 +227,7 @@ export async function* hearNote({
   let count = 0
   for (let at = fromMs; at < durationMs;) {
     const stop = Math.min(durationMs, ...gaps.filter((gap) => gap > at))
+    if (grows && stop === durationMs && at + pieceMs >= stop) break
     const whole = await read(at, Math.min(stop, at + pieceMs))
     const endMs = at + pieceMs < stop ? at + Math.floor(quietEnd(whole) / PER_MS) : stop
     const pcm = whole.subarray(0, (endMs - at) * PER_MS)

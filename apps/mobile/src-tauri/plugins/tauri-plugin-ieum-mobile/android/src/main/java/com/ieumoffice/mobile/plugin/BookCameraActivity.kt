@@ -6,8 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.graphics.Bitmap
+import android.graphics.Outline
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
@@ -18,7 +18,6 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.util.Size
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -26,11 +25,13 @@ import android.view.OrientationEventListener
 import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +48,7 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -83,19 +85,20 @@ class BookCameraActivity : AppCompatActivity() {
 
         private const val STATE_LAST_FINGERPRINT_JSON = "ieum_book_camera_last_fingerprint"
         private const val ANALYSIS_MIN_INTERVAL_MS = BookCameraTuning.ANALYSIS_MIN_INTERVAL_MS
+
+        /** The controls stand in a column this wide beside the picture when the device lies down. */
+        private const val SIDE_DOCK_DP = 232f
+
+        private const val PERMISSION_COLUMN_DP = 360f
+
+        /** A shot that was not saved stays on screen at least this long, and until the next good one. */
+        private const val SHOT_FAILED_MIN_MS = 6000L
     }
 
     private enum class CaptureTrigger {
         MANUAL,
         AUTO_PAGE_TURN,
         AUTO_INTERVAL,
-    }
-
-    private enum class ExpandedChoice {
-        NONE,
-        LAYOUT,
-        MODE,
-        INTERVAL,
     }
 
     private lateinit var incomingDir: File
@@ -134,7 +137,12 @@ class BookCameraActivity : AppCompatActivity() {
     private var intervalRunning: Boolean = false
     private var intervalPaused: Boolean = false
     private var intervalRemainingSec: Int = BookCameraSettingsState.DEFAULT_INTERVAL_SEC
-    private var expandedChoice: ExpandedChoice = ExpandedChoice.NONE
+
+    /** Nothing is captured by itself while the settings are open over the picture. */
+    @Volatile private var settingsOpen: Boolean = false
+    private var settingsSheet: BookCameraSettingsSheet? = null
+    private var shotFailedAtMs: Long? = null
+    private var barInsets: Insets = Insets.NONE
     private var showingPermissionDenied: Boolean = false
 
     // Root views
@@ -142,30 +150,34 @@ class BookCameraActivity : AppCompatActivity() {
     private lateinit var cameraContainer: LinearLayout
     private lateinit var permissionContainer: LinearLayout
     private lateinit var topBar: LinearLayout
+    private lateinit var permissionColumn: ScrollView
+    private lateinit var stage: LinearLayout
+    private lateinit var dockScroll: ScrollView
     private lateinit var bottomDock: LinearLayout
 
     // Camera UI widgets
     private lateinit var previewContainer: FrameLayout
     private lateinit var previewView: PreviewView
     private lateinit var overlayView: BookCameraOverlayView
-    private lateinit var countText: TextView
-    private lateinit var doneButton: TextView
+    private lateinit var closeButton: ImageButton
+    private lateinit var flashButton: ImageButton
     private lateinit var guidancePill: TextView
     private lateinit var alertBanner: LinearLayout
     private lateinit var alertTitleText: TextView
     private lateinit var alertBodyText: TextView
 
-    // Bottom settings & action widgets
-    private lateinit var choiceStripScroll: HorizontalScrollView
-    private lateinit var choiceStripRow: LinearLayout
-    private lateinit var layoutChip: TextView
-    private lateinit var modeChip: TextView
-    private lateinit var intervalChip: TextView
-    private lateinit var fingerChip: TextView
-    private lateinit var orderChip: TextView
-    private lateinit var flashChip: TextView
+    // Dock: the settings line, then the last shot, the shutter and [Done]
+    private lateinit var settingsRow: LinearLayout
+    private lateinit var settingsButton: LinearLayout
+    private lateinit var settingsText: TextView
     private lateinit var intervalActionButton: TextView
+    private lateinit var shutterRow: LinearLayout
+    private lateinit var lastShotCell: LinearLayout
+    private lateinit var lastShotImage: ImageView
+    private lateinit var countText: TextView
     private lateinit var shutterButton: View
+    private lateinit var doneCell: FrameLayout
+    private lateinit var doneButton: TextView
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -180,6 +192,10 @@ class BookCameraActivity : AppCompatActivity() {
     private val intervalTickRunnable = object : Runnable {
         override fun run() {
             if (!intervalRunning || intervalPaused || storageBlocked.get() || isFinishing) {
+                return
+            }
+            if (settingsOpen) {
+                mainHandler.postDelayed(this, 1000L)
                 return
             }
             if (intervalRemainingSec <= 1) {
@@ -234,6 +250,7 @@ class BookCameraActivity : AppCompatActivity() {
         applyWindowInsets()
         setupRotationTrackers()
         refreshAllControls()
+        if (capturedCount.get() > 0) loadLastShotThumbnail()
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -261,6 +278,12 @@ class BookCameraActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applySystemBarAppearance()
+        applyDockLayout()
+        // its width and height were taken from the old window
+        if (settingsOpen) {
+            settingsSheet?.dismiss()
+            openSettings()
+        }
         refreshDisplayRotationAndTargets()
     }
 
@@ -268,6 +291,7 @@ class BookCameraActivity : AppCompatActivity() {
         super.onResume()
         orientationListener?.enable()
         refreshDisplayRotationAndTargets()
+        liftStorageBlockIfFreed()
         if (showingPermissionDenied && hasCameraPermission()) {
             showCameraUiAndStart()
         } else if (!showingPermissionDenied && boundCamera != null) {
@@ -285,6 +309,7 @@ class BookCameraActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        settingsSheet?.dismiss()
         stopIntervalCapture()
         teardownRotationTrackers()
         mainHandler.removeCallbacksAndMessages(null)
@@ -425,35 +450,100 @@ class BookCameraActivity : AppCompatActivity() {
     }
 
     private fun applyWindowInsets() {
-        val basePadH = dimenPx(R.dimen.ieum_token_space_4)
-        val basePadTop = dimenPx(R.dimen.ieum_token_space_2)
-        val basePadBottom = dimenPx(R.dimen.ieum_token_space_3)
-
+        // The base spacing is there from the start: on some devices no insets are ever reported.
+        applyDockLayout()
         ViewCompat.setOnApplyWindowInsetsListener(rootFrame) { _, windowInsets ->
-            val insets = windowInsets.getInsets(
+            barInsets = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
             )
-            topBar.setPadding(
-                basePadH + insets.left,
-                basePadTop + insets.top,
-                basePadH + insets.right,
-                basePadTop,
-            )
-            bottomDock.setPadding(
-                basePadH + insets.left,
-                dimenPx(R.dimen.ieum_token_space_2),
-                basePadH + insets.right,
-                basePadBottom + insets.bottom,
-            )
-            permissionContainer.setPadding(
-                dimenPx(R.dimen.ieum_token_space_6) + insets.left,
-                dimenPx(R.dimen.ieum_token_space_4) + insets.top,
-                dimenPx(R.dimen.ieum_token_space_6) + insets.right,
-                dimenPx(R.dimen.ieum_token_space_6) + insets.bottom,
-            )
+            applyDockLayout()
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(rootFrame)
+    }
+
+    private fun isLyingDown(): Boolean =
+        resources.configuration.screenWidthDp > resources.configuration.screenHeightDp
+
+    /** Puts the controls under the picture, or in a column at its end when the device lies down. */
+    private fun applyDockLayout() {
+        val side = isLyingDown()
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        val insets = barInsets
+        val space2 = dimenPx(R.dimen.ieum_token_space_2)
+        val space3 = dimenPx(R.dimen.ieum_token_space_3)
+        val space4 = dimenPx(R.dimen.ieum_token_space_4)
+        val space5 = dimenPx(R.dimen.ieum_token_space_5)
+        val space6 = dimenPx(R.dimen.ieum_token_space_6)
+
+        topBar.setPadding(space2 + insets.left, insets.top, space2 + insets.right, 0)
+        permissionContainer.setPadding(
+            space6 + insets.left,
+            insets.top,
+            space6 + insets.right,
+            space6 + insets.bottom,
+        )
+        val room = dpToPx(resources.configuration.screenWidthDp.toFloat()) -
+            2 * space6 - insets.left - insets.right
+        permissionColumn.layoutParams =
+            LinearLayout.LayoutParams(minOf(room, dpToPx(PERMISSION_COLUMN_DP)), 0, 1f)
+
+        // the bar on the side of the column belongs to the column, the others to the picture
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val dockLeft = if (!side || rtl) insets.left else 0
+        val dockRight = if (!side || !rtl) insets.right else 0
+        bottomDock.setPadding(
+            space4 + dockLeft,
+            if (side) space4 else space3,
+            space4 + dockRight,
+            space4 + insets.bottom,
+        )
+        previewContainer.setPadding(
+            if (side && !rtl) insets.left else 0,
+            0,
+            if (side && rtl) insets.right else 0,
+            if (side) insets.bottom else 0,
+        )
+
+        stage.orientation = if (side) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        previewContainer.layoutParams =
+            if (side) LinearLayout.LayoutParams(0, match, 1f)
+            else LinearLayout.LayoutParams(match, 0, 1f)
+        dockScroll.layoutParams =
+            if (side) {
+                LinearLayout.LayoutParams(dpToPx(SIDE_DOCK_DP) + dockLeft + dockRight, match)
+            } else {
+                LinearLayout.LayoutParams(match, wrap)
+            }
+
+        settingsRow.orientation = if (side) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        settingsButton.layoutParams =
+            if (side) LinearLayout.LayoutParams(match, wrap)
+            else LinearLayout.LayoutParams(0, match, 1f)
+        intervalActionButton.layoutParams = LinearLayout.LayoutParams(if (side) match else wrap, wrap)
+            .apply {
+                if (side) topMargin = space2 else marginStart = space2
+            }
+
+        shutterRow.orientation = if (side) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        shutterRow.layoutParams =
+            if (side) LinearLayout.LayoutParams(match, 0, 1f)
+            else LinearLayout.LayoutParams(match, wrap)
+        (shutterRow.layoutParams as LinearLayout.LayoutParams).topMargin = space3
+        lastShotCell.layoutParams =
+            if (side) LinearLayout.LayoutParams(wrap, wrap) else LinearLayout.LayoutParams(0, wrap, 1f)
+        val shutterSize = dpToPx(64f)
+        shutterButton.layoutParams = LinearLayout.LayoutParams(shutterSize, shutterSize).apply {
+            if (side) setMargins(0, space5, 0, space5) else setMargins(space3, 0, space3, 0)
+        }
+        doneCell.layoutParams =
+            if (side) LinearLayout.LayoutParams(match, wrap) else LinearLayout.LayoutParams(0, wrap, 1f)
+        doneButton.layoutParams = FrameLayout.LayoutParams(
+            if (side) match else wrap,
+            wrap,
+            Gravity.END or Gravity.CENTER_VERTICAL,
+        )
     }
 
     private fun buildViews() {
@@ -474,13 +564,21 @@ class BookCameraActivity : AppCompatActivity() {
         cameraContainer.addView(topBar)
 
         previewContainer = buildPreviewContainer()
+        bottomDock = buildBottomDock()
+        // scrolls only when the words are too large for the height
+        dockScroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(tokenColor(R.color.ieum_token_surface))
+            addView(bottomDock)
+        }
+        stage = LinearLayout(this).apply {
+            addView(previewContainer)
+            addView(dockScroll)
+        }
         cameraContainer.addView(
-            previewContainer,
+            stage,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
         )
-
-        bottomDock = buildBottomDock()
-        cameraContainer.addView(bottomDock)
 
         // 2. Permission denied view (spec section 5.1)
         permissionContainer = buildPermissionDeniedView()
@@ -497,52 +595,33 @@ class BookCameraActivity : AppCompatActivity() {
             minimumHeight = dimenPx(R.dimen.ieum_token_appbar_h)
             setBackgroundColor(tokenColor(R.color.ieum_token_surface))
         }
+        val hit = dimenPx(R.dimen.ieum_token_hit)
 
-        val closeBtn = ImageButton(this).apply {
-            setImageResource(R.drawable.ieum_ic_camera_close)
-            contentDescription = getString(R.string.ieum_book_camera_close)
-            background = pillBackground(
-                fillColor = tokenColor(R.color.ieum_token_surface_subtle),
-                strokeColor = tokenColor(R.color.ieum_token_border),
-                strokeWidthPx = dpToPx(1f),
-                radiusPx = dimenPx(R.dimen.ieum_token_radius_control).toFloat(),
-            )
-            val hit = dimenPx(R.dimen.ieum_token_hit)
-            layoutParams = LinearLayout.LayoutParams(hit, hit)
-            setOnClickListener {
-                finishWithCaptures(explicitCancel = capturedCount.get() == 0)
-            }
+        closeButton = plainIconButton(
+            R.drawable.ieum_ic_camera_close,
+            getString(R.string.ieum_book_camera_close),
+        ) { finishWithCaptures(explicitCancel = capturedCount.get() == 0) }
+        bar.addView(closeButton, LinearLayout.LayoutParams(hit, hit))
+
+        bar.addView(
+            tokenText(R.dimen.ieum_token_text_title_m, bold = true).apply {
+                text = getString(R.string.ieum_book_camera_title)
+                gravity = Gravity.CENTER
+                ViewCompat.setAccessibilityHeading(this, true)
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+
+        flashButton = plainIconButton(
+            R.drawable.ieum_ic_camera_flash_off,
+            getString(R.string.ieum_book_camera_flash_label),
+        ) {
+            settings = settings.copy(flash = !settings.flash)
+            // Flash is intentionally never persisted (spec section 5.2).
+            applyFlashToCamera(syncUiOnFailure = true)
+            refreshFlashButton()
         }
-        bar.addView(closeBtn)
-
-        countText = TextView(this).apply {
-            setTextColor(tokenColor(R.color.ieum_token_text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, dimenPxF(R.dimen.ieum_token_text_title_m))
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        bar.addView(countText)
-
-        doneButton = TextView(this).apply {
-            text = getString(R.string.ieum_book_camera_done)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, dimenPxF(R.dimen.ieum_token_text_body_s))
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            minHeight = dimenPx(R.dimen.ieum_token_hit)
-            minWidth = dimenPx(R.dimen.ieum_token_hit)
-            setPadding(
-                dimenPx(R.dimen.ieum_token_space_4),
-                0,
-                dimenPx(R.dimen.ieum_token_space_4),
-                0,
-            )
-            setOnClickListener {
-                finishWithCaptures(explicitCancel = capturedCount.get() == 0)
-            }
-        }
-        bar.addView(doneButton)
-
+        bar.addView(flashButton, LinearLayout.LayoutParams(hit, hit))
         return bar
     }
 
@@ -575,16 +654,8 @@ class BookCameraActivity : AppCompatActivity() {
         }
         container.addView(overlayView)
 
-        guidancePill = TextView(this).apply {
-            setTextColor(tokenColor(R.color.ieum_token_text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, dimenPxF(R.dimen.ieum_token_text_body_s))
-            setTypeface(typeface, Typeface.BOLD)
-            background = pillBackground(
-                fillColor = tokenColor(R.color.ieum_token_surface),
-                strokeColor = tokenColor(R.color.ieum_token_border),
-                strokeWidthPx = dpToPx(1f),
-                radiusPx = dimenPx(R.dimen.ieum_token_radius_full).toFloat(),
-            )
+        guidancePill = tokenText(R.dimen.ieum_token_text_body_s, bold = true).apply {
+            gravity = Gravity.CENTER
             setPadding(
                 dimenPx(R.dimen.ieum_token_space_4),
                 dimenPx(R.dimen.ieum_token_space_2),
@@ -606,11 +677,11 @@ class BookCameraActivity : AppCompatActivity() {
         alertBanner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            background = pillBackground(
-                fillColor = tokenColor(R.color.ieum_token_surface),
-                strokeColor = tokenColor(R.color.ieum_token_danger),
-                strokeWidthPx = dimenPx(R.dimen.ieum_token_selected_ring_w),
-                radiusPx = dimenPx(R.dimen.ieum_token_radius_card).toFloat(),
+            background = tokenShape(
+                R.color.ieum_token_surface,
+                R.color.ieum_token_danger,
+                dimenPx(R.dimen.ieum_token_selected_ring_w),
+                R.dimen.ieum_token_radius_card,
             )
             val pad = dimenPx(R.dimen.ieum_token_space_3)
             setPadding(pad, pad, pad, pad)
@@ -623,15 +694,9 @@ class BookCameraActivity : AppCompatActivity() {
                 setMargins(m, 0, m, m)
             }
         }
-        alertTitleText = TextView(this).apply {
-            setTextColor(tokenColor(R.color.ieum_token_danger))
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, dimenPxF(R.dimen.ieum_token_text_body_s))
-            setTypeface(typeface, Typeface.BOLD)
-        }
-        alertBodyText = TextView(this).apply {
-            setTextColor(tokenColor(R.color.ieum_token_text_secondary))
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, dimenPxF(R.dimen.ieum_token_text_caption))
-        }
+        alertTitleText =
+            tokenText(R.dimen.ieum_token_text_body_s, R.color.ieum_token_danger, bold = true)
+        alertBodyText = tokenText(R.dimen.ieum_token_text_caption, R.color.ieum_token_text_secondary)
         alertBanner.addView(alertTitleText)
         alertBanner.addView(alertBodyText)
         container.addView(alertBanner)
@@ -640,160 +705,125 @@ class BookCameraActivity : AppCompatActivity() {
     }
 
     private fun buildBottomDock(): LinearLayout {
-        val dock = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(tokenColor(R.color.ieum_token_surface))
-        }
-
-        // Inline expandable choice strip for multi-option settings (layout, capture mode, interval).
-        choiceStripRow = LinearLayout(this).apply {
+        settingsText = tokenText(R.dimen.ieum_token_text_body_s, bold = true)
+        settingsButton = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dimenPx(R.dimen.ieum_token_hit)
+            val h = dimenPx(R.dimen.ieum_token_space_4)
+            val v = dimenPx(R.dimen.ieum_token_space_2)
+            setPadding(h, v, h, v)
+            background = tokenShape(R.color.ieum_token_surface, R.color.ieum_token_border)
+            isFocusable = true
+            addView(ImageView(context).apply { setImageResource(R.drawable.ieum_ic_camera_settings) })
+            addView(
+                settingsText,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    .apply { marginStart = v },
+            )
+            setOnClickListener { openSettings() }
         }
-        choiceStripScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            visibility = View.GONE
-            addView(choiceStripRow)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                bottomMargin = dimenPx(R.dimen.ieum_token_space_2)
+        intervalActionButton = wideButton("") { handleIntervalActionClick() }
+        settingsRow = LinearLayout(this).apply {
+            addView(settingsButton)
+            addView(intervalActionButton)
+        }
+
+        lastShotImage = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(tokenColor(R.color.ieum_token_surface_subtle))
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dpToPx(6f).toFloat())
+                }
             }
         }
-        dock.addView(choiceStripScroll)
-
-        // Primary settings chip strip (spec section 5.2).
-        val settingsRow = LinearLayout(this).apply {
+        countText = tokenText(R.dimen.ieum_token_text_body_s, bold = true)
+        lastShotCell = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-        }
-        layoutChip = createSettingChip { toggleChoiceStrip(ExpandedChoice.LAYOUT) }
-        modeChip = createSettingChip { toggleChoiceStrip(ExpandedChoice.MODE) }
-        intervalChip = createSettingChip { toggleChoiceStrip(ExpandedChoice.INTERVAL) }
-        fingerChip = createSettingChip {
-            expandedChoice = ExpandedChoice.NONE
-            settings = settings.copy(fingerRemoval = !settings.fingerRemoval)
-            BookCameraPrefs.save(this, settings)
-            refreshAllControls()
-        }
-        orderChip = createSettingChip {
-            expandedChoice = ExpandedChoice.NONE
-            val nextOrder = if (settings.spreadOrder == BookCameraSettingsState.ORDER_LEFT_FIRST) {
-                BookCameraSettingsState.ORDER_RIGHT_FIRST
-            } else {
-                BookCameraSettingsState.ORDER_LEFT_FIRST
-            }
-            settings = settings.copy(spreadOrder = nextOrder)
-            BookCameraPrefs.save(this, settings)
-            refreshAllControls()
-        }
-        flashChip = createSettingChip {
-            expandedChoice = ExpandedChoice.NONE
-            settings = settings.copy(flash = !settings.flash)
-            // Flash is intentionally never persisted (spec section 5.2).
-            applyFlashToCamera(syncUiOnFailure = true)
-            refreshAllControls()
-        }
-
-        val chips = listOf(layoutChip, modeChip, intervalChip, fingerChip, orderChip, flashChip)
-        val chipGap = dimenPx(R.dimen.ieum_token_space_2)
-        chips.forEachIndexed { idx, chip ->
-            val lp = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            if (idx > 0) lp.marginStart = chipGap
-            settingsRow.addView(chip, lp)
-        }
-
-        val settingsScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            contentDescription = getString(R.string.ieum_book_camera_settings)
-            addView(settingsRow)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                bottomMargin = dimenPx(R.dimen.ieum_token_space_3)
-            }
-        }
-        dock.addView(settingsScroll)
-
-        // Action row: interval Start/Pause/Resume button + central manual shutter button.
-        val actionRow = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+            addView(lastShotImage, LinearLayout.LayoutParams(dpToPx(56f), dpToPx(42f)))
+            addView(
+                countText,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { marginStart = dimenPx(R.dimen.ieum_token_space_2) },
             )
         }
 
-        intervalActionButton = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, dimenPxF(R.dimen.ieum_token_text_body_s))
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            minHeight = dimenPx(R.dimen.ieum_token_hit)
-            minWidth = dimenPx(R.dimen.ieum_token_hit)
-            setPadding(
-                dimenPx(R.dimen.ieum_token_space_4),
-                0,
-                dimenPx(R.dimen.ieum_token_space_4),
-                0,
-            )
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.START or Gravity.CENTER_VERTICAL,
-            )
-            setOnClickListener { handleIntervalActionClick() }
-        }
-        actionRow.addView(intervalActionButton)
-
-        val shutterOuterSize = dpToPx(64f)
-        val shutterInnerSize = dpToPx(48f)
-        val shutterFrame = FrameLayout(this).apply {
+        val coreSize = dpToPx(48f)
+        shutterButton = FrameLayout(this).apply {
             contentDescription = getString(R.string.ieum_book_camera_shutter)
             isClickable = true
             isFocusable = true
-            background = pillBackground(
-                fillColor = tokenColor(R.color.ieum_token_surface),
-                strokeColor = tokenColor(R.color.ieum_token_primary),
-                strokeWidthPx = dpToPx(3f),
-                radiusPx = shutterOuterSize.toFloat(),
+            background = tokenShape(
+                R.color.ieum_token_surface,
+                R.color.ieum_token_primary,
+                dpToPx(3f),
+                R.dimen.ieum_token_radius_full,
             )
-            layoutParams = FrameLayout.LayoutParams(
-                shutterOuterSize,
-                shutterOuterSize,
-                Gravity.CENTER,
+            addView(
+                View(context).apply {
+                    background = tokenShape(
+                        R.color.ieum_token_primary,
+                        R.color.ieum_token_primary,
+                        0,
+                        R.dimen.ieum_token_radius_full,
+                    )
+                },
+                FrameLayout.LayoutParams(coreSize, coreSize, Gravity.CENTER),
             )
-            setOnClickListener {
-                triggerCapture(CaptureTrigger.MANUAL)
-            }
+            setOnClickListener { triggerCapture(CaptureTrigger.MANUAL) }
         }
-        val shutterCore = View(this).apply {
-            background = pillBackground(
-                fillColor = tokenColor(R.color.ieum_token_primary),
-                strokeColor = tokenColor(R.color.ieum_token_primary),
-                strokeWidthPx = 0,
-                radiusPx = shutterInnerSize.toFloat(),
-            )
-            layoutParams = FrameLayout.LayoutParams(
-                shutterInnerSize,
-                shutterInnerSize,
-                Gravity.CENTER,
-            )
-        }
-        shutterFrame.addView(shutterCore)
-        shutterButton = shutterFrame
-        actionRow.addView(shutterFrame)
 
-        dock.addView(actionRow)
-        return dock
+        doneButton = wideButton(getString(R.string.ieum_book_camera_done)) {
+            finishWithCaptures(explicitCancel = capturedCount.get() == 0)
+        }
+        doneButton.styleAsButton(primary = true)
+        doneCell = FrameLayout(this).apply { addView(doneButton) }
+
+        shutterRow = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            addView(lastShotCell)
+            addView(shutterButton)
+            addView(doneCell)
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(settingsRow)
+            addView(shutterRow)
+        }
+    }
+
+    private fun openSettings() {
+        if (finishRequested.get()) return
+        settingsOpen = true
+        settingsSheet = BookCameraSettingsSheet(
+            activity = this,
+            current = { settings },
+            onChange = ::applySettings,
+            onClosed = { settingsOpen = false },
+        ).also { it.show() }
+    }
+
+    private fun applySettings(next: BookCameraSettingsState) {
+        val before = settings
+        settings = next
+        BookCameraPrefs.save(this, next)
+        if (next.captureMode != before.captureMode) {
+            stopIntervalCapture()
+            pageTurnTrigger.reset()
+        }
+        if (next.intervalSec != before.intervalSec) intervalRemainingSec = next.intervalSec
+        refreshAllControls()
     }
 
     private fun buildPermissionDeniedView(): LinearLayout {
         val wrapper = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
             setBackgroundColor(tokenColor(R.color.ieum_token_surface))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -801,124 +831,73 @@ class BookCameraActivity : AppCompatActivity() {
             )
         }
 
+        val hit = dimenPx(R.dimen.ieum_token_hit)
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dimenPx(R.dimen.ieum_token_appbar_h)
-        }
-        val closeBtn = ImageButton(this).apply {
-            setImageResource(R.drawable.ieum_ic_camera_close)
-            contentDescription = getString(R.string.ieum_book_camera_close)
-            background = pillBackground(
-                fillColor = tokenColor(R.color.ieum_token_surface_subtle),
-                strokeColor = tokenColor(R.color.ieum_token_border),
-                strokeWidthPx = dpToPx(1f),
-                radiusPx = dimenPx(R.dimen.ieum_token_radius_control).toFloat(),
+            addView(
+                plainIconButton(
+                    R.drawable.ieum_ic_camera_close,
+                    getString(R.string.ieum_book_camera_close),
+                ) {
+                    setResult(Activity.RESULT_CANCELED)
+                    finish()
+                },
+                LinearLayout.LayoutParams(hit, hit).apply {
+                    // the icon, not its touch area, stands on the edge of the words below
+                    marginStart = -dimenPx(R.dimen.ieum_token_space_3)
+                },
             )
-            val hit = dimenPx(R.dimen.ieum_token_hit)
-            layoutParams = LinearLayout.LayoutParams(hit, hit)
-            setOnClickListener {
-                setResult(Activity.RESULT_CANCELED)
-                finish()
-            }
         }
-        header.addView(closeBtn)
-        wrapper.addView(header)
+        wrapper.addView(
+            header,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
 
-        val center = LinearLayout(this).apply {
+        fun row(top: Int) = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = if (top == 0) 0 else dimenPx(top) }
+
+        val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f,
+            addView(
+                tokenText(R.dimen.ieum_token_text_title_l, bold = true).apply {
+                    text = getString(R.string.ieum_book_camera_permission_title)
+                    gravity = Gravity.CENTER
+                    ViewCompat.setAccessibilityHeading(this, true)
+                },
+                row(0),
+            )
+            addView(
+                tokenText(R.dimen.ieum_token_text_body, R.color.ieum_token_text_secondary).apply {
+                    text = getString(R.string.ieum_book_camera_permission_body)
+                    gravity = Gravity.CENTER
+                },
+                row(R.dimen.ieum_token_space_3),
+            )
+            addView(
+                wideButton(getString(R.string.ieum_book_camera_open_settings)) { openAppSettings() }
+                    .apply { styleAsButton(primary = true) },
+                row(R.dimen.ieum_token_space_6),
+            )
+            addView(
+                wideButton(getString(R.string.ieum_book_camera_import_photos)) {
+                    setResult(RESULT_IMPORT_PHOTOS)
+                    finish()
+                }.apply { styleAsButton(primary = false) },
+                row(R.dimen.ieum_token_space_3),
             )
         }
-
-        val title = TextView(this).apply {
-            text = getString(R.string.ieum_book_camera_permission_title)
-            setTextColor(tokenColor(R.color.ieum_token_text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, dimenPxF(R.dimen.ieum_token_text_title_l))
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
+        permissionColumn = ScrollView(this).apply {
+            isFillViewport = true
+            addView(column)
         }
-        center.addView(title)
-
-        val body = TextView(this).apply {
-            text = getString(R.string.ieum_book_camera_permission_body)
-            setTextColor(tokenColor(R.color.ieum_token_text_secondary))
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, dimenPxF(R.dimen.ieum_token_text_body))
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = dimenPx(R.dimen.ieum_token_space_3)
-                bottomMargin = dimenPx(R.dimen.ieum_token_space_6)
-            }
-        }
-        center.addView(body)
-
-        val openSettingsBtn = TextView(this).apply {
-            text = getString(R.string.ieum_book_camera_open_settings)
-            setTextColor(tokenColor(R.color.ieum_token_on_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, dimenPxF(R.dimen.ieum_token_text_body_s))
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            minHeight = dimenPx(R.dimen.ieum_token_hit)
-            background = pillBackground(
-                fillColor = tokenColor(R.color.ieum_token_primary),
-                strokeColor = tokenColor(R.color.ieum_token_primary),
-                strokeWidthPx = 0,
-                radiusPx = dimenPx(R.dimen.ieum_token_radius_control).toFloat(),
-            )
-            setPadding(
-                dimenPx(R.dimen.ieum_token_space_5),
-                0,
-                dimenPx(R.dimen.ieum_token_space_5),
-                0,
-            )
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                bottomMargin = dimenPx(R.dimen.ieum_token_space_3)
-            }
-            setOnClickListener { openAppSettings() }
-        }
-        center.addView(openSettingsBtn)
-
-        val importPhotosBtn = TextView(this).apply {
-            text = getString(R.string.ieum_book_camera_import_photos)
-            setTextColor(tokenColor(R.color.ieum_token_text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, dimenPxF(R.dimen.ieum_token_text_body_s))
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            minHeight = dimenPx(R.dimen.ieum_token_hit)
-            background = pillBackground(
-                fillColor = tokenColor(R.color.ieum_token_surface_subtle),
-                strokeColor = tokenColor(R.color.ieum_token_border),
-                strokeWidthPx = dpToPx(1f),
-                radiusPx = dimenPx(R.dimen.ieum_token_radius_control).toFloat(),
-            )
-            setPadding(
-                dimenPx(R.dimen.ieum_token_space_5),
-                0,
-                dimenPx(R.dimen.ieum_token_space_5),
-                0,
-            )
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            setOnClickListener {
-                setResult(RESULT_IMPORT_PHOTOS)
-                finish()
-            }
-        }
-        center.addView(importPhotosBtn)
-
-        wrapper.addView(center)
+        wrapper.addView(permissionColumn)
         return wrapper
     }
 
@@ -1021,6 +1000,7 @@ class BookCameraActivity : AppCompatActivity() {
                     provider.unbindAll()
                     val camera = provider.bindToLifecycle(this, selector, preview, capture, analysis)
                     boundCamera = camera
+                    refreshFlashButton()
                     imageCapture = capture
                     imageAnalysis = analysis
                     applyFlashToCamera(syncUiOnFailure = true)
@@ -1038,7 +1018,7 @@ class BookCameraActivity : AppCompatActivity() {
 
     private fun syncTorchOnResume() {
         applyFlashToCamera(syncUiOnFailure = true)
-        refreshSettingChips()
+        refreshFlashButton()
     }
 
     private fun applyFlashToCamera(syncUiOnFailure: Boolean = false) {
@@ -1093,7 +1073,7 @@ class BookCameraActivity : AppCompatActivity() {
         } else {
             ImageCapture.FLASH_MODE_OFF
         }
-        refreshSettingChips()
+        refreshFlashButton()
     }
 
     private fun analyzePreviewFrame(proxy: androidx.camera.core.ImageProxy) {
@@ -1132,6 +1112,7 @@ class BookCameraActivity : AppCompatActivity() {
             var candidatePreviewFpJson: String? = null
             if (
                 settings.captureMode == BookCameraSettingsState.MODE_PAGE_TURN &&
+                !settingsOpen &&
                 !storageBlocked.get() &&
                 !isCapturing.get() &&
                 !finishRequested.get()
@@ -1220,7 +1201,7 @@ class BookCameraActivity : AppCompatActivity() {
         val slot = captureWriter.allocateSlot()
 
         mainHandler.post {
-            refreshTopBar()
+            refreshShotControls()
             performCaptureHaptic()
             overlayView.triggerCaptureFlash()
         }
@@ -1231,6 +1212,7 @@ class BookCameraActivity : AppCompatActivity() {
             captureExecutor,
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    var saved = false
                     try {
                         if (!slot.tempJpeg.isFile || slot.tempJpeg.length() <= 0L) {
                             captureWriter.cleanupTemp(slot)
@@ -1281,6 +1263,7 @@ class BookCameraActivity : AppCompatActivity() {
                             possibleDuplicate = possibleDuplicate,
                         )
                         if (captureWriter.commit(slot, metaJson)) {
+                            saved = true
                             if (currentFpJson != null) {
                                 lastFingerprintJson = currentFpJson
                             }
@@ -1289,9 +1272,18 @@ class BookCameraActivity : AppCompatActivity() {
                             pageTurnTrigger.onCaptureCommitted(SystemClock.elapsedRealtime())
                             lastFrameStateJson = null
                             capturedCount.set(captureWriter.countCompletedShots())
+                            val thumbnail = try {
+                                analysisRgb?.let(CaptureImageDecoder::toThumbnail)
+                            } catch (err: Throwable) {
+                                Log.w(SCAN_LOG_TAG, "failed to draw the last shot", err)
+                                null
+                            }
                             mainHandler.post {
                                 if (!isFinishing && !isDestroyed) {
-                                    refreshTopBar()
+                                    thumbnail?.let(lastShotImage::setImageBitmap)
+                                    clearShotFailedIfSeen()
+                                    refreshShotControls()
+                                    refreshIntervalActionButton()
                                     updateGuidanceUi()
                                 }
                             }
@@ -1300,6 +1292,7 @@ class BookCameraActivity : AppCompatActivity() {
                         Log.w(SCAN_LOG_TAG, "failed to finalize captured book page", err)
                         captureWriter.cleanupTemp(slot)
                     } finally {
+                        if (!saved) reportShotFailed()
                         onCaptureSettled()
                     }
                 }
@@ -1307,6 +1300,7 @@ class BookCameraActivity : AppCompatActivity() {
                 override fun onError(exception: ImageCaptureException) {
                     Log.w(SCAN_LOG_TAG, "CameraX capture failed", exception)
                     captureWriter.cleanupTemp(slot)
+                    reportShotFailed()
                     onCaptureSettled()
                 }
             },
@@ -1322,7 +1316,46 @@ class BookCameraActivity : AppCompatActivity() {
                 pendingFinishExplicitCancel = null
                 completeFinish(pendingCancel)
             } else if (!isFinishing && !isDestroyed) {
-                refreshTopBar()
+                refreshShotControls()
+            }
+        }
+    }
+
+    /**
+     * Someone who turns pages and lets the camera capture does not watch the screen: a lost page is
+     * felt as well as shown.
+     */
+    private fun reportShotFailed() {
+        mainHandler.post {
+            if (isFinishing || isDestroyed) return@post
+            shotFailedAtMs = SystemClock.elapsedRealtime()
+            shutterButton.performHapticFeedback(
+                HapticFeedbackConstants.LONG_PRESS,
+                HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING,
+            )
+            updateGuidanceUi()
+        }
+    }
+
+    private fun clearShotFailedIfSeen() {
+        val at = shotFailedAtMs ?: return
+        if (SystemClock.elapsedRealtime() - at >= SHOT_FAILED_MIN_MS) shotFailedAtMs = null
+    }
+
+    private fun loadLastShotThumbnail() {
+        captureExecutor.execute {
+            val shot = captureWriter.lastCompletedShot() ?: return@execute
+            val thumbnail: Bitmap = try {
+                CaptureImageDecoder.decodeDownscaledUprightRgb(shot, CaptureImageDecoder.THUMBNAIL_SIDE)
+                    ?.let(CaptureImageDecoder::toThumbnail)
+            } catch (err: Throwable) {
+                Log.w(SCAN_LOG_TAG, "failed to read the last shot again", err)
+                null
+            } ?: return@execute
+            mainHandler.post {
+                if (!isDestroyed && lastShotImage.drawable == null) {
+                    lastShotImage.setImageBitmap(thumbnail)
+                }
             }
         }
     }
@@ -1399,202 +1432,136 @@ class BookCameraActivity : AppCompatActivity() {
         mainHandler.removeCallbacks(intervalTickRunnable)
     }
 
-    private fun toggleChoiceStrip(choice: ExpandedChoice) {
-        expandedChoice = if (expandedChoice == choice) ExpandedChoice.NONE else choice
-        refreshChoiceStrip()
-        refreshSettingChips()
-    }
-
     private fun refreshAllControls() {
-        refreshTopBar()
-        refreshSettingChips()
-        refreshChoiceStrip()
+        refreshShotControls()
+        refreshFlashButton()
+        refreshSettingsLine()
         refreshIntervalActionButton()
         updateGuidanceUi()
     }
 
-    private fun refreshTopBar() {
+    private fun refreshShotControls() {
         val count = capturedCount.get()
-        countText.text = getString(R.string.ieum_book_camera_captured_count, count)
         val hasShots = count > 0
+        countText.text = getString(R.string.ieum_book_camera_captured_count, count)
+        lastShotCell.visibility = if (hasShots) View.VISIBLE else View.INVISIBLE
+        doneButton.visibility = if (hasShots) View.VISIBLE else View.INVISIBLE
         val busy = isCapturing.get() || finishRequested.get()
         doneButton.isEnabled = !busy
         doneButton.alpha = if (busy) 0.5f else 1f
-        doneButton.setTextColor(
-            tokenColor(if (hasShots) R.color.ieum_token_on_primary else R.color.ieum_token_text_primary),
-        )
-        doneButton.background = pillBackground(
-            fillColor = tokenColor(if (hasShots) R.color.ieum_token_primary else R.color.ieum_token_surface_subtle),
-            strokeColor = tokenColor(if (hasShots) R.color.ieum_token_primary else R.color.ieum_token_border),
-            strokeWidthPx = if (hasShots) 0 else dpToPx(1f),
-            radiusPx = dimenPx(R.dimen.ieum_token_radius_control).toFloat(),
-        )
+        // [Close] keeps the shots too; without this it sounds like throwing them away
+        closeButton.contentDescription = if (hasShots) {
+            getString(R.string.ieum_book_camera_close_kept, count)
+        } else {
+            getString(R.string.ieum_book_camera_close)
+        }
     }
 
-    private fun refreshSettingChips() {
-        val layoutVal = when (settings.layout) {
-            BookCameraSettingsState.LAYOUT_SINGLE -> getString(R.string.ieum_book_camera_layout_single)
-            BookCameraSettingsState.LAYOUT_AUTO -> getString(R.string.ieum_book_camera_layout_auto)
-            else -> getString(R.string.ieum_book_camera_layout_spread)
-        }
-        layoutChip.text = layoutVal
-        styleChip(layoutChip, selected = expandedChoice == ExpandedChoice.LAYOUT)
+    private fun refreshFlashButton() {
+        val hasFlash = boundCamera?.cameraInfo?.hasFlashUnit() ?: true
+        flashButton.visibility = if (hasFlash) View.VISIBLE else View.INVISIBLE
+        flashButton.setImageResource(
+            if (settings.flash) R.drawable.ieum_ic_camera_flash else R.drawable.ieum_ic_camera_flash_off,
+        )
+        val state = getString(
+            if (settings.flash) R.string.ieum_book_camera_on else R.string.ieum_book_camera_off,
+        )
+        flashButton.contentDescription =
+            "${getString(R.string.ieum_book_camera_flash_label)}: $state"
+    }
 
-        val modeVal = when (settings.captureMode) {
-            BookCameraSettingsState.MODE_INTERVAL -> getString(R.string.ieum_book_camera_mode_interval)
+    private fun refreshSettingsLine() {
+        val layout = getString(
+            when (settings.layout) {
+                BookCameraSettingsState.LAYOUT_SINGLE -> R.string.ieum_book_camera_layout_single
+                BookCameraSettingsState.LAYOUT_AUTO -> R.string.ieum_book_camera_layout_auto
+                else -> R.string.ieum_book_camera_layout_spread
+            },
+        )
+        val mode = when (settings.captureMode) {
+            BookCameraSettingsState.MODE_INTERVAL ->
+                getString(R.string.ieum_book_camera_interval_every, settings.intervalSec)
             BookCameraSettingsState.MODE_MANUAL -> getString(R.string.ieum_book_camera_mode_manual)
             else -> getString(R.string.ieum_book_camera_mode_page_turn)
         }
-        modeChip.text = modeVal
-        styleChip(modeChip, selected = expandedChoice == ExpandedChoice.MODE)
-
-        val isInterval = settings.captureMode == BookCameraSettingsState.MODE_INTERVAL
-        intervalChip.visibility = if (isInterval) View.VISIBLE else View.GONE
-        intervalChip.text = getString(R.string.ieum_book_camera_interval_seconds, settings.intervalSec)
-        styleChip(intervalChip, selected = expandedChoice == ExpandedChoice.INTERVAL)
-
-        val fingerLabel = getString(R.string.ieum_book_camera_finger_label)
-        val fingerState = getString(
-            if (settings.fingerRemoval) R.string.ieum_book_camera_on else R.string.ieum_book_camera_off,
-        )
-        fingerChip.text = "$fingerLabel: $fingerState"
-        styleChip(fingerChip, selected = settings.fingerRemoval)
-
-        val showOrder = settings.layout != BookCameraSettingsState.LAYOUT_SINGLE
-        orderChip.visibility = if (showOrder) View.VISIBLE else View.GONE
-        orderChip.text = if (settings.spreadOrder == BookCameraSettingsState.ORDER_RIGHT_FIRST) {
-            getString(R.string.ieum_book_camera_order_right_first)
-        } else {
-            getString(R.string.ieum_book_camera_order_left_first)
-        }
-        styleChip(orderChip, selected = false)
-
-        val flashLabel = getString(R.string.ieum_book_camera_flash_label)
-        val flashState = getString(
-            if (settings.flash) R.string.ieum_book_camera_on else R.string.ieum_book_camera_off,
-        )
-        flashChip.text = "$flashLabel: $flashState"
-        styleChip(flashChip, selected = settings.flash)
-    }
-
-    private fun refreshChoiceStrip() {
-        choiceStripRow.removeAllViews()
-        if (expandedChoice == ExpandedChoice.NONE) {
-            choiceStripScroll.visibility = View.GONE
-            return
-        }
-        choiceStripScroll.visibility = View.VISIBLE
-        val gap = dimenPx(R.dimen.ieum_token_space_2)
-
-        fun addChoice(label: String, isSelected: Boolean, onClick: () -> Unit) {
-            val chip = createSettingChip(onClick).apply {
-                text = label
-            }
-            styleChip(chip, selected = isSelected)
-            val lp = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            if (choiceStripRow.childCount > 0) lp.marginStart = gap
-            choiceStripRow.addView(chip, lp)
-        }
-
-        when (expandedChoice) {
-            ExpandedChoice.LAYOUT -> {
-                val options = listOf(
-                    BookCameraSettingsState.LAYOUT_SINGLE to getString(R.string.ieum_book_camera_layout_single),
-                    BookCameraSettingsState.LAYOUT_SPREAD to getString(R.string.ieum_book_camera_layout_spread),
-                    BookCameraSettingsState.LAYOUT_AUTO to getString(R.string.ieum_book_camera_layout_auto),
-                )
-                for ((value, label) in options) {
-                    addChoice(label, settings.layout == value) {
-                        settings = settings.copy(layout = value)
-                        BookCameraPrefs.save(this, settings)
-                        expandedChoice = ExpandedChoice.NONE
-                        refreshAllControls()
-                    }
-                }
-            }
-
-            ExpandedChoice.MODE -> {
-                val options = listOf(
-                    BookCameraSettingsState.MODE_PAGE_TURN to getString(R.string.ieum_book_camera_mode_page_turn),
-                    BookCameraSettingsState.MODE_INTERVAL to getString(R.string.ieum_book_camera_mode_interval),
-                    BookCameraSettingsState.MODE_MANUAL to getString(R.string.ieum_book_camera_mode_manual),
-                )
-                for ((value, label) in options) {
-                    addChoice(label, settings.captureMode == value) {
-                        stopIntervalCapture()
-                        pageTurnTrigger.reset()
-                        settings = settings.copy(captureMode = value)
-                        BookCameraPrefs.save(this, settings)
-                        expandedChoice = ExpandedChoice.NONE
-                        refreshAllControls()
-                    }
-                }
-            }
-
-            ExpandedChoice.INTERVAL -> {
-                for (sec in BookCameraSettingsState.INTERVAL_OPTIONS) {
-                    addChoice(
-                        getString(R.string.ieum_book_camera_interval_seconds, sec),
-                        settings.intervalSec == sec,
-                    ) {
-                        settings = settings.copy(intervalSec = sec)
-                        intervalRemainingSec = sec
-                        BookCameraPrefs.save(this, settings)
-                        expandedChoice = ExpandedChoice.NONE
-                        refreshAllControls()
-                    }
-                }
-            }
-
-            ExpandedChoice.NONE -> Unit
-        }
+        settingsText.text = "$layout · $mode"
+        settingsButton.contentDescription =
+            "${getString(R.string.ieum_book_camera_settings)}: $layout · $mode"
     }
 
     private fun refreshIntervalActionButton() {
         val show = settings.captureMode == BookCameraSettingsState.MODE_INTERVAL
-        intervalActionButton.visibility = if (show) View.VISIBLE else View.INVISIBLE
+        intervalActionButton.visibility = if (show) View.VISIBLE else View.GONE
         if (!show) return
-
-        val labelRes = when {
-            !intervalRunning -> R.string.ieum_book_camera_interval_start
-            intervalPaused -> R.string.ieum_book_camera_interval_resume
-            else -> R.string.ieum_book_camera_interval_pause
-        }
-        intervalActionButton.text = getString(labelRes)
-        val active = intervalRunning && !intervalPaused
-        intervalActionButton.setTextColor(
-            tokenColor(if (active) R.color.ieum_token_text_primary else R.color.ieum_token_on_primary),
+        intervalActionButton.text = getString(
+            when {
+                !intervalRunning -> R.string.ieum_book_camera_interval_start
+                intervalPaused -> R.string.ieum_book_camera_interval_resume
+                else -> R.string.ieum_book_camera_interval_pause
+            },
         )
-        intervalActionButton.background = pillBackground(
-            fillColor = tokenColor(if (active) R.color.ieum_token_selected_bg else R.color.ieum_token_primary),
-            strokeColor = tokenColor(if (active) R.color.ieum_token_accent else R.color.ieum_token_primary),
-            strokeWidthPx = if (active) dimenPx(R.dimen.ieum_token_selected_ring_w) else 0,
-            radiusPx = dimenPx(R.dimen.ieum_token_radius_control).toFloat(),
-        )
+        // one filled button at a time: [Done] is the filled one once there are shots
+        intervalActionButton.styleAsButton(primary = !intervalRunning && capturedCount.get() == 0)
     }
 
     private fun updateGuidanceUi() {
+        if (shotFailedAtMs != null) {
+            showGuidance(getString(R.string.ieum_book_camera_shot_failed), alert = true)
+            return
+        }
         if (settings.captureMode == BookCameraSettingsState.MODE_INTERVAL && intervalRunning && !intervalPaused) {
-            guidancePill.text = getString(R.string.ieum_book_camera_interval_countdown, intervalRemainingSec)
-            guidancePill.visibility = View.VISIBLE
+            showGuidance(
+                getString(R.string.ieum_book_camera_interval_countdown, intervalRemainingSec),
+                spoken = false,
+            )
             return
         }
         val det = latestLiveDetection
-        val textRes = when {
-            settings.captureMode == BookCameraSettingsState.MODE_PAGE_TURN && pageTurnTrigger.isWaitingForTurn() ->
-                R.string.ieum_book_camera_guide_turn_page
-            det == null || det.guidance == "no-page" -> R.string.ieum_book_camera_guide_place_book
-            det.guidance == "move-farther" -> R.string.ieum_book_camera_guide_move_farther
-            det.guidance == "move-closer" -> R.string.ieum_book_camera_guide_move_closer
-            det.guidance == "hold-steady" -> R.string.ieum_book_camera_guide_hold_steady
-            det.guidance == "ready" -> R.string.ieum_book_camera_guide_ready
-            else -> R.string.ieum_book_camera_guide_place_book
+        val pageTurn = settings.captureMode == BookCameraSettingsState.MODE_PAGE_TURN
+        val text = when {
+            pageTurn && pageTurnTrigger.isWaitingForTurn() ->
+                getString(R.string.ieum_book_camera_guide_turn_page)
+            det == null -> getString(R.string.ieum_book_camera_guide_place_book)
+            det.guidance == "move-farther" -> getString(R.string.ieum_book_camera_guide_move_farther)
+            det.guidance == "move-closer" -> getString(R.string.ieum_book_camera_guide_move_closer)
+            det.guidance == "hold-steady" -> getString(R.string.ieum_book_camera_guide_hold_steady)
+            det.guidance == "ready" && pageTurn && !storageBlocked.get() ->
+                getString(R.string.ieum_book_camera_guide_ready) + " · " +
+                    getString(R.string.ieum_book_camera_guide_ready_auto)
+            det.guidance == "ready" -> getString(R.string.ieum_book_camera_guide_ready)
+            else -> getString(R.string.ieum_book_camera_guide_place_book)
         }
-        guidancePill.text = getString(textRes)
-        guidancePill.visibility = View.VISIBLE
+        showGuidance(text)
+    }
+
+    /** Called for every analyzed frame: touches the pill only when its words change. */
+    private fun showGuidance(text: String, alert: Boolean = false, spoken: Boolean = true) {
+        if (guidancePill.text.toString() == text) return
+        guidancePill.accessibilityLiveRegion = when {
+            alert -> View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
+            spoken -> View.ACCESSIBILITY_LIVE_REGION_POLITE
+            else -> View.ACCESSIBILITY_LIVE_REGION_NONE
+        }
+        guidancePill.setTextColor(
+            tokenColor(if (alert) R.color.ieum_token_danger else R.color.ieum_token_text_primary),
+        )
+        guidancePill.background = tokenShape(
+            R.color.ieum_token_surface,
+            if (alert) R.color.ieum_token_danger else R.color.ieum_token_border,
+            radius = R.dimen.ieum_token_radius_sheet,
+        )
+        guidancePill.text = text
+    }
+
+    /** The user may have freed space in another app: measure again instead of staying blocked. */
+    private fun liftStorageBlockIfFreed() {
+        if (!storageBlocked.get() || !StorageGuard.hasEnoughStorage(incomingDir)) return
+        storageBlocked.set(false)
+        // A camera error shown since then uses the same banner and stays.
+        if (alertTitleText.text.toString() == getString(R.string.ieum_book_camera_low_storage_title)) {
+            alertBanner.visibility = View.GONE
+        }
+        refreshAllControls()
     }
 
     private fun showAlertBanner(title: String, body: String) {
@@ -1604,63 +1571,13 @@ class BookCameraActivity : AppCompatActivity() {
         alertBanner.visibility = View.VISIBLE
     }
 
-    private fun createSettingChip(onClick: () -> Unit): TextView {
-        return TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, dimenPxF(R.dimen.ieum_token_text_body_s))
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            minHeight = dimenPx(R.dimen.ieum_token_hit)
-            setPadding(
-                dimenPx(R.dimen.ieum_token_space_3),
-                dimenPx(R.dimen.ieum_token_space_2),
-                dimenPx(R.dimen.ieum_token_space_3),
-                dimenPx(R.dimen.ieum_token_space_2),
-            )
-            setOnClickListener { onClick() }
-        }
-    }
-
-    private fun styleChip(chip: TextView, selected: Boolean) {
-        chip.setTextColor(tokenColor(R.color.ieum_token_text_primary))
-        chip.background = pillBackground(
-            fillColor = tokenColor(
-                if (selected) R.color.ieum_token_selected_bg else R.color.ieum_token_surface_subtle,
-            ),
-            strokeColor = tokenColor(
-                if (selected) R.color.ieum_token_accent else R.color.ieum_token_border,
-            ),
-            strokeWidthPx = if (selected) {
-                dimenPx(R.dimen.ieum_token_selected_ring_w)
-            } else {
-                dpToPx(1f)
-            },
-            radiusPx = dimenPx(R.dimen.ieum_token_radius_control).toFloat(),
-        )
-    }
-
-    private fun pillBackground(
-        fillColor: Int,
-        strokeColor: Int,
-        strokeWidthPx: Int,
-        radiusPx: Float,
-    ): GradientDrawable {
-        return GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = radiusPx
-            setColor(fillColor)
-            if (strokeWidthPx > 0) {
-                setStroke(strokeWidthPx, strokeColor)
-            }
-        }
-    }
-
     private fun finishWithCaptures(explicitCancel: Boolean) {
         if (!finishRequested.compareAndSet(false, true)) return
         stopIntervalCapture()
         if (isCapturing.get()) {
             // Wait for the in-flight capture and atomic sidecar commit to complete before finishing.
             pendingFinishExplicitCancel = explicitCancel
-            refreshTopBar()
+            refreshShotControls()
             return
         }
         completeFinish(explicitCancel)
@@ -1677,13 +1594,4 @@ class BookCameraActivity : AppCompatActivity() {
         setResult(Activity.RESULT_OK, data)
         finish()
     }
-
-    private fun tokenColor(resId: Int): Int = ContextCompat.getColor(this, resId)
-
-    private fun dimenPx(resId: Int): Int = resources.getDimensionPixelSize(resId)
-
-    private fun dimenPxF(resId: Int): Float = resources.getDimension(resId)
-
-    private fun dpToPx(dp: Float): Int =
-        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, resources.displayMetrics).toInt()
 }

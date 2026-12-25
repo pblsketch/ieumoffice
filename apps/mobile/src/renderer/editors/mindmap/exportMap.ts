@@ -17,6 +17,7 @@ import {
   snapshotSvg,
   thumbnailScale,
 } from '../../../../../mindmap/src/renderer/export/render'
+import { withFrames } from '../../tools/engine/canvasBlob'
 
 const XML_HEADER = '<?xml version="1.0" encoding="UTF-8"?>\n'
 const THUMBNAIL_TIMEOUT_MS = 4_000
@@ -37,6 +38,10 @@ export function pdfRenderScale(
 ): number {
   return pictureScale(width, height, fit.scale * PDF_DPI_SCALE)
 }
+
+/** PC `snapshotPng`, whose `toBlob` would wait four seconds here: as long as a save allows. */
+const mapPng = (snapshot: MapSnapshot, scale: number): Promise<Uint8Array> =>
+  withFrames(() => snapshotPng(snapshot, scale))
 
 function parseHexColor(hex: string): { r: number; g: number; b: number } | null {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex.trim())
@@ -68,7 +73,7 @@ export function buildSvgBytes(snapshot: MapSnapshot): Uint8Array {
 /** Produces a 2x PNG of the current sheet (capped at 16384px / 48Mpx, matching PC `snapshotPng`). */
 export async function buildPngBytes(snapshot: MapSnapshot): Promise<Uint8Array> {
   const scale = pictureScale(snapshot.width, snapshot.height, PICTURE_SCALE)
-  return snapshotPng(snapshot, scale)
+  return mapPng(snapshot, scale)
 }
 
 /** Produces a UTF-8 Markdown outline for the whole workbook (byte-identical to PC `sheetsToOutline`). */
@@ -87,7 +92,7 @@ export async function buildPdfFromSnapshot(
 ): Promise<Uint8Array> {
   const fit = pageFit(snapshot.width, snapshot.height)
   const scale = pdfRenderScale(snapshot.width, snapshot.height, fit)
-  const png = pngBytes ?? (await snapshotPng(snapshot, scale))
+  const png = pngBytes ?? (await mapPng(snapshot, scale))
   const pdf = await PDFDocument.create()
   const page = pdf.addPage([LANDSCAPE_A4_WIDTH_PT, LANDSCAPE_A4_HEIGHT_PT])
   const ground = snapshot.ground ? parseHexColor(snapshot.ground) : null
@@ -123,7 +128,7 @@ export async function buildSaveThumbnail(
       const snap = await captureSheetSnapshot(session, firstController)
       if (!snap) return null
       const scale = thumbnailScale(snap.width, snap.height)
-      return await snapshotPng(snap, scale)
+      return await mapPng(snap, scale)
     } catch {
       return null
     }

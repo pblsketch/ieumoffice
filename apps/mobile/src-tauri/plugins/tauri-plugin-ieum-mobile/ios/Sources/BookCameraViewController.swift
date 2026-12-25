@@ -30,6 +30,7 @@ private final class BookCameraPillButton: UIControl {
     init(
         horizontalPadding: CGFloat = BookCameraTokens.space3,
         verticalPadding: CGFloat = BookCameraTokens.space2,
+        icon: String? = nil,
         onTap: (() -> Void)? = nil
     ) {
         self.tapHandler = onTap
@@ -45,15 +46,37 @@ private final class BookCameraPillButton: UIControl {
             textStyle: .subheadline
         )
         titleLabel.adjustsFontForContentSizeCategory = true
-        titleLabel.textAlignment = .center
-        titleLabel.numberOfLines = 1
+        titleLabel.textAlignment = icon == nil ? .center : .natural
+        titleLabel.numberOfLines = 0
         titleLabel.isUserInteractionEnabled = false
         addSubview(titleLabel)
+
+        var titleStart = titleLabel.leadingAnchor.constraint(
+            equalTo: leadingAnchor, constant: horizontalPadding)
+        if let icon {
+            let image = UIImageView(
+                image: UIImage(
+                    systemName: icon,
+                    withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .medium)
+                )
+            )
+            image.translatesAutoresizingMaskIntoConstraints = false
+            image.tintColor = BookCameraTokens.textPrimary
+            image.setContentHuggingPriority(.required, for: .horizontal)
+            image.setContentCompressionResistancePriority(.required, for: .horizontal)
+            addSubview(image)
+            image.leadingAnchor.constraint(
+                equalTo: leadingAnchor, constant: horizontalPadding
+            ).isActive = true
+            image.centerYAnchor.constraint(equalTo: centerYAnchor).isActive = true
+            titleStart = titleLabel.leadingAnchor.constraint(
+                equalTo: image.trailingAnchor, constant: BookCameraTokens.space2)
+        }
 
         NSLayoutConstraint.activate([
             heightAnchor.constraint(greaterThanOrEqualToConstant: BookCameraTokens.hit),
             widthAnchor.constraint(greaterThanOrEqualToConstant: BookCameraTokens.hit),
-            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: horizontalPadding),
+            titleStart,
             titleLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -horizontalPadding),
             titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: verticalPadding),
             titleLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -verticalPadding),
@@ -148,13 +171,6 @@ internal final class BookCameraViewController: UIViewController,
         case autoInterval
     }
 
-    private enum ExpandedChoice {
-        case none
-        case layout
-        case mode
-        case interval
-    }
-
     private struct CaptureContext {
         let slot: BookCameraCaptureSlot
         let settings: BookCameraSettingsState
@@ -164,6 +180,12 @@ internal final class BookCameraViewController: UIViewController,
     }
 
     private static let analysisMinIntervalMs: Int64 = BookCameraTuning.analysisMinIntervalMs
+
+    /// The controls stand in a column this wide beside the picture when the device lies down.
+    private static let sideDockWidth: CGFloat = 232
+
+    /// A shot that was not saved stays on screen at least this long, and until the next good one.
+    private static let shotFailedMinMs: Int64 = 6000
 
     private let incomingDir: URL
     private let captureWriter: BookCameraAtomicCaptureWriter
@@ -187,6 +209,8 @@ internal final class BookCameraViewController: UIViewController,
     private var capturedCount: Int = 0
     private var isCapturing: Bool = false
     private var storageBlocked: Bool = false
+    /// Nothing is captured by itself while the settings are open over the picture.
+    private var settingsOpen: Bool = false
     private var isClosing: Bool = false
     private var pendingCompletionOutcome: BookCameraCompletion?
     private var lastFrameStateJson: String?
@@ -217,7 +241,9 @@ internal final class BookCameraViewController: UIViewController,
     private var intervalRunning: Bool = false
     private var intervalPaused: Bool = false
     private var intervalRemainingSec: Int
-    private var expandedChoice: ExpandedChoice = .none
+    private var shotFailedAtMs: Int64?
+    private var dockAtSide: Bool?
+    private var dockConstraints: [NSLayoutConstraint] = []
     private var showingPermissionDenied: Bool = false
     private var previousIdleTimerDisabled: Bool = false
     private var captureEventInteraction: AnyObject?
@@ -232,7 +258,8 @@ internal final class BookCameraViewController: UIViewController,
 
     // Top bar widgets
     private let closeButton = UIButton(type: .system)
-    private let countLabel = UILabel()
+    private let titleLabel = UILabel()
+    private let flashButton = UIButton(type: .system)
     private let doneButton = BookCameraPillButton(
         horizontalPadding: BookCameraTokens.space4,
         verticalPadding: BookCameraTokens.space2
@@ -246,16 +273,20 @@ internal final class BookCameraViewController: UIViewController,
     private let alertBodyLabel = UILabel()
 
     // Bottom dock widgets
-    private let choiceStripScroll = UIScrollView()
-    private let choiceStripStack = UIStackView()
-    private let settingsScroll = UIScrollView()
-    private let settingsStack = UIStackView()
-    private let layoutChip = BookCameraPillButton()
-    private let modeChip = BookCameraPillButton()
-    private let intervalChip = BookCameraPillButton()
-    private let fingerChip = BookCameraPillButton()
-    private let orderChip = BookCameraPillButton()
-    private let flashChip = BookCameraPillButton()
+    private let dockScroll = UIScrollView()
+    private let dockStack = UIStackView()
+    private let settingsRow = UIStackView()
+    private let settingsButton = BookCameraPillButton(
+        horizontalPadding: BookCameraTokens.space4,
+        icon: "slider.horizontal.3"
+    )
+    private let shutterHost = UIView()
+    private let shutterRow = UIStackView()
+    private let lastShotCell = UIView()
+    private let lastShotStack = UIStackView()
+    private let lastShotImage = UIImageView()
+    private let countLabel = UILabel()
+    private let doneCell = UIView()
     private let intervalActionButton = BookCameraPillButton(
         horizontalPadding: BookCameraTokens.space4,
         verticalPadding: BookCameraTokens.space2
@@ -317,6 +348,7 @@ internal final class BookCameraViewController: UIViewController,
         installVolumeShutterIfAvailable()
         registerLifecycleObservers()
         refreshAllControls()
+        if readCapturedCount() > 0 { loadLastShotThumbnail() }
         evaluateInitialPermission()
     }
 
@@ -341,6 +373,11 @@ internal final class BookCameraViewController: UIViewController,
             pauseIntervalCapture()
         }
         setTorchEnabled(false, syncUi: false)
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        applyDockLayout(side: view.bounds.width > view.bounds.height)
     }
 
     override func viewDidLayoutSubviews() {
@@ -406,6 +443,7 @@ internal final class BookCameraViewController: UIViewController,
     }
 
     @objc private func handleDidBecomeActive() {
+        liftStorageBlockIfFreed()
         if showingPermissionDenied &&
             AVCaptureDevice.authorizationStatus(for: .video) == .authorized
         {
@@ -485,14 +523,50 @@ internal final class BookCameraViewController: UIViewController,
             topBar.topAnchor.constraint(equalTo: cameraContainer.topAnchor),
 
             previewContainer.leadingAnchor.constraint(equalTo: cameraContainer.leadingAnchor),
-            previewContainer.trailingAnchor.constraint(equalTo: cameraContainer.trailingAnchor),
             previewContainer.topAnchor.constraint(equalTo: topBar.bottomAnchor),
-            previewContainer.bottomAnchor.constraint(equalTo: bottomDock.topAnchor),
-
-            bottomDock.leadingAnchor.constraint(equalTo: cameraContainer.leadingAnchor),
             bottomDock.trailingAnchor.constraint(equalTo: cameraContainer.trailingAnchor),
             bottomDock.bottomAnchor.constraint(equalTo: cameraContainer.bottomAnchor),
         ])
+    }
+
+    /// Puts the controls under the picture, or in a column at its end when the device lies down.
+    private func applyDockLayout(side: Bool) {
+        guard dockAtSide != side else { return }
+        dockAtSide = side
+        NSLayoutConstraint.deactivate(dockConstraints)
+
+        settingsRow.axis = side ? .vertical : .horizontal
+        shutterRow.axis = side ? .vertical : .horizontal
+        shutterRow.spacing = side ? BookCameraTokens.space5 : BookCameraTokens.space3
+
+        if side {
+            dockConstraints = [
+                previewContainer.trailingAnchor.constraint(equalTo: bottomDock.leadingAnchor),
+                previewContainer.bottomAnchor.constraint(equalTo: cameraContainer.bottomAnchor),
+                bottomDock.topAnchor.constraint(equalTo: topBar.bottomAnchor),
+                bottomDock.safeAreaLayoutGuide.widthAnchor.constraint(
+                    equalToConstant: Self.sideDockWidth),
+                // the shutter stands in the middle of what is left under the settings
+                dockStack.heightAnchor.constraint(
+                    greaterThanOrEqualTo: dockScroll.frameLayoutGuide.heightAnchor),
+                doneCell.widthAnchor.constraint(equalTo: shutterRow.widthAnchor),
+                doneButton.leadingAnchor.constraint(equalTo: doneCell.leadingAnchor),
+            ]
+        } else {
+            let fits = dockScroll.heightAnchor.constraint(equalTo: dockStack.heightAnchor)
+            // gives way when the words are so large that no picture would be left
+            fits.priority = .defaultHigh
+            dockConstraints = [
+                previewContainer.trailingAnchor.constraint(equalTo: cameraContainer.trailingAnchor),
+                previewContainer.bottomAnchor.constraint(equalTo: bottomDock.topAnchor),
+                previewContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 160),
+                bottomDock.leadingAnchor.constraint(equalTo: cameraContainer.leadingAnchor),
+                fits,
+                // the shutter stays in the middle whatever stands beside it
+                lastShotCell.widthAnchor.constraint(equalTo: doneCell.widthAnchor),
+            ]
+        }
+        NSLayoutConstraint.activate(dockConstraints)
     }
 
     private func buildTopBar() {
@@ -506,42 +580,37 @@ internal final class BookCameraViewController: UIViewController,
         configureCloseButton(closeButton)
         closeButton.addTarget(self, action: #selector(handleCloseTap), for: .touchUpInside)
 
-        countLabel.translatesAutoresizingMaskIntoConstraints = false
-        countLabel.textColor = BookCameraTokens.textPrimary
-        countLabel.font = BookCameraTokens.scaledFont(
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        titleLabel.text = BookCameraStrings.title
+        titleLabel.textColor = BookCameraTokens.textPrimary
+        titleLabel.font = BookCameraTokens.scaledFont(
             size: BookCameraTokens.textTitleM,
             weight: .bold,
             textStyle: .headline
         )
-        countLabel.adjustsFontForContentSizeCategory = true
-        countLabel.textAlignment = .center
+        titleLabel.adjustsFontForContentSizeCategory = true
+        titleLabel.textAlignment = .center
+        titleLabel.accessibilityTraits = .header
 
-        doneButton.title = BookCameraStrings.done
-        doneButton.setAction { [weak self] in
-            self?.handleDoneTap()
-        }
+        flashButton.translatesAutoresizingMaskIntoConstraints = false
+        flashButton.tintColor = BookCameraTokens.textPrimary
+        flashButton.addTarget(self, action: #selector(handleFlashTap), for: .touchUpInside)
 
         content.addSubview(closeButton)
-        content.addSubview(countLabel)
-        content.addSubview(doneButton)
+        content.addSubview(titleLabel)
+        content.addSubview(flashButton)
 
         NSLayoutConstraint.activate([
             content.leadingAnchor.constraint(
                 equalTo: topBar.safeAreaLayoutGuide.leadingAnchor,
-                constant: BookCameraTokens.space4
+                constant: BookCameraTokens.space2
             ),
             content.trailingAnchor.constraint(
                 equalTo: topBar.safeAreaLayoutGuide.trailingAnchor,
-                constant: -BookCameraTokens.space4
-            ),
-            content.topAnchor.constraint(
-                equalTo: topBar.safeAreaLayoutGuide.topAnchor,
-                constant: BookCameraTokens.space2
-            ),
-            content.bottomAnchor.constraint(
-                equalTo: topBar.bottomAnchor,
                 constant: -BookCameraTokens.space2
             ),
+            content.topAnchor.constraint(equalTo: topBar.safeAreaLayoutGuide.topAnchor),
+            content.bottomAnchor.constraint(equalTo: topBar.bottomAnchor),
             content.heightAnchor.constraint(greaterThanOrEqualToConstant: BookCameraTokens.appbarHeight),
 
             closeButton.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -549,19 +618,21 @@ internal final class BookCameraViewController: UIViewController,
             closeButton.widthAnchor.constraint(equalToConstant: BookCameraTokens.hit),
             closeButton.heightAnchor.constraint(equalToConstant: BookCameraTokens.hit),
 
-            doneButton.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            doneButton.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+            flashButton.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            flashButton.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+            flashButton.widthAnchor.constraint(equalToConstant: BookCameraTokens.hit),
+            flashButton.heightAnchor.constraint(equalToConstant: BookCameraTokens.hit),
 
-            countLabel.leadingAnchor.constraint(
-                greaterThanOrEqualTo: closeButton.trailingAnchor,
+            titleLabel.leadingAnchor.constraint(
+                equalTo: closeButton.trailingAnchor,
                 constant: BookCameraTokens.space2
             ),
-            countLabel.trailingAnchor.constraint(
-                lessThanOrEqualTo: doneButton.leadingAnchor,
+            titleLabel.trailingAnchor.constraint(
+                equalTo: flashButton.leadingAnchor,
                 constant: -BookCameraTokens.space2
             ),
-            countLabel.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-            countLabel.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+            titleLabel.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+            titleLabel.heightAnchor.constraint(lessThanOrEqualTo: content.heightAnchor),
         ])
     }
 
@@ -597,7 +668,7 @@ internal final class BookCameraViewController: UIViewController,
         )
         guidancePillLabel.adjustsFontForContentSizeCategory = true
         guidancePillLabel.textAlignment = .center
-        guidancePillLabel.numberOfLines = 2
+        guidancePillLabel.numberOfLines = 0
         guidancePillContainer.addSubview(guidancePillLabel)
         previewContainer.addSubview(guidancePillContainer)
 
@@ -679,7 +750,7 @@ internal final class BookCameraViewController: UIViewController,
                 constant: -BookCameraTokens.space3
             ),
             alertBanner.bottomAnchor.constraint(
-                equalTo: previewContainer.bottomAnchor,
+                equalTo: previewContainer.safeAreaLayoutGuide.bottomAnchor,
                 constant: -BookCameraTokens.space3
             ),
             alertStack.leadingAnchor.constraint(
@@ -705,68 +776,49 @@ internal final class BookCameraViewController: UIViewController,
         bottomDock.translatesAutoresizingMaskIntoConstraints = false
         bottomDock.backgroundColor = BookCameraTokens.surface
 
-        let dockStack = UIStackView()
-        dockStack.translatesAutoresizingMaskIntoConstraints = false
-        dockStack.axis = .vertical
-        dockStack.spacing = BookCameraTokens.space2
-        bottomDock.addSubview(dockStack)
+        settingsButton.setAction { [weak self] in self?.openSettings() }
+        settingsButton.configure(
+            fill: BookCameraTokens.surface,
+            stroke: BookCameraTokens.border,
+            strokeWidth: 1,
+            textColor: BookCameraTokens.textPrimary
+        )
+        intervalActionButton.setAction { [weak self] in self?.handleIntervalActionTap() }
+        // the settings line takes the room that the button leaves
+        intervalActionButton.setContentHuggingPriority(.required, for: .horizontal)
+        intervalActionButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        settingsRow.addArrangedSubview(settingsButton)
+        settingsRow.addArrangedSubview(intervalActionButton)
+        settingsRow.spacing = BookCameraTokens.space2
 
-        // Expandable inline choice strip for multi-option settings (layout, mode, interval).
-        choiceStripScroll.translatesAutoresizingMaskIntoConstraints = false
-        choiceStripScroll.showsHorizontalScrollIndicator = false
-        choiceStripScroll.isHidden = true
+        lastShotImage.contentMode = .scaleAspectFill
+        lastShotImage.clipsToBounds = true
+        lastShotImage.layer.cornerRadius = 6
+        lastShotImage.backgroundColor = BookCameraTokens.surfaceSubtle
+        countLabel.textColor = BookCameraTokens.textPrimary
+        countLabel.font = BookCameraTokens.scaledFont(
+            size: BookCameraTokens.textBodyS,
+            weight: .semibold,
+            textStyle: .subheadline
+        )
+        countLabel.adjustsFontForContentSizeCategory = true
+        countLabel.numberOfLines = 0
+        lastShotStack.translatesAutoresizingMaskIntoConstraints = false
+        lastShotStack.alignment = .center
+        lastShotStack.spacing = BookCameraTokens.space2
+        lastShotStack.addArrangedSubview(lastShotImage)
+        lastShotStack.addArrangedSubview(countLabel)
+        lastShotCell.addSubview(lastShotStack)
 
-        choiceStripStack.translatesAutoresizingMaskIntoConstraints = false
-        choiceStripStack.axis = .horizontal
-        choiceStripStack.alignment = .center
-        choiceStripStack.spacing = BookCameraTokens.space2
-        choiceStripScroll.addSubview(choiceStripStack)
-
-        NSLayoutConstraint.activate([
-            choiceStripStack.leadingAnchor.constraint(equalTo: choiceStripScroll.contentLayoutGuide.leadingAnchor),
-            choiceStripStack.trailingAnchor.constraint(equalTo: choiceStripScroll.contentLayoutGuide.trailingAnchor),
-            choiceStripStack.topAnchor.constraint(equalTo: choiceStripScroll.contentLayoutGuide.topAnchor),
-            choiceStripStack.bottomAnchor.constraint(equalTo: choiceStripScroll.contentLayoutGuide.bottomAnchor),
-            choiceStripStack.heightAnchor.constraint(equalTo: choiceStripScroll.frameLayoutGuide.heightAnchor),
-        ])
-
-        // Primary settings strip (spec section 5.2).
-        settingsScroll.translatesAutoresizingMaskIntoConstraints = false
-        settingsScroll.showsHorizontalScrollIndicator = false
-        settingsScroll.accessibilityLabel = BookCameraStrings.settings
-
-        settingsStack.translatesAutoresizingMaskIntoConstraints = false
-        settingsStack.axis = .horizontal
-        settingsStack.alignment = .center
-        settingsStack.spacing = BookCameraTokens.space2
-        settingsScroll.addSubview(settingsStack)
-
-        layoutChip.setAction { [weak self] in self?.toggleChoiceStrip(.layout) }
-        modeChip.setAction { [weak self] in self?.toggleChoiceStrip(.mode) }
-        intervalChip.setAction { [weak self] in self?.toggleChoiceStrip(.interval) }
-        fingerChip.setAction { [weak self] in self?.toggleFingerRemoval() }
-        orderChip.setAction { [weak self] in self?.toggleSpreadOrder() }
-        flashChip.setAction { [weak self] in self?.toggleFlash() }
-
-        for chip in [layoutChip, modeChip, intervalChip, fingerChip, orderChip, flashChip] {
-            settingsStack.addArrangedSubview(chip)
-        }
-
-        NSLayoutConstraint.activate([
-            settingsStack.leadingAnchor.constraint(equalTo: settingsScroll.contentLayoutGuide.leadingAnchor),
-            settingsStack.trailingAnchor.constraint(equalTo: settingsScroll.contentLayoutGuide.trailingAnchor),
-            settingsStack.topAnchor.constraint(equalTo: settingsScroll.contentLayoutGuide.topAnchor),
-            settingsStack.bottomAnchor.constraint(equalTo: settingsScroll.contentLayoutGuide.bottomAnchor),
-            settingsStack.heightAnchor.constraint(equalTo: settingsScroll.frameLayoutGuide.heightAnchor),
-        ])
-
-        // Action row: interval Start/Pause/Resume button + central manual shutter button.
-        let actionRow = UIView()
-        actionRow.translatesAutoresizingMaskIntoConstraints = false
-
-        intervalActionButton.setAction { [weak self] in
-            self?.handleIntervalActionTap()
-        }
+        doneButton.title = BookCameraStrings.done
+        doneButton.configure(
+            fill: BookCameraTokens.primary,
+            stroke: BookCameraTokens.primary,
+            strokeWidth: 0,
+            textColor: BookCameraTokens.onPrimary
+        )
+        doneButton.setAction { [weak self] in self?.handleDoneTap() }
+        doneCell.addSubview(doneButton)
 
         let shutterOuterSize: CGFloat = 64
         let shutterInnerSize: CGFloat = 48
@@ -785,49 +837,114 @@ internal final class BookCameraViewController: UIViewController,
         shutterCore.layer.cornerRadius = shutterInnerSize / 2
         shutterButton.addSubview(shutterCore)
 
-        actionRow.addSubview(intervalActionButton)
-        actionRow.addSubview(shutterButton)
+        shutterRow.translatesAutoresizingMaskIntoConstraints = false
+        shutterRow.alignment = .center
+        shutterRow.addArrangedSubview(lastShotCell)
+        shutterRow.addArrangedSubview(shutterButton)
+        shutterRow.addArrangedSubview(doneCell)
+        shutterHost.addSubview(shutterRow)
+        shutterHost.setContentHuggingPriority(.fittingSizeLevel, for: .vertical)
 
+        dockStack.translatesAutoresizingMaskIntoConstraints = false
+        dockStack.axis = .vertical
+        dockStack.spacing = BookCameraTokens.space3
+        dockStack.addArrangedSubview(settingsRow)
+        dockStack.addArrangedSubview(shutterHost)
+        dockScroll.translatesAutoresizingMaskIntoConstraints = false
+        dockScroll.addSubview(dockStack)
+        bottomDock.addSubview(dockScroll)
+
+        // no taller than the row unless the dock has room to give
+        let hostFits = shutterHost.heightAnchor.constraint(equalTo: shutterRow.heightAnchor)
+        hostFits.priority = .defaultLow
+        // as wide as its content unless it has to match the cell on the other side
+        let cellFits = lastShotCell.trailingAnchor.constraint(equalTo: lastShotStack.trailingAnchor)
+        cellFits.priority = .defaultLow
+        let guide = bottomDock.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            actionRow.heightAnchor.constraint(greaterThanOrEqualToConstant: shutterOuterSize),
-
-            intervalActionButton.leadingAnchor.constraint(equalTo: actionRow.leadingAnchor),
-            intervalActionButton.centerYAnchor.constraint(equalTo: actionRow.centerYAnchor),
-
-            shutterButton.centerXAnchor.constraint(equalTo: actionRow.centerXAnchor),
-            shutterButton.centerYAnchor.constraint(equalTo: actionRow.centerYAnchor),
+            hostFits,
+            cellFits,
             shutterButton.widthAnchor.constraint(equalToConstant: shutterOuterSize),
             shutterButton.heightAnchor.constraint(equalToConstant: shutterOuterSize),
-
             shutterCore.centerXAnchor.constraint(equalTo: shutterButton.centerXAnchor),
             shutterCore.centerYAnchor.constraint(equalTo: shutterButton.centerYAnchor),
             shutterCore.widthAnchor.constraint(equalToConstant: shutterInnerSize),
             shutterCore.heightAnchor.constraint(equalToConstant: shutterInnerSize),
-        ])
 
-        dockStack.addArrangedSubview(choiceStripScroll)
-        dockStack.addArrangedSubview(settingsScroll)
-        dockStack.addArrangedSubview(actionRow)
-        dockStack.setCustomSpacing(BookCameraTokens.space3, after: settingsScroll)
+            lastShotImage.widthAnchor.constraint(equalToConstant: 56),
+            lastShotImage.heightAnchor.constraint(equalToConstant: 42),
+            lastShotStack.leadingAnchor.constraint(equalTo: lastShotCell.leadingAnchor),
+            lastShotStack.trailingAnchor.constraint(lessThanOrEqualTo: lastShotCell.trailingAnchor),
+            lastShotStack.topAnchor.constraint(equalTo: lastShotCell.topAnchor),
+            lastShotStack.bottomAnchor.constraint(equalTo: lastShotCell.bottomAnchor),
 
-        NSLayoutConstraint.activate([
-            dockStack.leadingAnchor.constraint(
-                equalTo: bottomDock.safeAreaLayoutGuide.leadingAnchor,
-                constant: BookCameraTokens.space4
-            ),
-            dockStack.trailingAnchor.constraint(
-                equalTo: bottomDock.safeAreaLayoutGuide.trailingAnchor,
-                constant: -BookCameraTokens.space4
-            ),
-            dockStack.topAnchor.constraint(
-                equalTo: bottomDock.topAnchor,
-                constant: BookCameraTokens.space2
-            ),
-            dockStack.bottomAnchor.constraint(
-                equalTo: bottomDock.safeAreaLayoutGuide.bottomAnchor,
-                constant: -BookCameraTokens.space3
-            ),
+            doneButton.trailingAnchor.constraint(equalTo: doneCell.trailingAnchor),
+            doneButton.leadingAnchor.constraint(greaterThanOrEqualTo: doneCell.leadingAnchor),
+            doneButton.topAnchor.constraint(equalTo: doneCell.topAnchor),
+            doneButton.bottomAnchor.constraint(equalTo: doneCell.bottomAnchor),
+
+            shutterRow.leadingAnchor.constraint(equalTo: shutterHost.leadingAnchor),
+            shutterRow.trailingAnchor.constraint(equalTo: shutterHost.trailingAnchor),
+            shutterRow.centerYAnchor.constraint(equalTo: shutterHost.centerYAnchor),
+            shutterRow.topAnchor.constraint(greaterThanOrEqualTo: shutterHost.topAnchor),
+
+            dockStack.leadingAnchor.constraint(equalTo: dockScroll.contentLayoutGuide.leadingAnchor),
+            dockStack.trailingAnchor.constraint(equalTo: dockScroll.contentLayoutGuide.trailingAnchor),
+            dockStack.topAnchor.constraint(equalTo: dockScroll.contentLayoutGuide.topAnchor),
+            dockStack.bottomAnchor.constraint(equalTo: dockScroll.contentLayoutGuide.bottomAnchor),
+            dockStack.widthAnchor.constraint(equalTo: dockScroll.frameLayoutGuide.widthAnchor),
+
+            dockScroll.leadingAnchor.constraint(
+                equalTo: guide.leadingAnchor, constant: BookCameraTokens.space4),
+            dockScroll.trailingAnchor.constraint(
+                equalTo: guide.trailingAnchor, constant: -BookCameraTokens.space4),
+            dockScroll.topAnchor.constraint(
+                equalTo: bottomDock.topAnchor, constant: BookCameraTokens.space3),
+            dockScroll.bottomAnchor.constraint(
+                equalTo: guide.bottomAnchor, constant: -BookCameraTokens.space4),
         ])
+    }
+
+    private func openSettings() {
+        guard !readIsClosing(), presentedViewController == nil else { return }
+        setSettingsOpen(true)
+        setVolumeShutterEnabled(false)
+        let sheet = BookCameraSettingsSheet(
+            current: { [weak self] in self?.readSettings() ?? BookCameraSettingsState() },
+            onChange: { [weak self] in self?.applySettings($0) },
+            onClosed: { [weak self] in
+                guard let self else { return }
+                self.setSettingsOpen(false)
+                self.setVolumeShutterEnabled(!self.showingPermissionDenied)
+            }
+        )
+        present(sheet, animated: true)
+    }
+
+    private func applySettings(_ next: BookCameraSettingsState) {
+        let before = readSettings()
+        updateSettings { $0 = next }
+        BookCameraPrefs.save(next)
+        if next.captureMode != before.captureMode {
+            stopIntervalCapture()
+            pageTurnTrigger.reset()
+        }
+        if next.intervalSec != before.intervalSec {
+            intervalRemainingSec = next.intervalSec
+        }
+        refreshAllControls()
+    }
+
+    private func setSettingsOpen(_ open: Bool) {
+        stateLock.lock()
+        settingsOpen = open
+        stateLock.unlock()
+    }
+
+    private func readSettingsOpen() -> Bool {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return settingsOpen
     }
 
     private func buildPermissionDeniedView() {
@@ -880,7 +997,7 @@ internal final class BookCameraViewController: UIViewController,
 
         importPhotosButton.title = BookCameraStrings.importPhotos
         importPhotosButton.configure(
-            fill: BookCameraTokens.surfaceSubtle,
+            fill: BookCameraTokens.surface,
             stroke: BookCameraTokens.border,
             strokeWidth: 1,
             textColor: BookCameraTokens.textPrimary
@@ -904,25 +1021,29 @@ internal final class BookCameraViewController: UIViewController,
         permissionContainer.addSubview(permissionCloseButton)
         permissionContainer.addSubview(centerStack)
 
+        let columnFills = centerStack.widthAnchor.constraint(equalToConstant: 360)
+        columnFills.priority = .defaultHigh
         NSLayoutConstraint.activate([
             permissionCloseButton.leadingAnchor.constraint(
                 equalTo: permissionContainer.safeAreaLayoutGuide.leadingAnchor,
-                constant: BookCameraTokens.space4
+                constant: BookCameraTokens.space2
             ),
             permissionCloseButton.topAnchor.constraint(
                 equalTo: permissionContainer.safeAreaLayoutGuide.topAnchor,
-                constant: BookCameraTokens.space2
+                constant: BookCameraTokens.space1
             ),
             permissionCloseButton.widthAnchor.constraint(equalToConstant: BookCameraTokens.hit),
             permissionCloseButton.heightAnchor.constraint(equalToConstant: BookCameraTokens.hit),
 
             centerStack.centerYAnchor.constraint(equalTo: permissionContainer.centerYAnchor),
+            centerStack.centerXAnchor.constraint(equalTo: permissionContainer.centerXAnchor),
+            columnFills,
             centerStack.leadingAnchor.constraint(
-                equalTo: permissionContainer.safeAreaLayoutGuide.leadingAnchor,
+                greaterThanOrEqualTo: permissionContainer.safeAreaLayoutGuide.leadingAnchor,
                 constant: BookCameraTokens.space6
             ),
             centerStack.trailingAnchor.constraint(
-                equalTo: permissionContainer.safeAreaLayoutGuide.trailingAnchor,
+                lessThanOrEqualTo: permissionContainer.safeAreaLayoutGuide.trailingAnchor,
                 constant: -BookCameraTokens.space6
             ),
         ])
@@ -933,20 +1054,16 @@ internal final class BookCameraViewController: UIViewController,
         let iconConfig = UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)
         button.setImage(UIImage(systemName: "xmark", withConfiguration: iconConfig), for: .normal)
         button.tintColor = BookCameraTokens.textPrimary
-        button.backgroundColor = BookCameraTokens.surfaceSubtle
-        button.layer.cornerRadius = BookCameraTokens.radiusControl
-        button.layer.borderWidth = 1
         button.accessibilityLabel = BookCameraStrings.close
     }
 
     private func applyDynamicLayerColors() {
-        let borderCg = BookCameraTokens.border.resolvedColor(with: traitCollection).cgColor
+        let pill = shotFailedAtMs == nil ? BookCameraTokens.border : BookCameraTokens.danger
+        let pillCg = pill.resolvedColor(with: traitCollection).cgColor
         let dangerCg = BookCameraTokens.danger.resolvedColor(with: traitCollection).cgColor
         let primaryCg = BookCameraTokens.primary.resolvedColor(with: traitCollection).cgColor
 
-        closeButton.layer.borderColor = borderCg
-        permissionCloseButton.layer.borderColor = borderCg
-        guidancePillContainer.layer.borderColor = borderCg
+        guidancePillContainer.layer.borderColor = pillCg
         alertBanner.layer.borderColor = dangerCg
         shutterButton.layer.borderColor = primaryCg
     }
@@ -1012,6 +1129,7 @@ internal final class BookCameraViewController: UIViewController,
             }
             self.applyFlashToDevice(syncUi: true)
             DispatchQueue.main.async {
+                self.refreshFlashButton()
                 self.installRotationCoordinatorIfAvailable()
                 self.updateVideoOrientations()
             }
@@ -1324,7 +1442,7 @@ internal final class BookCameraViewController: UIViewController,
         if changed {
             DispatchQueue.main.async { [weak self] in
                 guard let self, !self.readIsClosing() else { return }
-                self.refreshSettingChips()
+                self.refreshFlashButton()
             }
         }
     }
@@ -1347,7 +1465,7 @@ internal final class BookCameraViewController: UIViewController,
         let currentSettings = settings
         let prevStateJson = lastFrameStateJson
         let blocked = storageBlocked
-        let busy = isCapturing
+        let busy = isCapturing || settingsOpen
         let previewDeg = currentPreviewAngleDeg
         let captureDeg = currentCaptureAngleDeg
         stateLock.unlock()
@@ -1494,7 +1612,7 @@ internal final class BookCameraViewController: UIViewController,
 
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            self.refreshTopBar()
+            self.refreshShotControls()
             self.captureHaptic.impactOccurred()
             self.captureHaptic.prepare()
             self.overlayView.triggerCaptureFlash()
@@ -1504,6 +1622,7 @@ internal final class BookCameraViewController: UIViewController,
             guard let self else { return }
             guard self.captureSession.isRunning else {
                 self.captureWriter.cleanupTemp(slot)
+                self.reportShotFailed()
                 self.releaseCapturingFlag()
                 return
             }
@@ -1581,13 +1700,18 @@ internal final class BookCameraViewController: UIViewController,
 
         guard error == nil, let jpegData = photo.fileDataRepresentation(), !jpegData.isEmpty else {
             captureWriter.cleanupTemp(context.slot)
+            reportShotFailed()
             releaseCapturingFlag()
             return
         }
 
         captureQueue.async { [weak self] in
             guard let self else { return }
-            defer { self.releaseCapturingFlag() }
+            var saved = false
+            defer {
+                if !saved { self.reportShotFailed() }
+                self.releaseCapturingFlag()
+            }
 
             guard self.captureWriter.writeTempJpeg(jpegData, to: context.slot) else {
                 self.captureWriter.cleanupTemp(context.slot)
@@ -1650,6 +1774,7 @@ internal final class BookCameraViewController: UIViewController,
             }
 
             if self.captureWriter.commit(slot: context.slot, sidecarMetaJson: metaJson) {
+                saved = true
                 let committedCount = self.captureWriter.countCompletedShots()
                 self.stateLock.lock()
                 if let currentFpJson {
@@ -1662,9 +1787,13 @@ internal final class BookCameraViewController: UIViewController,
                 self.stateLock.unlock()
                 self.pageTurnTrigger.onCaptureCommitted(nowMs: self.monotonicNowMs())
 
+                let thumbnail = BookCameraImageDecoder.thumbnail(jpegData: jpegData)
                 DispatchQueue.main.async { [weak self] in
                     guard let self, !self.readIsClosing() else { return }
-                    self.refreshTopBar()
+                    if let thumbnail { self.lastShotImage.image = UIImage(cgImage: thumbnail) }
+                    self.clearShotFailedIfSeen()
+                    self.refreshShotControls()
+                    self.refreshIntervalActionButton()
                     self.updateGuidanceUi()
                 }
             }
@@ -1682,7 +1811,37 @@ internal final class BookCameraViewController: UIViewController,
         stateLock.unlock()
         if let leftover {
             captureWriter.cleanupTemp(leftover.slot)
+            reportShotFailed()
             releaseCapturingFlag()
+        }
+    }
+
+    /// Someone who turns pages and lets the camera capture does not watch the screen: a lost page
+    /// is felt as well as shown.
+    private func reportShotFailed() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.readIsClosing() else { return }
+            self.shotFailedAtMs = self.monotonicNowMs()
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            self.updateGuidanceUi()
+        }
+    }
+
+    private func clearShotFailedIfSeen() {
+        guard let at = shotFailedAtMs, monotonicNowMs() - at >= Self.shotFailedMinMs else { return }
+        shotFailedAtMs = nil
+    }
+
+    private func loadLastShotThumbnail() {
+        captureQueue.async { [weak self] in
+            guard let url = self?.captureWriter.lastCompletedShot(),
+                  let data = try? Data(contentsOf: url),
+                  let thumbnail = BookCameraImageDecoder.thumbnail(jpegData: data)
+            else { return }
+            DispatchQueue.main.async {
+                guard let self, self.lastShotImage.image == nil else { return }
+                self.lastShotImage.image = UIImage(cgImage: thumbnail)
+            }
         }
     }
 
@@ -1744,6 +1903,7 @@ internal final class BookCameraViewController: UIViewController,
         guard intervalRunning, !intervalPaused, !readStorageBlocked(), !readIsClosing() else {
             return
         }
+        if readSettingsOpen() { return }
         if intervalRemainingSec <= 1 {
             intervalRemainingSec = readSettings().intervalSec
             updateGuidanceUi()
@@ -1771,239 +1931,146 @@ internal final class BookCameraViewController: UIViewController,
 
     // MARK: - Controls & Settings Updates
 
-    private func toggleChoiceStrip(_ choice: ExpandedChoice) {
-        expandedChoice = expandedChoice == choice ? .none : choice
-        refreshChoiceStrip()
-        refreshSettingChips()
-    }
-
-    private func toggleFingerRemoval() {
-        expandedChoice = .none
-        updateSettings { $0.fingerRemoval.toggle() }
-        BookCameraPrefs.save(readSettings())
-        refreshAllControls()
-    }
-
-    private func toggleSpreadOrder() {
-        expandedChoice = .none
-        updateSettings {
-            $0.spreadOrder = $0.spreadOrder == BookCameraSettingsState.orderLeftFirst
-                ? BookCameraSettingsState.orderRightFirst
-                : BookCameraSettingsState.orderLeftFirst
-        }
-        BookCameraPrefs.save(readSettings())
-        refreshAllControls()
-    }
-
-    private func toggleFlash() {
-        expandedChoice = .none
+    @objc private func handleFlashTap() {
         updateSettings { $0.flash.toggle() }
         // Flash is intentionally never persisted (spec section 5.2).
         applyFlashToCamera()
-        refreshAllControls()
+        refreshFlashButton()
     }
 
     private func refreshAllControls() {
-        refreshTopBar()
-        refreshSettingChips()
-        refreshChoiceStrip()
+        refreshShotControls()
+        refreshFlashButton()
+        refreshSettingsLine()
         refreshIntervalActionButton()
         updateGuidanceUi()
     }
 
-    private func refreshTopBar() {
+    private func refreshShotControls() {
         let count = readCapturedCount()
-        countLabel.text = BookCameraStrings.capturedCount(count)
         let hasShots = count > 0
-        let busy = readIsCapturingOrClosing()
-        doneButton.isEnabled = !busy
-        doneButton.configure(
-            fill: hasShots ? BookCameraTokens.primary : BookCameraTokens.surfaceSubtle,
-            stroke: hasShots ? BookCameraTokens.primary : BookCameraTokens.border,
-            strokeWidth: hasShots ? 0 : 1,
-            textColor: hasShots ? BookCameraTokens.onPrimary : BookCameraTokens.textPrimary
-        )
+        countLabel.text = BookCameraStrings.capturedCount(count)
+        lastShotStack.isHidden = !hasShots
+        doneButton.isHidden = !hasShots
+        doneButton.isEnabled = !readIsCapturingOrClosing()
+        // [Close] keeps the shots too; without this it sounds like throwing them away
+        closeButton.accessibilityLabel =
+            hasShots ? BookCameraStrings.closeKept(count) : BookCameraStrings.close
     }
 
-    private func refreshSettingChips() {
+    private func refreshFlashButton() {
+        let on = readSettings().flash
+        flashButton.isHidden = !(videoDevice?.hasTorch ?? true)
+        flashButton.setImage(
+            UIImage(
+                systemName: on ? "bolt.fill" : "bolt.slash",
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)
+            ),
+            for: .normal
+        )
+        let state = on ? BookCameraStrings.on : BookCameraStrings.off
+        flashButton.accessibilityLabel = "\(BookCameraStrings.flashLabel): \(state)"
+    }
+
+    private func refreshSettingsLine() {
         let current = readSettings()
-
-        let layoutVal: String
+        let layout: String
         switch current.layout {
-        case BookCameraSettingsState.layoutSingle:
-            layoutVal = BookCameraStrings.layoutSingle
-        case BookCameraSettingsState.layoutAuto:
-            layoutVal = BookCameraStrings.layoutAuto
-        default:
-            layoutVal = BookCameraStrings.layoutSpread
+        case BookCameraSettingsState.layoutSingle: layout = BookCameraStrings.layoutSingle
+        case BookCameraSettingsState.layoutAuto: layout = BookCameraStrings.layoutAuto
+        default: layout = BookCameraStrings.layoutSpread
         }
-        layoutChip.title = layoutVal
-        styleChip(layoutChip, selected: expandedChoice == .layout)
-
-        let modeVal: String
+        let mode: String
         switch current.captureMode {
         case BookCameraSettingsState.modeInterval:
-            modeVal = BookCameraStrings.modeInterval
-        case BookCameraSettingsState.modeManual:
-            modeVal = BookCameraStrings.modeManual
-        default:
-            modeVal = BookCameraStrings.modePageTurn
+            mode = BookCameraStrings.intervalEvery(current.intervalSec)
+        case BookCameraSettingsState.modeManual: mode = BookCameraStrings.modeManual
+        default: mode = BookCameraStrings.modePageTurn
         }
-        modeChip.title = modeVal
-        styleChip(modeChip, selected: expandedChoice == .mode)
-
-        let isInterval = current.captureMode == BookCameraSettingsState.modeInterval
-        intervalChip.isHidden = !isInterval
-        intervalChip.title = BookCameraStrings.intervalSeconds(current.intervalSec)
-        styleChip(intervalChip, selected: expandedChoice == .interval)
-
-        let fingerState = current.fingerRemoval ? BookCameraStrings.on : BookCameraStrings.off
-        fingerChip.title = "\(BookCameraStrings.fingerLabel): \(fingerState)"
-        styleChip(fingerChip, selected: current.fingerRemoval)
-
-        let showOrder = current.layout != BookCameraSettingsState.layoutSingle
-        orderChip.isHidden = !showOrder
-        orderChip.title = current.spreadOrder == BookCameraSettingsState.orderRightFirst
-            ? BookCameraStrings.orderRightFirst
-            : BookCameraStrings.orderLeftFirst
-        styleChip(orderChip, selected: false)
-
-        let flashState = current.flash ? BookCameraStrings.on : BookCameraStrings.off
-        flashChip.title = "\(BookCameraStrings.flashLabel): \(flashState)"
-        styleChip(flashChip, selected: current.flash)
-    }
-
-    private func refreshChoiceStrip() {
-        for view in choiceStripStack.arrangedSubviews {
-            choiceStripStack.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
-        if expandedChoice == .none {
-            choiceStripScroll.isHidden = true
-            return
-        }
-        choiceStripScroll.isHidden = false
-        let current = readSettings()
-
-        func addChoice(label: String, isSelected: Bool, onSelect: @escaping () -> Void) {
-            let chip = BookCameraPillButton(onTap: onSelect)
-            chip.title = label
-            styleChip(chip, selected: isSelected)
-            choiceStripStack.addArrangedSubview(chip)
-        }
-
-        switch expandedChoice {
-        case .layout:
-            let options: [(String, String)] = [
-                (BookCameraSettingsState.layoutSingle, BookCameraStrings.layoutSingle),
-                (BookCameraSettingsState.layoutSpread, BookCameraStrings.layoutSpread),
-                (BookCameraSettingsState.layoutAuto, BookCameraStrings.layoutAuto),
-            ]
-            for (value, label) in options {
-                addChoice(label: label, isSelected: current.layout == value) { [weak self] in
-                    guard let self else { return }
-                    self.updateSettings { $0.layout = value }
-                    BookCameraPrefs.save(self.readSettings())
-                    self.expandedChoice = .none
-                    self.refreshAllControls()
-                }
-            }
-
-        case .mode:
-            let options: [(String, String)] = [
-                (BookCameraSettingsState.modePageTurn, BookCameraStrings.modePageTurn),
-                (BookCameraSettingsState.modeInterval, BookCameraStrings.modeInterval),
-                (BookCameraSettingsState.modeManual, BookCameraStrings.modeManual),
-            ]
-            for (value, label) in options {
-                addChoice(label: label, isSelected: current.captureMode == value) { [weak self] in
-                    guard let self else { return }
-                    self.stopIntervalCapture()
-                    self.pageTurnTrigger.reset()
-                    self.updateSettings { $0.captureMode = value }
-                    BookCameraPrefs.save(self.readSettings())
-                    self.expandedChoice = .none
-                    self.refreshAllControls()
-                }
-            }
-
-        case .interval:
-            for sec in BookCameraSettingsState.intervalOptions {
-                addChoice(
-                    label: BookCameraStrings.intervalSeconds(sec),
-                    isSelected: current.intervalSec == sec
-                ) { [weak self] in
-                    guard let self else { return }
-                    self.updateSettings { $0.intervalSec = sec }
-                    self.intervalRemainingSec = sec
-                    BookCameraPrefs.save(self.readSettings())
-                    self.expandedChoice = .none
-                    self.refreshAllControls()
-                }
-            }
-
-        case .none:
-            break
-        }
+        settingsButton.title = "\(layout) · \(mode)"
+        settingsButton.accessibilityLabel = "\(BookCameraStrings.settings): \(layout) · \(mode)"
     }
 
     private func refreshIntervalActionButton() {
         let show = readSettings().captureMode == BookCameraSettingsState.modeInterval
         intervalActionButton.isHidden = !show
         if !show { return }
-
-        let label: String
         if !intervalRunning {
-            label = BookCameraStrings.intervalStart
+            intervalActionButton.title = BookCameraStrings.intervalStart
         } else if intervalPaused {
-            label = BookCameraStrings.intervalResume
+            intervalActionButton.title = BookCameraStrings.intervalResume
         } else {
-            label = BookCameraStrings.intervalPause
+            intervalActionButton.title = BookCameraStrings.intervalPause
         }
-        intervalActionButton.title = label
-
-        let active = intervalRunning && !intervalPaused
+        // one filled button at a time: [Done] is the filled one once there are shots
+        let primary = !intervalRunning && readCapturedCount() == 0
         intervalActionButton.configure(
-            fill: active ? BookCameraTokens.selectedBg : BookCameraTokens.primary,
-            stroke: active ? BookCameraTokens.accent : BookCameraTokens.primary,
-            strokeWidth: active ? BookCameraTokens.selectedRingWidth : 0,
-            textColor: active ? BookCameraTokens.textPrimary : BookCameraTokens.onPrimary
+            fill: primary ? BookCameraTokens.primary : BookCameraTokens.surface,
+            stroke: primary ? BookCameraTokens.primary : BookCameraTokens.border,
+            strokeWidth: primary ? 0 : 1,
+            textColor: primary ? BookCameraTokens.onPrimary : BookCameraTokens.textPrimary
         )
     }
 
     private func updateGuidanceUi() {
+        if shotFailedAtMs != nil {
+            showGuidance(BookCameraStrings.shotFailed, alert: true)
+            return
+        }
         let current = readSettings()
         if current.captureMode == BookCameraSettingsState.modeInterval
             && intervalRunning
             && !intervalPaused
         {
-            guidancePillLabel.text = BookCameraStrings.intervalCountdown(intervalRemainingSec)
-            guidancePillContainer.isHidden = false
+            showGuidance(BookCameraStrings.intervalCountdown(intervalRemainingSec), spoken: false)
             return
         }
 
-        let det = readLatestLiveDetection()
-        let message: String
-        if current.captureMode == BookCameraSettingsState.modePageTurn
-            && pageTurnTrigger.isWaitingForTurn
-        {
-            message = BookCameraStrings.guideTurnPage
-        } else {
-            switch det?.guidance {
-            case "move-farther":
-                message = BookCameraStrings.guideMoveFarther
-            case "move-closer":
-                message = BookCameraStrings.guideMoveCloser
-            case "hold-steady":
-                message = BookCameraStrings.guideHoldSteady
-            case "ready":
-                message = BookCameraStrings.guideReady
-            default:
-                message = BookCameraStrings.guidePlaceBook
-            }
+        let pageTurn = current.captureMode == BookCameraSettingsState.modePageTurn
+        if pageTurn && pageTurnTrigger.isWaitingForTurn {
+            showGuidance(BookCameraStrings.guideTurnPage)
+            return
         }
-        guidancePillLabel.text = message
-        guidancePillContainer.isHidden = false
+        switch readLatestLiveDetection()?.guidance {
+        case "move-farther":
+            showGuidance(BookCameraStrings.guideMoveFarther)
+        case "move-closer":
+            showGuidance(BookCameraStrings.guideMoveCloser)
+        case "hold-steady":
+            showGuidance(BookCameraStrings.guideHoldSteady)
+        case "ready":
+            let found = BookCameraStrings.guideReady
+            showGuidance(
+                pageTurn && !readStorageBlocked()
+                    ? "\(found) · \(BookCameraStrings.guideReadyAuto)" : found
+            )
+        default:
+            showGuidance(BookCameraStrings.guidePlaceBook)
+        }
+    }
+
+    /// Called for every analyzed frame: touches the pill only when its words change.
+    private func showGuidance(_ text: String, alert: Bool = false, spoken: Bool = true) {
+        guard guidancePillLabel.text != text else { return }
+        guidancePillLabel.text = text
+        guidancePillLabel.textColor = alert ? BookCameraTokens.danger : BookCameraTokens.textPrimary
+        applyDynamicLayerColors()
+        if spoken { UIAccessibility.post(notification: .announcement, argument: text) }
+    }
+
+    /// The user may have freed space in another app: measure again instead of staying blocked.
+    private func liftStorageBlockIfFreed() {
+        guard readStorageBlocked(), BookCameraStorageGuard.hasEnoughStorage(for: incomingDir) else {
+            return
+        }
+        stateLock.lock()
+        storageBlocked = false
+        stateLock.unlock()
+        // A camera error shown since then uses the same banner and stays.
+        if alertTitleLabel.text == BookCameraStrings.lowStorageTitle {
+            alertBanner.isHidden = true
+        }
+        refreshAllControls()
     }
 
     private func showAlertBanner(title: String, body: String) {
@@ -2011,16 +2078,6 @@ internal final class BookCameraViewController: UIViewController,
         alertBodyLabel.text = body
         alertBodyLabel.isHidden = body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         alertBanner.isHidden = false
-    }
-
-    private func styleChip(_ chip: BookCameraPillButton, selected: Bool) {
-        chip.configure(
-            fill: selected ? BookCameraTokens.selectedBg : BookCameraTokens.surfaceSubtle,
-            stroke: selected ? BookCameraTokens.accent : BookCameraTokens.border,
-            strokeWidth: selected ? BookCameraTokens.selectedRingWidth : 1,
-            textColor: BookCameraTokens.textPrimary,
-            selected: selected
-        )
     }
 
     // MARK: - Actions & Dismissal
@@ -2066,7 +2123,7 @@ internal final class BookCameraViewController: UIViewController,
 
         setVolumeShutterEnabled(false)
         stopIntervalCapture()
-        refreshTopBar()
+        refreshShotControls()
 
         if waitingForCapture {
             // Defer stopping the capture session until the in-flight photo callback and atomic
@@ -2169,7 +2226,7 @@ internal final class BookCameraViewController: UIViewController,
         } else {
             DispatchQueue.main.async { [weak self] in
                 guard let self, !self.readIsClosing() else { return }
-                self.refreshTopBar()
+                self.refreshShotControls()
             }
         }
     }

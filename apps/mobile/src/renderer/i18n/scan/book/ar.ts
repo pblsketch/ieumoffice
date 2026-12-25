@@ -1,7 +1,7 @@
 import type { zh } from './zh'
 
 export const ar = {
-  scanBookTabSource: 'المصدر',
+  scanBookTabSource: 'الكتاب',
   scanBookKindLabel: 'نوع المعالجة',
   scanBookKindDocument: 'مستند',
   scanBookKindBook: 'كتاب',
@@ -13,12 +13,11 @@ export const ar = {
   scanBookOrderRightFirst: 'اليمين أولاً',
   scanBookFingerTitle: 'إزالة الأصابع',
   scanBookFingerHint: 'يزيل الأصابع التي تضغط على حواف الصفحة.',
-  scanBookSplitLabel: 'خط الفصل',
-  scanBookSplitAdjust: 'ضبط خط الفصل',
-  scanBookSplitApply: 'تطبيق خط الفصل',
-  scanBookSplitReset: 'توسيط',
   scanBookSplitHandleTop: 'المقبض العلوي لخط الفصل',
   scanBookSplitHandleCenter: 'المقبض الأوسط لخط الفصل',
   scanBookSplitHandleBottom: 'المقبض السفلي لخط الفصل',
   scanBookErrPermissionDenied: 'إذن الكاميرا مطلوب. يرجى السماح بالوصول في إعدادات الجهاز.',
+  scanBookScope: 'يُطبَّق على الصفحتين {a} و{b} المأخوذتين من هذه الصورة.',
+  scanBookApply: 'تطبيق',
+  scanSplitCenter: 'توسيط الخط',
 } as const satisfies Record<keyof typeof zh, string>

@@ -484,6 +484,21 @@ function clickEl(el: HTMLElement | null) {
   })
 }
 
+/** Opens the book settings of the first page. */
+async function openBookSettings() {
+  clickEl(byTestId('scan-thumb-0'))
+  await flush()
+  clickEl(byTestId('scan-editor-tab-book'))
+  await flush()
+}
+
+async function applyBookSettings() {
+  clickEl(byTestId('scan-book-apply'))
+  await flush(40)
+}
+
+const pageButtons = () => document.querySelectorAll('button.scan-page-btn')
+
 beforeEach(() => {
   resetHomePrefsForTest()
   resetOpenScanDraftRegistryForTest()
@@ -516,19 +531,19 @@ describe('scan review screen book features', () => {
     await flush()
 
     // Open page editor on p1 and switch to source/book settings tab
-    clickEl(byTestId('scan-thumb-0'))
-    await flush()
-    clickEl(byTestId('scan-editor-tab-book'))
-    await flush()
+    await openBookSettings()
 
     // Document source hides finger removal switch and spread controls
     expect(byTestId('scan-book-finger-switch')).toBeNull()
-    expect(byTestId('scan-book-open-split')).toBeNull()
+    expect(byTestId('scan-split-handle-top')).toBeNull()
+    expect(byTestId('scan-split-reset')).toBeNull()
     expect(byTestId('scan-book-order-group')).toBeNull()
 
     // 1. Switch Document -> Book: upgrades `original` to `clear`, keeps rotations, turns finger removal on
     clickEl(byTestId('scan-book-kind-book'))
-    await flush()
+    expect(byTestId('scan-book-finger-switch')).toHaveProperty('checked', true)
+    expect(mock.spies.updateSourceSettings).not.toHaveBeenCalled()
+    await applyBookSettings()
     expect(mock.spies.updateSourceSettings).toHaveBeenCalledWith(
       host,
       'd-book',
@@ -538,11 +553,15 @@ describe('scan review screen book features', () => {
     expect(mock.getCurrent().pages[0]!.settings.look).toBe('clear')
     expect(mock.getCurrent().pages[0]!.settings.rotation90).toBe(90)
     expect(mock.getCurrent().pages[0]!.settings.fineRotation).toBe(2.5)
-    expect(byTestId('scan-book-finger-switch')).toHaveProperty('checked', true)
+    // applied: back to the page, which stays open
+    expect(byTestId('scan-book-settings')).toBeNull()
+    expect(byTestId('scan-editor-tools')).not.toBeNull()
 
     // 2. Toggle finger removal OFF
-    clickEl(byTestId('scan-book-finger-switch'))
+    clickEl(byTestId('scan-editor-tab-book'))
     await flush()
+    clickEl(byTestId('scan-book-finger-switch'))
+    await applyBookSettings()
     expect(mock.spies.updateSourceSettings).toHaveBeenLastCalledWith(
       host,
       'd-book',
@@ -551,8 +570,12 @@ describe('scan review screen book features', () => {
     )
 
     // 3. Switch layout Single -> Spread: 2 pages become 3, surviving keeps rotation/look, new page gets book default `clear`
-    clickEl(byTestId('scan-book-layout-spread'))
+    clickEl(byTestId('scan-editor-tab-book'))
     await flush()
+    clickEl(byTestId('scan-book-layout-spread'))
+    expect(byTestId('scan-split-handle-top')).not.toBeNull()
+    expect(byTestId('scan-book-order-group')).not.toBeNull()
+    await applyBookSettings()
     const afterSpread = mock.getCurrent()
     expect(afterSpread.pages).toHaveLength(3)
     expect(afterSpread.pages[0]!.id).toBe('p1')
@@ -565,18 +588,21 @@ describe('scan review screen book features', () => {
     expect(afterSpread.pages[1]!.settings.look).toBe('clear')
     expect(afterSpread.pages[1]!.settings.rotation90).toBe(0)
     expect(afterSpread.pages[2]!.id).toBe('p2')
-    expect(byTestId('scan-book-open-split')).not.toBeNull()
-    expect(byTestId('scan-book-order-group')).not.toBeNull()
 
     // 4. Switch spread order Left-first -> Right-first: swaps page order of s1
     const rightPageId = afterSpread.pages[1]!.id
-    clickEl(byTestId('scan-book-order-right-first'))
+    clickEl(byTestId('scan-editor-tab-book'))
     await flush()
+    expect(byTestId('scan-book-scope')?.textContent).toContain('1쪽과 2쪽')
+    clickEl(byTestId('scan-book-order-right-first'))
+    await applyBookSettings()
     expect(mock.getCurrent().pages.map((p) => p.id)).toEqual([rightPageId, 'p1', 'p2'])
 
     // 5. Switch layout Spread -> Single while editing p1 (now index 1, which will be dropped in favor of index 0)
-    clickEl(byTestId('scan-book-layout-single'))
+    clickEl(byTestId('scan-editor-tab-book'))
     await flush()
+    clickEl(byTestId('scan-book-layout-single'))
+    await applyBookSettings()
     expect(mock.getCurrent().pages).toHaveLength(2)
     expect(mock.getCurrent().pages[0]!.part).toBe('whole')
     expect(mock.getCurrent().pages[1]!.id).toBe('p2')
@@ -585,15 +611,56 @@ describe('scan review screen book features', () => {
     expect(byTestId('scan-page-editor')).not.toBeNull()
 
     // 6. Switch Book -> Document: hides finger removal switch and sends finger: false
-    clickEl(byTestId('scan-book-kind-document'))
+    clickEl(byTestId('scan-editor-tab-book'))
     await flush()
+    clickEl(byTestId('scan-book-kind-document'))
+    expect(byTestId('scan-book-finger-switch')).toBeNull()
+    await applyBookSettings()
     expect(mock.spies.updateSourceSettings).toHaveBeenLastCalledWith(
       host,
       'd-book',
       's1',
       expect.objectContaining({ kind: 'document', finger: false }),
     )
-    expect(byTestId('scan-book-finger-switch')).toBeNull()
+    expect(mock.spies.updateSourceSettings).toHaveBeenCalledTimes(6)
+  })
+
+  it('applies all book settings in one save, and nothing on cancel or without a change', async () => {
+    const { host } = makeFakeHost()
+    const mock = makeBookDraftEnv(makeDraft('d-once', [makeSource('s1')], [makePage('p1', 's1')]))
+    mountFlow(host, { ...mock.env, checkCapability: async () => ANDROID_CAP }, 'd-once')
+    await flush()
+
+    await openBookSettings()
+    clickEl(byTestId('scan-book-kind-book'))
+    clickEl(byTestId('scan-book-cancel'))
+    await flush()
+    clickEl(byTestId('scan-editor-tab-book'))
+    await flush()
+    // the change was dropped
+    expect(byTestId('scan-book-kind-document')?.getAttribute('aria-pressed')).toBe('true')
+    await applyBookSettings()
+    expect(mock.spies.updateSourceSettings).not.toHaveBeenCalled()
+
+    clickEl(byTestId('scan-editor-tab-book'))
+    await flush()
+    clickEl(byTestId('scan-book-kind-book'))
+    clickEl(byTestId('scan-book-layout-spread'))
+    clickEl(byTestId('scan-book-order-right-first'))
+    await applyBookSettings()
+    expect(mock.spies.updateSourceSettings).toHaveBeenCalledTimes(1)
+    expect(mock.spies.updateSourceSettings).toHaveBeenCalledWith(
+      host,
+      'd-once',
+      's1',
+      // a line nobody moved stays the engine's own choice
+      expect.objectContaining({
+        kind: 'book',
+        layout: 'spread',
+        order: 'right-first',
+        split: null,
+      }),
+    )
   })
 
   it('preserves user-selected non-original look when switching Document -> Book and resets Book pages to clear', async () => {
@@ -612,13 +679,10 @@ describe('scan review screen book features', () => {
     )
     await flush()
 
-    clickEl(byTestId('scan-thumb-0'))
-    await flush()
-    clickEl(byTestId('scan-editor-tab-book'))
-    await flush()
+    await openBookSettings()
 
     clickEl(byTestId('scan-book-kind-book'))
-    await flush()
+    await applyBookSettings()
     // Explicit gray look and 180 rotation stay intact
     expect(mock.getCurrent().pages[0]!.settings.look).toBe('gray')
     expect(mock.getCurrent().pages[0]!.settings.rotation90).toBe(180)
@@ -647,12 +711,7 @@ describe('scan review screen book features', () => {
     )
     await flush()
 
-    clickEl(byTestId('scan-thumb-0'))
-    await flush()
-    clickEl(byTestId('scan-editor-tab-book'))
-    await flush()
-    clickEl(byTestId('scan-book-open-split'))
-    await flush()
+    await openBookSettings()
 
     expect(mock.spies.readDraftSource).toHaveBeenCalledWith(host, 'd-split', 's1')
     expect(byTestId('scan-split-overlay')).not.toBeNull()
@@ -665,21 +724,17 @@ describe('scan review screen book features', () => {
     expect(centerHandle).not.toBeNull()
 
     // Keyboard nudge: top right +0.05 (0.55), bottom left -0.05 (0.45), then center right +0.05 (0.60 / 0.50)
-    act(() => {
-      topHandle!.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }),
-      )
-      bottomHandle!.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true }),
-      )
-      centerHandle!.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }),
-      )
-    })
-    await flush()
-
-    clickEl(byTestId('scan-split-apply'))
-    await flush()
+    for (const [handle, key] of [
+      [topHandle, 'ArrowRight'],
+      [bottomHandle, 'ArrowLeft'],
+      [centerHandle, 'ArrowRight'],
+    ] as const) {
+      act(() => {
+        handle!.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey: true, bubbles: true }))
+      })
+    }
+    expect(mock.spies.updateSourceSettings).not.toHaveBeenCalled()
+    await applyBookSettings()
 
     expect(mock.spies.updateSourceSettings).toHaveBeenCalledWith(
       host,
@@ -745,19 +800,16 @@ describe('scan review screen book features', () => {
     // Tap badge -> one-line explanation covers all 4 flags
     clickEl(badge0)
     await flush()
-    const explain = byTestId('scan-flag-explanation')?.textContent ?? ''
+    const explain = byTestId('scan-page-sheet')?.textContent ?? ''
     expect(explain).toContain('펴지 못함')
     expect(explain).toContain('나누지 못함')
     expect(explain).toContain('손가락이 글자를 덮음')
     expect(explain).toContain('앞 쪽과 같을 수 있음')
 
     // Open editor and turn off finger removal -> fingerOverText disappears on recompute
-    clickEl(byTestId('scan-thumb-0'))
-    await flush()
-    clickEl(byTestId('scan-editor-tab-book'))
-    await flush()
+    await openBookSettings()
     clickEl(byTestId('scan-book-finger-switch'))
-    await flush(40)
+    await applyBookSettings()
 
     const editorExplain = byTestId('scan-editor-flag-explanation')?.textContent ?? ''
     expect(editorExplain).toContain('펴지 못함')
@@ -808,6 +860,7 @@ describe('scan review screen book features', () => {
     await flush()
 
     // Even when Android user declined ML Kit notice, [Continue scanning - Book] is visible (spec 4.1)
+    clickEl(byTestId('scan-add-pages'))
     const bookBtn = byTestId('scan-add-book')
     expect(bookBtn).not.toBeNull()
 
@@ -827,8 +880,7 @@ describe('scan review screen book features', () => {
     expect(mock.getCurrent().pages).toHaveLength(3)
     expect(mock.getCurrent().pages[1]!.settings.look).toBe('clear')
     expect(mock.getCurrent().pages[2]!.settings.look).toBe('clear')
-    expect(document.querySelectorAll('.scan-thumb-btn')).toHaveLength(3)
-    expect(byTestId('scan-thumb-1')?.getAttribute('aria-current')).toBe('true')
+    expect(pageButtons()).toHaveLength(3)
   })
 
   it('hides [Continue scanning - Book] on iOS when bookScanIos is disabled and on devices without a camera', async () => {
@@ -846,6 +898,8 @@ describe('scan review screen book features', () => {
       'd-ios',
     )
     await flush()
+    clickEl(byTestId('scan-add-pages'))
+    expect(byTestId('scan-add-photos')).not.toBeNull()
     expect(byTestId('scan-add-book')).toBeNull()
 
     const mockNoCam = makeBookDraftEnv(makeDraft('d-nocam', [s1], [p1]))
@@ -858,6 +912,8 @@ describe('scan review screen book features', () => {
       'd-nocam',
     )
     await flush()
+    clickEl(byTestId('scan-add-pages'))
+    expect(byTestId('scan-add-photos')).not.toBeNull()
     expect(byTestId('scan-add-book')).toBeNull()
   })
 
@@ -891,6 +947,7 @@ describe('scan review screen book features', () => {
     await flush()
 
     // 1. 0 shots -> stays in review, does not ingest or change draft
+    clickEl(byTestId('scan-add-pages'))
     clickEl(byTestId('scan-add-book'))
     await flush()
     expect(mock.spies.ingestDraftIncoming).not.toHaveBeenCalled()
@@ -898,6 +955,7 @@ describe('scan review screen book features', () => {
     expect(byTestId('scan-review-step')).not.toBeNull()
 
     // 2. Permission denied -> shows camera permission toast and stays in review
+    clickEl(byTestId('scan-add-pages'))
     clickEl(byTestId('scan-add-book'))
     await flush()
     expect(toasts.some((m) => m.includes('카메라 권한'))).toBe(true)
@@ -1005,7 +1063,8 @@ describe('scan review screen book features', () => {
     expect(ingestDraftIncomingSpy).toHaveBeenCalledTimes(1)
     expect(openDraftSpy).toHaveBeenCalledWith(host, 'd-home-book', expect.any(Object))
     expect(byTestId('scan-review-step')).not.toBeNull()
-    expect(document.querySelectorAll('.scan-thumb-btn')).toHaveLength(2)
+    expect(pageButtons()).toHaveLength(2)
+    clickEl(byTestId('scan-review-next'))
     // Spec 4.1: ML Kit declined user can still use Book mode, with OCR forced off.
     expect(byTestId('scan-ocr-switch')).toHaveProperty('disabled', true)
     expect(byTestId('scan-ocr-switch')).toHaveProperty('checked', false)
@@ -1132,10 +1191,11 @@ describe('scan review screen book features', () => {
       addedSourceIds: [photoSrc.id],
       addedPageIds: [appendedPage.id],
     })
+    clickEl(byTestId('scan-add-pages'))
     clickEl(byTestId('scan-add-book'))
     await flush()
     expect(pickPhotos).toHaveBeenCalledTimes(2)
     expect(addPhotoToDraft).toHaveBeenCalledTimes(2)
-    expect(document.querySelectorAll('.scan-thumb-btn')).toHaveLength(2)
+    expect(pageButtons()).toHaveLength(2)
   })
 })

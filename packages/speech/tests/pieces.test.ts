@@ -89,6 +89,46 @@ describe('where a piece ends', () => {
   })
 })
 
+describe('a sound that still grows', () => {
+  const gaps = [130_000, 250_500, 400_000]
+  const whole = sound(420, [
+    [85, 85.4],
+    [200.2, 200.5],
+    [311, 311.4],
+    [380, 380.4],
+  ])
+  /** What is heard while there is only this much of it; the breaks behind that are not known yet. */
+  const upTo = async (durationMs: number, fromMs: number, grows: boolean) => {
+    const pcm = whole.subarray(0, (durationMs * RATE) / 1000)
+    const known = gaps.filter((gap) => gap <= durationMs)
+    const transcribe = async (part: Float32Array) => result(`${part.length}`, part.length / 16)
+    return (await run(pcm, { fromMs, gaps: known, grows, transcribe })).pieces
+  }
+
+  it('gives the pieces it would have given had it been whole, however it grew', async () => {
+    const alone = await upTo(420_000, 0, false)
+    expect(alone.length).toBeGreaterThan(5)
+    for (const step of [1_000, 7_300, 61_000, 170_000]) {
+      const pieces: typeof alone = []
+      const end = () => pieces.at(-1)?.endMs ?? 0
+      for (let length = step; length < 420_000; length += step) {
+        pieces.push(...(await upTo(length, end(), true)))
+        expect(end()).toBeLessThan(length)
+      }
+      expect(pieces).toEqual(alone.slice(0, pieces.length))
+      expect([...pieces, ...(await upTo(420_000, end(), false))]).toEqual(alone)
+    }
+  })
+
+  it('gives none that ends where the sound ends for now', async () => {
+    expect(await upTo(90_000, 0, true)).toEqual([])
+    expect(await upTo(90_001, 0, true)).toHaveLength(1)
+    // At a break the piece is over, but only once there is something behind it.
+    expect((await upTo(130_000, 85_200, true)).map(({ endMs }) => endMs)).toEqual([])
+    expect((await upTo(130_001, 85_200, true)).map(({ endMs }) => endMs)).toEqual([130_000])
+  })
+})
+
 describe('silence', () => {
   const speech = async () => [
     { from: 10 * RATE, to: 12 * RATE },

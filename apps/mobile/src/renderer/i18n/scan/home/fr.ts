@@ -12,9 +12,6 @@ export const fr = {
   scanHomeDraftDeleteConfirm:
     'Supprimer définitivement « {name} » ? Cette action est irréversible.',
   scanHomeDraftDeletedToast: 'Numérisation supprimée.',
-  scanHomeEmptyTitle: 'Aucune numérisation en cours.',
-  scanHomeEmptyBody:
-    'Lancez une numérisation ou importez des photos ci-dessus : vos lots resteront ici.',
   scanHomeMlKitDeclinedHint:
     'Avis du scanner Google refusé : Document importe des photos et la reconnaissance de texte est désactivée.',
   scanStorageTitle: 'Numérisations en cours',
@@ -30,4 +27,16 @@ export const fr = {
     '{size} libérés. {remaining} lots en cours d’utilisation ont été conservés.',
   scanStorageDeleteAllBusy:
     'Impossible de supprimer {remaining} lots de numérisation actuellement utilisés.',
+  scanHomeNewHeading: 'Nouvelle numérisation',
+  scanHomeActionDocumentDesc: 'Photographiez les pages papier une par une',
+  scanHomeActionBookDesc: 'Sépare les deux pages et aplanit la courbure',
+  scanHomeActionPhotosDesc: 'Choisissez plusieurs images de votre photothèque',
+  scanHomeKeepHint:
+    'Les pages numérisées restent sur cet appareil sous forme de lot : vous pouvez fermer et reprendre plus tard.',
+  scanHomeDraftPageOne: '1 page',
+  scanRecovered:
+    'L’application s’est fermée pendant la numérisation. Pages conservées dans « {name} » : {n}.',
+  scanRecoveredInsert:
+    'L’application s’est fermée avant l’insertion dans le PDF. Pages conservées dans « {name} » : {n}.',
+  scanRecoveredUnread: 'Pages illisibles : {n}.',
 } as const satisfies Record<keyof typeof zh, string>

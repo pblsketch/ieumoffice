@@ -2,8 +2,8 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
 use flate2::{Compression, write::ZlibEncoder};
 use ieumoffice_mobile_lib::commands::scan::{
     BatchPageOp, DraftSourceOrigin, MobileScanState, PageFlag, PageSettingsPatch, ScanDraftStore,
-    ScanZipPageEntry, export_scan_pages_zip, import_scan_image_impl, save_scan_page_copy,
-    share_scan_page,
+    ScanPdfPart, ScanZipPageEntry, assemble_pdf_output, export_scan_pages_zip,
+    import_scan_image_impl, read_scan_page_impl, save_scan_page_copy, share_scan_page,
 };
 use ieumoffice_mobile_lib::error::MobileErrorCode;
 use ieumoffice_mobile_lib::storage::MobileFileService;
@@ -287,7 +287,7 @@ fn draft_locking_prevents_concurrent_open() {
 }
 
 #[test]
-fn hidden_temp_draft_excluded_from_list_and_deleted_on_close_and_startup() {
+fn hidden_temp_draft_is_deleted_on_close_and_kept_when_the_app_stops() {
     let tmp = tempfile::tempdir().unwrap();
     let app_data = tmp.path().to_path_buf();
     let store = ScanDraftStore::new(app_data.clone(), None);
@@ -308,19 +308,52 @@ fn hidden_temp_draft_excluded_from_list_and_deleted_on_close_and_startup() {
     store.close(&temp1.draft.id, Some(&temp1.lock_token), None).unwrap();
     assert!(!app_data.join("scan-drafts").join(&temp1.draft.id).exists());
 
-    // Hidden temp draft #2: left unclosed (simulating app crash) -> deleted on next startup.
+    // Hidden temp draft #2: left unclosed (the app stopped) -> its pages are a draft from then on.
     let temp2 = store.create_temp(Some("Crash Temp"), None, None).unwrap();
     store
         .add_photo(Some(&temp2.draft.id), &jpg, None, true, false)
         .unwrap();
-    assert!(app_data.join("scan-drafts").join(&temp2.draft.id).exists());
+    // One without pages has nothing to keep.
+    let empty = store.create_temp(None, None, None).unwrap();
     drop(store);
 
     let restarted = ScanDraftStore::new(app_data.clone(), None);
-    assert!(!app_data.join("scan-drafts").join(&temp2.draft.id).exists());
-    assert!(app_data.join("scan-drafts").join(&visible.draft.id).exists());
-    assert_eq!(restarted.list().unwrap().len(), 1);
-    assert_eq!(restarted.list().unwrap()[0].id, visible.draft.id);
+    assert!(!app_data.join("scan-drafts").join(&empty.draft.id).exists());
+    let mut listed: Vec<String> = restarted.list().unwrap().into_iter().map(|d| d.id).collect();
+    let mut expected = vec![visible.draft.id, temp2.draft.id.clone()];
+    listed.sort();
+    expected.sort();
+    assert_eq!(listed, expected);
+    let told = restarted.take_recovered();
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].draft_id.as_deref(), Some(temp2.draft.id.as_str()));
+    assert_eq!((told[0].pages, told[0].from_insert), (1, true));
+
+    // It is an ordinary draft now: closing keeps it, and the next start tells nothing.
+    let open = restarted.open(&temp2.draft.id, None, None).unwrap();
+    assert!(!open.draft.hidden);
+    restarted.close(&temp2.draft.id, Some(&open.lock_token), None).unwrap();
+    drop(restarted);
+    let again = ScanDraftStore::new(app_data, None);
+    assert_eq!(again.list().unwrap().len(), 2);
+    assert!(again.take_recovered().is_empty());
+}
+
+#[test]
+fn book_shots_for_a_pdf_are_kept_when_the_app_stops_in_the_camera() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app_data = tmp.path().to_path_buf();
+    let store = ScanDraftStore::new(app_data.clone(), None);
+    let temp = store.create_temp(Some("Insert"), None, None).unwrap();
+    let target = store.prepare_incoming(Some(&temp.draft.id)).unwrap();
+    fs::create_dir_all(&target.incoming_dir).unwrap();
+    fs::write(target.incoming_dir.join("cap-001.jpg"), make_jpeg(80, 60, [240, 240, 240])).unwrap();
+    drop(store);
+
+    let restarted = ScanDraftStore::new(app_data, None);
+    let listed = restarted.list().unwrap();
+    assert_eq!((listed.len(), listed[0].page_count), (1, 1));
+    assert!(restarted.take_recovered()[0].from_insert);
 }
 
 #[test]
@@ -1088,7 +1121,8 @@ fn adopt_session_clears_stale_locks_and_close_requires_matching_token() {
     assert!(store.close(&temp.draft.id, None, None).is_err());
     assert!(app_data.join("scan-drafts").join(&temp.draft.id).exists());
 
-    // Simulate renderer reload adopting "nonce-2": stale "nonce-1" locks are released and temp draft cleaned up.
+    // Simulate renderer reload adopting "nonce-2": stale "nonce-1" locks are released, and the
+    // temp draft goes too because it has no pages.
     let adopted = store.adopt_session("nonce-2").unwrap();
     assert_eq!(adopted.released_count, 2);
     assert!(!store.list().unwrap()[0].is_open);
@@ -1672,4 +1706,82 @@ fn salvaged_corrupt_draft_maintains_has_damaged_pages_and_ids_invariant() {
     store
         .close("salvage-mixed", Some(&mixed.lock_token), None)
         .unwrap();
+}
+
+/// A scan PDF takes its pictures from the staged files, so each has to be exactly what
+/// `render_page` would have handed the renderer: every quality, edited or not.
+#[test]
+fn staged_pdf_pages_are_the_rendered_bytes_at_every_quality() {
+    let tmp = tempfile::tempdir().unwrap();
+    let store = ScanDraftStore::new(tmp.path().join("app-data"), None);
+    let state = MobileScanState::new(tmp.path().join("cache/scan"));
+    let jpg = make_jpeg(2600, 1900, [220, 210, 200]);
+    let png = make_png(80, 100, |x, y| [(x * 3) as u8, (y * 2) as u8, 90]);
+    let made = store.add_photo(None, &jpg, None, false, false).unwrap();
+    let draft = made.draft.id;
+    let plain = made.added_page_ids[0].clone();
+    let add = |bytes: &[u8]| {
+        store.add_photo(Some(&draft), bytes, None, false, false).unwrap().added_page_ids[0].clone()
+    };
+    let gray = add(&make_jpeg(300, 400, [200, 60, 60]));
+    let picture = add(&png);
+    let patch = PageSettingsPatch {
+        look: Some(Look::Gray),
+        ..Default::default()
+    };
+    store.update_page_settings(&draft, &gray, patch).unwrap();
+
+    let mut session: Option<String> = None;
+    for quality in [Quality::Original, Quality::Balanced, Quality::Compact] {
+        for page in [&plain, &gray, &picture] {
+            // Twice: rendered anew, then from the render cache.
+            for _ in 0..2 {
+                let staged = store
+                    .stage_pdf_page(&state, &draft, page, quality, session.as_deref(), 1000)
+                    .unwrap();
+                let rendered =
+                    B64.decode(store.render_page(&draft, page, quality).unwrap().bytes_base64).unwrap();
+                assert_eq!(staged.size_bytes, rendered.len() as u64);
+                // An untouched PNG at the original quality stays a PNG and is not staged.
+                if page == &picture && quality == Quality::Original {
+                    assert_eq!(rendered, png);
+                    assert_eq!((&staged.page_id, staged.head_base64.as_str()), (&None, ""));
+                    continue;
+                }
+                session = staged.session_id.clone();
+                let file =
+                    read_scan_page_impl(&state, session.as_deref().unwrap(), &staged.page_id.unwrap())
+                        .unwrap();
+                assert_eq!(B64.decode(file.bytes_base64).unwrap(), rendered);
+                let head = B64.decode(staged.head_base64).unwrap();
+                assert_eq!(head, rendered[..rendered.len().min(1000)]);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_finished_scan_pdf_is_saved_and_shared_as_a_pdf() {
+    let tmp = tempfile::tempdir().unwrap();
+    let store = ScanDraftStore::new(tmp.path().join("app-data"), None);
+    let state = MobileScanState::new(tmp.path().join("cache/scan"));
+    let bridge = HostFileBridge::new();
+    let made = store
+        .add_photo(None, &make_jpeg(40, 50, [1, 2, 3]), None, false, false)
+        .unwrap();
+    let staged = store
+        .stage_pdf_page(&state, &made.draft.id, &made.added_page_ids[0], Quality::Original, None, 64)
+        .unwrap();
+    let session = staged.session_id.unwrap();
+    let parts = [
+        ScanPdfPart::Bytes { bytes_base64: B64.encode(b"%PDF-") },
+        ScanPdfPart::Page { page_id: staged.page_id.unwrap(), size_bytes: staged.size_bytes },
+    ];
+    let done = assemble_pdf_output(&state, &session, &parts, staged.size_bytes + 5).unwrap();
+    share_scan_page(&state, &bridge, &session, &done.page_id, "scan.pdf").unwrap();
+    let shared = bridge.last_shared_meta().unwrap();
+    assert_eq!((shared.0.as_str(), shared.1.as_str()), ("scan.pdf", "application/pdf"));
+    assert!(shared.2.starts_with(b"%PDF-"));
+    let saved = save_scan_page_copy(&state, &bridge, &session, &done.page_id, "scan.pdf").unwrap();
+    assert_eq!(saved.name, "scan.pdf");
 }

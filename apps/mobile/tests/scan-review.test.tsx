@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,11 +15,13 @@ import type {
   ScanQuad,
   ScanRotation90,
 } from '@genoffice/mobile-bridge/scan'
+import { PROGRESS_DELAY_MS } from '../src/renderer/ds'
 import type { HomeHost } from '../src/renderer/home/homeHost'
 import { resetHomePrefsForTest } from '../src/renderer/home/prefsStore'
 import { MobileLocaleProvider } from '../src/renderer/i18n'
 import { ScanEnvProvider, type ScanEnv } from '../src/renderer/tools/scan'
 import ScanFlowScreen from '../src/renderer/tools/scan/ScanFlow'
+import { LONG_PRESS_MS } from '../src/renderer/tools/scan/usePageDrag'
 import { canShowBookScanAction, ScanReviewStep } from '../src/renderer/tools/scan/ScanReviewStep'
 import { clampQuadPoint, isStrictlyConvexQuad } from '../src/renderer/tools/scan/ScanCropOverlay'
 import {
@@ -381,7 +380,28 @@ function clickEl(el: HTMLElement | null) {
   })
 }
 
+/** Presses the action of a confirm dialog. */
+function confirmDialog(id: string) {
+  clickEl(byTestId(id)?.querySelector<HTMLElement>('button:last-child') ?? null)
+}
+
+const setWidth = (value: number) =>
+  Object.defineProperty(window, 'innerWidth', { value, configurable: true })
+
+const pointer = (type: string, x: number, y: number, pointerType = 'touch') =>
+  new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType, clientX: x, clientY: y })
+
+/** Three pages side by side, 96 wide with a gap of 12. */
+function layOutThree() {
+  ;[0, 1, 2].forEach((i) => {
+    vi.spyOn(byTestId(`scan-thumb-item-${i}`)!, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(i * 108, 0, 96, 140),
+    )
+  })
+}
+
 beforeEach(() => {
+  setWidth(390)
   resetHomePrefsForTest()
   resetOpenScanDraftRegistryForTest()
 })
@@ -444,6 +464,7 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
     )
     await flush()
 
+    clickEl(byTestId('scan-bundle-menu'))
     clickEl(byTestId('scan-discard-draft'))
     await flush()
     expect(byTestId('scan-discard-draft-confirm')).not.toBeNull()
@@ -457,46 +478,40 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
     expect(onClose2).toHaveBeenCalledTimes(1)
   })
 
-  it('supports drag-and-drop reordering and preserves prev/next reorder buttons', async () => {
+  it('moves the selected pages earlier and later, gathering pages that stand apart', async () => {
     const { host } = makeFakeHost()
-    const draft = makeDraft('d-drag', [
-      makePage('p1', 's1'),
-      makePage('p2', 's2'),
-      makePage('p3', 's3'),
-    ])
-    const mock = makeDraftEnv(draft)
-
-    mountFlow(
-      host,
-      {
-        ...mock.env,
-        checkCapability: async () => IOS16_CAP,
-      },
-      'd-drag',
+    const draft = makeDraft(
+      'd-move',
+      ['p1', 'p2', 'p3', 'p4'].map((id) => makePage(id, `s-${id}`)),
     )
+    const mock = makeDraftEnv(draft)
+    mountFlow(host, { ...mock.env, checkCapability: async () => IOS16_CAP }, 'd-move')
     await flush()
 
-    const item0 = byTestId('scan-thumb-item-0')
-    const item2 = byTestId('scan-thumb-item-2')
-    expect(item0).not.toBeNull()
-    expect(item2).not.toBeNull()
-
-    // Simulate HTML5 drag of item 0 onto item 2 -> order becomes [p2, p3, p1]
-    act(() => {
-      item0!.dispatchEvent(new Event('dragstart', { bubbles: true }))
-      item2!.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }))
-      item2!.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
-      item0!.dispatchEvent(new Event('dragend', { bubbles: true }))
-    })
-    await flush()
-
-    expect(mock.spies.reorderPages).toHaveBeenCalledWith(host, 'd-drag', ['p2', 'p3', 'p1'])
-    expect(mock.getCurrent().pages.map((p) => p.id)).toEqual(['p2', 'p3', 'p1'])
-
-    // Prev button moves selected page (now at index 2 = p1) earlier to index 1 -> [p2, p1, p3]
+    clickEl(byTestId('scan-multiselect-toggle'))
+    expect(byTestId('scan-page-move-prev')).toHaveProperty('disabled', true)
+    clickEl(byTestId('scan-thumb-1'))
+    clickEl(byTestId('scan-thumb-3'))
     clickEl(byTestId('scan-page-move-prev'))
     await flush()
-    expect(mock.spies.reorderPages).toHaveBeenLastCalledWith(host, 'd-drag', ['p2', 'p1', 'p3'])
+    expect(mock.spies.reorderPages).toHaveBeenLastCalledWith(host, 'd-move', [
+      'p2',
+      'p4',
+      'p1',
+      'p3',
+    ])
+    expect(byTestId('scan-moved-status')?.textContent).toBe('1쪽으로 옮겼어요')
+    // they are the first two now
+    expect(byTestId('scan-page-move-prev')).toHaveProperty('disabled', true)
+
+    clickEl(byTestId('scan-page-move-next'))
+    await flush()
+    expect(mock.spies.reorderPages).toHaveBeenLastCalledWith(host, 'd-move', [
+      'p1',
+      'p2',
+      'p4',
+      'p3',
+    ])
   })
 
   it('supports multi-select batch rotate, batch look, and batch delete', async () => {
@@ -547,11 +562,35 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
       look: 'gray',
     })
 
-    // Batch delete selected pages -> only p2 remains
+    // Batch delete asks first, then only p2 remains and there is nothing to select from
     clickEl(byTestId('scan-batch-delete'))
+    await flush()
+    expect(byTestId('scan-delete-pages-confirm')?.textContent).toContain('고른 2쪽')
+    expect(mock.spies.deletePages).not.toHaveBeenCalled()
+    confirmDialog('scan-delete-pages-confirm')
     await flush()
     expect(mock.spies.deletePages).toHaveBeenCalledWith(host, 'd-multi', ['p1', 'p3'])
     expect(mock.getCurrent().pages.map((p) => p.id)).toEqual(['p2'])
+    expect(byTestId('scan-batch-toolbar')).toBeNull()
+    expect(byTestId('scan-multiselect-toggle')).toBeNull()
+  })
+
+  it('ends selecting with the close button and keeps the bundle open', async () => {
+    const { host } = makeFakeHost()
+    const mock = makeDraftEnv(makeDraft('d-sel', [makePage('p1', 's1'), makePage('p2', 's2')]))
+    const { onClose } = mountFlow(
+      host,
+      { ...mock.env, checkCapability: async () => IOS16_CAP },
+      'd-sel',
+    )
+    await flush()
+    clickEl(byTestId('scan-multiselect-toggle'))
+    clickEl(byTestId('scan-batch-select-all'))
+    expect(byTestId('scan-thumb-1')?.getAttribute('aria-pressed')).toBe('true')
+    clickEl(byTestId('scan-select-close'))
+    expect(byTestId('scan-thumb-1')?.hasAttribute('aria-pressed')).toBe(false)
+    expect(byTestId('scan-review-actions')).not.toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('opens page editor for fine rotation, 90° rotation, 4 looks + apply to all, crop with loupe, and reset', async () => {
@@ -590,6 +629,10 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
       fineRotation: 0.5,
     })
 
+    // The settings took the place of the tools until [Done]
+    expect(byTestId('scan-editor-tools')).toBeNull()
+    clickEl(byTestId('scan-editor-done'))
+
     // Look selection: switch to 'bw' and apply to all pages
     clickEl(byTestId('scan-editor-tab-look'))
     await flush()
@@ -606,6 +649,7 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
       look: 'bw',
     })
 
+    clickEl(byTestId('scan-editor-done'))
     // Re-crop mode: loads original source, drags corner showing loupe, applies quad
     clickEl(byTestId('scan-editor-tab-crop'))
     await flush()
@@ -642,6 +686,19 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
       }),
     )
 
+    // Back in the crop view the whole picture is one press away
+    clickEl(byTestId('scan-editor-tab-crop'))
+    await flush()
+    clickEl(byTestId('scan-crop-whole'))
+    clickEl(byTestId('scan-crop-apply'))
+    await flush()
+    expect(mock.getCurrent().pages[0]!.settings.quad).toEqual({
+      topLeft: { x: 0, y: 0 },
+      topRight: { x: 1, y: 0 },
+      bottomRight: { x: 1, y: 1 },
+      bottomLeft: { x: 0, y: 1 },
+    })
+
     // Reset restores defaults
     clickEl(byTestId('scan-editor-reset'))
     await flush()
@@ -652,6 +709,129 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
     expect(mock.getCurrent().pages[0]!.settings.rotation90).toBe(0)
     expect(mock.getCurrent().pages[0]!.settings.fineRotation).toBe(0)
     expect(mock.getCurrent().pages[0]!.settings.quad).toBeNull()
+  })
+
+  it('fades the old picture and shows progress only while a slow page is drawn again', async () => {
+    const { host } = makeFakeHost()
+    const mock = makeDraftEnv(makeDraft('d-wait', [makePage('p1', 's1'), makePage('p2', 's2')]))
+    let finish: (() => void) | null = null
+    let slow = false
+    const renderDraftPage: ScanEnv['renderDraftPage'] = async () => {
+      if (slow) await new Promise<void>((resolve) => (finish = resolve))
+      return mock.env.renderDraftPage()
+    }
+    mountFlow(
+      host,
+      { ...mock.env, renderDraftPage, checkCapability: async () => IOS16_CAP },
+      'd-wait',
+    )
+    await flush()
+    clickEl(byTestId('scan-thumb-0'))
+    await flush()
+    const waitMs = (ms: number) =>
+      act(async () => void (await new Promise((resolve) => setTimeout(resolve, ms))))
+
+    slow = true
+    clickEl(byTestId('scan-editor-tab-rotate'))
+    clickEl(byTestId('scan-editor-rotate-90'))
+    await flush()
+    expect(finish).not.toBeNull()
+    expect(byTestId('scan-picture-wait')).toBeNull() // a short wait shows nothing
+    await waitMs(PROGRESS_DELAY_MS + 50)
+    expect(byTestId('scan-picture-wait')?.dataset.stale).toBe('true')
+    expect(byTestId('scan-editor-preview-img')).not.toBeNull()
+
+    finish!()
+    await waitMs(20)
+    expect(byTestId('scan-picture-wait')).toBeNull()
+  })
+
+  it('saves the fine rotation once, when the slider is let go', async () => {
+    const { host } = makeFakeHost()
+    const mock = makeDraftEnv(makeDraft('d-slide', [makePage('p1', 's1'), makePage('p2', 's2')]))
+    mountFlow(host, { ...mock.env, checkCapability: async () => IOS16_CAP }, 'd-slide')
+    await flush()
+    clickEl(byTestId('scan-thumb-0'))
+    clickEl(byTestId('scan-editor-tab-rotate'))
+    await flush()
+
+    const slider = byTestId('scan-editor-fine-slider') as HTMLInputElement
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    for (const value of ['1', '2', '3.5']) {
+      act(() => {
+        set.call(slider, value)
+        slider.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    // the page follows the finger, nothing is saved yet
+    expect(byTestId('scan-editor-preview-img')?.style.transform).toBe('rotate(3.5deg)')
+    expect(mock.spies.updatePageSettings).not.toHaveBeenCalled()
+
+    act(() => void slider.dispatchEvent(new Event('change', { bubbles: true })))
+    await flush()
+    expect(mock.spies.updatePageSettings).toHaveBeenCalledTimes(1)
+    expect(mock.spies.updatePageSettings).toHaveBeenCalledWith(host, 'd-slide', 'p1', {
+      fineRotation: 3.5,
+    })
+  })
+
+  it('keeps the tools beside the settings of one of them on a wide window', async () => {
+    setWidth(1280)
+    const { host } = makeFakeHost()
+    const mock = makeDraftEnv(makeDraft('d-wide', [makePage('p1', 's1'), makePage('p2', 's2')]))
+    mountFlow(host, { ...mock.env, checkCapability: async () => IOS16_CAP }, 'd-wide')
+    await flush()
+    clickEl(byTestId('scan-thumb-0'))
+    clickEl(byTestId('scan-editor-tab-look'))
+    expect(byTestId('scan-editor-tab-look')?.getAttribute('aria-pressed')).toBe('true')
+    clickEl(byTestId('scan-editor-tab-rotate'))
+    expect(byTestId('scan-editor-look-controls')).toBeNull()
+    expect(byTestId('scan-editor-rotate-controls')).not.toBeNull()
+  })
+
+  it('goes from page to page with the tool open, past a damaged page', async () => {
+    const { host } = makeFakeHost()
+    const mock = makeDraftEnv(
+      makeDraft('d-pager', [
+        makePage('p1', 's1'),
+        makePage('p2', 's2', { damaged: true }),
+        makePage('p3', 's3', { look: 'gray' }),
+      ]),
+    )
+    mountFlow(host, { ...mock.env, checkCapability: async () => IOS16_CAP }, 'd-pager')
+    await flush()
+    clickEl(byTestId('scan-thumb-0'))
+    clickEl(byTestId('scan-editor-tab-look'))
+    expect(byTestId('scan-editor-prev')).toHaveProperty('disabled', true)
+
+    clickEl(byTestId('scan-editor-next'))
+    await flush()
+    expect(byTestId('scan-editor-position')?.textContent).toBe('3 / 3')
+    expect(byTestId('scan-look-gray')?.getAttribute('aria-checked')).toBe('true')
+    expect(byTestId('scan-editor-next')).toHaveProperty('disabled', true)
+    clickEl(byTestId('scan-editor-prev'))
+    expect(byTestId('scan-editor-position')?.textContent).toBe('1 / 3')
+  })
+
+  it('says that an original cannot be read instead of loading forever', async () => {
+    const { host } = makeFakeHost()
+    const mock = makeDraftEnv(makeDraft('d-lost', [makePage('p1', 's1'), makePage('p2', 's2')]))
+    mountFlow(
+      host,
+      {
+        ...mock.env,
+        checkCapability: async () => IOS16_CAP,
+        readDraftSource: async () => Promise.reject(new Error('gone')),
+      },
+      'd-lost',
+    )
+    await flush()
+    clickEl(byTestId('scan-thumb-0'))
+    clickEl(byTestId('scan-editor-tab-crop'))
+    await flush()
+    expect(byTestId('scan-source-failed')?.textContent).toContain('원본 사진을 읽지 못했어요')
+    clickEl(byTestId('scan-source-failed-close'))
+    expect(byTestId('scan-editor-tools')).not.toBeNull()
   })
 
   it('renders page flag badges from synthetic diagnostics and explains them on tap', async () => {
@@ -674,16 +854,24 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
 
     expect(byTestId('scan-page-flag-0')).not.toBeNull()
     expect(byTestId('scan-page-flag-1')).toBeNull()
-    expect(byTestId('scan-flag-explanation')).toBeNull()
+    expect(byTestId('scan-page-flag-0')?.textContent).toBe('펴지 못함 +1')
+    expect(byTestId('scan-page-sheet')).toBeNull()
+
+    // One notice counts them, and its button leads to the first one.
+    expect(byTestId('scan-flag-summary')?.textContent).toContain('확인할 쪽이 1쪽')
+    clickEl(byTestId('scan-flag-show-first'))
+    expect(document.activeElement).toBe(byTestId('scan-page-flag-0'))
 
     clickEl(byTestId('scan-page-flag-0'))
     await flush()
-    const explanation = byTestId('scan-flag-explanation')
+    const explanation = byTestId('scan-page-sheet')
     expect(explanation).not.toBeNull()
     expect(explanation?.textContent).toContain('펴지 못')
     expect(explanation?.textContent).toContain('앞 쪽과 같을 수')
-    // Tapping badge does NOT open page editor.
+    // Tapping badge does NOT open page editor; its button does.
     expect(byTestId('scan-page-editor')).toBeNull()
+    clickEl(byTestId('scan-page-sheet-edit'))
+    expect(byTestId('scan-page-editor')).not.toBeNull()
   })
 
   it('shows damaged page notice, marks damaged pages, and allows deleting damaged pages', async () => {
@@ -707,12 +895,15 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
     expect(byTestId('scan-damaged-pages-notice')?.textContent).toContain('일부 쪽을 읽지 못했어요')
     expect(byTestId('scan-thumb-1')?.getAttribute('data-damaged')).toBe('true')
 
-    // Tapping damaged page selects it without opening editor, and Delete removes it.
+    // Tapping a damaged page opens no editor but its sheet, and Delete there removes it.
     clickEl(byTestId('scan-thumb-1'))
     await flush()
     expect(byTestId('scan-page-editor')).toBeNull()
 
-    clickEl(byTestId('scan-page-delete'))
+    clickEl(byTestId('scan-page-sheet-delete'))
+    await flush()
+    expect(byTestId('scan-delete-pages-confirm')?.textContent).toContain('2쪽을 지울까요?')
+    confirmDialog('scan-delete-pages-confirm')
     await flush()
     expect(mock.spies.deletePages).toHaveBeenCalledWith(host, 'd-damaged', ['p2'])
     expect(byTestId('scan-damaged-pages-notice')).toBeNull()
@@ -795,7 +986,7 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
     const root = createRoot(container)
     roots.push({ root, container })
 
-    // Without onScanBook: button stays hidden even on Android with camera.
+    // Without onScanBook its row stays out of [Add pages] even on Android with a camera.
     act(() => {
       root.render(
         <MobileLocaleProvider lang="ko">
@@ -804,13 +995,7 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
             thumbnails={{}}
             capability={ANDROID_CAP}
             selectedIndex={0}
-            ocrEnabled={true}
-            ocrAllowed={true}
-            ios15LatinOnly={false}
-            mlKitBypassed={false}
             canScanMore={true}
-            errorKey={null}
-            onSelectPage={vi.fn()}
             onOpenPageEditor={vi.fn()}
             onReorderPages={vi.fn()}
             onRotatePage={vi.fn()}
@@ -820,13 +1005,14 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
             onScanMore={vi.fn()}
             onImportPhotos={vi.fn()}
             onDiscardDraft={vi.fn()}
-            onChangeOcr={vi.fn()}
-            onCancel={vi.fn()}
-            onCreate={vi.fn()}
+            onBack={vi.fn()}
+            onNext={vi.fn()}
           />
         </MobileLocaleProvider>,
       )
     })
+    clickEl(byTestId('scan-add-pages'))
+    expect(byTestId('scan-add-more')).not.toBeNull()
     expect(byTestId('scan-add-book')).toBeNull()
   })
 
@@ -872,6 +1058,9 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
 
     expect(byTestId('scan-review-step')).not.toBeNull()
     clickEl(byTestId('scan-page-delete'))
+    await flush()
+    expect(byTestId('scan-delete-pages-confirm')?.textContent).toContain('묶음도 지워져요')
+    confirmDialog('scan-delete-pages-confirm')
     await flush()
 
     expect(mock.spies.deletePages).toHaveBeenCalledWith(host, 'd-last', ['p1'])
@@ -1012,60 +1201,86 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
     )
     await flush()
 
-    const item0 = byTestId('scan-thumb-item-0')!
-    const item1 = byTestId('scan-thumb-item-1')!
-    const item2 = byTestId('scan-thumb-item-2')!
-    const rect = (left: number): DOMRect =>
-      ({
-        left,
-        right: left + 96,
-        top: 0,
-        bottom: 140,
-        width: 96,
-        height: 140,
-        x: left,
-        y: 0,
-        toJSON: () => ({}),
-      }) as DOMRect
-    vi.spyOn(item0, 'getBoundingClientRect').mockReturnValue(rect(0))
-    vi.spyOn(item1, 'getBoundingClientRect').mockReturnValue(rect(108))
-    vi.spyOn(item2, 'getBoundingClientRect').mockReturnValue(rect(216))
-
-    const handle0 = byTestId('scan-thumb-drag-handle-0') ?? item0
-
+    layOutThree()
+    const grip = byTestId('scan-thumb-drag-handle-0')!
     act(() => {
-      handle0.dispatchEvent(
-        new PointerEvent('pointerdown', {
-          bubbles: true,
-          pointerId: 7,
-          pointerType: 'touch',
-          clientX: 48,
-          clientY: 70,
-        }),
-      )
-      handle0.dispatchEvent(
-        new PointerEvent('pointermove', {
-          bubbles: true,
-          pointerId: 7,
-          pointerType: 'touch',
-          clientX: 250,
-          clientY: 70,
-        }),
-      )
-      handle0.dispatchEvent(
-        new PointerEvent('pointerup', {
-          bubbles: true,
-          pointerId: 7,
-          pointerType: 'touch',
-          clientX: 250,
-          clientY: 70,
-        }),
-      )
+      grip.dispatchEvent(pointer('pointerdown', 48, 70))
+      grip.dispatchEvent(pointer('pointermove', 290, 70))
     })
+    expect(byTestId('scan-thumb-item-0')?.style.transform).toBe('translate(242px, 0px)')
+    expect(byTestId('scan-thumb-item-2')?.dataset.drop).toBe('after')
+    act(() => void grip.dispatchEvent(pointer('pointerup', 290, 70)))
     await flush()
 
     expect(mock.spies.reorderPages).toHaveBeenCalledWith(host, 'd-ptr-drag', ['p2', 'p3', 'p1'])
     expect(byTestId('scan-page-editor')).toBeNull()
+  })
+
+  it('takes a picture along only after a long press; a finger that moves at once scrolls', async () => {
+    const { host } = makeFakeHost()
+    const mock = makeDraftEnv(
+      makeDraft(
+        'd-press',
+        ['p1', 'p2', 'p3'].map((id) => makePage(id, `s-${id}`)),
+      ),
+    )
+    mountFlow(host, { ...mock.env, checkCapability: async () => IOS16_CAP }, 'd-press')
+    await flush()
+    layOutThree()
+    const picture = byTestId('scan-thumb-0')!
+
+    act(() => {
+      picture.dispatchEvent(pointer('pointerdown', 48, 70))
+      picture.dispatchEvent(pointer('pointermove', 48, 40))
+    })
+    await flush(LONG_PRESS_MS + 40)
+    act(() => {
+      picture.dispatchEvent(pointer('pointermove', 290, 40))
+      picture.dispatchEvent(pointer('pointerup', 290, 40))
+    })
+    expect(mock.spies.reorderPages).not.toHaveBeenCalled()
+
+    act(() => void picture.dispatchEvent(pointer('pointerdown', 48, 70)))
+    await flush(LONG_PRESS_MS + 40)
+    act(() => {
+      // to the left half of the third page: before it
+      picture.dispatchEvent(pointer('pointermove', 230, 70))
+      picture.dispatchEvent(pointer('pointerup', 230, 70))
+      picture.click()
+    })
+    await flush()
+    expect(mock.spies.reorderPages).toHaveBeenCalledWith(host, 'd-press', ['p2', 'p1', 'p3'])
+    // the click that ends the drag opens nothing
+    expect(byTestId('scan-page-editor')).toBeNull()
+  })
+
+  it('tells that pages were lost to a failed photo but keeps the ones before it', async () => {
+    const { host, toasts } = makeFakeHost()
+    const one = makeDraft('d-photos', [makePage('p1', 's1')])
+    const two = makeDraft('d-photos', [makePage('p1', 's1'), makePage('p2', 's2')])
+    const mock = makeDraftEnv(one)
+    let calls = 0
+    mountFlow(
+      host,
+      {
+        ...mock.env,
+        checkCapability: async () => IOS16_CAP,
+        pickPhotos: async () => [1, 2].map(() => new File([TINY_JPEG], 'a.jpg')),
+        addPhotoToDraft: async () => {
+          calls += 1
+          if (calls === 2) throw new Error('no space')
+          return { draft: two, addedSourceIds: ['s2'], addedPageIds: ['p2'] }
+        },
+      },
+      'd-photos',
+    )
+    await flush()
+    clickEl(byTestId('scan-add-pages'))
+    clickEl(byTestId('scan-add-photos'))
+    await flush(60)
+    expect(toasts).toContain('선택한 사진을 불러오지 못했습니다.')
+    expect(byTestId('scan-thumb-1')).not.toBeNull()
+    expect(byTestId('scan-page-pending')).toBeNull()
   })
 
   it('rejects concave, collinear, and bow-tie crop quads matching scan-engine validate_quad', () => {
@@ -1165,56 +1380,13 @@ describe('scan review screen: draft persistence, discard, and edge cases', () =>
     expect(adoptFn).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps thumbnail badges and overlays stacked strictly below StickyActions and header bar using z-index tokens', () => {
-    const mobileRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-    const tokensCss = readFileSync(
-      join(mobileRoot, 'src', 'renderer', 'styles', 'm-tokens.css'),
-      'utf8',
-    )
-    const layoutCss = readFileSync(
-      join(mobileRoot, 'src', 'renderer', 'styles', 'm-layout.css'),
-      'utf8',
-    )
-    const reviewCss = readFileSync(
-      join(mobileRoot, 'src', 'renderer', 'tools', 'scan', 'scan-review.css'),
-      'utf8',
-    )
-
-    const tokenNums = new Map<string, number>()
-    for (const m of tokensCss.matchAll(/(--m-z-[a-z0-9-]+)\s*:\s*(\d+)\s*;/gi)) {
-      tokenNums.set(m[1], Number(m[2]))
-    }
-
-    const extractProp = (css: string, selector: string, prop: string): string | null => {
-      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const re = new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`, 'm')
-      const m = re.exec(css.replace(/\/\*[\s\S]*?\*\//g, ''))
-      if (!m) return null
-      const propRe = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, 'i')
-      return propRe.exec(m[1])?.[1]?.trim() ?? null
-    }
-
-    const resolveZ = (raw: string | null): number => {
-      if (!raw) return 0
-      const varMatch = /^var\((--m-z-[a-z0-9-]+)\)$/i.exec(raw)
-      if (!varMatch) return Number.NaN
-      return tokenNums.get(varMatch[1]) ?? Number.NaN
-    }
-
-    // Thumbnail cards isolate their own stacking context so overlays cannot leak above bars.
-    expect(extractProp(reviewCss, '.scan-thumb-item', 'isolation')).toBe('isolate')
-
-    const stickyZ = resolveZ(extractProp(reviewCss, '.scan-review .ds-sticky-actions', 'z-index'))
-    const headerZ = resolveZ(extractProp(layoutCss, '.mobile-appbar', 'z-index'))
-    const badgeZ = resolveZ(extractProp(reviewCss, '.scan-flag-badge-btn', 'z-index'))
-    const dragHandleZ = resolveZ(extractProp(reviewCss, '.scan-thumb-drag-handle', 'z-index'))
-    const checkZ = resolveZ(extractProp(reviewCss, '.scan-thumb-check', 'z-index'))
-
-    expect(stickyZ).toBeGreaterThan(0)
-    expect(badgeZ).toBeGreaterThan(0)
-    expect(badgeZ).toBeLessThan(stickyZ)
-    expect(dragHandleZ).toBeLessThan(stickyZ)
-    expect(checkZ).toBeLessThan(stickyZ)
-    expect(stickyZ).toBeLessThan(headerZ)
+  it('keeps the bars out of the scrolling pages, so nothing on a page can cover them', async () => {
+    const { host } = makeFakeHost()
+    const mock = makeDraftEnv(makeDraft('d-bars', [makePage('p1', 's1'), makePage('p2', 's2')]))
+    mountFlow(host, { ...mock.env, checkCapability: async () => IOS16_CAP }, 'd-bars')
+    await flush()
+    const scrolling = byTestId('scan-thumb-list')!.closest('main')!
+    expect(scrolling.contains(byTestId('scan-review-actions'))).toBe(false)
+    expect(scrolling.contains(byTestId('scan-back-btn'))).toBe(false)
   })
 })

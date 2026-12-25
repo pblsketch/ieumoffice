@@ -333,7 +333,7 @@ export const TOOLS: ToolSpec[] = [
     verb: 'translate',
     openWorld: true,
     description:
-      'Translate a PDF with the AI provider configured in GenOffice (the text leaves the machine) into a translated PDF, md or epub. Without yes: only detail.estimate, nothing sent; ask the user, then call with yes=true (and allow_paid when estimate.metered). With yes the job runs in this server and the call returns detail.started: true; pdf_status shows progress, stop reason and job.outputs. Calling again continues a stopped job. ar/he/hi: format md,epub only.',
+      'Translate a PDF with the AI provider configured in GenOffice (the text leaves the machine) into a translated PDF, md or epub. Without yes: only detail.estimate, nothing sent; ask the user, then call with yes=true (and allow_paid when estimate.metered). With yes the job runs in this server and the call returns detail.started: true; pdf_status shows progress, stop reason and job.outputs. Calling again continues a stopped job. ar/he/hi: format md,epub only. The PDF of a protected source keeps its password and restrictions.',
     positionals: [{ key: 'file', description: 'path of the .pdf' }],
     options: [
       { key: 'to', required: true },

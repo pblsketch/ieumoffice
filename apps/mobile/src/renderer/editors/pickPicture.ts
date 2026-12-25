@@ -5,6 +5,7 @@
  * redrawn as PNG.
  */
 import type { FlowPicture } from './flowEditing'
+import { canvasToBlob } from '../tools/engine/canvasBlob'
 
 const STORED_FORMATS: Readonly<Record<string, string>> = {
   'image/png': 'png',
@@ -52,7 +53,7 @@ async function redrawAsPng(bitmap: ImageBitmap): Promise<Uint8Array> {
   const context = canvas.getContext('2d')
   if (!context) throw new Error('no canvas')
   context.drawImage(bitmap, 0, 0)
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+  const blob = await canvasToBlob(canvas, 'image/png')
   if (!blob) throw new Error('could not encode the picture')
   return new Uint8Array(await blob.arrayBuffer())
 }

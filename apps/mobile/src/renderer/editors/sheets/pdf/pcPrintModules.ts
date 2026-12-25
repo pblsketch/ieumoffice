@@ -14,6 +14,7 @@ import type {
   PrintMargins,
 } from '../../../../../../sheets/src/renderer/print-settings'
 import type { LazyWorkbookState } from '../../../../../../sheets/src/renderer/univer-state'
+import type { InstalledVisualFrame } from '../grid/pcGridModules'
 import type { WorkbookExportPdfRequest } from '../../../../../../sheets/src/shared/desktop-api'
 
 /** print-html.ts `PrintWorksheet`: the slice of the Univer facade the layout reads. */
@@ -45,6 +46,36 @@ export interface HeaderFooterPictureImage {
   readonly dataUrl: string
   readonly widthPt: number
   readonly heightPt: number
+}
+
+export type { InstalledVisualFrame }
+
+/** print-visuals.ts `PrintVisual`: one floating object as markup, and where it goes. */
+export interface PrintVisual {
+  readonly id: string
+  readonly fromRow: number
+  readonly fromColumn: number
+  readonly toRow: number
+  readonly toColumn: number
+  readonly offsetXPx: number
+  readonly offsetYPx: number
+  readonly widthPx: number
+  readonly heightPx: number
+  readonly html: string
+}
+
+export interface PrintVisualSnapshot {
+  readonly visuals: readonly PrintVisual[]
+  readonly css: string
+}
+
+export interface PcPrintVisuals {
+  settleVisualNodes(
+    doc: Document,
+    frames: readonly InstalledVisualFrame[],
+    timeoutMs?: number,
+  ): Promise<void>
+  snapshotPrintVisuals(doc: Document, frames: readonly InstalledVisualFrame[]): PrintVisualSnapshot
 }
 
 export type HeaderFooterPictures = ReadonlyMap<string, HeaderFooterPictureImage>
@@ -87,18 +118,18 @@ export interface PcPrintHtml {
     fileName: string,
     sheetName: string,
     pictures?: HeaderFooterPictures,
-    visuals?: { visuals: readonly unknown[]; css: string },
+    visuals?: PrintVisualSnapshot,
     options?: {
       breaks?: { rowBreaks: readonly number[]; colBreaks: readonly number[] } | null
       selection?: string | null
       now?: Date
+      maxCells?: number
     },
   ): SheetPrintDocument
   assemblePrintHtml(
     documents: readonly SheetPrintDocument[],
     include?: (jobPage: number) => boolean,
   ): { readonly html: string; readonly pages: readonly { document: number; page: number }[] }
-  paperGeometry(paperSize: number, orientation: 'portrait' | 'landscape'): PaperGeometry
 }
 
 export interface PcPageBreakPreview {
@@ -119,6 +150,13 @@ export const pcPrintHtml = single(
     eager: true,
   }),
   'print-html.ts',
+)
+
+export const pcPrintVisuals = single(
+  import.meta.glob<PcPrintVisuals>('../../../../../../sheets/src/renderer/print-visuals.ts', {
+    eager: true,
+  }),
+  'print-visuals.ts',
 )
 
 export const pcPageBreakPreview = single(

@@ -53,6 +53,39 @@ internal struct BookCameraNormalizedSpine {
     let bottomX: Double
 }
 
+/// Where the line between the two pages meets the frame drawn around them: its top and bottom end.
+/// Nil without a frame.
+internal func bookCameraSpineEnds(
+    pages: [BookCameraNormalizedQuad],
+    spine: BookCameraNormalizedSpine
+) -> (top: CGPoint, bottom: CGPoint)? {
+    guard !pages.isEmpty else { return nil }
+    let topX = CGFloat(max(0.0, min(1.0, spine.topX)))
+    let bottomX = CGFloat(max(0.0, min(1.0, spine.bottomX)))
+    let topEdges = pages.map { ($0.topLeft, $0.topRight) }
+    let bottomEdges = pages.map { ($0.bottomLeft, $0.bottomRight) }
+    return (
+        top: CGPoint(x: topX, y: edgeY(topEdges, at: topX)),
+        bottom: CGPoint(x: bottomX, y: edgeY(bottomEdges, at: bottomX))
+    )
+}
+
+/// The height at `x` on the edge that passes over it, else that of the corner nearest to it.
+private func edgeY(
+    _ edges: [(BookCameraNormalizedPoint, BookCameraNormalizedPoint)],
+    at x: CGFloat
+) -> CGFloat {
+    for (a, b) in edges {
+        let (left, right) = a.x <= b.x ? (a, b) : (b, a)
+        if x < left.x || x > right.x { continue }
+        let width = right.x - left.x
+        if width <= 0 { return left.y }
+        return left.y + (right.y - left.y) * (x - left.x) / width
+    }
+    let corners = edges.flatMap { [$0.0, $0.1] }
+    return corners.min { abs($0.x - x) < abs($1.x - x) }?.y ?? 0
+}
+
 internal struct BookCameraLivePreviewResult {
     let pages: [BookCameraNormalizedQuad]
     let spine: BookCameraNormalizedSpine?
@@ -561,6 +594,23 @@ internal final class BookCameraAtomicCaptureWriter {
         return Self.countCompletedShots(in: incomingDir)
     }
 
+    /// The newest completed shot, for its small picture beside the count.
+    func lastCompletedShot() -> URL? {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: incomingDir.path),
+              let regex = Self.shotRegex
+        else {
+            return nil
+        }
+        // the numbers have leading zeros, and .numeric also orders a fifth digit
+        let newest = names
+            .filter { name in
+                let range = NSRange(location: 0, length: (name as NSString).length)
+                return regex.firstMatch(in: name, options: [], range: range) != nil
+            }
+            .max { $0.compare($1, options: .numeric) == .orderedAscending }
+        return newest.map { incomingDir.appendingPathComponent($0) }
+    }
+
     private func ensureIncomingDir() {
         let fm = FileManager.default
         if !fm.fileExists(atPath: incomingDir.path) {
@@ -654,6 +704,18 @@ internal final class BookCameraAtomicCaptureWriter {
 /// auto-layout classification and duplicate fingerprinting share a single lightweight decode instead
 /// of decoding a full-resolution photo twice.
 internal enum BookCameraImageDecoder {
+    /// The last shot's small picture (56 points wide on the densest screens), upright.
+    static func thumbnail(jpegData: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(jpegData as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 224,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
     static func decodeDownscaledUprightRgb(
         jpegData: Data,
         maxLongSide: Int = BookCameraTuning.captureAnalysisMaxLongSide

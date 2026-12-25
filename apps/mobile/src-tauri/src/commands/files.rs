@@ -346,6 +346,26 @@ pub async fn mobile_print_stage_finish(
     .await
 }
 
+/// Prints, shares, or saves a PDF staged with the `hold` target; it stays held except after
+/// printing. `savedName` as in `mobile_print_stage_finish`.
+#[tauri::command]
+pub async fn mobile_print_stage_send(
+    state: State<'_, Arc<MobileFileService>>,
+    stage_id: String,
+    session_id: String,
+    target: PdfStageTarget,
+) -> MobileResult<PrintStageFinishResult> {
+    let svc = state.inner().clone();
+    run_blocking_file_op(move || {
+        let saved_name = svc.print_stage_send(&stage_id, &session_id, target)?;
+        Ok(PrintStageFinishResult {
+            ok: true,
+            saved_name,
+        })
+    })
+    .await
+}
+
 #[tauri::command]
 pub fn mobile_print_stage_abort(
     state: State<'_, Arc<MobileFileService>>,

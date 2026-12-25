@@ -34,5 +34,7 @@ export interface HomeHost {
 export interface UntitledCopy {
   readonly format: MobileDocFormat
   readonly name: string
-  readonly bytesBase64: string
+  /** The document, as base64 or (a large PDF) as the bytes themselves. */
+  readonly bytesBase64?: string
+  readonly bytes?: Uint8Array
 }

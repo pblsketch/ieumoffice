@@ -7,7 +7,6 @@ export const ru = {
   scanQualityOriginal: 'Исходное',
   scanQualityBalanced: 'Обычное',
   scanQualityCompact: 'Маленькое',
-  scanQualityEstimate: 'Примерный размер: ~{size}',
   scanRecentNamesLabel: 'Недавние названия',
   scanCopyAllText: 'Копировать весь текст',
   scanCopiedTextToast: 'Текст со всех страниц скопирован.',
@@ -17,4 +16,9 @@ export const ru = {
   scanDeleteAfterExportKeep: 'Оставить',
   scanErrStorageFull: 'Недостаточно места в хранилище. Набор остался сохранённым.',
   scanErrCopyFailed: 'Не удалось скопировать текст.',
+  scanMakeFile: 'Создать файл',
+  scanSizeAbout: 'Около {size}',
+  scanResultKeep: 'Ещё не сохранено. Сохраните файл или поделитесь им, чтобы он остался.',
+  scanOcrModelLoading:
+    'Загружается модель распознавания текста. Оставайтесь в сети и повторите попытку чуть позже.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -46,6 +46,7 @@ export const ar = {
   homePdfSaved: 'تم الحفظ: {name}',
   homePdfShareFailed: 'تعذر إرسال ملف PDF.',
   homePdfSaveFailed: 'تعذر حفظ ملف PDF.',
+  homePdfNoSpace: 'لا توجد مساحة تخزين كافية لملف PDF. أفرغ بعض المساحة ثم حاول مرة أخرى.',
   homePdfExportFailed: 'تعذر إنشاء ملف PDF.',
   homePrintFailed: 'تعذرت طباعة هذا المستند.',
   homePrintProtected: 'لا يمكن طباعة المستندات المحمية أو تصديرها بصيغة PDF.',

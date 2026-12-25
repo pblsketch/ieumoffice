@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod commands;
+pub mod device_log;
 pub mod error;
 pub mod hwp;
 pub mod scan_ffi;
@@ -8,6 +9,7 @@ pub mod secrets;
 pub mod sheets;
 pub mod storage;
 pub mod voice;
+pub mod web_content;
 
 use crate::ai::MobileAiService;
 use crate::search::DocSearchService;
@@ -35,7 +37,10 @@ pub fn handle_opened_urls(bridge: &dyn NativeFileBridge, urls: &[url::Url]) -> u
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "ios")]
+    let builder = web_content::reload_when_terminated(builder);
+    builder
         .plugin(tauri_plugin_ieum_mobile::init_file())
         .plugin(tauri_plugin_ieum_mobile::init_auth())
         .plugin(tauri_plugin_ieum_mobile::init_scan())
@@ -107,9 +112,15 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .unwrap_or_else(|_| std::env::temp_dir().join("ieumoffice-mobile"));
-            app.manage(Arc::new(commands::scan::MobileScanState::for_bridge(
-                scan_file_bridge.as_ref(),
-            )));
+            let scan_received = scan_app_data_dir.join(commands::scan::SCAN_RECEIVED_DIR_NAME);
+            if std::fs::create_dir_all(&scan_received).is_ok() {
+                let _ = scan_file_bridge.exclude_from_backup(&scan_received);
+            }
+            app.manage(Arc::new(
+                commands::scan::MobileScanState::for_bridge(scan_file_bridge.as_ref())
+                    // Android keeps a scanner result for an app it stopped; iOS scans inside the app.
+                    .with_received(scan_received, cfg!(target_os = "android")),
+            ));
             app.manage(Arc::new(commands::scan::ScanDraftStore::new(
                 scan_app_data_dir,
                 Some(scan_file_bridge.as_ref()),
@@ -146,6 +157,7 @@ pub fn run() {
             commands::files::mobile_print_stage_begin,
             commands::files::mobile_print_stage_append,
             commands::files::mobile_print_stage_finish,
+            commands::files::mobile_print_stage_send,
             commands::files::mobile_print_stage_abort,
             commands::files::mobile_print_session_pdf,
             commands::prefs::mobile_get_app_prefs,
@@ -322,6 +334,7 @@ pub fn run() {
             commands::scan::mobile_scan_export_pages_zip,
             commands::scan::mobile_scan_draft_list,
             commands::scan::mobile_scan_draft_adopt_session,
+            commands::scan::mobile_scan_draft_take_recovered,
             commands::scan::mobile_scan_draft_open,
             commands::scan::mobile_scan_draft_close,
             commands::scan::mobile_scan_draft_create_temp,
@@ -337,6 +350,11 @@ pub fn run() {
             commands::scan::mobile_scan_draft_delete_pages,
             commands::scan::mobile_scan_draft_render_page,
             commands::scan::mobile_scan_draft_stage_jpeg_output,
+            commands::scan::mobile_scan_draft_stage_pdf_page,
+            commands::scan::mobile_scan_read_page_head,
+            commands::scan::mobile_scan_assemble_pdf_output,
+            commands::scan::mobile_scan_read_output,
+            commands::scan::mobile_scan_note_pdf_fallback,
             commands::scan::mobile_scan_draft_read_source,
             commands::scan::mobile_scan_draft_thumbnail,
             commands::scan::mobile_scan_draft_read_ocr,

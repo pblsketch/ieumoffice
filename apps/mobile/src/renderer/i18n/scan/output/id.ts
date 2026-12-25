@@ -7,7 +7,6 @@ export const id = {
   scanQualityOriginal: 'Asli',
   scanQualityBalanced: 'Seimbang',
   scanQualityCompact: 'Kecil',
-  scanQualityEstimate: 'Perkiraan ukuran: ~{size}',
   scanRecentNamesLabel: 'Nama terbaru',
   scanCopyAllText: 'Salin semua teks',
   scanCopiedTextToast: 'Teks dari semua halaman telah disalin.',
@@ -17,4 +16,8 @@ export const id = {
   scanDeleteAfterExportKeep: 'Simpan',
   scanErrStorageFull: 'Ruang penyimpanan tidak cukup. Bundel Anda tetap tersimpan.',
   scanErrCopyFailed: 'Tidak dapat menyalin teks.',
+  scanMakeFile: 'Buat file',
+  scanSizeAbout: 'Sekitar {size}',
+  scanResultKeep: 'Belum disimpan. Simpan atau bagikan agar file tetap ada.',
+  scanOcrModelLoading: 'Mengunduh model pengenalan teks. Tetap online dan coba lagi sebentar lagi.',
 } as const satisfies Record<keyof typeof zh, string>

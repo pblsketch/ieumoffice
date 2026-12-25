@@ -32,6 +32,7 @@ import { rendererUrl } from '@genoffice/electron-utils/renderer-scheme'
 import { getUiLang } from '@genoffice/i18n'
 import {
   appSpeech,
+  canHearBeside,
   SPEECH_LANGUAGES,
   SPEECH_MODELS,
   SpeechError,
@@ -81,6 +82,7 @@ import { ATTACHMENT_CHANNELS } from '../shared/ai-api'
 import { noteLabels } from '../shared/labels'
 import type { Message } from '../shared/notices'
 import { decodeAac } from './aac-decoder'
+import { Ahead } from './ahead'
 import { makeDocument, pickDocumentPlace, type DocumentPlace, type HwpConverter } from './documents'
 import { tm, type MainText } from './i18n-main'
 import { NoteDoc, type DocHost } from './note-doc'
@@ -173,6 +175,7 @@ export function setVoiceShell(hooks: VoiceShell): void {
 
 interface Parts extends DocHost {
   desk: RecordingDesk
+  ahead: Ahead
   sound: SoundServer
   files: SoundFiles
   unsaved: UnsavedRecordings
@@ -216,6 +219,7 @@ function voice(): Parts {
     tool,
     speech,
     desk,
+    ahead: new Ahead({ live: () => desk.live, folders, tool, speech, hasRoom: canHearBeside }),
     isLive,
     files,
     soundForEngine: (one, folder, signal) => files.forEngine(one, folder, signal),
@@ -560,11 +564,13 @@ const tellListeners = (): void => {
   for (const listener of listeners) listener()
 }
 
-function listenToDesk({ desk, speech }: Parts): void {
+function listenToDesk({ desk, ahead, speech }: Parts): void {
   const shown = (): View | undefined => {
     const session = desk.live?.session
     return session === undefined ? undefined : recordingView(session)
   }
+  // First, so that nothing more is written into a recording that is opened as a note below.
+  for (const news of ['status', 'changed', 'ended'] as const) desk.on(news, () => void ahead.look())
   desk.on('changed', () => {
     speech.setRecording(desk.busy)
     tray.show(recordingTrayEntry(), shellSide.trayIcon)
@@ -1329,8 +1335,9 @@ export async function holdUpdateForRecording(window: BrowserWindow | undefined):
  */
 export async function leaveVoice(): Promise<void> {
   if (!parts) return
-  const { desk, speech } = parts
+  const { desk, ahead, speech } = parts
   for (const { openingSound } of views.values()) openingSound?.abort()
+  ahead.end()
   await desk.leave()
   await speech.stopAll()
   await Promise.all(closing)

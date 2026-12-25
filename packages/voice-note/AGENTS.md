@@ -37,7 +37,7 @@
 
 ## 엔진이 들은 것을 넣기 (`src/merge`)
 
-- `heard.json`은 한 줄에 JSON 하나이고 덧붙이기만 한다. 순서는 `start` 하나, `voices` 하나(노트 전체 소리), 조각마다 `piece`. `voices` 뒤 어디든 `alike`가 하나 올 수 있다. 앱은 `heardLine`으로 파일에 먼저 쓰고 같은 기록을 `addRecord`에 준 뒤 `absorbHeard`를 부른다. 잘린 줄은 버리고 `heard.nextMs`부터 다시 듣는다.
+- `heard.json`은 한 줄에 JSON 하나이고 덧붙이기만 한다. 순서는 `start` 하나, `voices` 하나(노트 전체 소리), 조각마다 `piece`. PC가 녹음 중에 미리 들은 조각(`apps/voice/src/main/ahead.ts`)은 `voices`보다 앞에 온다. 목소리를 알기 전에는 그 글이 노트에 들어가지 않는다. `voices` 뒤 어디든 `alike`가 하나 올 수 있다. 앱은 `heardLine`으로 파일에 먼저 쓰고 같은 기록을 `addRecord`에 준 뒤 `absorbHeard`를 부른다. 잘린 줄은 버리고 `heard.nextMs`부터 다시 듣는다.
 - `piece`는 `nextMs`에서 시작하고, 건너뛴 무음도 덮으며, 마지막 조각은 노트 길이에서 정확히 끝난다. 엔진의 글(`text`)도 함께 준다. 시각을 못 붙인 낱말은 거기에만 있다.
 - 노트에는 `transcript.nextMs` 뒤의 것만 들어가고, 이미 나온 문단 가운데 자라는 것은 고치지 않은 마지막 문단뿐이다. 그래서 사람이 고치거나 지운 글이 덮이거나 되살아나지 않는다. [저장], [저장 안 함], 꺼진 뒤의 되살리기가 모두 `withHeard(노트, heard)` 하나다.
 - 목소리를 정하는 일(`voices.ts`)은 조각 하나 안에서 끝난다. 뒤 조각을 보고 앞을 바꾸게 만들면 하나씩 넣은 결과와 한꺼번에 넣은 결과가 달라진다.

@@ -6,7 +6,12 @@ import {
   fitPageScale,
   rememberDocxViewLayout,
 } from '../src/renderer/editors/docx/page/layout'
-import { scopeSelectors, scopedStyles } from '../src/renderer/editors/docx/page/scopedStyles'
+import {
+  printStyles,
+  scopeSelectors,
+  scopedStyles,
+} from '../src/renderer/editors/docx/page/scopedStyles'
+import { generatedText } from '../src/renderer/editors/docx/pdf/pageStage'
 import { rememberedLayout } from '../src/renderer/shell/layoutMemory'
 
 afterEach(() => localStorage.clear())
@@ -43,5 +48,34 @@ describe('mobile Word page view', () => {
     )
     expect(styles).toContain('.word { margin: 0px; }')
     expect(styles).not.toContain('99px')
+  })
+
+  it('takes only what the desktop says for paper when a page is printed', () => {
+    const styles = printStyles(
+      document,
+      'p { color: red } @media print { .mark, .note { top: 3px } } @media screen { p { top: 7px } }',
+      '.paper',
+    )
+    expect(styles.trim()).toBe('.paper .mark, .paper .note { top: 3px; }')
+    expect(document.head.querySelector('style[media="not all"]')).toBeNull()
+  })
+})
+
+describe('text made by a style sheet', () => {
+  const element = document.createElement('p')
+  element.dataset.mark = '가.'
+  const text = (content: string) => generatedText(content, element, { of: () => 4 })
+
+  it('is read from the computed content', () => {
+    expect(text('"•"')).toBe('•')
+    expect(text('attr(data-mark) " "')).toBe('가. ')
+    expect(text('"(" counter(note) ")"')).toBe('(4)')
+    expect(text(String.raw`"\201C a\"b"`)).toBe('“a"b')
+    expect(text('"shown" / "spoken"')).toBe('shown')
+  })
+
+  it('is said to be unknown when it cannot be told', () => {
+    expect(text('url("mark.png")')).toBeNull()
+    expect(text('counters(item, ".")')).toBeNull()
   })
 })

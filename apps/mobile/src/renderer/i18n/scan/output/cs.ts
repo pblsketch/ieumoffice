@@ -7,7 +7,6 @@ export const cs = {
   scanQualityOriginal: 'Původní',
   scanQualityBalanced: 'Vyvážená',
   scanQualityCompact: 'Malá',
-  scanQualityEstimate: 'Odhadovaná velikost: ~{size}',
   scanRecentNamesLabel: 'Nedávné názvy',
   scanCopyAllText: 'Kopírovat veškerý text',
   scanCopiedTextToast: 'Text všech stránek byl zkopírován.',
@@ -17,4 +16,9 @@ export const cs = {
   scanDeleteAfterExportKeep: 'Ponechat',
   scanErrStorageFull: 'Nedostatek úložného prostoru. Sada zůstává uložena.',
   scanErrCopyFailed: 'Text se nepodařilo zkopírovat.',
+  scanMakeFile: 'Vytvořit soubor',
+  scanSizeAbout: 'Asi {size}',
+  scanResultKeep: 'Zatím neuloženo. Soubor uložte nebo sdílejte, aby zůstal zachován.',
+  scanOcrModelLoading:
+    'Stahuje se model pro rozpoznávání textu. Zůstaňte online a za chvíli to zkuste znovu.',
 } as const satisfies Record<keyof typeof zh, string>

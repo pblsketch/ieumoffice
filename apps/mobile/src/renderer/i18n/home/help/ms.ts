@@ -92,6 +92,16 @@ export const ms = {
   homeHelpInkBody14:
     'Untuk bergerak dengan melihat gambar kecil halaman, ketik [Lakaran kenit halaman]. Dalam tetingkap selebar 840 px atau lebih, ia ialah butang di bahagian atas dan gambar kekal terbuka di sebelah dokumen semasa anda membaca dan menulis. Pada skrin yang lebih sempit, ia berada dalam [⋯]. Tulisan tangan yang belum disimpan juga kelihatan pada gambar.',
 
+  homeHelpScanTextTitle: 'Teks dalam PDF yang diimbas',
+  homeHelpScanTextBody1:
+    'Halaman PDF yang diimbas ialah gambar, jadi pada mulanya teksnya tidak boleh dicari atau disalin. Apabila anda melihat halaman yang diimbas, makluman muncul sekali di bahagian atas. Ketik [Kenal pasti teks] untuk membaca dari halaman semasa hingga akhir. Sementara itu anda boleh terus melihat dokumen.',
+  homeHelpScanTextBody2:
+    'Jika makluman sudah ditutup, ketik [⋯] > [Kenal pasti teks pada halaman yang diimbas]. Selepas teks dibaca, anda boleh mencarinya, menekan lama untuk memilih dan menyalinnya, serta bertanya kepada AI.',
+  homeHelpScanTextBody3:
+    'Teks dibaca pada peranti ini sahaja. Pada Android, model pengecaman dimuat turun sekali melalui internet.',
+  homeHelpScanTextBody4:
+    'Membaca sahaja tidak mengubah fail. Apabila anda menyimpan perubahan atau menggunakan "Simpan Sebagai", teks turut dimasukkan ke dalam fail tanpa kelihatan. Ini tidak berfungsi dalam dokumen yang dilindungi kata laluan.',
+
   homeHelpFeedbackTitle: 'Hantar maklum balas',
   homeHelpFeedbackBody:
     'Tinjauan dibuka dalam pelayar. Butiran di bawah disalin ke papan keratan supaya anda boleh menampalnya dalam tinjauan. Aplikasi tidak menghantar apa-apa sendiri, dan kandungan dokumen tidak pernah disertakan.',

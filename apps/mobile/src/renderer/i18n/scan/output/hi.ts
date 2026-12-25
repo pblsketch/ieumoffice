@@ -7,7 +7,6 @@ export const hi = {
   scanQualityOriginal: 'मूल गुणवत्ता',
   scanQualityBalanced: 'संतुलित',
   scanQualityCompact: 'छोटा',
-  scanQualityEstimate: 'अनुमानित आकार: ~{size}',
   scanRecentNamesLabel: 'हाल के नाम',
   scanCopyAllText: 'सभी टेक्स्ट कॉपी करें',
   scanCopiedTextToast: 'सभी पृष्ठों का टेक्स्ट कॉपी हो गया।',
@@ -17,4 +16,9 @@ export const hi = {
   scanDeleteAfterExportKeep: 'रखें',
   scanErrStorageFull: 'स्टोरेज स्थान पर्याप्त नहीं है। आपका बंडल सुरक्षित है।',
   scanErrCopyFailed: 'टेक्स्ट कॉपी नहीं हो सका।',
+  scanMakeFile: 'फ़ाइल बनाएं',
+  scanSizeAbout: 'लगभग {size}',
+  scanResultKeep: 'अभी सहेजा नहीं गया। फ़ाइल रखने के लिए सहेजें या साझा करें।',
+  scanOcrModelLoading:
+    'टेक्स्ट पहचान मॉडल डाउनलोड हो रहा है। ऑनलाइन रहें और थोड़ी देर में फिर कोशिश करें।',
 } as const satisfies Record<keyof typeof zh, string>

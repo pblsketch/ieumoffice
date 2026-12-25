@@ -12,9 +12,6 @@ export const de = {
   scanHomeDraftDeleteConfirm:
     '„{name}“ dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.',
   scanHomeDraftDeletedToast: 'Scan-Stapel gelöscht.',
-  scanHomeEmptyTitle: 'Keine laufenden Scans.',
-  scanHomeEmptyBody:
-    'Starten Sie oben einen Dokumentenscan oder importieren Sie Fotos – Ihre Entwürfe bleiben hier.',
   scanHomeMlKitDeclinedHint:
     'Google-Scanner-Hinweis abgelehnt: Dokument importiert Fotos und die Texterkennung ist deaktiviert.',
   scanStorageTitle: 'Laufende Scans',
@@ -32,4 +29,15 @@ export const de = {
     '{size} freigegeben. {remaining} verwendete Scan-Stapel wurden behalten.',
   scanStorageDeleteAllBusy:
     '{remaining} derzeit verwendete Scan-Stapel können nicht gelöscht werden.',
+  scanHomeNewHeading: 'Neuer Scan',
+  scanHomeActionDocumentDesc: 'Papierseiten einzeln aufnehmen',
+  scanHomeActionBookDesc: 'Teilt Doppelseiten und glättet die Wölbung',
+  scanHomeActionPhotosDesc: 'Mehrere Bilder aus der Fotomediathek wählen',
+  scanHomeKeepHint:
+    'Gescannte Seiten bleiben als Stapel auf diesem Gerät. Du kannst schließen und später weitermachen.',
+  scanHomeDraftPageOne: '1 Seite',
+  scanRecovered: 'Die App wurde beim Scannen beendet. In „{name}“ behaltene Seiten: {n}.',
+  scanRecoveredInsert:
+    'Die App wurde vor dem Einfügen in das PDF beendet. In „{name}“ behaltene Seiten: {n}.',
+  scanRecoveredUnread: 'Nicht lesbare Seiten: {n}.',
 } as const satisfies Record<keyof typeof zh, string>

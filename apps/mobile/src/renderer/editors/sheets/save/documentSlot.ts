@@ -61,7 +61,8 @@ import {
   UTF8_BOM,
   sheetsSaveAs,
   sheetsShareFile,
-  writeWorkFolderBytes,
+  workFolderWriter,
+  type PdfTarget,
   writeWorkFolderText,
 } from './nativeCommands'
 import { sheetsSavePrompts, type SheetsOutputFormat } from './prompts'
@@ -104,14 +105,13 @@ export interface SheetsSaveModules {
   }): Promise<boolean>
   /** The current sheet as CSV text (csv-export.ts rules, formulas settled first), or why not. */
   activeSheetCsv(grid: MobileGrid): Promise<string | 'needs-full-load' | 'too-large' | null>
-  /** The current sheet as a PDF (pdf/exportSheetPdf.ts). */
-  activeSheetPdf(grid: MobileGrid, documentName: string): Promise<SheetPdfOutput>
+  /** The current sheet as a PDF (pdf/exportSheetPdf.ts), written to `target` while it is made. */
+  activeSheetPdf(grid: MobileGrid, documentName: string, target: PdfTarget): Promise<SheetPdfOutput>
   /** A desktop status-bar sentence (apps/sheets i18n). */
   pcText(key: PcTextKey): Promise<string>
 }
 
 export interface SheetPdfOutput {
-  readonly bytes: Uint8Array
   readonly fileName: string
   /** Pictures, charts and shapes of the sheet the PDF does not hold. */
   readonly skippedVisuals: number
@@ -172,14 +172,15 @@ export const pcSaveModules: SheetsSaveModules = {
     const active = csv.activeCsvSheet(grid.runtime)
     return active === null ? null : csv.serializeActiveSheetCsv(active.sheet, state)
   },
-  async activeSheetPdf(grid, documentName) {
+  async activeSheetPdf(grid, documentName, target) {
     const { exportActiveSheetPdf } = await import('../pdf/exportSheetPdf')
     const result = await exportActiveSheetPdf(
       { runtime: grid.runtime, lazyWorkbookRef: grid.lazyWorkbookRef },
+      (bytes) => target.append(bytes),
       { documentName },
     )
+    await target.flush()
     return {
-      bytes: result.bytes,
       fileName: result.fileName,
       skippedVisuals: result.skippedVisuals,
       missingGlyphs: result.stats.missingGlyphs,
@@ -539,9 +540,8 @@ export function createSheetsSaveActions(
     host.showToast(t('sheetsPdfWorking'))
     let path: string | null = null
     try {
-      const pdf = await modules.activeSheetPdf(grid, document.name)
       path = (await sheetsTempNewPath(client, 'pdf')).path
-      await writeWorkFolderBytes(client, path, pdf.bytes)
+      const pdf = await modules.activeSheetPdf(grid, document.name, workFolderWriter(client, path))
       const name = await deliver(path, pdf.fileName)
       if (name !== null) copyWritten(name)
       const notice = [
@@ -774,18 +774,41 @@ export function createSheetsSaveActions(
           fail(t('homePdfExportFailed'))
           return null
         }
-        const result = await held(
+        const { holdPdf } = await import('@genoffice/mobile-bridge/print')
+        const made = await held(
           grid,
-          () => modules.activeSheetPdf(grid, document.name),
+          async () => {
+            const file = await holdPdf(client, {
+              sessionId: doc.session.sessionId,
+              suggestedName: doc.session.name,
+            })
+            try {
+              return { file, result: await modules.activeSheetPdf(grid, document.name, file) }
+            } catch (reason) {
+              await file.close()
+              throw reason
+            }
+          },
           null,
           'homePdfExportFailed',
         )
-        if (!result) return null
+        if (!made) return null
+        const { file, result } = made
         return {
-          kind: 'bytes' as const,
-          bytes: result.bytes,
+          kind: 'file' as const,
+          file,
           fileName: doc.session.name,
-          ...(result.missingGlyphs > 0 ? { noticeKey: 'homePdfMissingGlyphs' as const } : {}),
+          notices: [
+            ...(result.skippedVisuals > 0
+              ? [
+                  {
+                    key: 'sheetsPdfSkippedVisuals',
+                    params: { count: result.skippedVisuals },
+                  } as const,
+                ]
+              : []),
+            ...(result.missingGlyphs > 0 ? [{ key: 'homePdfMissingGlyphs' } as const] : []),
+          ],
         }
       })
     },

@@ -3,7 +3,9 @@
  *
  * The desktop and the phone hand it over as records: one `start`, one `voices`
  * for the whole sound, then a `piece` for every stretch of sound that has been
- * written down. Anywhere after the voices there may be one `alike`. The app
+ * written down. The desktop may have begun while the sound was still being
+ * recorded; those pieces come before the voices, which need all of it. Anywhere
+ * after the voices there may be one `alike`. The app
  * appends `heardLine(record)` to `heard.json` (or `redo.json`) and passes the
  * same record to `addRecord`, so what is on the screen is what a later
  * `parseHeard` of the file gives.

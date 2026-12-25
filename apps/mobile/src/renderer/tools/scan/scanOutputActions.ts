@@ -5,6 +5,8 @@
  */
 import {
   isScanOfflineModelError,
+  discardScanSession,
+  readScanOutput,
   recognizeScanDraftPage,
   renderScanDraftPage,
   type ScanDraftDetail,
@@ -19,9 +21,11 @@ import {
   isScanOutOfMemoryError,
   isScanStorageFullError,
   type ScanPdfPaper,
+  type ScanResultFile,
   type ScanReviewPage,
 } from './scanEngine'
 import type { ScanEnv } from './scanEnv'
+import { createDraftPdfStager } from './scanPdfStager'
 
 export interface LastBuildMeta {
   readonly draftId: string
@@ -35,6 +39,18 @@ export interface LastBuildMeta {
 export type ScanBuildFailureReason =
   'cancelled' | 'no-text' | 'offline-ocr' | 'too-large' | 'storage-full' | 'failed'
 
+/**
+ * Why the text recognition model is not there. With a connection it is on its way: the first
+ * use starts the download, and a try some seconds later finds it.
+ */
+export function ocrModelMissingKey(online = isOnline()): MobileStringKey {
+  return online ? 'scanOcrModelLoading' : 'scanOfflineOcrMessage'
+}
+
+function isOnline(): boolean {
+  return typeof navigator === 'undefined' || navigator.onLine !== false
+}
+
 /** Maps a scan/insert build failure reason to its localized user-facing message key. */
 export function scanBuildFailureErrorKey(
   reason: ScanBuildFailureReason,
@@ -44,7 +60,7 @@ export function scanBuildFailureErrorKey(
     case 'no-text':
       return 'scanErrNoText'
     case 'offline-ocr':
-      return 'scanOfflineOcrMessage'
+      return ocrModelMissingKey()
     case 'storage-full':
       return 'scanErrStorageFull'
     case 'too-large':
@@ -135,6 +151,19 @@ export async function collectScanPagesCopyText(params: {
   return { text, nextMeta }
 }
 
+/** A result's bytes: in memory already, or read from the scan session on disk. */
+export async function readScanResultBytes(
+  host: HomeHost,
+  env: ScanEnv,
+  file: ScanResultFile,
+  fallbackSessionId: string | null = null,
+): Promise<Uint8Array> {
+  const sessionId = file.stagedSessionId ?? fallbackSessionId
+  if (!file.stagedPageId || !sessionId) return file.bytes
+  const read = env.readOutput ?? ((h, sid, pid) => readScanOutput(h.client, sid, pid))
+  return read(host, sessionId, file.stagedPageId)
+}
+
 export async function buildSearchablePdfForAi(params: {
   readonly host: HomeHost
   readonly env: ScanEnv
@@ -165,6 +194,7 @@ export async function buildSearchablePdfForAi(params: {
     thumbBase64: thumbCache[p.id] ?? '',
   }))
 
+  const stager = createDraftPdfStager(host, env, draft.id, quality)
   const outcome = await builder({
     baseName: fileName,
     format: 'pdf',
@@ -181,11 +211,19 @@ export async function buildSearchablePdfForAi(params: {
       const res = await recognizeFn(host, draft.id, page.pageId, langs)
       return res.lines
     },
+    ...(stager ? { pdfStager: stager } : {}),
     isOfflineOcrError: isScanOfflineModelError,
     isStorageFullError: isScanStorageFullError,
   })
-  if (!outcome.ok) {
-    return { ok: false, errorKey: scanBuildFailureErrorKey(outcome.reason) }
+  try {
+    if (!outcome.ok) {
+      return { ok: false, errorKey: scanBuildFailureErrorKey(outcome.reason) }
+    }
+    return { ok: true, bytes: await readScanResultBytes(host, env, outcome.files[0]!) }
+  } finally {
+    if (stager?.sessionId) {
+      const discard = env.discardSession ?? ((h, id) => discardScanSession(h.client, id))
+      void discard(host, stager.sessionId).catch(() => undefined)
+    }
   }
-  return { ok: true, bytes: outcome.files[0]!.bytes }
 }

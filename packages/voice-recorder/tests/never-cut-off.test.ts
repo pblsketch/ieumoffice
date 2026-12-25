@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { availableParallelism, constants, setPriority } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   clearRooms,
@@ -18,6 +19,9 @@ import {
 // Another process takes the app's place, so that it can be killed.
 
 afterEach(clearRooms)
+
+const bytesOf = ({ buffer, byteOffset, byteLength }: Int16Array): Buffer =>
+  Buffer.from(buffer, byteOffset, byteLength)
 
 describe('a recording', () => {
   it('loses nothing while the app is busy, gets company, and the computer is loaded', async () => {
@@ -47,6 +51,43 @@ describe('a recording', () => {
     expect(place.sessionJson()).toMatchObject({ state: 'finished', gaps: [] })
     await until('the end of the app', () => app.exitCode !== null)
     expect(place.processes()).toEqual([])
+  }, 60_000)
+
+  it('loses nothing while it is written down, and what is read of it by then is what stays', async () => {
+    const place = room()
+    const app = place.startApp()
+    await place.heard('started')
+    const pid = await place.recorderPid()
+    // As the engine does it: at the lowest priority, here on every core, and with the file
+    // read again and again up to a second before its end (apps/voice/src/main/ahead.ts).
+    const load = Array.from({ length: availableParallelism() }, () => {
+      const busy = spawn(process.execPath, ['-e', 'for (;;);'])
+      setPriority(busy.pid!, constants.priority.PRIORITY_LOW)
+      return busy
+    })
+    const reads: { fromMs: number; toMs: number; sound: Int16Array }[] = []
+    try {
+      await wait(1_500)
+      for (const end = Date.now() + 8_000; Date.now() < end;) {
+        const toMs = place.lengthMs() - 1_000
+        const fromMs = Math.max(0, toMs - 3_333)
+        if (toMs > fromMs) reads.push({ fromMs, toMs, sound: place.sound(fromMs, toMs) })
+        await wait(20)
+      }
+    } finally {
+      load.forEach((busy) => busy.kill())
+    }
+    await finish(place, pid)
+    expect(reads.length).toBeGreaterThan(3)
+    for (const { fromMs, toMs, sound } of reads) {
+      expect(sound.length).toBe((toMs - fromMs) * 16)
+      expect(Buffer.compare(bytesOf(sound), bytesOf(place.sound(fromMs, toMs)))).toBe(0)
+    }
+    const found = place.stretches()
+    expect(found).toHaveLength(1)
+    expect(found[0]!.lengthMs).toBeGreaterThan(place.sessionJson().durationMs - 60)
+    expect(place.sessionJson()).toMatchObject({ state: 'finished', gaps: [] })
+    await until('the end of the app', () => app.exitCode !== null)
   }, 60_000)
 
   it('loses nothing when the app is killed, and brings the app back', async () => {

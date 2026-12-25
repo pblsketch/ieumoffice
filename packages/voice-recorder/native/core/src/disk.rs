@@ -100,7 +100,7 @@ mod by_file {
 
     /// The lock on a session folder. Dropping it lets the folder go.
     pub struct Lock {
-        _file: Option<File>,
+        file: Option<File>,
     }
 
     impl Lock {
@@ -111,10 +111,20 @@ mod by_file {
                 Ok(options.open(dir.join(LOCK))?)
             })?;
             match try_lock(&file) {
-                Ok(true) => Ok(Lock { _file: Some(file) }),
+                Ok(true) => Ok(Lock { file: Some(file) }),
                 Ok(false) => Err(Error::InUse),
                 // Some network drives know no locks. Recording matters more.
-                Err(_) => Ok(Lock { _file: None }),
+                Err(_) => Ok(Lock { file: None }),
+            }
+        }
+    }
+
+    impl Drop for Lock {
+        /// Closing the file is not enough. A program that another thread starts at this
+        /// moment has a copy of every open file until it runs, and holds the lock as long.
+        fn drop(&mut self) {
+            if let Some(file) = &self.file {
+                unlock(file);
             }
         }
     }
@@ -134,12 +144,41 @@ mod by_file {
         }
     }
 
+    #[cfg(unix)]
+    fn unlock(file: &File) {
+        use std::os::fd::AsRawFd;
+        // SAFETY: the descriptor is open for as long as `file` is borrowed.
+        unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_UN) };
+    }
+
+    #[cfg(not(unix))]
+    fn unlock(file: &File) {
+        // What cannot be unlocked goes with the file.
+        let _ = file.unlock();
+    }
+
     #[cfg(not(unix))]
     fn try_lock(file: &File) -> io::Result<bool> {
         match file.try_lock() {
             Ok(()) => Ok(true),
             Err(std::fs::TryLockError::WouldBlock) => Ok(false),
             Err(std::fs::TryLockError::Error(e)) => Err(e),
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn a_folder_that_is_let_go_is_free_whoever_has_a_copy_of_the_file() {
+            let dir = tempfile::tempdir().unwrap();
+            let held = Lock::take(dir.path()).unwrap();
+            assert!(matches!(Lock::take(dir.path()), Err(Error::InUse)));
+            let copy = held.file.as_ref().unwrap().try_clone().unwrap();
+            drop(held);
+            Lock::take(dir.path()).unwrap();
+            drop(copy);
         }
     }
 }

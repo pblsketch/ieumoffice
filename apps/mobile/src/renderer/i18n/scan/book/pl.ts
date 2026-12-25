@@ -1,7 +1,7 @@
 import type { zh } from './zh'
 
 export const pl = {
-  scanBookTabSource: 'Źródło',
+  scanBookTabSource: 'Książka',
   scanBookKindLabel: 'Typ przetwarzania',
   scanBookKindDocument: 'Dokument',
   scanBookKindBook: 'Książka',
@@ -13,13 +13,12 @@ export const pl = {
   scanBookOrderRightFirst: 'Najpierw prawa',
   scanBookFingerTitle: 'Usuwanie palców',
   scanBookFingerHint: 'Usuwa palce przytrzymujące krawędzie strony.',
-  scanBookSplitLabel: 'Linia podziału',
-  scanBookSplitAdjust: 'Dostosuj linię podziału',
-  scanBookSplitApply: 'Zastosuj podział',
-  scanBookSplitReset: 'Wyśrodkuj',
   scanBookSplitHandleTop: 'Górny uchwyt linii podziału',
   scanBookSplitHandleCenter: 'Środkowy uchwyt linii podziału',
   scanBookSplitHandleBottom: 'Dolny uchwyt linii podziału',
   scanBookErrPermissionDenied:
     'Wymagane uprawnienie aparatu. Zezwól na dostęp w ustawieniach urządzenia.',
+  scanBookScope: 'Dotyczy stron {a} i {b}, które pochodzą z tego zdjęcia.',
+  scanBookApply: 'Zastosuj',
+  scanSplitCenter: 'Wyśrodkuj linię',
 } as const satisfies Record<keyof typeof zh, string>

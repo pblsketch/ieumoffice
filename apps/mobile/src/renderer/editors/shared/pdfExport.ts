@@ -16,6 +16,19 @@ import {
   pdfLibFontkit,
   type LoadedFace,
 } from '../sheets/pdf/fonts'
+import {
+  findVisibleGlyphs,
+  inReadingOrder,
+  linesOf,
+  markSpaces,
+  readSvgGlyphs,
+  type SvgGlyph,
+  type TextLine,
+} from './textLayer'
+import { PdfFileWriter } from './pdfFile'
+import { drawSvgOn, pixelsOf } from './svgCanvas'
+import { TextLayerWriter } from './textLayerPdf'
+import { canvasToBlob } from '../../tools/engine/canvasBlob'
 
 /** A4 dimensions in PDF points (72 pt / inch). */
 export const A4_WIDTH_PT = 595.28
@@ -23,12 +36,16 @@ export const A4_HEIGHT_PT = 841.89
 export const DEFAULT_MARGIN_PT = 40
 const PX_TO_PT = 0.75
 const MAX_RASTER_PIXELS = 2_400_000
+const RASTER_SCALE = 2
+const RASTER_QUALITY = 0.88
 
 export interface RasterPdfPageInput {
   readonly bytes: Uint8Array
   readonly mime: 'image/jpeg' | 'image/png'
   readonly widthPt: number
   readonly heightPt: number
+  /** The text the picture shows, written over it unseen so it can be searched and copied. */
+  readonly text?: readonly TextLine[]
 }
 
 export interface HtmlPdfResult {
@@ -43,10 +60,13 @@ export interface HtmlPdfOptions {
 }
 
 export interface SvgRasterOptions {
-  /** Total page count of the document, used to adapt scale/quality so long docs stay under 32 MiB. */
-  readonly pageCount?: number
   /** Caller-owned cache of base64 font CSS scoped to a single export (GC'd after export ends). */
   readonly fontCssCache?: Map<string, string>
+  /**
+   * The engine's page text layout (`getPageTextLayout`), for the spaces of the text. Given at
+   * all (even empty), the page's text goes along with the picture.
+   */
+  readonly textLayout?: string
 }
 
 let cachedFacesPromise: Promise<LoadedFace[]> | null = null
@@ -918,19 +938,53 @@ export async function renderHtmlToPdfBytes(
   return { bytes, pageCount: pdf.getPageCount(), missingGlyphs }
 }
 
-/** Assembles pre-rendered raster page images (HWP, PPTX) into a multi-page PDF. */
+async function addRasterPage(
+  pdf: PDFDocument,
+  textLayer: TextLayerWriter,
+  item: RasterPdfPageInput,
+): Promise<void> {
+  const width = Math.max(72, item.widthPt || A4_WIDTH_PT)
+  const height = Math.max(72, item.heightPt || A4_HEIGHT_PT)
+  const page = pdf.addPage([width, height])
+  const image =
+    item.mime === 'image/png' ? await pdf.embedPng(item.bytes) : await pdf.embedJpg(item.bytes)
+  page.drawImage(image, { x: 0, y: 0, width, height })
+  if (item.text) textLayer.addTo(page, item.text)
+}
+
+/** A PDF of page pictures that is written while they are made (HWP). */
+export interface RasterPdfFile {
+  /** Writes the page; nothing of it stays in memory. */
+  addPage(item: RasterPdfPageInput): Promise<void>
+  finish(): Promise<void>
+}
+
+export async function openRasterPdfFile(
+  write: (bytes: Uint8Array) => Promise<void>,
+): Promise<RasterPdfFile> {
+  const file = await PdfFileWriter.create(write)
+  const textLayer = new TextLayerWriter(file.pdf)
+  return {
+    async addPage(item) {
+      await addRasterPage(file.pdf, textLayer, item)
+      await file.flush()
+    },
+    async finish() {
+      if (file.pdf.getPageCount() === 0) file.pdf.addPage([A4_WIDTH_PT, A4_HEIGHT_PT])
+      textLayer.finish()
+      await file.finish()
+    },
+  }
+}
+
+/** Assembles pre-rendered raster page images (PPTX) into a multi-page PDF. */
 export async function assembleImagesToPdf(
   pages: readonly RasterPdfPageInput[],
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create()
-  for (const item of pages) {
-    const width = Math.max(72, item.widthPt || A4_WIDTH_PT)
-    const height = Math.max(72, item.heightPt || A4_HEIGHT_PT)
-    const page = pdf.addPage([width, height])
-    const image =
-      item.mime === 'image/png' ? await pdf.embedPng(item.bytes) : await pdf.embedJpg(item.bytes)
-    page.drawImage(image, { x: 0, y: 0, width, height })
-  }
+  const textLayer = new TextLayerWriter(pdf)
+  for (const item of pages) await addRasterPage(pdf, textLayer, item)
+  textLayer.finish()
   if (pdf.getPageCount() === 0) {
     pdf.addPage([A4_WIDTH_PT, A4_HEIGHT_PT])
   }
@@ -961,7 +1015,8 @@ async function getInlineFontFaceCssForSvg(
   cache?: Map<string, string>,
 ): Promise<string> {
   try {
-    const faces = await getBundledFaces()
+    // The page pictures take rare syllables from the device's fonts, as the screen does.
+    const faces = (await getBundledFaces()).filter((face) => face.spec.id !== 'hangul')
     const lowerSvg = svg.toLowerCase()
     const matched = faces.filter((face) =>
       face.spec.families.some((fam) => lowerSvg.includes(fam.toLowerCase())),
@@ -1006,9 +1061,9 @@ export function injectSvgFonts(svg: string, css: string): string {
 }
 
 /**
- * Rasterizes an HWP print-page SVG onto an offscreen canvas (capped to `MAX_RASTER_PIXELS`)
- * with adaptive scale/quality for long documents so 50+ page HWP files stay under the 32 MiB
- * mobile print cap, and releases canvas memory immediately after encoding JPEG bytes.
+ * Rasterizes an HWP print-page SVG onto an offscreen canvas (capped to `MAX_RASTER_PIXELS`), the
+ * same way however many pages the document has, and releases canvas memory immediately after
+ * encoding JPEG bytes.
  */
 export async function renderSvgPageToJpeg(
   svg: string,
@@ -1017,51 +1072,90 @@ export async function renderSvgPageToJpeg(
   images: readonly string[] = [],
   options: SvgRasterOptions = {},
 ): Promise<RasterPdfPageInput> {
-  const safeW = Math.max(100, widthPx || 794)
-  const safeH = Math.max(100, heightPx || 1123)
+  const expandedSvg = expandSharedSvgImages(svg, images)
+  const inlineCss = await getInlineFontFaceCssForSvg(expandedSvg, options.fontCssCache)
+  const { textLayout } = options
+  return svgPageToJpeg(
+    expandedSvg,
+    inlineCss,
+    Math.max(100, widthPx || 794),
+    Math.max(100, heightPx || 1123),
+    textLayout === undefined ? null : (glyphs) => markSpaces(glyphs, textLayout),
+  )
+}
+
+/**
+ * One page SVG as a JPEG, with the text that can be seen on it unless `spaces` (which tells
+ * where the text has spaces) is null. `fontCss`: the fonts it needs, as data.
+ */
+export async function svgPageToJpeg(
+  svg: string,
+  fontCss: string,
+  safeW: number,
+  safeH: number,
+  spaces: ((glyphs: readonly SvgGlyph[]) => void) | null,
+): Promise<RasterPdfPageInput> {
   const widthPt = safeW * PX_TO_PT
   const heightPt = safeH * PX_TO_PT
 
-  const pageCount = options.pageCount ?? 1
-  const desiredScale = pageCount > 50 ? 1.2 : pageCount > 20 ? 1.5 : 2
-  const quality = pageCount > 50 ? 0.72 : pageCount > 20 ? 0.8 : 0.88
   const maxScale = Math.sqrt(MAX_RASTER_PIXELS / (safeW * safeH))
-  const scale = Math.max(1, Math.min(desiredScale, maxScale))
+  const scale = Math.max(1, Math.min(RASTER_SCALE, maxScale))
   const pixelW = Math.max(1, Math.round(safeW * scale))
   const pixelH = Math.max(1, Math.round(safeH * scale))
-
-  const expandedSvg = expandSharedSvgImages(svg, images)
-  const inlineCss = await getInlineFontFaceCssForSvg(expandedSvg, options.fontCssCache)
-  const fullSvg = injectSvgFonts(expandedSvg, inlineCss)
-  const blob = new Blob([fullSvg], { type: 'image/svg+xml;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
 
   const canvas = document.createElement('canvas')
   canvas.width = pixelW
   canvas.height = pixelH
   try {
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('Canvas 2D context unavailable')
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, pixelW, pixelH)
+    const ctx = await drawSvgOn(canvas, injectSvgFonts(svg, fontCss))
+    const text = spaces ? await textOfPage(svg, fontCss, ctx, safeW, safeH, spaces) : undefined
 
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image()
-      el.onload = () => resolve(el)
-      el.onerror = () => reject(new Error('Failed to decode SVG page image'))
-      el.src = url
-    })
-    ctx.drawImage(img, 0, 0, pixelW, pixelH)
-
-    const jpegBlob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/jpeg', quality),
-    )
+    const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', RASTER_QUALITY)
     if (!jpegBlob) throw new Error('Failed to encode SVG page JPEG')
     const bytes = new Uint8Array(await jpegBlob.arrayBuffer())
-    return { bytes, mime: 'image/jpeg', widthPt, heightPt }
+    return { bytes, mime: 'image/jpeg', widthPt, heightPt, ...(text ? { text } : {}) }
   } finally {
     canvas.width = 0
     canvas.height = 0
-    URL.revokeObjectURL(url)
+  }
+}
+
+/**
+ * The text a person can see on the page picture `page` holds (textLayer.ts). A page whose
+ * text cannot be checked against its picture goes out as the picture alone.
+ */
+async function textOfPage(
+  svg: string,
+  fontCss: string,
+  page: CanvasRenderingContext2D,
+  widthPx: number,
+  heightPx: number,
+  spaces: (glyphs: readonly SvgGlyph[]) => void,
+): Promise<readonly TextLine[]> {
+  const { width, height } = page.canvas
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  try {
+    const glyphs = readSvgGlyphs(svg, widthPx, heightPx)
+    spaces(glyphs)
+    const visible = await findVisibleGlyphs(
+      svg,
+      glyphs,
+      pixelsOf(page),
+      { x: width / widthPx, y: height / heightPx },
+      // The fonts are megabytes to decode: a page left without text needs none.
+      async (rest) =>
+        pixelsOf(
+          await drawSvgOn(canvas, rest.includes('<text') ? injectSvgFonts(rest, fontCss) : rest),
+        ),
+    )
+    return linesOf(inReadingOrder(visible))
+  } catch (reason) {
+    console.warn('page text left out of the PDF', reason)
+    return []
+  } finally {
+    canvas.width = 0
+    canvas.height = 0
   }
 }

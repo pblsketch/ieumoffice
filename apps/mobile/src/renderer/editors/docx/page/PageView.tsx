@@ -23,6 +23,7 @@ import { useMobileLocale } from '../../../i18n'
 import type { DocxParsed } from '../contract'
 import { parseDocxOffThread } from '../read/parseOffThread'
 import { clampPageScale, closestPageIndex, fitPageScale } from './layout'
+import { announcePages } from './pagesOnScreen'
 import { openPreviewSource } from './previewSource'
 import './page.css'
 
@@ -92,6 +93,7 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
   const [thumbs, setThumbs] = useState(false)
   const fit = useRef<() => void>(noop)
   const floating = useFloatingReporter()
+  const announced = useRef<ReturnType<typeof announcePages> | null>(null)
   const reportFit = useRef(onFitChange)
   reportFit.current = onFitChange
   const closeThumbs = useCallback(() => setThumbs(false), [])
@@ -112,6 +114,8 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
     setSheets([])
     setActive(0)
     let live = true
+    const pages = announcePages()
+    announced.current = pages
     let source: ReturnType<typeof openPreviewSource> | undefined
     let worker: ReturnType<typeof parseDocxOffThread> | undefined
     const prepare = async () => {
@@ -131,10 +135,12 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
     }
     void prepare().catch(() => {
       source?.dispose()
+      pages.gone()
       if (live) setFailure(true)
     })
     return () => {
       live = false
+      pages.gone()
       worker?.dispose()
       source?.dispose()
     }
@@ -194,6 +200,7 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
       if (next.length === pages.length && next.every((page, i) => page === pages[i])) return
       pages = next
       setSheets(next)
+      if (next.length > 0) announced.current?.shows({ root: host, pages: next })
       resize()
     }
     fit.current = () => {
