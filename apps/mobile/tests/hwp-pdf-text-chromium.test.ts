@@ -3,12 +3,8 @@
 // back with PDFium. What matters most: text a page does not show is not in the PDF. A document
 // holds plenty of it (white letters, covered text, memos, prompts), and a person who sends the PDF
 // cannot see that it went along. Skipped when Playwright's Chromium is not installed.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { init, type WrappedPdfiumModule } from '@embedpdf/pdfium'
-import { build } from 'esbuild'
 import { chromium, type Browser, type Page } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -25,18 +21,14 @@ import {
   verticalCellsDocument,
   type TextPage,
 } from './helpers/hwpTextPages'
+import { BASE64, pageScript, pdfReader } from './helpers/pdfInChromium'
 
-const MOBILE = fileURLToPath(new URL('../', import.meta.url))
 /** Set to keep the PDFs for a look by eye. */
 const KEEP = process.env.HWP_PDF_TEXT_OUT
 
 const ENTRY = `
 import { openRasterPdfFile, renderSvgPageToJpeg } from './src/renderer/editors/shared/pdfExport'
-const base64 = (bytes) => {
-  let text = ''
-  for (let at = 0; at < bytes.length; at += 8192) text += String.fromCharCode(...bytes.subarray(at, at + 8192))
-  return btoa(text)
-}
+${BASE64}
 window.makePdf = async (pages, picture) => {
   const cache = new Map()
   const pieces = []
@@ -76,84 +68,20 @@ const SLOW = { timeout: 120_000 }
 describe.skipIf(!existsSync(chromium.executablePath()))('the text of a Hangul PDF', SLOW, () => {
   let browser: Browser
   let page: Page
-  let pdfium: WrappedPdfiumModule
+  let read: Awaited<ReturnType<typeof pdfReader>>
 
   beforeAll(async () => {
-    const require = createRequire(import.meta.url)
-    const wasm = readFileSync(require.resolve('@embedpdf/pdfium/pdfium.wasm'))
-    pdfium = await init({ wasmBinary: new Uint8Array(wasm).buffer })
-    pdfium.PDFiumExt_Init()
+    read = await pdfReader()
     await startEngine()
-    const bundle = await build({
-      stdin: { contents: ENTRY, resolveDir: MOBILE, loader: 'ts' },
-      bundle: true,
-      write: false,
-      format: 'iife',
-      define: { 'process.env.NODE_ENV': '"production"' },
-      plugins: [
-        {
-          name: 'font-urls',
-          setup(setup) {
-            setup.onResolve({ filter: /\?url$/ }, (args) => ({
-              path: join(args.resolveDir, args.path.replace(/\?url$/, '')),
-              namespace: 'font-url',
-            }))
-            setup.onLoad({ filter: /.*/, namespace: 'font-url' }, (args) => ({
-              contents: readFileSync(args.path),
-              loader: 'dataurl',
-            }))
-          },
-        },
-      ],
-    })
+    const script = await pageScript(ENTRY)
     browser = await chromium.launch()
     page = await browser.newPage()
-    await page.addScriptTag({ content: (bundle.outputFiles[0] as { text: string }).text })
+    await page.addScriptTag({ content: script })
   }, 120_000)
 
   afterAll(async () => {
     await browser?.close()
   })
-
-  const heap = () => (pdfium.pdfium as unknown as { HEAPU8: Uint8Array }).HEAPU8
-
-  /** Each page's text as PDFium reads it, and how many pixels of a page without a picture are painted. */
-  function read(bytes: Uint8Array): { texts: string[]; painted: number } {
-    const at = pdfium.pdfium.wasmExports.malloc(bytes.length)
-    heap().set(bytes, at)
-    const doc = pdfium.FPDF_LoadMemDocument(at, bytes.length, '')
-    expect(doc).not.toBe(0)
-    const texts: string[] = []
-    let painted = 0
-    for (let index = 0; index < pdfium.FPDF_GetPageCount(doc); index += 1) {
-      const sheet = pdfium.FPDF_LoadPage(doc, index)
-      const text = pdfium.FPDFText_LoadPage(sheet)
-      const count = pdfium.FPDFText_CountChars(text)
-      const buffer = pdfium.pdfium.wasmExports.malloc((count + 1) * 2 + 2)
-      const units = pdfium.FPDFText_GetText(text, 0, count, buffer)
-      let value = ''
-      for (let unit = 0; unit < units - 1; unit += 1)
-        value += String.fromCharCode(pdfium.pdfium.getValue(buffer + unit * 2, 'i16') & 0xffff)
-      texts.push(value)
-      pdfium.pdfium.wasmExports.free(buffer)
-      pdfium.FPDFText_ClosePage(text)
-      const width = Math.round(pdfium.FPDF_GetPageWidthF(sheet))
-      const height = Math.round(pdfium.FPDF_GetPageHeightF(sheet))
-      const bitmap = pdfium.FPDFBitmap_Create(width, height, 0)
-      pdfium.FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xffffffff)
-      pdfium.FPDF_RenderPageBitmap(bitmap, sheet, 0, 0, width, height, 0, 0)
-      const start = pdfium.FPDFBitmap_GetBuffer(bitmap)
-      const pixels = heap().subarray(start, start + width * height * 4)
-      for (let pixel = 0; pixel < pixels.length; pixel += 4) {
-        if (Math.min(pixels[pixel]!, pixels[pixel + 1]!, pixels[pixel + 2]!) < 250) painted += 1
-      }
-      pdfium.FPDFBitmap_Destroy(bitmap)
-      pdfium.FPDF_ClosePage(sheet)
-    }
-    pdfium.FPDF_CloseDocument(doc)
-    pdfium.pdfium.wasmExports.free(at)
-    return { texts, painted }
-  }
 
   async function exported(name: string, pages: TextPage[], picture = false) {
     const { pdf, ms } = await page.evaluate(([list, own]) => window.makePdf(list, own), [

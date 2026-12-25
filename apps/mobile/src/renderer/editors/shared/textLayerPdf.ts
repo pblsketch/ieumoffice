@@ -239,21 +239,25 @@ interface LayerFont {
 export class TextLayerWriter {
   private readonly codes = new LayerCodes()
   private font: LayerFont | null = null
+  private readonly keys = new WeakMap<PDFPage, string>()
 
   constructor(private readonly pdf: PDFDocument) {}
 
   addTo(page: PDFPage, lines: readonly TextLine[]): void {
     if (lines.length === 0) return
-    this.font ??= this.embedFont()
-    const key = page.node.newFontDictionary(FONT_NAME, this.font.ref)
-    const content = textLayerContent(
-      lines,
-      page.getHeight(),
-      key.asString().replace(/^\//, ''),
-      this.codes,
-    )
     const { context } = this.pdf
-    page.node.addContentStream(context.register(context.flateStream(content)))
+    page.node.addContentStream(context.register(context.flateStream(this.contentFor(page, lines))))
+  }
+
+  /** The operators that write `lines` on `page`, to put among other content. */
+  contentFor(page: PDFPage, lines: readonly TextLine[]): string {
+    this.font ??= this.embedFont()
+    let key = this.keys.get(page)
+    if (key === undefined) {
+      key = page.node.newFontDictionary(FONT_NAME, this.font.ref).asString().replace(/^\//, '')
+      this.keys.set(page, key)
+    }
+    return textLayerContent(lines, page.getHeight(), key, this.codes)
   }
 
   /** Call once, after the last page: the character map needs every character used. */

@@ -1013,7 +1013,8 @@ async function getInlineFontFaceCssForSvg(
   cache?: Map<string, string>,
 ): Promise<string> {
   try {
-    const faces = await getBundledFaces()
+    // The page pictures take rare syllables from the device's fonts, as the screen does.
+    const faces = (await getBundledFaces()).filter((face) => face.spec.id !== 'hangul')
     const lowerSvg = svg.toLowerCase()
     const matched = faces.filter((face) =>
       face.spec.families.some((fam) => lowerSvg.includes(fam.toLowerCase())),

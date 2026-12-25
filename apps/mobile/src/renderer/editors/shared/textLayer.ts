@@ -238,7 +238,7 @@ function nominalEm(text: string): number {
 const BLANK = /^[\s\p{Cc}\p{Cf}\u115f\u1160\u3164\uffa0]*$/u
 
 /** User-perceived characters: an old-Hangul syllable or a joined emoji stays one. */
-function clusters(text: string): string[] {
+export function clusters(text: string): string[] {
   if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
     return [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(text)].map(
       (part) => part.segment,
