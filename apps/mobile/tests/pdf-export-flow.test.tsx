@@ -12,8 +12,10 @@ import type {
   EditorKind,
   EditorPdfExportOptions,
   EditorPdfExportResult,
+  PdfNotice,
 } from '../src/renderer/editors/editorKind'
 import { MobileApp } from '../src/renderer/App'
+import { translateMobile } from '../src/renderer/i18n'
 import { pressNewDocument } from './helpers/homeEntry'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -433,9 +435,33 @@ describe('a PDF held on the device', () => {
     send: vi.fn(async (target: string) => (target === 'save' ? '보고서.pdf' : undefined)),
     close: vi.fn(async () => {}),
   })
-  const makes = (file: ReturnType<typeof heldFile>) => {
-    fake.exportImpl = async () => ({ kind: 'file', file, fileName: 'Untitled.md' })
+  const makes = (file: ReturnType<typeof heldFile>, notices?: readonly PdfNotice[]) => {
+    fake.exportImpl = async () => ({ kind: 'file', file, fileName: 'Untitled.md', notices })
   }
+  const LEFT_OUT: readonly PdfNotice[] = [
+    { key: 'sheetsPdfSkippedVisuals', params: { count: 2 } },
+    { key: 'homePdfMissingGlyphs' },
+  ]
+
+  it('comes with everything there is to say about it, in the result sheet', async () => {
+    makes(heldFile(), LEFT_OUT)
+    const div = await openDocument()
+    await chooseExport(div)
+    const said = [...div.querySelectorAll('[data-testid="pdf-export-result-notice"]')]
+    expect(said.map(({ textContent }) => textContent)).toEqual(
+      LEFT_OUT.map(({ key, params }) => translateMobile('ko', key, params)),
+    )
+    expect(said[0]?.textContent).toContain('2')
+  })
+
+  it('says the same in a toast when it is printed', async () => {
+    makes(heldFile(), LEFT_OUT)
+    const div = await openDocument()
+    await choosePrint(div)
+    for (const { key, params } of LEFT_OUT) {
+      expect(toastText(div)).toContain(translateMobile('ko', key, params))
+    }
+  })
 
   it('is shared and saved from its file, any size, and closed with the sheet', async () => {
     const file = heldFile()

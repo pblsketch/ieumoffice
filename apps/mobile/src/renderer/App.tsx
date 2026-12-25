@@ -36,6 +36,7 @@ import type {
   EditorHost,
   EditorKind,
   EditorPdfExportResult,
+  PdfNotice,
 } from './editors/editorKind'
 import { findEditorKind, openableExtensions } from './editors/registry'
 import { AppVoiceNotices } from './editors/voice/home/HomeVoiceNotes'
@@ -105,10 +106,15 @@ type PdfFlow =
       readonly fileName: string
       /** In memory, or a file on the device that closing the flow gives back. */
       readonly made: Uint8Array | HeldPdf
-      readonly noticeKey?: MobileStringKey
+      readonly notices: readonly PdfNotice[]
       /** A share or save is on its way. */
       readonly busy: boolean
     }
+
+const pdfNoticesOf = (exported: EditorPdfExportResult): readonly PdfNotice[] => {
+  if (exported.kind === 'file') return exported.notices ?? []
+  return exported.kind === 'bytes' && exported.noticeKey ? [{ key: exported.noticeKey }] : []
+}
 
 const heldPdfOf = (flow: PdfFlow | null): HeldPdf | null =>
   flow?.phase === 'result' && !(flow.made instanceof Uint8Array) ? flow.made : null
@@ -1074,7 +1080,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           sessionId: doc.session.sessionId,
           fileName: pdfSuggestedName(exported.fileName),
           made: exported.kind === 'file' ? exported.file : exported.bytes,
-          noticeKey: exported.noticeKey,
+          notices: pdfNoticesOf(exported),
           busy: false,
         }))
       } catch (err) {
@@ -1154,8 +1160,13 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
             bytes: exported.bytes,
           })
         }
-        if (exported.noticeKey) {
-          showToast(translateMobile(langRef.current, exported.noticeKey))
+        const notices = pdfNoticesOf(exported)
+        if (notices.length > 0) {
+          showToast(
+            notices
+              .map(({ key, params }) => translateMobile(langRef.current, key, params))
+              .join(' '),
+          )
         }
       } catch (err) {
         pdfErrorToast(err, 'homePrintFailed')
@@ -1332,7 +1343,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
                 ? shownPdfFlow.made.byteLength
                 : shownPdfFlow.made.size
             }
-            noticeKey={shownPdfFlow.noticeKey}
+            notices={shownPdfFlow.notices}
             busy={shownPdfFlow.busy}
             onShare={() => void sendPdf('share')}
             onSave={() => void sendPdf('save')}

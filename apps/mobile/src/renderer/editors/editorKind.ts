@@ -83,6 +83,12 @@ export interface EditorPdfExportOptions {
   onProgress?(done: number, total: number): void
 }
 
+/** A non-fatal thing to say about a made PDF (glyphs drawn with a stand-in, what it leaves out). */
+export interface PdfNotice {
+  readonly key: MobileStringKey
+  readonly params?: Readonly<Record<string, string | number>>
+}
+
 /** PDF output produced by an editor for native printing or PDF sharing. */
 export type EditorPdfExportResult =
   | {
@@ -97,7 +103,7 @@ export type EditorPdfExportResult =
       readonly kind: 'file'
       readonly file: HeldPdf
       readonly fileName: string
-      readonly noticeKey?: MobileStringKey
+      readonly notices?: readonly PdfNotice[]
     }
   | {
       /** Unmodified PDF session: Rust copies and prints directly from the original URI. */

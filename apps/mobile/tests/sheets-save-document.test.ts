@@ -633,7 +633,12 @@ describe('the PDF export', HEAVY, () => {
   it('goes to a file on the device while it is made, however large it gets', async () => {
     const { h, stage } = await staged()
     const result = await h.actions.exportPdf!(h.doc(), 'share')
-    expect(result).toMatchObject({ kind: 'file', fileName: 'ledger.xlsx' })
+    expect(result).toMatchObject({
+      kind: 'file',
+      fileName: 'ledger.xlsx',
+      // What the stand-in left out is told with the PDF.
+      notices: [{ key: 'sheetsPdfSkippedVisuals', params: { count: 2 } }],
+    })
     expect(stage).toEqual({ target: 'hold', text: '%PDF-1.7 page', aborted: 0 })
   })
 
