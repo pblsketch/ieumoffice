@@ -13,6 +13,8 @@ export const ja = {
   dlgMakeTitle: '文書を作成',
   filesHwp: 'HWP 文書',
   filesWord: 'Word 文書',
+  filesExcel: 'Excel ブック',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: 'テキスト',
   filesSubtitles: '字幕',

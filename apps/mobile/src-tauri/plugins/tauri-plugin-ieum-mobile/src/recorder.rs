@@ -69,7 +69,7 @@ pub struct BeginRecording {
 
 /// What a person can ask of a running recording. The core knows more events; those are for the
 /// system's side only.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(
     tag = "type",
     rename_all = "kebab-case",
@@ -78,6 +78,10 @@ pub struct BeginRecording {
 pub enum RecorderRequest {
     Pause,
     Resume,
+    /// Another microphone in the place of one that gives no sound.
+    Pick {
+        device: String,
+    },
     Finish,
     /// The answers to the notice `ask-after-break`, with the time it named.
     KeepRecording {
@@ -94,6 +98,7 @@ impl RecorderRequest {
         match self {
             Self::Pause => json!({ "type": "pause" }),
             Self::Resume => json!({ "type": "resume" }),
+            Self::Pick { device } => json!({ "type": "pick", "device": device }),
             Self::Finish => json!({ "type": "finish", "reason": "person" }),
             Self::KeepRecording { confirm_from_ms } => {
                 json!({ "type": "keep-recording", "confirmFromMs": confirm_from_ms })

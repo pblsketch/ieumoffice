@@ -52,6 +52,7 @@ vi.mock('@genoffice/ai-search', async () => ({
   registerCodexImageGenerator: () => {},
   createAntigravityImageGenerator: () => async () => null,
   registerAntigravityImageGenerator: () => {},
+  registerSubscriptionStatusSettler: () => {},
 }))
 
 // no status check either: registering the subscription channels would look for the CLIs

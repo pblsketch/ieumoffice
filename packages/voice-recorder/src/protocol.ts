@@ -71,6 +71,10 @@ export interface RecordingStatus {
   /** the loudest sample since the last status, 0 to 1 */
   level: number
   noSound: boolean
+  /** While it gives no sound: those the person may `pick`. A recorder of 0.14.4 does not say. */
+  others?: Microphone[]
+  /** What was picked. `silent`: it was tried, and gives nothing either. */
+  pick?: { device: Microphone; silent: boolean } | null
   microphone: Microphone | null
   openGap: { atMs: number; reason: GapReason; since: string } | null
   confirmFromMs: number | null
@@ -89,6 +93,7 @@ export type Command =
   | { type: 'begin' }
   | { type: 'pause' }
   | { type: 'resume' }
+  | { type: 'pick'; device: string }
   | { type: 'finish' }
   | { type: 'keep-recording'; confirmFromMs: number }
   | { type: 'discard-and-finish'; confirmFromMs: number }

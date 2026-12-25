@@ -15,6 +15,7 @@
  * is listed.
  */
 import type { AiPanelPrefs } from '@genoffice/ui'
+import type { AiToolCapabilities } from '@genoffice/ai-search'
 import type { Lang } from '@genoffice/i18n'
 import type { AiSettings, AiStreamChunk, AiStreamRequest } from '@genoffice/ai-provider'
 import type {
@@ -63,6 +64,8 @@ export const EPUB_CHANNELS = {
   replaceRanges: 'epub:replace-ranges',
   /** invoke(boolean) → boolean: this tab's book translation runs (true) or ended (false); edits are refused while on */
   setTranslationLock: 'epub:set-translation-lock',
+  /** invoke(`EpubPictureSource`) → `EpubAddPictureResult`: the bytes wait beside the book until an edit places them */
+  addPicture: 'epub:add-picture',
 
   // ---- save and close ----
   /** invoke(`EpubSaveRequest`) → `EpubSaveResult` */
@@ -137,6 +140,8 @@ export const EPUB_CHANNELS = {
   filesRead: 'epub:files-read',
   /** invoke(path) → `AttachmentImageResult` */
   filesReadImage: 'epub:files-read-image',
+  /** invoke({prompt, aspectRatio?, model?}) → `EpubGeneratedImage` */
+  aiGenerateImage: 'epub:ai-generate-image',
 } as const
 
 /** Channels the shell registers for every editor. Called here, never registered (except the language getter, see the main module). */
@@ -167,6 +172,7 @@ export const AI_CHANNELS = {
   webSearch: 'ai:web-search',
   readUrl: 'ai:read-url',
   imageSearch: 'ai:image-search',
+  toolCapabilities: 'ai:tool-capabilities',
 } as const
 
 /** The address scheme the book's pictures, styles and fonts are served from. */
@@ -321,10 +327,34 @@ export type EpubChapterResult =
 
 // ---- edits ----
 
+/** A picture `addPicture` took, placed on its own after a block. */
+export interface EpubInsertPictureEdit {
+  op: 'insert_picture'
+  blockId: string
+  /** the entry path `addPicture` answered with */
+  path: string
+  alt: string
+}
+
+/** The engine's block edits, a picture named by its entry path instead of an address. */
+export type EpubChapterEdit = Exclude<BlockEdit, { op: 'insert_picture' }> | EpubInsertPictureEdit
+
 export interface EpubApplyEditsRequest {
   spineIndex: number
   /** applied in order, all or nothing; later edits see the blocks as the earlier ones left them */
-  edits: BlockEdit[]
+  edits: EpubChapterEdit[]
+}
+
+/** Where a new picture comes from: a file of the app's own generated-picture store, or its bytes. */
+export type EpubPictureSource = { generatedUrl: string } | { bytes: Uint8Array }
+
+export type EpubAddPictureResult = EpubOutcome<{ path: string }>
+
+/** What the shared picture generator answers. */
+export interface EpubGeneratedImage {
+  url?: string
+  note?: string
+  error?: string
 }
 
 export interface EpubReplaceRangesRequest {
@@ -721,6 +751,15 @@ export interface EpubAiApi {
   /** Cancel a single in-flight read_url / web_search call without aborting the AI stream */
   cancelToolCall?(callId: string): Promise<void>
   imageSearch(query: string, maxResults?: number): Promise<ImageSearchResult>
+  /** which search/media tools can run right now — gates generate_image (rejects while no handler answers) */
+  aiToolCapabilities(): Promise<AiToolCapabilities | null>
+  /** one AI illustration on the route the settings choose, as a file of the app's own store */
+  generateImage(op: {
+    prompt: string
+    aspectRatio?: string
+    model?: string
+  }): Promise<EpubGeneratedImage>
+  addPicture(source: EpubPictureSource): Promise<EpubAddPictureResult>
 }
 
 /** API exposed by preload to the renderer (window.epubApi) */

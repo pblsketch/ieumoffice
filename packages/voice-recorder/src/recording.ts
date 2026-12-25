@@ -334,6 +334,14 @@ export class Recording extends EventEmitter<RecordingEvents> {
   }
 
   /**
+   * Records with this one of the status' `others` in the place of one that gives
+   * no sound. That one goes on until this one is heard: the status tells.
+   */
+  pick(device: string): Promise<void> {
+    return this.ask({ type: 'pick', device })
+  }
+
+  /**
    * Ends it and keeps everything. Resolves when the last of it is on the disk,
    * also when the recorder dies over it, and when it had ended already. Rejects
    * when it is `lost` before that, and when somebody stops listening.
@@ -446,7 +454,12 @@ export class Recording extends EventEmitter<RecordingEvents> {
     this.quiet = 0
     if (message.type === 'status') {
       this.seenMs = message.at
+      const picked = this.status.pick?.device.id
       this.status = message.status
+      // It works, and is the one to go on with should this recorder die.
+      if (picked && !message.status.pick && message.status.microphone?.id === picked) {
+        this.order.microphone = picked
+      }
       // What was said after it was taken, and no longer shows it.
       const kept = this.wish?.type === 'pause' && message.status.state === 'paused'
       if (message.at > this.wishAt && !kept && !ends(this.wish)) this.wish = null

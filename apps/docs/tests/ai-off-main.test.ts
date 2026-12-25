@@ -51,6 +51,7 @@ vi.mock('@genoffice/ai-search', async () => ({
   registerCodexImageGenerator: () => {},
   createAntigravityImageGenerator: () => async () => null,
   registerAntigravityImageGenerator: () => {},
+  registerSubscriptionStatusSettler: () => {},
 }))
 
 const streamForProvider = vi.fn()

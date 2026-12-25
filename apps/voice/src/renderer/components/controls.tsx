@@ -2,6 +2,9 @@ import { useLayoutEffect, type MouseEvent, type ReactElement, type ReactNode } f
 import { useModalKeys } from '@genoffice/ui'
 import { Icon, type IconName } from './icons'
 
+/** Whoever is writing goes on at the same place after the click. */
+const leaveCaret = (event: MouseEvent) => event.preventDefault()
+
 export function IconButton({
   icon,
   label,
@@ -9,6 +12,7 @@ export function IconButton({
   disabled,
   round,
   popup,
+  aside,
   onClick,
 }: {
   icon: IconName
@@ -18,6 +22,8 @@ export function IconButton({
   round?: boolean
   /** it opens a menu */
   popup?: boolean
+  /** The keyboard stays in the field it is in. */
+  aside?: boolean
   onClick(event: MouseEvent<HTMLButtonElement>): void
 }): ReactElement {
   return (
@@ -29,6 +35,7 @@ export function IconButton({
       data-tip={label}
       data-tip-kbd={kbd}
       disabled={disabled}
+      onMouseDown={aside ? leaveCaret : undefined}
       onClick={onClick}
     >
       <Icon name={icon} />
@@ -42,6 +49,7 @@ export function Button({
   disabled,
   first,
   small,
+  aside,
   children,
   onClick,
 }: {
@@ -53,6 +61,8 @@ export function Button({
   first?: boolean
   /** beside other small things, as in a panel */
   small?: boolean
+  /** The keyboard stays in the field it is in. */
+  aside?: boolean
   children: ReactNode
   onClick(): void
 }): ReactElement {
@@ -62,6 +72,7 @@ export function Button({
       className={`vn-btn ${kind}${small ? ' small' : ''}`}
       disabled={disabled}
       data-first={first || undefined}
+      onMouseDown={aside ? leaveCaret : undefined}
       onClick={onClick}
     >
       {icon && <Icon name={icon} />}

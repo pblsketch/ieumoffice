@@ -69,7 +69,8 @@ body {
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -333,6 +334,23 @@ h2 {
   margin-top: 8px;
 }
 
+.vn-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.vn-others > p {
+  flex: 1 0 100%;
+}
+
+.vn-others > .vn-btn {
+  max-width: 100%;
+  margin-top: 0;
+  white-space: normal;
+}
+
 .vn-field {
   width: 100%;
   height: 32px;
@@ -344,6 +362,51 @@ h2 {
 
 .vn-field::placeholder {
   color: var(--text-tertiary);
+}
+
+/* As high as its text, which stands behind the field once more and makes the room. */
+.vn-text-box {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.vn-text-box::after {
+  content: attr(data-written) ' ';
+  visibility: hidden;
+}
+
+.vn-text-box > textarea {
+  resize: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  word-break: inherit;
+}
+
+.vn-text-box::after,
+.vn-text-box > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.vn-text-box > textarea::placeholder {
+  color: var(--text-tertiary);
+}
+
+/* The button of a line is there for whoever points at the line or writes in it. */
+:is(.vn-pad-line, .vn-item, .vn-items li):not(:hover, :focus-within) > .vn-icon {
+  opacity: 0;
+}
+
+/* So is the hint that a mark can have words. */
+.vn-item:not(:hover, :focus-within) textarea::placeholder {
+  color: transparent;
 }
 
 /* ---- start ---- */
@@ -394,13 +457,21 @@ h2 {
 
 /* ---- recording ---- */
 
+/* The notes take what is left of the window, and never less than a few lines. */
+.vn-mid:has(> .vn-record) {
+  padding: 24px 32px 0;
+}
+
 .vn-record {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  width: 720px;
+  gap: 16px;
+  width: 840px;
   max-width: 100%;
-  height: max-content;
+}
+
+.vn-record > * {
+  flex: none;
 }
 
 .vn-clock {
@@ -445,7 +516,7 @@ h2 {
   display: flex;
   align-items: center;
   gap: 2px;
-  height: 72px;
+  height: 40px;
   padding: 0 12px;
   border-radius: 8px;
   background: var(--surface-subtle);
@@ -457,46 +528,72 @@ h2 {
   background: var(--text-tertiary);
 }
 
-.vn-memos {
+.vn-record > .vn-notes {
   display: flex;
+  flex: 1 0 200px;
   flex-direction: column;
-  gap: 8px;
+  min-height: 0;
+  padding: 16px 24px 0;
+  border: 1px solid var(--border-strong);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
 }
 
-.vn-memos li {
+.vn-notes h2 {
+  font-size: 14px;
+}
+
+.vn-notes > .vn-cap {
+  padding-block: 8px;
+}
+
+.vn-pad {
+  flex: 1;
+  min-height: 0;
+  padding-block: 8px;
+  scroll-padding-block: 24px;
+  overflow: auto;
+  cursor: text;
+}
+
+.vn-pad-line {
   display: flex;
-  align-items: center;
   gap: 8px;
-  min-height: 32px;
+  max-width: 720px;
+  padding: 6px 0;
+  font-size: 14px;
+  line-height: 24px;
 }
 
-.vn-memos li .vn-time {
+.vn-pad-line > .vn-time {
   flex: none;
-  min-width: 48px;
+  width: 48px;
+  line-height: 24px;
 }
 
-.vn-memos li > svg {
-  flex: none;
+.vn-pad-line:focus-within > .vn-time,
+.vn-pad-line[data-kind='mark'],
+.vn-pad-line[data-kind='mark'] textarea::placeholder {
   color: var(--accent);
 }
 
-.vn-memo {
-  flex: 1;
-  min-width: 0;
-  height: 28px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  text-overflow: ellipsis;
+.vn-pad-line > svg {
+  flex: none;
+  margin-top: 4px;
 }
 
-.vn-memo:hover {
-  background: var(--hover);
+.vn-pad-line textarea {
+  color: var(--text-primary);
 }
 
-.vn-memo::placeholder {
-  color: inherit;
+/* The caret and the time beside it say where one writes, as on a page. */
+.vn-pad-line textarea:focus-visible {
+  outline: 0;
+}
+
+.vn-pad-line > .vn-icon {
+  width: 24px;
+  height: 24px;
 }
 
 /* ---- writing down ---- */
@@ -620,9 +717,32 @@ h2 {
   --vn-who: var(--vn-speaker-7);
 }
 
-.vn-turn p {
+.vn-turn p,
+.vn-item > .vn-text-box {
   font-size: 14px;
   line-height: 1.7;
+}
+
+/* What was noted, at its time. */
+.vn-item {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) auto;
+  gap: 16px;
+  margin: 4px 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+
+.vn-item .vn-name {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.vn-item > .vn-icon {
+  width: 24px;
+  height: 24px;
+  margin-inline-start: -8px;
 }
 
 .vn-bone {
@@ -936,19 +1056,37 @@ html[data-ai-panel-side='right'] .vn-body > .ai-dock {
 
 .vn-items li {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
   min-height: 28px;
 }
 
-.vn-items li .vn-time {
+.vn-items li > * {
   flex: none;
-  align-self: center;
+  margin-block: 4px;
+}
+
+.vn-items li > .vn-seek {
+  min-height: 20px;
 }
 
 .vn-items li > svg {
-  flex: none;
   color: var(--accent);
+}
+
+.vn-items li > .vn-text-box {
+  flex: 1;
+}
+
+.vn-items li > .vn-text-box:not(:focus-within) {
+  max-height: 1lh;
+  overflow: hidden;
+}
+
+.vn-items li > .vn-icon {
+  width: 24px;
+  height: 24px;
+  margin-block: 2px;
 }
 
 /* ---- listening ---- */
@@ -1083,8 +1221,15 @@ html[data-ai-panel-side='right'] .vn-body > .ai-dock {
     gap: 4px;
   }
 
+  .vn-body:has(> .ai-dock:not(.collapsed)) .vn-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+
   .vn-body:has(> .ai-dock:not(.collapsed)) .vn-who {
     flex-flow: row wrap;
+    column-gap: 8px;
+    grid-column: 1 / -1;
   }
 
   .vn-player {
@@ -1214,6 +1359,45 @@ html[data-ai-panel-side='right'] .vn-body > .ai-dock {
   font: inherit;
   font-variant-numeric: tabular-nums;
   white-space: pre-wrap;
+}
+
+.vn-preview li {
+  white-space: pre-line;
+}
+
+.vn-preview table {
+  width: 100%;
+  margin: 0 0 12px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.vn-preview caption {
+  padding-bottom: 4px;
+  font-weight: 600;
+  text-align: start;
+}
+
+.vn-preview :is(th, td) {
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  vertical-align: top;
+  white-space: pre-line;
+}
+
+.vn-preview th {
+  background: var(--surface-subtle);
+  font-weight: 600;
+}
+
+/* Times and names keep to one line, and the words get the rest. */
+.vn-preview :is(th, td):not(:last-child) {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .vn-preview-title {

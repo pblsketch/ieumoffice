@@ -13,6 +13,8 @@ export const ko = {
   dlgMakeTitle: '문서로 만들기',
   filesHwp: '한글 문서',
   filesWord: '워드 문서',
+  filesExcel: '엑셀 문서',
+  filesCsv: 'CSV',
   filesMarkdown: '마크다운',
   filesText: '텍스트',
   filesSubtitles: '자막',

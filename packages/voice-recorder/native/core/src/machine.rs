@@ -147,6 +147,12 @@ pub enum Event {
         reason: Reason,
     },
     InterruptionEnded,
+    /// A person wants this microphone (`null`: the system's default). The one that
+    /// records goes on until that one gives real sound, and for good when it does
+    /// not: see [`Pick`].
+    Pick {
+        device: Option<String>,
+    },
     /// Resume after a pause, go on after a sleep, or a person wants the
     /// microphone tried again now.
     Resume,
@@ -267,6 +273,15 @@ pub enum Notice {
     CannotWrite,
 }
 
+/// The microphone a person picked in the place of one that gives no sound.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Pick {
+    pub device: Device,
+    /// It has been tried, and gives nothing either. Before that it is being tried,
+    /// and once it has given sound it is simply the one that records.
+    pub silent: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
     Running,
@@ -380,10 +395,11 @@ pub enum Take {
 }
 
 /// Another microphone being tried beside the running one: the chosen one, or the system's default if
-/// none is, or any other while nothing is heard (see [`Machine::deaf`]).
+/// none is, or any other while nothing is heard (see [`Machine::deaf`]), or one that a person picked.
 struct Trial {
     number: u64,
     asked: Option<String>,
+    picked: bool,
     since: i64,
     device: Option<Device>,
     /// Milliseconds of each that it gave.
@@ -404,8 +420,9 @@ struct Hold {
     told_long: bool,
 }
 
-/// Less sound than this in an interruption does not make two breaks of one, when
-/// it comes to asking about a long one.
+/// Less sound than this is only a moment in an interruption, and the breaks before
+/// and after it are one when it comes to asking about a long one. After more of it
+/// the interruption is over, whether that was told or not.
 const BLIP_MS: i64 = 10_000;
 
 /// Compares the stamps of a running stream with the sound it brought, to find
@@ -495,6 +512,7 @@ pub struct Machine {
     chosen_wait: i64,
     /// While nothing is heard: those still to try beside it, one after another, the next one last.
     round: Vec<Option<String>>,
+    pick: Option<Pick>,
     chosen_since: Option<i64>,
     held_since: i64,
     pace: Option<Pace>,
@@ -614,6 +632,7 @@ impl Machine {
             chosen_at: None,
             chosen_wait,
             round: Vec::new(),
+            pick: None,
             chosen_since: None,
             held_since: now.boot_ms,
             pace: None,
@@ -699,6 +718,28 @@ impl Machine {
         self.told_no_sound
     }
 
+    /// The microphone to come back to: a person chose it. `None` is the system's default.
+    #[must_use]
+    pub fn chosen(&self) -> Option<&str> {
+        self.chosen.as_deref()
+    }
+
+    /// While nothing is heard: the microphones a person may pick in the place of this one.
+    #[must_use]
+    pub fn others(&self) -> Vec<Device> {
+        if !self.told_no_sound || self.mode != Mode::Running {
+            return Vec::new();
+        }
+        let [_, own] = self.in_use();
+        let others = (self.devices.iter().flatten()).filter(|d| Some(&d.id) != self.id(&own));
+        others.cloned().collect()
+    }
+
+    #[must_use]
+    pub fn pick(&self) -> Option<&Pick> {
+        self.pick.as_ref()
+    }
+
     /// Everything that is worth telling and still true.
     #[must_use]
     pub fn standing(&self) -> Vec<Notice> {
@@ -782,6 +823,9 @@ impl Machine {
             // Real sound ends a hold whose end nobody told.
             Mic::Held(_) if !all_zero && start.boot_ms >= self.held_since => self.let_go(),
             _ => return Take::No,
+        }
+        if all_zero {
+            self.forget_old_hold();
         }
         if let Some(hold) = &mut self.hold {
             if all_zero {
@@ -875,7 +919,8 @@ impl Machine {
         };
         if all_zero {
             trial.zeros += length_ms;
-            if trial.zeros >= self.limits.trial_zero_ms {
+            let (zeros, picked) = (trial.zeros, trial.picked);
+            if zeros >= self.patience_ms(picked) {
                 self.give_up_trial();
             }
             return false;
@@ -887,6 +932,10 @@ impl Machine {
         let Some(trial) = self.trial.take() else {
             return false;
         };
+        if trial.picked {
+            self.pick = None;
+            self.choose(trial.asked.clone());
+        }
         self.commands.push(Command::Close {
             number: Some(self.current),
         });
@@ -905,13 +954,32 @@ impl Machine {
         true
     }
 
+    /// How long one that is tried may give nothing but zeros. Whoever picked it has to have the time
+    /// to say something.
+    fn patience_ms(&self, picked: bool) -> i64 {
+        if picked {
+            self.limits.zero_sound_ms as i64
+        } else {
+            self.limits.trial_zero_ms
+        }
+    }
+
     /// The running stream goes on, and the next try is already planned.
     fn give_up_trial(&mut self) {
-        if let Some(trial) = self.trial.take() {
+        if let Some(trial) = self.end_trial() {
             self.commands.push(Command::Close {
                 number: Some(trial.number),
             });
         }
+    }
+
+    /// The one that was tried gave nothing.
+    fn end_trial(&mut self) -> Option<Trial> {
+        let trial = self.trial.take()?;
+        if let Some(pick) = self.pick.as_mut().filter(|_| trial.picked) {
+            pick.silent = true;
+        }
+        Some(trial)
     }
 
     /// The system seems to have given the microphone back.
@@ -926,6 +994,12 @@ impl Machine {
         }
     }
 
+    /// After so much sound it was given back, though nobody has said so. From then on zeros are
+    /// silence, and a stream that ends is like any other.
+    fn forget_old_hold(&mut self) {
+        self.hold.take_if(|h| h.sound >= BLIP_MS);
+    }
+
     /// It has not: since `zeros_since` there is nothing again.
     fn hold_again(&mut self, now: Now, zeros_since: i64) {
         let Some(mut hold) = self.hold.take() else {
@@ -933,13 +1007,9 @@ impl Machine {
         };
         self.begin_break(hold.reason.clone(), now);
         if let Some(open) = &mut self.open {
-            if hold.sound < BLIP_MS {
-                open.counts_from = Some(hold.since);
-                open.person_at = hold.person_at;
-                open.told_long = hold.told_long;
-            } else {
-                hold.since = open.since.boot_ms;
-            }
+            open.counts_from = Some(hold.since);
+            open.person_at = hold.person_at;
+            open.told_long = hold.told_long;
         }
         hold.zeros_since = None;
         self.hold = Some(hold);
@@ -978,8 +1048,7 @@ impl Machine {
                 }
             }
         } else {
-            self.zeros = 0;
-            self.told_no_sound = false;
+            self.is_heard();
             self.proven = true;
             if let Some(heard) = &self.heard_from
                 && !self.gave_sound.contains(&heard.id)
@@ -997,6 +1066,13 @@ impl Machine {
                 self.notify(Notice::NoSpeech);
             }
         }
+    }
+
+    /// The silence is over, and with it what was tried against it.
+    fn is_heard(&mut self) {
+        self.zeros = 0;
+        self.told_no_sound = false;
+        self.pick.take_if(|p| p.silent);
     }
 
     /// Finds sound that went missing while the stream ran on.
@@ -1060,8 +1136,7 @@ impl Machine {
                 device: device.clone(),
             });
             // The silence of the one before says nothing about this one.
-            self.zeros = 0;
-            self.told_no_sound = false;
+            self.is_heard();
             self.proven = self.gave_sound.contains(&device.id);
         }
         self.heard_from = Some(device);
@@ -1340,7 +1415,58 @@ impl Machine {
         self.died_young = Some(self.asked.clone());
     }
 
+    /// A person wants this one. While another records it is only tried beside that one, so that
+    /// nothing is lost if it does not work.
+    fn person_picks(&mut self, device: Option<String>, now: Now) {
+        self.give_up_trial();
+        self.pick = None;
+        let running = self.mode == Mode::Running;
+        let [_, own] = self.in_use();
+        let in_use = self.id(&device) == self.id(&own);
+        if running && self.mic == Mic::Live && !in_use {
+            let id = self.id(&device).cloned().unwrap_or_default();
+            self.pick = Some(Pick {
+                device: self.describe(&id),
+                silent: false,
+            });
+            self.round.clear();
+            self.ask_for(device, true);
+            if let Some(trial) = &mut self.trial {
+                trial.picked = true;
+            }
+            return;
+        }
+        self.choose(device);
+        match self.mic {
+            Mic::Live | Mic::Opening(_) if in_use => self.on_chosen = true,
+            Mic::Opening(_) | Mic::Waiting(_) | Mic::NeedsPerson if running => self.reopen(now),
+            // Paused, or the system has it: it is asked for next.
+            _ => {}
+        }
+    }
+
+    /// This is the microphone to come back to from now on.
+    fn choose(&mut self, device: Option<String>) {
+        self.aside.retain(|a| a.0 != device);
+        self.chosen = device;
+        self.worked = None;
+        self.round.clear();
+        self.chosen_at = None;
+        self.chosen_since = None;
+        self.chosen_wait = self.limits.chosen_retry_ms;
+    }
+
+    /// The stream in use is over, and what a person picked is still being tried: it is the one to
+    /// go on with.
+    fn settle_pick(&mut self) {
+        if let Some(trial) = self.trial.take_if(|t| t.picked) {
+            self.pick = None;
+            self.choose(trial.asked);
+        }
+    }
+
     fn open_microphone(&mut self, now: Now) {
+        self.settle_pick();
         let device = self.untried().flatten();
         self.device = device.as_ref().map(|id| self.describe(id));
         self.on_chosen = device == self.chosen;
@@ -1394,6 +1520,7 @@ impl Machine {
         self.trial = keep_current.then_some(Trial {
             number: self.number,
             asked: device.clone(),
+            picked: false,
             since: self.seen.boot_ms,
             device: None,
             sound: 0,
@@ -1483,6 +1610,7 @@ impl Machine {
 
     fn close(&mut self) {
         if self.mic != Mic::Closed {
+            self.settle_pick();
             self.mic = Mic::Closed;
             self.trial = None;
             self.commands.push(Command::Close { number: None });
@@ -1558,7 +1686,7 @@ impl Machine {
             Event::OpenFailed { number, why } if running => self.open_failed(number, why, now),
             Event::Lost { number } if running => {
                 if self.trial.as_ref().is_some_and(|t| t.number == number) {
-                    self.trial = None;
+                    self.end_trial();
                 } else if number == self.current {
                     match self.mic {
                         Mic::Live => self.stopped(now),
@@ -1601,6 +1729,7 @@ impl Machine {
                 }
             }
             Event::Opened { .. } | Event::OpenFailed { .. } | Event::Lost { .. } => {}
+            Event::Pick { device } => self.person_picks(device, now),
             Event::Resume => self.resumed(now),
             Event::Pause => {
                 if running {
@@ -1685,12 +1814,13 @@ impl Machine {
     fn open_failed(&mut self, number: u64, why: OpenError, now: Now) {
         if self.trial.as_ref().is_some_and(|t| t.number == number) {
             // The running one goes on, and the next try is already planned.
-            self.trial = None;
+            self.end_trial();
             return;
         }
         if number != self.current {
             return;
         }
+        self.forget_old_hold();
         if self.mic == Mic::Live && self.hold.is_some() {
             self.hold_again(now, now.boot_ms);
             return;
@@ -1725,8 +1855,7 @@ impl Machine {
 
     /// The running stream gives nothing any more.
     fn stopped(&mut self, now: Now) {
-        // After so much sound it was given back, though nobody has said so.
-        self.hold.take_if(|h| h.sound >= BLIP_MS);
+        self.forget_old_hold();
         self.notice_early_death(now);
         self.hold_again(now, now.boot_ms);
         self.begin_break(Reason::Microphone, now);
@@ -1828,11 +1957,14 @@ impl Machine {
         match self.mic {
             Mic::Live => {
                 let silent = self.last_sound.map_or(0, |t| now_ms - t.boot_ms);
-                let trial_ms = self.limits.open_ms + self.limits.trial_zero_ms;
+                let picked = self.trial.as_ref().is_some_and(|t| t.picked);
+                let trial_ms = self.limits.open_ms + self.patience_ms(picked);
                 if (self.trial.as_ref()).is_some_and(|t| now_ms - t.since > trial_ms) {
                     self.give_up_trial();
                 }
-                if silent > self.limits.stall_ms {
+                // An iPhone hears one microphone at a time: while it listens to the one that was
+                // picked, nothing comes from the one in use.
+                if silent > self.limits.stall_ms && !picked {
                     self.stopped(now);
                 } else if self.trial.is_none()
                     && (self.chosen_at.is_some_and(|t| now_ms >= t)

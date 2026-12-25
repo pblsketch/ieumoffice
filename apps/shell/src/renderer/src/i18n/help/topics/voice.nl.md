@@ -7,7 +7,7 @@ Een spraaknotitie neemt een vergadering, een interview of een lezing op en maakt
 ## Opnemen
 
 - Kies **Spraaknotitie** op het startscherm en zeg iets. Beweegt de balk, dan werkt de microfoon. Druk daarna op **Opname starten**. Laat eerst alle aanwezigen weten dat je opneemt.
-- Schrijf een memo en druk op Enter, of druk op **Markering toevoegen**. Beide bewaren de tijd waarop je ze maakte.
+- Schrijf tijdens het opnemen in het brede veld **Notities**. Enter begint een nieuwe alinea, en elke alinea bewaart de tijd waarop je eraan begon. Shift+Enter breekt alleen de regel af. **Markering toevoegen** markeert dit moment.
 - Druk aan het eind op **Opname beëindigen**. Met **Later** wacht de opname op het startscherm onder **Niet-opgeslagen opnamen**, tot je haar daar verwijdert.
 - **Opname voortzetten** voegt het vervolg toe aan het einde van de geopende notitie.
 - **Audiobestand openen** maakt een notitie van een opname die je al hebt, bijvoorbeeld van een telefoon. Je kunt m4a-, mp3-, wav-, aac-, flac-, ogg-, opus-, webm- en mp4-bestanden openen. Het oorspronkelijke bestand verandert niet.
@@ -19,6 +19,7 @@ Een spraaknotitie neemt een vergadering, een interview of een lezing op en maakt
 | Je werkt in een ander tabblad, of sluit het tabblad of het venster en kiest **Blijven opnemen** | Loopt door. De knop **Opname loopt** bovenaan brengt je terug.                                                            |
 | De app crasht                                                                                   | Loopt door, en de app gaat weer open.                                                                                     |
 | De microfoon wordt losgekoppeld                                                                 | Loopt door met een andere microfoon, en je hoort welke dat is.                                                            |
+| Er komt geen geluid van de microfoon                                                            | Loopt door, en je krijgt een melding. Daarin kun je een andere microfoon proberen.                                        |
 | De computer gaat in slaapstand, of je klapt de laptop dicht                                     | Stopt. Wordt de computer binnen 10 minuten wakker, dan gaat de opname vanzelf verder. Daarna wordt het je eerst gevraagd. |
 | De computer wordt uitgezet                                                                      | Eindigt. Wat tot dan toe is opgenomen, blijft bewaard.                                                                    |
 | De schijf is vol                                                                                | Wordt opgeslagen en eindigt. Je krijgt vooraf een waarschuwing.                                                           |
@@ -35,13 +36,14 @@ Een spraaknotitie neemt een vergadering, een interview of een lezing op en maakt
 ![Een notitie: links de sprekers en memo's, rechts de tekst en onderaan de speler](img/voice-note.png)
 
 - Typ een naam in de lijst met sprekers en die verandert in de hele tekst. Druk op een naam in de tekst om te wijzigen wie die alinea heeft gezegd.
+- Je memo's en markeringen staan in de tekst, op hun tijd. Zet **Memo’s in de tekst** uit om ze alleen in de lijst links te houden.
 - Is één persoon voor twee aangezien, druk dan op **Samenvoegen** en kies beide. Meldt de notitie dat twee als dezelfde persoon klinken, luister dan eerst voordat je beslist.
 - F8 speelt af en pauzeert, F7 gaat 5 seconden terug en F9 vooruit. Ctrl+F zoekt en vervangt woorden.
 - **Opnieuw uitschrijven** in het notitiemenu vervangt de hele tekst, bijvoorbeeld nadat je een andere taal hebt gekozen. Met ongedaan maken komt de oude tekst terug.
 
 ## Documenten maken en een notitie versturen
 
-- **Document maken** maakt een HWP- of Word-document, Markdown, platte tekst of ondertitels, met of zonder namen, tijden en memo's.
+- **Document maken** maakt een HWP-, Word- of Excel-document, Markdown, platte tekst, CSV of ondertitels, met of zonder namen, tijden en memo's. In Excel en CSV is elke spreekbeurt één rij, met het begin, het einde, de spreker en de tekst in eigen kolommen.
 - Wil je de notitie aan iemand geven, kies dan **Spraaknotitie** in hetzelfde venster. **Alleen tekst** laat het geluid weg. Je eigen notitie verandert niet.
 - In een notitiebestand zitten het geluid, de tekst en je memo's. Wie het bestand heeft, kan ernaar luisteren.
 - **Geluid verwijderen, tekst houden** maakt het bestand veel kleiner. Dit kan niet ongedaan worden gemaakt, en je kunt de notitie daarna niet meer beluisteren of opnieuw laten uitschrijven.
@@ -49,6 +51,7 @@ Een spraaknotitie neemt een vergadering, een interview of een lezing op en maakt
 ## De AI vragen
 
 - Het [AI-paneel](help://ai-panel) kan notulen schrijven, besluiten opsommen en verkeerd verstane woorden verbeteren. Eén knop maakt alles ongedaan wat een antwoord heeft gewijzigd.
+- Je kunt ook om het transcript als Excel- of Word-bestand vragen. De AI schrijft de tekst niet opnieuw: de app maakt het bestand woord voor woord.
 - Alleen de tekst wordt verstuurd, wanneer je een bericht stuurt, naar de AI die je hebt gekozen. Het geluid wordt nooit verstuurd.
 
 ## Nog niet mogelijk

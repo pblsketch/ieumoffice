@@ -16,4 +16,12 @@ export const pl = {
   recorder: 'błąd nagrywania',
   system: 'system',
   memo: 'Zapisek',
+  transcript: 'Transkrypcja',
+  columnStart: 'Początek',
+  columnEnd: 'Koniec',
+  columnSpeaker: 'Osoba',
+  columnText: 'Tekst',
+  columnTime: 'Czas',
+  columnKind: 'Rodzaj',
+  columnContent: 'Treść',
 } satisfies Record<keyof typeof zh, string>

@@ -208,11 +208,24 @@ export type OpenSoundResult =
 export type RecordingCommand =
   | { type: 'pause' }
   | { type: 'resume' }
+  /** one of the status' `others` */
+  | { type: 'pick'; device: string }
   | { type: 'finish' }
   | { type: 'keep-recording'; confirmFromMs: number }
   | { type: 'discard-and-finish'; confirmFromMs: number }
   /** after `trouble: 'lost'` */
   | { type: 'retry' }
+
+export interface NewItem {
+  kind: NoteItem['kind']
+  text: string
+  /** Left out: this very moment. */
+  atMs?: number
+  /** One that the page goes on editing before the answer is there. */
+  id?: string
+  /** among those of the same time, as `placeItem` has it */
+  after?: string | null
+}
 
 export type MeterEvent =
   | { type: 'microphones'; microphones: Microphone[] }
@@ -247,7 +260,7 @@ export type SaveResult =
   | { ok: false; why: 'failed'; error: string }
 
 /** `srt` is a file of subtitles. `hwp` stands for either of the two kinds of HWP documents. */
-export type DocumentKind = 'hwp' | 'docx' | 'md' | 'txt' | 'srt'
+export type DocumentKind = 'hwp' | 'docx' | 'xlsx' | 'csv' | 'md' | 'txt' | 'srt'
 
 export interface DocumentToMake {
   kind: DocumentKind
@@ -319,8 +332,7 @@ export interface VoiceApi {
   /** False: it was not taken, because the question is out of date or the recorder is gone. */
   command(command: RecordingCommand): Promise<boolean>
   onStatus(handler: (recording: Omit<LiveRecording, 'items'>) => void): Stop
-  /** Without `atMs` it gets this very moment. */
-  addItem(item: { kind: NoteItem['kind']; text: string; atMs?: number }): Promise<NoteItem>
+  addItem(item: NewItem): Promise<NoteItem>
   editItem(id: string, text: string): Promise<void>
   removeItem(id: string): Promise<void>
   onItems(handler: (items: readonly NoteItem[]) => void): Stop

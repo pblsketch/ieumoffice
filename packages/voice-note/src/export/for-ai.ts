@@ -16,6 +16,8 @@ import {
 } from './timeline'
 import { findTurn, turnRefs } from './turn-refs'
 
+export type AiLabels = Omit<ExportLabels, 'title' | 'itemsHeading' | 'table'>
+
 export interface AiTextRange {
   /** Only what is said from here on, with the turn that is being spoken at this moment. */
   fromMs?: number
@@ -30,7 +32,7 @@ export interface AiText {
   /**
    * One line each, in time order:
    * `[k3f9] 00:04 Name: text` a turn, with the reference an edit names it by,
-   * `* 02:15 Memo: text` or `* 02:15 Mark`, and `-- 3 minutes missing (call)`.
+   * `* 02:15 Memo: line / next line` or `* 02:15 Mark`, and `-- 3 minutes missing (call)`.
    */
   text: string
   /** Where the next page starts, or null after the last one. */
@@ -39,7 +41,7 @@ export interface AiText {
 
 export function noteTextForAi(
   note: VoiceNote,
-  labels: Omit<ExportLabels, 'title' | 'itemsHeading'>,
+  labels: AiLabels,
   { fromMs = 0, toMs = Infinity, maxChars = Infinity, nextMs }: AiTextRange = {},
 ): AiText {
   const refs = turnRefs(note.transcript.turns)
@@ -71,11 +73,11 @@ function lineOf(
 ): string {
   if (entry.kind === 'gap') return `-- ${entry.text}`
   const time = formatNoteTime(entry.atMs)
-  const [sign, who] =
+  const [sign, who, text] =
     entry.kind === 'turn'
-      ? [`[${refs.get(entry.id)}]`, entry.speaker]
-      : ['*', oneLine(labels[entry.kind])]
-  return `${sign} ${time} ${[who, entry.text].filter(Boolean).join(': ')}`
+      ? [`[${refs.get(entry.id)}]`, entry.speaker, entry.text]
+      : ['*', oneLine(labels[entry.kind]), entry.lines.join(' / ')]
+  return `${sign} ${time} ${[who, text].filter(Boolean).join(': ')}`
 }
 
 /** A change an AI proposes: in the turn `ref`, the exact text `before` becomes `after`. */

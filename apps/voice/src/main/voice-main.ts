@@ -803,6 +803,9 @@ async function command(order: RecordingCommand): Promise<boolean> {
       case 'resume':
         await desk.resume()
         break
+      case 'pick':
+        await desk.pick(order.device)
+        break
       case 'finish':
         await desk.finish()
         break

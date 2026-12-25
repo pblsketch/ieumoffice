@@ -45,8 +45,9 @@ final class ModelFetch: NSObject, URLSessionDataDelegate {
     private static let look: TimeInterval = 15
     /// Told anew after this many bytes.
     private static let tell: Int64 = 2_000_000
-    /// Space that stays free beside the models.
-    private static let room: Int64 = 200_000_000
+    /// Space that stays free beside the models: with less than 400 MB a recording warns, and with 200
+    /// it ends.
+    private static let room: Int64 = 500_000_000
 
     /// `ended` gets nil when everything is there, or `stopped`, `no-wifi`, `no-network`, `disk` or
     /// `damaged`.

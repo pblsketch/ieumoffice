@@ -238,8 +238,8 @@ internal class ModelFetch(
         /** Told anew after this many bytes. */
         const val TELL = 2_000_000L
 
-        /** Space that stays free beside the models. */
-        const val ROOM = 200_000_000L
+        /** Space that stays free beside the models: with less than 400 MB a recording warns, and with 200 it ends. */
+        const val ROOM = 500_000_000L
         /** What [HearCore.accept] says. */
         const val TAKEN = 0
         const val NEXT = 1

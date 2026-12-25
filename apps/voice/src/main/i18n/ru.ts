@@ -13,6 +13,8 @@ export const ru = {
   dlgMakeTitle: 'Создать документ',
   filesHwp: 'Документы HWP',
   filesWord: 'Документы Word',
+  filesExcel: 'Книги Excel',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: 'Текст',
   filesSubtitles: 'Субтитры',

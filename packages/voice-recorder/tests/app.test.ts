@@ -145,6 +145,32 @@ describe('an app', () => {
     ])
   }, 90_000)
 
+  it('lets the person pick another microphone for one that gives no sound', async () => {
+    const place = enter({ speed: 4 })
+    const recording = await start(place, 'test-1')
+    const pid = await place.recorderPid()
+    const rig = await RawLine.attached(place)
+    rig.change('mute', { microphone: 'test-1' })
+    const { others } = await rig.status((s) => s.noSound, 30_000)
+    expect(others).toEqual([{ id: 'test-2', name: 'Microphone test-2' }])
+
+    await recording.pick('test-2')
+    expect((await rig.next('switched')).notice.device.id).toBe('test-2')
+    const after = await rig.status((s) => s.microphone.id === 'test-2' && s.level > 0.2)
+    expect(after).toMatchObject({ noSound: false, others: [], pick: null })
+    const late = await RawLine.to(place.home)
+    late.say({ type: 'attach', session: place.session })
+    expect(await late.next('attached')).toMatchObject({ microphone: 'test-2' })
+
+    // The next recorder goes on with it as well.
+    const resumed = new Promise<void>((r) => recording.once('resumed', () => r()))
+    kill(pid)
+    await resumed
+    await until('sound', () => recording.status.level > 0.2)
+    expect(recording.status.microphone).toMatchObject({ id: 'test-2' })
+    await recording.finish()
+  }, 90_000)
+
   it('sees the microphones and how loud they are before it records', async () => {
     const place = enter()
     const meter = await MicrophoneMeter.start(place.host, 'test-1')

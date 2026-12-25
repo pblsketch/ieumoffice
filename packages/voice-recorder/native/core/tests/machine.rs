@@ -6,7 +6,7 @@
 use ieum_voice_core::PER_MS;
 use ieum_voice_core::clock::Now;
 use ieum_voice_core::machine::{
-    ClosedBreak, Command, Event, Limits, Machine, Notice, OpenError, Platform, Saved, Take,
+    ClosedBreak, Command, Event, Limits, Machine, Notice, OpenError, Pick, Platform, Saved, Take,
 };
 use ieum_voice_core::session::{Device, FinishReason, Reason, State};
 
@@ -183,11 +183,16 @@ impl Sim {
 
     /// Both streams run and are pushed for a while, the older one first.
     fn trial(&mut self, ms: i64) {
+        self.both(ms, false, self.zero);
+    }
+
+    /// The same, saying which of them gives only zeros.
+    fn both(&mut self, ms: i64, old_zero: bool, new_zero: bool) {
         let (old, new) = (self.stream.unwrap(), self.number);
         for _ in 0..ms / 100 {
             self.t += 100;
-            self.piece_of(old, 100, false);
-            self.piece_of(new, 100, self.zero);
+            self.piece_of(old, 100, old_zero);
+            self.piece_of(new, 100, new_zero);
             self.m.poll(at(self.t));
             self.take();
         }
@@ -733,20 +738,43 @@ fn short_silence_after_a_call_is_sound() {
 }
 
 #[test]
-fn an_hour_after_a_call_counts_as_an_hour() {
-    // Its end was never told. A short hold much later is not a long one.
+fn a_call_whose_end_was_never_told_is_over_after_ten_seconds_of_sound() {
+    for (seconds, over) in [(9, false), (11, true), (3_600, true)] {
+        let mut s = Sim::new(Platform::Phone, None);
+        s.record(5_000);
+        s.event(call());
+        s.silent(60_000);
+        s.record(seconds * 1_000);
+        // A headset that somebody has muted.
+        s.zero = true;
+        s.record(5_000);
+        let state = if over {
+            State::Recording
+        } else {
+            State::WaitingMicrophone
+        };
+        assert_eq!(s.m.state(), state, "{seconds} s");
+        s.zero = false;
+        s.record(1_000);
+        assert_eq!(s.m.state(), State::Recording);
+        assert_eq!(s.m.confirm_from_ms(), None);
+        let reasons: Vec<_> = s.gaps().into_iter().map(|g| g.2).collect();
+        assert_eq!(reasons, vec![Reason::Call; if over { 1 } else { 2 }]);
+    }
+}
+
+#[test]
+fn a_microphone_that_breaks_long_after_a_call_is_no_call() {
     let mut s = Sim::new(Platform::Phone, None);
     s.record(5_000);
     s.event(call());
     s.silent(60_000);
-    s.record(60 * MINUTE);
-    s.zero = true;
-    s.record(5_000);
-    assert_eq!(s.m.state(), State::WaitingMicrophone);
-    s.zero = false;
+    s.record(20_000);
+    s.lost();
+    s.silent(1_000);
     s.record(1_000);
-    assert_eq!(s.m.state(), State::Recording);
-    assert_eq!(s.m.confirm_from_ms(), None);
+    let reasons: Vec<_> = s.gaps().into_iter().map(|g| g.2).collect();
+    assert_eq!(reasons, [Reason::Call, Reason::Microphone]);
 }
 
 #[test]
@@ -2948,4 +2976,188 @@ fn a_stream_that_a_call_or_a_pause_ends_did_not_die() {
     }
     s.lost();
     assert!(s.opens.iter().all(|o| *o == Some("usb".into())));
+}
+
+// ---- a person picks another microphone in the place of a silent one ------------
+
+fn pick(id: &str) -> Event {
+    Event::Pick {
+        device: Some(id.into()),
+    }
+}
+
+/// The first of three microphones has given nothing but zeros from the beginning, and the person
+/// was told.
+fn silent_from_the_start(platform: Platform) -> Sim {
+    let mut s = Sim::new(platform, None);
+    s.event(devices(&["a", "b", "c"]));
+    s.opened("a");
+    s.zero = true;
+    assert!(s.m.others().is_empty());
+    s.record(11_000);
+    assert_eq!(s.notices, [Notice::NoSound]);
+    s.clear();
+    s
+}
+
+#[test]
+fn one_that_a_person_picks_takes_over_once_it_gives_sound() {
+    let mut s = silent_from_the_start(Platform::Computer);
+    assert_eq!(s.m.others(), [device("b"), device("c")]);
+    s.event(pick("b"));
+    assert_eq!(
+        (&s.opens[..], &s.beside[..]),
+        (&[Some("b".into())][..], &[true][..])
+    );
+    s.opened("b");
+    // Nobody has said anything yet, and what records goes on.
+    s.both(5_000, true, true);
+    let trying = Pick {
+        device: device("b"),
+        silent: false,
+    };
+    assert_eq!(
+        (s.m.pick(), s.m.device()),
+        (Some(&trying), Some(&device("a")))
+    );
+    assert_eq!((s.ms, s.closed.len()), (16_000, 0));
+
+    s.both(300, true, false);
+    assert_eq!(s.closed, [1]);
+    s.zero = false;
+    s.record(1_000);
+    assert_eq!(
+        s.notices,
+        [Notice::Switched {
+            device: device("b")
+        }]
+    );
+    assert_eq!(
+        (s.m.pick(), s.m.chosen(), s.m.no_sound()),
+        (None, Some("b"), false)
+    );
+    assert!(s.m.others().is_empty() && s.gaps().is_empty());
+
+    // It is the one to come back to now.
+    s.clear();
+    s.lost();
+    assert_eq!(s.opens, [Some("b".into())]);
+}
+
+#[test]
+fn one_that_is_silent_too_changes_nothing() {
+    let mut s = silent_from_the_start(Platform::Computer);
+    s.event(pick("b"));
+    s.opened("b");
+    s.both(9_900, true, true);
+    assert!(s.m.pick().is_some_and(|p| !p.silent));
+    s.both(100, true, true);
+    assert_eq!(s.closed, [2]);
+    assert!(
+        s.m.pick()
+            .is_some_and(|p| p.silent && p.device == device("b"))
+    );
+    assert_eq!((s.m.chosen(), s.m.device()), (None, Some(&device("a"))));
+
+    // Nothing takes the place of the first one by itself, as before.
+    s.clear();
+    s.stream = Some(1);
+    s.record(5 * MINUTE);
+    assert!(s.opens.is_empty() && s.notices.is_empty(), "{:?}", s.opens);
+
+    // One that does not even open is told in the same way, and the next one may be picked.
+    s.event(pick("c"));
+    assert!(
+        s.m.pick()
+            .is_some_and(|p| !p.silent && p.device == device("c"))
+    );
+    s.fails(OpenError::Failed);
+    assert!(s.m.pick().is_some_and(|p| p.silent));
+    assert_eq!(s.m.state(), State::Recording);
+
+    // Of no interest any more once the first one is heard.
+    s.zero = false;
+    s.record(200);
+    assert_eq!((s.m.pick(), s.m.others().len()), (None, 0));
+}
+
+#[test]
+fn a_phone_that_hears_one_microphone_at_a_time_listens_to_the_one_that_was_picked() {
+    let mut s = silent_from_the_start(Platform::Phone);
+    s.event(pick("b"));
+    s.opened("b");
+    let new = s.number;
+    for _ in 0..60 {
+        s.t += 100;
+        s.piece_of(new, 100, true);
+        s.m.poll(at(s.t));
+        s.take();
+    }
+    assert_eq!((s.opens.len(), s.closes, s.closed.len()), (1, 0, 0));
+    // What was not recorded meanwhile is a break.
+    s.both(300, false, false);
+    assert_eq!(s.closed, [1]);
+    assert_eq!(s.gaps(), [(11_000, 6_000, Reason::Microphone)]);
+}
+
+#[test]
+fn one_that_was_picked_goes_on_when_the_other_one_ends() {
+    let mut s = silent_from_the_start(Platform::Computer);
+    s.event(pick("b"));
+    s.event(Event::Lost { number: 1 });
+    assert_eq!(
+        (&s.opens[1..], &s.beside[1..]),
+        (&[Some("b".into())][..], &[false][..])
+    );
+    assert_eq!((s.m.pick(), s.m.chosen()), (None, Some("b")));
+
+    let mut s = silent_from_the_start(Platform::Computer);
+    s.event(pick("b"));
+    s.event(Event::Pause);
+    s.clear();
+    s.event(Event::Resume);
+    assert_eq!(s.opens, [Some("b".into())]);
+}
+
+#[test]
+fn what_a_person_picks_while_nothing_records_is_opened_at_once() {
+    let mut s = Sim::computer();
+    s.event(devices(&["a", "b"]));
+    s.lost();
+    // The default, and both by their names.
+    for _ in 0..3 {
+        s.fails(OpenError::Failed);
+    }
+    assert_eq!(s.m.state(), State::WaitingMicrophone);
+    s.clear();
+    s.event(pick("b"));
+    assert_eq!(
+        (&s.opens[..], &s.beside[..]),
+        (&[Some("b".into())][..], &[false][..])
+    );
+
+    // Paused, it waits for the person to go on.
+    let mut s = Sim::computer();
+    s.event(devices(&["a", "b"]));
+    s.event(Event::Pause);
+    s.clear();
+    s.event(pick("b"));
+    assert!(s.opens.is_empty());
+    s.event(Event::Resume);
+    assert_eq!(s.opens, [Some("b".into())]);
+}
+
+#[test]
+fn one_that_only_stood_in_stays_when_a_person_picks_it() {
+    let mut s = Sim::new(Platform::Computer, Some("x"));
+    s.event(devices(&["a", "b"]));
+    s.fails(OpenError::Failed);
+    s.opened("a");
+    s.record(1_000);
+    s.clear();
+    s.event(pick("a"));
+    s.event(devices(&["a", "b", "x"]));
+    s.record(5 * MINUTE);
+    assert!(s.opens.is_empty(), "{:?}", s.opens);
+    assert_eq!(s.m.chosen(), Some("a"));
 }

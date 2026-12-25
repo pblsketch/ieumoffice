@@ -44,6 +44,8 @@ export interface DocumentPlace {
 const EDITOR = {
   hwp: 'hwp',
   docx: 'docs',
+  xlsx: 'sheets',
+  csv: 'sheets',
   md: 'markdown',
   txt: 'markdown',
   srt: 'markdown',
@@ -51,6 +53,8 @@ const EDITOR = {
 const FILTER: Record<DocumentKind | 'voicenote', MainText> = {
   hwp: 'filesHwp',
   docx: 'filesWord',
+  xlsx: 'filesExcel',
+  csv: 'filesCsv',
   md: 'filesMarkdown',
   txt: 'filesText',
   srt: 'filesSubtitles',

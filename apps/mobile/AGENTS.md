@@ -349,10 +349,11 @@ EPUB(`.epub`)과 PowerPoint(`.pptx`)를 **읽기만** 한다(고치기는 2판).
 `src/renderer/editors/voice/`다. 열린 노트 하나의 규칙은 `packages/voice-note`의 `NoteDoc`이고, 여기 있는 것은 휴대폰의 손발(`host/`)과 화면이다. 빌드에 들어갈지는 `released.ts` 하나가 정한다(`config/tracks/voice.ts`가 값을 넣는다). 시험은 이 파일만 바꿔 켠다.
 
 - `document.ts`(`VoiceDocument`)가 화면 하나(`start`, `recording`, `note` 등)와 노트의 되돌리기 하나를 맡는다. 화면은 그것을 보기만 하고, 고치는 일은 모두 `edit`를 지난다. 한 행동은 되돌리기 한 번이다.
-- **PC의 부품을 그대로 쓴다**: 글 칸(`editor/TurnText`), 글자마다 바로 남는 칸(`components/use-typed`), 재생기(`player/player`), 따라가기, 화자마다 말한 시간, AI 도구(`ai/note-skill`, `ai/run`). 모두 `apps/voice/src/renderer`에 있고, 노트는 `note/note-book.ts`의 꼴로만 안다. 그 파일들을 고치면 두 앱의 시험을 다 돌린다.
+- **PC의 부품을 그대로 쓴다**: 글 칸(`editor/TurnText`), 글자마다 바로 남는 칸(`components/use-typed`, `components/ItemText`), 녹음하면서 적는 노트(`record/NotePad`, `record/pad`), 재생기(`player/player`), 따라가기, 화자마다 말한 시간, AI 도구(`ai/note-skill`, `ai/run`). 모두 `apps/voice/src/renderer`에 있고, 노트는 `note/note-book.ts`의 꼴로만 안다. 그 파일들을 고치면 두 앱의 시험을 다 돌린다.
 - `host/files.ts`: 문서는 열쇠(`key`)로 부르고 읽기는 앱 안의 사본에서 한다. **엔진과 재생에는 사본의 자리(`fileOf`)를 준다.** 열쇠를 주면 읽지 못한다.
 - **문서를 쓰는 동안 앱이 죽어도 소리를 잃지 않는다**(`src-tauri/src/voice/notes.rs`). 다른 앱의 문서는 비우고 다시 쓰는 길뿐이고, 저장한 노트의 소리는 그 파일에만 있다. 그래서 새 노트 전체와 옛 문서의 사본을 `voice/open`에 두고 `voice/unwritten.json`에 적은 다음에 쓰고, 다시 읽어 바이트까지 같을 때만 지운다. 끝나지 않은 쓰기는 앱을 켤 때와 그 노트를 열 때 마저 쓴다. 문서가 우리가 쓰던 것의 앞부분이나 옛것이 아니면 남이 고친 것이므로 덮지 않는다. 마저 쓸 수 없거나 문서가 15초 안에 오지 않으면(받지 않은 클라우드 파일 등) 앱 안의 것으로 열고(`behind`) 다른 자리를 묻는다. 문서를 견주는 동안에는 그 노트의 자물쇠를 쥐지 않는다. 이때 노트는 앱 안에만 있으니 홈에도 보이고, 지우는 단추는 두지 않는다. `write_uri_from_file`은 쓰지 않는다. 그 사본은 시스템이 지울 수 있는 캐시에 있다.
 - 네이티브가 문서를 옮겨 적는 자리는 앱 캐시와 `voice/open/*.voicenote`뿐이다(`NoteCopies.kt`, `AppLocalPath.swift`, `fs.rs`의 `NOTE_COPIES`). 시험용 `HostFileBridge`도 `set_data_dir`를 주면 같은 자리만 받는다.
+- 표시와 메모는 0.5초에 한 번만 쓰고, 앱이 가려지거나 녹음이 끝나면 바로 쓴다(`host/recorder.ts`의 `write`).
 - `host/folders.ts`의 `behind`: 노트를 닫아도 엔진은 계속 옮긴다. 그 폴더의 글은 앱이 아직 모르는 것이라 지우지 않고, 끝나면 `VoiceService.takeIn`이 파일에 넣는다.
 - **앱을 켤 때의 청소(`mobile_voice_tidy`)가 끝난 뒤에 노트를 연다**(`service.ready`). 먼저 만든 사본은 청소가 지운다. 녹음기나 엔진이 5초 안에 답하지 않으면 그 실행에서는 청소를 하지 않고 연다. 5초는 물음에만 건다. 시작한 청소는 끝까지 기다린다.
 - 끊긴 녹음(`interrupted`)은 이어질 수 있으므로 목록을 보이려고 길이를 재지 않는다. 재면 녹음이 끝난다. 노트를 여는 일도 길이를 잰다. 그래서 녹음기가 아직 한 번도 답하지 않았고 그 노트에 끝이 없는 녹음이 있으면 답을 기다린다(`hasOpenEnd`, `desk.answered`). 어느 폴더가 그 노트의 것인지는 여는 일과 같은 규칙(`NoteDoc.partsOf`)으로 찾는다. 목록에서 연 녹음은 `note.json`의 노트 번호(`id`)가 같은 폴더도 함께 본다. 노트 파일을 찾을 때는 못 읽었다가 여는 동안에는 읽히기도 하기 때문이다. 끊긴 녹음이면 열지 않고, 이을지 끝낼지는 홈이 묻는다.

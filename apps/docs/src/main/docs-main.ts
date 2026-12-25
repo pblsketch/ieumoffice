@@ -177,6 +177,7 @@ import {
   createCodexImageGenerator,
   generateImageTool,
   registerAntigravityImageGenerator,
+  registerSubscriptionStatusSettler,
   registerCodexImageGenerator,
   testSearchProvider,
   webSearchTool,
@@ -4588,6 +4589,14 @@ export function registerAiIpc(): void {
   const subscriptionDeps = ensureSubscriptionIpc(ipcMain, subscriptionSetup, (setup) =>
     aiGatedSubscriptionDeps(createSubscriptionIpcDeps(setup), aiFeaturesOn),
   )
+  // a picture asked for while the programs are still checked waits for their answer; only
+  // the ones that have not answered are asked, and a check under way is shared
+  registerSubscriptionStatusSettler(async (providers) => {
+    const known = subscriptionDeps.service.getStatuses()
+    const open = providers.filter((id) => known[id].state === 'checking' || known[id].rechecking)
+    if (open.length > 0) await subscriptionDeps.service.check(open)
+    return sharedSubscriptionStatuses()
+  })
   onAiFeaturesBack(() => {
     void subscriptionDeps.service.check().catch(() => undefined)
     keyModelRefresher.refreshChanged()

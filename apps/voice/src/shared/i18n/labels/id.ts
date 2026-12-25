@@ -16,4 +16,12 @@ export const id = {
   recorder: 'galat perekaman',
   system: 'sistem',
   memo: 'Memo',
+  transcript: 'Transkrip',
+  columnStart: 'Mulai',
+  columnEnd: 'Selesai',
+  columnSpeaker: 'Pembicara',
+  columnText: 'Teks',
+  columnTime: 'Waktu',
+  columnKind: 'Jenis',
+  columnContent: 'Isi',
 } satisfies Record<keyof typeof zh, string>
