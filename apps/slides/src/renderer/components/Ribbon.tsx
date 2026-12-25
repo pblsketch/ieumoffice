@@ -57,6 +57,7 @@ import {
   IconRedo,
   IconRehearse,
   IconSave,
+  IconLanguage,
   IconLock,
   IconSetupShow,
   IconSparkle,
@@ -114,7 +115,7 @@ import texDenim from '../assets/textures/denim.png'
 import texCork from '../assets/textures/cork.png'
 import texParchment from '../assets/textures/parchment.png'
 import iconCrop from '../assets/icon-crop.png'
-import { ChartTypeDialog } from './ChartTypeDialog'
+import { ChartTypeDialog, chartDialogKind } from './ChartTypeDialog'
 import {
   BIG,
   Group,
@@ -1137,6 +1138,7 @@ export function Ribbon({
   onRedo,
   onSaveAs,
   onOpenPassword,
+  onOpenLanguage,
   onExportPdf,
   onPrint,
   onQuickPrint,
@@ -2697,6 +2699,20 @@ export function Ribbon({
               </button>
             </Group>
             <div className="ribbon-sep" />
+            <Group label={t('appLangTitle')}>
+              <button
+                className="rb-big"
+                disabled={!hasDoc}
+                data-tip={t('appLangNote')}
+                onClick={onOpenLanguage}
+              >
+                <span className="rb-big-icon">
+                  <IconLanguage size={BIG} />
+                </span>
+                <span>{t('appLangTitle')}</span>
+              </button>
+            </Group>
+            <div className="ribbon-sep" />
             {/* both proofing tools are AI runs: gone while AI is turned off */}
             {aiOn && (
               <>
@@ -3276,11 +3292,7 @@ export function Ribbon({
             </Group>
             {chartTypeDlgOpen && (
               <ChartTypeDialog
-                current={
-                  contextChartStyle && contextChartStyle.kind !== 'unknown'
-                    ? contextChartStyle.kind
-                    : undefined
-                }
+                current={chartDialogKind(contextChartStyle)}
                 onClose={() => setChartTypeDlgOpen(false)}
                 onConfirm={(kind) => {
                   setChartTypeDlgOpen(false)

@@ -116,6 +116,9 @@ import { EquationDialog, HeaderFooterDialog, LinkDialog } from './components/Ins
 import { RedactDialog } from './components/RedactDialog'
 import { ZoomDialog } from './components/ZoomDialog'
 import { SlideSizeDialog } from './components/SlideSizeDialog'
+import { LanguageDialog } from './components/LanguageDialog'
+import { applyTextLanguage, readScopeLanguages, type ScopeLanguages } from './text-language'
+import { flushActiveEdit } from './active-edit'
 import { defaultNewSlideSize } from './slide-size'
 import { CutoutDialog } from './components/CutoutDialog'
 import {
@@ -702,6 +705,8 @@ export function App() {
   const [zoomDialog, setZoomDialog] = useState<zoomActions.ZoomMode | null>(null)
   /** Design › Slide Size › Custom Size… open, with the deck size it opened on */
   const [slideSizeDialog, setSlideSizeDialog] = useState<{ cx: number; cy: number } | null>(null)
+  /** Review › Language open, with what each scope is marked as */
+  const [languageDialog, setLanguageDialog] = useState<ScopeLanguages | null>(null)
   const recorderRef = useRef<{ rec: MediaRecorder; stream: MediaStream } | null>(null)
   const [recording, setRecording] = useState(false)
   // ── Layout picking: layout list + slide size (loaded after the file opens) ─────────────────
@@ -3285,6 +3290,12 @@ export function App() {
     [],
   )
 
+  /** Review › Language: text being typed is committed first, so the dialog and its edit see it */
+  const openLanguageDialog = async () => {
+    await flushActiveEdit(ctxRef.current)
+    setLanguageDialog(readScopeLanguages(ctxRef.current))
+  }
+
   /** Open the chart data edit dialog */
   const [chartDataDialogOpen, setChartDataDialogOpen] = useState(false)
   const [chartDataDialogInit, setChartDataDialogInit] = useState<{
@@ -3678,6 +3689,7 @@ export function App() {
         onRedo={() => void redo()}
         onSaveAs={() => void saveAs()}
         onOpenPassword={() => void window.slidesApi.passwordStatus().then(setPasswordDialog)}
+        onOpenLanguage={() => void openLanguageDialog()}
         onExportPdf={() => void exportPdf()}
         onPrint={(dest) => {
           setPrintDlgInitialDest(dest)
@@ -5191,6 +5203,17 @@ export function App() {
           currentSlide={current}
           onInsert={(keys) => void insertZooms(zoomDialog, keys)}
           onClose={() => setZoomDialog(null)}
+        />
+      )}
+
+      {languageDialog && (
+        <LanguageDialog
+          initial={languageDialog}
+          onApply={(scope, tag) => {
+            setLanguageDialog(null)
+            void applyTextLanguage(ctxRef.current, scope, tag)
+          }}
+          onClose={() => setLanguageDialog(null)}
         />
       )}
 

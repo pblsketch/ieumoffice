@@ -33,6 +33,7 @@ import type {
   PictureRenderNode,
   GroupRenderNode,
 } from '@genoffice/pptx-render'
+import { isMirrored } from '@genoffice/pptx-render'
 import { boxPivotProps, fillToKonva, isConnectorNode, isEditableText } from './konva-adapter'
 import { tableCellAtPoint, tableCellOverlayBox, tableLocalPointFromStage } from './table-hit'
 import {
@@ -2709,8 +2710,8 @@ function NodeView({
     const pos = g?.getStage()?.getPointerPosition()
     if (!g || !pos) return false
     const local = g.getAbsoluteTransform().copy().invert().point(pos)
-    // NodeBody counter-flips the text, so mirror the point back into text coordinates
-    const p = { x: box.flipH ? box.w - local.x : local.x, y: box.flipV ? box.h - local.y : local.y }
+    // NodeBody mirrors a flipped shape's text back, so the point goes the same way
+    const p = { x: isMirrored(box) ? box.w - local.x : local.x, y: local.y }
     const z = Math.max(zoom, 0.1)
     return textHitAtPoint(node as ShapeRenderNode, box, p, 4 / z, EDGE_GRIP_PX / z)
   }

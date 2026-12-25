@@ -24,6 +24,7 @@ import { readFile, writeFile, mkdir, open } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { animationItems } from './anim-targets'
 import { cleanupExpiredGeneratedPages } from './generated-page-temp'
 import { buildExportImagePaths } from './export-images'
 import {
@@ -118,7 +119,6 @@ import { ProjectStore } from '@genoffice/project-store'
 import {
   copyElementData,
   findGroupChild,
-  patchBodyPrAutofit,
   getElementLink,
   getSlideLinks,
   getRunLinks,
@@ -140,7 +140,6 @@ import {
   getSlideTransition,
   getSlideAdvanceTime,
   elementSpid,
-  getSlideAnimations,
   listEmbeddedFonts,
   openPptx,
   mergeSlideFromPptx,
@@ -164,18 +163,15 @@ import {
   type OpenedPptx,
   type Paragraph,
   type Slide,
-  type TextElement,
 } from '@genoffice/pptx-engine'
 import {
   buildRenderSlide,
-  layoutText,
-  makeViewport,
   EMU_PER_PX_96,
   imageDpiFromBytes,
   type RenderSlide,
-  type RenderTextLayout,
 } from '@genoffice/pptx-render'
 import { DEFAULT_PICTURE_DPI, pictureFrame } from './picture-frame'
+import { lastingRefs, refitBoxes } from './refit-boxes'
 import { refineComplexWidths, shapedMetricsReady } from './shaped-metrics'
 import { cfbKind, isCfbHeader } from './cfb-sniff'
 import {
@@ -243,6 +239,7 @@ import type {
   EditConnectorEndpointsOp,
   SetShapeGeometryOp,
   SetElementFontOp,
+  SetTextLanguageOp,
   SetElementParagraphFormatOp,
   FindReplaceOp,
   TableMergeIpcOp,
@@ -295,7 +292,8 @@ import type {
 import { DECK_LINK_PROTOCOLS } from '../shared/run-link'
 import { planSlideDuplicates, planSlideMoves } from '../shared/slide-selection'
 
-import { tm } from './i18n-main'
+import { tm, uiLangTag } from './i18n-main'
+import { textLanguageEdits } from './text-language'
 import { tiffToPng } from './tiff-decode'
 import {
   attachedIds,
@@ -306,6 +304,9 @@ import {
   carryHistoryForReplacement,
   dialogParent,
   endHistoryBatch,
+  adoptDeckFonts,
+  deckFontsOf,
+  dropFontMetrics,
   getFontMetrics,
   hostWindowFor,
   resetFontMetrics,
@@ -334,7 +335,7 @@ import {
 } from './session-state'
 import { registerAiIpc, registerSlidesOnlyAiIpc } from './ai-ipc'
 import { followTemplateSelection, inheritTemplateSelection } from './template-selection-ipc'
-import { listPrivateFontFaces, getPrivateFontData, registerEmbeddedFonts } from './fonts'
+import { listPrivateFontFaces, getPrivateFontData, rejectPrivateFaces } from './fonts'
 import { listMetafileFonts } from './metafile-fonts'
 import { initFontStore, installLocalFontFiles } from './font-store'
 import { initTemplateFonts, registerTemplateFontsIpc } from './template-fonts'
@@ -1294,10 +1295,10 @@ async function writeDeckFile(
   })
 }
 
-/** Register the deck's usable embedded fonts before layout; new faces invalidate cached metrics. */
+/** Register the deck's usable embedded fonts before layout. */
 function adoptEmbeddedFonts(opened: OpenedPptx): void {
   try {
-    if (registerEmbeddedFonts(listEmbeddedFonts(opened.archive))) resetFontMetrics()
+    adoptDeckFonts(opened, listEmbeddedFonts(opened.archive))
   } catch {
     // Embedded fonts are best-effort: a malformed fntdata must never block opening
   }
@@ -1305,7 +1306,7 @@ function adoptEmbeddedFonts(opened: OpenedPptx): void {
   // Office-private faces (Yu Gothic UI, MS PGothic…) on the renderer's private-font list before
   // the EMF/WMF previews rasterize.
   try {
-    const metrics = getFontMetrics()
+    const metrics = getFontMetrics(opened)
     for (const f of listMetafileFonts(opened.archive))
       metrics.displayFamily?.({
         fontFamily: f.family,
@@ -1366,7 +1367,7 @@ async function openAndBuild(
   const { bytes, recovered } = await recoveredOpenBytes(
     wc.id,
     path,
-    raw.length === 0 ? await createBlankPptx() : new Uint8Array(raw),
+    raw.length === 0 ? await createBlankPptx({ lang: uiLangTag() }) : new Uint8Array(raw),
     unlocked?.password,
   )
   await shapedMetricsReady() // Lay out only after complex-script shaped metrics are ready, avoiding an init race falling back to estimation
@@ -1398,7 +1399,11 @@ async function openAndBuild(
   slidesOpenedHook?.(wc, path)
   let slides = buildAllRenderSlides(opened, fitWidthPx)
   // If the first layout pass had complex-script misses (Arabic/Thai etc.), re-lay out once with renderer-measured widths
-  if (await refineComplexWidths(wc)) slides = buildAllRenderSlides(opened, fitWidthPx)
+  // (or it would not load a face the text was measured with)
+  const refused = (srcs: string[]): void => {
+    if (rejectPrivateFaces(srcs, deckFontsOf(opened))) dropFontMetrics()
+  }
+  if (await refineComplexWidths(wc, refused)) slides = buildAllRenderSlides(opened, fitWidthPx)
   if (recovered) {
     // An open shows the deck as clean; the deck-changed message right after it
     // makes the renderer ask the session, which answers "unsaved".
@@ -1474,12 +1479,6 @@ function deckDefaultFont(opened: OpenedPptx): string | undefined {
   }
 }
 
-function findEl(slide: Slide, sourceId: string): TextElement | undefined {
-  const el = slide.elements.find((e) => matchesElementRef(e, sourceId))
-  if (el && (el.type === 'text' || el.type === 'shape')) return el as TextElement
-  return undefined
-}
-
 // The single funnel for non-dry transactions in this module: every applied
 // batch lands in the session's op journal (collab groundwork).
 function journaledTxn(
@@ -1495,6 +1494,16 @@ function journaledTxn(
   return r
 }
 
+/** Ops that change the text of a box or the room it has. */
+const REFIT_OPS = new Set([
+  'setText',
+  'setFont',
+  'setParagraphFormat',
+  'setTextBodyProps',
+  'setTransform',
+  'addElement',
+  'addSmartArt',
+])
 /**
  * AI batch surface core, shared by the `slides:apply-txn` IPC handler and the
  * shell's MCP slides bridge (one implementation so both stay behaviorally
@@ -1541,8 +1550,8 @@ export function applySessionTxn(session: Session, req: ApplyTxnOp): ApplyTxnResu
   // close could discard the edit. Element-level ops set their own flags; this
   // covers the archive-only ones.
   markMetaDirty(session)
-  // Post-pass mirroring the dedicated shims (autofit/reparse are render concerns and live
-  // outside the executor): text ops get autofit resize + fontScale write-back, level changes
+  // Post-pass mirroring the dedicated shims (refitting and reparsing are render concerns and
+  // live outside the executor): boxes whose text or room changed are refitted, level changes
   // materialize, and XML-patching ops reparse the page so the final render reflects them.
   // Slides are re-found by the executor-stamped durable id: a numeric target.slide drifts
   // when a later structural op (deleteSlide/moveSlide/duplicateSlide) shifts pages.
@@ -1561,11 +1570,7 @@ export function applySessionTxn(session: Session, req: ApplyTxnOp): ApplyTxnResu
       renderedByIdx.delete(idx)
       continue
     }
-    const id = o.target?.el
-    if (!id || o.group) continue
-    if (o.op !== 'setText' && o.op !== 'setFont' && o.op !== 'setParagraphFormat') continue
-    if (o.op === 'setText' && (rec.after as { levelDirty?: boolean } | undefined)?.levelDirty)
-      continue
+    if (!REFIT_OPS.has(o.op)) continue
     if (
       o.op === 'setParagraphFormat' &&
       (o.format as { indentDelta?: number } | undefined)?.indentDelta
@@ -1574,10 +1579,16 @@ export function applySessionTxn(session: Session, req: ApplyTxnOp): ApplyTxnResu
       renderedByIdx.delete(idx)
       continue
     }
-    let rendered = renderedByIdx.has(idx) ? renderedByIdx.get(idx)! : rebuildSlide(session, idx)
-    rendered = applyAutofitResize(session, idx, id, rendered)
-    rendered = syncAutofitScale(session, idx, id, rendered)
-    renderedByIdx.set(idx, rendered)
+    const rendered = renderedByIdx.has(idx) ? renderedByIdx.get(idx)! : rebuildSlide(session, idx)
+    const refs = [o.target?.el, ...(rec.created ?? [])].filter((ref) => ref != null)
+    renderedByIdx.set(
+      idx,
+      refitBoxes(session, idx, refs, rendered, {
+        ...(o.group ? { groupId: String(o.group) } : {}),
+        // a box an op gives a size keeps it, and its text is made to fit
+        ...(o.op === 'setTransform' || o.op.startsWith('add') ? { only: 'shrink' } : {}),
+      }),
+    )
   }
   return {
     applied: true,
@@ -1591,108 +1602,6 @@ export function applySessionTxn(session: Session, req: ApplyTxnOp): ApplyTxnResu
     ...(r.failures?.length ? { failures: compact(r.failures) } : {}),
     slides: buildAllRenderSlides(session.opened, session.fitWidthPx),
   }
-}
-
-/**
- * spAutoFit (autofit='resize', "resize shape to fit text"): after a text change, the box height
- * grows/shrinks with the content and is written back to cy; a wrap="none" body (PowerPoint's
- * click-to-type text box) also follows its widest line in cx. rendered = the rebuilt result
- * after this change; when the size changed, update the transform and rebuild once more.
- * Top-level elements only (group children use a different coordinate system, skip).
- */
-function applyAutofitResize(
-  session: Session,
-  slideIndex: number,
-  sourceId: string,
-  rendered: RenderSlide | null,
-): RenderSlide | null {
-  if (!rendered) return rendered
-  const slide = session.opened.deck.slides[slideIndex]
-  const el = slide ? findEl(slide, sourceId) : undefined
-  if (!el?.text || el.text.autofit !== 'resize') return rendered
-  const node = rendered.nodes.find((n) => n.sourceId === el.id)
-  if (!node || (node.type !== 'shape' && node.type !== 'text') || !node.text) return rendered
-  const text = node.text
-  const needH = text.contentHeight + text.insets.t + text.insets.b
-  const needW = !text.wrap && !text.vert ? nowrapContentWidth(text) : node.box.w
-  if (Math.abs(needH - node.box.h) < 1 && Math.abs(needW - node.box.w) < 1) return rendered
-  const baseWidthPx = session.opened.deck.size.cx / EMU_PER_PX_96
-  const scale = session.fitWidthPx / baseWidthPx
-  const toEmu = (px: number) => Math.max(Math.round((px / scale) * EMU_PER_PX_96), 1)
-  // A nowrap box grows around its alignment: right-aligned text keeps the right edge, centered keeps the center
-  const align = text.lines[0]?.align
-  const shiftX =
-    align === 'right' ? node.box.w - needW : align === 'center' ? (node.box.w - needW) / 2 : 0
-  el.transform = {
-    ...el.transform,
-    offset: {
-      ...el.transform.offset,
-      x: el.transform.offset.x + Math.round((shiftX / scale) * EMU_PER_PX_96),
-      cx: toEmu(needW),
-      cy: toEmu(needH),
-    },
-  }
-  el.dirtyTransform = true
-  return rebuildSlide(session, slideIndex)
-}
-
-/** Box width a nowrap body needs: widest laid-out line plus the insets (an empty body keeps the insets alone). */
-function nowrapContentWidth(text: RenderTextLayout): number {
-  let left = Infinity
-  let right = -Infinity
-  for (const line of text.lines)
-    for (const run of line.runs) {
-      left = Math.min(left, run.x)
-      right = Math.max(right, run.x + run.widthPx)
-    }
-  const content = right > left ? right - left : 0
-  return content + text.insets.l + text.insets.r
-}
-
-/**
- * normAutofit fontScale write-back: when the shrink ratio the layout actually used after a text
- * edit (≤ the stored cap, shrink-only) differs from the stored model value, sync the model and
- * patch the bodyPr attribute — only then does PowerPoint show the same size on open.
- * Triggered only by text edits (resize gestures do not write: the layout cap locks the stored
- * value, and writing back during a gesture would ratchet one way); top-level elements only.
- */
-function syncAutofitScale(
-  session: Session,
-  slideIndex: number,
-  sourceId: string,
-  rendered: RenderSlide | null,
-): RenderSlide | null {
-  if (!rendered) return rendered
-  const slide = session.opened.deck.slides[slideIndex]
-  const el = slide ? findEl(slide, sourceId) : undefined
-  if (!el?.text || el.text.autofit !== 'shrink') return rendered
-  const node = rendered.nodes.find((n) => n.sourceId === el.id)
-  if (!node || (node.type !== 'shape' && node.type !== 'text') || !node.text) return rendered
-  // The plain render honors the stored fontScale as-is (PowerPoint-on-open semantics);
-  // after a text edit, re-run the layout with the autofit ladder enabled to find the
-  // ratio PowerPoint would now use (still capped at the stored value).
-  const refit = layoutText({
-    body: el.text,
-    boxWidthPx: node.box.w,
-    boxHeightPx: node.box.h,
-    metrics: getFontMetrics(),
-    vp: makeViewport(session.opened.deck.size, session.fitWidthPx),
-    refitAutofit: true,
-  })
-  const effective = refit.fontScale
-  const effectiveRed = refit.lnSpcReduction ?? 0
-  if (
-    Math.abs(effective - (el.text.fontScale ?? 1)) < 0.005 &&
-    Math.abs(effectiveRed - (el.text.lnSpcReduction ?? 0)) < 0.005
-  )
-    return rendered
-  el.text.fontScale = effective
-  if (effectiveRed) el.text.lnSpcReduction = effectiveRed
-  else delete el.text.lnSpcReduction
-  el.anchor.originalXml = patchBodyPrAutofit(el.anchor.originalXml, effective, effectiveRed)
-  slide!.structureDirty = true
-  // The render above used the pre-edit stored scale; redo it at the written-back value
-  return rebuildSlide(session, slideIndex) ?? rendered
 }
 
 /** Legacy fixed color schemes (AI tools/old files still pass these keys; kept as fallback). */
@@ -1831,17 +1740,22 @@ export function registerSlidesIpc(): void {
     }
   })
 
-  ipcMain.handle('slides:private-font-faces', () => listPrivateFontFaces())
-  ipcMain.handle('slides:private-font-data', (_e, id: string) => getPrivateFontData(id))
+  const fontsAt = (e: Electron.IpcMainInvokeEvent) => deckFontsOf(sessions.get(e.sender.id)?.opened)
+  ipcMain.handle('slides:private-font-faces', (e) => listPrivateFontFaces(fontsAt(e)))
+  ipcMain.handle('slides:private-font-data', (e, id: string) => getPrivateFontData(id, fontsAt(e)))
+  ipcMain.handle('slides:private-font-rejected', (e, srcs: string[]) => {
+    if (!rejectPrivateFaces(srcs, fontsAt(e))) return
+    dropFontMetrics()
+    layOutAgain()
+  })
 
   initFontStore()
   initTemplateFonts()
   registerTemplateFontsIpc()
   registerTemplateCoverIpc()
-  // Fonts changed (local install): rebuild every open session with a fresh
-  // registry and push the relaid-out slides + a re-sync ping to all attached windows.
-  const afterFontsChanged = (): void => {
-    resetFontMetrics()
+  // Fonts changed: rebuild every open session and push the relaid-out slides + a re-sync ping
+  // to all attached windows.
+  const layOutAgain = (): void => {
     const seen = new Set<Session>()
     for (const [wcId, session] of sessions) {
       if (seen.has(session)) continue
@@ -1855,6 +1769,11 @@ export function registerSlidesIpc(): void {
       void wcId
     }
     for (const wc of webContents.getAllWebContents()) wc.send('slides:fonts-changed')
+  }
+  // Local install: a fresh registry finds the new files
+  const afterFontsChanged = (): void => {
+    resetFontMetrics()
+    layOutAgain()
   }
   ipcMain.handle('slides:font-install-local', async () => {
     const r = await showOpenDialogWithMemory(dialog, dialogParent(), {
@@ -1986,6 +1905,8 @@ export function registerSlidesIpc(): void {
   ipcMain.handle('slides:edit-text', (e, op: EditTextOp) => {
     const session = sessions.get(e.sender.id)
     if (!session) return null
+    // A change of level reparses the slide inside the op
+    const refs = lastingRefs(session.opened.deck.slides[op.slideIndex], [op.sourceId])
     pushHistory(session)
     const r = journaledTxn(session, 'edit', {
       ops: [
@@ -2001,15 +1922,9 @@ export function registerSlidesIpc(): void {
       session.undoStack.pop()
       return null
     }
-    const levelDirty = (r.records?.[0]?.after as { levelDirty?: boolean } | undefined)?.levelDirty
-    if (op.groupId || levelDirty) return rebuildSlide(session, op.slideIndex)
-    const rendered = applyAutofitResize(
-      session,
-      op.slideIndex,
-      op.sourceId,
-      rebuildSlide(session, op.slideIndex),
-    )
-    return syncAutofitScale(session, op.slideIndex, op.sourceId, rendered)
+    return refitBoxes(session, op.slideIndex, refs, rebuildSlide(session, op.slideIndex), {
+      groupId: op.groupId,
+    })
   })
 
   // Shim over the canonical setFont op: one per_op transaction covers the whole
@@ -2044,12 +1959,33 @@ export function registerSlidesIpc(): void {
       session.undoStack.pop() // All non-text elements (images etc.): nothing happened, pop the just-pushed history
       return null
     }
-    let rendered = rebuildSlide(session, op.slideIndex)
-    for (const id of op.sourceIds) {
-      rendered = applyAutofitResize(session, op.slideIndex, id, rendered)
-      rendered = syncAutofitScale(session, op.slideIndex, id, rendered)
+    return refitBoxes(session, op.slideIndex, op.sourceIds, rebuildSlide(session, op.slideIndex), {
+      groupId: op.groupId,
+    })
+  })
+
+  ipcMain.handle('slides:set-text-language', (e, op: SetTextLanguageOp) => {
+    const session = sessions.get(e.sender.id)
+    if (!session) return null
+    const { slides } = session.opened.deck
+    const edits = textLanguageEdits(slides, op)
+    if (!edits.length) return null
+    const touched = new Set(edits.map((edit) => edit.target!.slide as number))
+    pushHistory(session)
+    // per_op keeps a copy of the slide for every edit: only when one object will not take it
+    const all = journaledTxn(session, 'edit', { ops: edits })
+    if (
+      !all.applied &&
+      !journaledTxn(session, 'edit', { isolation: 'per_op', ops: edits }).applied
+    ) {
+      session.undoStack.pop()
+      return null
     }
-    return rendered
+    return buildSlideUpdate(
+      session,
+      slides.map((s) => s.path),
+      [...touched],
+    )
   })
 
   // Shim over the canonical setParagraphFormat op (same per_op selection semantics as setFont).
@@ -2089,15 +2025,13 @@ export function registerSlidesIpc(): void {
     }
     if (op.indentDelta) {
       // Level changes affect inherited defaults; bake into bytes then reparse
+      const refs = lastingRefs(session.opened.deck.slides[op.slideIndex], op.sourceIds)
       materializeSlide(session.opened, op.slideIndex)
-      return rebuildSlide(session, op.slideIndex)
+      return refitBoxes(session, op.slideIndex, refs, rebuildSlide(session, op.slideIndex))
     }
-    let rendered = rebuildSlide(session, op.slideIndex)
-    for (const id of op.sourceIds) {
-      rendered = applyAutofitResize(session, op.slideIndex, id, rendered)
-      rendered = syncAutofitScale(session, op.slideIndex, id, rendered)
-    }
-    return rendered
+    return refitBoxes(session, op.slideIndex, op.sourceIds, rebuildSlide(session, op.slideIndex), {
+      groupId: op.groupId,
+    })
   })
 
   // px→EMU (inverting the viewport scale) for one setTransform. In-group editing: the
@@ -2157,6 +2091,15 @@ export function registerSlidesIpc(): void {
     // transformPreview (later frames would skip pushHistory and the eventual commit
     // would lose its undo step) and must not clear the redo stack.
     if (runTxn(session.opened, { dryRun: true, ops: [payload] }).failures?.length) return null
+    const sizeOf = (): string => {
+      const s = session.opened.deck.slides[op.slideIndex]
+      const el = op.groupId
+        ? s && findGroupChild(s, op.groupId, resolveGroupChildId(s, op.groupId, op.sourceId))?.child
+        : s?.elements.find((x) => matchesElementRef(x, op.sourceId))
+      return el ? `${el.transform.offset.cx}x${el.transform.offset.cy}` : ''
+    }
+    // The preview frames of a gesture have already put the new size into the model
+    const before = session.transformPreview ? '' : sizeOf()
     // Undo semantics for preview gestures: one whole drag = one undo step.
     // The first preview pushes a pre-gesture snapshot; later previews and the final commit do not.
     let pushed = false
@@ -2193,7 +2136,9 @@ export function registerSlidesIpc(): void {
       }
       return null
     }
-    return rebuildSlide(session, op.slideIndex)
+    const rendered = rebuildSlide(session, op.slideIndex)
+    if (op.preview || sizeOf() === before) return rendered
+    return refitBoxes(session, op.slideIndex, [op.sourceId], rendered, { groupId: op.groupId })
   })
 
   // Escape mid-resize: the preview frames live in the model and their undo snapshot is the
@@ -2304,19 +2249,12 @@ export function registerSlidesIpc(): void {
       return { error: r.failures?.[0]?.error ?? 'the transaction could not be applied' }
     }
     let rendered = rebuildSlide(session, op.slideIndex)
-    for (const rec of r.records ?? []) {
-      const o = rec.op
-      const id = o.target?.el
-      if (!id || o.group || !rendered) continue
-      if (o.op === 'setText') {
-        // Level changes rematerialized inside the op; autofit would fight the reparse
-        if ((rec.after as { levelDirty?: boolean } | undefined)?.levelDirty) continue
-        rendered = applyAutofitResize(session, op.slideIndex, id, rendered)
-        rendered = syncAutofitScale(session, op.slideIndex, id, rendered)
-      } else if (o.op === 'setFont' || o.op === 'setParagraphFormat') {
-        rendered = applyAutofitResize(session, op.slideIndex, id, rendered)
-        rendered = syncAutofitScale(session, op.slideIndex, id, rendered)
-      }
+    for (const { op: o } of r.records ?? []) {
+      if (o.op !== 'setText' && o.op !== 'setFont' && o.op !== 'setParagraphFormat') continue
+      if (!o.target?.el) continue
+      rendered = refitBoxes(session, op.slideIndex, [o.target.el], rendered, {
+        ...(o.group ? { groupId: String(o.group) } : {}),
+      })
     }
     return rendered ? { slide: rendered } : null
   })
@@ -2612,7 +2550,7 @@ export function registerSlidesIpc(): void {
           defaultFont: deckDefaultFont(shared.opened),
         }
       }
-      const opened = await openPptx(await createBlankPptx())
+      const opened = await openPptx(await createBlankPptx({ lang: uiLangTag() }))
       // the renderer's saved default size; anything a .pptx cannot store keeps the template
       const side = (v: unknown): v is number =>
         typeof v === 'number' && Number.isInteger(v) && v >= 914400 && v <= 51206400
@@ -3285,7 +3223,7 @@ export function registerSlidesIpc(): void {
     return buildRenderSlide(me.slide, session.opened.deck.size, {
       fitWidthPx: session.fitWidthPx,
       media: makeMediaResolver(session.opened),
-      metrics: getFontMetrics(),
+      metrics: getFontMetrics(session.opened),
     })
   }
 
@@ -3312,7 +3250,7 @@ export function registerSlidesIpc(): void {
       const rendered = buildRenderSlide(slide, session.opened.deck.size, {
         fitWidthPx,
         media: makeMediaResolver(session.opened),
-        metrics: getFontMetrics(),
+        metrics: getFontMetrics(session.opened),
       })
       items.push({ partPath: p.partPath, kind: p.kind, name: p.name, slide: rendered })
       if (!session.masterEdit) session.masterEdit = { partPath: p.partPath, slide }
@@ -4029,17 +3967,9 @@ export function registerSlidesIpc(): void {
         ],
       })
       if (!r) return null
-      // Autofit must take effect immediately on toggle, not only on the next text edit:
-      // 'resize' fits the shape height to the content now, 'shrink' runs the ladder and
-      // writes the used fontScale back into bodyPr (a bare <a:normAutofit/> opens at
-      // 100% in PowerPoint). Insets/wrap/vert changes re-fit under the same rules.
-      const rendered = applyAutofitResize(
-        session,
-        op.slideIndex,
-        op.sourceId,
-        rebuildSlide(session, op.slideIndex),
-      )
-      return syncAutofitScale(session, op.slideIndex, op.sourceId, rendered)
+      // Autofit takes effect as soon as it is chosen, not at the next text edit; insets, wrapping
+      // and direction change the room text has, so they refit the box too
+      return refitBoxes(session, op.slideIndex, [op.sourceId], rebuildSlide(session, op.slideIndex))
     },
   )
 
@@ -4684,8 +4614,8 @@ export function registerSlidesIpc(): void {
       session.undoStack.pop()
       return { error: r.failures?.[0]?.error ?? 'applyTheme failed' }
     }
-    const after = r.records![0]!.after as { patched: number; remapped: number }
-    if (after.patched === 0 && after.remapped === 0) {
+    const after = r.records![0]!.after as { patched: number }
+    if (after.patched === 0) {
       // Nothing matched the spec; the op only baked pending edits — not an undo step
       session.undoStack.pop()
       return null
@@ -4747,11 +4677,6 @@ export function registerSlidesIpc(): void {
     const session = sessions.get(e.sender.id)
     const slide = session?.opened.deck.slides[slideIndex]
     if (!slide) return []
-    const bySpid = new Map<number, (typeof slide.elements)[number]>()
-    for (const el of slide.elements) {
-      const spid = elementSpid(el)
-      if (spid != null && !bySpid.has(spid)) bySpid.set(spid, el)
-    }
     const typeLabel: Record<string, string> = {
       text: tm('labelTextBox'),
       shape: tm('labelShape'),
@@ -4761,25 +4686,7 @@ export function registerSlidesIpc(): void {
       chart: tm('labelChart'),
       passthrough: tm('labelObject'),
     }
-    const out: AnimationItem[] = []
-    for (const a of getSlideAnimations(slide)) {
-      const el = bySpid.get(a.spid)
-      if (!el) continue // Leftover animations whose target shape was deleted are not echoed back
-      out.push({
-        sourceId: el.id,
-        targetName: el.name || typeLabel[el.type] || tm('labelObject'),
-        effect: a.effect,
-        trigger: a.trigger,
-        durationMs: a.durationMs,
-        delayMs: a.delayMs,
-        // a modelled directional effect carries its own direction; a top wipe must not
-        // come back to the player as a bare 'wipe' and play bottom-up
-        ...(a.direction != null ? { direction: a.direction } : {}),
-        ...(a.motionPath != null ? { motionPath: a.motionPath } : {}),
-        ...(a.paragraph != null ? { paragraph: a.paragraph } : {}),
-      })
-    }
-    return out
+    return animationItems(slide, (el) => el?.name || typeLabel[el?.type ?? ''] || tm('labelObject'))
   })
 
   // Pairing keys for Morph transitions: sourceId changes on every reparse, so match across pages by cNvPr id/name

@@ -15,6 +15,7 @@ import {
   parseClrMap,
   parseTheme,
   resolveSchemeColor,
+  type EmbeddedFontFace,
   type OpenedPptx,
   type Slide,
   type SlideElement,
@@ -25,7 +26,7 @@ import {
   type FontMetricsProvider,
   type RenderSlide,
 } from '@genoffice/pptx-render'
-import { createSystemFontMetrics, resetFontRegistry } from './fonts'
+import { createSystemFontMetrics, deckFontsFrom, resetFontRegistry, type DeckFonts } from './fonts'
 import { tiffToPng } from './tiff-decode'
 import { neutralizeJpegOrientation } from './jpeg-orientation'
 import { displayMime } from './media-mime'
@@ -450,17 +451,39 @@ export function dialogParent(): BrowserWindow | undefined {
 
 // ── RenderSlide rebuild helpers ─────────────────────────────────────────
 
-/** Precise system-font metrics (lazily built, shared process-wide; unmatched fonts fall back to heuristics per run). */
+/** Embedded faces by the package they came in, which a deck keeps when it is read again */
+const deckFonts = new WeakMap<OpenedPptx['archive'], DeckFonts>()
+
+/** Makes a deck's embedded faces known; before its first layout. */
+export function adoptDeckFonts(opened: OpenedPptx, faces: EmbeddedFontFace[]): void {
+  if (faces.length) deckFonts.set(opened.archive, deckFontsFrom(faces))
+}
+
+export const deckFontsOf = (opened: OpenedPptx | undefined): DeckFonts | undefined =>
+  opened && deckFonts.get(opened.archive)
+
+/** Precise system-font metrics (lazily built, shared process-wide; unmatched fonts fall back to
+ *  heuristics per run), and those of the decks that bring faces of their own. */
 let fontMetrics: FontMetricsProvider | null = null
-export function getFontMetrics(): FontMetricsProvider {
-  if (!fontMetrics) fontMetrics = createSystemFontMetrics()
-  return fontMetrics
+let deckMetrics = new WeakMap<DeckFonts, FontMetricsProvider>()
+export function getFontMetrics(opened?: OpenedPptx): FontMetricsProvider {
+  const own = deckFontsOf(opened)
+  if (!own) return (fontMetrics ??= createSystemFontMetrics())
+  let metrics = deckMetrics.get(own)
+  if (!metrics) deckMetrics.set(own, (metrics = createSystemFontMetrics(own)))
+  return metrics
+}
+
+/** Text has to be measured anew: a face it was measured with is no longer used. */
+export function dropFontMetrics(): void {
+  fontMetrics = null
+  deckMetrics = new WeakMap()
 }
 
 /** Drop the cached metrics (and its font registry) after the user font store changes. */
 export function resetFontMetrics(): void {
   resetFontRegistry()
-  fontMetrics = null
+  dropFontMetrics()
 }
 
 export function buildAllRenderSlides(opened: OpenedPptx, fitWidthPx: number): RenderSlide[] {
@@ -468,7 +491,7 @@ export function buildAllRenderSlides(opened: OpenedPptx, fitWidthPx: number): Re
     buildRenderSlide(s, opened.deck.size, {
       fitWidthPx,
       media: makeMediaResolver(opened, s.path),
-      metrics: getFontMetrics(),
+      metrics: getFontMetrics(opened),
       slideNo: i + 1,
     }),
   )
@@ -670,7 +693,7 @@ export function rebuildSlide(session: Session, slideIndex: number): RenderSlide 
   return buildRenderSlide(slide, session.opened.deck.size, {
     fitWidthPx: session.fitWidthPx,
     media: makeMediaResolver(session.opened, slide.path),
-    metrics: getFontMetrics(),
+    metrics: getFontMetrics(session.opened),
     slideNo: slideIndex + 1,
   })
 }
@@ -686,7 +709,7 @@ export function rebuildSlideWithReparse(session: Session, slideIndex: number): R
   return buildRenderSlide(fresh, session.opened.deck.size, {
     fitWidthPx: session.fitWidthPx,
     media: makeMediaResolver(session.opened, fresh.path),
-    metrics: getFontMetrics(),
+    metrics: getFontMetrics(session.opened),
     slideNo: slideIndex + 1,
   })
 }

@@ -26,7 +26,7 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`가 zip 전체를 �
 - 예산을 넘는 입력은 버리지 않고 원본 바이트를 지닌 `passthrough`로 남긴다: 그룹 중첩 64단계, 한 슬라이드의 도형 10,000개. 그 밖의 상한은 차트 점 1,048,576개·계열 256개, chartEx 점 10,000개, 글자 크기 1pt 이상 4000pt 이하, 표 삽입 75×75다. 슬라이드 id는 256 이상 2147483647 이하에서만 낸다.
 - 관계 대상은 `resolveTarget`으로만 푼다. 스킴이 붙은 대상과 디코딩할 수 없는 대상은 빈 경로가 된다.
 - 자원 정리는 관계를 따라간다. 도형 하나가 그림을 안 쓰게 됐다고 파트를 지우지 않는다. 복제된 슬라이드가 같은 대상을 가리킬 수 있다. 먼저 쓰이지 않는 관계만 끊고, 그 결과 아무 데서도 닿지 않는 파트만 지운다.
-- 기본 진입점은 Node 전용이다(`node:crypto`, `Buffer`). 렌더러가 가져가는 것은 하위 경로 `./custgeom`, `./table-grid`, `./identity`, `./named-action`, `./background-promote`뿐이다. 이 파일들과 그 import 사슬에 Node 의존을 들이면 브라우저 빌드가 깨진다.
+- 기본 진입점은 Node 전용이다(`node:crypto`, `Buffer`). 렌더러가 가져가는 것은 `package.json`의 `exports`에 적힌 하위 경로(`./custgeom`, `./table-grid`, `./identity`, `./anim-presets`, `./transition-kinds`, `./chart-subkind` 등)뿐이다. 이 파일들과 그 import 사슬에 Node 의존을 들이면 브라우저 빌드가 깨진다. 하위 경로를 더하면 이 패키지를 소스로 묶는 설정(`apps/slides`의 `electron.vite.config.ts`·`vitest.config.ts`·`tsconfig.json`, `packages/pptx-ops`·`pptx-render`·`pipelines`의 `vitest.config.ts`)에도 별칭을 더한다.
 - `@genoffice/agent-core`에서는 `redact-range` 하위 경로만 import한다. 그 패키지의 기본 진입점은 Electron에 닿는다.
 - `src/vendor/`는 가져온 원본과 바이트가 같아야 한다.
 - 엔진 동작은 원본(GenOffice)의 수정이 병합될 때만 바뀐다. 파일 이동, 재포맷, 이름 변경을 하지 않는다. 예외는 아래 "원본과 다른 점"에 적은 것뿐이고, 더할 때는 사람이 정한다.
@@ -35,23 +35,34 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`가 zip 전체를 �
 
 - 의미 파싱(fast-xml-parser)과 바이트 위치 잡기(`scanSlide`)가 따로 돌고, 최상위 도형 순서로 일대일 대응한다. `spTree` 머리의 `nvGrpSpPr`/`grpSpPr`는 도형이 아니라 `bodyPrefix`에 들어간다.
 - `passthrough`는 모델이 다루지 않는 요소다. 표시용 미리보기만 싣고 원본 바이트로 저장한다.
-- 텍스트 패치는 두 갈래다. 모델과 XML의 런 수가 같으면 각 `a:t`만 제자리에서 고치고, 다르면 `rebuildTxBody`가 `a:txBody`를 모델에서 새로 만든다. 뒤쪽 경로에서는 모델이 싣지 않은 것이 사라진다. 런에 새 속성을 추가할 때는 파싱·모델·생성 세 곳을 함께 고쳐야 하는 이유다. 문단 속성 패치(`dirtyPPr`)도 문단 수가 어긋나면 전체 재생성으로 떨어진다.
+- **고친 글은 온 자리의 바이트에서 다시 쓴다(`text-source.ts`).** 편집하기 전에 `traceElementText`(표의 칸은 `traceTableCellText`)가 문단과 런마다 원본 XML의 자리를 적어 두고, 저장할 때 거기서 시작한다. 손대지 않은 문단은 바이트 그대로 나가고, 바뀐 런은 원래 `a:rPr`에서 바뀐 속성만 고친다. 그래서 모델이 싣지 않는 글자 효과, 색 변형, 확장이 남는다. 출처가 없는 글만 모델에서 만든다. **글을 바꾸는 길을 새로 내면 먼저 이 함수를 부른다.** 부르지 않으면 런 수가 달라졌을 때 `rebuildTxBody`가 상자 전체를 모델에서 새로 만들고, 모델에 없는 것은 사라진다. 런에 새 속성을 더할 때 파싱·모델·생성 세 곳을 함께 고치는 것은 그대로다.
+- **런이 그려지는 글꼴은 읽을 때 정한다.** 런 하나는 라틴 글꼴과 동아시아 글꼴을 따로 가리키고, 무엇이 `fontFamily`이고 무엇이 `latinFamily`·`eaFamily`·`symFamily`인지는 글자의 종류가 정한다. 라틴 글에 한글을 넣으면 런이 다른 글꼴로 옮겨 간다. `run-faces.ts`의 `settleRunFaces`가 저장될 모양을 다시 읽어 그 글꼴을 고른다. 저장하고 다시 열었을 때와 화면이 같아야 하기 때문이다.
+- **테마 글꼴은 언어가 먼저 고른다(`resolveFontRef`).** 글의 언어(`altLang`이 `lang`보다 먼저, 둘은 따로 물려받는다)에 맞는 `<a:font script="Hang">` 같은 항목이 있으면 `<a:ea>`보다 앞선다. 글꼴이 어디에도 없으면 칸마다 테마의 본문 글꼴이다.
 - 저장은 세 함수가 한 묶음이다. `savePptx`는 결과 전체를 한 버퍼에 만들기 때문에 큰 덱에서 메모리 할당 실패로 죽는다. 디스크에 쓸 때는 스트리밍하는 `savePptxToFile`을 쓴다. 저장이 성공한 뒤에만 `commitSaved`를 불러 변경 표시를 비운다. 저장 도중에 들어온 편집은 스냅샷과 달라서 표시가 남고 다음 저장에 실린다.
 - JSZip의 스트림 오류는 반환된 promise가 아니라 스트림의 `error` 이벤트로 나온다. 처리하지 않으면 잡히지 않은 예외로 프로세스가 죽는다.
-- 저장할 때마다 `stripStaleEmbeddedFonts`가 돈다. 내장 글꼴 서브셋은 늘릴 수 없어서, 편집으로 서브셋에 없는 글자가 들어간 face는 떼어 낸다. 그대로 두면 서브셋을 엄격히 따르는 뷰어에서 글자가 보이지 않는다. 손대지 않은 덱은 영향이 없다.
+- `listEmbeddedFonts`는 내장 글꼴을 풀지 않고 부품만 돌려준다. 푸는 일(`eotToSfnt`)은 쓰는 쪽이 필요할 때 한다. 큰 한글 글꼴은 하나에 1초가 걸린다. 압축 묶음이 16MB를 넘는 글꼴은 PowerPoint도 읽지 못하므로 거절한다(`vendor/mtx/README.md`).
+- 저장할 때마다 `stripStaleEmbeddedFonts`가 돈다. 내장 글꼴 서브셋은 늘릴 수 없어서, 편집으로 서브셋에 없는 글자가 들어간 face는 떼어 낸다. 그대로 두면 서브셋을 엄격히 따르는 뷰어에서 글자가 보이지 않는다. 다만 라틴 전용 글꼴(`sfntServesEastAsian`이 거짓)은 동아시아 글자를 넣어도 떼지 않는다. 그 글자는 어차피 다른 글꼴이 그린다. 손대지 않은 덱은 영향이 없다.
 - 요소 영속 id는 요소 자신의 `p:cNvPr` 안에서만 찾는다. `a16:creationId`가 있으면 `e_<GUID 앞 8자>`, 없으면 `e_<cNvPr id>`다. 그룹 조각에는 자식의 바이트가 들어 있어서 범위를 좁히지 않으면 그룹이 자식의 GUID를 물려받는다. GUID를 새긴 뒤에도 예전 `e_<cNvPr id>` 형태는 별칭으로 계속 통한다.
 - 레이아웃 관계를 잃은 손상된 슬라이드는 열기를 거부하지 않고 첫 마스터의 레이아웃으로 그린다. 가운데 제목 자리표시자가 있으면 제목 레이아웃, 아니면 첫 레이아웃이다.
 - 어두운 마스터는 색 이름을 바꿔 매핑한다(`clrMap`). 색을 풀기 전에 매핑부터 세운다.
 
 ## 원본과 다른 점
 
-원본을 받아올 때 아래 시험이 통과하는지 본다. 충돌이 나면 이 동작을 남긴다.
+2026-12-25에 원본 `61b91fd`(2026-12-24 스냅숏)와 맞췄다(결정 0274). 그때까지의 우리 수정 가운데 원본이 같은 일을 하게 된 것은 원본 것으로 바꿨고, 남은 것이 아래다. 원본을 받아올 때 아래 시험이 통과하는지 본다. 충돌이 나면 이 동작을 남긴다.
 
-- **강조 색·문자 간격의 제자리 패치(결정 0094).** `TextRun.highlightEdited`·`letterSpacingEdited`가 선 런만 `patchRunProps`가 `<a:highlight>`(채움·효과 뒤, 글꼴 앞)와 `spc`를 쓰거나 지운다. 런이 없던 `a:rPr`에 강조 색을 넣는 길도 같다. `ElementFontPatch`에 `highlight`(`null`은 지움)·`letterSpacingPt`(0·`null`은 표준)가 있다. 시험: `tests/run-highlight-spacing-visibility.test.ts`.
-- **도형 숨기기·이름(결정 0094).** `setElementHidden`·`setElementName`이 원본 조각의 첫 `p:cNvPr` 여는 태그에서 `hidden`·`name` 속성 하나만 바꾸고 `structureDirty`를 세운다. 숨기기 뒤의 모델은 부르는 쪽이 `materializeSlide`로 다시 읽는다. 시험: 같은 파일.
+- **쓰는 글에 언어 표시(`text-lang.ts`, 결정 0274).** PowerPoint는 글자가 아니라 런의 `lang`/`altLang`으로 줄을 나눈다. 그래서 이 앱이 새로 쓰는 글(새 도형·표, 편집, 찾아 바꾸기, 바닥글, 노트, 스마트아트)에는 PowerPoint에서 입력했을 때와 같은 표시를 넣는다. 한글이 있으면 `ko-KR`/`en-US`, 가나가 있으면 `ja-JP`/`en-US`, 로마자와 한자만 있으면 그 문단이나 덱의 언어(`deckTextLang`, `presentation.xml`의 `defPPr`)를 따른다. **파일에서 읽은 글에는 넣지 않는다.** 언어 표시가 없는 옛 덱의 한글이 글자 단위로 끊기는 것은 PowerPoint와 같은 결과다. 필드(날짜·쪽 번호)는 언어가 표시 형식까지 정하므로 건드리지 않는다. `createBlankPptx({ lang })`은 새 덱의 언어를 적는다. 시험: `tests/text-lang.test.ts`.
+- **고친 글의 출처 추적, 글꼴 고르기, 라틴 전용 내장 글꼴 지키기(결정 0277).** 위 "이 모듈의 방식"에 적은 것이 우리 것이다. 원본은 런 수가 달라지면 상자를 새로 쓴다. 시험: `tests/default-text-faces.test.ts`, `tests/embedded-fonts.test.ts`, `packages/pptx-ops/tests/settext-keeps-source.test.ts`·`typed-faces.test.ts`.
+- **규격 도형의 글 영역(`preset-text-rects.ts`, `text-rect.ts`).** 둥근 사각형, 원, 말풍선 안에서 글이 놓이는 자리를 규격(ECMA-376)의 도형 정의에서 옮긴 표로 셈한다. 조절점을 옮기면 따라간다. 시험: `tests/text-rect.test.ts`.
+- **본문 자리표시자의 글자 줄이기·단·글 방향·줄바꿈 여부를 배치와 마스터에서 물려받는다.** 오른쪽 여백(`marR`)도 왼쪽처럼 물려받는다. 시험: `tests/placeholder-text-flow.test.ts`, `tests/default-text-style.test.ts`.
+- **돌리거나 뒤집은 그룹을 풀어도 구성원이 제자리에 있다(`ungroupElement`).** 90도 단위가 아닌 각도와 배율이 걸린 그룹까지 PowerPoint와 같다.
+- **그림 보정은 `a:lum`만 읽고 쓴다.** 원본은 blip의 `imgProps` 확장에 든 밝기·대비를 읽어 그림에 건다. 그런데 그 확장이 있는 그림은 이미 보정된 채 저장돼 있고, PowerPoint는 열 때 그 값을 쓰지 않는다(값을 바꿔 넣어도 그림이 같다). 원본대로 하면 보정이 두 번 걸려 사진이 어두워진다. 시험: `tests/picture-format.test.ts`.
+- **2014 차트 확장(히스토그램·폭포·상자 수염·깔때기 등)은 파일에 든 PowerPoint의 그림을 함께 든다.** `ChartElement.savedPicture`가 `mc:Fallback`의 그림이고, `pptx-render`가 고치지 않은 차트를 이 그림으로 그린다. 구간·제목 낱말·레이블이 파일에 없어서 직접 그리면 PowerPoint와 달라진다. 차트를 고치거나 테마를 바꾸면 `dropSavedChartPictures`가 그림을 뺀다. 시험: `packages/pptx-render/tests/chartex-saved-picture.test.ts`.
+- **발표자 노트에서 손대지 않은 문단은 바이트 그대로 둔다.** `notes.ts`의 `patchNotesTxBody`가 문단을 맞대어 바뀐 문단만 고치고, 그 문단도 런의 서식을 이어받는다. 수식이 든 노트는 원본의 `getSlideNotesEquations`·`rewrittenAroundMath`를 쓴다.
+- **글을 바꿔도 서식이 남는다.** `a:rPr`가 없던 런에 "모델에 숨김" 표시를 넣는 길, 그라데이션 글의 채움, CRLF·CR 줄바꿈이 여기 든다(`generate.ts`).
+- **강조 색(결정 0094).** `TextRun.highlightEdited`가 선 런만 `patchRunProps`가 `<a:highlight>`(채움·효과 뒤, 글꼴 앞)를 쓰거나 지운다. `ElementFontPatch.highlight`는 `null`이면 지운다. 문자 간격은 원본 방식(`spc="0"`이 표준)을 쓴다. 시험: `tests/run-highlight-spacing-visibility.test.ts`.
 - **`buSzPct` `%` 표기와 빈 `<p:ph/>`·`<a:buAutoNum/>` 파싱.** `parse.ts`·`placeholder.ts`가 `<a:buSzPct val="100%"/>`를 `percentPoints()`로 읽어 0.1% 축소를 막고, `fast-xml-parser`가 `""`로 파싱하는 속성 없는 `<p:ph/>`·`<a:buAutoNum/>`을 `!== undefined`로 판정한다. 시험: `tests/bullet-percent-and-empty-ph.test.ts`.
 - **비어 있는 자기 placeholder는 형제 스타일을 빌리지 않는다.** `findStyleInMap`은 상속받는 placeholder(같은 idx)가 그 층에 있으면 lstStyle이 없어도 형제(같은 type의 다른 idx)로 넘어가지 않고 다음 층(마스터)으로 간다. 아무것도 정하지 않은 placeholder는 `entries`에 없으므로 `parsePlaceholderMap`이 `present`에 모든 placeholder를 따로 적는다. Keynote가 내보낸 pptx(본문 idx 1은 비어 있고 idx 21 소제목이 buNone)에서 글머리표가 사라지던 문제. 시험: `tests/placeholder-unstyled-own-entry.test.ts`.
-- **그룹 안쪽 도형에 붙은 연결선도 따라간다.** `updateConnectorsForMoved`가 그룹의 자손까지 연결 대상으로 찾고, 그룹의 `chOff`/`chExt` 배율·회전·뒤집기를 거쳐 슬라이드 좌표로 옮긴다. 배율 규칙은 `pptx-render`의 `buildGroup`·`placeTransform`과 같아야 한다. `chExt`가 0이거나 없으면 그룹 자신의 `ext`로 대신하고(배율이 걸린 그룹 안에서는 바깥 배율이 된다), 음수면 1:1이다. 90도 단위가 아닌 각도는 렌더러와 같은 근사다. 같은 `cNvPr` id가 겹치면 최상위 요소가 이긴다. 다시 놓는 것은 슬라이드 최상위의 연결선뿐이고, 그룹 안에 든 연결선은 그대로 둔다. 움직이지 않은 그룹 안쪽 도형에 붙은 끝은 파일의 위치를 지킨다. 시험: `tests/connector-follow-group.test.ts`.
+- **연결선의 끝은 도형이 그려지는 자리에 놓는다.** 연결선 따라가기 자체는 원본의 `connector-follow.ts`다. 우리 수정은 `drawnPoint`·`memberFrame`으로, 배율이 걸린 그룹 안쪽 도형의 자리를 렌더러와 같은 규칙으로 셈한다. 배율 규칙은 `pptx-render`의 `buildGroup`·`placeTransform`과 같아야 한다. `chExt`가 0이거나 없으면 그룹 자신의 `ext`로 대신하고(배율이 걸린 그룹 안에서는 바깥 배율이 된다), 음수면 1:1이다. 90도 단위가 아닌 각도는 렌더러와 같은 근사다. 같은 `cNvPr` id가 겹치면 최상위 요소가 이긴다. 시험: `tests/connector-follow-group.test.ts`.
 - **그룹 안쪽 도형의 위치·뒤집기를 XML에 쓸 수 없으면 실패로 알린다.** `editGroupChildTransform`·`flipGroupChild`는 고칠 xfrm 자리가 없으면(`p:xfrm` 없는 `graphicFrame`, 자기 xfrm이 없는 중첩 그룹 등) `false`를 돌려주고 모델·그룹 XML·`structureDirty`를 그대로 둔다. 전에는 모델만 바뀐 채 `true`였다. 이미 같은 값이라 XML이 그대로인 것은 성공이다. 시험: 같은 파일.
 
 ## 테스트

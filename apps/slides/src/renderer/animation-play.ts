@@ -11,6 +11,11 @@
  * around the Konva node (opacity/scale/rotation/offset/wipe clip) — a CSS approximation
  * matching one-to-one the OOXML effects the engine writes into the pptx.
  */
+import {
+  ANIM_PRESET_KINDS,
+  animPresetOf,
+  type AnimPresetKind,
+} from '@genoffice/pptx-engine/anim-presets'
 import type { AnimEffectKind, AnimationItem } from '../shared/ipc'
 
 export interface TimedAnim {
@@ -37,10 +42,26 @@ export function animGalleryItem(kind: AnimEffectKind): Pick<AnimationItem, 'effe
   return kind === 'wipeDown' ? { effect: 'wipe', direction: 'top' } : { effect: kind }
 }
 
+const PRESET_CLASS = { entr: 'entrance', emph: 'emphasis', exit: 'exit' } as const
+const PRESET_ONLY: ReadonlySet<string> = new Set(ANIM_PRESET_KINDS)
+
+/**
+ * The effect this app names, draws and plays in place of one of PowerPoint's presets it
+ * has no player for: the plainest of the same class. The item keeps its own effect, so
+ * the file does too.
+ */
+export function animStandIn(effect: AnimEffectKind): Exclude<AnimEffectKind, AnimPresetKind> {
+  if (!PRESET_ONLY.has(effect)) return effect as Exclude<AnimEffectKind, AnimPresetKind>
+  const cls = animPresetOf(effect)?.cls
+  return cls === 'exit' ? 'fadeOut' : cls === 'emph' ? 'pulse' : 'fade'
+}
+
 /** Effect category (entrance/emphasis/exit/motion path). */
 export function animClassOf(
   effect: AnimEffectKind,
 ): 'entrance' | 'emphasis' | 'exit' | 'path' | 'media' {
+  const def = animPresetOf(effect)
+  if (def) return PRESET_CLASS[def.cls]
   switch (effect) {
     case 'appear':
     case 'fade':
@@ -99,12 +120,17 @@ export function computeMediaCommands(
   return out
 }
 
-/** Group the animation list into playback steps (same grouping rules the engine uses when writing <p:timing>). */
+/**
+ * Group the animation list into playback steps (same grouping rules the engine uses when writing <p:timing>).
+ * An effect on a trigger waits for a click on that object, outside the slide's own steps, and
+ * the show draws a group as one node: neither is played, so neither takes a click.
+ */
 export function buildSteps(items: AnimationItem[]): AnimStep[] {
   const steps: AnimStep[] = []
   let prevStart = 0
   let prevEnd = 0
   for (const it of items) {
+    if (it.triggerId != null || it.groupId != null) continue
     if (it.trigger === 'onClick' || steps.length === 0) {
       steps.push({ auto: it.trigger !== 'onClick', items: [], totalMs: 0 })
       prevStart = 0
@@ -283,7 +309,7 @@ function applyEffect(
   canvasH: number,
 ): void {
   const q = easeOut(Math.min(1, Math.max(0, p)))
-  switch (item.effect) {
+  switch (animStandIn(item.effect)) {
     case 'appear':
       st.hidden = false
       break

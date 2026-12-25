@@ -359,6 +359,7 @@ export const cs = {
     'Zobrazit nebo skrýt podokno animací (zobrazení pořadí, změna pořadí, odstranění)',
   ribbonAnimStart: 'Začátek:',
   ribbonAnimTriggerTip: 'Spuštění (při kliknutí / s předchozí / po předchozí)',
+  ribbonAnimTriggerOf: 'Aktivační událost: {name}',
   ribbonAnimOnClick: 'Při kliknutí',
   ribbonAnimWithPrev: 'S předchozí',
   ribbonAnimAfterPrev: 'Po předchozí',

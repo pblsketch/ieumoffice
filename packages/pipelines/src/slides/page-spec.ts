@@ -19,6 +19,7 @@ import {
   promoteSlideBackground,
   savePptx,
   setSlideBackground,
+  tagWrittenRuns,
   type Paragraph,
   type TextElement,
   type TextRun,
@@ -637,20 +638,23 @@ async function growTextBoxesToContent(
 
 function toEngineParagraphs(paragraphs: SpecParagraph[]): Paragraph[] {
   return paragraphs.map((p) => {
-    const runs: TextRun[] = p.runs.map((r) => {
-      const run: TextRun = {
-        text: r.text,
-        ...(r.sizePt ? { fontSize: r.sizePt } : {}),
-        ...(r.bold ? { bold: true } : {}),
-        ...(r.italic ? { italic: true } : {}),
-        ...(r.color ? { color: r.color } : {}),
-        ...(r.font ? { fontFamily: r.font, latinFont: r.font, eaFont: r.font } : {}),
-        ...(r.letterSpacingPt ? { letterSpacing: r.letterSpacingPt } : {}),
-      }
-      return r.gradient ? gradientTextRun(run, r.gradient) : run
-    })
+    const runs: TextRun[] = p.runs.map((r) => ({
+      text: r.text,
+      ...(r.sizePt ? { fontSize: r.sizePt } : {}),
+      ...(r.bold ? { bold: true } : {}),
+      ...(r.italic ? { italic: true } : {}),
+      ...(r.color ? { color: r.color } : {}),
+      ...(r.font ? { fontFamily: r.font, latinFont: r.font, eaFont: r.font } : {}),
+      ...(r.letterSpacingPt ? { letterSpacing: r.letterSpacingPt } : {}),
+    }))
+    // PowerPoint keeps a Hangul word whole only in text tagged Korean; a gradient run
+    // carries its own bytes, so the tags have to be there first
+    tagWrittenRuns(runs, undefined, () => true)
     return {
-      runs,
+      runs: runs.map((run, i) => {
+        const { gradient } = p.runs[i]!
+        return gradient ? gradientTextRun(run, gradient) : run
+      }),
       ...(p.align ? { align: p.align } : {}),
       ...(p.lineSpacingPct ? { lineHeight: p.lineSpacingPct } : {}),
       ...(p.spaceBeforePt !== undefined ? { spaceBefore: p.spaceBeforePt } : {}),

@@ -27,6 +27,9 @@ packages/ink-engine/pkg/
 # Recorded filter results, one case per line.
 packages/image-engine/rust/tests/golden.json
 
+# PowerPoint's answers and the boxes that still differ, written by tools/slides-parity and the parity test.
+packages/pptx-render/tests/ppt-parity/*.json
+
 # LLM prompt text: prettier rewrites *_* markers and list indentation, changing what the model reads.
 apps/slides/src/renderer/ai/prompts/*.md
 

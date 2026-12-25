@@ -97,6 +97,31 @@ describe('parseCustGeom', () => {
     expect(geo?.path).toBe('M 0 0 L 0.5 1 Z')
   })
 
+  it('reads how far the text keeps from the sides of the box', () => {
+    const geometry = (rect: string) =>
+      parseCustGeom(
+        spWrap(
+          `<a:custGeom><a:avLst/><a:gdLst><a:gd name="in" fmla="*/ w 1 4"/></a:gdLst>${rect}` +
+            `<a:pathLst><a:path w="1" h="1"><a:moveTo><a:pt x="0" y="0"/></a:moveTo>` +
+            `<a:lnTo><a:pt x="1" y="1"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>`,
+          200000,
+          100000,
+        ),
+        200000,
+        100000,
+      )
+    expect(geometry('<a:rect l="in" t="10000" r="r" b="vc"/>')?.textRect).toEqual({
+      l: 0.25,
+      t: 0.1,
+      r: 0,
+      b: 0.5,
+    })
+    // the whole box, a rectangle with no room in it, and none at all
+    expect(geometry('<a:rect l="l" t="t" r="r" b="b"/>')?.textRect).toBeUndefined()
+    expect(geometry('<a:rect l="0" t="0" r="0" b="0"/>')?.textRect).toBeUndefined()
+    expect(geometry('')?.textRect).toBeUndefined()
+  })
+
   it('quadBezTo/cubicBezTo output in order', () => {
     const xml = spWrap(
       `<a:custGeom><a:pathLst><a:path w="10" h="10">` +

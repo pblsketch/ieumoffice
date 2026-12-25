@@ -270,4 +270,11 @@ export const en = {
   appStatusMergeUnsupported:
     "These shapes can't be merged (lines, pictures, tables, charts and some shapes are left out)",
   appStatusMergeEmpty: "Nothing is left after merging (the shapes don't overlap)",
+  appLangTitle: 'Language',
+  appLangScopeDocument: 'Document',
+  appLangScopeSlide: 'Slide',
+  appLangScopeSelected: 'Selected objects',
+  appLangNote:
+    'PowerPoint breaks lines by the language of the text. If Korean words are split across two lines, set the language to Korean.',
+  appLangNoText: 'There is no text to set the language of',
 } satisfies Record<keyof typeof zh, string>

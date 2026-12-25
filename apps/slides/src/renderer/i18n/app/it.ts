@@ -284,4 +284,11 @@ export const it = {
   appStatusMergeUnsupported:
     'Impossibile unire queste forme (linee, immagini, tabelle, grafici e alcune forme sono escluse)',
   appStatusMergeEmpty: "Dopo l'unione non resta nulla (le forme non si sovrappongono)",
+  appLangTitle: 'Lingua',
+  appLangScopeDocument: 'Documento',
+  appLangScopeSlide: 'Diapositiva',
+  appLangScopeSelected: 'Oggetti selezionati',
+  appLangNote:
+    'PowerPoint va a capo in base alla lingua del testo. Se le parole coreane vengono spezzate a fine riga, imposta il coreano.',
+  appLangNoText: 'Nessun testo di cui impostare la lingua',
 } satisfies Record<keyof typeof zh, string>

@@ -5,6 +5,7 @@
 import type { ShapeRenderNode } from '@genoffice/pptx-render'
 import type { AnimEffectKind, AnimTrigger, AnimationItem, TransitionKind } from '../shared/ipc'
 import type { ActionCtx } from './action-context'
+import { animPresetOf } from '@genoffice/pptx-engine/anim-presets'
 import { animClassOf, animGalleryItem } from './animation-play'
 import { t } from './i18n/locale'
 
@@ -26,6 +27,8 @@ export async function applyTransition(
 
 /** Default durations for each PowerPoint effect. */
 export function animDefaultDur(effect: AnimEffectKind): number {
+  const def = animPresetOf(effect)
+  if (def) return def.dur
   return effect === 'appear' || effect === 'disappear' || animClassOf(effect) === 'media'
     ? 0
     : effect === 'spin' || effect === 'grow' || effect === 'bounce' || effect === 'motionPath'
@@ -54,11 +57,14 @@ export function hoverPreviewAnimation(
   ctx.setHoverAnim({ nonce: Date.now(), items })
 }
 
+/** An effect that no longer is what the file wrote: it is written again from its kind. */
+const unkept = ({ presetXml: _xml, ...rest }: AnimationItem): AnimationItem => rest
+
 /** Commit the whole page's animation list overwrite-style, then read back on success (target names/stale items per the main process). */
 export async function commitAnimations(ctx: ActionCtx, items: AnimationItem[]): Promise<void> {
   const ok = await window.slidesApi.setAnimations({
     slideIndex: ctx.current,
-    items: items.map(({ targetName: _t, ...rest }) => rest),
+    items: items.map(({ targetName: _t, triggerName: _n, ...rest }) => rest),
   })
   if (!ok) return
   ctx.setDirty(true)
@@ -141,7 +147,10 @@ export function patchAnimTiming(
   patch: { trigger?: AnimTrigger; durationMs?: number; delayMs?: number },
 ): void {
   if (ctx.timingIdx < 0) return
-  const next = ctx.animations.map((a, i) => (i === ctx.timingIdx ? { ...a, ...patch } : a))
+  // a new length is written from the effect's kind, not the XML kept from the file
+  const next = ctx.animations.map((a, i) =>
+    i === ctx.timingIdx ? { ...(patch.durationMs != null ? unkept(a) : a), ...patch } : a,
+  )
   void commitAnimations(ctx, next)
 }
 
@@ -173,11 +182,13 @@ export function deleteAnimation(ctx: ActionCtx, idx: number): void {
  * Pure function, exported for tests.
  */
 export function paintedAnimations(
-  source: AnimationItem[],
+  picked: AnimationItem[],
   targetId: string,
   targetParas: number,
   targetIsMedia: boolean,
 ): AnimationItem[] {
+  // kept XML and a group name the shape the effect came from
+  const source = picked.map(({ presetXml: _xml, groupId: _g, ...rest }): AnimationItem => rest)
   const out: AnimationItem[] = []
   const media = new Set<AnimEffectKind>(['mediaPlay', 'mediaPause', 'mediaStop'])
   let i = 0

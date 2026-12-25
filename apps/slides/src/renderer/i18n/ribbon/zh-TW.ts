@@ -345,6 +345,7 @@ export const zhTW = {
   ribbonAnimPaneTip: '開啟/關閉動畫窗格（檢視順序、重排、刪除）',
   ribbonAnimStart: '開始：',
   ribbonAnimTriggerTip: '觸發方式（按一下時 / 與前動畫同時 / 接續前動畫）',
+  ribbonAnimTriggerOf: '觸發程序: {name}',
   ribbonAnimOnClick: '按一下時',
   ribbonAnimWithPrev: '與前動畫同時',
   ribbonAnimAfterPrev: '接續前動畫',

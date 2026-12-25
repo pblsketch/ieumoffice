@@ -264,5 +264,7 @@
 | [0270](0270-mobile-scan-screens-redesigned.md)                | 모바일 스캔 화면을 쪽 정리와 파일 만들기로 나누고, 앱이 꺼졌을 때만 넣기용 쪽을 묶음으로 남긴다                   | 2026-12-25 |
 | [0271](0271-mobile-pdf-written-while-made.md)                 | 모바일 한글·엑셀·워드 PDF에 보이는 글자만 얹고, 만드는 대로 파일에 쓴다. 화질 낮추기와 크기 상한을 없앤다         | 2026-12-25 |
 | [0272](0272-pdf-import-keeps-hangul-tables.md)                | PDF를 한글 문서로 바꿀 때 표 안의 글을 칸에 담는다                                                                | 2026-12-25 |
+| [0274](0274-slides-engine-upstream-and-text-language.md)      | 슬라이드 엔진을 원본 최신과 맞추고, 쓰는 글에 언어 표시를 넣는다                                                  | 2026-12-25 |
 | [0275](0275-mobile-pdf-editor-reads-scans-when-asked.md)      | 모바일 PDF 편집기는 스캔한 쪽의 글자를 물어본 뒤에 읽고, 읽기만으로는 문서를 바꾸지 않는다                        | 2026-12-25 |
 | [0276](0276-translated-pdf-keeps-protection.md)               | 암호나 제한이 걸린 PDF의 번역 PDF에는 원본의 암호와 제한을 다시 건다                                              | 2026-12-25 |
+| [0277](0277-slide-text-by-measured-powerpoint-rules.md)       | 슬라이드의 글 배치는 Windows용 PowerPoint에서 잰 규칙을 따른다                                                    | 2026-12-26 |

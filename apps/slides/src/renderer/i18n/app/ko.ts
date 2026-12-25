@@ -267,4 +267,11 @@ export const ko = {
   appStatusMergeUnsupported:
     '이 도형은 병합할 수 없습니다(선, 그림, 표, 차트와 일부 도형은 제외됩니다)',
   appStatusMergeEmpty: '병합한 결과가 비어 있습니다(겹치는 부분이 없습니다)',
+  appLangTitle: '언어',
+  appLangScopeDocument: '문서',
+  appLangScopeSlide: '슬라이드',
+  appLangScopeSelected: '선택한 개체',
+  appLangNote:
+    'PowerPoint는 글의 언어에 따라 줄을 나눕니다. 한글 낱말이 줄 끝에서 끊기면 한국어로 지정하세요.',
+  appLangNoText: '언어를 지정할 글이 없습니다',
 } satisfies Record<keyof typeof zh, string>
