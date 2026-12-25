@@ -13,6 +13,7 @@ import {
   renameSpeaker,
   replaceTurnTexts,
   speakerNames,
+  type ExportChoice,
   type TurnEditRefusal,
   type VoiceNote,
 } from '@genoffice/voice-note'
@@ -30,6 +31,8 @@ function endsQuestion(before: VoiceNote, after: VoiceNote): boolean {
   return alikeGroups(before).some((group) => !open.has(JSON.stringify(group)))
 }
 const KINDS = ['hwp', 'docx', 'md'] as const
+/** What the app makes of the whole text by itself. */
+const TRANSCRIPT_KINDS = ['xlsx', 'csv', 'hwp', 'docx', 'md', 'txt', 'srt'] as const
 
 const SYSTEM_PROMPT = `You are the assistant inside GenOffice Voice Notes. The user recorded a meeting, an interview or a lecture, and a program on their own device wrote down who said what and when. You work with that text.
 
@@ -43,7 +46,8 @@ const SYSTEM_PROMPT = `You are the assistant inside GenOffice Voice Notes. The u
 - For minutes, summaries, decisions and tasks read the whole note first: go on with read_note until it says that this was the end. Never summarise from a part as if it were all.
 - Only write what was said. For a task name who does it and until when, only if that was said. Leave out what nobody said instead of guessing it.
 - Give the time (mm:ss) of important points so that the user can go there.
-- Answer here in the chat. Use create_document when the user asks for a document or a file.
+- Answer here in the chat. Use create_document when the user asks for a document or a file that you write, such as minutes or a list of tasks.
+- When the user wants the text of the recording itself as a file, such as an Excel table, CSV, subtitles or a document of everything that was said, use export_transcript. The app makes it of the whole note at once, however long it is. Never type the transcript out yourself.
 
 ## Changing the note
 - correct_text is for words the recognition got wrong. Quote the exact words of one turn and replace only what is wrong. Never rewrite, shorten or polish what somebody said, and do not translate it.
@@ -131,6 +135,27 @@ const createDocument = (where: string) => ({
   },
 })
 
+const exportTranscript = (where: string) => ({
+  name: 'export_transcript',
+  description: `Makes a file of everything that was said${where}. The app writes it, from the note as it is now; you give no text. xlsx and csv are tables with one row for each turn: start, end, speaker, text.`,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      type: {
+        type: 'string',
+        enum: TRANSCRIPT_KINDS,
+        description:
+          'xlsx: an Excel workbook; csv: the same table as text; hwp: an HWP document; docx: a Word document; md: Markdown; txt: plain text; srt: subtitles.',
+      },
+      memos: {
+        type: 'boolean',
+        description: "Whether the user's marks and memos go into it as well. Left out: no.",
+      },
+    },
+    required: ['type'],
+  },
+})
+
 const REFUSED: Record<TurnEditRefusal, string> = {
   'no-such-turn': 'there is no turn with this ref',
   'text-not-found': 'these words are not in that turn; it may have changed, so read it again',
@@ -163,6 +188,12 @@ export interface NoteSkillDeps {
     kind: (typeof KINDS)[number]
     title: string
     markdown: string
+    signal: AbortSignal | undefined
+  }): Promise<DocumentByAi>
+  /** Of the whole note, by the app itself. */
+  makeTranscript(file: {
+    kind: (typeof TRANSCRIPT_KINDS)[number]
+    choice: ExportChoice
     signal: AbortSignal | undefined
   }): Promise<DocumentByAi>
 }
@@ -286,7 +317,24 @@ export function createNoteSkill(deps: NoteSkillDeps): AgentSkill {
     const [title, content] = [textOf(input.title).trim(), textOf(input.content)]
     if (!kind) return failed(`type must be one of ${KINDS.join(', ')}`, summary)
     if (!title || !content.trim()) return failed('title and content must not be empty', summary)
-    const made = await deps.makeDocument({ kind, title, markdown: content, signal })
+    return outcome(await deps.makeDocument({ kind, title, markdown: content, signal }), signal)
+  }
+
+  const exportAll = async (input: Input, signal?: AbortSignal): Promise<ToolExecution> => {
+    const summary = t('aiToolDocument')
+    const kind = TRANSCRIPT_KINDS.find((one) => one === input.type)
+    if (!kind) return failed(`type must be one of ${TRANSCRIPT_KINDS.join(', ')}`, summary)
+    const { turns, state, nextMs } = noteNow().transcript
+    if (turns.length === 0) return failed('nothing is written down yet', summary)
+    const choice = { speakers: true, times: true, items: input.memos === true }
+    const made = outcome(await deps.makeTranscript({ kind, choice, signal }), signal)
+    if (made.isError || state === 'done') return made
+    const soFar = `It ends at ${formatNoteTime(nextMs)}, where the writing down is now; say so.`
+    return { ...made, output: `${made.output} ${soFar}` }
+  }
+
+  const outcome = (made: DocumentByAi, signal: AbortSignal | undefined): ToolExecution => {
+    const summary = t('aiToolDocument')
     if (made.ok) {
       const { fileName: name, told } = made
       return { output: told, mutated: false, summary: t('aiToolDocumentMade', { name }) }
@@ -301,7 +349,13 @@ export function createNoteSkill(deps: NoteSkillDeps): AgentSkill {
     get systemPrompt() {
       return brandText(SYSTEM_PROMPT, 'en')
     },
-    tools: [READ_NOTE, CORRECT_TEXT, NAME_SPEAKERS, createDocument(deps.documentsGo)],
+    tools: [
+      READ_NOTE,
+      CORRECT_TEXT,
+      NAME_SPEAKERS,
+      createDocument(deps.documentsGo),
+      exportTranscript(deps.documentsGo),
+    ],
     buildContext: () => {
       const { manifest, transcript, notes } = noteNow()
       const people = [...speakerNames(transcript, noteLabels(deps.lang())).values()]
@@ -330,6 +384,8 @@ export function createNoteSkill(deps: NoteSkillDeps): AgentSkill {
             return name(call.input)
           case 'create_document':
             return await create(call.input, signal)
+          case 'export_transcript':
+            return await exportAll(call.input, signal)
           default:
             return failed(`unknown tool: ${call.name}`, call.name)
         }

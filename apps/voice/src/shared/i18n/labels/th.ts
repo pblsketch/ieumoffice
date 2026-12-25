@@ -16,4 +16,12 @@ export const th = {
   recorder: 'การอัดเสียงผิดพลาด',
   system: 'ระบบ',
   memo: 'บันทึกช่วยจำ',
+  transcript: 'ข้อความที่ถอด',
+  columnStart: 'เริ่ม',
+  columnEnd: 'จบ',
+  columnSpeaker: 'ผู้พูด',
+  columnText: 'ข้อความ',
+  columnTime: 'เวลา',
+  columnKind: 'ประเภท',
+  columnContent: 'เนื้อหา',
 } satisfies Record<keyof typeof zh, string>

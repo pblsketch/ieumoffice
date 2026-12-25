@@ -343,6 +343,10 @@ export class VoicePhone {
         else if (request.type === 'pause') this.record(this.status.durationMs, { state: 'paused' })
         else if (request.type === 'resume') {
           this.record(this.status.durationMs, { state: 'recording' })
+        } else if (request.type === 'pick') {
+          // The one in use goes on until this one is heard.
+          const device = this.status.others!.find(({ id }) => id === request.device)!
+          this.record(this.status.durationMs, { pick: { device, silent: false } })
         } else if (request.type === 'keep-recording') {
           this.record(this.status.durationMs, { confirmFromMs: null, notices: [] })
         } else if (request.type === 'discard-and-finish') {

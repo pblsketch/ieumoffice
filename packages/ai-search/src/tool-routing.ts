@@ -18,6 +18,7 @@ import {
   getMediaProviderMeta,
   getProviderAdapter,
   headlessSubscriptionOn,
+  imageProviderSelection,
   isSubscriptionProvider,
   modelLacksVision,
   offSubscriptionStatus,
@@ -33,6 +34,7 @@ import {
 } from '@genoffice/ai-provider'
 import { antigravityImageGenerator } from './antigravity-image-generator'
 import { codexImageGenerator } from './codex-image-generator'
+import { subscriptionStatusSettler, type AiImageSubscription } from './subscription-settler'
 
 export type AiToolCallPath = 'screen' | 'headless'
 
@@ -107,6 +109,36 @@ export function resolveImageRoute(
     antigravity: statuses.antigravity,
     antigravityImageAvailable: antigravityImageRouteOffered(context),
   })
+}
+
+/**
+ * The subscription a generate_image request has to wait for before its route is
+ * chosen: one that comes before the backend `resolveImageRoute` would take now,
+ * and whose program has not answered its check yet. Null when nothing is waited
+ * for: a key provider the user selected, a subscription that is ready already, a
+ * process that cannot wait (the command line).
+ */
+export function imageRouteAwaits(
+  settings: AiSettings,
+  context: AiToolCallContext = SCREEN_TOOL_CONTEXT,
+): AiImageSubscription | null {
+  if (context.path !== 'screen' || !subscriptionStatusSettler()) return null
+  const statuses = routingStatuses(settings, context)
+  const offered = {
+    codex: codexImageRouteOffered(),
+    antigravity: antigravityImageRouteOffered(context),
+  }
+  const selection = imageProviderSelection(settings, true)
+  const backend = resolveImageRoute(settings, context)
+  if (backend.kind === 'key' && backend.provider === selection) return null
+  const order: AiImageSubscription[] =
+    selection === 'antigravity' ? ['antigravity', 'codex'] : ['codex', 'antigravity']
+  for (const id of order) {
+    if (backend.kind === id) return null
+    const status = statuses[id]
+    if (offered[id] && (status?.state === 'checking' || status?.rechecking)) return id
+  }
+  return null
 }
 
 /**

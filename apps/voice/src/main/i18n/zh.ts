@@ -11,6 +11,8 @@ export const zh = {
   dlgMakeTitle: '生成文档',
   filesHwp: 'HWP 文档',
   filesWord: 'Word 文档',
+  filesExcel: 'Excel 工作簿',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: '纯文本',
   filesSubtitles: '字幕',

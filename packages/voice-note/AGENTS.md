@@ -8,7 +8,7 @@
 - `src/model`: 세 JSON의 형, 읽으면서 살리기, 새 노트 만들기.
 - `src/ops`: 글·화자·표시·메모·소리 목록을 고치는 순수 함수와 되돌리기(`NoteHistory`).
 - `src/send`: 남에게 보낼 사본.
-- `src/export`: 문서와 자막으로 만들 글, AI에게 줄 글, AI가 낸 고치기의 확인.
+- `src/export`: 문서와 자막으로 만들 글, 표(엑셀 파일과 CSV), AI에게 줄 글, AI가 낸 고치기의 확인.
 - `src/doc`: 열린 노트 하나(`NoteDoc`). 작업 폴더와 노트 파일에서 노트를 맞추고, 저장과 글로 옮기기의 차례를 정하고, 언제 작업 폴더를 놓아줄지 정한다. 저장하지 않은 녹음의 목록도 여기 있다.
 - `src/merge`: 엔진이 들은 것(`heard.json`, `redo.json`)의 형과, 그것을 문단·화자·화자별 줄로 노트에 넣기.
 
@@ -30,12 +30,14 @@
 - 사람이 고친 것은 `NoteHistory.edit`, 엔진이 보탠 것은 `absorb`로 넣는다. 소리를 지운 뒤에는 되돌리기를 이어 쓰지 않고 새 `NoteHistory`를 만든다. 옛 단계가 없어진 소리를 목록에 되살리기 때문이다.
 - 화자·문단·메모의 `id`는 난수다. 합친 화자는 목록에서 빠지므로, 세어서 만들면 다시 열었을 때 같은 `id`가 또 나온다.
 - **AI나 MCP로 나가는 노트의 글은 `noteTextForAi` 하나로만 만든다.** 다른 길을 더하지 않는다. 글, 보이는 이름, 시각, 표시와 메모, 빈 자리만 들어가고 제목도 넣지 않는다(파일 이름일 수 있다). `tests/export-ai.test.ts`가 나머지가 새지 않는지 본다.
+- 표의 칸은 `table.ts` 하나로 정한다(시작, 끝, 화자, 말, 결정 0268). 엑셀(`xlsx.ts`)은 글자 칸(`inlineStr`)이라 `=`로 시작하는 말도 수식이 되지 않는다. CSV는 BOM을 붙이고 `=`, `+`, `-`, `@` 앞에 작은따옴표를 둔다. 고치면 ECMA-376의 `sml.xsd`로 구조를 본다.
+- 시각이 같은 메모는 목록의 차례가 곧 차례다. 끼워 넣을 때는 `placeItem`의 `after`로 자리를 준다.
 - 마크다운에 넣는 말은 모두 `escaped`를 거친다. 앱의 파서에 새 문법이 생기면 `tests/export-markdown.test.ts`의 `SAID`에 더한다.
 - iOS 15의 웹 화면에서 돌아야 한다. 빌드 대상이 ES2022라 `at()`, `structuredClone`, `crypto.randomUUID`, 정규식 뒤돌아보기가 그대로 나간다. `tests/browser-safety.test.ts`가 막는다.
 
 ## 엔진이 들은 것을 넣기 (`src/merge`)
 
-- `heard.json`은 한 줄에 JSON 하나이고 덧붙이기만 한다. 순서는 `start` 하나, `voices` 하나(노트 전체 소리), 조각마다 `piece`. `voices` 뒤 어디든 `alike`가 하나 올 수 있다. 앱은 `heardLine`으로 파일에 먼저 쓰고 같은 기록을 `addRecord`에 준 뒤 `absorbHeard`를 부른다. 잘린 줄은 버리고 `heard.nextMs`부터 다시 듣는다.
+- `heard.json`은 한 줄에 JSON 하나이고 덧붙이기만 한다. 순서는 `start` 하나, `voices` 하나(노트 전체 소리), 조각마다 `piece`. PC가 녹음 중에 미리 들은 조각(`apps/voice/src/main/ahead.ts`)은 `voices`보다 앞에 온다. 목소리를 알기 전에는 그 글이 노트에 들어가지 않는다. `voices` 뒤 어디든 `alike`가 하나 올 수 있다. 앱은 `heardLine`으로 파일에 먼저 쓰고 같은 기록을 `addRecord`에 준 뒤 `absorbHeard`를 부른다. 잘린 줄은 버리고 `heard.nextMs`부터 다시 듣는다.
 - `piece`는 `nextMs`에서 시작하고, 건너뛴 무음도 덮으며, 마지막 조각은 노트 길이에서 정확히 끝난다. 엔진의 글(`text`)도 함께 준다. 시각을 못 붙인 낱말은 거기에만 있다.
 - 노트에는 `transcript.nextMs` 뒤의 것만 들어가고, 이미 나온 문단 가운데 자라는 것은 고치지 않은 마지막 문단뿐이다. 그래서 사람이 고치거나 지운 글이 덮이거나 되살아나지 않는다. [저장], [저장 안 함], 꺼진 뒤의 되살리기가 모두 `withHeard(노트, heard)` 하나다.
 - 목소리를 정하는 일(`voices.ts`)은 조각 하나 안에서 끝난다. 뒤 조각을 보고 앞을 바꾸게 만들면 하나씩 넣은 결과와 한꺼번에 넣은 결과가 달라진다.

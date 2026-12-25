@@ -57,6 +57,38 @@ async function recordAndLeave(): Promise<void> {
   await until(() => byId('voice-home-recording'))
 }
 
+describe('a microphone that gives no sound', () => {
+  it('can be left for another one from the notice that says so', async () => {
+    await openApp()
+    await record(12_000)
+    const others = [
+      { id: 'wired', name: '유선 이어폰' },
+      { id: 'buds', name: '무선 이어폰' },
+    ]
+    const now = (change: Parameters<typeof phone.record>[1]) =>
+      act(async () => phone.record(12_000, change))
+    await now({ noSound: true, others, pick: null })
+    await tell({ type: 'no-sound' })
+    await until(() => text().includes('다른 마이크 써 보기'))
+    await press('무선 이어폰')
+    expect(command('mobile_voice_send').at(-1)!.args.request).toEqual({
+      type: 'pick',
+      device: 'buds',
+    })
+    await until(() => text().includes('무선 이어폰 확인 중입니다. 말해 보세요.'))
+    const button = (name: string) =>
+      [...document.querySelectorAll('button')].find((one) => one.textContent === name)!
+    expect([button('무선 이어폰').disabled, button('유선 이어폰').disabled]).toEqual([true, false])
+
+    await now({ pick: { device: others[1]!, silent: true } })
+    await until(() => text().includes('무선 이어폰에서도 소리가 들어오지 않습니다.'))
+    expect(button('무선 이어폰').disabled).toBe(false)
+    await now({ noSound: false, others: [], pick: null, notices: [], microphone: others[0]! })
+    await until(() => !text().includes('다른 마이크 써 보기'))
+    expect(text()).toContain('유선 이어폰')
+  })
+})
+
 describe('a notice of the recorder', () => {
   it('comes over an open document, one after the other, and is not said again', async () => {
     // A saved note is the document; its screen shows nothing of another recording.

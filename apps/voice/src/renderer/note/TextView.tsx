@@ -1,4 +1,4 @@
-/** Who said what, in the order it was said, with the breaks of the recording. */
+/** Who said what, in the order it was said, with the breaks of the recording and what was noted. */
 import { memo, useMemo, useState, type ReactElement, type RefObject } from 'react'
 import {
   formatNoteTime,
@@ -13,6 +13,7 @@ import { Menu } from '../components/Menu'
 import { TurnText } from '../editor/TurnText'
 import { useI18n } from '../i18n/locale'
 import type { Person } from '../player/PlayerBar'
+import { ItemInText } from './ItemsPanel'
 import type { NoteView, OpenNote } from './open-note'
 
 const BONES = [64, 48, 88, 72]
@@ -89,6 +90,7 @@ export function TextView({
   view,
   text,
   people,
+  withItems,
   scroller,
   onListen,
 }: {
@@ -97,6 +99,8 @@ export function TextView({
   /** the transcript with the turns that are still to come */
   text: Transcript
   people: readonly Person[]
+  /** Marks and memos stand at their time. */
+  withItems: boolean
   scroller: RefObject<HTMLElement | null>
   onListen(atMs: number): void
 }): ReactElement {
@@ -112,14 +116,16 @@ export function TextView({
     () => new Map(people.map((person, i) => [person.id, { ...person, i }])),
     [people],
   )
-  const { gaps } = note.notes
+  const { gaps, items } = note.notes
+  // At one moment what was noted comes first, then the break: as in a document (`timelineOf`).
   const rows = useMemo(
     () =>
       [
-        ...text.turns.map((turn) => ({ atMs: turn.startMs, gap: null, turn })),
-        ...gaps.map((gap) => ({ atMs: gap.atMs, gap, turn: null })),
+        ...(withItems ? items : []).map((item) => ({ atMs: item.atMs, item })),
+        ...gaps.map((gap) => ({ atMs: gap.atMs, gap })),
+        ...text.turns.map((turn) => ({ atMs: turn.startMs, turn })),
       ].sort((a, b) => a.atMs - b.atMs),
-    [text.turns, gaps],
+    [text.turns, gaps, items, withItems],
   )
   const askWho = useMemo(
     () => (turn: string, anchor: HTMLElement) => setAsking({ turn, anchor }),
@@ -130,8 +136,23 @@ export function TextView({
   return (
     <main ref={scroller} className="vn-text" aria-label={t('text')}>
       <div>
-        {rows.map(({ turn, gap }, i) =>
-          turn ? (
+        {rows.map((row, i) => {
+          if ('item' in row) {
+            const { item } = row
+            const name = labels[item.kind]
+            return <ItemInText key={item.id} {...{ item, name, open, readOnly, onListen }} />
+          }
+          if ('gap' in row) {
+            const { atMs, lengthMs, reason } = row.gap
+            return (
+              <p key={`gap-${i}`} className="vn-gap">
+                <span className="vn-time">{formatNoteTime(atMs)}</span>
+                {labels.gap(lengthMs, reason as Parameters<typeof labels.gap>[1])}
+              </p>
+            )
+          }
+          const { turn } = row
+          return (
             <TurnRow
               key={turn.id}
               turn={turn}
@@ -143,13 +164,8 @@ export function TextView({
               onWho={askWho}
               onListen={onListen}
             />
-          ) : (
-            <p key={`gap-${i}`} className="vn-gap">
-              <span className="vn-time">{formatNoteTime(gap.atMs)}</span>
-              {labels.gap(gap.lengthMs, gap.reason as Parameters<typeof labels.gap>[1])}
-            </p>
-          ),
-        )}
+          )
+        })}
         {text.turns.length === 0 && note.transcript.state !== 'done' && (
           <p className="vn-cap">{t('emptyNote')}</p>
         )}

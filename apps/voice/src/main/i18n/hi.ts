@@ -13,6 +13,8 @@ export const hi = {
   dlgMakeTitle: 'दस्तावेज़ बनाएँ',
   filesHwp: 'HWP दस्तावेज़',
   filesWord: 'Word दस्तावेज़',
+  filesExcel: 'Excel वर्कबुक',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: 'टेक्स्ट',
   filesSubtitles: 'उपशीर्षक',

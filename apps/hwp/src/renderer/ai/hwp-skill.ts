@@ -365,7 +365,7 @@ export const UNCHANGED_EDIT_NOTE =
 
 /** Hidden from the tool list while no image provider is reachable (see `createHwpSkill`). */
 export const IMAGE_GEN_OFF_NOTE =
-  '\n\nNote: generate_image is currently unavailable (no image provider: no Codex subscription connected and no image API key in Settings). Do not call or promise it; use image_search for imagery.' +
+  '\n\nNote: generate_image is currently unavailable (no image provider: no Codex or Google Antigravity subscription connected and no image API key in Settings). Do not call or promise it; use image_search for imagery.' +
   ' If the user uses a ChatGPT plan, making pictures needs the Codex program signed in with the same ChatGPT account (Settings > AI > Codex).' +
   " The app's direct ChatGPT connection cannot make pictures, because OpenAI does not allow it."
 

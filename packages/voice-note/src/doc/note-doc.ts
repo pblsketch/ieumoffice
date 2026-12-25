@@ -323,9 +323,12 @@ export class NoteDoc<Code extends string = string> extends Listeners<DocEvents<C
     const drafts = layers.flatMap(({ draft }) => (draft && !draft.own ? [draft] : []))
     const stopped = work?.note.stopped ?? saved.transcript.state === 'stopped'
     const heard = last(layers)?.heard ?? voicesOf(work, saved)
+    // Without voices it was heard while it was recorded, and all of that sound has to be there still.
+    const isWholeSound = !leftOut && (heard?.nextMs ?? 0) <= saved.manifest.durationMs
     // One that lags behind the text, or does not go with it, cannot be gone on with.
     const goesOn =
       heard &&
+      (heard.stretches !== null || isWholeSound) &&
       [saved, edited].some(
         (text) => text && isResultOf(text, heard) && heard.nextMs >= text.transcript.nextMs,
       )

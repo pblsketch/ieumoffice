@@ -13,6 +13,7 @@ export function VoiceFrame({
   title,
   state,
   live = false,
+  beside,
   onBack,
   foot,
   children,
@@ -21,6 +22,8 @@ export function VoiceFrame({
   readonly state?: string
   /** sound is being recorded */
   readonly live?: boolean
+  /** After the title, which then stands without a picture: what a recording shows all the time. */
+  readonly beside?: ReactNode
   readonly onBack: () => void
   readonly foot?: ReactNode
   readonly children: ReactNode
@@ -32,7 +35,10 @@ export function VoiceFrame({
     <div
       className={isTablet ? 'mobile-shell mobile-shell-tablet' : 'mobile-shell mobile-shell-phone'}
     >
-      <header className="mobile-editor-header" data-testid="voice-header">
+      <header
+        className={`mobile-editor-header${beside ? ' voice-recording-head' : ''}`}
+        data-testid="voice-header"
+      >
         <IconButton
           label={t('back')}
           icon={<IconBack size={iconPx('m')} />}
@@ -40,9 +46,9 @@ export function VoiceFrame({
           data-testid="voice-back"
         />
         <div className="mobile-header-title-wrap">
-          <DocTypeIcon format="voicenote" size={20} />
+          {!beside && <DocTypeIcon format="voicenote" size={20} />}
           <div className="mobile-header-title-stack">
-            <h1 className="mobile-header-title">{title}</h1>
+            <h1 className={beside ? 'voice-title voice-num' : 'mobile-header-title'}>{title}</h1>
             {state && (
               <span className="voice-state" data-live={live || undefined} role="status">
                 {state}
@@ -50,9 +56,10 @@ export function VoiceFrame({
             )}
           </div>
         </div>
+        {beside}
       </header>
       <main className="voice-body">
-        <div className="voice-column">{children}</div>
+        <div className={`voice-column${beside ? ' voice-column-full' : ''}`}>{children}</div>
       </main>
       {foot && (
         <footer className="voice-foot">

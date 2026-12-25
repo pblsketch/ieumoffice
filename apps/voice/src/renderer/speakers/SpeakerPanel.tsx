@@ -52,7 +52,8 @@ function useQuestion(open: OpenNote, panel: HTMLElement | null): readonly string
   const key = group?.join(' ') ?? null
   const [shown, setShown] = useState(key)
   useEffect(() => {
-    const isTyping = () => document.activeElement?.matches('input:not([type="checkbox"])') ?? false
+    const isTyping = () =>
+      document.activeElement?.matches('input:not([type="checkbox"]), textarea') ?? false
     if (key === null || !panel?.contains(document.activeElement) || !isTyping()) {
       return setShown(key)
     }

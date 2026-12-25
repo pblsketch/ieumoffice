@@ -13,6 +13,8 @@ export const zhTW = {
   dlgMakeTitle: '產生文件',
   filesHwp: 'HWP 文件',
   filesWord: 'Word 文件',
+  filesExcel: 'Excel 活頁簿',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: '純文字',
   filesSubtitles: '字幕',

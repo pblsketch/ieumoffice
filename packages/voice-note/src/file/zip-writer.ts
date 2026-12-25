@@ -41,8 +41,10 @@ const newHeader = (name: string, size: number, crc: number): EntryHeader => ({
   size,
 })
 
-export async function jsonPart(name: string, value: unknown): Promise<Part> {
-  const bytes = new TextEncoder().encode(JSON.stringify(value))
+export const jsonPart = (name: string, value: unknown): Promise<Part> =>
+  packedPart(name, new TextEncoder().encode(JSON.stringify(value)))
+
+export async function packedPart(name: string, bytes: Uint8Array): Promise<Part> {
   const header = newHeader(name, bytes.length, crc32(0, bytes))
   const packed = await deflate(bytes)
   if (packed === null) return { header, send: async (take) => take(bytes) }
@@ -52,7 +54,7 @@ export async function jsonPart(name: string, value: unknown): Promise<Part> {
   }
 }
 
-/** Null where the platform cannot compress; the JSON is stored as it is there. */
+/** Null where the platform cannot compress; the bytes are stored as they are there. */
 async function deflate(bytes: Uint8Array): Promise<Uint8Array | null> {
   let deflater: TransformStream<Uint8Array, Uint8Array>
   try {

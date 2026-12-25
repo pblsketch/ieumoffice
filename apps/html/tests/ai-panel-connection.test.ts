@@ -951,3 +951,40 @@ describe('html AI panel: question cards follow the conversation (a2ui spec 4)', 
     )
   })
 })
+
+describe('html AI panel: generate_image follows the connection', () => {
+  const connecting = () => {
+    const main = fakeMain({
+      settings: { ...defaultAiSettings(), subscriptionNoticeSeen: true },
+      statuses: statusMap('checking', 'checking'),
+    })
+    let available = false
+    Object.assign(main.htmlApi, {
+      aiToolCapabilities: async () => ({ imageGeneration: { available } }),
+    })
+    const connect = async () => {
+      available = true
+      await act(async () => main.setStatuses(statusMap('ready', 'ready')))
+      await settle()
+    }
+    return { main, connect }
+  }
+
+  it('offers it when the check ends after the panel opened, with no focus change', async () => {
+    const { main, connect } = connecting()
+    await mountPanel(main)
+    await connect()
+    await sendMessage('draw a cat')
+    expect(main.requests[0]!.tools!.map((tool) => tool.name)).toContain('generate_image')
+  })
+
+  it('offers it to a request that was held for the check', async () => {
+    const { main, connect } = connecting()
+    await mountPanel(main)
+    await sendMessage('draw a cat')
+    expect(main.requests).toHaveLength(0)
+    await connect()
+    expect(main.requests).toHaveLength(1)
+    expect(main.requests[0]!.tools!.map((tool) => tool.name)).toContain('generate_image')
+  })
+})

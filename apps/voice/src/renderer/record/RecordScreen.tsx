@@ -1,14 +1,34 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { formatNoteTime } from '@genoffice/voice-note'
 import type { LiveRecording, RecordingCommand, RecordingScreen } from '../../shared/ipc'
 import { noticeMessage } from '../../shared/notices'
-import { Button } from '../components/controls'
-import { useI18n, type StringKey } from '../i18n/locale'
-import { Memos, NO_MEMO } from './Memos'
+import { Button, IconButton } from '../components/controls'
+import { Icon } from '../components/icons'
+import { watchComposing } from '../editor/composing'
+import { useI18n, type StringKey, type TFunc } from '../i18n/locale'
+import { NotePad, type PadParts } from './NotePad'
+import { OtherMicrophones } from './OtherMicrophones'
+import type { PadDesk } from './pad'
 import { Questions } from './Questions'
 import { Wave } from './Wave'
 
 const MICROPHONE_SHOWN_MS = 8_000
+
+const DESK: PadDesk = {
+  add: (item, after) => window.voiceApi.addItem({ ...item, after }),
+  edit: (id, text) => window.voiceApi.editItem(id, text),
+  remove: (id) => window.voiceApi.removeItem(id),
+}
+const padParts = (t: TFunc): PadParts => ({
+  write: t('writeMemo'),
+  edit: (time) => t('editMemo', { time }),
+  hint: t('writeHere'),
+  mark: t('mark'),
+  markIcon: <Icon name="flag" />,
+  remove: (time, onRemove) => (
+    <IconButton icon="trash" label={t('removeMemo', { time })} aside onClick={onRemove} />
+  ),
+})
 
 /** What the recording is doing, for the line beside its time. */
 export function stateText({ status, trouble }: Omit<LiveRecording, 'items'>): StringKey {
@@ -59,11 +79,10 @@ function useNewMicrophone({ microphone }: LiveRecording['status']): string | nul
 }
 
 export function RecordScreen({ screen }: { screen: RecordingScreen }): ReactElement {
-  const { t } = useI18n()
+  const { lang, t } = useI18n()
   const live = useLive(screen)
   const { status, trouble, maySleep, appendFromMs, items } = live
   const newMicrophone = useNewMicrophone(status)
-  const [memo, setMemo] = useState(NO_MEMO)
   const [failure, setFailure] = useState<StringKey | null>(null)
   const [finishing, setFinishing] = useState(false)
   const [retrying, setRetrying] = useState(false)
@@ -77,19 +96,10 @@ export function RecordScreen({ screen }: { screen: RecordingScreen }): ReactElem
     if (!taken) setFailure(said)
     return taken
   }
-  const memoFailed = () => setFailure('memoFailed')
+  const memoFailed = useCallback(() => setFailure('memoFailed'), [])
   const mark = () => void window.voiceApi.addItem({ kind: 'mark', text: '' }).catch(memoFailed)
   const finish = async () => {
     setFinishing(true)
-    const text = memo.text.trim()
-    // A memo that could not be kept is no reason to go on recording.
-    if (text) {
-      const atMs = memo.atMs ?? status.durationMs
-      await window.voiceApi.addItem({ kind: 'memo', text, atMs }).then(
-        () => setMemo((now) => (now.text.trim() === text ? NO_MEMO : now)),
-        () => {},
-      )
-    }
     // When it worked, the note takes the place of this screen.
     if (!(await order({ type: 'finish' }, 'finishFailed'))) setFinishing(false)
   }
@@ -99,6 +109,13 @@ export function RecordScreen({ screen }: { screen: RecordingScreen }): ReactElem
     await order({ type: 'retry' })
     setRetrying(false)
   }
+
+  const now = useRef(status.durationMs)
+  now.current = status.durationMs
+  const nowMs = useCallback(() => now.current, [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` is a new function each time
+  const parts = useMemo(() => padParts(t), [lang])
+  useEffect(watchComposing, [])
 
   const markNow = useRef(mark)
   markNow.current = mark
@@ -130,7 +147,7 @@ export function RecordScreen({ screen }: { screen: RecordingScreen }): ReactElem
               {recording && status.microphone ? status.microphone.name : t(state)}
             </span>
             <div className="vn-row vn-actions">
-              <Button icon="flag" onClick={mark}>
+              <Button icon="flag" aside onClick={mark}>
                 {t('addMark')}
               </Button>
               {status.state !== 'asking' && trouble !== 'lost' && (
@@ -198,6 +215,12 @@ export function RecordScreen({ screen }: { screen: RecordingScreen }): ReactElem
                   {t('openSettings')}
                 </Button>
               )}
+              {notice.type === 'no-sound' && !trouble && (
+                <OtherMicrophones
+                  status={status}
+                  onPick={(device) => void order({ type: 'pick', device })}
+                />
+              )}
             </section>
           )
         })}
@@ -208,14 +231,24 @@ export function RecordScreen({ screen }: { screen: RecordingScreen }): ReactElem
             {t('lidStops')} {status.power.screenKeptOn && t('screenStaysOn')}
           </p>
         )}
-        <Memos
-          items={items}
-          fromMs={appendFromMs}
-          nowMs={status.durationMs}
-          typed={memo}
-          onTyped={setMemo}
-          onFailed={memoFailed}
-        />
+        <section className="vn-notes" aria-labelledby="vn-notes">
+          <div className="vn-row">
+            <h2 id="vn-notes" className="vn-grow">
+              {t('notes')}
+            </h2>
+            <span className="vn-cap">{t('notesHint')}</span>
+          </div>
+          <NotePad
+            items={items}
+            fromMs={appendFromMs}
+            desk={DESK}
+            nowMs={nowMs}
+            parts={parts}
+            onFailed={memoFailed}
+            onMenu={window.voiceApi.onMenuCommand}
+          />
+          {items.length === 0 && <p className="vn-cap">{t('stays')}</p>}
+        </section>
       </div>
     </main>
   )

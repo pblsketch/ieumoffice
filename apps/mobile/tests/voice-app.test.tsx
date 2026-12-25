@@ -9,6 +9,7 @@ import {
   fileOf,
   named,
   newNote,
+  noteDown,
   openApp,
   phone,
   press,
@@ -17,7 +18,6 @@ import {
   recorded,
   settle,
   text,
-  type,
   until,
 } from './helpers/voiceApp'
 import { SAID } from './helpers/voicePhone'
@@ -45,7 +45,7 @@ describe('recording', () => {
     expect(command('mobile_voice_meter').at(-1)!.args.on).toBe(false)
     await act(async () => phone.record(3_000))
     await press('voice-mark')
-    await type('voice-memo', '예산은 다음 주에')
+    await noteDown('예산은 다음 주에')
     await act(async () => phone.record(10_000))
     await until(() => text().includes('00:10') || text().includes('0:10'))
     const session = phone.session!
@@ -53,7 +53,7 @@ describe('recording', () => {
       () => (phone.json<{ items: unknown[] }>(`${session}/notes.json`)?.items.length ?? 0) === 2,
     )
     // Entered by nobody, and kept all the same.
-    await type('voice-memo', '끝에 적은 것', false)
+    await noteDown('끝에 적은 것', false)
 
     await press('voice-finish')
     await until(() => byId('voice-settle'))
@@ -83,6 +83,18 @@ describe('recording', () => {
     await until(() => text().includes('시작합시다.'))
     expect(text()).toContain('화자 1')
     expect(text()).toContain('좋습니다.')
+  })
+
+  it('keeps what is being written when somebody ends it in the notification', async () => {
+    await openApp()
+    await record(5_000)
+    await noteDown('쓰던 글', false)
+    await act(async () => phone.finish())
+    await until(() => byId('voice-settle'))
+    await press('voice-settle-save')
+    await until(() => phone.documents.get('saved')?.bytes)
+    const { note } = await fileOf()
+    expect(note.notes.items.map(({ text, atMs }) => [text, atMs])).toEqual([['쓰던 글', 5_000]])
   })
 
   it('never ends by going back, and the home shows it', async () => {

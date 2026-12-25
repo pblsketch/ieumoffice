@@ -24,6 +24,7 @@
 //! | `type` | |
 //! |---|---|
 //! | `pause`, `resume` | `resume` also answers the question after a long sleep, and asks for the microphone again at once |
+//! | `pick` | the person wants the microphone of this `device` in the place of one that gives no sound; what comes of it is in the `status` |
 //! | `begin` | opens the microphone of a new recording, once: see below |
 //! | `finish` | ends the recording and keeps all of it |
 //! | `keep-recording`, `discard-and-finish` | the answers to `ask-after-break`, with its `confirmFromMs` |
@@ -110,6 +111,9 @@ pub enum Ask {
     Begin,
     Pause,
     Resume,
+    Pick {
+        device: String,
+    },
     Finish,
     KeepRecording {
         confirm_from_ms: u64,

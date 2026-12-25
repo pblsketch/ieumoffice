@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { setTimeout as pause } from 'node:timers/promises'
-import { DocError, newId, type FolderNote, type NoteItem } from '@genoffice/voice-note'
+import { DocError, newId, placeItem, type FolderNote, type NoteItem } from '@genoffice/voice-note'
 import {
   findRecording,
   RecorderError,
@@ -18,7 +18,7 @@ import {
   type RecorderHost,
   type Recording,
 } from '@genoffice/voice-recorder'
-import type { LiveRecording } from '../shared/ipc'
+import type { LiveRecording, NewItem } from '../shared/ipc'
 import type { VoiceTool } from './voice-tool'
 import type { WorkFolders } from './work-folders'
 
@@ -73,6 +73,8 @@ export class NoAnswer extends Error {
 const FINISH_WAIT_MS = 20_000
 
 const LOOK_AGAIN_MS = 5_000
+/** Each letter of a memo is a change. A disk is not asked more often than this. */
+const WRITE_EVERY_MS = 500
 const WRITE_AGAIN_MS = 2_000
 
 export class RecordingDesk extends EventEmitter<DeskEvents> {
@@ -84,6 +86,8 @@ export class RecordingDesk extends EventEmitter<DeskEvents> {
   searching = false
   /** The marks and memos that are shown are not all on the disk. */
   private unwritten = false
+  /** The disk was asked a moment ago. */
+  private resting: ReturnType<typeof setTimeout> | null = null
   /** [Discard what followed]: marks and memos after this time go as well. */
   private cutAtMs: number | null = null
   private stateSaid = 'false'
@@ -239,7 +243,7 @@ export class RecordingDesk extends EventEmitter<DeskEvents> {
     // Only a recorder that ended as asked cut its sound. One that died over it left all of it.
     const cut = cutAtMs !== null && finished.reason === 'person'
     if (cut) this.keepItems(live.items.filter(({ atMs }) => atMs <= cutAtMs))
-    else if (this.unwritten) this.writeItems()
+    this.writeItems()
     this.unwritten = false
     this.current = null
     this.emit('ended', { session: live.session, ...finished })
@@ -254,6 +258,10 @@ export class RecordingDesk extends EventEmitter<DeskEvents> {
 
   resume(): Promise<void> {
     return this.mine().recording.resume()
+  }
+
+  pick(device: string): Promise<void> {
+    return this.mine().recording.pick(device)
   }
 
   keepRecording(confirmFromMs: number): Promise<void> {
@@ -342,11 +350,13 @@ export class RecordingDesk extends EventEmitter<DeskEvents> {
    * and the recorder does not start the app again.
    */
   async leave(): Promise<void> {
+    this.writeItems()
     await this.current?.recording.leave()
   }
 
   /** The recorder brings the app back if the computer is still there a minute after it. */
   systemIsEnding(): Promise<void> {
+    this.writeItems()
     return this.current?.recording.systemIsEnding() ?? Promise.resolve()
   }
 
@@ -357,11 +367,11 @@ export class RecordingDesk extends EventEmitter<DeskEvents> {
 
   // ---- marks and memos ---------------------------------------------------------
 
-  addItem({ kind, text, atMs }: { kind: NoteItem['kind']; text: string; atMs?: number }): NoteItem {
+  addItem({ kind, text, atMs, id = newId(), after }: NewItem): NoteItem {
     const { status, items } = this.mine()
     const at = Math.max(0, Math.min(status.durationMs, Math.round(atMs ?? status.durationMs)))
-    const item: NoteItem = { id: newId(), kind, atMs: at, text }
-    this.keepItems([...items, item].sort((a, b) => a.atMs - b.atMs))
+    const item: NoteItem = { id, kind, atMs: at, text }
+    this.keepItems(placeItem(items, item, after))
     return item
   }
 
@@ -376,29 +386,29 @@ export class RecordingDesk extends EventEmitter<DeskEvents> {
   private keepItems(items: readonly NoteItem[]): void {
     this.mine().items = items
     this.emit('items')
-    this.writeItems()
+    this.unwritten = true
+    if (!this.resting) this.writeItems()
   }
 
   /**
-   * At once: they are few and small, and must outlive a crash. When the disk does
-   * not take them they are shown all the same, and written as soon as it does.
+   * Now: they are few and small, and must outlive a crash. When the disk does not
+   * take them they are shown all the same, and written as soon as it does.
    */
   private writeItems(): void {
-    const { session, items } = this.mine()
+    if (!this.unwritten || !this.current) return
+    const { session, items } = this.current
     try {
       this.host.folders.writeItems(session, items)
       this.unwritten = false
     } catch {
-      if (!this.unwritten) this.writeItemsAgain()
-      this.unwritten = true
+      // Below.
     }
-  }
-
-  private writeItemsAgain(): void {
-    setTimeout(() => {
-      if (!this.unwritten || !this.current) return
-      this.unwritten = false
+    if (this.resting) clearTimeout(this.resting)
+    const next = () => {
+      this.resting = null
       this.writeItems()
-    }, WRITE_AGAIN_MS).unref()
+    }
+    this.resting = setTimeout(next, this.unwritten ? WRITE_AGAIN_MS : WRITE_EVERY_MS)
+    this.resting.unref()
   }
 }

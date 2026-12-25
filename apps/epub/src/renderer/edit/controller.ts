@@ -24,11 +24,12 @@
  *
  * Everything that talks to the main process runs one after the other.
  */
-import type { BlockEdit, ChapterBlock, OpenChapter, RangeReplacement } from '@genoffice/epub-engine'
+import type { ChapterBlock, OpenChapter, RangeReplacement } from '@genoffice/epub-engine'
 import type { Params } from '@genoffice/i18n'
 import type {
   EpubApplyEditsRequest,
   EpubBlockInfo,
+  EpubChapterEdit,
   EpubChapterResult,
   EpubEditResult,
   EpubReplaceRangesRequest,
@@ -94,7 +95,7 @@ export interface EditState {
 /** Block edits on one chapter. */
 export interface EditGroup {
   spineIndex: number
-  edits: BlockEdit[]
+  edits: EpubChapterEdit[]
 }
 
 export type EditGroupsOutcome =
@@ -169,7 +170,7 @@ interface LiveChapter {
 interface TypedBatch {
   spineIndex: number
   path: string
-  edits: BlockEdit[]
+  edits: EpubChapterEdit[]
 }
 
 /** The longest history kept per tab. */
@@ -907,7 +908,7 @@ export class EpubEditController {
       selection && selection.rangeCount > 0 && selection.focusNode
         ? { node: selection.focusNode, offset: selection.focusOffset }
         : null
-    const edits: BlockEdit[] = []
+    const edits: EpubChapterEdit[] = []
     for (const id of this.pending) {
       const state = live.states.get(id)
       if (!state) continue
@@ -1000,7 +1001,7 @@ export class EpubEditController {
   }
 
   /** One list of block edits on the chapter on screen; one history entry. */
-  private async applyHere(edits: BlockEdit[], quiet = false): Promise<OkEdit | null> {
+  private async applyHere(edits: EpubChapterEdit[], quiet = false): Promise<OkEdit | null> {
     const live = this.live
     if (!live) return null
     const result = await this.host.api
@@ -1361,7 +1362,7 @@ export class EpubEditController {
   }
 
   /** Block edits on one chapter, all or nothing, as one history entry. */
-  async applyEdits(spineIndex: number, edits: BlockEdit[]): Promise<EpubEditResult> {
+  async applyEdits(spineIndex: number, edits: EpubChapterEdit[]): Promise<EpubEditResult> {
     const outcome = await this.applyEditGroups([{ spineIndex, edits }], { atomic: true })
     return outcome.ok ? outcome.results[0]! : outcome.failure
   }
@@ -1422,7 +1423,7 @@ export class EpubEditController {
         const map = openChapter(chapter.source)
         if (map.broken) continue
         const byStart = new Map(map.blocks.map((b) => [b.outer.start, b]))
-        const edits: BlockEdit[] = []
+        const edits: EpubChapterEdit[] = []
         let count = 0
         for (const info of chapter.blocks) {
           const xml = byStart.get(info.outer.start)

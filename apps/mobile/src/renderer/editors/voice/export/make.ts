@@ -1,18 +1,22 @@
 /** The files that a note can become, beside the note itself. */
 import {
+  noteToCsv,
   noteToMarkdown,
   noteToSrt,
   noteToTextFile,
+  noteToXlsx,
   type ExportChoice,
   type ExportLabels,
   type VoiceNote,
 } from '@genoffice/voice-note'
 
-export type DocumentKind = 'hwp' | 'docx' | 'md' | 'txt' | 'srt'
+export type DocumentKind = 'hwp' | 'docx' | 'xlsx' | 'csv' | 'md' | 'txt' | 'srt'
 
 const EXTENSIONS: Record<DocumentKind, string> = {
   hwp: '.hwpx',
   docx: '.docx',
+  xlsx: '.xlsx',
+  csv: '.csv',
   md: '.md',
   txt: '.txt',
   srt: '.srt',
@@ -28,7 +32,7 @@ export function fileNameOf(title: string, kind: DocumentKind): string {
 
 /** The bytes of a document that says what `markdown` says. */
 export async function documentBytes(
-  kind: Exclude<DocumentKind, 'srt' | 'txt'>,
+  kind: 'hwp' | 'docx' | 'md',
   markdown: string,
 ): Promise<Uint8Array> {
   if (kind === 'md') return new TextEncoder().encode(markdown)
@@ -36,13 +40,23 @@ export async function documentBytes(
   return kind === 'docx' ? markdownToDocx(markdown) : (await markdownToHwpx(markdown)).bytes
 }
 
-export const noteBytes = async (
+export async function noteBytes(
   kind: DocumentKind,
   note: VoiceNote,
   labels: ExportLabels,
   choice: ExportChoice,
-): Promise<Uint8Array> => {
-  if (kind === 'srt') return new TextEncoder().encode(noteToSrt(note, labels, choice))
-  if (kind === 'txt') return new TextEncoder().encode(noteToTextFile(note, labels, choice))
-  return documentBytes(kind, noteToMarkdown(note, labels, choice))
+): Promise<Uint8Array> {
+  const utf8 = (text: string) => new TextEncoder().encode(text)
+  switch (kind) {
+    case 'srt':
+      return utf8(noteToSrt(note, labels, choice))
+    case 'txt':
+      return utf8(noteToTextFile(note, labels, choice))
+    case 'csv':
+      return utf8(noteToCsv(note, labels, choice))
+    case 'xlsx':
+      return noteToXlsx(note, labels, choice)
+    default:
+      return documentBytes(kind, noteToMarkdown(note, labels, choice))
+  }
 }

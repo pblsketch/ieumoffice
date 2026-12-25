@@ -115,7 +115,6 @@ pub fn run(order: &Order) -> Result<(), Failure> {
         tell: tell.clone(),
     };
     watched.is_app(order.app);
-    let chosen = order.microphone.as_deref();
     let mut begins = None;
     if recorder.is_none() {
         begins = wait_for_the_word(&news, order, &server, &mut watched);
@@ -152,7 +151,6 @@ pub fn run(order: &Order) -> Result<(), Failure> {
         needed: None,
         stay_awake: keep_awake(tell),
         disk: Disk::default(),
-        chosen,
         order,
         show_at: i64::MIN,
         ending: Vec::new(),
@@ -358,7 +356,6 @@ struct Loop<'a> {
     needed: Option<bool>,
     stay_awake: Sender<bool>,
     disk: Disk,
-    chosen: Option<&'a str>,
     order: &'a Order,
     show_at: i64,
     /// Let go once everything is on disk.
@@ -430,7 +427,7 @@ impl Loop<'_> {
                 self.recorder.event(Event::AppCame, now);
                 let status = self.recorder.status();
                 let status = self.with_power(&status);
-                self.server.welcome(client, self.chosen, Some(&status));
+                (self.server).welcome(client, self.recorder.chosen(), Some(&status));
             }
             News::App(channel::News::Left) => {
                 if self.watched.presence.detached(now.boot_ms) {
@@ -461,6 +458,9 @@ impl Loop<'_> {
             Ask::Begin => return Err(Why::Unknown),
             Ask::Pause => Event::Pause,
             Ask::Resume => Event::Resume,
+            Ask::Pick { device } => Event::Pick {
+                device: Some(device),
+            },
             Ask::Finish => Event::Finish {
                 reason: FinishReason::Person,
             },

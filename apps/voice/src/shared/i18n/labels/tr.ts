@@ -16,4 +16,12 @@ export const tr = {
   recorder: 'kayıt hatası',
   system: 'sistem',
   memo: 'Kısa not',
+  transcript: 'Döküm',
+  columnStart: 'Başlangıç',
+  columnEnd: 'Bitiş',
+  columnSpeaker: 'Konuşan',
+  columnText: 'Metin',
+  columnTime: 'Zaman',
+  columnKind: 'Tür',
+  columnContent: 'İçerik',
 } satisfies Record<keyof typeof zh, string>

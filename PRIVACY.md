@@ -637,7 +637,10 @@ Nothing in this list is uploaded by the app.
 - **Voice notes**. What you record is
   written straight to `voice/sessions` in the data folder by a small program
   that comes with the app, and goes into the `.voicenote` file when you save.
-  Writing down who said what happens on this PC. The sound and the text in the
+  Writing down who said what happens on this PC. A computer that is plugged in
+  and has memory to spare begins while you are still recording; what it has
+  written by then lies in the same folder and goes with the recording when you
+  discard it. The sound and the text in the
   note file and in that folder are kept as they are, not encrypted. The folder's
   sound is deleted once the app has checked that the saved file holds it, and
   the rest once the text is in the file. A recording you have not saved stays

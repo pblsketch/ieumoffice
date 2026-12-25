@@ -1796,26 +1796,25 @@ export function App({
     },
   })
   aiSettingsRef.current = sendGate.settings
-  /** whether the main process can route generate_image right now (refreshed
-   *  with the settings, the connection, and on window focus) */
+  /** whether the main process can route generate_image right now (refreshed with
+   *  the settings, the connection, on window focus, and before each run) */
   const imageGenRef = useRef(false)
-  useEffect(() => {
-    let alive = true
-    const refresh = () => {
-      void Promise.resolve()
+  const refreshImageGen = useCallback(
+    (): Promise<void> =>
+      Promise.resolve()
         .then(() => window.desktopApi.aiToolCapabilities())
         .then((capabilities) => {
-          if (alive) imageGenRef.current = imageGenerationOffered(capabilities)
+          imageGenRef.current = imageGenerationOffered(capabilities)
         })
-        .catch(() => {})
-    }
+        .catch(() => {}),
+    [],
+  )
+  useEffect(() => {
+    const refresh = () => void refreshImageGen()
     refresh()
     window.addEventListener('focus', refresh)
-    return () => {
-      alive = false
-      window.removeEventListener('focus', refresh)
-    }
-  }, [aiSettings, subscription.statuses])
+    return () => window.removeEventListener('focus', refresh)
+  }, [refreshImageGen, aiSettings, subscription.statuses])
   /** rate-limit windows the subscription provider reported on its latest turn */
   const [subscriptionUsage, setSubscriptionUsage] = useState<readonly AiSubscriptionUsage[]>([])
   // usage a picture request reported reaches every window (the chat stream only its own);
@@ -2535,6 +2534,8 @@ export function App({
         () => null,
       )
       .then(async (images) => {
+        // a request held for the connection check goes out the moment the check ends
+        await refreshImageGen()
         // the chosen project's context, read now and fixed for this request (spec 5.4)
         await projectRef.current?.prepareSend()
         runStartingRef.current = false

@@ -56,6 +56,16 @@
   margin: 0 auto;
 }
 
+/* What is written on goes down to the buttons. */
+.voice-body:has(> .voice-column-full) {
+  scroll-padding-block: var(--m-space-6);
+}
+
+.voice-column-full {
+  gap: var(--m-space-4);
+  min-height: 100%;
+}
+
 .voice-foot {
   flex-shrink: 0;
   padding: var(--m-space-3) calc(var(--m-space-4) + var(--m-safe-right))
@@ -79,15 +89,12 @@
   text-align: center;
 }
 
-.voice-foot-main {
+.voice-foot-side {
   flex: 1 1 auto;
 }
 
-.voice-foot-icon {
-  width: var(--m-hit);
-  height: var(--m-hit);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--m-radius-control);
+.voice-foot-main {
+  flex: 1.2 1 auto;
 }
 
 /* A short window, on its side or with the keyboard up, keeps its room for what is written. */
@@ -105,7 +112,8 @@ html[data-short] .voice-body {
 /* Korean reads badly when a word is cut at the end of a line. */
 :root:lang(ko)
   :is(.voice-body, .voice-foot, .voice-sheet, .voice-band, .voice-home-line, .voice-home),
-.voice-turn[data-korean] p {
+.voice-turn[data-korean] p,
+.vn-text-box[data-korean] {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -260,45 +268,27 @@ html[data-short] .voice-body {
   font-size: var(--m-text-body-s);
 }
 
-.voice-clock {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--m-space-2);
+/* The time and the sound stay in sight while somebody writes. */
+.voice-recording-head .mobile-header-title-wrap {
+  flex: 0 1 auto;
 }
 
-.voice-wave-box {
-  position: relative;
-  flex-shrink: 0;
-}
-
-/* Inside the wave, where it covers neither what is written nor a question. */
-.voice-marked {
-  position: absolute;
-  left: 50%;
-  bottom: var(--m-space-2);
-  transform: translateX(-50%);
-  padding: var(--m-space-1) var(--m-space-3);
-  border-radius: var(--m-radius-full);
-  background: var(--m-primary);
-  color: var(--m-on-primary);
-  font-size: var(--m-text-body-s);
-  font-weight: 600;
+.voice-recording-head .voice-title {
   white-space: nowrap;
 }
 
-.voice-marked:empty {
-  display: none;
-}
-
+/* On a narrow phone the oldest bars go, and never what is heard now. */
 .voice-wave {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 2px;
-  height: 88px;
-  flex-shrink: 0;
-  padding: 0 var(--m-space-3);
+  flex: 1 1 6rem;
+  min-width: 4rem;
+  height: 32px;
+  margin-inline-end: var(--m-space-2);
+  padding: 0 var(--m-space-2);
+  overflow: hidden;
   border-radius: var(--m-radius-card);
   background: var(--surface-subtle);
 }
@@ -308,10 +298,6 @@ html[data-short] .voice-body {
   min-width: 1px;
   border-radius: 1px;
   background: var(--text-tertiary);
-}
-
-html[data-short] .voice-wave {
-  height: 48px;
 }
 
 .voice-memos {
@@ -335,22 +321,94 @@ html[data-short] .voice-wave {
   flex-shrink: 0;
 }
 
-.voice-memo-text {
+/* As high as its text, which stands behind the field once more and makes the room. */
+.vn-text-box {
+  display: grid;
   flex: 1;
   min-width: 0;
-  padding: var(--m-space-3) 0;
+  line-height: var(--m-line-body);
+}
+
+.vn-text-box::after {
+  content: attr(data-written) ' ';
+  visibility: hidden;
+}
+
+.vn-text-box > textarea {
+  resize: none;
+  overflow: hidden;
   border: 0;
+  border-radius: 0;
+  outline: none;
   background: transparent;
   color: var(--text-primary);
   font: inherit;
-  line-height: var(--m-line-body);
-  resize: none;
-  overflow: hidden;
+  word-break: inherit;
 }
 
-.voice-memo-text::placeholder {
+.vn-text-box::after,
+.vn-text-box > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.vn-text-box > textarea::placeholder {
   color: var(--text-secondary);
   opacity: 1;
+}
+
+.voice-memos .vn-text-box::after,
+.voice-memos .vn-text-box > textarea {
+  padding: var(--m-space-3) 0;
+}
+
+/* The notes of a recording. A line is as high as a finger needs. */
+.voice-pad,
+.vn-pad {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.vn-pad-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--m-space-2);
+}
+
+.vn-pad-line > .vn-time {
+  flex-shrink: 0;
+  min-width: 2.75rem;
+  padding: var(--m-space-3) 0;
+  color: var(--text-secondary);
+  font-size: var(--m-text-body-s);
+  font-variant-numeric: tabular-nums;
+  line-height: calc(var(--m-line-body) * var(--m-text-body));
+}
+
+.vn-pad-line > svg {
+  flex-shrink: 0;
+  margin-top: var(--m-space-4);
+}
+
+.vn-pad-line > .vn-text-box::after,
+.vn-pad-line > .vn-text-box > textarea {
+  padding: var(--m-space-3) 0;
+}
+
+.vn-pad-line:focus-within > .vn-time,
+.vn-pad-line[data-kind='mark'],
+.vn-pad-line[data-kind='mark'] textarea::placeholder {
+  color: var(--m-accent);
+}
+
+/* The button of a line is there for whoever writes in it. */
+.vn-pad-line:not(:focus-within) > .ds-icon-btn {
+  display: none;
 }
 
 .voice-ask {
@@ -481,6 +539,25 @@ html[data-short] .voice-wave {
   width: 100%;
   max-width: var(--m-measure);
   margin: 0 auto;
+}
+
+/* What was noted, at its time. */
+.voice-item {
+  padding: var(--m-space-1) var(--m-space-3);
+  border-radius: var(--m-radius-card);
+  background: var(--surface-subtle);
+}
+
+.voice-item .voice-who {
+  margin-bottom: 0;
+}
+
+.voice-item .voice-name {
+  color: var(--m-accent);
+}
+
+.voice-item > .vn-text-box {
+  padding-bottom: var(--m-space-2);
 }
 
 .voice-turn p {

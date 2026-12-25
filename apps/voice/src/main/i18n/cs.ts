@@ -13,6 +13,8 @@ export const cs = {
   dlgMakeTitle: 'Vytvořit dokument',
   filesHwp: 'Dokumenty HWP',
   filesWord: 'Dokumenty Word',
+  filesExcel: 'Sešity Excel',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: 'Text',
   filesSubtitles: 'Titulky',
