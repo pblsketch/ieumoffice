@@ -1100,6 +1100,39 @@ describe('first-use tips', () => {
     expect(q(document.body, 'home-run-tip')).toBeNull()
     expect(document.documentElement.style.getPropertyValue('--m-tip-inset-top')).toBe('')
   })
+
+  it('leaves the tools where they are under the press that closes a tip', async () => {
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
+    const { div } = await renderApp({
+      prefs: { tipsSeen: ['editButton', 'firstKeyboard'] },
+      pendingIntent: MD_DOC,
+    })
+    await click(q(div, 'editor-mode-toggle'))
+    const rect = (top: number, height: number) => () => new DOMRect(16, top, 358, height)
+    const stage = div.querySelector('.mobile-editor-stage')!
+    vi.spyOn(stage, 'getBoundingClientRect').mockImplementation(rect(56, 744))
+    vi.spyOn(q(document.body, 'home-run-tip')!, 'getBoundingClientRect').mockImplementation(
+      rect(64, 44),
+    )
+    vi.spyOn(q(div, 'editor-save-btn')!, 'getBoundingClientRect').mockImplementation(rect(20, 36))
+    await act(async () => void window.dispatchEvent(new Event('resize')))
+    await wait()
+    const inset = () => document.documentElement.style.getPropertyValue('--m-tip-inset-top')
+    expect(inset()).toBe('60px')
+
+    const at = { bubbles: true, pointerId: 3, pointerType: 'touch' }
+    await act(async () => void stage.dispatchEvent(new PointerEvent('pointerdown', at)))
+    await wait()
+    expect(q(document.body, 'home-run-tip')).toBeNull()
+    expect(inset()).toBe('60px')
+    await act(async () => void stage.dispatchEvent(new PointerEvent('pointerup', at)))
+    expect(inset()).toBe('60px')
+    let answered = ''
+    stage.addEventListener('click', () => (answered = inset()), { once: true })
+    await act(async () => void stage.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(answered).toBe('60px')
+    expect(inset()).toBe('')
+  })
 })
 
 describe('new version in the store', () => {

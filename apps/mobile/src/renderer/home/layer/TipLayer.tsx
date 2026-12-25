@@ -20,6 +20,72 @@ const GAP = 8
 const EDGE = 16
 const TIP_TOP_INSET_VAR = '--m-tip-inset-top'
 
+/** Longest wait for the click of a press once it has lifted. */
+const CLICK_WAIT_MS = 350
+
+/**
+ * The room kept above the editor for a tip. It changes only between presses: the press that closes
+ * a tip is on its way to a button, which must not move from under it.
+ */
+const topInset = {
+  wanted: '',
+  pressed: new Set<number>(),
+  timer: undefined as ReturnType<typeof setTimeout> | undefined,
+  set(value: string) {
+    this.wanted = value
+    if (this.pressed.size === 0 && this.timer === undefined) this.apply()
+  },
+  apply() {
+    clearTimeout(this.timer)
+    this.timer = undefined
+    const { style } = document.documentElement
+    if (this.wanted) style.setProperty(TIP_TOP_INSET_VAR, this.wanted)
+    else style.removeProperty(TIP_TOP_INSET_VAR)
+  },
+}
+
+function useInsetBetweenPresses() {
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onDown = ({ pointerId }: PointerEvent) => {
+      // nothing to wait for without a pointer that lifts
+      if (typeof pointerId === 'number') topInset.pressed.add(pointerId)
+    }
+    const onLift = ({ pointerId }: PointerEvent) => {
+      if (!topInset.pressed.delete(pointerId) || topInset.pressed.size > 0) return
+      clearTimeout(topInset.timer)
+      topInset.timer = setTimeout(() => {
+        topInset.timer = undefined
+        if (topInset.pressed.size === 0) topInset.apply()
+      }, CLICK_WAIT_MS)
+    }
+    const onClick = () => {
+      // after whoever answers the click
+      if (topInset.timer !== undefined && topInset.pressed.size === 0)
+        queueMicrotask(() => topInset.apply())
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('pointerup', onLift, true)
+    window.addEventListener('pointercancel', onLift, true)
+    // the lift of a press that left the window never comes
+    const onBlur = () => {
+      topInset.pressed.clear()
+      topInset.apply()
+    }
+    window.addEventListener('blur', onBlur)
+    window.addEventListener('click', onClick)
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('pointerup', onLift, true)
+      window.removeEventListener('pointercancel', onLift, true)
+      window.removeEventListener('blur', onBlur)
+      window.removeEventListener('click', onClick)
+      topInset.pressed.clear()
+      topInset.apply()
+    }
+  }, [])
+}
+
 interface Placement {
   readonly top: number
   readonly left: number
@@ -83,6 +149,7 @@ export function TipLayer({ active, mode, client }: TipLayerProps) {
   const [placement, setPlacement] = useState<Placement | null>(null)
   const bubbleRef = useRef<HTMLDivElement | null>(null)
   const flowViewLabel = t('flowView')
+  useInsetBetweenPresses()
 
   useLayoutEffect(() => {
     if (!active || !loaded || typeof document === 'undefined') {
@@ -122,34 +189,32 @@ export function TipLayer({ active, mode, client }: TipLayerProps) {
   // the first line of an editor (e.g. a new Markdown document's first line).
   useLayoutEffect(() => {
     if (typeof document === 'undefined') return
-    const root = document.documentElement
     const bubble = bubbleRef.current
     if (!active || !current || !placement?.below || !bubble) {
-      root.style.removeProperty(TIP_TOP_INSET_VAR)
+      topInset.set('')
       return
     }
     const sync = () => {
       const stage = document.querySelector('.mobile-editor-stage')
       if (!(stage instanceof HTMLElement)) {
-        root.style.removeProperty(TIP_TOP_INSET_VAR)
+        topInset.set('')
         return
       }
       const bubbleRect = bubble.getBoundingClientRect()
       if (bubbleRect.height <= 0) {
-        root.style.removeProperty(TIP_TOP_INSET_VAR)
+        topInset.set('')
         return
       }
       const stageRect = stage.getBoundingClientRect()
       const overlap = Math.ceil(bubbleRect.bottom + GAP - stageRect.top)
-      if (overlap > 0) root.style.setProperty(TIP_TOP_INSET_VAR, `${overlap}px`)
-      else root.style.removeProperty(TIP_TOP_INSET_VAR)
+      topInset.set(overlap > 0 ? `${overlap}px` : '')
     }
     sync()
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null
     observer?.observe(bubble)
     return () => {
       observer?.disconnect()
-      root.style.removeProperty(TIP_TOP_INSET_VAR)
+      topInset.set('')
     }
   }, [active, current, placement])
 
