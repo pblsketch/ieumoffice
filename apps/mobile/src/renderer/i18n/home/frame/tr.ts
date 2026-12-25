@@ -46,6 +46,7 @@ export const tr = {
   homePdfSaved: 'Kaydedildi: {name}',
   homePdfShareFailed: 'PDF gönderilemedi.',
   homePdfSaveFailed: 'PDF kaydedilemedi.',
+  homePdfNoSpace: 'PDF için yeterli depolama alanı yok. Yer açıp yeniden deneyin.',
   homePdfExportFailed: 'PDF oluşturulamadı.',
   homePrintFailed: 'Bu belge yazdırılamadı.',
   homePrintProtected: 'Korumalı belgeler yazdırılamaz veya PDF olarak dışa aktarılamaz.',

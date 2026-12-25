@@ -11295,8 +11295,11 @@ export const agentPlugin = {
        * are laid out as withPrintWidths says (the screen's layout where the editor can
        * answer for its fonts, else the portable text widths) and drawn in the fonts the
        * screen shows (printSvgOf); the screen's state is put back before the call returns.
+       * With `options.textLayout` each page also carries the engine's text layout of it
+       * (`getPageTextLayout`, JSON), read under the same layout as the SVG. It holds text the
+       * page does not draw (a form field's prompt): never treat it as what the page shows.
        */
-      printPages: guarded((from) =>
+      printPages: guarded((from, options) =>
         host.read((doc) => {
           const screen = screenFonts()
           return withPrintWidths(doc, screen, () => {
@@ -11305,7 +11308,9 @@ export const agentPlugin = {
             const began = Date.now()
             const pages = []
             for (let page = start; page < pageCount; page++) {
-              pages.push(printPageOf(doc, page, screen))
+              const drawn = printPageOf(doc, page, screen)
+              if (options?.textLayout === true) drawn.textLayout = doc.getPageTextLayout(page)
+              pages.push(drawn)
               if (Date.now() - began > PRINT_BATCH_MS) break
             }
             return { pageCount, from: start, pages }

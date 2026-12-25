@@ -18,6 +18,8 @@ export interface PdfAiEnv {
   readonly viewer: () => PdfViewerHandle | null
   /** Where the reader is when no viewer is mounted. */
   readonly keptView: PdfKeptView
+  /** A page has no text to read: offers to recognize it, or says why it cannot be. */
+  readonly wantText?: (pageIndex: number) => void
   /** The check/cross painter of add_form_mark; default the PC painter. */
   readonly paintMark?: FormMarkPainter
 }

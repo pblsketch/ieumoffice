@@ -1,10 +1,11 @@
 // Find bar over the document: PC search.ts rules (case and width folded), the
 // hits painted on their pages, previous/next jumping to each hit.
 import { IconButton, iconPx } from '../../../ds'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { searchInIndex, type SearchMatch } from '../../../../../../pdf/src/renderer/search'
 import { IconClose } from '../../../components/MobileIcons'
 import type { MobileStringKey } from '../../../i18n/strings'
+import { indexWithOcr, ocrPagesOf } from '../ocr/ocrPages'
 import { IconPdfChevronDown, IconPdfChevronUp, IconPdfSearch } from './icons'
 import type { PdfOpenedDocument } from './model'
 import type { PdfPageHits } from './PdfViewer'
@@ -33,7 +34,7 @@ export async function searchPdf(
 ): Promise<SearchMatch[]> {
   if (!query.trim()) return []
   const index = await model.searchIndex.get(model.proxy)
-  return searchInIndex(index, query)
+  return searchInIndex(indexWithOcr(model, index), query)
 }
 
 export function PdfSearchBar({
@@ -41,12 +42,15 @@ export function PdfSearchBar({
   t,
   onHitsChange,
   onGoToMatch,
+  onMiss,
   onClose,
 }: {
   readonly model: PdfOpenedDocument
   readonly t: (key: MobileStringKey) => string
   readonly onHitsChange: (hits: Map<number, PdfPageHits> | null) => void
   readonly onGoToMatch: (match: SearchMatch) => void
+  /** The whole document was searched and has no hit. */
+  readonly onMiss?: () => void
   readonly onClose: () => void
 }) {
   const [query, setQuery] = useState('')
@@ -56,6 +60,13 @@ export function PdfSearchBar({
   const inputRef = useRef<HTMLInputElement>(null)
   const onGoRef = useRef(onGoToMatch)
   onGoRef.current = onGoToMatch
+  const onMissRef = useRef(onMiss)
+  onMissRef.current = onMiss
+  // scanned pages read meanwhile are searched as they come
+  const ocrPages = ocrPagesOf(model)
+  const recognized = useSyncExternalStore(ocrPages.subscribe, ocrPages.version)
+  /** The query whose first hit was gone to: more pages add hits, but the view stays there. */
+  const wentRef = useRef<{ query: string; match: SearchMatch } | null>(null)
 
   useEffect(() => {
     inputRef.current?.focus({ preventScroll: true })
@@ -65,10 +76,12 @@ export function PdfSearchBar({
     if (!query.trim()) {
       setMatches(null)
       setSearching(false)
+      wentRef.current = null
       return
     }
     let cancelled = false
-    setSearching(true)
+    const refresh = wentRef.current?.query === query
+    if (!refresh) setSearching(true)
     const timer = setTimeout(() => {
       void searchPdf(model, query)
         .catch(() => [])
@@ -76,16 +89,24 @@ export function PdfSearchBar({
           if (cancelled) return
           setSearching(false)
           setMatches(found)
-          setActive(0)
+          const at = wentRef.current?.query === query ? wentRef.current.match : null
+          const kept = at
+            ? found.findIndex((m) => m.pageIndex === at.pageIndex && m.start === at.start)
+            : -1
+          setActive(Math.max(0, kept))
           const first = found[0]
-          if (first) onGoRef.current(first)
+          if (!first) onMissRef.current?.()
+          else if (kept < 0) {
+            wentRef.current = { query, match: first }
+            onGoRef.current(first)
+          }
         })
     }, SEARCH_DELAY_MS)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [model, query])
+  }, [model, query, recognized])
 
   useEffect(() => {
     onHitsChange(matches && matches.length > 0 ? hitsByPage(matches, active) : null)
@@ -98,6 +119,7 @@ export function PdfSearchBar({
     if (!matches || matches.length === 0) return
     const next = (active + delta + matches.length) % matches.length
     setActive(next)
+    wentRef.current = { query, match: matches[next]! }
     onGoToMatch(matches[next]!)
   }
 

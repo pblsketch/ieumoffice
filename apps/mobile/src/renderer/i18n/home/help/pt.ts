@@ -92,6 +92,16 @@ export const pt = {
   homeHelpInkBody14:
     'Para navegar vendo imagens pequenas das páginas, toque em [Miniaturas de página]. Em uma janela com 840 px de largura ou mais, é um botão na parte de cima, e as imagens ficam abertas ao lado do documento enquanto você lê e escreve. Em uma tela mais estreita, fica em [⋯]. A escrita que ainda não foi salva também aparece nas imagens.',
 
+  homeHelpScanTextTitle: 'Texto em PDFs digitalizados',
+  homeHelpScanTextBody1:
+    'As páginas de um PDF digitalizado são imagens, por isso no começo não dá para pesquisar nem copiar o texto. Ao ver uma página digitalizada, um aviso aparece uma vez no topo. Toque em [Reconhecer texto] para ler da página atual até o fim. Enquanto isso, você pode continuar vendo o documento.',
+  homeHelpScanTextBody2:
+    'Se você fechou o aviso, toque em [⋯] > [Reconhecer texto das páginas digitalizadas]. Depois que o texto for lido, você pode pesquisar, manter pressionado para selecionar e copiar, e perguntar à IA.',
+  homeHelpScanTextBody3:
+    'O texto é lido somente neste aparelho. No Android, o modelo de reconhecimento é baixado uma vez pela internet.',
+  homeHelpScanTextBody4:
+    'Só ler não altera o arquivo. Quando você salva uma alteração ou usa "Salvar como", o texto também entra no arquivo, de forma invisível. Isso não funciona em documentos protegidos por senha.',
+
   homeHelpFeedbackTitle: 'Enviar comentários',
   homeHelpFeedbackBody:
     'A pesquisa abre no navegador. Os dados abaixo são copiados para a área de transferência para você colá-los na pesquisa. O aplicativo não envia nada por conta própria, e o conteúdo dos documentos nunca é incluído.',

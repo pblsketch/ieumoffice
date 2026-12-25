@@ -77,10 +77,14 @@ interface Harness {
 
 let answers: { format: SheetsOutputFormat | null; csv: 'csv' | 'xlsx' | 'cancel' }
 const asked: string[] = []
+/** What the stand-in PDF export writes, and whether it breaks off after that. */
+const PDF_PIECES = ['%PDF-1.7 ', 'page']
+let pdfFails = false
 
 beforeEach(() => {
   answers = { format: null, csv: 'cancel' }
   asked.length = 0
+  pdfFails = false
   const prompts: SheetsSavePrompts = {
     async chooseFormat(input) {
       asked.push(`format:${input.purpose}`)
@@ -259,12 +263,12 @@ async function harness(
       return !result.canceled
     },
     activeSheetCsv: async () => 'name,score\r\nKim,10\r\n',
-    activeSheetPdf: async () => ({
-      bytes: new TextEncoder().encode('%PDF-1.7 page'),
-      fileName: 'ledger.pdf',
-      skippedVisuals: 2,
-      missingGlyphs: 0,
-    }),
+    activeSheetPdf: async (_grid, _name, target) => {
+      for (const piece of PDF_PIECES) await target.append(new TextEncoder().encode(piece))
+      if (pdfFails) throw new Error('the web view gave up')
+      await target.flush()
+      return { fileName: 'ledger.pdf', skippedVisuals: 2, missingGlyphs: 0 }
+    },
     pcText: async (key) =>
       ({
         appNoEditsToSave: NO_EDITS,
@@ -518,6 +522,16 @@ describe('Save As and share offer the desktop formats', HEAVY, () => {
     expect([...h.device.files.keys()].some((name) => name.endsWith('.pdf'))).toBe(false)
   })
 
+  it('a PDF that breaks off leaves no copy and no file behind', async () => {
+    const h = await harness('xlsx', original)
+    pdfFails = true
+    answers.format = 'pdf'
+    await h.actions.save!(h.doc(), true)
+    expect(h.device.copies).toEqual([])
+    expect(h.host.errors).toEqual(['sheetsPdfFailed'])
+    expect([...h.device.files.keys()].some((name) => name.endsWith('.pdf'))).toBe(false)
+  })
+
   it('a CSV copy and an ODS copy leave the session as it is', async () => {
     const h = await harness('xlsx', original)
     const before = h.grid.lazyWorkbookRef.current!.file.sessionId
@@ -586,6 +600,53 @@ describe('share', HEAVY, () => {
     answers.format = 'csv'
     await h.actions.share(h.doc())
     expect(h.host.errors).toEqual(['sheetsSaveErrTooLarge'])
+  })
+})
+
+describe('the PDF export', HEAVY, () => {
+  /** The device's file for a PDF being made (Rust `PdfStageTarget::Hold`). */
+  async function staged() {
+    const device = createSaveDevice()
+    const stage = { target: '', text: '', aborted: 0 }
+    const { transport } = device.client
+    device.client.transport = {
+      ...transport,
+      async invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+        if (command === 'mobile_print_stage_begin') {
+          stage.target = String(args.target)
+          return { stageId: 'stage' } as T
+        }
+        if (command === 'mobile_print_stage_append') {
+          stage.text += atob(String(args.chunkBase64))
+          return { written: 0 } as T
+        }
+        if (command === 'mobile_print_stage_abort') {
+          stage.aborted += 1
+          return { ok: true } as T
+        }
+        return transport.invoke<T>(command, args)
+      },
+    }
+    return { h: await harness('xlsx', original, {}, device), stage }
+  }
+
+  it('goes to a file on the device while it is made, however large it gets', async () => {
+    const { h, stage } = await staged()
+    const result = await h.actions.exportPdf!(h.doc(), 'share')
+    expect(result).toMatchObject({
+      kind: 'file',
+      fileName: 'ledger.xlsx',
+      // What the stand-in left out is told with the PDF.
+      notices: [{ key: 'sheetsPdfSkippedVisuals', params: { count: 2 } }],
+    })
+    expect(stage).toEqual({ target: 'hold', text: '%PDF-1.7 page', aborted: 0 })
+  })
+
+  it('takes that file away again when making it fails', async () => {
+    const { h, stage } = await staged()
+    pdfFails = true
+    await expect(h.actions.exportPdf!(h.doc(), 'share')).rejects.toThrow('gave up')
+    expect(stage.aborted).toBe(1)
   })
 })
 

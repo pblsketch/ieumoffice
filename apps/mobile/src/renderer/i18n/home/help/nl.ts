@@ -91,6 +91,16 @@ export const nl = {
   homeHelpInkBody14:
     "Tik op [Paginaminiaturen] om te bladeren met kleine afbeeldingen van de pagina's. In een venster van 840 px of breder is dat een knop bovenaan, en de afbeeldingen blijven naast het document open terwijl je leest en schrijft. Op een smaller scherm staat hij in [⋯]. Ook handschrift dat je nog niet hebt opgeslagen, is op de afbeeldingen te zien.",
 
+  homeHelpScanTextTitle: 'Tekst in gescande pdf’s',
+  homeHelpScanTextBody1:
+    'De pagina’s van een gescande pdf zijn afbeeldingen, dus je kunt de tekst eerst niet zoeken of kopiëren. Als je een gescande pagina bekijkt, verschijnt er bovenaan één keer een melding. Tik op [Tekst herkennen] om vanaf de huidige pagina tot het einde te lezen. Je kunt het document intussen gewoon blijven bekijken.',
+  homeHelpScanTextBody2:
+    'Heb je de melding gesloten, tik dan op [⋯] > [Tekst op gescande pagina’s herkennen]. Als de tekst is gelezen, kun je erin zoeken, tekst selecteren en kopiëren door lang te drukken en de AI ernaar vragen.',
+  homeHelpScanTextBody3:
+    'De tekst wordt alleen op dit apparaat gelezen. Op Android wordt het herkenningsmodel één keer via internet gedownload.',
+  homeHelpScanTextBody4:
+    'Alleen lezen verandert het bestand niet. Als je een wijziging opslaat of ‘Opslaan als’ gebruikt, komt de tekst onzichtbaar mee in het bestand. In documenten met een wachtwoord werkt dit niet.',
+
   homeHelpFeedbackTitle: 'Feedback sturen',
   homeHelpFeedbackBody:
     'De enquête opent in je browser. De gegevens hieronder worden naar het klembord gekopieerd zodat je ze in de enquête kunt plakken. De app verstuurt zelf niets en de inhoud van documenten wordt nooit meegestuurd.',

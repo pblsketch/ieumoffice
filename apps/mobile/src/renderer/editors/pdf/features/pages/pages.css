@@ -254,3 +254,8 @@
   font-size: var(--m-text-body);
   color: var(--text-primary);
 }
+
+/* the place of scanned pages, with the look of the scan screens before it */
+.m-pdf-scan-place:lang(ko) {
+  word-break: keep-all;
+}

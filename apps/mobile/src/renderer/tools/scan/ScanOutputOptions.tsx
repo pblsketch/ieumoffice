@@ -1,63 +1,20 @@
 /**
- * Output configuration panel for Document Scan (spec section 6.5):
- * file name input + recent name chips (up to 5), format (4), PDF paper size (7, default A4),
- * image quality (3, default original) with estimated output size, and on-device OCR switch.
+ * What the file will be (spec section 6.5): its name with up to 5 recent ones, the format (4),
+ * and in one list the PDF paper size (7, default A4), the picture quality (3, default original)
+ * with its estimated size, and the on-device OCR switch. Paper and quality show the value they
+ * have; a press opens the choice in a sheet.
  */
 import type { ScanDraftPage, ScanQuality } from '@genoffice/mobile-bridge/scan'
-import { Chip, ChoiceGroup, SwitchRow, type ChoiceOption } from '../../ds'
+import { useState } from 'react'
+import { Sheet } from '../../components/Sheet'
+import { Chip, ChoiceGroup, ListRow, SwitchRow, type ChoiceOption } from '../../ds'
 import { useMobileLocale, type MobileStringKey } from '../../i18n'
 import { formatBytes } from '../flow/format'
 import { SCAN_PDF_PAPERS, type ScanOutputFormat, type ScanPdfPaper } from './scanEngine'
+import { resolveScanOcrSwitchState } from './scanOcrSwitch'
 import { estimateScanOutputBytes } from './scanOutputPrefs'
+import { ScanRowChevron } from './ScanScreen'
 import './scan-output.css'
-
-export interface ScanOcrSwitchState {
-  readonly checked: boolean
-  readonly disabled: boolean
-  readonly hintKey: MobileStringKey
-}
-
-/** Shared OCR switch state and hint logic for both normal output options and PDF insert review. */
-export function resolveScanOcrSwitchState(params: {
-  readonly format: ScanOutputFormat
-  readonly ocrEnabled: boolean
-  readonly ocrAllowed: boolean
-  readonly ios15LatinOnly: boolean
-  readonly mlKitBypassed: boolean
-  readonly insertMode?: boolean
-}): ScanOcrSwitchState {
-  const { format, ocrEnabled, ocrAllowed, ios15LatinOnly, mlKitBypassed, insertMode } = params
-  if (insertMode) {
-    const hintKey: MobileStringKey = !ocrAllowed
-      ? mlKitBypassed
-        ? 'scanOcrHintMlKitSkipped'
-        : 'scanOcrHintJpeg'
-      : ios15LatinOnly
-        ? 'scanOcrHintIos15'
-        : 'scanOcrHintPdf'
-    return { checked: ocrAllowed && ocrEnabled, disabled: !ocrAllowed, hintKey }
-  }
-  const checked =
-    format === 'jpeg'
-      ? false
-      : format === 'txt' || format === 'md'
-        ? true
-        : ocrAllowed && ocrEnabled
-  const disabled = !ocrAllowed || format === 'jpeg' || format === 'txt' || format === 'md'
-  let hintKey: MobileStringKey
-  if (!ocrAllowed) {
-    hintKey = mlKitBypassed ? 'scanOcrHintMlKitSkipped' : 'scanOcrHintJpeg'
-  } else if (format === 'jpeg') {
-    hintKey = 'scanOcrHintJpeg'
-  } else if (format === 'txt' || format === 'md') {
-    hintKey = ios15LatinOnly ? 'scanOcrHintIos15' : 'scanOcrHintRequired'
-  } else if (ios15LatinOnly) {
-    hintKey = 'scanOcrHintIos15'
-  } else {
-    hintKey = 'scanOcrHintPdf'
-  }
-  return { checked, disabled, hintKey }
-}
 
 export interface ScanOutputOptionsProps {
   readonly pages: readonly ScanDraftPage[]
@@ -82,6 +39,12 @@ export interface ScanOutputOptionsProps {
 
 const MAX_RECENT_CHIPS = 5
 
+const QUALITIES: readonly { readonly value: ScanQuality; readonly labelKey: MobileStringKey }[] = [
+  { value: 'original', labelKey: 'scanQualityOriginal' },
+  { value: 'balanced', labelKey: 'scanQualityBalanced' },
+  { value: 'compact', labelKey: 'scanQualityCompact' },
+]
+
 export function ScanOutputOptions({
   pages,
   fileName,
@@ -103,6 +66,7 @@ export function ScanOutputOptions({
   onChangeOcr,
 }: ScanOutputOptionsProps) {
   const { t, lang } = useMobileLocale()
+  const [choosing, setChoosing] = useState<'paper' | 'quality' | null>(null)
 
   const formatOptions: readonly ChoiceOption<ScanOutputFormat>[] = [
     { value: 'pdf', label: t('scanFormatPdf'), testId: 'scan-format-pdf' },
@@ -121,18 +85,6 @@ export function ScanOutputOptions({
     },
   ]
 
-  const paperOptions: readonly ChoiceOption<ScanPdfPaper>[] = SCAN_PDF_PAPERS.map((value) => ({
-    value,
-    label: value === 'image' ? t('scanPaperImageSize') : value,
-    testId: `scan-paper-${value}`,
-  }))
-
-  const qualityOptions: readonly ChoiceOption<ScanQuality>[] = [
-    { value: 'original', label: t('scanQualityOriginal'), testId: 'scan-quality-original' },
-    { value: 'balanced', label: t('scanQualityBalanced'), testId: 'scan-quality-balanced' },
-    { value: 'compact', label: t('scanQualityCompact'), testId: 'scan-quality-compact' },
-  ]
-
   const ocrSwitch = resolveScanOcrSwitchState({
     format,
     ocrEnabled,
@@ -147,9 +99,31 @@ export function ScanOutputOptions({
   const showPaper = format === 'pdf'
   const showQuality = format === 'pdf' || format === 'jpeg'
   const visibleRecentNames = recentNames.slice(0, MAX_RECENT_CHIPS)
-  const estimatedBytes = showQuality
-    ? estimateScanOutputBytes(pages, format, quality, ocrSwitchChecked)
-    : 0
+
+  const paperName = (value: ScanPdfPaper) => (value === 'image' ? t('scanPaperImageSize') : value)
+  const paperOptions: readonly ChoiceOption<ScanPdfPaper>[] = SCAN_PDF_PAPERS.map((value) => ({
+    value,
+    label: paperName(value),
+    testId: `scan-paper-${value}`,
+  }))
+
+  const sizeOf = (value: ScanQuality): string | null => {
+    const bytes = estimateScanOutputBytes(pages, format, value, ocrSwitchChecked)
+    return bytes > 0 ? t('scanSizeAbout', { size: formatBytes(bytes, lang) }) : null
+  }
+  const qualityOptions: readonly ChoiceOption<ScanQuality>[] = QUALITIES.map(
+    ({ value, labelKey }) => ({
+      value,
+      label: (
+        <>
+          <span>{t(labelKey)}</span>
+          <span className="scan-choice-detail">{sizeOf(value)}</span>
+        </>
+      ),
+      testId: `scan-quality-${value}`,
+    }),
+  )
+  const qualityName = t(QUALITIES.find((q) => q.value === quality)!.labelKey)
 
   return (
     <>
@@ -168,21 +142,24 @@ export function ScanOutputOptions({
           data-testid="scan-filename-input"
         />
         {visibleRecentNames.length > 0 && (
-          <div className="scan-recent-names" data-testid="scan-recent-names">
+          <div
+            className="scan-recent-names"
+            role="group"
+            aria-label={t('scanRecentNamesLabel')}
+            data-testid="scan-recent-names"
+          >
             <span className="scan-recent-names-label">{t('scanRecentNamesLabel')}</span>
-            <div className="scan-recent-names-list">
-              {visibleRecentNames.map((name, index) => (
-                <Chip
-                  key={`${index}-${name}`}
-                  selected={false}
-                  disabled={busy}
-                  onClick={() => onPickRecentName(name)}
-                  data-testid={`scan-recent-name-${index}`}
-                >
-                  {name}
-                </Chip>
-              ))}
-            </div>
+            {visibleRecentNames.map((name, index) => (
+              <Chip
+                key={`${index}-${name}`}
+                selected={false}
+                disabled={busy}
+                onClick={() => onPickRecentName(name)}
+                data-testid={`scan-recent-name-${index}`}
+              >
+                <span className="scan-recent-name">{name}</span>
+              </Chip>
+            ))}
           </div>
         )}
       </div>
@@ -200,42 +177,37 @@ export function ScanOutputOptions({
         />
       </div>
 
-      {showPaper && (
-        <div className="scan-field">
-          <span className="scan-field-label">{t('scanPaperLabel')}</span>
-          <ChoiceGroup
-            label={t('scanPaperLabel')}
-            options={paperOptions}
-            value={paper}
-            onChange={onChangePaper}
-            layout="grid"
-            tiles="narrow"
-            testId="scan-paper-group"
+      <div className="scan-list">
+        {showPaper && (
+          <ListRow
+            title={t('scanPaperLabel')}
+            hasPopup="dialog"
+            disabled={busy}
+            onPress={() => setChoosing('paper')}
+            trailing={
+              <span className="scan-value">
+                {paperName(paper)}
+                <ScanRowChevron />
+              </span>
+            }
+            testId="scan-paper-row"
           />
-        </div>
-      )}
-
-      {showQuality && (
-        <div className="scan-field">
-          <span className="scan-field-label">{t('scanQualityLabel')}</span>
-          <ChoiceGroup
-            label={t('scanQualityLabel')}
-            options={qualityOptions}
-            value={quality}
-            onChange={onChangeQuality}
-            layout="grid"
-            tiles="thirds"
-            testId="scan-quality-group"
+        )}
+        {showQuality && (
+          <ListRow
+            title={t('scanQualityLabel')}
+            hasPopup="dialog"
+            disabled={busy}
+            onPress={() => setChoosing('quality')}
+            trailing={
+              <span className="scan-value">
+                {[qualityName, sizeOf(quality)].filter(Boolean).join(' · ')}
+                <ScanRowChevron />
+              </span>
+            }
+            testId="scan-quality-row"
           />
-          {estimatedBytes > 0 && (
-            <p className="scan-quality-estimate" data-testid="scan-quality-estimate">
-              {t('scanQualityEstimate', { size: formatBytes(estimatedBytes, lang) })}
-            </p>
-          )}
-        </div>
-      )}
-
-      <div className="mobile-set-card">
+        )}
         <SwitchRow
           title={t('scanOcrTitle')}
           hint={ocrHint}
@@ -245,6 +217,50 @@ export function ScanOutputOptions({
           testId="scan-ocr-switch"
         />
       </div>
+
+      <Sheet
+        open={choosing === 'paper'}
+        title={t('scanPaperLabel')}
+        closeLabel={t('scanClose')}
+        onClose={() => setChoosing(null)}
+        initialDetent="auto"
+        testId="scan-paper-sheet"
+      >
+        <ChoiceGroup
+          label={t('scanPaperLabel')}
+          options={paperOptions}
+          value={paper}
+          onChange={(value) => {
+            onChangePaper(value)
+            setChoosing(null)
+          }}
+          tiles="list"
+          activation="manual"
+          testId="scan-paper-group"
+        />
+      </Sheet>
+
+      <Sheet
+        open={choosing === 'quality'}
+        title={t('scanQualityLabel')}
+        closeLabel={t('scanClose')}
+        onClose={() => setChoosing(null)}
+        initialDetent="auto"
+        testId="scan-quality-sheet"
+      >
+        <ChoiceGroup
+          label={t('scanQualityLabel')}
+          options={qualityOptions}
+          value={quality}
+          onChange={(value) => {
+            onChangeQuality(value)
+            setChoosing(null)
+          }}
+          tiles="list"
+          activation="manual"
+          testId="scan-quality-group"
+        />
+      </Sheet>
     </>
   )
 }

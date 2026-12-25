@@ -11,8 +11,6 @@ export const ar = {
   scanHomeDraftDelete: 'حذف',
   scanHomeDraftDeleteConfirm: 'هل تريد حذف "{name}" نهائياً؟ لا يمكن التراجع عن ذلك.',
   scanHomeDraftDeletedToast: 'تم حذف حزمة المسح.',
-  scanHomeEmptyTitle: 'لا توجد عمليات مسح قيد التقدم.',
-  scanHomeEmptyBody: 'ابدأ مسح مستند أو استورد صوراً من الأعلى وسيتم حفظ عملك هنا.',
   scanHomeMlKitDeclinedHint:
     'تم رفض إشعار ماسح Google: خيار "مستند" يستورد الصور والتعرف على النص متوقف.',
   scanStorageTitle: 'عمليات مسح قيد التقدم',
@@ -27,4 +25,15 @@ export const ar = {
   scanStorageDeleteAllPartial:
     'تم تفريغ {size}. تم الاحتفاظ بعدد {remaining} من الحزم قيد الاستخدام.',
   scanStorageDeleteAllBusy: 'لا يمكن حذف {remaining} من حزم المسح قيد الاستخدام حالياً.',
+  scanHomeNewHeading: 'مسح جديد',
+  scanHomeActionDocumentDesc: 'التقط الصفحات الورقية واحدة تلو الأخرى',
+  scanHomeActionBookDesc: 'يفصل الصفحتين المفتوحتين ويبسط الانحناء',
+  scanHomeActionPhotosDesc: 'اختر عدة صور من مكتبة الصور',
+  scanHomeKeepHint:
+    'تبقى الصفحات الممسوحة على هذا الجهاز كمجموعة، فيمكنك الإغلاق والمتابعة لاحقاً.',
+  scanHomeDraftPageOne: 'صفحة واحدة',
+  scanRecovered: 'أُغلق التطبيق أثناء المسح. الصفحات المحفوظة في "{name}": {n}.',
+  scanRecoveredInsert:
+    'أُغلق التطبيق قبل إدراج الصفحات في ملف PDF. الصفحات المحفوظة في "{name}": {n}.',
+  scanRecoveredUnread: 'صفحات تعذرت قراءتها: {n}.',
 } as const satisfies Record<keyof typeof zh, string>

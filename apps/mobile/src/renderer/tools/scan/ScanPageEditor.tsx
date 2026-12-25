@@ -1,54 +1,45 @@
 /**
- * Full-screen page preview and adjustment view (spec sections 6.1, 6.2, 6.3, 6.4).
+ * One page in full, with its tools (spec sections 6.1, 6.2, 6.3, 6.4).
  *
- * Phase 1 tools:
- * - Re-crop on untouched original source image with 4-corner handles and drag loupe
- * - Fine rotation (-45° to +45° in 0.5° steps) and 90° clockwise rotation
- * - 4 look presets (Original / Clear / Grayscale / Black & white) + [Apply to all pages]
- * - [Reset] to restore the page's default settings for its source kind
+ * - Crop on the untouched original with four handles and a loupe
+ * - Rotate: 90° clockwise and fine rotation (-45° to +45° in 0.5° steps)
+ * - Four looks, also for all pages at once
+ * - Book settings of the picture the page comes from
+ * - [Reset] to the settings the page started with, and delete
  *
- * Exposes `renderBookSection` for source kind, layout, split line, and finger
- * removal controls cleanly without rewriting this view.
+ * Rotate and look take the place of the tool bar until [Done], and stay open while going to
+ * another page. Beside the page (840px and wider) there is room for both. Crop and the book
+ * settings work on the original, so they take the whole screen.
  */
-import { bytesToBase64 } from '@genoffice/mobile-bridge/pdf-tools'
 import type {
   ScanDraftPage,
   ScanDraftSource,
   ScanDraftSourceImage,
   ScanLook,
   ScanPageSettingsPatch,
-  ScanQuad,
   ScanRotation90,
   ScanSourceSettings,
-  ScanSplitLine,
 } from '@genoffice/mobile-bridge/scan'
-import { useEffect, useState, type ReactNode } from 'react'
-import { IconBack } from '../../components/MobileIcons'
-import { ScanRotateIcon } from '../../components/icons/scan'
+import { useEffect, useRef, useState } from 'react'
+import { ScanDeleteIcon, ScanRotateIcon } from '../../components/icons/scan'
 import {
   ScanBookIcon,
   ScanCropIcon,
-  ScanFineRotateIcon,
   ScanLookIcon,
   ScanResetIcon,
 } from '../../components/icons/scanReview'
-import {
-  Button,
-  ChoiceGroup,
-  IconButton,
-  Spinner,
-  Stepper,
-  iconPx,
-  type ChoiceOption,
-} from '../../ds'
+import { Button, PageIndicator, Spinner, Stepper, iconPx } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'
-import { ScanBookSourceControls } from './ScanBookSourceControls'
+import { useViewportLayout } from '../../shell/useViewportLayout'
+import { ScanBookSettings } from './ScanBookSettings'
 import { FULL_FRAME_QUAD, ScanCropOverlay } from './ScanCropOverlay'
+import { ScanLookChoices } from './ScanLookChoices'
 import { ScanPageFlagExplainBar } from './ScanPageFlagBadge'
-import { ScanSplitLineOverlay } from './ScanSplitLineOverlay'
+import { ScanBar, ScanPictureWait, ScanTools, type ScanTool } from './ScanScreen'
+import { ScanSourcePicture } from './ScanSourcePicture'
 
-export type ScanEditorTool = 'crop' | 'rotate' | 'look' | 'book' | 'split'
+export type ScanEditorTool = 'crop' | 'rotate' | 'look' | 'book'
 
 const FINE_ROTATION_MIN = -45
 const FINE_ROTATION_MAX = 45
@@ -74,222 +65,237 @@ export function isPageAtDefaultSettings(
   )
 }
 
-function bytesToUrl(bytes: Uint8Array, mime: string): { url: string; revoke?: () => void } {
-  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-    const copy = new Uint8Array(bytes.byteLength)
-    copy.set(bytes)
-    const blob = new Blob([copy], { type: mime })
-    const url = URL.createObjectURL(blob)
-    return { url, revoke: () => URL.revokeObjectURL(url) }
-  }
-  return { url: `data:${mime};base64,${bytesToBase64(bytes)}` }
-}
+const formatAngle = (deg: number) => `${deg > 0 ? '+' : ''}${deg.toFixed(1)}°`
 
 export interface ScanPageEditorProps {
   readonly page: ScanDraftPage
   readonly source: ScanDraftSource | undefined
-  readonly pageIndex: number
-  readonly totalPages: number
+  /** All pages of the bundle, for going to the next one. */
+  readonly pages: readonly ScanDraftPage[]
   readonly previewUrl: string | null
+  /** Fine rotation the preview was made with; it is turned to the wanted one until then. */
+  readonly previewAngle: number
   readonly loadingPreview: boolean
+  /** `previewUrl` still shows the page as it was before the last change. */
+  readonly previewStale: boolean
   readonly busy: boolean
+  readonly initialTool?: ScanEditorTool | null
   readonly loadSourceImage: (sourceId: string) => Promise<ScanDraftSourceImage>
   readonly onUpdatePage: (patch: ScanPageSettingsPatch) => Promise<void>
   readonly onUpdateSource?: (sourceId: string, settings: ScanSourceSettings) => Promise<void>
   readonly onApplyLookToAll: (look: ScanLook) => Promise<void>
+  readonly onGoToPage: (pageId: string) => void
+  /** Asks before it deletes. */
+  readonly onDelete: () => void
   readonly onClose: () => void
-  /** Extension slot for additional source controls. */
-  readonly renderBookSection?: () => ReactNode
 }
 
 export function ScanPageEditor({
   page,
   source,
-  pageIndex,
-  totalPages,
+  pages,
   previewUrl,
+  previewAngle,
   loadingPreview,
+  previewStale,
   busy,
+  initialTool = null,
   loadSourceImage,
   onUpdatePage,
   onUpdateSource,
   onApplyLookToAll,
+  onGoToPage,
+  onDelete,
   onClose,
-  renderBookSection,
 }: ScanPageEditorProps) {
   const { t } = useMobileLocale()
-  const [activeTool, setActiveTool] = useState<ScanEditorTool>('look')
-  const [sourcePreview, setSourcePreview] = useState<{
-    readonly sourceId: string
-    readonly url: string
-    readonly width: number
-    readonly height: number
-  } | null>(null)
-  const [loadingSource, setLoadingSource] = useState(false)
+  const { isTablet: besidePage } = useViewportLayout()
+  const [tool, setTool] = useState<ScanEditorTool | null>(initialTool)
+  const [angle, setAngle] = useState(page.settings.fineRotation)
+  const closeTool = () => setTool(null)
 
-  useBackLayer(true, () => {
-    if (activeTool === 'crop') {
-      setActiveTool('look')
-      return
-    }
-    if (activeTool === 'split') {
-      setActiveTool('book')
-      return
-    }
-    onClose()
+  useBackLayer(true, () => (tool ? closeTool() : onClose()))
+
+  const savedAngle = page.settings.fineRotation
+  useEffect(() => setAngle(savedAngle), [page.id, savedAngle])
+
+  const index = pages.findIndex((p) => p.id === page.id)
+  const number = index + 1
+  // A damaged page has nothing to edit.
+  const before = pages
+    .slice(0, index)
+    .reverse()
+    .find((p) => !p.damaged)
+  const after = pages.slice(index + 1).find((p) => !p.damaged)
+  const step = (target: ScanDraftPage | undefined, fallback: number) => ({
+    label: t('scanPageLabel', { n: target ? pages.indexOf(target) + 1 : fallback }),
+    disabled: !target || busy,
+    onPress: () => {
+      if (target) onGoToPage(target.id)
+    },
   })
 
-  // Load untouched original source bytes on demand when entering re-crop or split-line mode.
-  useEffect(() => {
-    if (activeTool !== 'crop' && activeTool !== 'split') return
-    let cancelled = false
-    let revoke: (() => void) | undefined
-    setLoadingSource(true)
-    void loadSourceImage(page.sourceId)
-      .then((img) => {
-        if (cancelled) return
-        const created = bytesToUrl(img.bytes, img.mime)
-        revoke = created.revoke
-        setSourcePreview({
-          sourceId: page.sourceId,
-          url: created.url,
-          width: img.width,
-          height: img.height,
-        })
-      })
-      .catch(() => {
-        if (!cancelled) setSourcePreview(null)
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingSource(false)
-      })
-    return () => {
-      cancelled = true
-      revoke?.()
-    }
-  }, [activeTool, loadSourceImage, page.sourceId])
+  if (tool === 'crop') {
+    return (
+      <div className="scan-page-editor" data-testid="scan-page-editor">
+        <ScanBar title={t('scanEditorTabCrop')} onBack={closeTool} backTestId="scan-editor-back" />
+        <div className="scan-editor-whole">
+          <ScanSourcePicture
+            sourceId={page.sourceId}
+            loadSourceImage={loadSourceImage}
+            label={t('scanEditorTabCrop')}
+            onClose={closeTool}
+          >
+            {(picture) => (
+              <ScanCropOverlay
+                key={`${page.id}-${JSON.stringify(page.settings.quad ?? 'full')}`}
+                imageUrl={picture.url}
+                imageWidth={picture.width}
+                imageHeight={picture.height}
+                initialQuad={page.settings.quad ?? FULL_FRAME_QUAD}
+                disabled={busy}
+                onApply={(quad) => void onUpdatePage({ quad }).then(closeTool)}
+                onCancel={closeTool}
+              />
+            )}
+          </ScanSourcePicture>
+        </div>
+      </div>
+    )
+  }
 
-  const hasSourceControls = Boolean(source && onUpdateSource)
-  const isFullOverlay = activeTool === 'crop' || activeTool === 'split'
-  const atDefault = isPageAtDefaultSettings(page, source)
+  if (tool === 'book' && source && onUpdateSource) {
+    return (
+      <div className="scan-page-editor" data-testid="scan-page-editor">
+        <ScanBar title={t('scanBookTabSource')} onBack={closeTool} backTestId="scan-editor-back" />
+        <ScanBookSettings
+          key={source.id}
+          source={source}
+          pageNumbers={pages.flatMap((p, i) => (p.sourceId === source.id ? [i + 1] : []))}
+          busy={busy}
+          loadSourceImage={loadSourceImage}
+          onApply={(settings) => onUpdateSource(source.id, settings)}
+          onClose={closeTool}
+        />
+      </div>
+    )
+  }
 
-  const lookOptions: readonly ChoiceOption<ScanLook>[] = [
-    { value: 'original', label: t('scanLookOriginal'), testId: 'scan-look-original' },
-    { value: 'clear', label: t('scanLookClear'), testId: 'scan-look-clear' },
-    { value: 'gray', label: t('scanLookGray'), testId: 'scan-look-gray' },
-    { value: 'bw', label: t('scanLookBw'), testId: 'scan-look-bw' },
+  const tools: readonly ScanTool[] = [
+    {
+      id: 'crop',
+      labelKey: 'scanEditorTabCrop',
+      icon: <ScanCropIcon size={iconPx('l')} />,
+      disabled: busy,
+      onPress: () => setTool('crop'),
+      testId: 'scan-editor-tab-crop',
+    },
+    {
+      id: 'rotate',
+      labelKey: 'scanEditorTabRotate',
+      icon: <ScanRotateIcon size={iconPx('l')} />,
+      pressed: besidePage ? tool === 'rotate' : undefined,
+      onPress: () => setTool('rotate'),
+      testId: 'scan-editor-tab-rotate',
+    },
+    {
+      id: 'look',
+      labelKey: 'scanEditorTabLook',
+      icon: <ScanLookIcon size={iconPx('l')} />,
+      pressed: besidePage ? tool === 'look' : undefined,
+      onPress: () => setTool('look'),
+      testId: 'scan-editor-tab-look',
+    },
+    ...(source && onUpdateSource
+      ? [
+          {
+            id: 'book',
+            labelKey: 'scanBookTabSource' as const,
+            icon: <ScanBookIcon size={iconPx('l')} />,
+            disabled: busy,
+            onPress: () => setTool('book'),
+            testId: 'scan-editor-tab-book',
+          },
+        ]
+      : []),
+    {
+      id: 'delete',
+      labelKey: 'scanBatchDelete',
+      icon: <ScanDeleteIcon size={iconPx('l')} />,
+      danger: true,
+      disabled: busy,
+      onPress: onDelete,
+      testId: 'scan-editor-delete',
+    },
   ]
 
-  const formatAngle = (deg: number) => `${deg > 0 ? '+' : ''}${deg.toFixed(1)}°`
-
-  const handleApplyCrop = async (quad: ScanQuad) => {
-    await onUpdatePage({ quad })
-    setActiveTool('look')
-  }
-
-  const handleApplySplitLine = async (split: ScanSplitLine) => {
-    if (!source || !onUpdateSource) return
-    await onUpdateSource(source.id, { ...source.settings, split })
-    setActiveTool('book')
-  }
+  const tilt = angle - previewAngle
 
   return (
     <div className="scan-page-editor" data-testid="scan-page-editor">
-      <header className="mobile-appbar">
-        <IconButton
-          onClick={onClose}
-          label={t('back')}
-          icon={<IconBack size={iconPx('m')} />}
-          data-testid="scan-editor-back"
-        />
-        <h2 className="mobile-appbar-title">
-          {t('scanEditorTitle', { n: pageIndex + 1, total: totalPages })}
-        </h2>
+      <ScanBar title={t('scanEditorHeading')} onBack={onClose} backTestId="scan-editor-back">
         <Button
           variant="ghost"
-          icon={<ScanResetIcon size={iconPx('s')} />}
-          disabled={busy || atDefault}
+          icon={<ScanResetIcon size={iconPx('m')} />}
+          disabled={busy || isPageAtDefaultSettings(page, source)}
           onClick={() => void onUpdatePage({ reset: true })}
           data-testid="scan-editor-reset"
         >
           {t('scanEditorReset')}
         </Button>
-      </header>
+      </ScanBar>
 
       <div className="scan-editor-body">
-        {page.flags.length > 0 && (
-          <div className="scan-editor-flags">
-            <ScanPageFlagExplainBar flags={page.flags} testId="scan-editor-flag-explanation" />
-          </div>
-        )}
-
-        {activeTool === 'crop' ? (
-          loadingSource || !sourcePreview || sourcePreview.sourceId !== page.sourceId ? (
-            <div className="scan-editor-loading">
-              <Spinner label={t('scanEditorTabCrop')} />
+        <div className="scan-editor-stage">
+          {page.flags.length > 0 && (
+            <div className="scan-notice">
+              <ScanPageFlagExplainBar flags={page.flags} testId="scan-editor-flag-explanation" />
             </div>
-          ) : (
-            <ScanCropOverlay
-              key={`${page.id}-${JSON.stringify(page.settings.quad ?? 'full')}`}
-              imageUrl={sourcePreview.url}
-              imageWidth={sourcePreview.width}
-              imageHeight={sourcePreview.height}
-              initialQuad={page.settings.quad ?? FULL_FRAME_QUAD}
-              disabled={busy}
-              onApply={(q) => void handleApplyCrop(q)}
-              onCancel={() => setActiveTool('look')}
-            />
-          )
-        ) : activeTool === 'split' && source ? (
-          loadingSource || !sourcePreview || sourcePreview.sourceId !== page.sourceId ? (
-            <div className="scan-editor-loading">
-              <Spinner label={t('scanBookSplitLabel')} />
-            </div>
-          ) : (
-            <ScanSplitLineOverlay
-              key={`${source.id}-${JSON.stringify(source.settings.split ?? 'center')}`}
-              imageUrl={sourcePreview.url}
-              imageWidth={sourcePreview.width}
-              imageHeight={sourcePreview.height}
-              initialSplit={source.settings.split}
-              disabled={busy}
-              onApply={(split) => void handleApplySplitLine(split)}
-              onCancel={() => setActiveTool('book')}
-            />
-          )
-        ) : (
-          <div className="scan-editor-preview-wrap">
+          )}
+          <div className="scan-editor-picture">
             {previewUrl ? (
               <img
                 src={previewUrl}
-                alt={t('scanPageLabel', { n: pageIndex + 1 })}
-                className="scan-editor-preview-img"
+                alt={t('scanPageLabel', { n: number })}
+                draggable={false}
+                style={tilt === 0 ? undefined : { transform: `rotate(${tilt}deg)` }}
                 data-testid="scan-editor-preview-img"
               />
             ) : (
-              <div className="scan-editor-loading">
-                <Spinner label={t('scanPageLabel', { n: pageIndex + 1 })} />
-              </div>
+              <Spinner label={t('scanPageLabel', { n: number })} />
             )}
-            {loadingPreview && previewUrl && (
-              <div className="scan-editor-busy-indicator" aria-hidden="true">
-                <Spinner label={t('scanTitle')} size="s" />
-              </div>
-            )}
+            <ScanPictureWait
+              active={loadingPreview && previewUrl !== null}
+              stale={previewStale}
+              label={t('scanPageLabel', { n: number })}
+            />
           </div>
-        )}
+          {pages.length > 1 && (
+            <PageIndicator
+              row="own"
+              live
+              text={`${number} / ${pages.length}`}
+              label={t('scanEditorTitle', { n: number, total: pages.length })}
+              previous={{ ...step(before, Math.max(1, number - 1)), testId: 'scan-editor-prev' }}
+              next={{
+                ...step(after, Math.min(pages.length, number + 1)),
+                testId: 'scan-editor-next',
+              }}
+              testId="scan-editor-position"
+            />
+          )}
+        </div>
 
-        {renderBookSection?.()}
-      </div>
+        <div className="scan-foot scan-editor-foot" data-testid="scan-editor-panel">
+          {(besidePage || tool === null) && (
+            <ScanTools label={t('scanEditorHeading')} tools={tools} testId="scan-editor-tools" />
+          )}
 
-      {!isFullOverlay && (
-        <div className="scan-editor-panel" data-testid="scan-editor-panel">
-          {activeTool === 'rotate' && (
-            <div className="scan-editor-tool-content" data-testid="scan-editor-rotate-controls">
-              <div className="scan-editor-rotate-row">
+          {tool === 'rotate' && (
+            <div className="scan-panel" data-testid="scan-editor-rotate-controls">
+              <div className="scan-rotate-row">
                 <Button
-                  variant="secondary"
-                  icon={<ScanRotateIcon size={iconPx('s')} />}
+                  icon={<ScanRotateIcon size={iconPx('m')} />}
                   disabled={busy}
                   onClick={() =>
                     void onUpdatePage({ rotation90: nextRotation90(page.settings.rotation90) })
@@ -300,7 +306,7 @@ export function ScanPageEditor({
                 </Button>
                 <Stepper
                   label={t('scanFineRotateLabel')}
-                  value={page.settings.fineRotation}
+                  value={angle}
                   min={FINE_ROTATION_MIN}
                   max={FINE_ROTATION_MAX}
                   step={FINE_ROTATION_STEP}
@@ -314,112 +320,95 @@ export function ScanPageEditor({
                   increaseTestId="scan-editor-fine-inc"
                 />
               </div>
-              <input
-                type="range"
-                className="scan-fine-slider"
-                aria-label={t('scanFineRotateLabel')}
-                min={FINE_ROTATION_MIN}
-                max={FINE_ROTATION_MAX}
-                step={FINE_ROTATION_STEP}
-                value={page.settings.fineRotation}
+              <FineRotationSlider
+                label={t('scanFineRotateLabel')}
+                value={angle}
                 disabled={busy}
-                onChange={(e) => void onUpdatePage({ fineRotation: Number(e.target.value) })}
-                data-testid="scan-editor-fine-slider"
+                onMove={setAngle}
+                onSet={(fineRotation) => {
+                  if (fineRotation !== savedAngle) void onUpdatePage({ fineRotation })
+                }}
               />
+              <div className="scan-panel-end">
+                <Button variant="primary" onClick={closeTool} data-testid="scan-editor-done">
+                  {t('scanToolDone')}
+                </Button>
+              </div>
             </div>
           )}
 
-          {activeTool === 'look' && (
-            <div className="scan-editor-tool-content" data-testid="scan-editor-look-controls">
-              <ChoiceGroup
-                label={t('scanEditorTabLook')}
-                options={lookOptions}
+          {tool === 'look' && (
+            <div className="scan-panel" data-testid="scan-editor-look-controls">
+              <ScanLookChoices
                 value={page.settings.look}
-                onChange={(look) => void onUpdatePage({ look })}
-                layout="grid"
-                tiles="quarters"
-                activation="manual"
-                testId="scan-editor-look-group"
-              />
-              <Button
-                variant="ghost"
                 disabled={busy}
-                onClick={() => void onApplyLookToAll(page.settings.look)}
-                data-testid="scan-editor-apply-look-all"
-              >
-                {t('scanLookApplyAll')}
-              </Button>
+                onChange={(look) => void onUpdatePage({ look })}
+                testId="scan-editor-look-group"
+                optionTestId="scan-look"
+              />
+              <div className="scan-panel-end">
+                {pages.length > 1 && (
+                  <Button
+                    disabled={busy}
+                    onClick={() => void onApplyLookToAll(page.settings.look)}
+                    data-testid="scan-editor-apply-look-all"
+                  >
+                    {t('scanLookApplyAll')}
+                  </Button>
+                )}
+                <Button variant="primary" onClick={closeTool} data-testid="scan-editor-done">
+                  {t('scanToolDone')}
+                </Button>
+              </div>
             </div>
           )}
-
-          {activeTool === 'book' && source && onUpdateSource && (
-            <ScanBookSourceControls
-              source={source}
-              busy={busy}
-              onUpdateSource={(next) => onUpdateSource(source.id, next)}
-              onOpenSplitLine={() => setActiveTool('split')}
-            />
-          )}
-
-          <div
-            className="scan-editor-tab-bar"
-            role="tablist"
-            aria-label={t('scanEditPage')}
-            data-tabs={hasSourceControls ? '4' : '3'}
-          >
-            <button
-              type="button"
-              role="tab"
-              className="scan-editor-tab-btn"
-              aria-selected={false}
-              disabled={busy}
-              onClick={() => setActiveTool('crop')}
-              data-testid="scan-editor-tab-crop"
-            >
-              <ScanCropIcon size={iconPx('m')} />
-              <span>{t('scanEditorTabCrop')}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              className="scan-editor-tab-btn"
-              aria-selected={activeTool === 'rotate'}
-              disabled={busy}
-              onClick={() => setActiveTool('rotate')}
-              data-testid="scan-editor-tab-rotate"
-            >
-              <ScanFineRotateIcon size={iconPx('m')} />
-              <span>{t('scanEditorTabRotate')}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              className="scan-editor-tab-btn"
-              aria-selected={activeTool === 'look'}
-              disabled={busy}
-              onClick={() => setActiveTool('look')}
-              data-testid="scan-editor-tab-look"
-            >
-              <ScanLookIcon size={iconPx('m')} />
-              <span>{t('scanEditorTabLook')}</span>
-            </button>
-            {hasSourceControls && (
-              <button
-                type="button"
-                role="tab"
-                className="scan-editor-tab-btn"
-                aria-selected={activeTool === 'book'}
-                disabled={busy}
-                onClick={() => setActiveTool('book')}
-                data-testid="scan-editor-tab-book"
-              >
-                <ScanBookIcon size={iconPx('m')} />
-                <span>{t('scanBookTabSource')}</span>
-              </button>
-            )}
-          </div>
         </div>
-      )}
+      </div>
     </div>
+  )
+}
+
+/** Follows the finger, and sets the angle once when it lets go. */
+function FineRotationSlider({
+  label,
+  value,
+  disabled,
+  onMove,
+  onSet,
+}: {
+  readonly label: string
+  readonly value: number
+  readonly disabled: boolean
+  readonly onMove: (value: number) => void
+  readonly onSet: (value: number) => void
+}) {
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const onSetRef = useRef(onSet)
+  onSetRef.current = onSet
+
+  // React's onChange is the browser's `input`; its `change` comes when the value is settled.
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input) return
+    const settled = () => onSetRef.current(Number(input.value))
+    input.addEventListener('change', settled)
+    return () => input.removeEventListener('change', settled)
+  }, [])
+
+  return (
+    <input
+      ref={inputRef}
+      type="range"
+      className="scan-fine-slider"
+      aria-label={label}
+      aria-valuetext={formatAngle(value)}
+      min={FINE_ROTATION_MIN}
+      max={FINE_ROTATION_MAX}
+      step={FINE_ROTATION_STEP}
+      value={value}
+      disabled={disabled}
+      onChange={(event) => onMove(Number(event.target.value))}
+      data-testid="scan-editor-fine-slider"
+    />
   )
 }

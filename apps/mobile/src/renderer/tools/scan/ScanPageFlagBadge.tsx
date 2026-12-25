@@ -1,8 +1,8 @@
 /**
- * Diagnostic page flag badge and one-line explanation bar (spec section 6.4).
+ * Diagnostic page flags: the note under a page and their explanation (spec section 6.4).
  *
  * Maps real engine render diagnostics (`dewarpFailed`, `splitFailed`, `fingerOverText`) and
- * capture diagnostics (`possibleDuplicate`) onto thumbnail indicators and plain-language
+ * capture diagnostics (`possibleDuplicate`) onto notes under the pictures and plain-language
  * explanations, recomputing flags whenever a page or its source settings are edited.
  */
 import type {
@@ -101,35 +101,28 @@ export function resolvePageFlags(
 export interface ScanPageFlagBadgeProps {
   readonly flags: readonly ScanPageFlag[]
   readonly pageIndex: number
-  readonly active: boolean
-  readonly onToggle: () => void
+  readonly disabled?: boolean
+  readonly onPress: () => void
 }
 
-/** Small indicator button overlaid on a thumbnail when a page carries diagnostic flags. */
-export function ScanPageFlagBadge({ flags, pageIndex, active, onToggle }: ScanPageFlagBadgeProps) {
+/** The first flag of a page in words, with how many more there are. A press explains them. */
+export function ScanPageFlagBadge({ flags, pageIndex, disabled, onPress }: ScanPageFlagBadgeProps) {
   const { t } = useMobileLocale()
   if (flags.length === 0) return null
-
-  const label = flags.map((f) => t(FLAG_COPY[f].title)).join(', ')
-
+  const names = flags.map((f) => t(FLAG_COPY[f].title))
   return (
     <button
       type="button"
-      className="scan-flag-badge-btn"
-      aria-label={`${t('scanFlagBadgeLabel')}: ${label}`}
-      aria-expanded={active}
-      title={label}
+      className="scan-flag"
+      aria-label={`${t('scanPageLabel', { n: pageIndex + 1 })}, ${t('scanFlagBadgeLabel')}: ${names.join(', ')}`}
+      aria-haspopup="dialog"
+      disabled={disabled}
       data-flags={flags.join(',')}
       data-testid={`scan-page-flag-${pageIndex}`}
-      onClick={(e) => {
-        e.stopPropagation()
-        onToggle()
-      }}
+      onClick={onPress}
     >
-      <span className="scan-flag-badge-pill">
-        <ScanWarningIcon size={iconPx('s')} />
-        {flags.length > 1 && <span className="scan-flag-badge-count">{flags.length}</span>}
-      </span>
+      <ScanWarningIcon size={iconPx('s')} />
+      <span>{names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0]}</span>
     </button>
   )
 }
@@ -139,7 +132,7 @@ export interface ScanPageFlagExplainBarProps {
   readonly testId?: string
 }
 
-/** One-line explanation notice shown when the user taps a page flag badge or edits a flagged page. */
+/** One-line explanation shown above a flagged page in the page editor. */
 export function ScanPageFlagExplainBar({
   flags,
   testId = 'scan-flag-explanation',

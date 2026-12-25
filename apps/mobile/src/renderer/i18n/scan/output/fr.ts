@@ -7,7 +7,6 @@ export const fr = {
   scanQualityOriginal: 'Originale',
   scanQualityBalanced: 'Équilibrée',
   scanQualityCompact: 'Réduite',
-  scanQualityEstimate: 'Taille estimée : ~{size}',
   scanRecentNamesLabel: 'Noms récents',
   scanCopyAllText: 'Copier tout le texte',
   scanCopiedTextToast: 'Texte de toutes les pages copié.',
@@ -17,4 +16,9 @@ export const fr = {
   scanDeleteAfterExportKeep: 'Conserver',
   scanErrStorageFull: 'Espace de stockage insuffisant. Votre lot reste enregistré.',
   scanErrCopyFailed: 'Impossible de copier le texte.',
+  scanMakeFile: 'Créer le fichier',
+  scanSizeAbout: 'Environ {size}',
+  scanResultKeep: 'Pas encore enregistré. Enregistrez ou partagez le fichier pour le conserver.',
+  scanOcrModelLoading:
+    'Téléchargement du modèle de reconnaissance de texte. Restez en ligne et réessayez dans un instant.',
 } as const satisfies Record<keyof typeof zh, string>

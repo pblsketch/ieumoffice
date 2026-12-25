@@ -46,6 +46,7 @@ export const vi = {
   homePdfSaved: 'Đã lưu: {name}',
   homePdfShareFailed: 'Không thể gửi tệp PDF.',
   homePdfSaveFailed: 'Không thể lưu tệp PDF.',
+  homePdfNoSpace: 'Không đủ dung lượng lưu trữ cho tệp PDF. Hãy giải phóng dung lượng rồi thử lại.',
   homePdfExportFailed: 'Không thể tạo tệp PDF.',
   homePrintFailed: 'Không thể in tài liệu này.',
   homePrintProtected: 'Không thể in hoặc xuất ra PDF đối với tài liệu được bảo vệ.',

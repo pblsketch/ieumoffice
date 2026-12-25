@@ -46,6 +46,8 @@ export const fr = {
   homePdfSaved: 'Enregistré : {name}',
   homePdfShareFailed: "Impossible d'envoyer le PDF.",
   homePdfSaveFailed: "Impossible d'enregistrer le PDF.",
+  homePdfNoSpace:
+    'Espace de stockage insuffisant pour le PDF. Libérez de l’espace, puis réessayez.',
   homePdfExportFailed: 'Impossible de créer le PDF.',
   homePrintFailed: "Impossible d'imprimer ce document.",
   homePrintProtected: 'Les documents protégés ne peuvent pas être imprimés ni exportés en PDF.',

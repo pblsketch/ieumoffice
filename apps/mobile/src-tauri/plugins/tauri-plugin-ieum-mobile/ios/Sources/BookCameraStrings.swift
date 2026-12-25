@@ -2,7 +2,7 @@ import Foundation
 
 /// Localized strings for the iOS book camera screen.
 ///
-/// All 40 keys are bundled in `native-config/ios/<locale>.lproj/InfoPlist.strings` across the
+/// All 48 keys are bundled in `native-config/ios/<locale>.lproj/InfoPlist.strings` across the
 /// 22 supported UI languages and verified 1-to-1 against `apps/mobile/src/renderer/i18n/scan/camera/`
 /// by `tests/ios-book-camera.test.ts`.
 internal enum BookCameraStrings {
@@ -66,7 +66,7 @@ internal enum BookCameraStrings {
     }
 
     static var guideReady: String {
-        text("ieum_book_camera_guide_ready", fallback: "Ready to capture")
+        text("ieum_book_camera_guide_ready", fallback: "Found the page edges")
     }
 
     static var guideTurnPage: String {
@@ -195,5 +195,39 @@ internal enum BookCameraStrings {
 
     static var initError: String {
         text("ieum_book_camera_init_error", fallback: "Could not open the camera")
+    }
+
+    static var guideReadyAuto: String {
+        text("ieum_book_camera_guide_ready_auto", fallback: "Hold still to capture")
+    }
+
+    static func intervalEvery(_ seconds: Int) -> String {
+        let fmt = text("ieum_book_camera_interval_every", fallback: "Every %1$ds")
+        return String(format: fmt, locale: Locale.current, Int32(seconds))
+    }
+
+    static var modePageTurnDesc: String {
+        text("ieum_book_camera_mode_page_turn_desc", fallback: "Captures when a turned page settles")
+    }
+
+    static var modeIntervalDesc: String {
+        text("ieum_book_camera_mode_interval_desc", fallback: "Captures on a timer after you press [Start]")
+    }
+
+    static var modeManualDesc: String {
+        text("ieum_book_camera_mode_manual_desc", fallback: "Captures only when you press the shutter or a volume button")
+    }
+
+    static var fingerHint: String {
+        text("ieum_book_camera_finger_hint", fallback: "Removes fingers pressing near the page edges.")
+    }
+
+    static var shotFailed: String {
+        text("ieum_book_camera_shot_failed", fallback: "A shot could not be saved. Please take it again.")
+    }
+
+    static func closeKept(_ count: Int) -> String {
+        let fmt = text("ieum_book_camera_close_kept", fallback: "Close. Shots kept: %1$d")
+        return String(format: fmt, locale: Locale.current, Int32(count))
     }
 }

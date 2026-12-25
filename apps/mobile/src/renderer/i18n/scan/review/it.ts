@@ -1,24 +1,18 @@
 import type { zh } from './zh'
 
 export const it = {
-  scanAddDocument: 'Continua — Documento',
-  scanAddBook: 'Continua — Libro',
   scanDiscardDraft: 'Elimina raccolta',
   scanDiscardDraftConfirm:
     'Eliminare questa raccolta e tutte le pagine scansionate? L’azione non può essere annullata.',
   scanDiscardDraftAction: 'Elimina',
-  scanMultiSelect: 'Seleziona pagine',
-  scanMultiSelectDone: 'Fine',
   scanMultiSelectCount: '{n} selezionate',
   scanSelectAll: 'Seleziona tutto',
   scanDeselectAll: 'Deseleziona tutto',
-  scanBatchRotate: 'Ruota di 90°',
   scanBatchLook: 'Aspetto',
   scanBatchDelete: 'Elimina',
-  scanEditPage: 'Ingrandisci e modifica',
   scanEditorTitle: 'Pagina {n} di {total}',
   scanEditorReset: 'Ripristina',
-  scanEditorTabCrop: 'Ritaglia di nuovo',
+  scanEditorTabCrop: 'Ritaglia',
   scanEditorTabRotate: 'Ruota',
   scanEditorTabLook: 'Aspetto',
   scanCropApply: 'Applica ritaglio',
@@ -54,4 +48,21 @@ export const it = {
   scanErrDraftCorruptTitle: 'Questa raccolta è danneggiata.',
   scanErrDraftCorruptBody: 'Impossibile leggere il file.',
   scanDraftAlreadyOpenToast: 'Passato alla raccolta già aperta.',
+  scanSelect: 'Seleziona',
+  scanAddPages: 'Aggiungi pagine',
+  scanBundleMenu: 'Menu della raccolta',
+  scanMoveEarlierShort: 'Prima',
+  scanMoveLaterShort: 'Dopo',
+  scanMovedStatus: 'Spostato a pagina {n}',
+  scanFlagSummary: 'Pagine da controllare: {n}',
+  scanFlagShowFirst: 'Mostra',
+  scanDeletePageConfirm: 'Eliminare la pagina {n}? L’azione non può essere annullata.',
+  scanDeletePagesConfirm:
+    'Eliminare le pagine selezionate ({n})? L’azione non può essere annullata.',
+  scanDeleteLastPagesConfirm:
+    'Eliminando tutte le pagine si elimina anche la raccolta. Eliminarla?',
+  scanEditorHeading: 'Modifica pagina',
+  scanToolDone: 'Fine',
+  scanCropWhole: 'Immagine intera',
+  scanSourceReadFailed: 'Impossibile leggere la foto originale.',
 } as const satisfies Record<keyof typeof zh, string>

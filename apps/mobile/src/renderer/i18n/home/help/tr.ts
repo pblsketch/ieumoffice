@@ -91,6 +91,16 @@ export const tr = {
   homeHelpInkBody14:
     'Sayfaların küçük resimlerine bakarak gezinmek için [Sayfa küçük resimleri] öğesine dokunun. Genişliği 840 piksel ve üzeri olan pencerelerde bu, üstteki bir düğmedir; resimler siz okuyup yazarken belgenin yanında açık kalır. Daha dar ekranlarda [⋯] içindedir. Henüz kaydetmediğiniz el yazısı da resimlerde görünür.',
 
+  homeHelpScanTextTitle: 'Taranmış PDF’lerdeki metin',
+  homeHelpScanTextBody1:
+    'Taranmış bir PDF’nin sayfaları resimdir; bu yüzden başlangıçta metin aranamaz ve kopyalanamaz. Taranmış bir sayfaya baktığınızda üstte bir kez bildirim çıkar. Bulunduğunuz sayfadan sona kadar okumak için [Metni tanı] düğmesine dokunun. Bu sırada belgeye bakmaya devam edebilirsiniz.',
+  homeHelpScanTextBody2:
+    'Bildirimi kapattıysanız [⋯] > [Taranmış sayfalardaki metni tanı] seçeneğine dokunun. Metin okunduktan sonra arayabilir, basılı tutarak seçip kopyalayabilir ve yapay zekâya sorabilirsiniz.',
+  homeHelpScanTextBody3:
+    'Metin yalnızca bu cihazda okunur. Android’de tanıma modeli internetten bir kez indirilir.',
+  homeHelpScanTextBody4:
+    'Yalnızca okumak dosyayı değiştirmez. Bir değişikliği kaydettiğinizde veya “Farklı kaydet” seçeneğini kullandığınızda metin de görünmeden dosyaya eklenir. Parola korumalı belgelerde çalışmaz.',
+
   homeHelpFeedbackTitle: 'Geri bildirim gönder',
   homeHelpFeedbackBody:
     'Anket tarayıcınızda açılır. Aşağıdaki bilgiler panoya kopyalanır, böylece ankete yapıştırabilirsiniz. Uygulama kendi başına hiçbir şey göndermez ve belge içerikleri asla eklenmez.',

@@ -26,7 +26,7 @@ export interface PdfKindDeps {
   /** Replaces the edit frame with the bare viewer and these options (view-only tests). */
   readonly documentOptions?: PdfDocumentOptions
   /** Options of the edit frame (tests: feature slots, the recovery clock). */
-  readonly edit?: Pick<PdfEditDocumentOptions, 'features' | 'now' | 'engine'>
+  readonly edit?: Pick<PdfEditDocumentOptions, 'features' | 'now' | 'engine' | 'ocr'>
 }
 
 const OPEN_ERROR_KEYS: Record<PdfOpenErrorKind, MobileStringKey> = {
@@ -67,23 +67,26 @@ export function createPdfEditorKind(deps: PdfKindDeps = {}): EditorKind {
       client,
       isUntitled,
       recoveryBytesBase64,
+      recoveryBytes,
       initialLocation,
     }): Promise<EditorOpened> {
       const lang = await appLang(client)
       const [view, edit] = await Promise.all([import('./view'), import('./edit')])
       let model: PdfOpenedDocument
       try {
-        const bytes = recoveryBytesBase64
-          ? base64ToBytes(recoveryBytesBase64)
-          : isUntitled
-            ? await (deps.blankPdf ?? view.pcBlankPdfBytes)()
-            : base64ToBytes((await client.readFileBytes(session.sessionId)).bytesBase64)
+        const bytes =
+          recoveryBytes ??
+          (recoveryBytesBase64
+            ? base64ToBytes(recoveryBytesBase64)
+            : isUntitled
+              ? await (deps.blankPdf ?? view.pcBlankPdfBytes)()
+              : base64ToBytes((await client.readFileBytes(session.sessionId)).bytesBase64))
         model = await view.openPdfModel({
           bytes,
           fileName: session.name,
           writable: session.writable,
           isUntitled,
-          fromRecovery: recoveryBytesBase64 !== undefined,
+          fromRecovery: recoveryBytesBase64 !== undefined || recoveryBytes !== undefined,
           askPassword: (deps.askPassword ?? view.createSheetPasswordPrompt)(lang),
           unlockProbe: deps.unlockProbe ?? view.pcUnlockProbe,
         })
@@ -126,9 +129,11 @@ export function createPdfEditorKind(deps: PdfKindDeps = {}): EditorKind {
             get: () => current.readOnlyReason === null,
             enumerable: true,
           })
+          const stop = doc.dispose
           return Object.assign(doc, {
             // closed or replaced: free the PDF.js document and the engine worker (PDFium)
             dispose: () => {
+              stop?.()
               release()
               void import('./engine').then((engine) => engine.disposePdfEngine())
             },

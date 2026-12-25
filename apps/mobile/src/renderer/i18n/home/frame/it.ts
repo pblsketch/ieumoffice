@@ -47,6 +47,7 @@ export const it = {
   homePdfSaved: 'Salvato: {name}',
   homePdfShareFailed: 'Impossibile inviare il PDF.',
   homePdfSaveFailed: 'Impossibile salvare il PDF.',
+  homePdfNoSpace: 'Spazio di archiviazione insufficiente per il PDF. Libera spazio e riprova.',
   homePdfExportFailed: 'Impossibile creare il PDF.',
   homePrintFailed: 'Impossibile stampare questo documento.',
   homePrintProtected: 'I documenti protetti non possono essere stampati o esportati in PDF.',

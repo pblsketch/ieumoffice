@@ -1,15 +1,17 @@
 import { docxEditorStrings } from './editor'
+import { docxPdfStrings } from './pdf'
 import { docxReadStrings } from './read'
 import { docxSaveStrings } from './save'
 import { docxUiStrings } from './ui'
 
-// Word (docx) track: the four parts' bundles merged per language. Each part owns only its own file.
+// Word (docx) track: the parts' bundles merged per language. Each part owns only its own file.
 type Lang = keyof typeof docxReadStrings
 const merged = (lang: Lang) => ({
   ...docxReadStrings[lang],
   ...docxEditorStrings[lang],
   ...docxSaveStrings[lang],
   ...docxUiStrings[lang],
+  ...docxPdfStrings[lang],
 })
 
 export const docxStrings = {

@@ -12,8 +12,10 @@ import type {
   EditorKind,
   EditorPdfExportOptions,
   EditorPdfExportResult,
+  PdfNotice,
 } from '../src/renderer/editors/editorKind'
 import { MobileApp } from '../src/renderer/App'
+import { translateMobile } from '../src/renderer/i18n'
 import { pressNewDocument } from './helpers/homeEntry'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -422,6 +424,100 @@ describe('PDF export from the More sheet', () => {
     expect(fake.exportCalls).toHaveLength(0)
     expect(q(div, 'pdf-export-progress')).toBeNull()
     expect(toastText(div)).toContain('보호된 문서는')
+  })
+})
+
+describe('a PDF held on the device', () => {
+  const heldFile = () => ({
+    size: 50 * 1024 * 1024,
+    append: vi.fn(async () => {}),
+    flush: vi.fn(async () => {}),
+    send: vi.fn(async (target: string) => (target === 'save' ? '보고서.pdf' : undefined)),
+    close: vi.fn(async () => {}),
+  })
+  const makes = (file: ReturnType<typeof heldFile>, notices?: readonly PdfNotice[]) => {
+    fake.exportImpl = async () => ({ kind: 'file', file, fileName: 'Untitled.md', notices })
+  }
+  const LEFT_OUT: readonly PdfNotice[] = [
+    { key: 'sheetsPdfSkippedVisuals', params: { count: 2 } },
+    { key: 'homePdfMissingGlyphs' },
+  ]
+
+  it('comes with everything there is to say about it, in the result sheet', async () => {
+    makes(heldFile(), LEFT_OUT)
+    const div = await openDocument()
+    await chooseExport(div)
+    const said = [...div.querySelectorAll('[data-testid="pdf-export-result-notice"]')]
+    expect(said.map(({ textContent }) => textContent)).toEqual(
+      LEFT_OUT.map(({ key, params }) => translateMobile('ko', key, params)),
+    )
+    expect(said[0]?.textContent).toContain('2')
+  })
+
+  it('says the same in a toast when it is printed', async () => {
+    makes(heldFile(), LEFT_OUT)
+    const div = await openDocument()
+    await choosePrint(div)
+    for (const { key, params } of LEFT_OUT) {
+      expect(toastText(div)).toContain(translateMobile('ko', key, params))
+    }
+  })
+
+  it('is shared and saved from its file, any size, and closed with the sheet', async () => {
+    const file = heldFile()
+    makes(file)
+    const div = await openDocument()
+    await chooseExport(div)
+    expect(q(div, 'pdf-export-result-size')?.textContent).toMatch(/50(\.0)?\s*MB/)
+    await click(q(div, 'pdf-export-share'))
+    await click(q(div, 'pdf-export-save'))
+    expect(file.send.mock.calls).toEqual([['share'], ['save']])
+    expect(toastText(div)).toContain('저장했어요: 보고서.pdf')
+    expect(bridge.sharePdfBytes).not.toHaveBeenCalled()
+    expect(bridge.savePdfBytes).not.toHaveBeenCalled()
+    expect(file.close).not.toHaveBeenCalled()
+    await click(q(div, 'pdf-export-result-sheet')!.querySelector('.mobile-sheet-header button'))
+    expect(file.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('is closed when the document closes', async () => {
+    const file = heldFile()
+    makes(file)
+    const div = await openDocument()
+    await chooseExport(div)
+    await click(q(div, 'editor-back-btn'))
+    expect(q(div, 'pdf-export-result-sheet')).toBeNull()
+    expect(file.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells when the device is full', async () => {
+    const full = new MobileCommandError({ code: 'INTERNAL_ERROR', messageKey: 'mobile.fs.noSpace' })
+    fake.exportImpl = async () => {
+      throw full
+    }
+    const div = await openDocument()
+    await chooseExport(div)
+    expect(toastText(div)).toContain('저장 공간이 부족해서')
+
+    const file = heldFile()
+    file.send.mockRejectedValue(full)
+    makes(file)
+    await chooseExport(div)
+    await click(q(div, 'pdf-export-save'))
+    expect(toastText(div)).toContain('저장 공간이 부족해서')
+    expect(q(div, 'pdf-export-result-sheet')).not.toBeNull()
+  })
+
+  it.each(['works', 'fails'])('is printed from its file and closed when that %s', async (how) => {
+    const file = heldFile()
+    if (how === 'fails') file.send.mockRejectedValue(new Error('no printer'))
+    makes(file)
+    const div = await openDocument()
+    await choosePrint(div)
+    expect(file.send.mock.calls).toEqual([['print']])
+    expect(file.close).toHaveBeenCalledTimes(1)
+    expect(bridge.printPdfBytes).not.toHaveBeenCalled()
+    expect(q(div, 'pdf-export-result-sheet')).toBeNull()
   })
 })
 

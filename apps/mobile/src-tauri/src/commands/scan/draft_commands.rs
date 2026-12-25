@@ -8,7 +8,7 @@ use crate::commands::scan::draft_store::{
     DraftStagedJpegResult, DraftStorageUsage, DraftSummary, DraftThumbnail, PageSettingsPatch,
     ScanDraftStore,
 };
-use crate::commands::scan::{MobileScanState, run_blocking};
+use crate::commands::scan::{MobileScanState, RecoveredPages, run_blocking};
 use crate::error::{MobileError, MobileErrorCode, MobileResult};
 use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
 use scan_engine::{Quality, SourceSettings};
@@ -20,18 +20,40 @@ use tauri_plugin_ieum_mobile::scan::NativeOcrLine;
 #[tauri::command]
 pub async fn mobile_scan_draft_list(
     store: State<'_, Arc<ScanDraftStore>>,
+    session_state: State<'_, Arc<MobileScanState>>,
 ) -> MobileResult<Vec<DraftSummary>> {
     let store = store.inner().clone();
-    run_blocking(move || store.list()).await
+    let session_state = session_state.inner().clone();
+    run_blocking(move || {
+        store.claim_received(session_state.as_ref());
+        store.list()
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn mobile_scan_draft_adopt_session(
     store: State<'_, Arc<ScanDraftStore>>,
+    session_state: State<'_, Arc<MobileScanState>>,
     session_nonce: String,
 ) -> MobileResult<DraftAdoptSessionResult> {
     let store = store.inner().clone();
-    run_blocking(move || store.adopt_session(&session_nonce)).await
+    let session_state = session_state.inner().clone();
+    run_blocking(move || {
+        let adopted = store.adopt_session(&session_nonce)?;
+        session_state.adopt(&session_nonce);
+        store.claim_received(session_state.as_ref());
+        Ok(adopted)
+    })
+    .await
+}
+
+/// Pages that came back after the app was closed during a scan. Each is handed over once.
+#[tauri::command]
+pub async fn mobile_scan_draft_take_recovered(
+    store: State<'_, Arc<ScanDraftStore>>,
+) -> MobileResult<Vec<RecoveredPages>> {
+    Ok(store.take_recovered())
 }
 
 #[tauri::command]

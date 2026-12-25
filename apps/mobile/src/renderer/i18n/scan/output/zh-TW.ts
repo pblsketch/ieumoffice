@@ -7,7 +7,6 @@ export const zhTW = {
   scanQualityOriginal: '原始畫質',
   scanQualityBalanced: '標準',
   scanQualityCompact: '較小',
-  scanQualityEstimate: '預估大小：約 {size}',
   scanRecentNamesLabel: '最近名稱',
   scanCopyAllText: '複製全部文字',
   scanCopiedTextToast: '已複製所有頁面的文字。',
@@ -17,4 +16,8 @@ export const zhTW = {
   scanDeleteAfterExportKeep: '保留',
   scanErrStorageFull: '儲存空間不足。掃描組仍保留在裝置中。',
   scanErrCopyFailed: '無法複製文字。',
+  scanMakeFile: '建立檔案',
+  scanSizeAbout: '約 {size}',
+  scanResultKeep: '尚未儲存。儲存或分享後檔案才會保留。',
+  scanOcrModelLoading: '正在下載文字辨識模型。請保持連線，稍後再試。',
 } as const satisfies Record<keyof typeof zh, string>

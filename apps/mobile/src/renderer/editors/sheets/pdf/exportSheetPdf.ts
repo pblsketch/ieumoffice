@@ -13,13 +13,13 @@
  * The result is a byte copy; nothing here touches the session, the unsaved
  * edits or the recovery copy.
  *
- * The phone's grid shows the file's pictures (grid/sheetPictures.ts) but no
- * charts or shapes; the PDF holds none of them yet (spec B3 leaves the PDF as
- * it was), so the print layout gets none: the result counts the sheet's ones
- * it left out (`skippedVisuals`), and characters no bundled font has (`stats.missingGlyphs`),
- * for the one notice after the PDF is made.
+ * The PDF holds the pictures and charts over the cells, drawn by the desktop's
+ * own code away from the grid (visualStage.ts), and no shapes or pictures inside
+ * cells yet: the result counts the sheet's ones it left out (`skippedVisuals`),
+ * and characters neither the bundled fonts nor the device have
+ * (`stats.missingGlyphs`), for the one notice after the PDF is made.
  */
-import { PDFDocument, type PDFFont, type PDFImage } from 'pdf-lib'
+import type { PDFDocument } from 'pdf-lib'
 import type { FWorksheet } from '@univerjs/sheets/facade'
 import { settleFormulas } from '../../../../../../sheets/src/renderer/formula-settle'
 import {
@@ -27,14 +27,26 @@ import {
   type HeaderFooterPictureSlot,
 } from '../../../../../../sheets/src/renderer/print-settings'
 import { t } from '../../../../../../sheets/src/renderer/i18n/locale'
+import type { WorkbookFile } from '../../../../../../sheets/src/shared/desktop-api'
 import type {
   LazyWorkbookState,
   UniverRuntime,
 } from '../../../../../../sheets/src/renderer/univer-state'
 import { pcFullLoad, pcLoadBudget, pcUniverSync } from '../grid/pcGridModules'
-import { drawPrintPage, PrintFrame, type PdfSink, type RenderStats } from './domToPdf'
-import { defaultFaceSpecs, FaceResolver, loadFace, pdfLibFontkit, type LoadedFace } from './fonts'
-import { pageBatches, planSheetPages } from './pageJob'
+import { PdfFileWriter } from '../../shared/pdfFile'
+import { TextLayerWriter } from '../../shared/textLayerPdf'
+import { drawPrintPage, PrintFrame, type RenderStats } from './domToPdf'
+import { defaultFaceSpecs, loadFace, pdfLibFontkit, type LoadedFace } from './fonts'
+import { planPageJob } from './pageJob'
+import { createSink } from './pdfSink'
+import {
+  DEFAULT_COLUMN_PX,
+  DEFAULT_ROW_PX,
+  noVisuals,
+  snapshotVisuals,
+  type SheetVisuals,
+} from './visualStage'
+import { withCellValues } from './chartValues'
 import {
   pcPageBreakPreview,
   pcPrintHtml,
@@ -92,7 +104,6 @@ export interface SheetPdfTimings {
 }
 
 export interface SheetPdfResult {
-  readonly bytes: Uint8Array
   readonly fileName: string
   readonly sheetName: string
   readonly pageCount: number
@@ -108,8 +119,10 @@ export interface SheetPdfResult {
 /** The sheet ready to lay out, prepared the way the desktop prepares it. */
 interface PreparedSheet {
   readonly worksheet: PrintWorksheet
-  /** Floating objects of this sheet in the file (the phone prints none of them). */
-  readonly visualCount: number
+  /** The objects over the cells, drawn and ready to lay out. */
+  readonly visuals: SheetVisuals
+  /** Objects of this sheet the PDF does not draw. */
+  readonly notDrawn: number
   readonly setup: ReturnType<typeof resolveEffectivePageSetup>
   readonly breaks: { rowBreaks: number[]; colBreaks: number[] } | null
   readonly fileName: string
@@ -169,15 +182,95 @@ async function prepareActiveSheet(
   const pictures = state
     ? await loadHeaderFooterPictures(state.file.sessionId, setup.headerFooterPictures)
     : new Map<string, HeaderFooterPictureImage>()
+  const objects = state?.file.visuals.filter((visual) => visual.sheetId === sheetId) ?? []
+  const drawable = objects.filter(
+    (visual) => visual.kind === 'image' || (visual.kind === 'chart' && visual.chart),
+  )
+  let visuals: SheetVisuals
+  try {
+    const current: WorkbookFile['visuals'] = []
+    for (const visual of drawable)
+      current.push(state ? await withCellValues(runtime, state, visual) : visual)
+    visuals = await snapshotVisuals(
+      runtime,
+      { sessionId: state?.file.sessionId ?? '' },
+      current,
+      sheetId,
+    )
+  } catch (reason) {
+    // The cells still make a PDF; the notice counts what is not in it.
+    console.warn('pictures and charts left out of the PDF', reason)
+    visuals = noVisuals(drawable.length)
+  }
   return {
-    worksheet: worksheet as unknown as PrintWorksheet,
-    visualCount: state?.file.visuals.filter((visual) => visual.sheetId === sheetId).length ?? 0,
+    worksheet: beyondGrid(worksheet as unknown as PrintWorksheet, {
+      rows: worksheet.getMaxRows(),
+      columns: worksheet.getMaxColumns(),
+    }),
+    visuals,
+    notDrawn:
+      objects.length -
+      drawable.length +
+      visuals.failed +
+      // Pictures inside cells: the desktop's print layout has none either.
+      (state?.file.sheets.find((sheet) => sheet.id === sheetId)?.cellImages?.length ?? 0),
     setup,
     breaks: state ? effectivePageBreaks(state, sheetId) : null,
     fileName,
     sheetName: worksheet.getSheetName(),
     pictures,
     loadMs,
+  }
+}
+
+/**
+ * The sheet with empty rows and columns past the end of the phone's grid. A picture can lie
+ * there; the desktop grows its grid for it, the phone's stays as it is.
+ */
+export function beyondGrid(
+  worksheet: PrintWorksheet,
+  grid: { readonly rows: number; readonly columns: number },
+): PrintWorksheet {
+  const inside = (row: number, column: number) => row < grid.rows && column < grid.columns
+  const real = worksheet.getSheet?.()
+  const block = (row: number, column: number, rows: number, columns: number) => {
+    const height = Math.min(rows, grid.rows - row)
+    const width = Math.min(columns, grid.columns - column)
+    const range = height > 0 && width > 0 ? worksheet.getRange(row, column, height, width) : null
+    const padded = <T>(values: T[][] | undefined, empty: T): T[][] =>
+      Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: columns }, (_, c) => values?.[r]?.[c] ?? empty),
+      )
+    return {
+      getDisplayValues: () => padded(range?.getDisplayValues(), ''),
+      getValues: () => padded<unknown>(range?.getValues(), ''),
+    }
+  }
+  return {
+    getLastRow: () => worksheet.getLastRow(),
+    getLastColumn: () => worksheet.getLastColumn(),
+    getRowHeight: (row) => (row < grid.rows ? worksheet.getRowHeight(row) : DEFAULT_ROW_PX),
+    getColumnWidth: (column) =>
+      column < grid.columns ? worksheet.getColumnWidth(column) : DEFAULT_COLUMN_PX,
+    ...(real
+      ? {
+          getSheet: () => ({
+            getRowVisible: (row: number) => row >= grid.rows || real.getRowVisible(row),
+            getColVisible: (column: number) => column >= grid.columns || real.getColVisible(column),
+          }),
+        }
+      : {}),
+    getMergedRanges: () => worksheet.getMergedRanges(),
+    getRange: ((row: number, column: number, rows?: number, columns?: number) => {
+      if (rows === undefined || columns === undefined) {
+        return inside(row, column)
+          ? worksheet.getRange(row, column)
+          : { getCellStyleData: () => null }
+      }
+      return row + rows <= grid.rows && column + columns <= grid.columns
+        ? worksheet.getRange(row, column, rows, columns)
+        : block(row, column, rows, columns)
+    }) as PrintWorksheet['getRange'],
   }
 }
 
@@ -200,8 +293,13 @@ export async function desktopPrintHtml(grid: SheetPdfGrid, documentName?: string
   return pcPrintHtml.assemblePrintHtml([document]).html
 }
 
+/**
+ * Makes the PDF and hands it to `write` piece by piece as its pages are drawn, so neither
+ * its pictures nor its pages stand in memory whole.
+ */
 export async function exportActiveSheetPdf(
   grid: SheetPdfGrid,
+  write: (bytes: Uint8Array) => Promise<void>,
   options: SheetPdfOptions = {},
 ): Promise<SheetPdfResult> {
   const started = performance.now()
@@ -218,14 +316,28 @@ export async function exportActiveSheetPdf(
   timings.loadMs = sheet.loadMs
   const planStarted = performance.now()
   const { worksheet: printWorksheet, setup, fileName, pictures } = sheet
-  const plan = planSheetPages({ worksheet: printWorksheet, setup, breaks: sheet.breaks })
+  const plan = planPageJob({
+    worksheet: printWorksheet,
+    setup,
+    breaks: sheet.breaks,
+    fileName,
+    sheetName: sheet.sheetName,
+    pictures,
+    visuals: sheet.visuals.snapshot,
+    now: new Date(),
+  })
   timings.planMs = performance.now() - planStarted
 
   const faces = options.faces ?? (await loadBundledFaces())
-  const pdf = await PDFDocument.create()
+  const file = await PdfFileWriter.create(write)
+  const { pdf } = file
   pdf.registerFontkit(pdfLibFontkit as unknown as Parameters<PDFDocument['registerFontkit']>[0])
   pdf.setTitle(`${fileName} - ${sheet.sheetName}`)
-  const sink = createSink(pdf, faces)
+  const unseen = new TextLayerWriter(pdf)
+  const sink = createSink(pdf, faces, unseen, {
+    written: () => file.writeStreams(),
+    pictures: sheet.visuals.pictures,
+  })
   const frame = new PrintFrame(faces)
   let peakHeapMb: number | null = null
   const sampleHeap = () => {
@@ -235,16 +347,7 @@ export async function exportActiveSheetPdf(
     peakHeapMb = Math.max(peakHeapMb ?? 0, Math.round(mb))
   }
   try {
-    const context = {
-      worksheet: printWorksheet,
-      setup,
-      fileName,
-      sheetName: sheet.sheetName,
-      pictures,
-      now: new Date(),
-      plan,
-    }
-    const batches = pageBatches(context, options.batchPages ?? DEFAULT_BATCH_PAGES)
+    const batches = plan.batches(options.batchPages ?? DEFAULT_BATCH_PAGES)
     let done = 0
     for (;;) {
       const layoutStarted = performance.now()
@@ -254,11 +357,12 @@ export async function exportActiveSheetPdf(
       const drawStarted = performance.now()
       const pages = await frame.load(next.value.html)
       for (const pageElement of pages) {
-        await drawPrintPage(frame, pageElement, plan.paper, sink)
+        await drawPrintPage(frame, pageElement, plan.paper, sink, sheet.visuals.texts)
+        await file.writeStreams()
       }
       frame.clear()
       timings.drawMs += performance.now() - drawStarted
-      done += next.value.records.length
+      done += next.value.pages.length
       sampleHeap()
       options.onProgress?.({ done, total: plan.pages.length })
       // Let the screen and the collector breathe between batches.
@@ -268,18 +372,18 @@ export async function exportActiveSheetPdf(
     frame.dispose()
   }
   const saveStarted = performance.now()
-  const bytes = await pdf.save()
+  unseen.finish()
+  await file.finish()
   timings.saveMs = performance.now() - saveStarted
   sampleHeap()
   timings.totalMs = performance.now() - started
   return {
-    bytes,
     fileName: `${fileName}.pdf`,
     sheetName: sheet.sheetName,
     pageCount: plan.pages.length,
     scale: plan.scale,
     stats: sink.stats,
-    skippedVisuals: sheet.visualCount + sink.stats.skippedVisuals,
+    skippedVisuals: sheet.notDrawn + sink.stats.skippedVisuals,
     timings,
     peakHeapMb,
   }
@@ -294,50 +398,6 @@ async function loadBundledFaces(): Promise<LoadedFace[]> {
       return loadFace(spec, new Uint8Array(await response.arrayBuffer()))
     }),
   )
-}
-
-function createSink(pdf: PDFDocument, faces: readonly LoadedFace[]): PdfSink {
-  const fonts = new Map<LoadedFace, Promise<PDFFont>>()
-  const images = new Map<string, Promise<PDFImage | null>>()
-  return {
-    pdf,
-    resolver: new FaceResolver(faces),
-    stats: {
-      pages: 0,
-      cells: 0,
-      textRuns: 0,
-      missingGlyphs: 0,
-      pictures: 0,
-      skippedVisuals: 0,
-    },
-    font(face) {
-      let font = fonts.get(face)
-      if (!font) {
-        font = pdf.embedFont(face.bytes, { subset: true })
-        fonts.set(face, font)
-      }
-      return font
-    },
-    image(src) {
-      let image = images.get(src)
-      if (!image) {
-        image = embedDataUrl(pdf, src)
-        images.set(src, image)
-      }
-      return image
-    },
-  }
-}
-
-async function embedDataUrl(pdf: PDFDocument, src: string): Promise<PDFImage | null> {
-  const match = /^data:(image\/(?:png|jpe?g));base64,(.*)$/i.exec(src)
-  if (!match) return null
-  const bytes = Uint8Array.from(atob(match[2] as string), (char) => char.charCodeAt(0))
-  try {
-    return /png$/i.test(match[1] as string) ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes)
-  } catch {
-    return null
-  }
 }
 
 /**

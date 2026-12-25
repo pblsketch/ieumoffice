@@ -7,7 +7,6 @@ export const de = {
   scanQualityOriginal: 'Original',
   scanQualityBalanced: 'Ausgewogen',
   scanQualityCompact: 'Klein',
-  scanQualityEstimate: 'Geschätzte Größe: ca. {size}',
   scanRecentNamesLabel: 'Zuletzt verwendet',
   scanCopyAllText: 'Gesamten Text kopieren',
   scanCopiedTextToast: 'Text aller Seiten wurde kopiert.',
@@ -17,4 +16,9 @@ export const de = {
   scanDeleteAfterExportKeep: 'Behalten',
   scanErrStorageFull: 'Nicht genügend Speicherplatz. Ihr Paket bleibt gespeichert.',
   scanErrCopyFailed: 'Text konnte nicht kopiert werden.',
+  scanMakeFile: 'Datei erstellen',
+  scanSizeAbout: 'ca. {size}',
+  scanResultKeep: 'Noch nicht gespeichert. Speichere oder teile die Datei, um sie zu behalten.',
+  scanOcrModelLoading:
+    'Das Texterkennungsmodell wird geladen. Bleib online und versuche es gleich noch einmal.',
 } as const satisfies Record<keyof typeof zh, string>

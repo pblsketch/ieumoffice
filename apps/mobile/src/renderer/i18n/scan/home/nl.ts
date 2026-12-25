@@ -12,9 +12,6 @@ export const nl = {
   scanHomeDraftDeleteConfirm:
     '"{name}" definitief verwijderen? Dit kan niet ongedaan worden gemaakt.',
   scanHomeDraftDeletedToast: 'Scanbundel verwijderd.',
-  scanHomeEmptyTitle: 'Geen lopende scans.',
-  scanHomeEmptyBody:
-    'Start hierboven een documentscan of importeer foto’s; je voortgang blijft hier bewaard.',
   scanHomeMlKitDeclinedHint:
     'Melding van Google-scanner geweigerd: Document importeert foto’s en tekstherkenning staat uit.',
   scanStorageTitle: 'Lopende scans',
@@ -31,4 +28,15 @@ export const nl = {
   scanStorageDeleteAllPartial: '{size} vrijgemaakt. {remaining} bundels in gebruik zijn bewaard.',
   scanStorageDeleteAllBusy:
     '{remaining} scanbundels die in gebruik zijn kunnen niet worden verwijderd.',
+  scanHomeNewHeading: 'Nieuwe scan',
+  scanHomeActionDocumentDesc: 'Leg papieren pagina’s één voor één vast',
+  scanHomeActionBookDesc: 'Splitst dubbele pagina’s en maakt ze vlak',
+  scanHomeActionPhotosDesc: 'Kies meerdere foto’s uit je bibliotheek',
+  scanHomeKeepHint:
+    'Gescande pagina’s blijven als bundel op dit apparaat, zodat je later verder kunt gaan.',
+  scanHomeDraftPageOne: '1 pagina',
+  scanRecovered: 'De app werd tijdens het scannen gesloten. Pagina’s bewaard in "{name}": {n}.',
+  scanRecoveredInsert:
+    'De app werd gesloten voordat de pagina’s in de PDF stonden. Pagina’s bewaard in "{name}": {n}.',
+  scanRecoveredUnread: 'Pagina’s die niet gelezen konden worden: {n}.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -11,9 +11,6 @@ export const id = {
   scanHomeDraftDelete: 'Hapus',
   scanHomeDraftDeleteConfirm: 'Hapus permanen "{name}"? Tindakan ini tidak dapat dibatalkan.',
   scanHomeDraftDeletedToast: 'Bundel pindaian dihapus.',
-  scanHomeEmptyTitle: 'Tidak ada pindaian berlangsung.',
-  scanHomeEmptyBody:
-    'Mulai memindai dokumen atau impor foto di atas agar pekerjaan Anda tersimpan di sini.',
   scanHomeMlKitDeclinedHint:
     'Pemberitahuan pemindai Google ditolak: Dokumen mengimpor foto dan pengenalan teks dimatikan.',
   scanStorageTitle: 'Pindaian berlangsung',
@@ -29,4 +26,15 @@ export const id = {
     '{size} dibebaskan. {remaining} bundel yang sedang dipakai tetap disimpan.',
   scanStorageDeleteAllBusy:
     'Tidak dapat menghapus {remaining} bundel pindaian yang sedang digunakan.',
+  scanHomeNewHeading: 'Pindaian baru',
+  scanHomeActionDocumentDesc: 'Potret halaman kertas satu per satu',
+  scanHomeActionBookDesc: 'Memisahkan dua halaman dan meratakan lengkungan',
+  scanHomeActionPhotosDesc: 'Pilih beberapa gambar dari galeri',
+  scanHomeKeepHint:
+    'Halaman yang dipindai tersimpan di perangkat ini sebagai bundel, jadi Anda bisa menutup dan melanjutkan nanti.',
+  scanHomeDraftPageOne: '1 halaman',
+  scanRecovered: 'Aplikasi tertutup saat memindai. Halaman yang disimpan di "{name}": {n}.',
+  scanRecoveredInsert:
+    'Aplikasi tertutup sebelum halaman disisipkan ke PDF. Halaman yang disimpan di "{name}": {n}.',
+  scanRecoveredUnread: 'Halaman yang tidak dapat dibaca: {n}.',
 } as const satisfies Record<keyof typeof zh, string>

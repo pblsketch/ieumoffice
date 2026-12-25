@@ -1,24 +1,18 @@
 import type { zh } from './zh'
 
 export const nl = {
-  scanAddDocument: 'Verder scannen — Document',
-  scanAddBook: 'Verder scannen — Boek',
   scanDiscardDraft: 'Bundel verwijderen',
   scanDiscardDraftConfirm:
     'Deze bundel en alle gescande pagina’s verwijderen? Dit kan niet ongedaan worden gemaakt.',
   scanDiscardDraftAction: 'Verwijderen',
-  scanMultiSelect: 'Pagina’s selecteren',
-  scanMultiSelectDone: 'Gereed',
   scanMultiSelectCount: '{n} geselecteerd',
   scanSelectAll: 'Alles selecteren',
   scanDeselectAll: 'Selectie opheffen',
-  scanBatchRotate: '90° draaien',
   scanBatchLook: 'Weergave',
   scanBatchDelete: 'Verwijderen',
-  scanEditPage: 'Vergroten en bewerken',
   scanEditorTitle: 'Pagina {n} van {total}',
   scanEditorReset: 'Standaard herstellen',
-  scanEditorTabCrop: 'Opnieuw bijsnijden',
+  scanEditorTabCrop: 'Bijsnijden',
   scanEditorTabRotate: 'Draaien',
   scanEditorTabLook: 'Weergave',
   scanCropApply: 'Bijsnijden toepassen',
@@ -57,4 +51,21 @@ export const nl = {
   scanErrDraftCorruptTitle: 'Deze bundel is beschadigd.',
   scanErrDraftCorruptBody: 'Het bestand kon niet worden gelezen.',
   scanDraftAlreadyOpenToast: 'Overgeschakeld naar de reeds geopende bundel.',
+  scanSelect: 'Selecteren',
+  scanAddPages: 'Pagina’s toevoegen',
+  scanBundleMenu: 'Bundelmenu',
+  scanMoveEarlierShort: 'Naar voren',
+  scanMoveLaterShort: 'Naar achteren',
+  scanMovedStatus: 'Verplaatst naar pagina {n}',
+  scanFlagSummary: 'Te controleren pagina’s: {n}',
+  scanFlagShowFirst: 'Tonen',
+  scanDeletePageConfirm: 'Pagina {n} verwijderen? Dit kan niet ongedaan worden gemaakt.',
+  scanDeletePagesConfirm:
+    'Geselecteerde pagina’s ({n}) verwijderen? Dit kan niet ongedaan worden gemaakt.',
+  scanDeleteLastPagesConfirm:
+    'Als je alle pagina’s verwijdert, verdwijnt ook de bundel. Verwijderen?',
+  scanEditorHeading: 'Pagina bewerken',
+  scanToolDone: 'Gereed',
+  scanCropWhole: 'Hele foto',
+  scanSourceReadFailed: 'De originele foto kon niet worden gelezen.',
 } as const satisfies Record<keyof typeof zh, string>

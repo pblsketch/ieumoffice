@@ -29,6 +29,7 @@ import {
   renderScanDraftPage,
   reorderScanDraftPages,
   stageScanDraftJpegOutput,
+  takeRecoveredScanPages,
   thumbnailScanDraftPage,
   updateScanDraftPageSettings,
   updateScanDraftSourceSettings,
@@ -59,6 +60,17 @@ const SAMPLE_DETAIL = {
 }
 
 describe('mobile-bridge scan draft commands', () => {
+  it('takes the pages kept from an ended app with the exact command name', async () => {
+    const kept = [
+      { draftId: 'd-1', name: 'Scan 1', pages: 3, unread: 0, fromInsert: true },
+      { name: 'Scan 2', pages: 0, unread: 2, fromInsert: false },
+    ]
+    const { client, invoke } = fakeClient(async () => kept)
+    expect(await takeRecoveredScanPages(client)).toEqual(kept)
+    expect(invoke.mock.calls).toHaveLength(1)
+    expect(invoke.mock.calls[0]?.[0]).toBe('mobile_scan_draft_take_recovered')
+  })
+
   it('lists, opens, closes, and creates temporary scan drafts with exact command names', async () => {
     const { client, invoke } = fakeClient(async (cmd) => {
       if (cmd === 'mobile_scan_draft_list') return []

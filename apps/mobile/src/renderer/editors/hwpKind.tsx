@@ -2064,50 +2064,62 @@ function startHwpDocument(
       type PrintPagesBatch = {
         pageCount: number
         from: number
-        pages: Array<{ svg: string; width: number; height: number }>
+        pages: Array<{ svg: string; width: number; height: number; textLayout?: string }>
       }
-      const { assembleImagesToPdf, renderSvgPageToJpeg } = await import('./shared/pdfExport')
-      const rendered: Array<{
-        bytes: Uint8Array
-        mime: 'image/jpeg' | 'image/png'
-        widthPt: number
-        heightPt: number
-      }> = []
-
-      let total = 0
+      const [{ openRasterPdfFile, renderSvgPageToJpeg }, { holdPdf }] = await Promise.all([
+        import('./shared/pdfExport'),
+        import('@genoffice/mobile-bridge/print'),
+      ])
+      const file = await holdPdf(host.client, {
+        sessionId: doc.session.sessionId,
+        suggestedName: doc.session.name,
+      })
       const fontCssCache = new Map<string, string>()
-      const MAX_BATCHES = 1000
-      for (let call = 0; call < MAX_BATCHES; call += 1) {
-        const batch = (await studio.callPlugin('printPages', rendered.length)) as PrintPagesBatch
-        if (!batch || !Array.isArray(batch.pages)) {
-          throw new Error('printPages returned an invalid payload')
+      try {
+        const pdf = await openRasterPdfFile((bytes) => file.append(bytes))
+        let made = 0
+        let total = 0
+        const MAX_BATCHES = 1000
+        for (let call = 0; call < MAX_BATCHES; call += 1) {
+          const batch = (await studio.callPlugin('printPages', made, {
+            textLayout: true,
+          })) as PrintPagesBatch
+          if (!batch || !Array.isArray(batch.pages)) {
+            throw new Error('printPages returned an invalid payload')
+          }
+          if (call > 0 && batch.pageCount !== total) {
+            throw new Error('the document changed while printing')
+          }
+          total = batch.pageCount
+          if (batch.from !== made) {
+            throw new Error('print pages came back out of order')
+          }
+          if (total > 0 && batch.pages.length === 0) {
+            throw new Error('printPages stopped returning pages before the end of the document')
+          }
+          for (const page of batch.pages) {
+            await pdf.addPage(
+              await renderSvgPageToJpeg(page.svg, page.width, page.height, [], {
+                fontCssCache,
+                textLayout: page.textLayout ?? '',
+              }),
+            )
+            made += 1
+            options?.onProgress?.(made, total)
+          }
+          if (made >= total) break
         }
-        if (call > 0 && batch.pageCount !== total) {
-          throw new Error('the document changed while printing')
-        }
-        total = batch.pageCount
-        if (batch.from !== rendered.length) {
-          throw new Error('print pages came back out of order')
-        }
-        if (total > 0 && batch.pages.length === 0) {
-          throw new Error('printPages stopped returning pages before the end of the document')
-        }
-        for (const page of batch.pages) {
-          rendered.push(
-            await renderSvgPageToJpeg(page.svg, page.width, page.height, [], {
-              pageCount: total,
-              fontCssCache,
-            }),
-          )
-          options?.onProgress?.(rendered.length, total)
-        }
-        if (rendered.length >= total) break
+        if (made < total) throw new Error('printPages did not reach the end of the document')
+        await pdf.finish()
+        await file.flush()
+        stillHere()
+      } catch (err) {
+        await file.close()
+        throw err
+      } finally {
+        fontCssCache.clear()
       }
-      fontCssCache.clear()
-
-      const bytes = await assembleImagesToPdf(rendered)
-      stillHere()
-      return { kind: 'bytes', bytes, fileName: doc.session.name }
+      return { kind: 'file', file, fileName: doc.session.name }
     },
 
     async writeRecovery(doc) {

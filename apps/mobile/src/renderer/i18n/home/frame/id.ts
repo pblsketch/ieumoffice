@@ -46,6 +46,8 @@ export const id = {
   homePdfSaved: 'Disimpan: {name}',
   homePdfShareFailed: 'Tidak dapat mengirim PDF.',
   homePdfSaveFailed: 'Tidak dapat menyimpan PDF.',
+  homePdfNoSpace:
+    'Ruang penyimpanan tidak cukup untuk PDF. Kosongkan sebagian ruang, lalu coba lagi.',
   homePdfExportFailed: 'Tidak dapat membuat PDF.',
   homePrintFailed: 'Tidak dapat mencetak dokumen ini.',
   homePrintProtected: 'Dokumen terlindungi tidak dapat dicetak atau diekspor sebagai PDF.',

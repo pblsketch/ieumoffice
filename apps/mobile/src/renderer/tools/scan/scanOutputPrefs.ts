@@ -115,9 +115,10 @@ const QUALITY_CAP_PX: Readonly<Record<ScanQuality, number | null>> = {
   compact: 1600,
 }
 
+// Bytes for each pixel. Pages of text and photos of books measured 0.06 to 0.13 at every quality.
 const QUALITY_BPP: Readonly<Record<ScanQuality, number>> = {
-  original: 0.26,
-  balanced: 0.14,
+  original: 0.12,
+  balanced: 0.11,
   compact: 0.08,
 }
 

@@ -7,7 +7,13 @@
  * operators: cell fills, the inset-shadow borders and gridlines the desktop
  * markup uses, the heading strip, header/footer text and pictures, and each
  * text run at the position the browser placed it, in an embedded font, so the
- * text stays selectable and searchable.
+ * text stays selectable and searchable. Characters no bundled font has are
+ * small pictures drawn with the device's fonts, with invisible text on them
+ * (glyphPicture.ts).
+ *
+ * What a person cannot see on the page is not written at all: text in the color
+ * of its cell, and the part of a text its cell cuts off (textVisibility.ts).
+ * As text in the PDF it could be found and copied by whoever gets the file.
  *
  * Scale: the desktop shrinks or grows a page's content with CSS `zoom`. Engines
  * report boxes under `zoom` differently, so the iframe lays the content out at
@@ -40,6 +46,16 @@ import {
   type PDFOperator,
   type PDFPage,
 } from 'pdf-lib'
+import {
+  deviceHasGlyph,
+  type GlyphPicture,
+  type GlyphPictureStyle,
+} from '../../shared/glyphPicture'
+import { clusters, type TextLine } from '../../shared/textLayer'
+import { multiply, PictureCovers, type Matrix, type Opacity } from './pictureCover'
+import { placePictures } from './placePictures'
+import { intersect, PageGround, type Box, type Rgba } from './textVisibility'
+import type { VisualText } from './visualStage'
 import { FaceResolver, fontFaceCss, parseFontFamilyList, type LoadedFace } from './fonts'
 
 const PX_TO_PT = 0.75
@@ -52,13 +68,6 @@ export interface RenderStats {
   missingGlyphs: number
   pictures: number
   skippedVisuals: number
-}
-
-export interface Rgba {
-  readonly r: number
-  readonly g: number
-  readonly b: number
-  readonly a: number
 }
 
 /** `rgb(…)` / `rgba(…)` / `#rgb[a]` / `#rrggbb[aa]` as 0..1 channels; null for transparent or unknown. */
@@ -164,6 +173,8 @@ export interface FaceRun {
   readonly end: number
   readonly face: LoadedFace | null
   readonly syntheticBold: boolean
+  /** No bundled face has it, the device's own fonts do. */
+  readonly byDevice?: boolean
 }
 
 /**
@@ -186,7 +197,13 @@ export function faceRuns(
   while (index < end) {
     const codePoint = text.codePointAt(index) as number
     const width = codePoint > 0xffff ? 2 : 1
-    const neutral = codePoint === 0x20 || codePoint === 0xa0 || codePoint === 0x09
+    const neutral =
+      codePoint === 0x20 ||
+      codePoint === 0xa0 ||
+      codePoint === 0x09 ||
+      // The rest of an emoji or an accented character stays with its start.
+      (current?.face === null &&
+        /[\p{M}\p{Cf}\p{Emoji_Modifier}]/u.test(text.slice(index, index + width)))
     if (!neutral || current === undefined) {
       const choice = resolver.choose(families, bold, codePoint)
       const next = choice
@@ -203,13 +220,6 @@ export function faceRuns(
   }
   if (current !== undefined && runStart < end) runs.push({ start: runStart, end, ...current })
   return runs
-}
-
-interface Box {
-  left: number
-  top: number
-  width: number
-  height: number
 }
 
 /** Maps a layout box (iframe px) to page px: content boxes scale about the content origin. */
@@ -358,12 +368,29 @@ function unzoomContent(page: HTMLElement): void {
   content.style.height = `${clipBox.height / scale}px`
 }
 
+/** A picture in the PDF, and which parts of it can be seen through. */
+export interface SheetPicture {
+  readonly image: PDFImage
+  readonly opacity: Opacity
+  /** From the picture as stored to the picture as shown, in its unit square (y down). */
+  readonly turn: Matrix
+}
+
 /** pdf-lib objects and counters shared by every page of one export. */
 export interface PdfSink {
   readonly pdf: PDFDocument
   readonly resolver: FaceResolver
   font(face: LoadedFace): Promise<PDFFont>
-  image(src: string): Promise<PDFImage | null>
+  image(src: string): Promise<SheetPicture | null>
+  /** The picture of characters no bundled face has, null when the device cannot draw them. */
+  glyphs(
+    document: Document,
+    text: string,
+    style: GlyphPictureStyle,
+    emPx: number,
+  ): Promise<{ readonly image: PDFImage; readonly picture: GlyphPicture } | null>
+  /** Operators for invisible text on `page`. */
+  unseenText(page: PDFPage, lines: readonly TextLine[]): string
   readonly stats: RenderStats
 }
 
@@ -373,11 +400,12 @@ export async function drawPrintPage(
   pageElement: HTMLElement,
   paper: { widthIn: number; heightIn: number },
   sink: PdfSink,
+  pictureTexts?: ReadonlyMap<string, VisualText>,
 ): Promise<PDFPage> {
   const page = sink.pdf.addPage([paper.widthIn * 72, paper.heightIn * 72])
   const heightPt = paper.heightIn * 72
   const pageRect = pageElement.getBoundingClientRect()
-  const ops: PDFOperator[] = []
+  const ops: { toString(): string }[] = []
   const fontKeys = new Map<PDFFont, PDFName>()
   const fontKey = (font: PDFFont): PDFName => {
     let key = fontKeys.get(font)
@@ -400,13 +428,26 @@ export async function drawPrintPage(
     pageTop: pageRect.top,
   }
 
-  // Header and footer (outside the zoomed content).
-  for (const hf of pageElement.querySelectorAll<HTMLElement>(':scope > .hf')) {
-    await drawTextIn(hf, flat, null)
+  const paperBox: Box = {
+    left: 0,
+    top: 0,
+    width: paper.widthIn * CSS_PX_PER_IN,
+    height: paper.heightIn * CSS_PX_PER_IN,
   }
 
+  const nothing = new PictureCovers([])
   const content = pageElement.querySelector<HTMLElement>(':scope > .content')
   const geometry = contentGeometry.get(pageElement)
+  // Header and footer (outside the zoomed content), over and under it in the markup's order.
+  const drawEdges = async (over: boolean) => {
+    for (const hf of pageElement.querySelectorAll<HTMLElement>(':scope > .hf')) {
+      const follows = Boolean(
+        content && content.compareDocumentPosition(hf) & Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      if (follows === over) await drawTextIn(hf, flat, paperBox, new PageGround(), nothing)
+    }
+  }
+  await drawEdges(false)
   if (content && geometry) {
     const contentRect = content.getBoundingClientRect()
     const mapping: Mapping = {
@@ -417,6 +458,8 @@ export async function drawPrintPage(
       pageTop: pageRect.top,
     }
     const clipBox = geometry.clip
+    const ground = new PageGround()
+    const texts: { cell: HTMLElement; box: Box; style: CSSStyleDeclaration }[] = []
     ops.push(pushGraphicsState(), rectOps(clipBox), clip(), endPath())
     for (const cell of content.querySelectorAll<HTMLElement>('td, th')) {
       sink.stats.cells += 1
@@ -426,6 +469,7 @@ export async function drawPrintPage(
       const background = parseCssColor(style.backgroundColor)
       if (background) {
         ops.push(fillColor(background), rectOps(box), fill())
+        ground.fill(box, background)
       }
       const shadows = parseInsetShadows(style.boxShadow)
       // The first listed shadow paints on top: draw the list backwards.
@@ -438,13 +482,40 @@ export async function drawPrintPage(
       }
       if (cell.textContent) {
         const clipElement = cell.querySelector<HTMLElement>(':scope > .c') ?? cell
-        await drawTextIn(cell, mapping, mapBox(rectOf(clipElement), mapping), style)
+        texts.push({ cell, box: mapBox(rectOf(clipElement), mapping), style })
       }
     }
-    // Charts and pictures over the cells: the phone's PDF leaves them out (the grid shows pictures).
-    sink.stats.skippedVisuals += content.querySelectorAll('.pv').length
+    // Pictures lie over the cells. What they hide has to be known before the text is written.
+    const layer = content.querySelector<HTMLElement>('.ov')
+    const inPage = intersect(clipBox, paperBox)
+    const placed =
+      layer && inPage
+        ? await placePictures(layer, {
+            page,
+            toPage: matrixOf(mapping),
+            clip: inPage,
+            ground,
+            picture: (src) => sink.image(src),
+            text: (src) => pictureTexts?.get(src),
+            unseenText: (lines) => sink.unseenText(page, lines),
+          })
+        : null
+    const covers = placed ? new PictureCovers(placed.covers) : nothing
+    // Text goes over the fills of every cell, as the browser paints it: a text that runs over
+    // the empty cells beside it is not covered by their color.
+    for (const { cell, box, style } of texts) {
+      const inContent = intersect(box, clipBox)
+      const shown = inContent && intersect(inContent, paperBox)
+      if (shown) await drawTextIn(cell, mapping, shown, ground, covers, style)
+    }
     ops.push(popGraphicsState())
+    if (placed) {
+      if (placed.operators) ops.push(placed.operators)
+      sink.stats.pictures += placed.drawn
+      sink.stats.skippedVisuals += placed.failed
+    }
   }
+  await drawEdges(true)
 
   // Encoded and compressed now: pdf-lib keeps pushed operators as objects
   // until save(), which for thousands of pages is gigabytes of heap.
@@ -456,7 +527,9 @@ export async function drawPrintPage(
   async function drawTextIn(
     container: HTMLElement,
     mapping: Mapping,
-    clipBox: Box | null,
+    clipBox: Box,
+    ground: PageGround,
+    covers: PictureCovers,
     containerStyle?: CSSStyleDeclaration,
   ): Promise<void> {
     const view = container.ownerDocument.defaultView
@@ -464,7 +537,7 @@ export async function drawPrintPage(
     const decoration = (containerStyle ?? view.getComputedStyle(container)).textDecorationLine
     const underline = decoration.includes('underline')
     const strike = decoration.includes('line-through')
-    if (clipBox) ops.push(pushGraphicsState(), rectOps(clipBox), clip(), endPath())
+    ops.push(pushGraphicsState(), rectOps(clipBox), clip(), endPath())
     const walker = container.ownerDocument.createTreeWalker(container, NodeFilter.SHOW_ALL)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (node.nodeType === Node.ELEMENT_NODE && (node as Element).tagName === 'IMG') {
@@ -477,9 +550,10 @@ export async function drawPrintPage(
       const parent = node.parentElement
       if (!parent) continue
       const style = view.getComputedStyle(parent)
-      await drawTextNode(node as Text, text, style, mapping, underline, strike)
+      const seen = (box: Box, color: Rgba) => visibility(box, color, clipBox, ground, covers)
+      await drawTextNode(node as Text, text, style, mapping, seen, underline, strike)
     }
-    if (clipBox) ops.push(popGraphicsState())
+    ops.push(popGraphicsState())
   }
 
   async function drawTextNode(
@@ -487,34 +561,57 @@ export async function drawPrintPage(
     text: string,
     style: CSSStyleDeclaration,
     mapping: Mapping,
+    shows: (box: Box, color: Rgba) => 'all' | 'part' | 'none',
     underline: boolean,
     strike: boolean,
   ): Promise<void> {
+    if (style.visibility === 'hidden') return
     const families = parseFontFamilyList(style.fontFamily)
     const weight = parseInt(style.fontWeight, 10) || 400
     const bold = weight >= 600
     const italic = style.fontStyle === 'italic' || style.fontStyle.startsWith('oblique')
     const fontSizePx = parseFloat(style.fontSize) || 16
-    const color = parseCssColor(style.color) ?? { r: 0, g: 0, b: 0, a: 1 }
+    const color = parseCssColor(style.color)
+    // Fully transparent letters.
+    if (!color) return
+    const look: GlyphPictureStyle = {
+      family: style.fontFamily,
+      weight: style.fontWeight,
+      italic,
+      color: style.color,
+    }
     const primary = sink.resolver.primary(families, bold)
     const range = node.ownerDocument.createRange()
+    const boxOf = (start: number, end: number): Box => {
+      range.setStart(node, start)
+      range.setEnd(node, end)
+      return mapBox(boxOfRect(range.getBoundingClientRect()), mapping)
+    }
+    const seen = (box: Box) => shows(box, color)
     for (const line of textLines(node, text, style.whiteSpace, range)) {
       const runs = faceRuns(text, line.start, line.end, sink.resolver, families, bold)
-      for (const run of runs) {
+      const parts = runs
+        .flatMap((run) => (run.face ? [run] : deviceParts(text, run, node.ownerDocument, look)))
+        .flatMap((run) => seenParts(text, run, boxOf, seen))
+      for (const run of parts) {
         const slice = text.slice(run.start, run.end)
         if (slice.trim() === '') continue
         range.setStart(node, run.start)
         range.setEnd(node, run.end)
         const rect = range.getBoundingClientRect()
         if (rect.width === 0 && rect.height === 0) continue
+        const baselinePx =
+          rect.top + frame.baselineOffset(primary, fontSizePx, bold && primary.spec.bold)
         let face = run.face
+        if (!face && run.byDevice) {
+          await drawByDevice(slice, run.start, baselinePx)
+          continue
+        }
         if (!face) {
           sink.stats.missingGlyphs += [...slice].filter((char) => char.trim() !== '').length
           face = sink.resolver.missingFace
         }
         const pdfFont = await sink.font(face)
-        const baselinePx =
-          rect.top + frame.baselineOffset(primary, fontSizePx, bold && primary.spec.bold)
         const mapped = mapBox(
           { left: rect.left, top: baselinePx, width: rect.width, height: 0 },
           mapping,
@@ -567,23 +664,83 @@ export async function drawPrintPage(
         }
       }
     }
+
+    /** Draws `slice` (no bundled face has it) with the device's fonts, a piece at a time. */
+    async function drawByDevice(slice: string, from: number, baselinePx: number): Promise<void> {
+      const document = node.ownerDocument
+      const parts = clustersOf(slice)
+      // At least 300 dots an inch on paper; whole numbers so equal text shares its picture.
+      const emPx = Math.min(256, Math.max(24, Math.ceil(fontSizePx * mapping.scale * GLYPH_DOTS)))
+      const sizePx = fontSizePx * mapping.scale
+      for (let at = 0; at < parts.length; at += GLYPHS_A_PICTURE) {
+        const piece = parts.slice(at, at + GLYPHS_A_PICTURE)
+        const pieceText = piece.map((part) => part.text).join('')
+        if (pieceText.trim() === '') continue
+        const start = from + (piece[0] as { at: number }).at
+        const box = boxOf(start, start + pieceText.length)
+        const made = await sink.glyphs(document, pieceText, look, emPx)
+        if (!made) continue
+        const baseline = mapBox({ left: 0, top: baselinePx, width: 0, height: 0 }, mapping).top
+        const { image, picture } = made
+        const name = page.node.newXObject('Glyphs', image.ref)
+        ops.push(
+          pushGraphicsState(),
+          concatTransformationMatrix(
+            picture.width * sizePx * PX_TO_PT,
+            0,
+            0,
+            picture.height * sizePx * PX_TO_PT,
+            x(box.left + picture.left * sizePx),
+            y(baseline) + picture.bottom * sizePx * PX_TO_PT,
+          ),
+          drawObject(name),
+          popGraphicsState(),
+        )
+        const chars = piece.map((part) => {
+          const own = boxOf(from + part.at, from + part.at + part.text.length)
+          return { text: part.text, at: own.left - box.left, advance: own.width }
+        })
+        ops.push(
+          sink.unseenText(page, [{ x: box.left, y: baseline, ux: 1, uy: 0, size: sizePx, chars }]),
+        )
+        sink.stats.textRuns += 1
+      }
+      if (underline || strike) {
+        const box = boxOf(from, from + slice.length)
+        const baseline = mapBox({ left: 0, top: baselinePx, width: 0, height: 0 }, mapping).top
+        const thickness = Math.max(sizePx * PX_TO_PT * 0.06, 0.5)
+        for (const offset of [...(underline ? [-0.12] : []), ...(strike ? [0.3] : [])]) {
+          ops.push(
+            fillColor(color as Rgba),
+            rectangle(
+              x(box.left),
+              y(baseline) + offset * sizePx * PX_TO_PT - thickness / 2,
+              box.width * PX_TO_PT,
+              thickness,
+            ),
+            fill(),
+          )
+        }
+      }
+    }
   }
 
   async function drawPicture(image: HTMLImageElement, mapping: Mapping): Promise<void> {
-    const embedded = await sink.image(image.getAttribute('src') ?? '')
-    if (!embedded) return
+    const made = await sink.image(image.getAttribute('src') ?? '')
+    if (!made) return
     const box = mapBox(rectOf(image), mapping)
-    const name = page.node.newXObject('Image', embedded.ref)
+    const name = page.node.newXObject('Image', made.image.ref)
     ops.push(
       pushGraphicsState(),
       concatTransformationMatrix(
         box.width * PX_TO_PT,
         0,
         0,
-        box.height * PX_TO_PT,
+        -box.height * PX_TO_PT,
         x(box.left),
-        y(box.top + box.height),
+        y(box.top),
       ),
+      concatTransformationMatrix(...multiply(made.turn, [1, 0, 0, -1, 0, 1])),
       drawObject(name),
       popGraphicsState(),
     )
@@ -591,9 +748,110 @@ export async function drawPrintPage(
   }
 }
 
-function rectOf(element: Element): Box {
-  const rect = element.getBoundingClientRect()
-  return { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+/** How much of text of `color` in `box` can be seen, cut to `clip` and under `covers`. */
+function visibility(
+  box: Box,
+  color: Rgba,
+  clip: Box,
+  ground: PageGround,
+  covers: PictureCovers,
+): 'all' | 'part' | 'none' {
+  const shown = ground.shows(box, color, clip)
+  const inside = shown === 'none' ? null : intersect(box, clip)
+  if (!inside) return 'none'
+  const hidden = covers.hides(inside)
+  return hidden === 'all' ? 'none' : hidden === 'part' ? 'part' : shown
+}
+
+/** `mapBox` as a matrix from layout px to page px. */
+const matrixOf = ({ originX, originY, scale, pageLeft, pageTop }: Mapping): Matrix => [
+  scale,
+  0,
+  0,
+  scale,
+  originX * (1 - scale) - pageLeft,
+  originY * (1 - scale) - pageTop,
+]
+
+const boxOfRect = (rect: DOMRect): Box => ({
+  left: rect.left,
+  top: rect.top,
+  width: rect.width,
+  height: rect.height,
+})
+
+const rectOf = (element: Element): Box => boxOfRect(element.getBoundingClientRect())
+
+/** Picture pixels per page px: 384 dots an inch. */
+const GLYPH_DOTS = 4
+/** Characters in one picture, so a long text is no huge canvas. */
+const GLYPHS_A_PICTURE = 16
+
+const deviceGlyphs = new Map<string, boolean>()
+
+function hasGlyph(document: Document, character: string, look: GlyphPictureStyle): boolean {
+  const key = `${look.weight}|${look.italic}|${look.family}|${character}`
+  let known = deviceGlyphs.get(key)
+  if (known === undefined) {
+    known = deviceHasGlyph(document, character, { ...look, color: '#000000' })
+    deviceGlyphs.set(key, known)
+  }
+  return known
+}
+
+/** A run no bundled face has, split by whether the device can draw it. */
+function deviceParts(
+  text: string,
+  run: FaceRun,
+  document: Document,
+  look: GlyphPictureStyle,
+): FaceRun[] {
+  const parts: { start: number; end: number; byDevice: boolean }[] = []
+  for (const part of clustersOf(text.slice(run.start, run.end))) {
+    const start = run.start + part.at
+    const last = parts[parts.length - 1]
+    // A space goes with what stands before it.
+    const byDevice = part.text.trim() === '' ? last?.byDevice : hasGlyph(document, part.text, look)
+    if (last && last.byDevice === byDevice) last.end = start + part.text.length
+    else parts.push({ start, end: start + part.text.length, byDevice: byDevice ?? false })
+  }
+  return parts.map((part) => ({ ...run, ...part }))
+}
+
+/** User-perceived characters and where each starts. */
+function clustersOf(text: string): { readonly text: string; readonly at: number }[] {
+  const parts: { text: string; at: number }[] = []
+  let at = 0
+  for (const part of clusters(text)) {
+    parts.push({ text: part, at })
+    at += part.length
+  }
+  return parts
+}
+
+/** The parts of a run a person can see; the run itself when that is all of it. */
+function seenParts(
+  text: string,
+  run: FaceRun,
+  boxOf: (start: number, end: number) => Box,
+  seen: (box: Box) => 'all' | 'part' | 'none',
+): FaceRun[] {
+  const whole = seen(boxOf(run.start, run.end))
+  if (whole === 'all') return [run]
+  if (whole === 'none') return []
+  const parts: FaceRun[] = []
+  let start = -1
+  const close = (end: number) => {
+    if (start >= 0) parts.push({ ...run, start, end })
+    start = -1
+  }
+  for (const part of clustersOf(text.slice(run.start, run.end))) {
+    const at = run.start + part.at
+    if (seen(boxOf(at, at + part.text.length)) === 'none') close(at)
+    else if (start < 0) start = at
+  }
+  close(run.end)
+  return parts
 }
 
 function fillColor(color: Rgba): PDFOperator {
