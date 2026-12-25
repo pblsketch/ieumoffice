@@ -311,6 +311,7 @@ describe('generate_image gating', () => {
     expect(off.tools.map((tl) => tl.name)).not.toContain('generate_image')
     expect(off.tools.map((tl) => tl.name)).toContain('image_search')
     expect(off.systemPrompt).toContain('generate_image is currently unavailable')
+    expect(off.systemPrompt).toContain('Google Antigravity')
     expect(off.systemPrompt).toContain('Codex program signed in with the same ChatGPT account')
     expect(off.systemPrompt).toBe(`PROMPT${IMAGE_GEN_OFF_NOTE}`)
 

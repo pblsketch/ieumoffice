@@ -103,7 +103,7 @@ import {
   type ProjectRunPrepared,
   useSubscriptionUsageUpdates,
 } from '@genoffice/ui'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from 'react'
 import {
   AgentLoop,
@@ -895,29 +895,28 @@ export function AiPanel({
   }, [panelWidth])
 
   const settingsRef = useRef<AiSettings | null>(null)
-  /** whether generate_image can run, as the main process answers (refreshed on mount and window focus) */
+  /** whether generate_image can run, as the main process answers (refreshed with the connection and before each run) */
   const imageGenAvailableRef = useRef(false)
-  useEffect(() => {
-    let alive = true
-    const refresh = () => {
+  const refreshImageGenAvailable = useCallback(
+    (): Promise<void> =>
       // tests render the panel without a full preload bridge: a missing call must not take it down
       Promise.resolve()
         .then(() => window.mindmapApi.aiToolCapabilities())
         .then((capabilities) => {
-          if (alive)
-            imageGenAvailableRef.current = capabilities?.imageGeneration?.available === true
+          imageGenAvailableRef.current = capabilities?.imageGeneration?.available === true
         })
         .catch(() => {
-          if (alive) imageGenAvailableRef.current = false
-        })
-    }
+          imageGenAvailableRef.current = false
+        }),
+    [],
+  )
+  // a connection that came or went changes which image route can run
+  useEffect(() => {
+    const refresh = () => void refreshImageGenAvailable()
     refresh()
     window.addEventListener('focus', refresh)
-    return () => {
-      alive = false
-      window.removeEventListener('focus', refresh)
-    }
-  }, [])
+    return () => window.removeEventListener('focus', refresh)
+  }, [refreshImageGenAvailable, subscription.statuses])
   const langRef = useRef(lang)
   langRef.current = lang
   const hostRef = useRef(host)
@@ -1414,6 +1413,8 @@ export function AiPanel({
         const settings = await aiApi().getAiSettings?.()
         if (!settings) throw new Error(tGlobal('aiUnknownError'))
         settingsRef.current = settings
+        // a request held for the connection check goes out the moment the check ends
+        await refreshImageGenAvailable()
         const images = sentAtts.length > 0 ? await collectImages(sentAtts) : []
         if (!mountedRef.current || seq !== sendSeqRef.current) return
         // the chosen project's context is read now and holds for this request (spec 5.4)
