@@ -131,6 +131,29 @@ describe('the Excel file', () => {
     expect(/sheet name="([^"]*)"/.exec(book)![1]).toBe('What was  said   all of it, wor')
   })
 
+  it('begins on the right in Arabic and Hebrew', async () => {
+    const views = async (labels: typeof LABELS) => {
+      const zip = await JSZip.loadAsync(await noteToXlsx(note, labels, ALL))
+      const sheets = await Promise.all(
+        [1, 2].map((i) => zip.file(`xl/worksheets/sheet${i}.xml`)!.async('string')),
+      )
+      return sheets.map((sheet) => /<sheetView[^s>][^>]*>/.exec(sheet)![0])
+    }
+    expect(await views(LABELS)).toEqual([
+      '<sheetView tabSelected="1" workbookViewId="0">',
+      '<sheetView workbookViewId="0">',
+    ])
+    for (const [start, time] of [
+      ['البداية', 'الوقت'],
+      ['התחלה', 'זמן'],
+    ] as const) {
+      expect(await views({ ...LABELS, table: { ...LABELS.table, start, time } })).toEqual([
+        '<sheetView rightToLeft="1" tabSelected="1" workbookViewId="0">',
+        '<sheetView rightToLeft="1" workbookViewId="0">',
+      ])
+    }
+  })
+
   it('is made on a phone that cannot compress as well', async () => {
     vi.stubGlobal('CompressionStream', undefined)
     try {
