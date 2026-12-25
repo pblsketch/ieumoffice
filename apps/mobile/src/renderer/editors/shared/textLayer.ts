@@ -484,8 +484,8 @@ interface Reach {
 const OWN_BOX: Reach = { along: 0, across: 0 }
 /** A stand-in font can draw a quotation mark or a bracket beside the slot it was given. */
 const WIDE_BOX: Reach = { along: 0.7, across: 0.1 }
-/** Letters side by side touch: only a real overlap counts. */
-const CORE_BOX: Reach = { along: -0.1, across: -0.1 }
+/** Letters side by side touch: only a real overlap counts. Lines do not. */
+const CORE_BOX: Reach = { along: -0.1, across: 0 }
 const TOUCHING: Reach = { along: 0.15, across: 0.15 }
 
 /** Whether a page point is in the glyph's box, grown by `reach`. */
@@ -512,7 +512,8 @@ function apply(matrix: Matrix, x: number, y: number): [number, number] {
 
 /**
  * How glyphs that are taken out together must stand apart:
- * - `loose`: letters may touch but not lie over each other (a whole page at once);
+ * - `loose`: letters may touch, but none may stand in the box of one on another line (a whole
+ *   page at once);
  * - `apart`: none may touch;
  * - `wide`: none may reach another's wide box.
  */
@@ -522,12 +523,12 @@ type Spacing = 'loose' | 'apart' | 'wide'
 function conflicts(one: GlyphBox, other: GlyphBox, spacing: Spacing): boolean {
   const near = spacing === 'loose'
   // The probes of a glyph stand for its own ink, which the wide box lets reach out too.
-  const steps = near ? [0.5] : spacing === 'wide' ? [-0.7, 0, 0.5, 1, 1.7] : [0, 0.5, 1]
+  const steps = near ? [0.15, 0.5, 0.85] : spacing === 'wide' ? [-0.7, 0, 0.5, 1, 1.7] : [0, 0.5, 1]
   const reach = near ? CORE_BOX : spacing === 'wide' ? WIDE_BOX : TOUCHING
   const inside = (box: GlyphBox, probe: GlyphBox) => {
     const { glyph } = probe
     for (const u of steps) {
-      for (const v of near ? [0.5] : [0, 0.5, 1]) {
+      for (const v of [0, 0.5, 1]) {
         const along =
           u < 0 ? u * glyph.size : u > 1 ? glyph.advance + 0.7 * glyph.size : u * glyph.advance
         const [x, y] = apply(
@@ -743,6 +744,21 @@ function anyPixel(
  */
 export async function findVisibleGlyphs(
   svg: string,
+  all: readonly SvgGlyph[],
+  page: PagePixels,
+  scale: { readonly x: number; readonly y: number },
+  drawWithout: (svg: string) => Promise<PagePixels>,
+): Promise<SvgGlyph[]> {
+  return visibleOf(svg, all.filter(canBeRead), page, scale, drawWithout)
+}
+
+/** Text smaller than this is a speck to a person, however black, px on the page (about 2 pt). */
+const SMALLEST_PX = 2.7
+
+const canBeRead = ({ size, matrix: [, , c, d] }: SvgGlyph) => size * Math.hypot(c, d) >= SMALLEST_PX
+
+async function visibleOf(
+  svg: string,
   glyphs: readonly SvgGlyph[],
   page: PagePixels,
   scale: { readonly x: number; readonly y: number },
@@ -772,12 +788,18 @@ export async function findVisibleGlyphs(
   if (seen.size + late.size < glyphs.length) {
     // Something here is hidden. A letter beside a hidden one may have reached into the box of
     // another hidden one, so the letters next to them are tested again, no two neighbors at once.
-    const doubtful = besideHidden(
-      glyphs.filter((glyph) => !late.has(glyph)),
-      seen,
-    )
-    const sure = await pass(doubtful, 'apart')
-    for (const glyph of doubtful) if (!sure.has(glyph)) seen.delete(glyph)
+    // One found hidden by that casts the same doubt on its own neighbors.
+    const others = glyphs.filter((glyph) => !late.has(glyph))
+    const sure = new Set<SvgGlyph>()
+    for (;;) {
+      const doubtful = besideHidden(others, seen).filter((glyph) => !sure.has(glyph))
+      if (doubtful.length === 0) break
+      const found = await pass(doubtful, 'apart')
+      for (const glyph of doubtful) {
+        if (found.has(glyph)) sure.add(glyph)
+        else seen.delete(glyph)
+      }
+    }
   }
   return glyphs.filter((glyph) => seen.has(glyph) || late.has(glyph))
 }
@@ -800,6 +822,22 @@ function besideHidden(glyphs: readonly SvgGlyph[], seen: ReadonlySet<SvgGlyph>):
       return Math.abs(other[4] - x) <= reach && Math.abs(other[5] - y) <= reach
     })
   })
+}
+
+/** On a text element of an SVG made here (domSvg.ts): a space stands before it. */
+export const SPACED = 'data-s'
+/** On the same: the place of its text in the document, which is not always painted in order. */
+export const READ_AT = 'data-n'
+
+/** Marks the spaces and the reading order an SVG made here says itself. */
+export function markFromSvg(svg: string, glyphs: readonly SvgGlyph[]): void {
+  for (const glyph of glyphs) {
+    const start = glyph.spans[0]?.start ?? 0
+    const tag = svg.slice(start, svg.indexOf('>', start))
+    glyph.spaceBefore = tag.includes(` ${SPACED}=`)
+    const place = new RegExp(` ${READ_AT}="(\\d+)"`).exec(tag)?.[1]
+    if (place !== undefined) glyph.order = Number(place)
+  }
 }
 
 /**
