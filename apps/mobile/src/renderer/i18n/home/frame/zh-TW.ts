@@ -46,6 +46,7 @@ export const zhTW = {
   homePdfSaved: '已儲存：{name}',
   homePdfShareFailed: '無法傳送 PDF。',
   homePdfSaveFailed: '無法儲存 PDF。',
+  homePdfNoSpace: '儲存空間不足，無法建立或儲存 PDF。請清出空間後再試一次。',
   homePdfExportFailed: '無法建立 PDF。',
   homePrintFailed: '無法列印此文件。',
   homePrintProtected: '受保護的文件無法列印或匯出為 PDF。',

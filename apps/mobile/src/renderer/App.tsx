@@ -23,6 +23,7 @@ import {
   type RecoveryEntry,
 } from '@genoffice/mobile-bridge/transport'
 import { initialDocumentMode, type DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
+import type { HeldPdf } from '@genoffice/mobile-bridge/print'
 import type { DocumentJumpTarget } from '@genoffice/mobile-bridge/search'
 import { useMobileAi } from './ai/useMobileAi'
 import { HomeScreen } from './components/HomeScreen'
@@ -86,7 +87,7 @@ const RECOVERY_PERIODIC_MS = 30000
 
 type ScreenView = 'home' | 'editor' | 'settings'
 
-/** A PDF being made (progress overlay) or made and kept in memory (result sheet). */
+/** A PDF being made (progress overlay) or made and kept until the result sheet closes. */
 type PdfFlow =
   | {
       readonly phase: 'making'
@@ -102,11 +103,15 @@ type PdfFlow =
       readonly seq: number
       readonly sessionId: string
       readonly fileName: string
-      readonly bytes: Uint8Array
+      /** In memory, or a file on the device that closing the flow gives back. */
+      readonly made: Uint8Array | HeldPdf
       readonly noticeKey?: MobileStringKey
       /** A share or save is on its way. */
       readonly busy: boolean
     }
+
+const heldPdfOf = (flow: PdfFlow | null): HeldPdf | null =>
+  flow?.phase === 'result' && !(flow.made instanceof Uint8Array) ? flow.made : null
 
 /** A PDF made of the document that is still open. */
 interface MadePdf {
@@ -962,6 +967,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const pdfBusyRef = useRef(false)
   const [pdfFlow, setPdfFlowState] = useState<PdfFlow | null>(null)
   const setPdfFlow = useCallback((next: PdfFlow | null) => {
+    const held = heldPdfOf(pdfFlowRef.current)
+    if (held && held !== heldPdfOf(next)) void held.close()
     pdfFlowRef.current = next
     setPdfFlowState(next)
   }, [])
@@ -989,6 +996,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         if (err.code === 'USER_CANCELLED') return
         if (err.code === 'PASSWORD_PROTECTED') key = 'homePrintProtected'
         else if (err.messageKey === 'mobile.print.tooLarge') key = 'homePrintTooLarge'
+        else if (err.messageKey === 'mobile.fs.noSpace') key = 'homePdfNoSpace'
       }
       showToast({ message: translateMobile(langRef.current, key), tone: 'error' })
     },
@@ -1031,6 +1039,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       const now = pdfFlowRef.current as PdfFlow | null
       const current = now?.id === id && openedDocRef.current === opened
       if (!current || !exported) {
+        if (exported?.kind === 'file') void exported.file.close()
         updatePdfFlow(id, () => null)
         return null
       }
@@ -1064,11 +1073,12 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           seq: opened.seq,
           sessionId: doc.session.sessionId,
           fileName: pdfSuggestedName(exported.fileName),
-          bytes: exported.bytes,
+          made: exported.kind === 'file' ? exported.file : exported.bytes,
           noticeKey: exported.noticeKey,
           busy: false,
         }))
       } catch (err) {
+        if (exported.kind === 'file') void exported.file.close()
         updatePdfFlow(id, () => null)
         pdfErrorToast(err, 'homePdfExportFailed')
       }
@@ -1084,18 +1094,23 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       if (!flow || flow.phase !== 'result' || flow.busy) return
       const { id } = flow
       updatePdfFlow(id, (now) => (now.phase === 'result' ? { ...now, busy: true } : now))
-      // every send stages the bytes again
-      const params = {
-        sessionId: flow.sessionId,
-        suggestedName: flow.fileName,
-        bytes: flow.bytes,
-      }
       try {
         const printBridge = await import('@genoffice/mobile-bridge/print')
-        if (how === 'share') {
+        const { made } = flow
+        const send = async () => {
+          if (!(made instanceof Uint8Array)) return made.send(how)
+          // every send stages the bytes again
+          const params = {
+            sessionId: flow.sessionId,
+            suggestedName: flow.fileName,
+            bytes: made,
+          }
+          if (how === 'save') return printBridge.savePdfBytes(client, params)
           await printBridge.sharePdfBytes(client, params)
-        } else {
-          const name = await printBridge.savePdfBytes(client, params)
+          return undefined
+        }
+        const name = await send()
+        if (how === 'save' && name !== undefined) {
           if (pdfFlowRef.current?.id === id) {
             showToast(translateMobile(langRef.current, 'homePdfSaved', { name }))
           }
@@ -1126,11 +1141,19 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           await printBridge.printSessionPdf(client, doc.session.sessionId)
           return
         }
-        await printBridge.printPdfBytes(client, {
-          sessionId: doc.session.sessionId,
-          suggestedName: exported.fileName,
-          bytes: exported.bytes,
-        })
+        if (exported.kind === 'file') {
+          try {
+            await exported.file.send('print')
+          } finally {
+            await exported.file.close()
+          }
+        } else {
+          await printBridge.printPdfBytes(client, {
+            sessionId: doc.session.sessionId,
+            suggestedName: exported.fileName,
+            bytes: exported.bytes,
+          })
+        }
         if (exported.noticeKey) {
           showToast(translateMobile(langRef.current, exported.noticeKey))
         }
@@ -1304,7 +1327,11 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           <PdfExportResultSheet
             key={`pdf-export-${shownPdfFlow.id}`}
             fileName={shownPdfFlow.fileName}
-            sizeBytes={shownPdfFlow.bytes.byteLength}
+            sizeBytes={
+              shownPdfFlow.made instanceof Uint8Array
+                ? shownPdfFlow.made.byteLength
+                : shownPdfFlow.made.size
+            }
             noticeKey={shownPdfFlow.noticeKey}
             busy={shownPdfFlow.busy}
             onShare={() => void sendPdf('share')}

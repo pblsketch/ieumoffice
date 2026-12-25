@@ -46,6 +46,7 @@ export const pl = {
   homePdfSaved: 'Zapisano: {name}',
   homePdfShareFailed: 'Nie udało się wysłać pliku PDF.',
   homePdfSaveFailed: 'Nie udało się zapisać pliku PDF.',
+  homePdfNoSpace: 'Za mało miejsca na plik PDF. Zwolnij miejsce i spróbuj ponownie.',
   homePdfExportFailed: 'Nie udało się utworzyć pliku PDF.',
   homePrintFailed: 'Nie udało się wydrukować tego dokumentu.',
   homePrintProtected: 'Chronionych dokumentów nie można drukować ani eksportować do PDF.',

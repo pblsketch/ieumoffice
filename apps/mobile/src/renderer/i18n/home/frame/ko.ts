@@ -46,6 +46,8 @@ export const ko = {
   homePdfSaved: '저장했어요: {name}',
   homePdfShareFailed: 'PDF를 보내지 못했어요.',
   homePdfSaveFailed: 'PDF를 저장하지 못했어요.',
+  homePdfNoSpace:
+    '저장 공간이 부족해서 PDF를 만들거나 저장하지 못했어요. 공간을 비우고 다시 해 주세요.',
   homePdfExportFailed: 'PDF를 만들지 못했어요.',
   homePrintFailed: '문서를 인쇄하지 못했어요.',
   homePrintProtected: '보호된 문서는 인쇄하거나 PDF로 내보낼 수 없어요.',

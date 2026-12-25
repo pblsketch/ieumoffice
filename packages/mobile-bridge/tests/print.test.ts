@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createMobileClient, type MobileTransport } from '../src/transport'
 import {
   PRINT_STAGE_CHUNK_BYTES,
+  holdPdf,
   pdfSuggestedName,
   printPdfBytes,
   printSessionPdf,
@@ -23,6 +24,53 @@ function mockClient(handler: (command: string, args?: Record<string, unknown>) =
 }
 
 describe('mobile-bridge print and thumbnail helpers', () => {
+  it('holds a PDF on the device: pieces in order, sent as often as asked, then closed', async () => {
+    const sent: string[] = []
+    const { client, calls } = mockClient((cmd, args) => {
+      if (cmd === 'mobile_print_stage_begin') return { stageId: 'st-h' }
+      if (cmd === 'mobile_print_stage_append') {
+        sent.push(atob(args?.chunkBase64 as string))
+        return { written: 1 }
+      }
+      if (cmd === 'mobile_print_stage_send' && args?.target === 'save')
+        return { ok: true, savedName: 'picked.pdf' }
+      return { ok: true }
+    })
+    const file = await holdPdf(client, { sessionId: 's-1', suggestedName: 'plan.hwpx' })
+    // no size is promised: it is not known yet and has no bound
+    expect(calls[0]).toEqual({
+      command: 'mobile_print_stage_begin',
+      args: { sessionId: 's-1', suggestedName: 'plan.pdf', target: 'hold' },
+    })
+    await file.append(new TextEncoder().encode('%PDF-1.7 '))
+    await file.append(new TextEncoder().encode('small '))
+    expect(sent).toEqual([])
+    const big = new Uint8Array(PRINT_STAGE_CHUNK_BYTES + 5).fill(65)
+    await file.append(big)
+    await file.append(new TextEncoder().encode('end'))
+    await file.flush()
+    await file.flush()
+    expect(sent.join('')).toBe('%PDF-1.7 small ' + 'A'.repeat(big.length) + 'end')
+    expect(sent.every((piece) => piece.length <= PRINT_STAGE_CHUNK_BYTES)).toBe(true)
+    expect(file.size).toBe(sent.join('').length)
+
+    calls.length = 0
+    expect(await file.send('share')).toBeUndefined()
+    expect(await file.send('save')).toBe('picked.pdf')
+    await file.close()
+    expect(calls).toEqual([
+      {
+        command: 'mobile_print_stage_send',
+        args: { stageId: 'st-h', sessionId: 's-1', target: 'share' },
+      },
+      {
+        command: 'mobile_print_stage_send',
+        args: { stageId: 'st-h', sessionId: 's-1', target: 'save' },
+      },
+      { command: 'mobile_print_stage_abort', args: { stageId: 'st-h' } },
+    ])
+  })
+
   it('normalizes suggested PDF file names', () => {
     expect(pdfSuggestedName('report.hwpx')).toBe('report.pdf')
     expect(pdfSuggestedName('slides.pptx')).toBe('slides.pdf')

@@ -362,6 +362,7 @@ impl MobileFileService {
         let print_staging = PrintStagingService::new();
         if let Ok(dirs) = bridge.native_dirs() {
             print_staging.cleanup_stale_print_dir(&dirs.cache_dir);
+            print_staging.cleanup_stale_shared_pdfs(&dirs.share_temp_dir);
             ThumbnailCache::cleanup_stale_temp_files(&dirs.cache_dir);
             let _ = std::fs::remove_dir_all(dirs.cache_dir.join(TEXT_CHUNKS_RELATIVE_DIR));
         }
@@ -1734,6 +1735,33 @@ impl MobileFileService {
             stage_id,
             session_id,
             ctx.format,
+            self.bridge.as_ref(),
+            &|picked| is_same_document_target(&active, picked),
+        )
+    }
+
+    /// Prints, shares, or saves a held PDF (`PdfStageTarget::Hold`); see `PrintStagingService::send`.
+    pub fn print_stage_send(
+        &self,
+        stage_id: &str,
+        session_id: &str,
+        target: PdfStageTarget,
+    ) -> MobileResult<Option<String>> {
+        // Re-check session protection before handing off to OS print/share/save.
+        let active = self.active_session(session_id)?;
+        let ctx = self.print_context_for_session(session_id)?;
+        if ctx.encrypted || ctx.distribution {
+            self.print_staging.abort(stage_id);
+            return Err(MobileError::with_detail(
+                MobileErrorCode::PasswordProtected,
+                "mobile.print.protectedRefused",
+                "encrypted or distribution documents cannot be printed or exported as PDF",
+            ));
+        }
+        self.print_staging.send(
+            stage_id,
+            session_id,
+            target,
             self.bridge.as_ref(),
             &|picked| is_same_document_target(&active, picked),
         )

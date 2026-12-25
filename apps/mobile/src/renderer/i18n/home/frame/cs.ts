@@ -46,6 +46,7 @@ export const cs = {
   homePdfSaved: 'Uloženo: {name}',
   homePdfShareFailed: 'PDF se nepodařilo odeslat.',
   homePdfSaveFailed: 'PDF se nepodařilo uložit.',
+  homePdfNoSpace: 'Pro PDF není dostatek místa v úložišti. Uvolněte místo a zkuste to znovu.',
   homePdfExportFailed: 'Nepodařilo se vytvořit PDF.',
   homePrintFailed: 'Tento dokument se nepodařilo vytisknout.',
   homePrintProtected: 'Chráněné dokumenty nelze tisknout ani exportovat do PDF.',

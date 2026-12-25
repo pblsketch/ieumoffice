@@ -146,6 +146,7 @@ pub fn run() {
             commands::files::mobile_print_stage_begin,
             commands::files::mobile_print_stage_append,
             commands::files::mobile_print_stage_finish,
+            commands::files::mobile_print_stage_send,
             commands::files::mobile_print_stage_abort,
             commands::files::mobile_print_session_pdf,
             commands::prefs::mobile_get_app_prefs,

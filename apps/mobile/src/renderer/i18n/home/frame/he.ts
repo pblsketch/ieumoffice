@@ -46,6 +46,7 @@ export const he = {
   homePdfSaved: 'נשמר: {name}',
   homePdfShareFailed: 'לא ניתן לשלוח את קובץ ה-PDF.',
   homePdfSaveFailed: 'לא ניתן לשמור את קובץ ה-PDF.',
+  homePdfNoSpace: 'אין מספיק מקום אחסון לקובץ ה-PDF. פנו מקום ונסו שוב.',
   homePdfExportFailed: 'לא ניתן ליצור קובץ PDF.',
   homePrintFailed: 'לא ניתן להדפיס מסמך זה.',
   homePrintProtected: 'לא ניתן להדפיס או לייצא ל-PDF מסמכים מוגנים.',

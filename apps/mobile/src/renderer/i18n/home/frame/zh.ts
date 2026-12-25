@@ -45,6 +45,7 @@ export const zh = {
   homePdfSaved: '已保存：{name}',
   homePdfShareFailed: '无法发送 PDF。',
   homePdfSaveFailed: '无法保存 PDF。',
+  homePdfNoSpace: '存储空间不足，无法生成或保存 PDF。请清理空间后重试。',
   homePdfExportFailed: '无法生成 PDF。',
   homePrintFailed: '无法打印此文档。',
   homePrintProtected: '受保护的文档无法打印或导出为 PDF。',
