@@ -20,6 +20,7 @@ import {
   resolveAiSettings,
   setCodexImageGenerationAvailable,
   type AiRunErrorKind,
+  type AiImageBackend,
   type AiSettings,
   type AntigravityImageOutcome,
   type LegacyAiSettings,
@@ -48,9 +49,11 @@ import {
   keyImageModelChoice,
   requestedImageModel,
 } from './image-model'
+import { settledSubscriptionStatuses } from './subscription-settler'
 import {
   SCREEN_TOOL_CONTEXT,
   imageGenerationUnavailableMessage,
+  imageRouteAwaits,
   resolveImageAnalysisRoute,
   resolveImageRoute,
   resolveVideoAnalysisRoute,
@@ -420,10 +423,27 @@ export async function generateImageTool(
   const prompt = String(op.prompt ?? '').trim()
   if (!prompt) return { error: 'prompt must not be empty' }
   const mediaRoots = options.mediaRoots ?? NO_MEDIA_ROOTS
-  const context = options.context ?? SCREEN_TOOL_CONTEXT
+  let context = options.context ?? SCREEN_TOOL_CONTEXT
   const settings = readRoutingSettings(settingsPath)
+  /** The route, once the check of a subscription that comes first in it has ended. */
+  const settledRoute = async (): Promise<AiImageBackend> => {
+    // one after the other: a program that answers "ready" is not kept waiting for the next one
+    const waited = new Set<string>()
+    for (;;) {
+      const next = imageRouteAwaits(settings, context)
+      if (!next || waited.has(next)) return resolveImageRoute(settings, context)
+      waited.add(next)
+      const statuses = await settledSubscriptionStatuses([next], options.signal)
+      if (statuses) context = { ...context, statuses }
+    }
+  }
   // chosen once, here: a request that fails below ends in its error and is not retried elsewhere
-  let backend = resolveImageRoute(settings, context)
+  let backend: AiImageBackend
+  try {
+    backend = await settledRoute()
+  } catch (err) {
+    return failure(err)
+  }
   const unavailable = (): GenerateImageToolResult => ({
     error: imageGenerationUnavailableMessage(settings, context),
     errorCode: 'unavailable',
@@ -465,7 +485,7 @@ export async function generateImageTool(
       // (until the app restarts, or for the rest of one command) instead of failing every call
       if (noImageTool) setCodexImageGenerationAvailable(false)
       // no picture was started, so the other subscription may take this request; a key may not
-      const next = noImageTool ? resolveImageRoute(settings, context) : backend
+      const next = noImageTool ? await settledRoute() : backend
       if (next.kind !== 'antigravity') {
         return planOutcomeResult(
           outcome,
