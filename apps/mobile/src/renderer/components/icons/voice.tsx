@@ -40,6 +40,14 @@ export function IconVoiceFlag(props: IconProps) {
   )
 }
 
+export function IconVoicePen(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M4.5 19.5h3.8L19 8.8 15.2 5 4.5 15.7zM13 7.2l3.8 3.8" />
+    </SvgIcon>
+  )
+}
+
 export function IconVoiceTrash(props: IconProps) {
   return (
     <SvgIcon {...props}>

@@ -597,6 +597,28 @@ describe('a recording', () => {
     expect((await tab.load('note')).note.notes.items).toMatchObject([{ text: 'typed' }])
   })
 
+  it('does not write its memos with each letter, and has every letter when it ends', async () => {
+    const { tab, recorder } = await recording()
+    const file = join(electron.userData, 'voice', 'sessions', recorder.session, 'notes.json')
+    const kept = () =>
+      (JSON.parse(readFileSync(file, 'utf8')) as VoiceNote['notes']).items.map(({ text }) => text)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await tab.ask('add-item', { kind: 'memo', text: '사', id: 'm' })
+      for (const text of ['사진', '사진은']) await tab.ask('edit-item', 'm', text)
+      expect(kept()).toEqual(['사'])
+      await vi.advanceTimersByTimeAsync(500)
+      expect(kept()).toEqual(['사진은'])
+      await tab.ask('edit-item', 'm', '사진은 새로')
+      expect(kept()).toEqual(['사진은'])
+    } finally {
+      vi.useRealTimers()
+    }
+    await tab.ask('command', { type: 'finish' })
+    await reloaded(tab)
+    expect((await tab.load('note')).note.notes.items).toMatchObject([{ text: '사진은 새로' }])
+  })
+
   it('tells its tab that it ended while the end of another one is being asked about', async () => {
     const { tab } = await recording()
     electron.answers = ['녹음 마치고 닫기', '나중에']

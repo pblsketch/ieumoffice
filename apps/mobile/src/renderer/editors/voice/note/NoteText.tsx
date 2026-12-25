@@ -1,4 +1,4 @@
-/** Who said what, in the order it was said, with the breaks of the recording. */
+/** Who said what, in the order it was said, with the breaks of the recording and what was noted. */
 import { memo, useMemo, type ReactElement, type RefObject } from 'react'
 import { formatNoteTime, type Transcript, type Turn } from '@genoffice/voice-note'
 import { TurnText } from '../../../../../../voice/src/renderer/editor/TurnText'
@@ -8,6 +8,7 @@ import { iconPx } from '../../../ds'
 import { useMobileLocale } from '../../../i18n'
 import type { NoteView, VoiceDocument } from '../document'
 import { colorOf, Who, type Person } from '../speakers/people'
+import { ItemInText } from './ItemsSheet'
 
 const HANGUL = /[가-힣]/
 
@@ -113,21 +114,39 @@ export function NoteText({
     [note.transcript.turns],
   )
   const order = useMemo(() => new Map(people.map(({ id, name }, i) => [id, { name, i }])), [people])
-  const { gaps } = note.notes
+  const { gaps, items } = note.notes
+  // At one moment what was noted comes first, then the break: as in a document (`timelineOf`).
   const rows = useMemo(
     () =>
       [
-        ...text.turns.map((turn) => ({ atMs: turn.startMs, gap: null, turn })),
-        ...gaps.map((gap) => ({ atMs: gap.atMs, gap, turn: null })),
+        ...items.map((item) => ({ atMs: item.atMs, item })),
+        ...gaps.map((gap) => ({ atMs: gap.atMs, gap })),
+        ...text.turns.map((turn) => ({ atMs: turn.startMs, turn })),
       ].sort((a, b) => a.atMs - b.atMs),
-    [text.turns, gaps],
+    [text.turns, gaps, items],
   )
 
   return (
     <main ref={scroller} className="voice-text" aria-label={t('voiceText')}>
       <div className="voice-text-column">
-        {rows.map(({ turn, gap }, i) =>
-          turn ? (
+        {rows.map((row, i) => {
+          if ('item' in row) {
+            const { item } = row
+            const name = labels[item.kind]
+            const readOnly = !editing
+            return <ItemInText key={item.id} {...{ item, name, doc, readOnly, onListen }} />
+          }
+          if ('gap' in row) {
+            const { atMs, lengthMs, reason } = row.gap
+            return (
+              <p key={`gap-${i}`} className="voice-gap">
+                <span className="voice-time">{formatNoteTime(atMs)}</span>
+                {labels.gap(lengthMs, reason as Parameters<typeof labels.gap>[1])}
+              </p>
+            )
+          }
+          const { turn } = row
+          return (
             <TurnRow
               key={turn.id}
               doc={doc}
@@ -139,13 +158,8 @@ export function NoteText({
               onWho={onWho}
               onListen={onListen}
             />
-          ) : (
-            <p key={`gap-${i}`} className="voice-gap">
-              <span className="voice-time">{formatNoteTime(gap.atMs)}</span>
-              {labels.gap(gap.lengthMs, gap.reason as Parameters<typeof labels.gap>[1])}
-            </p>
-          ),
-        )}
+          )
+        })}
         {text.turns.length === 0 && note.transcript.state !== 'done' && (
           <p className="voice-caption">{t('voiceEmptyNote')}</p>
         )}

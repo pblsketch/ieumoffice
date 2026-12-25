@@ -31,6 +31,7 @@ import {
   fileOf,
   named,
   newNote,
+  noteDown,
   openApp,
   phone,
   press,
@@ -39,7 +40,6 @@ import {
   recorded,
   settle,
   text,
-  type,
   until,
 } from './helpers/voiceApp'
 import { SAID } from './helpers/voicePhone'
@@ -606,6 +606,25 @@ describe('a memo that is corrected', () => {
     })
   }
 
+  it('stands at its time in the text, and is corrected there while the note is edited', async () => {
+    await openFromComputer()
+    const inText = () => byId('voice-item')!
+    expect(inText().textContent).toContain('메모')
+    expect(inText().previousElementSibling!.className).toContain('voice-turn')
+    const field = () => inText().querySelector('textarea')!
+    expect([field().value, field().readOnly]).toEqual(['부수 확인', true])
+    expect(inText().querySelector('[aria-label*="지우기"]')).toBeNull()
+    await press('editor-mode-toggle')
+    expect(field().readOnly).toBe(false)
+    await act(async () => field().focus())
+    await fill(field(), '부수 확인\n화요일까지')
+    expect(await shown()).toBe('부수 확인\n화요일까지')
+    await back()
+    await until(() => !isOpen('voice-items'))
+    await press(inText().querySelector('[aria-label*="지우기"]'))
+    expect(byId('voice-item')).toBeNull()
+  })
+
   it('has its words again when it was emptied', async () => {
     await openFromComputer()
     await shown()
@@ -620,7 +639,7 @@ describe('a memo that is corrected', () => {
   it('is kept letter by letter while it is recorded, and the last of them stays', async () => {
     await openApp()
     await record(5_000)
-    await type('voice-memo', '처음 메모')
+    await noteDown('처음 메모')
     await settle()
     const session = phone.session!
     const kept = () => JSON.stringify(phone.json(`${session}/notes.json`))
@@ -634,7 +653,7 @@ describe('a memo that is corrected', () => {
       }
       return invoke(name, args)
     })
-    const memo = document.querySelector<HTMLTextAreaElement>('.voice-memo-text')!
+    const memo = document.querySelector<HTMLTextAreaElement>('.vn-pad textarea')!
     await act(async () => memo.focus())
     for (const typed of ['처음 메모 ㄱ', '처음 메모 고', '처음 메모 고침']) await fill(memo, typed)
     expect(memo.value).toBe('처음 메모 고침')

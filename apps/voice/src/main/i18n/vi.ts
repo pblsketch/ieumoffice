@@ -13,6 +13,8 @@ export const vi = {
   dlgMakeTitle: 'Tạo tài liệu',
   filesHwp: 'Tài liệu HWP',
   filesWord: 'Tài liệu Word',
+  filesExcel: 'Sổ làm việc Excel',
+  filesCsv: 'CSV',
   filesMarkdown: 'Markdown',
   filesText: 'Văn bản',
   filesSubtitles: 'Phụ đề',

@@ -46,6 +46,7 @@ import { Tool, Tools } from './Tools'
 const AUTO_SAVE_AFTER_MS = 2_000
 const TOAST_MS = 5_000
 const SIDE_KEY = 'voice.side'
+const ITEMS_KEY = 'voice.itemsInText'
 const SPEED_KEY = 'voice.speed'
 const SKIP_KEY = 'voice.skipQuiet'
 
@@ -118,6 +119,7 @@ export function NoteTab({
   const [starting, setStarting] = useState(false)
   const [autoSave, setAutoSave] = useAutoSavePref('voice.autoSave', window.voiceApi)
   const [side, setSide] = useState(() => localStorage.getItem(SIDE_KEY) !== '0')
+  const [withItems, setWithItems] = useState(() => localStorage.getItem(ITEMS_KEY) !== '0')
   const [find, setFind] = useState<FindFocusRequest | null>(null)
   const [toast, say] = useToast()
   const { player, speed, setSpeed, skipQuiet, setSkipQuiet } = usePlayer(view)
@@ -214,6 +216,10 @@ export function NoteTab({
   const showSide = (shown: boolean) => {
     localStorage.setItem(SIDE_KEY, shown ? '1' : '0')
     setSide(shown)
+  }
+  const showItems = (shown: boolean) => {
+    localStorage.setItem(ITEMS_KEY, shown ? '1' : '0')
+    setWithItems(shown)
   }
   const openFind = (field: FindFocusRequest['field']) =>
     setFind((before) => ({ field, nonce: (before?.nonce ?? 0) + 1 }))
@@ -417,6 +423,9 @@ export function NoteTab({
         <Tool icon="flag" kbd="Ctrl+M" disabled={readOnly} onClick={mark}>
           {t('addMarkHere')}
         </Tool>
+        <Tool icon="pen" on={withItems} onClick={() => showItems(!withItems)}>
+          {t('itemsInText')}
+        </Tool>
         <Tool icon="search" kbd="Ctrl+F" onClick={() => openFind('find')}>
           {t('findReplace')}
         </Tool>
@@ -482,6 +491,7 @@ export function NoteTab({
           view={view}
           text={text}
           people={people}
+          withItems={withItems}
           scroller={scroller}
           onListen={listen}
         />

@@ -15,4 +15,12 @@ export const zh = {
   recorder: '录音出错',
   system: '系统',
   memo: '备忘',
+  transcript: '文字记录',
+  columnStart: '开始',
+  columnEnd: '结束',
+  columnSpeaker: '说话人',
+  columnText: '说话内容',
+  columnTime: '时间',
+  columnKind: '类型',
+  columnContent: '内容',
 }

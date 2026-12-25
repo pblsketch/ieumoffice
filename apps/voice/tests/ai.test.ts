@@ -163,7 +163,10 @@ describe('what is sent', () => {
     await show()
     await ask('안녕')
     const tools = page.asked[0]!.tools!
-    const own = ['read_note', 'correct_text', 'name_speakers', 'create_document']
+    const own = [
+      ...['read_note', 'correct_text', 'name_speakers', 'create_document'],
+      'export_transcript',
+    ]
     expect(tools.map(({ name }) => name)).toEqual(expect.arrayContaining(own))
     expect(tools.map(({ name }) => name).join(' ')).not.toMatch(/record|sound|discard|delete|save/)
     expect(JSON.stringify(tools).length).toBeLessThan(54_000)
@@ -338,6 +341,22 @@ describe('what it changes', () => {
     expect(new TextDecoder().decode(made.bytes)).toBe('# 회의록')
     expect(resultOf(1)).toBe('Made "회의.hwp" and opened it in a tab of its own.')
     expect(page.api.setDirty).not.toHaveBeenCalled()
+  })
+
+  it('can be a table of all that was said, which the app writes and not the AI', async () => {
+    await show()
+    const asked = call('export_transcript', { type: 'csv' })
+    await ask('엑셀로 정리해 줘', asked, [{ type: 'delta', text: '만들었습니다' }])
+    const made = page.api.makeDocument.mock.lastCall![0]
+    expect(made).toMatchObject({ kind: 'csv', byAi: true })
+    const lines = new TextDecoder().decode(made.bytes).split('\r\n')
+    expect(lines[0]).toBe('시작,끝,화자,말')
+    expect(lines).toHaveLength(SAID.length + 2)
+    for (const said of SAID) expect(lines.join('\n')).toContain(said)
+    expect(resultOf(1)).toContain('opened it in a tab of its own')
+
+    await ask('그림으로', call('export_transcript', { type: 'png' }), [{ type: 'delta', text: '' }])
+    expect(page.api.makeDocument).toHaveBeenCalledTimes(1)
   })
 })
 

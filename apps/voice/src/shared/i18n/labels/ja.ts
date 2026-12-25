@@ -16,4 +16,12 @@ export const ja = {
   recorder: '録音エラー',
   system: 'システム',
   memo: 'メモ',
+  transcript: '文字起こし',
+  columnStart: '開始',
+  columnEnd: '終了',
+  columnSpeaker: '話者',
+  columnText: '発言',
+  columnTime: '時刻',
+  columnKind: '種類',
+  columnContent: '内容',
 } satisfies Record<keyof typeof zh, string>

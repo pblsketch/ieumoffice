@@ -16,4 +16,12 @@ export const cs = {
   recorder: 'chyba nahrávání',
   system: 'systém',
   memo: 'Zápisek',
+  transcript: 'Přepis',
+  columnStart: 'Začátek',
+  columnEnd: 'Konec',
+  columnSpeaker: 'Mluvčí',
+  columnText: 'Text',
+  columnTime: 'Čas',
+  columnKind: 'Druh',
+  columnContent: 'Obsah',
 } satisfies Record<keyof typeof zh, string>
