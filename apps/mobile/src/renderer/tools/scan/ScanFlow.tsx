@@ -136,7 +136,7 @@ import {
   type ScanFlowProps,
   type ScanPhase,
 } from './scanEnv'
-import { canvasToBlob } from '../../editors/shared/canvasBlob'
+import { canvasToBlob } from '../engine/canvasBlob'
 
 type HostWithCopy = HomeHost & {
   openUntitledCopy?(params: {

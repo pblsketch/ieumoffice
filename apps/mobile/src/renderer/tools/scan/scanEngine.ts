@@ -37,7 +37,7 @@ import {
   type ScanPdfPlan,
   type ScanPdfStandIn,
 } from '../engine/scanPdfSplice'
-import { canvasToBlob } from '../../editors/shared/canvasBlob'
+import { canvasToBlob } from '../engine/canvasBlob'
 
 export {
   SCAN_PDF_PAPERS,

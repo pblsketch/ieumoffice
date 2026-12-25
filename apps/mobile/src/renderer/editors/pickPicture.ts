@@ -5,7 +5,7 @@
  * redrawn as PNG.
  */
 import type { FlowPicture } from './flowEditing'
-import { canvasToBlob } from './shared/canvasBlob'
+import { canvasToBlob } from '../tools/engine/canvasBlob'
 
 const STORED_FORMATS: Readonly<Record<string, string>> = {
   'image/png': 'png',

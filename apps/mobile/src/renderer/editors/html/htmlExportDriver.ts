@@ -13,7 +13,7 @@ import {
 } from '@genoffice/html2docx'
 import { clipOwners, keepCapturedText, shotIdOfSelector, visibleText } from './htmlExportCaptures'
 import { PREVIEW_SANDBOX } from './htmlPreview'
-import { canvasToBlob } from '../shared/canvasBlob'
+import { canvasToBlob } from '../../tools/engine/canvasBlob'
 
 /** The only "address" this driver loads: the HTML it was given, as the frame's srcdoc. */
 export const EXPORT_DOCUMENT_URL = 'about:srcdoc'

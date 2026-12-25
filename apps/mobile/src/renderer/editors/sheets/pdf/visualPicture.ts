@@ -18,7 +18,7 @@ import {
   type TextLine,
 } from '../../shared/textLayer'
 import { drawSvgOn, pixelsOf } from '../../shared/svgCanvas'
-import { canvasToBlob } from '../../shared/canvasBlob'
+import { canvasToBlob } from '../../../tools/engine/canvasBlob'
 
 /** Picture pixels per sheet px: 288 dots an inch at full size. */
 const PICTURE_DOTS = 3

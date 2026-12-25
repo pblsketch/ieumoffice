@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { canvasToBlob } from '../src/renderer/editors/shared/canvasBlob'
+import { canvasToBlob } from '../src/renderer/tools/engine/canvasBlob'
 
 let waiting: Map<number, FrameRequestCallback>
 /** One screen frame: runs what was asked for and returns how much that was. */

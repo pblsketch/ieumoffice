@@ -11,7 +11,7 @@ import { Button, StickyActions } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { pickImageFile } from '../pickPicture'
 import type { MindmapDocumentController, TopicSheetRequest } from './document'
-import { canvasToBlob } from '../shared/canvasBlob'
+import { canvasToBlob } from '../../tools/engine/canvasBlob'
 
 /** Same 10 MiB limit as desktop mind map picture attachments (`ai/image-tools.ts`). */
 const MAX_PICTURE_BYTES = 10 * 1024 * 1024

@@ -17,7 +17,7 @@ import {
   snapshotSvg,
   thumbnailScale,
 } from '../../../../../mindmap/src/renderer/export/render'
-import { withFrames } from '../shared/canvasBlob'
+import { withFrames } from '../../tools/engine/canvasBlob'
 
 const XML_HEADER = '<?xml version="1.0" encoding="UTF-8"?>\n'
 const THUMBNAIL_TIMEOUT_MS = 4_000

@@ -6,7 +6,7 @@ import type { PdfSink, SheetPicture } from './domToPdf'
 import { FaceResolver, type LoadedFace } from './fonts'
 import type { PictureSources } from './visualStage'
 import { IDENTITY, opacityOf, SOLID, type Matrix } from './pictureCover'
-import { canvasToBlob } from '../../shared/canvasBlob'
+import { canvasToBlob } from '../../../tools/engine/canvasBlob'
 
 export interface SinkOptions {
   /** Told after each picture, so its bytes can be written out and let go of. */

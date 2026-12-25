@@ -7,7 +7,7 @@
  * the bytes are decoded only when a tool reads them.
  */
 import { pickImageFile } from '../editors/pickPicture'
-import { canvasToBlob } from '../editors/shared/canvasBlob'
+import { canvasToBlob } from '../tools/engine/canvasBlob'
 
 /** Long side of an attached photo after shrinking (tunable). */
 export const PHOTO_LONG_SIDE_PX = 2048

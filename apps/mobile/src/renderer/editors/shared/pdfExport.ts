@@ -28,7 +28,7 @@ import {
 import { PdfFileWriter } from './pdfFile'
 import { drawSvgOn, pixelsOf } from './svgCanvas'
 import { TextLayerWriter } from './textLayerPdf'
-import { canvasToBlob } from './canvasBlob'
+import { canvasToBlob } from '../../tools/engine/canvasBlob'
 
 /** A4 dimensions in PDF points (72 pt / inch). */
 export const A4_WIDTH_PT = 595.28

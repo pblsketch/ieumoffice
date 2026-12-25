@@ -16,7 +16,7 @@ import {
   type RasterPdfPageInput,
 } from '../../shared/pdfExport'
 import type { PptxController, PptxSlideEntry } from './pptxDocument'
-import { canvasToBlob } from '../../shared/canvasBlob'
+import { canvasToBlob } from '../../../tools/engine/canvasBlob'
 
 /** 1280px matches PC FIT_WIDTH (~150-200dpi across A4 landscape) while keeping memory modest. */
 const EXPORT_SLIDE_WIDTH_PX = 1280

@@ -3,7 +3,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { geomDispSize, type PageGeom } from '../../../../../../pdf/src/renderer/annotations'
 import type { OcrPagePicture } from './ocrDevice'
-import { canvasToBlob } from '../../shared/canvasBlob'
+import { canvasToBlob } from '../../../tools/engine/canvasBlob'
 
 // what the PDF tool gives the recognizer (tools/engine/ocr.ts): 200 dpi, at most 2400 px
 const DPI = 200
