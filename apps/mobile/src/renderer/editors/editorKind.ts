@@ -3,6 +3,7 @@ import type { AiChangeLine } from '@genoffice/ui'
 import type { AgentSkill } from '@genoffice/agent-core'
 import type { Lang, Params } from '@genoffice/i18n'
 import type { ActiveDocState } from '@genoffice/mobile-bridge/session-state'
+import type { HeldPdf } from '@genoffice/mobile-bridge/print'
 import type { DocumentJumpTarget } from '@genoffice/mobile-bridge/search'
 import type {
   MobileClient,
@@ -91,6 +92,13 @@ export type EditorPdfExportResult =
       readonly bytes: Uint8Array
       readonly fileName: string
       /** Optional non-fatal notice shown after export (e.g. missing glyphs). */
+      readonly noticeKey?: MobileStringKey
+    }
+  | {
+      /** Written to a file on the device while it was made; whoever gets it closes it. */
+      readonly kind: 'file'
+      readonly file: HeldPdf
+      readonly fileName: string
       readonly noticeKey?: MobileStringKey
     }
   | {

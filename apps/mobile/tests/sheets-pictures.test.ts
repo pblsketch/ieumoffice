@@ -141,6 +141,41 @@ describe('what the phone draws and what it tells', () => {
   })
 })
 
+describe('pictures for the PDF', () => {
+  it('are placed where the grid shows them, and leave the grid and its edits alone', async () => {
+    const { placeVisuals } = await import('../src/renderer/editors/sheets/pdf/visualStage')
+    const grid = await bootGrid('phone', picturesFile())
+    try {
+      const { runtime, injector, state, sheet: worksheet } = grid
+      const undo = injector.get(IUndoRedoService)
+      const undoBefore = undo.pitchTopUndoElement()
+      const size = () => [worksheet.getMaxRows(), worksheet.getMaxColumns()]
+      const before = size()
+      const first = state.file.visuals[0]!
+      const past = {
+        ...first,
+        anchor: { ...first.anchor, toRow: before[0]! + 10, toColumn: before[1]! + 2 },
+      }
+      const placed = placeVisuals(
+        runtime,
+        state.file,
+        [past, visual('chart-1', 'sheet-1', 'chart') as never],
+        'sheet-1',
+      )
+      expect(placed.map(({ frame }) => frame.visual.id)).toEqual(['img-1', 'chart-1'])
+      expect(placed[0]?.frame).toMatchObject({ fromRow: 2, fromColumn: 1, toRow: before[0]! + 10 })
+      expect(placed.every(({ component }) => typeof component === 'function')).toBe(true)
+      expect(size()).toEqual(before)
+      expect(journalSize(state.editJournal)).toBe(0)
+      expect(undo.pitchTopUndoElement()).toBe(undoBefore)
+      expect(injector.get(CanvasFloatDomService).domLayers).toHaveLength(0)
+      expect(grid.messages).toEqual([])
+    } finally {
+      grid.dispose()
+    }
+  }, 120_000)
+})
+
 describe('pictures on the phone grid', () => {
   let close: (() => void) | null = null
   afterEach(() => {

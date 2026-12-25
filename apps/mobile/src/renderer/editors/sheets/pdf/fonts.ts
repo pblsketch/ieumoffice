@@ -43,7 +43,8 @@ const COURIER = ['courier new', 'courier', 'liberation mono']
 /**
  * The desktop's CJK stacks (print-html.ts `printCjkFonts`) and common Korean
  * sheet fonts. The bundled subset covers the 2,350 KS X 1001 syllables and
- * ASCII; other Hangul syllables, Hanja and kana print as missing glyphs.
+ * ASCII; the other modern syllables come from the app's own Pretendard, and
+ * what neither has (Hanja, kana) is drawn by the device (glyphPicture.ts).
  */
 const KOREAN = [
   'malgun gothic',
@@ -66,12 +67,20 @@ const KOREAN = [
   'genoffice sans kr',
 ]
 
+/**
+ * The last CJK family of every print stack (`printCjkFonts`, by UI language). There another
+ * face stands in for the syllables the Korean one lacks (`fontFaceCss` limits its rule to them).
+ */
+const HANGUL = ['malgun gothic', 'meiryo', 'microsoft jhenghei', 'pingfang sc']
+
 export function bundledFaceSpecs(urls: {
   readonly calibri: string
   readonly calibriBold: string
   readonly arial: string
   readonly arialBold: string
   readonly korean: string
+  /** Every modern Hangul syllable, for the ones the Korean face leaves out. */
+  readonly hangul?: string
   readonly cambria?: string
   readonly cambriaBold?: string
   readonly times?: string
@@ -91,6 +100,8 @@ export function bundledFaceSpecs(urls: {
     { id: 'arial', families: ARIAL, bold: false, url: urls.arial },
     { id: 'arial-bold', families: ARIAL, bold: true, url: urls.arialBold },
     { id: 'korean', families: KOREAN, bold: false, url: urls.korean },
+    // After the Korean face: of two rules for one character the later one wins.
+    ...optional('hangul', HANGUL, false, urls.hangul),
     ...optional('cambria', CAMBRIA, false, urls.cambria),
     ...optional('cambria-bold', CAMBRIA, true, urls.cambriaBold),
     ...optional('times', TIMES, false, urls.times),
@@ -108,6 +119,7 @@ export async function defaultFaceSpecs(): Promise<readonly FaceSpec[]> {
     arial,
     arialBold,
     korean,
+    hangul,
     cambria,
     cambriaBold,
     times,
@@ -120,6 +132,7 @@ export async function defaultFaceSpecs(): Promise<readonly FaceSpec[]> {
     import('../../../../../../docs/src/renderer/fonts/LiberationSans-Regular.ttf?url'),
     import('../../../../../../docs/src/renderer/fonts/LiberationSans-Bold.ttf?url'),
     import('../../../assets/fonts/GenOfficeSansKR-Regular-subset.woff2?url'),
+    import('../../../assets/fonts/Pretendard-Regular.woff2?url'),
     import('../../../../../../docs/src/renderer/fonts/Caladea-Regular.ttf?url'),
     import('../../../../../../docs/src/renderer/fonts/Caladea-Bold.ttf?url'),
     import('../../../../../../docs/src/renderer/fonts/LiberationSerif-Regular.ttf?url'),
@@ -133,6 +146,7 @@ export async function defaultFaceSpecs(): Promise<readonly FaceSpec[]> {
     arial: arial.default,
     arialBold: arialBold.default,
     korean: korean.default,
+    hangul: hangul.default,
     cambria: cambria.default,
     cambriaBold: cambriaBold.default,
     times: times.default,
@@ -168,11 +182,13 @@ export class FaceResolver {
     for (const face of faces) {
       for (const family of face.spec.families) {
         const list = this.byFamily.get(family) ?? []
-        list.push(face)
+        // The rare syllables' face only fills in for the family's own.
+        if (face.spec.id === 'hangul') list.push(face)
+        else list.unshift(face)
         this.byFamily.set(family, list)
       }
     }
-    this.fallbacks = ['korean', 'calibri']
+    this.fallbacks = ['korean', 'hangul', 'calibri']
       .map((id) => faces.find((face) => face.spec.id === id))
       .filter((face): face is LoadedFace => face !== undefined)
   }
@@ -207,9 +223,12 @@ export class FaceResolver {
     for (const family of families) {
       const candidates = this.byFamily.get(family.toLowerCase())
       if (!candidates) continue
-      const face =
-        candidates.find((candidate) => candidate.spec.bold === bold) ?? candidates[0] ?? null
-      if (face && face.font.hasGlyphForCodePoint(codePoint)) {
+      // The family's faces of this weight, or all of them when it has none.
+      const weighted = candidates.filter((candidate) => candidate.spec.bold === bold)
+      const face = (weighted.length > 0 ? weighted : candidates).find((candidate) =>
+        candidate.font.hasGlyphForCodePoint(codePoint),
+      )
+      if (face) {
         choice = { face, syntheticBold: bold && !face.spec.bold }
         break
       }
@@ -243,7 +262,12 @@ export function fontFaceCss(
   urlOf: (face: LoadedFace) => string,
 ): string {
   const rules: string[] = []
+  const korean = faces.find((face) => face.spec.id === 'korean')
   for (const face of faces) {
+    // A browser does not fall back between two rules of one family that cover the same
+    // characters, so this face says which ones are its own.
+    const range =
+      face.spec.id === 'hangul' && korean ? `;unicode-range:${syllablesWithout(korean)}` : ''
     const weight = face.spec.bold ? 700 : 400
     const src = `url("${urlOf(face)}")`
     rules.push(
@@ -251,11 +275,26 @@ export function fontFaceCss(
     )
     for (const family of face.spec.families) {
       rules.push(
-        `@font-face{font-family:"${family}";src:${src};font-weight:${weight};font-style:normal}`,
+        `@font-face{font-family:"${family}";src:${src};font-weight:${weight};font-style:normal${range}}`,
       )
     }
   }
   return rules.join('\n')
+}
+
+/** The modern Hangul syllables `face` has no glyph for, as a CSS unicode-range. */
+function syllablesWithout(face: LoadedFace): string {
+  const ranges: string[] = []
+  let start = -1
+  for (let code = 0xac00; code <= 0xd7a4; code += 1) {
+    const lacks = code <= 0xd7a3 && !face.font.hasGlyphForCodePoint(code)
+    if (lacks && start < 0) start = code
+    if (!lacks && start >= 0) {
+      ranges.push(`U+${start.toString(16)}-${(code - 1).toString(16)}`)
+      start = -1
+    }
+  }
+  return ranges.join(',')
 }
 
 /** fontkit 3 with the formats registered above, for pdf-lib */

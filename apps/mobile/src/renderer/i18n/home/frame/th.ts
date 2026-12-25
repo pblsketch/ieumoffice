@@ -46,6 +46,7 @@ export const th = {
   homePdfSaved: 'บันทึกแล้ว: {name}',
   homePdfShareFailed: 'ไม่สามารถส่ง PDF ได้',
   homePdfSaveFailed: 'ไม่สามารถบันทึก PDF ได้',
+  homePdfNoSpace: 'พื้นที่จัดเก็บไม่พอสำหรับไฟล์ PDF โปรดเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง',
   homePdfExportFailed: 'ไม่สามารถสร้างไฟล์ PDF ได้',
   homePrintFailed: 'ไม่สามารถพิมพ์เอกสารนี้ได้',
   homePrintProtected: 'เอกสารที่มีการป้องกันไม่สามารถพิมพ์หรือส่งออกเป็น PDF ได้',

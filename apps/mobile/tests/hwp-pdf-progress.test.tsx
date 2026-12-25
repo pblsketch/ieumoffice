@@ -10,6 +10,12 @@ const plugin = vi.hoisted(() => ({
   batchSize: 2,
   pageCount: 5,
   calls: [] as number[],
+  /** Second argument of each printPages call. */
+  asked: [] as unknown[],
+  /** Text layouts the page pictures were made with. */
+  layouts: [] as unknown[],
+  /** Adding this page (from 1) to the file fails. */
+  failAt: 0,
   /** Page count reported from the second call on (null: unchanged). */
   changeTo: null as number | null,
 }))
@@ -29,12 +35,18 @@ vi.mock('@rhwp/editor', () => ({
           if (method !== 'printPages') return null
           const from = args[0] as number
           plugin.calls.push(from)
+          plugin.asked.push(args[1])
           const count =
             plugin.calls.length > 1 && plugin.changeTo !== null ? plugin.changeTo : plugin.pageCount
           const to = Math.min(count, from + plugin.batchSize)
           const pages = []
           for (let i = from; i < to; i++)
-            pages.push({ svg: `<svg>${i}</svg>`, width: 10, height: 20 })
+            pages.push({
+              svg: `<svg>${i}</svg>`,
+              width: 10,
+              height: 20,
+              textLayout: `layout ${i}`,
+            })
           return { pageCount: count, from, pages }
         },
       },
@@ -53,14 +65,46 @@ vi.mock('../src/renderer/editors/rhwpEngine', () => ({
   releaseRhwpEngine: () => {},
 }))
 vi.mock('../src/renderer/editors/shared/pdfExport', () => ({
-  renderSvgPageToJpeg: async (svg: string, width: number, height: number) => ({
-    bytes: new TextEncoder().encode(svg),
-    mime: 'image/jpeg' as const,
-    widthPt: width,
-    heightPt: height,
+  renderSvgPageToJpeg: async (
+    svg: string,
+    width: number,
+    height: number,
+    _images: unknown,
+    options: { textLayout?: string },
+  ) => {
+    plugin.layouts.push(options.textLayout)
+    return {
+      bytes: new TextEncoder().encode(svg),
+      mime: 'image/jpeg' as const,
+      widthPt: width,
+      heightPt: height,
+    }
+  },
+  openRasterPdfFile: async (write: (bytes: Uint8Array) => Promise<void>) => ({
+    addPage: async (page: { bytes: Uint8Array }) => {
+      if (plugin.failAt === plugin.layouts.length) throw new Error('disk full')
+      await write(page.bytes)
+    },
+    finish: async () => write(new TextEncoder().encode('END')),
   }),
-  assembleImagesToPdf: async (pages: Array<{ bytes: Uint8Array }>) =>
-    new TextEncoder().encode(pages.map((p) => new TextDecoder().decode(p.bytes)).join('|')),
+}))
+const held = vi.hoisted(() => ({
+  parts: [] as string[],
+  flushed: 0,
+  closed: 0,
+  asked: [] as unknown[],
+}))
+vi.mock('@genoffice/mobile-bridge/print', () => ({
+  holdPdf: async (_client: unknown, params: unknown) => {
+    held.asked.push(params)
+    return {
+      size: 0,
+      append: async (bytes: Uint8Array) => void held.parts.push(new TextDecoder().decode(bytes)),
+      flush: async () => void (held.flushed += 1),
+      send: async () => undefined,
+      close: async () => void (held.closed += 1),
+    }
+  },
 }))
 
 import type { EditorDocument } from '../src/renderer/editors/editorKind'
@@ -154,9 +198,20 @@ async function open() {
   return { doc, state, toasts }
 }
 
-const decode = (result: unknown) =>
-  new TextDecoder().decode((result as { bytes: Uint8Array }).bytes)
-const allPages = '<svg>0</svg>|<svg>1</svg>|<svg>2</svg>|<svg>3</svg>|<svg>4</svg>'
+const allPages = [
+  '<svg>0</svg>',
+  '<svg>1</svg>',
+  '<svg>2</svg>',
+  '<svg>3</svg>',
+  '<svg>4</svg>',
+  'END',
+]
+/** The export's file was written whole, page by page, and is still there. */
+const expectWritten = (result: unknown) => {
+  expect((result as { kind: string }).kind).toBe('file')
+  expect(held).toMatchObject({ parts: allPages, flushed: 1, closed: 0 })
+  expect(held.asked).toEqual([{ sessionId: 's', suggestedName: 'sample.hwpx' }])
+}
 
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
@@ -171,6 +226,10 @@ afterEach(() => {
   plugin.batchSize = 2
   plugin.pageCount = 5
   plugin.calls = []
+  plugin.asked = []
+  plugin.layouts = []
+  plugin.failAt = 0
+  Object.assign(held, { parts: [], flushed: 0, closed: 0, asked: [] })
   plugin.changeTo = null
   window.localStorage.clear()
   vi.restoreAllMocks()
@@ -191,15 +250,18 @@ describe('HWP PDF export progress', () => {
       [4, 5],
       [5, 5],
     ])
-    expect(decode(result)).toBe(allPages)
+    expectWritten(result)
     expect((result as { fileName: string }).fileName).toBe('sample.hwpx')
+    // The text goes along with each page's picture.
+    expect(plugin.asked).toEqual(Array(3).fill({ textLayout: true }))
+    expect(plugin.layouts).toEqual([0, 1, 2, 3, 4].map((page) => `layout ${page}`))
   })
 
   it('makes the same PDF without a listener', async () => {
     const it = await open()
     const result = await it.doc.exportPdf!(it.state, 'print')
     expect(plugin.calls).toEqual([0, 2, 4])
-    expect(decode(result)).toBe(allPages)
+    expectWritten(result)
   })
 
   it('still stops when the document changes while printing', async () => {
@@ -210,6 +272,15 @@ describe('HWP PDF export progress', () => {
       it.doc.exportPdf!(it.state, 'share', { onProgress: (done) => void progress.push(done) }),
     ).rejects.toThrow('the document changed while printing')
     expect(progress).toEqual([1, 2])
+    // nothing half made stays on the device
+    expect(held.closed).toBe(1)
+  })
+
+  it('deletes the file when a page cannot be written', async () => {
+    plugin.failAt = 3
+    const it = await open()
+    await expect(it.doc.exportPdf!(it.state, 'share')).rejects.toThrow('disk full')
+    expect(held).toMatchObject({ parts: allPages.slice(0, 2), flushed: 0, closed: 1 })
   })
 
   it('refuses a protected document without reporting progress', async () => {
@@ -221,6 +292,8 @@ describe('HWP PDF export progress', () => {
     expect(result).toBeNull()
     expect(onProgress).not.toHaveBeenCalled()
     expect(plugin.calls).toEqual([])
+    // the unlocked pages never reach the device's storage
+    expect(held.asked).toEqual([])
     expect(it.toasts).toEqual(['homePrintProtected'])
   })
 })

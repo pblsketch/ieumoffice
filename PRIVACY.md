@@ -891,8 +891,11 @@ Nothing in this list is uploaded by the app.
   pages (`ieum-tmp/scan/<session>/`, removed immediately when you close Document
   Scan and cleaned on launch), temporary print PDFs
   (`ieum-tmp/print/`, removed when the print job finishes and on launch),
-  temporary PDF share copies (`shared/pdf-<id>/`, cleaned on error or via
-  **Settings → Storage**), temporary multi-document search staging files
+  PDFs being exported from HWP documents (`shared/held-<id>/`, removed when you
+  close the result sheet or the export fails, and on launch), temporary PDF
+  share copies (`shared/pdf-<id>/`, cleaned on error, on the first launch a day
+  after they were made because the receiving app may still be reading them, or
+  via **Settings → Storage**), temporary multi-document search staging files
   (`ieum-tmp/search/`, removed immediately after each file is read and on
   launch), and local document preview thumbnails
   (`ieum-tmp/thumbs/`, capped in count and size, never written for

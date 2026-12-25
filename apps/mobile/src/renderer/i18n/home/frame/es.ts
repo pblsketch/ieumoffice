@@ -46,6 +46,8 @@ export const es = {
   homePdfSaved: 'Guardado: {name}',
   homePdfShareFailed: 'No se pudo enviar el PDF.',
   homePdfSaveFailed: 'No se pudo guardar el PDF.',
+  homePdfNoSpace:
+    'No hay suficiente espacio de almacenamiento para el PDF. Libera espacio e inténtalo de nuevo.',
   homePdfExportFailed: 'No se pudo crear el PDF.',
   homePrintFailed: 'No se pudo imprimir este documento.',
   homePrintProtected: 'Los documentos protegidos no se pueden imprimir ni exportar como PDF.',

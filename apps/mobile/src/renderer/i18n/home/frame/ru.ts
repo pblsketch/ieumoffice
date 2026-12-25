@@ -46,6 +46,7 @@ export const ru = {
   homePdfSaved: 'Сохранено: {name}',
   homePdfShareFailed: 'Не удалось отправить PDF.',
   homePdfSaveFailed: 'Не удалось сохранить PDF.',
+  homePdfNoSpace: 'Недостаточно места для файла PDF. Освободите место и повторите попытку.',
   homePdfExportFailed: 'Не удалось создать PDF.',
   homePrintFailed: 'Не удалось напечатать этот документ.',
   homePrintProtected: 'Защищённые документы нельзя печатать или экспортировать в PDF.',
