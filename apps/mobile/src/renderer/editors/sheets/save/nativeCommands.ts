@@ -86,15 +86,36 @@ export async function writeWorkFolderText(
   } while (at < text.length)
 }
 
-/** Writes bytes (a PDF) into a work-folder file in pieces of `FLUSH_CHUNK_BYTES`. */
-export async function writeWorkFolderBytes(
-  client: Client,
-  path: string,
-  bytes: Uint8Array,
-): Promise<void> {
-  const step = FLUSH_CHUNK_BYTES
-  await sheetsTempWriteBytes(client, path, bytesToBase64(bytes.subarray(0, step)))
-  for (let at = step; at < bytes.byteLength; at += step) {
-    await sheetsTempAppendBytes(client, path, bytesToBase64(bytes.subarray(at, at + step)))
+/** Where a PDF goes while it is made; `HeldPdf` is one too. */
+export interface PdfTarget {
+  append(bytes: Uint8Array): Promise<void>
+  /** Call once, after the last piece. */
+  flush(): Promise<void>
+}
+
+/** Writes a work-folder file (a PDF) while it is made, in pieces of `FLUSH_CHUNK_BYTES`. */
+export function workFolderWriter(client: Client, path: string): PdfTarget {
+  const buffer = new Uint8Array(FLUSH_CHUNK_BYTES)
+  let filled = 0
+  let started = false
+  const flush = async () => {
+    if (started && filled === 0) return
+    const piece = bytesToBase64(buffer.subarray(0, filled))
+    filled = 0
+    if (started) await sheetsTempAppendBytes(client, path, piece)
+    else await sheetsTempWriteBytes(client, path, piece)
+    started = true
+  }
+  return {
+    async append(bytes) {
+      for (let at = 0; at < bytes.length;) {
+        const part = bytes.subarray(at, at + buffer.length - filled)
+        buffer.set(part, filled)
+        filled += part.length
+        at += part.length
+        if (filled === buffer.length) await flush()
+      }
+    },
+    flush,
   }
 }

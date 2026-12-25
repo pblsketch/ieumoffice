@@ -19,7 +19,7 @@
  * and characters neither the bundled fonts nor the device have
  * (`stats.missingGlyphs`), for the one notice after the PDF is made.
  */
-import { PDFDocument } from 'pdf-lib'
+import type { PDFDocument } from 'pdf-lib'
 import type { FWorksheet } from '@univerjs/sheets/facade'
 import { settleFormulas } from '../../../../../../sheets/src/renderer/formula-settle'
 import {
@@ -33,6 +33,7 @@ import type {
   UniverRuntime,
 } from '../../../../../../sheets/src/renderer/univer-state'
 import { pcFullLoad, pcLoadBudget, pcUniverSync } from '../grid/pcGridModules'
+import { PdfFileWriter } from '../../shared/pdfFile'
 import { TextLayerWriter } from '../../shared/textLayerPdf'
 import { drawPrintPage, PrintFrame, type RenderStats } from './domToPdf'
 import { defaultFaceSpecs, loadFace, pdfLibFontkit, type LoadedFace } from './fonts'
@@ -41,6 +42,7 @@ import { createSink } from './pdfSink'
 import {
   DEFAULT_COLUMN_PX,
   DEFAULT_ROW_PX,
+  noVisuals,
   snapshotVisuals,
   type SheetVisuals,
 } from './visualStage'
@@ -102,7 +104,6 @@ export interface SheetPdfTimings {
 }
 
 export interface SheetPdfResult {
-  readonly bytes: Uint8Array
   readonly fileName: string
   readonly sheetName: string
   readonly pageCount: number
@@ -182,19 +183,25 @@ async function prepareActiveSheet(
     ? await loadHeaderFooterPictures(state.file.sessionId, setup.headerFooterPictures)
     : new Map<string, HeaderFooterPictureImage>()
   const objects = state?.file.visuals.filter((visual) => visual.sheetId === sheetId) ?? []
-  const drawable: WorkbookFile['visuals'] = []
-  for (const visual of objects) {
-    if (visual.kind === 'image') drawable.push(visual)
-    else if (state && visual.kind === 'chart' && visual.chart) {
-      drawable.push(await withCellValues(runtime, state, visual))
-    }
-  }
-  const visuals = await snapshotVisuals(
-    runtime,
-    { sessionId: state?.file.sessionId ?? '' },
-    drawable,
-    sheetId,
+  const drawable = objects.filter(
+    (visual) => visual.kind === 'image' || (visual.kind === 'chart' && visual.chart),
   )
+  let visuals: SheetVisuals
+  try {
+    const current: WorkbookFile['visuals'] = []
+    for (const visual of drawable)
+      current.push(state ? await withCellValues(runtime, state, visual) : visual)
+    visuals = await snapshotVisuals(
+      runtime,
+      { sessionId: state?.file.sessionId ?? '' },
+      current,
+      sheetId,
+    )
+  } catch (reason) {
+    // The cells still make a PDF; the notice counts what is not in it.
+    console.warn('pictures and charts left out of the PDF', reason)
+    visuals = noVisuals(drawable.length)
+  }
   return {
     worksheet: beyondGrid(worksheet as unknown as PrintWorksheet, {
       rows: worksheet.getMaxRows(),
@@ -286,8 +293,13 @@ export async function desktopPrintHtml(grid: SheetPdfGrid, documentName?: string
   return pcPrintHtml.assemblePrintHtml([document]).html
 }
 
+/**
+ * Makes the PDF and hands it to `write` piece by piece as its pages are drawn, so neither
+ * its pictures nor its pages stand in memory whole.
+ */
 export async function exportActiveSheetPdf(
   grid: SheetPdfGrid,
+  write: (bytes: Uint8Array) => Promise<void>,
   options: SheetPdfOptions = {},
 ): Promise<SheetPdfResult> {
   const started = performance.now()
@@ -317,11 +329,15 @@ export async function exportActiveSheetPdf(
   timings.planMs = performance.now() - planStarted
 
   const faces = options.faces ?? (await loadBundledFaces())
-  const pdf = await PDFDocument.create()
+  const file = await PdfFileWriter.create(write)
+  const { pdf } = file
   pdf.registerFontkit(pdfLibFontkit as unknown as Parameters<PDFDocument['registerFontkit']>[0])
   pdf.setTitle(`${fileName} - ${sheet.sheetName}`)
   const unseen = new TextLayerWriter(pdf)
-  const sink = createSink(pdf, faces, unseen)
+  const sink = createSink(pdf, faces, unseen, {
+    written: () => file.writeStreams(),
+    pictures: sheet.visuals.pictures,
+  })
   const frame = new PrintFrame(faces)
   let peakHeapMb: number | null = null
   const sampleHeap = () => {
@@ -342,6 +358,7 @@ export async function exportActiveSheetPdf(
       const pages = await frame.load(next.value.html)
       for (const pageElement of pages) {
         await drawPrintPage(frame, pageElement, plan.paper, sink, sheet.visuals.texts)
+        await file.writeStreams()
       }
       frame.clear()
       timings.drawMs += performance.now() - drawStarted
@@ -351,21 +368,16 @@ export async function exportActiveSheetPdf(
       // Let the screen and the collector breathe between batches.
       await new Promise((resolve) => setTimeout(resolve, 0))
     }
-  } catch (reason) {
-    sheet.visuals.dispose()
-    throw reason
   } finally {
     frame.dispose()
   }
   const saveStarted = performance.now()
   unseen.finish()
-  const bytes = await pdf.save()
-  sheet.visuals.dispose()
+  await file.finish()
   timings.saveMs = performance.now() - saveStarted
   sampleHeap()
   timings.totalMs = performance.now() - started
   return {
-    bytes,
     fileName: `${fileName}.pdf`,
     sheetName: sheet.sheetName,
     pageCount: plan.pages.length,

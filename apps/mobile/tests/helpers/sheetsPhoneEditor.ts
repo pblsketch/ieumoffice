@@ -167,7 +167,9 @@ export async function startEditor() {
   const actions = createSheetsSaveActions(
     {
       host: {
-        client: {} as MobileClient,
+        client: {
+          transport: { invoke: async () => ({ stageId: 'stage' }) },
+        } as unknown as MobileClient,
         markDirty: (dirty: boolean) => marks.push(dirty),
         updateSession: (meta: { dirty: boolean }) => marks.push(meta.dirty),
         setNotice: () => {},
@@ -194,7 +196,6 @@ export async function startEditor() {
           drawn.runtime.univerAPI.getActiveWorkbook()!.getActiveSheet().getRange('A1').getValue(),
         )
         return {
-          bytes: new Uint8Array(),
           fileName: 'book.pdf',
           skippedVisuals: 0,
           missingGlyphs: 0,

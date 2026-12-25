@@ -94,9 +94,11 @@ function layoutOf(
 }
 
 /** The part of its box a picture fills (`object-fit`). */
-function fitted(image: HTMLImageElement, box: Box): Box {
-  const fit = image.ownerDocument.defaultView?.getComputedStyle(image).objectFit
-  const { naturalWidth, naturalHeight } = image
+function fitted(element: HTMLImageElement, box: Box, { image, turn }: SheetPicture): Box {
+  const fit = element.ownerDocument.defaultView?.getComputedStyle(element).objectFit
+  // The element may only stand for the picture; a photo can be stored on its side.
+  const [naturalWidth, naturalHeight] =
+    turn[0] === 0 ? [image.height, image.width] : [image.width, image.height]
   if (fit !== 'contain' || !naturalWidth || !naturalHeight) return box
   const scale = Math.min(box.width / naturalWidth, box.height / naturalHeight)
   const width = naturalWidth * scale
@@ -134,7 +136,7 @@ export async function placePictures(
         image.closest<HTMLElement>('.xlsx-image-crop'),
         holder,
       )
-      const shown = fitted(image, box)
+      const shown = fitted(image, box, made)
       if (!(shown.width > 0) || !(shown.height > 0) || opacity === 0) continue
       const name = target.page.node.newXObject('Picture', made.image.ref).asString()
       const lines = [
@@ -150,7 +152,8 @@ export async function placePictures(
       if (opacity < 1) lines.push(`${seeThrough(target.page, opacity)} gs`)
       // A picture fills the unit square, its top at y = 1.
       lines.push(
-        cm([shown.width, 0, 0, -shown.height, shown.left, shown.top + shown.height]),
+        cm([shown.width, 0, 0, shown.height, shown.left, shown.top]),
+        cm(multiply(made.turn, [1, 0, 0, -1, 0, 1])),
         `${name} Do`,
         'Q',
       )

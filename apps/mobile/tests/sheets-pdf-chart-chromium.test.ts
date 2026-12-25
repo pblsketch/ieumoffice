@@ -21,7 +21,7 @@ const MODULES = {
 }
 
 const ENTRY = `
-import { PDFDocument } from 'pdf-lib'
+import { PdfFileWriter } from './src/renderer/editors/shared/pdfFile'
 import { drawPrintPage, PrintFrame } from './src/renderer/editors/sheets/pdf/domToPdf'
 import { defaultFaceSpecs, loadFace, pdfLibFontkit } from './src/renderer/editors/sheets/pdf/fonts'
 import { planPageJob } from './src/renderer/editors/sheets/pdf/pageJob'
@@ -50,7 +50,10 @@ window.chartPdf = async (cells, visuals, setup) => {
   }
   for (const name of ['setRowCount', 'setColumnCount', 'addFloatDomToRange']) sheet[name] = () => { asked.push(name) }
   const runtime = { univerAPI: { getActiveWorkbook: () => ({ getSheetBySheetId: () => sheet }), registerComponent: () => { asked.push('registerComponent') } } }
+  const reads = []
   window.desktopApi = { readWorkbookMedia: async ({ visualId }) => {
+    reads.push(visualId)
+    if (visualId.startsWith('lost')) throw new Error('gone')
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 20
     const ctx = canvas.getContext('2d')
@@ -59,23 +62,29 @@ window.chartPdf = async (cells, visuals, setup) => {
     return { mediaType: 'image/png', base64: canvas.toDataURL('image/png').split(',')[1] }
   } }
   const objects = await snapshotVisuals(runtime, { sessionId: 's' }, visuals, 'sheet-1')
+  const early = reads.length
   const plan = planPageJob({
     worksheet: sheet, setup: { ...resolveEffectivePageSetup({}, null, null), ...setup }, breaks: null,
     fileName: 'Book', sheetName: 'Sheet1', pictures: new Map(), visuals: objects.snapshot, now: new Date(),
   })
-  const pdf = await PDFDocument.create()
+  const pieces = []
+  const file = await PdfFileWriter.create(async (bytes) => { pieces.push(bytes.slice()) })
+  const { pdf } = file
   pdf.registerFontkit(pdfLibFontkit)
   const unseen = new TextLayerWriter(pdf)
-  const sink = createSink(pdf, faces, unseen)
+  const sink = createSink(pdf, faces, unseen, { written: () => file.writeStreams(), pictures: objects.pictures })
   const frame = new PrintFrame(faces)
   try {
     for (const { html } of plan.batches(4))
-      for (const page of await frame.load(html)) await drawPrintPage(frame, page, plan.paper, sink, objects.texts)
+      for (const page of await frame.load(html)) {
+        await drawPrintPage(frame, page, plan.paper, sink, objects.texts)
+        await file.writeStreams()
+      }
   } finally { frame.dispose() }
   unseen.finish()
-  const bytes = await pdf.save()
-  objects.dispose()
-  return { pdf: base64(bytes), stats: sink.stats, failed: objects.failed, asked, left: document.querySelectorAll('iframe').length }
+  await file.finish()
+  const bytes = new Uint8Array(await new Blob(pieces).arrayBuffer())
+  return { pdf: base64(bytes), stats: sink.stats, failed: objects.failed, asked, reads, early, left: document.querySelectorAll('iframe').length }
 }
 `
 
@@ -86,6 +95,7 @@ interface Visual {
   readonly kind: string
   readonly anchor: unknown
   readonly chart?: Chart
+  readonly mediaPath?: string
 }
 
 declare global {
@@ -99,6 +109,9 @@ declare global {
       stats: { pictures: number; skippedVisuals: number }
       failed: number
       asked: string[]
+      /** Picture files read, and how many of them before the first page was drawn. */
+      reads: string[]
+      early: number
       left: number
     }>
   }
@@ -289,6 +302,34 @@ describe.skipIf(!existsSync(chromium.executablePath()))(
       expect(covered.stats.pictures).toBe(2)
       expect(covered.all).toContain('일월')
       expect(covered.all).not.toContain('분기실적')
+    })
+
+    it('reads a picture file once, when a page needs it, and goes on without a lost one', async () => {
+      const image = (id: string, row: number, mediaPath: string): Visual => ({
+        id,
+        sheetId: 'sheet-1',
+        kind: 'image',
+        anchor: over(row, 0, row + 4, 3),
+        mediaPath,
+      })
+      const cells = Array.from({ length: 30 }, (_, row) => [`글${row}끝`])
+      const result = await exported(
+        'files',
+        [
+          image('one', 2, 'xl/media/image1.png'),
+          image('again', 10, 'xl/media/image1.png'),
+          image('lost', 18, 'xl/media/image2.jpeg'),
+        ],
+        cells,
+      )
+      expect(result.early).toBe(0)
+      expect(result.reads).toEqual(['one', 'lost'])
+      expect(result.failed + result.stats.skippedVisuals).toBe(1)
+      expect(result.stats.pictures).toBe(2)
+      // 80 px square in the middle of its 240 px frame: the text beside it is still seen.
+      expect(painted(result, [255, 255, 0])).toBeGreaterThan(2 * 100 * 100)
+      expect(result.all).toContain('글12끝')
+      expect(result.all).toContain('글19끝')
     })
 
     it('shows on each page the part of the chart that is there', async () => {

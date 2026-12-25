@@ -108,7 +108,16 @@ export function opacityOf(pixels: Uint8ClampedArray, width: number, height: numb
     solid = (pixels[alpha] as number) >= OPAQUE
   }
   if (solid) return SOLID
-  const at = (x: number, y: number) => (pixels[(y * width + x) * 4 + 3] as number) >= OPAQUE
+  // One bit a pixel: every picture of the sheet is kept until the PDF is done.
+  const bits = new Uint8Array(Math.ceil((width * height) / 8))
+  for (let pixel = 0; pixel < width * height; pixel += 1) {
+    if ((pixels[pixel * 4 + 3] as number) >= OPAQUE)
+      bits[pixel >> 3] = (bits[pixel >> 3] as number) | (1 << (pixel & 7))
+  }
+  const at = (x: number, y: number) => {
+    const pixel = y * width + x
+    return ((bits[pixel >> 3] as number) & (1 << (pixel & 7))) !== 0
+  }
   return {
     at(u, v) {
       const x = Math.min(width - 1, Math.floor(u * width))

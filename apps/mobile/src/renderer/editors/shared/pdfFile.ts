@@ -32,6 +32,15 @@ export class PdfFileWriter {
   /** Writes the streams made so far and lets go of them. */
   async flush(): Promise<void> {
     await this.pdf.flush()
+    await this.writeStreams()
+  }
+
+  /**
+   * `flush` without the fonts: a font cut down to the characters used is only complete after the
+   * last page, and flushing would write it anew every time. Pictures have to be embedded
+   * (`PDFImage.embed`) by whoever adds them.
+   */
+  async writeStreams(): Promise<void> {
     const { context } = this.pdf
     for (const [ref, object] of context.enumerateIndirectObjects()) {
       if (!(object instanceof PDFStream)) continue

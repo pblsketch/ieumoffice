@@ -29,18 +29,22 @@ type Visual = WorkbookFile['visuals'][number]
 /** Longest wait for pictures to arrive from the file. */
 const SETTLE_MS = 15_000
 const POLL_MS = 40
+/** Objects drawn at once: a photo's bytes are in the script's memory until it is drawn. */
+const DRAWN_TOGETHER = 4
 /** Sizes of a row and a column the grid does not have (yet), px. */
 export const DEFAULT_ROW_PX = 20
 export const DEFAULT_COLUMN_PX = 64
+
+export type PictureSources = ReadonlyMap<string, () => Promise<Blob>>
 
 export interface SheetVisuals {
   readonly snapshot: PrintVisualSnapshot
   /** The text seen in a chart, by the address of its picture. */
   readonly texts: ReadonlyMap<string, VisualText>
+  /** Where the bytes of each picture come from, by its address in the markup. */
+  readonly pictures: PictureSources
   /** Objects that could not be drawn. */
   readonly failed: number
-  /** Frees the pictures' bytes; the PDF must be made by then. */
-  dispose(): void
 }
 
 /** Text of a picture that was drawn here, in px of its box. */
@@ -112,15 +116,10 @@ export async function snapshotVisuals(
   visuals: readonly Visual[],
   sheetId: string,
 ): Promise<SheetVisuals> {
-  const placed = placeVisuals(runtime, file, visuals, sheetId)
-  if (placed.length === 0) {
-    return {
-      snapshot: { visuals: [], css: '' },
-      texts: new Map(),
-      failed: visuals.length,
-      dispose: () => undefined,
-    }
-  }
+  const names = new PictureNames()
+  const named = visuals.map((visual) => names.named(file.sessionId, visual))
+  const placed = placeVisuals(runtime, file, named, sheetId)
+  if (placed.length === 0) return noVisuals(visuals.length)
   // As text: read as a style sheet, it would bring the desktop's fonts into the app.
   const { default: desktopCss } =
     await import('../../../../../../sheets/src/renderer/styles.css?raw')
@@ -132,8 +131,6 @@ export async function snapshotVisuals(
   iframe.style.cssText =
     'position:fixed;left:-30000px;top:0;width:1600px;height:1200px;border:0;visibility:hidden;pointer-events:none'
   document.body.appendChild(iframe)
-  const roots: Root[] = []
-  const urls: string[] = []
   try {
     const stage = iframe.contentDocument
     if (!stage) throw new Error('The hidden page has no document.')
@@ -143,8 +140,48 @@ export async function snapshotVisuals(
     // device's fonts, and has to be laid out with the same ones.
     style.textContent = desktopCss.replace(/@font-face\s*\{[^}]*\}/g, '')
     stage.head.appendChild(style)
-    const boxes = new Map<string, HTMLElement>()
-    for (const { frame, component } of placed) {
+    const css = new Set<string>()
+    const texts = new Map<string, VisualText>()
+    const drawn: PrintVisual[] = []
+    for (let at = 0; at < placed.length; at += DRAWN_TOGETHER) {
+      const group = placed.slice(at, at + DRAWN_TOGETHER)
+      css.add(await drawGroup(stage, group, { drawn, texts, names }))
+    }
+    return {
+      snapshot: { visuals: drawn, css: [...css].join('\n') },
+      texts,
+      pictures: names.sources,
+      failed: visuals.length - drawn.length,
+    }
+  } finally {
+    iframe.remove()
+  }
+}
+
+/** A sheet without objects in its PDF; `failed` of them could not be drawn. */
+export const noVisuals = (failed: number): SheetVisuals => ({
+  snapshot: { visuals: [], css: '' },
+  texts: new Map(),
+  pictures: new Map(),
+  failed,
+})
+
+interface Drawn {
+  readonly drawn: PrintVisual[]
+  readonly texts: Map<string, VisualText>
+  readonly names: PictureNames
+}
+
+/** Draws a few objects and takes them off the page again; returns the styles they need. */
+async function drawGroup(
+  stage: Document,
+  group: readonly PlacedVisual[],
+  { drawn, texts, names }: Drawn,
+): Promise<string> {
+  const roots: Root[] = []
+  const boxes = new Map<string, HTMLElement>()
+  try {
+    for (const { frame, component } of group) {
       const box = stage.createElement('div')
       box.style.cssText = `position:relative;overflow:hidden;width:${frame.width}px;height:${frame.height}px`
       stage.body.appendChild(box)
@@ -153,47 +190,36 @@ export async function snapshotVisuals(
       roots.push(root)
       root.render(createElement(component))
     }
-    const frames = placed.map(({ frame }) => frame)
+    const frames = group.map(({ frame }) => frame)
     await pcPrintVisuals.settleVisualNodes(stage, frames)
     await picturesArrived(stage)
-    await shortenPictures(stage, urls)
+    await takePictures(stage, names)
     await chartsSettled(stage)
     const snapshot = pcPrintVisuals.snapshotPrintVisuals(stage, frames)
-    const texts = new Map<string, VisualText>()
-    const drawn: PrintVisual[] = []
     for (const visual of snapshot.visuals) {
       const box = boxes.get(visual.id)
       const { kind } = frames.find((frame) => frame.visual.id === visual.id)?.visual ?? {}
-      if (kind === 'image' || !box) {
+      if (!box || box.querySelector('.xlsx-visual-unavailable, .xlsx-visual-loading')) continue
+      if (kind === 'image') {
         drawn.push(visual)
         continue
       }
       try {
         const { picture, texts: seen } = await drawVisual(box, visual.widthPx, visual.heightPx)
-        const url = URL.createObjectURL(picture)
-        urls.push(url)
-        texts.set(url, { width: visual.widthPx, height: visual.heightPx, texts: seen })
+        const name = names.give(() => Promise.resolve(picture))
+        texts.set(name, { width: visual.widthPx, height: visual.heightPx, texts: seen })
         drawn.push({
           ...visual,
-          html: `<img style="display:block;width:100%;height:100%" src="${url}">`,
+          html: `<img style="display:block;width:100%;height:100%" src="${name}">`,
         })
       } catch (reason) {
         console.warn('object left out of the PDF', reason)
       }
     }
-    const broken = stage.querySelectorAll('.xlsx-visual-unavailable, .xlsx-visual-loading').length
-    return {
-      snapshot: { visuals: drawn, css: snapshot.css },
-      texts,
-      failed: visuals.length - drawn.length + broken,
-      dispose: () => urls.splice(0).forEach((url) => URL.revokeObjectURL(url)),
-    }
-  } catch (reason) {
-    urls.forEach((url) => URL.revokeObjectURL(url))
-    throw reason
+    return snapshot.css
   } finally {
     for (const root of roots) root.unmount()
-    iframe.remove()
+    for (const box of boxes.values()) box.remove()
   }
 }
 
@@ -220,18 +246,54 @@ async function chartsSettled(stage: Document): Promise<void> {
   }
 }
 
-/** Pictures as object URLs: a page's markup holds a picture once more on every page it is on. */
-async function shortenPictures(stage: Document, urls: string[]): Promise<void> {
-  const known = new Map<string, string>()
+/** A picture file the PDF can take from the workbook as it is; the others are for the component. */
+const PLAIN_PICTURE = /\.(png|jpe?g|gif|webp|bmp)$/i
+/** One see-through pixel. */
+const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+
+/**
+ * Stand-ins for the pictures in the hidden pages. Those pages only tell where a picture goes; a
+ * sheet of photos loaded there would be hundreds of megabytes. A stand-in is one pixel with a
+ * number, and the picture itself is read when it goes into the PDF.
+ */
+class PictureNames {
+  readonly sources = new Map<string, () => Promise<Blob>>()
+  private readonly byPath = new Map<string, string>()
+
+  give(source: () => Promise<Blob>): string {
+    const name = `${PIXEL}#${this.sources.size}`
+    this.sources.set(name, source)
+    return name
+  }
+
+  /** The visual with a stand-in for its picture file; the same one wherever the file is used. */
+  named(sessionId: string, visual: Visual): Visual {
+    const { mediaPath } = visual
+    if (visual.kind !== 'image' || visual.mediaDataUrl || !mediaPath) return visual
+    if (!PLAIN_PICTURE.test(mediaPath)) return visual
+    let name = this.byPath.get(mediaPath)
+    if (!name) {
+      name = this.give(async () => {
+        const media = await window.desktopApi.readWorkbookMedia({ sessionId, visualId: visual.id })
+        return blobOf(`data:${media.mediaType};base64,${media.base64}`)
+      })
+      this.byPath.set(mediaPath, name)
+    }
+    return { ...visual, mediaDataUrl: name }
+  }
+}
+
+const blobOf = async (address: string) => (await fetch(address)).blob()
+
+/** Stand-ins for the pictures the component read itself (metafiles, objects of other programs). */
+async function takePictures(stage: Document, names: PictureNames): Promise<void> {
   for (const image of stage.images) {
     const src = image.getAttribute('src') ?? ''
-    if (!src.startsWith('data:')) continue
-    let url = known.get(src)
-    if (!url) {
-      url = URL.createObjectURL(await (await fetch(src)).blob())
-      known.set(src, url)
-      urls.push(url)
-    }
-    image.setAttribute('src', url)
+    if (!src.startsWith('data:') || names.sources.has(src)) continue
+    const picture = await blobOf(src)
+    image.setAttribute(
+      'src',
+      names.give(() => Promise.resolve(picture)),
+    )
   }
 }

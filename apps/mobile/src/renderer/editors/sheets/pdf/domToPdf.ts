@@ -52,7 +52,7 @@ import {
   type GlyphPictureStyle,
 } from '../../shared/glyphPicture'
 import { clusters, type TextLine } from '../../shared/textLayer'
-import { PictureCovers, type Matrix, type Opacity } from './pictureCover'
+import { multiply, PictureCovers, type Matrix, type Opacity } from './pictureCover'
 import { placePictures } from './placePictures'
 import { intersect, PageGround, type Box, type Rgba } from './textVisibility'
 import type { VisualText } from './visualStage'
@@ -302,8 +302,6 @@ export class PrintFrame {
       await doc.fonts.ready
       if (doc.fonts.status === 'loaded') break
     }
-    // A picture's own size decides how it fits its box.
-    await Promise.all([...doc.images].map((image) => image.decode().catch(() => undefined)))
     return pages
   }
 
@@ -374,6 +372,8 @@ function unzoomContent(page: HTMLElement): void {
 export interface SheetPicture {
   readonly image: PDFImage
   readonly opacity: Opacity
+  /** From the picture as stored to the picture as shown, in its unit square (y down). */
+  readonly turn: Matrix
 }
 
 /** pdf-lib objects and counters shared by every page of one export. */
@@ -726,20 +726,21 @@ export async function drawPrintPage(
   }
 
   async function drawPicture(image: HTMLImageElement, mapping: Mapping): Promise<void> {
-    const embedded = (await sink.image(image.getAttribute('src') ?? ''))?.image
-    if (!embedded) return
+    const made = await sink.image(image.getAttribute('src') ?? '')
+    if (!made) return
     const box = mapBox(rectOf(image), mapping)
-    const name = page.node.newXObject('Image', embedded.ref)
+    const name = page.node.newXObject('Image', made.image.ref)
     ops.push(
       pushGraphicsState(),
       concatTransformationMatrix(
         box.width * PX_TO_PT,
         0,
         0,
-        box.height * PX_TO_PT,
+        -box.height * PX_TO_PT,
         x(box.left),
-        y(box.top + box.height),
+        y(box.top),
       ),
+      concatTransformationMatrix(...multiply(made.turn, [1, 0, 0, -1, 0, 1])),
       drawObject(name),
       popGraphicsState(),
     )

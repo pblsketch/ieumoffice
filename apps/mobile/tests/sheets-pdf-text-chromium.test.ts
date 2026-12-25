@@ -26,7 +26,7 @@ const pcPrintHtml = Object.values(
 const KEEP = process.env.SHEET_PDF_TEXT_OUT
 
 const ENTRY = `
-import { PDFDocument } from 'pdf-lib'
+import { PdfFileWriter } from './src/renderer/editors/shared/pdfFile'
 import { drawPrintPage, PrintFrame } from './src/renderer/editors/sheets/pdf/domToPdf'
 import { defaultFaceSpecs, loadFace, pdfLibFontkit } from './src/renderer/editors/sheets/pdf/fonts'
 import { createSink } from './src/renderer/editors/sheets/pdf/pdfSink'
@@ -36,16 +36,22 @@ let faces
 window.sheetPdf = async (html, paper) => {
   faces ??= await Promise.all((await defaultFaceSpecs()).map(async (spec) =>
     loadFace(spec, new Uint8Array(await (await fetch(spec.url)).arrayBuffer()))))
-  const pdf = await PDFDocument.create()
+  const pieces = []
+  const file = await PdfFileWriter.create(async (bytes) => { pieces.push(bytes.slice()) })
+  const { pdf } = file
   pdf.registerFontkit(pdfLibFontkit)
   const unseen = new TextLayerWriter(pdf)
-  const sink = createSink(pdf, faces, unseen)
+  const sink = createSink(pdf, faces, unseen, { written: () => file.writeStreams() })
   const frame = new PrintFrame(faces)
   try {
-    for (const page of await frame.load(html)) await drawPrintPage(frame, page, paper, sink)
+    for (const page of await frame.load(html)) {
+      await drawPrintPage(frame, page, paper, sink)
+      await file.writeStreams()
+    }
   } finally { frame.dispose() }
   unseen.finish()
-  return { pdf: base64(await pdf.save()), stats: sink.stats }
+  await file.finish()
+  return { pdf: base64(new Uint8Array(await new Blob(pieces).arrayBuffer())), stats: sink.stats }
 }
 `
 
@@ -455,6 +461,47 @@ describe.skipIf(!existsSync(chromium.executablePath()))(
         ])
         expect(colorAt(other, 20, 80)).toEqual([5, 0, 5])
         expect(other.stats.pictures).toBe(1)
+      })
+
+      it('shows a photo upright whichever way the camera was held', async () => {
+        // Four corners, stored for each EXIF orientation so that a browser shows them the same.
+        const photos = await page.evaluate(() => {
+          const stored = ['RGBK', 'GRKB', 'KBGR', 'BKRG', 'RBGK', 'GKRB', 'KGBR', 'BRKG']
+          const colors: Record<string, string> = {
+            R: '#ff0000',
+            G: '#00ff00',
+            B: '#0000ff',
+            K: '#000000',
+          }
+          return stored.map((corners, index) => {
+            const canvas = document.createElement('canvas')
+            canvas.width = canvas.height = 80
+            const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
+            for (const [at, corner] of [...corners].entries()) {
+              ctx.fillStyle = colors[corner] as string
+              ctx.fillRect((at % 2) * 40, Math.floor(at / 2) * 40, 40, 40)
+            }
+            const jpeg = atob(canvas.toDataURL('image/jpeg', 1).split(',')[1] as string)
+            const note = [
+              ...[0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8],
+              ...[0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, index + 1, 0, 0, 0, 0, 0, 0],
+            ]
+            const noted = jpeg.slice(0, 2) + String.fromCharCode(...note) + jpeg.slice(2)
+            return `data:image/jpeg;base64,${btoa(noted)}`
+          })
+        })
+        for (const [index, photo] of photos.entries()) {
+          const shown = await exported(`photo-${index + 1}`, rows, setup, [
+            picture({ left: 0, top: 60, width: 80, height: 80 }, plain(photo)),
+          ])
+          const corners = [
+            [20, 80],
+            [60, 80],
+            [20, 120],
+            [60, 120],
+          ].map(([left, top]) => colorAt(shown, left as number, top as number))
+          expect(corners, `orientation ${index + 1}`).toEqual([RED, GREEN, BLUE, [0, 0, 0]])
+        }
       })
 
       it('counts a picture it cannot read and goes on', async () => {

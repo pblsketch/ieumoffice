@@ -4,13 +4,27 @@ import { glyphPicture, type GlyphPicture } from '../../shared/glyphPicture'
 import type { TextLayerWriter } from '../../shared/textLayerPdf'
 import type { PdfSink, SheetPicture } from './domToPdf'
 import { FaceResolver, type LoadedFace } from './fonts'
-import { opacityOf, SOLID } from './pictureCover'
+import type { PictureSources } from './visualStage'
+import { IDENTITY, opacityOf, SOLID, type Matrix } from './pictureCover'
+
+export interface SinkOptions {
+  /** Told after each picture, so its bytes can be written out and let go of. */
+  readonly written?: () => Promise<void>
+  /** Pictures whose address in the markup only stands for them (visualStage.ts). */
+  readonly pictures?: PictureSources
+}
 
 export function createSink(
   pdf: PDFDocument,
   faces: readonly LoadedFace[],
   unseen: TextLayerWriter,
+  { written = () => Promise.resolve(), pictures }: SinkOptions = {},
 ): PdfSink {
+  const put = async (image: PDFImage): Promise<PDFImage> => {
+    await image.embed()
+    await written()
+    return image
+  }
   const glyphs = new Map<
     string,
     Promise<{ readonly image: PDFImage; readonly picture: GlyphPicture } | null>
@@ -43,7 +57,7 @@ export function createSink(
       if (!made) {
         made = (async () => {
           const picture = glyphPicture(document, text, style, emPx)
-          return picture && { image: await pdf.embedPng(picture.png), picture }
+          return picture && { image: await put(await pdf.embedPng(picture.png)), picture }
         })()
         glyphs.set(key, made)
       }
@@ -52,7 +66,10 @@ export function createSink(
     image(src) {
       let image = images.get(src)
       if (!image) {
-        image = embedPicture(pdf, src)
+        const read = pictures?.get(src) ?? (async () => (await fetch(src)).blob())
+        image = embedPicture(pdf, src === '' ? null : read).then(
+          async (made) => made && { ...made, image: await put(made.image) },
+        )
         images.set(src, image)
       }
       return image
@@ -65,16 +82,19 @@ const REDRAWN_SIDE = 4096
 /** Side at which a picture is searched for see-through parts, px. */
 const LOOKED_AT_SIDE = 1024
 
-async function embedPicture(pdf: PDFDocument, src: string): Promise<SheetPicture | null> {
-  if (!src) return null
+async function embedPicture(
+  pdf: PDFDocument,
+  read: (() => Promise<Blob>) | null,
+): Promise<SheetPicture | null> {
+  if (!read) return null
   try {
-    const bytes = new Uint8Array(await (await fetch(src)).arrayBuffer())
+    const blob = await read()
+    const bytes = new Uint8Array(await blob.arrayBuffer())
     if (bytes[0] === 0xff && bytes[1] === 0xd8) {
-      // A PDF does not turn a photo by its camera's note; a browser does.
-      const image = jpegOrientation(bytes) === 1 ? await tried(pdf.embedJpg(bytes)) : null
-      if (image) return { image, opacity: SOLID }
+      const image = await tried(pdf.embedJpg(bytes))
+      if (image) return { image, opacity: SOLID, turn: TURNS[jpegOrientation(bytes)] ?? IDENTITY }
     }
-    const drawn = await loadedImage(src)
+    const drawn = await loadedImage(blob)
     const look = drawnAt(drawn, LOOKED_AT_SIDE)
     const { width, height } = look.canvas
     const opacity = opacityOf(look.getImageData(0, 0, width, height).data, width, height)
@@ -83,7 +103,7 @@ async function embedPicture(pdf: PDFDocument, src: string): Promise<SheetPicture
     const image =
       (isPng ? await tried(pdf.embedPng(bytes)) : null) ??
       (await pdf.embedPng(await pngOf(drawnAt(drawn, REDRAWN_SIDE).canvas)))
-    return { image, opacity }
+    return { image, opacity, turn: IDENTITY }
   } catch (reason) {
     console.warn('picture left out of the PDF', reason)
     return null
@@ -92,10 +112,15 @@ async function embedPicture(pdf: PDFDocument, src: string): Promise<SheetPicture
 
 const tried = (making: Promise<PDFImage>): Promise<PDFImage | null> => making.catch(() => null)
 
-async function loadedImage(src: string): Promise<HTMLImageElement> {
+async function loadedImage(blob: Blob): Promise<HTMLImageElement> {
   const image = new Image()
-  image.src = src
-  await image.decode()
+  const url = URL.createObjectURL(blob)
+  try {
+    image.src = url
+    await image.decode()
+  } finally {
+    URL.revokeObjectURL(url)
+  }
   return image
 }
 
@@ -118,6 +143,20 @@ async function pngOf(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   canvas.width = canvas.height = 0
   if (!blob) throw new Error('Failed to encode a picture')
   return new Uint8Array(await blob.arrayBuffer())
+}
+
+/**
+ * By EXIF orientation: from a photo as it is stored to a photo as it is shown, in its unit
+ * square (y down). A browser turns a photo by its camera's note, a PDF does not.
+ */
+const TURNS: Readonly<Record<number, Matrix>> = {
+  2: [-1, 0, 0, 1, 1, 0],
+  3: [-1, 0, 0, -1, 1, 1],
+  4: [1, 0, 0, -1, 0, 1],
+  5: [0, 1, 1, 0, 0, 0],
+  6: [0, 1, -1, 0, 1, 0],
+  7: [0, -1, -1, 0, 1, 1],
+  8: [0, -1, 1, 0, 0, 1],
 }
 
 /** The EXIF orientation of a JPEG, 1 (upright) when it has none. */
