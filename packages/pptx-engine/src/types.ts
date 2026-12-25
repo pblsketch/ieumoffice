@@ -237,6 +237,9 @@ export interface TextRun {
   /** Resolved a:latin family when fontFamily came from the ea/cs bucket: PowerPoint draws the
    *  run's Latin characters with it (prod_026: "ISO 45001" inside Hangul runs sets in Calibri) */
   latinFamily?: string
+  /** Resolved a:ea family of a run that draws with a:latin but holds symbols: PowerPoint sets
+   *  × ° ■ ① and the curly quotes of East Asian text with it, and any the Latin face lacks */
+  eaFamily?: string
   /**
    * CJK script hint for substituting fontFamily when it is missing, mirroring
    * PowerPoint: the run's altLang/lang CJK tag wins (prod_043: KR font declared

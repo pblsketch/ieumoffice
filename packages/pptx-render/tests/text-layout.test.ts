@@ -1597,6 +1597,7 @@ describe('kerning threshold (rPr kern)', () => {
       ((text.length * 500 - (options?.kerning !== false ? (text.length - 1) * 100 : 0)) / 1000) *
       size,
     charToGlyphIndex: () => 1,
+    kernValue: () => -100,
   }
   const om = new OpentypeMetrics(() => kernFont)
   const run = (kern: number | undefined, fontSize: number) => ({
@@ -2361,10 +2362,11 @@ describe('Korean word wrap and hanging punctuation (PowerPoint probe)', () => {
     // room for the ideographs and only half the bracket: the bracket overhangs
     const box = w('\uac00\uac00\uac00') + w('\uff09') / 2
     expect(lines('\uac00\uac00\uac00\uff09', box)).toEqual(['\uac00\uac00\uac00\uff09'])
-    // the allowance is the mark itself: anything after it starts the next line
+    // only where the word ends: one longer than the line is cut where the line is full
+    // (line-breaks.json, measured on Windows)
     expect(lines('\uac00\uac00\uac00\uff09\ub098', box)).toEqual([
-      '\uac00\uac00\uac00\uff09',
-      '\ub098',
+      '\uac00\uac00\uac00',
+      '\uff09\ub098',
     ])
   })
 
@@ -2397,9 +2399,9 @@ describe('Korean word wrap and hanging punctuation (PowerPoint probe)', () => {
     expect(lines(text, box, { hangingPunct: false }, JA)[0]).toBe('\u3042\u3042\u3042')
   })
 
-  it('Latin-only paragraphs never hang', () => {
+  it('Latin text marked Korean hangs its marks too (PowerPoint for Windows)', () => {
     const box = w('aaa bb') + w(')') / 2
-    expect(lines('aaa bb)', box)).toEqual(['aaa', 'bb)'])
+    expect(lines('aaa bb)', box)).toEqual(['aaa bb)'])
   })
 })
 

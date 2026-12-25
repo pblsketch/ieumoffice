@@ -25,6 +25,7 @@ import {
   isMemberBlock,
   isObjectBlock,
   CJK_RE,
+  EA_SYMBOLS_RE,
   type ParseContext,
 } from './parse'
 import {
@@ -5030,7 +5031,8 @@ export function setRunEaFont(r: TextRun, family: string, latinChanged = false): 
     if (latin && latin !== family) r.latinFamily = latin
     else delete r.latinFamily
     r.fontFamily = family
-  }
+  } else if (latin !== family && EA_SYMBOLS_RE.test(r.text)) r.eaFamily = family
+  else delete r.eaFamily
 }
 
 /** Mark a run as text of `lang`; its East Asian line breaking follows, as a reparse would read it. */
@@ -5071,6 +5073,7 @@ function applyFontPatch(
         delete r.csFont
         delete r.fontImplicit
         delete r.latinFamily
+        delete r.eaFamily
       }
       if (patch.fontSizePt !== undefined || sizeMap) {
         r.fontSize = sizeMap ? sizeMap(r.fontSize) : patch.fontSizePt

@@ -4312,6 +4312,8 @@ function parseParagraphDefRPr(defRPrNode: any, style: LevelTextStyle): Paragraph
 }
 
 // East Asian (OOXML a:ea bucket): Chinese/Japanese + Hangul (jamo/syllables), matching the EAW fullwidth ranges in metrics
+/** Symbols that may draw with a:ea inside Latin text; the renderer decides one by one. */
+export const EA_SYMBOLS_RE = /[\u00a7\u00a8\u00b0\u00b1\u00b4\u00d7\u00f7\u2010-\u2bff]/
 export const CJK_RE =
   /[\u1100-\u11ff\u2e80-\u303e\u3041-\u33ff\u3400-\u9fff\ua960-\ua97f\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]/
 // Complex Script (OOXML a:cs bucket): Hebrew/Arabic/Indic/Thai/Lao/Myanmar/Khmer + presentation forms
@@ -4485,6 +4487,10 @@ function parseRun(r: any, ctx: ParseContext, dflt?: LevelTextStyle): TextRun {
   // Only ea-bucket runs record it: complex-script runs keep a:cs for everything non-wide
   const latinFamily =
     picked && picked === eaPair && latinPair && latinPair.f !== picked.f ? latinPair.f : undefined
+  const eaFamily =
+    picked && picked === latinPair && eaPair && eaPair.f !== picked.f && EA_SYMBOLS_RE.test(text)
+      ? eaPair.f
+      : undefined
   // The hint steers CJK-glyph substitution only: latin-text runs substitute as western
   // even when the run carries a CJK altLang (prod_043's "Rakuten Sans" ko-KR runs render
   // with a latin substitute in PPT, not Malgun)
@@ -4604,6 +4610,7 @@ function parseRun(r: any, ctx: ParseContext, dflt?: LevelTextStyle): TextRun {
     ...(rPr['@_baseline'] ? { baseline: percentPoints(rPr['@_baseline']) ?? 0 } : {}),
     fontFamily,
     ...(latinFamily ? { latinFamily } : {}),
+    ...(eaFamily ? { eaFamily } : {}),
     ...(fontScriptHint != null ? { fontScriptHint } : {}),
     ...(eaLang ? { eaLang } : {}),
     ...(rPr['@_lang'] != null ? { lang: String(rPr['@_lang']) } : {}),

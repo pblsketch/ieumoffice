@@ -1,53 +1,8 @@
 {
-  "language-marks": {
-    "lines": [
-      "none | 210",
-      "ko | 210",
-      "ko+en | 210",
-      "en+ko | 210",
-      "en | 210",
-      "ja | 210",
-      "ko, word break on | 210",
-      "en, word break off | 210",
-      "none, word break off | 210"
-    ]
-  },
-  "run-boundaries": {
-    "lines": [
-      "bold word + particle | 144",
-      "bold word + particle | 162",
-      "plain split word | 144",
-      "plain split word | 162",
-      "number + unit | 90",
-      "number + unit | 144",
-      "number + unit | 162",
-      "english word split | 108",
-      "closing mark after bold | 90",
-      "closing mark after bold | 108",
-      "closing mark after bold | 126",
-      "closing mark after bold | 180"
-    ]
-  },
-  "english-words": {
-    "lines": [
-      "slashes and address, breaks allowed, en | 240",
-      "slashes and address, breaks allowed, en+ko | 90",
-      "slashes and address, breaks allowed, en+ko | 150",
-      "slashes and address, breaks allowed, ko+en | 90",
-      "slashes and address, breaks allowed, ko+en | 150",
-      "slashes and address, breaks allowed, none | 240"
-    ],
-    "width": [
-      "numbers | 80"
-    ]
-  },
-  "punctuation-fonts": {
-    "width": [
-      "mono + sans | single quote",
-      "mono + sans | double quote",
-      "mono + sans | arrow"
-    ]
-  },
+  "language-marks": {},
+  "run-boundaries": {},
+  "english-words": {},
+  "punctuation-fonts": {},
   "line-end-marks": {},
   "shape-text-area": {
     "lines": [
@@ -152,31 +107,8 @@
   },
   "line-spacing": {},
   "tables": {},
-  "character-format": {
-    "lines": [
-      "tight, english | 210"
-    ]
-  },
-  "mixed-text": {
-    "lines": [
-      "codes and units, two fonts | 110",
-      "codes and units, two fonts | 152",
-      "list in a line | 236"
-    ],
-    "width": [
-      "english terms, two fonts | 320",
-      "codes and units, two fonts | 194",
-      "codes and units, two fonts | 236",
-      "codes and units, two fonts | 278",
-      "codes and units, two fonts | 320",
-      "quotes and stops, two fonts | 110",
-      "quotes and stops, two fonts | 152",
-      "quotes and stops, two fonts | 194",
-      "quotes and stops, two fonts | 236",
-      "quotes and stops, two fonts | 278",
-      "quotes and stops, two fonts | 320"
-    ]
-  },
+  "character-format": {},
+  "mixed-text": {},
   "columns-and-vertical": {
     "lines": [
       "text direction eaVert"

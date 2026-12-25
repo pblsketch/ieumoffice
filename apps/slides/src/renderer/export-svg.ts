@@ -761,6 +761,7 @@ function glyphText(
     'font-style': italic ? 'italic' : undefined,
     'letter-spacing': trailing && Math.abs(trailing) > 1e-3 ? trailing : undefined,
     'text-decoration': g.textDecoration || undefined,
+    style: g.unkerned ? 'font-kerning:none' : undefined,
     direction: g.direction,
     'unicode-bidi': g.direction ? 'bidi-override' : undefined,
     textLength: fitWidth > 0 ? fitWidth : undefined,

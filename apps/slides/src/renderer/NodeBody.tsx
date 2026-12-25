@@ -381,6 +381,7 @@ export const NodeBody = React.memo(function NodeBody({
                   textDecoration={g.textDecoration}
                   rotation={g.rotation ?? 0}
                   letterSpacing={g.letterSpacing ?? 0}
+                  unkerned={g.unkerned}
                   fill={g.fill}
                   direction={g.direction ?? 'ltr'}
                   {...(g.stroke
@@ -786,6 +787,7 @@ export const NodeBody = React.memo(function NodeBody({
                 offsetX={g.offsetX ?? 0}
                 offsetY={g.offsetY ?? 0}
                 letterSpacing={g.letterSpacing ?? 0}
+                unkerned={g.unkerned}
                 fill={normalizeColor(shadeHex(shape.text!.extrusion!.color, 0.7))}
                 listening={false}
               />
@@ -823,6 +825,7 @@ export const NodeBody = React.memo(function NodeBody({
               offsetX={g.offsetX ?? 0}
               offsetY={g.offsetY ?? 0}
               letterSpacing={g.letterSpacing ?? 0}
+              unkerned={g.unkerned}
               fill={
                 shape.text?.extrusion
                   ? normalizeColor(shadeHex(shape.text.extrusion.color, 0.35))
@@ -865,6 +868,7 @@ export const NodeBody = React.memo(function NodeBody({
                 fontFamily={g.fontFamily}
                 fontStyle={g.fontStyle}
                 letterSpacing={g.letterSpacing ?? 0}
+                unkerned={g.unkerned}
                 fill={g.fill}
                 opacity={0.15}
                 listening={false}

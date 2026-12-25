@@ -35,6 +35,7 @@ import { TEMPLATE_FONTS } from '@genoffice/ui/template-fonts'
 import {
   OpentypeMetrics,
   HeuristicMetrics,
+  kernTableReader,
   type FontMetricsProvider,
   type OpentypeFontLike,
   type RunStyle,
@@ -48,6 +49,7 @@ import {
   complexScriptOf,
   type ShapedPrefFace,
   gtMeasure,
+  gtVersion,
 } from './shaped-metrics'
 import carlitoRegular from '@genoffice/ui/fonts/Carlito-Regular.ttf?asset'
 import carlitoBold from '@genoffice/ui/fonts/Carlito-Bold.ttf?asset'
@@ -1351,6 +1353,7 @@ function wrapSafeAdvance(font: OpentypeFontLike): OpentypeFontLike {
     ...(font.charToGlyphIndex
       ? { charToGlyphIndex: (ch: string) => font.charToGlyphIndex!(ch) }
       : {}),
+    kernValue: kernTableReader(font),
     getAdvanceWidth(text: string, fontSize: number, options?: { kerning?: boolean }): number {
       const kern = options?.kerning !== false
       let units = 0
@@ -1413,6 +1416,7 @@ function instantiateWeight(font: OpentypeFontLike, bold: boolean): OpentypeFontL
     ...(font.charToGlyphIndex
       ? { charToGlyphIndex: (ch: string) => font.charToGlyphIndex!(ch) }
       : {}),
+    kernValue: kernTableReader(font),
     getAdvanceWidth(text: string, fontSize: number): number {
       let units = 0
       for (const ch of text) {
@@ -1690,6 +1694,15 @@ export function createSystemFontMetrics(): FontMetricsProvider {
             lineGap: 0,
           }
         }
+        // It stands in for Calibri, whose `kern` table PowerPoint reads; its own pairs are
+        // the same ones, kept in GPOS
+        const face = raw.font as OpentypeRuntimeFont
+        if (face.charToGlyph && face.getKerningValue)
+          font = {
+            ...font,
+            kernValue: (left, right) =>
+              face.getKerningValue!(face.charToGlyph!(left), face.charToGlyph!(right)) || 0,
+          }
       }
       entry = {
         font,
@@ -1755,6 +1768,9 @@ export function createSystemFontMetrics(): FontMetricsProvider {
   }
   const provider: FontMetricsProvider = {
     metrics: (style) => inner.metrics(style),
+    kernPair: (left, right, style) => inner.kernPair(left, right, style),
+    covers: (char, style) => inner.covers(char, style),
+    widthsVersion: gtVersion,
     // Complex scripts (ligatures/contextual forms) prefer HarfBuzz shaped metrics — opentype's
     // per-glyph accumulation measures isolated forms, drifting from actual drawing; falls back
     // to the original path when not ready or no font

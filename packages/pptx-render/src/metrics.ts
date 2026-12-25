@@ -22,6 +22,8 @@ export interface RunStyle {
   italic: boolean
   /** Apply kern pairs when measuring (PowerPoint kerns only at fontSize ≥ rPr kern; default true) */
   kerning?: boolean
+  /** The step slide text is laid out in (px), see typesetWidth; absent = exact widths */
+  unitPx?: number
   /** CJK substitution script for a missing fontFamily (from run altLang/lang or the
    *  bucket @charset, PowerPoint semantics); overrides name-based classification */
   substScript?: 'ja' | 'ko' | 'sc' | 'tc'
@@ -66,6 +68,16 @@ export interface FontMetricsProvider {
   /** Advance width of a piece of text under this style (px). */
   measure(text: string, style: RunStyle): number
   /**
+   * What the face's own `kern` table adds between two characters (px); null when the face has
+   * no such table. PowerPoint for Windows reads no other kerning: a face that keeps its pairs
+   * in GPOS alone (Pretendard) is set unkerned. Unimplemented = the pairs `measure` applies.
+   */
+  kernPair?(left: string, right: string, style: RunStyle): number | null
+  /** Whether the style's face has a glyph for the character. Unimplemented = it has. */
+  covers?(char: string, style: RunStyle): boolean
+  /** Changes when a width asked for before may be different now (fonts arriving late). */
+  widthsVersion?(): number
+  /**
    * CSS font family actually used for drawing. When a missing font is substituted
    * by an installed one, return the substitute name so the renderer draws with the
    * same font file the metrics used (otherwise baked run x positions drift from the
@@ -107,6 +119,85 @@ export function graphemes(text: string): string[] {
   const out: string[] = []
   for (const s of SEGMENTER.segment(text)) out.push(s.segment)
   return out
+}
+
+// ── PowerPoint's text widths ─────────────────────────────────────────
+
+/** PowerPoint lays text out in steps of 1/576 inch. */
+export const LAYOUT_UNIT_PT = 0.125
+
+/** Scripts whose letters join or reorder: a word is not the sum of its letters. */
+const JOINING_RE =
+  /[\u0590-\u08ff\u0900-\u0dff\u0e00-\u0fff\u1000-\u109f\u1780-\u17ff\ufb1d-\ufdff\ufe70-\ufeff]/
+/** Every character is a cluster of its own: no need to ask the segmenter. */
+const SIMPLE_RE =
+  /^[\u0020-\u007e\u00a0-\u024f\u2010-\u2027\u2030-\u205e\u2190-\u21ff\u2460-\u27bf\u3001-\u3029\u3030-\u3098\u309b-\u33ff\u3400-\u9fff\uac00-\ud7a3\uff01-\uffe6]*$/
+
+const typesetCache = new WeakMap<
+  FontMetricsProvider,
+  { version: number; styles: Map<string, Map<string, number>> }
+>()
+
+function typesetWidths(style: RunStyle, metrics: FontMetricsProvider): Map<string, number> {
+  const version = metrics.widthsVersion?.() ?? 0
+  let entry = typesetCache.get(metrics)
+  if (!entry || entry.version !== version)
+    typesetCache.set(metrics, (entry = { version, styles: new Map() }))
+  const key = `${style.fontFamily}|${style.fontSizePx}|${style.unitPx}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}${style.latinOnly ? 1 : 0}|${style.substScript ?? ''}`
+  let widths = entry.styles.get(key)
+  if (!widths) entry.styles.set(key, (widths = new Map()))
+  return widths
+}
+
+/** Splits text into the pieces typesetWidth adds up; null for text that has to be shaped whole. */
+export function typesetPieces(text: string): string[] | null {
+  if (SIMPLE_RE.test(text)) return text.split('')
+  return JOINING_RE.test(text) ? null : graphemes(text)
+}
+
+/** What kerning adds between two neighbouring pieces, as `style` says. */
+export function typesetKern(
+  left: string,
+  right: string,
+  style: RunStyle,
+  metrics: FontMetricsProvider,
+): number {
+  if (style.kerning === false) return 0
+  if (metrics.kernPair) return metrics.kernPair(left, right, style) ?? 0
+  const k =
+    metrics.measure(left + right, style) -
+    metrics.measure(left, style) -
+    metrics.measure(right, style)
+  return Number.isFinite(k) && Math.abs(k) >= 1e-6 ? k : 0
+}
+
+/**
+ * Width of text on a slide. PowerPoint for Windows rounds the advance of every character to
+ * 1/576 inch and adds the kerning pairs as they are (measured on 16 families, 7..40pt: every
+ * line is within 0.02pt). Exact advances drift from it by up to 1pt in a 30-character line,
+ * which moves a line break wherever a word just fits. Without `unitPx` = `measure`.
+ */
+export function typesetWidth(text: string, style: RunStyle, metrics: FontMetricsProvider): number {
+  const unit = style.unitPx
+  if (!unit || !text) return metrics.measure(text, style)
+  const pieces = typesetPieces(text)
+  if (!pieces) return metrics.measure(text, style)
+  const widths = typesetWidths(style, metrics)
+  let plain: RunStyle | undefined
+  let w = 0
+  for (let i = 0; i < pieces.length; i++) {
+    const c = pieces[i]!
+    let a = widths.get(c)
+    if (a === undefined) {
+      plain ??= { ...style, kerning: false }
+      // the hair keeps an advance that is exactly half a step from rounding down
+      a = Math.round(metrics.measure(c, plain) / unit + 1e-6) * unit
+      widths.set(c, a)
+    }
+    w += a
+    if (i && style.kerning !== false) w += typesetKern(pieces[i - 1]!, c, style, metrics)
+  }
+  return w
 }
 
 // ── Heuristic fallback (deterministic, unit-testable) ───────────────
@@ -216,6 +307,30 @@ export interface OpentypeFontLike {
   getAdvanceWidth(text: string, fontSize: number, options?: { kerning?: boolean }): number
   /** Optional: char → glyph index (0 = missing glyph). Used for the missing-glyph heuristic fallback. */
   charToGlyphIndex?(char: string): number
+  /** The `kern` table as opentype.js reads it ("left,right" glyph indices → font units); empty without one */
+  kerningPairs?: Record<string, number>
+  /** What the `kern` table adds between two characters (font units); null without a table.
+   *  Unset = read from `kerningPairs`. */
+  kernValue?(left: string, right: string): number | null
+}
+
+const kernReaders = new WeakMap<object, (left: string, right: string) => number | null>()
+
+/** Reads a parsed font's own `kern` table; a font without one answers null for every pair. */
+export function kernTableReader(
+  font: OpentypeFontLike,
+): (left: string, right: string) => number | null {
+  let read = kernReaders.get(font)
+  if (!read) {
+    const pairs = font.kerningPairs
+    const index = font.charToGlyphIndex?.bind(font)
+    read =
+      pairs && index && Object.keys(pairs).length
+        ? (left, right) => pairs[`${index(left)},${index(right)}`] ?? 0
+        : () => null
+    kernReaders.set(font, read)
+  }
+  return read
 }
 
 /**
@@ -245,6 +360,18 @@ export class OpentypeMetrics implements FontMetricsProvider {
       lineHeight: ascent + descent,
       ...(lineGap > 0 ? { externalLeading: lineGap } : {}),
     }
+  }
+
+  kernPair(left: string, right: string, style: RunStyle): number | null {
+    const font = this.fontResolver(style)
+    if (!font) return null
+    const units = font.kernValue ? font.kernValue(left, right) : kernTableReader(font)(left, right)
+    return units === null ? null : (units / font.unitsPerEm) * style.fontSizePx
+  }
+
+  covers(char: string, style: RunStyle): boolean {
+    const font = this.fontResolver(style)
+    return !font?.charToGlyphIndex || font.charToGlyphIndex(char) !== 0
   }
 
   measure(text: string, style: RunStyle): number {

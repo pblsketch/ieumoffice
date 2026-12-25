@@ -160,6 +160,9 @@ const unitsCache = new Map<string, number>()
  */
 const gtCache = new Map<string, number>()
 const gtPending = new Set<string>()
+let gtStored = 0
+/** Grows whenever measured widths came in: widths asked for earlier were estimates. */
+export const gtVersion = (): number => gtStored
 // `face` names the file face a private/variable family resolved to (fonts.ts faceToken): the
 // family can move to another file while the app runs (embedded subset -> installed full font),
 // and a width measured on the old face would place the new face's glyphs on their neighbours
@@ -367,6 +370,7 @@ export async function refineComplexWidths(wc: {
     for (const [k, w] of Object.entries(widths)) {
       if (typeof w === 'number' && Number.isFinite(w)) {
         gtCache.set(k, w)
+        gtStored++
         added = true
       } else if (w !== 'stale') {
         gtPending.add(k) // family didn't resolve yet — retry next refine

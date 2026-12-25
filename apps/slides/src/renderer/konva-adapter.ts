@@ -1467,6 +1467,8 @@ export interface GlyphDraw {
   textDecoration: string // 'underline' / 'line-through' space-joined combination, '' = none
   /** Letter spacing (px/char, may be negative) — layout width already includes it; drawing must feed it to Konva too */
   letterSpacing?: number
+  /** The layout measured the run without kerning; the text node's `unkerned` attribute draws it so */
+  unkerned?: boolean
   /** Text outline (WordArt): stroke first then fill, so the stroke does not eat into glyph interiors */
   stroke?: string
   strokeWidth?: number
@@ -1737,12 +1739,9 @@ export function glyphToDraw(run: GlyphRun): GlyphDraw {
       .join(' '),
     ...((run.letterSpacingPx ?? 0) + (run.justifyExtraPx ?? 0)
       ? { letterSpacing: (run.letterSpacingPx ?? 0) + (run.justifyExtraPx ?? 0) }
-      : run.kerningOff && !run.rtl
-        ? // Kerning must stay off (fontSize below the rPr kern threshold): a negligible
-          // letterSpacing flips Konva into per-letter drawing, which never kerns —
-          // matching the unkerned measurement (canvas fillText would kern the string)
-          { letterSpacing: 1e-4 }
-        : {}),
+      : {}),
+    // measured without kerning, so drawn without it (canvas-kerning.ts)
+    ...(run.kerningOff && !run.rtl ? { unkerned: true } : {}),
     ...(run.outline
       ? {
           stroke: normalizeColor(run.outline.color),
