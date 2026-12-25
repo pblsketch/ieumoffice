@@ -135,7 +135,8 @@
 - **사람이 고친 번역**: 앱의 대역 보기에서 고친 블록은 서식 없는 글로 보관되고, `pdf translate`의 결과 파일(PDF·Markdown·EPUB)에 그 글 그대로 쓰인다. 출력 구조와 성공 `detail`의 모양은 바뀌지 않는다. 고친 블록은 `translated_blocks`에 든다.
 - **`pdf status`**: 출력 모양은 그대로다. `ai_read`와 `translations`만 보이고, 앱의 페이지 번역·AI 핵심 표시·개요의 작업 기록은 나오지 않는다. 쉬운 풀이도 보이지 않는다. 쉬운 풀이의 결과와 작업 기록은 `translations` 항목을 만들지 않고 어떤 수도 바꾸지 않는다(`epub status`도 같다). 페이지 번역은 번역 작업 기록(`job`)과 진행(`done_blocks`·`total_blocks`)을 바꾸지 않는다.
 - **결과 파일 위치**: `--out`이 없으면 원본 옆에 `〈원본 이름〉.〈언어 코드〉.〈확장자〉`로 쓴다. 형식이 하나면 `--out`이 그 파일이고, 여럿이면 `--out`은 형식마다 확장자를 붙일 기준 경로다. 이미 있으면 `--force`가 필요하다(기존 파일 규칙). 실행할 때는 보내기 전에 확인하고, 예상만 답할 때는 경고(`output_exists`)로만 알린다.
-- **PDF로 쓸 수 없는 경우**: 목표 언어가 `ar`, `he`, `hi`이거나 PDF가 암호화돼 있으면 `--format pdf`를 보내기 전에 거절한다. 종료 코드 1, `unsupported`, `detail.supported_formats: ["md", "epub"]`.
+- **PDF로 쓸 수 없는 경우**: 목표 언어가 `ar`, `he`, `hi`이거나, 암호화된 PDF의 보호를 결과에 다시 걸 수 없으면 `--format pdf`를 보내기 전에 거절한다. 종료 코드 1, `unsupported`, `detail.supported_formats: ["md", "epub"]`.
+- **암호화된 PDF**: `--format pdf`의 결과(`--bilingual` 포함)는 원본과 같은 암호로 열리고 같은 제한이 걸린다(결정 0276). 여는 암호가 있으면 지금처럼 `--password`로 준다. 사용자 암호와 소유자 암호를 모두 받는다. 전에는 암호화된 PDF의 `--format pdf`를 모두 거절했다. Markdown·EPUB 결과에는 암호가 없다. 출력 구조는 그대로다.
 - 번역할 글이 없는 범위(스캔 문서 등)는 종료 코드 1, `unsupported`이고 `pdf ai-read`를 먼저 권한다.
 - 결과 파일을 쓰지 못하면 작업 기록은 `stopped`, `last_error: "output-write-failed"`가 된다. 보관된 번역은 남는다.
 

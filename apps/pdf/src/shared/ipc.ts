@@ -1665,6 +1665,8 @@ export type PdfStructureErrorCode =
   | 'not-available'
   | 'process-exited'
   | 'store-write-failed'
+  /** the source's password and restrictions could not be put on the result: nothing was written */
+  | 'protection-not-kept'
   | 'failed'
 
 export interface PdfStructureFailure {
@@ -2155,8 +2157,9 @@ export interface PdfApi {
     end: number,
   ): Promise<{ data: Uint8Array; fileSize: number }>
   /** Open a password-protected document for editing: plain bytes, the /P the file
-      carried, whether a password was needed at all (false: owner-only file) and
-      which password opened it (the owner's ignores the /P limits) */
+      carried, whether a password was needed at all (false: owner-only file),
+      which password opened it (the owner's ignores the /P limits) and whether
+      a rewritten copy can carry the same protection (a translated PDF) */
   decryptPdf(
     bytes: Uint8Array,
     password: string,
@@ -2167,6 +2170,7 @@ export interface PdfApi {
         permissions: PdfPermissions
         neededPassword: boolean
         unlockedAs: 'user' | 'owner'
+        relockable: boolean
       }
     | { ok: false; reason: 'wrong-password' | string }
   >

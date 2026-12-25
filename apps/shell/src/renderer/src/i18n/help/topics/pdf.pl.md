@@ -11,7 +11,7 @@ Edytor PDF ma pięć kart na wstążce: **Narzędzia główne / Adnotacje / Edyc
 - Obracanie: dla jednej strony lub wszystkich z menu Strony; obroty są zapisywane w pliku przy zapisie.
 - Wyszukiwanie: ctrl+F na pełnym tekście z podświetleniem wszystkich trafień.
 - Zamiana: kliknij strzałkę po lewej stronie paska wyszukiwania lub naciśnij ctrl+H, aby otworzyć wiersz zamiany. **Zamień** zmienia bieżące wystąpienie, a **Zamień wszystko** cały dokument; wystarczy jedno cofnięcie. Jeśli nowy tekst ma inną długość, reszta wiersza się przesuwa, ale nic nie przechodzi do następnego wiersza. Wynik podaje strony, na których wiersz może wyjść poza obszar tekstu lub zasłonić sąsiedni tekst. Słowa na zeskanowanych obrazach nie są zamieniane.
-- Zaszyfrowane pliki PDF: otwiera je monit o haśle (we własnym małym oknie); hasło jest używane tylko w tej sesji. Taki dokument można edytować i zapisywać; zapis zachowuje hasło. **Adnotacje → Chroń** ustawia, zmienia lub usuwa hasło oraz to, co wolno czytelnikom.
+- Zaszyfrowane pliki PDF: otwiera je monit o haśle (we własnym małym oknie); hasło jest używane tylko w tej sesji. Taki dokument można edytować i zapisywać; zapis zachowuje hasło. PDF przetłumaczony poleceniem **Tłumaczenie dokumentu** zachowuje to samo hasło i ograniczenia; pliki Markdown i EPUB nie mają hasła. **Adnotacje → Chroń** ustawia, zmienia lub usuwa hasło oraz to, co wolno czytelnikom.
 - Na karcie **Widok** wybierz **Prezentuj** lub naciśnij F5, aby rozpocząć od pierwszej strony na pełnym ekranie. Ctrl+F5 rozpoczyna od bieżącej strony. Klawisze Page Up i Page Down przechodzą do poprzedniej i następnej strony. Naciśnij Esc, aby zakończyć.
 
 ## Zaznaczanie tekstu i oznaczanie (Adnotacje)

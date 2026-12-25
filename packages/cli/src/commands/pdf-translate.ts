@@ -29,7 +29,12 @@ import {
 } from '../../../pdf-structure/src'
 import type { JobRecordInput, ResultStore } from '../../../pdf-structure/src/store'
 import { flagBool, flagString, type ParsedArgs } from '../args'
-import { writeEpubFile, writeMarkdownFile, writeTranslatedPdfFile } from '../formats/pdf-outputs'
+import {
+  assertProtectionKept,
+  writeEpubFile,
+  writeMarkdownFile,
+  writeTranslatedPdfFile,
+} from '../formats/pdf-outputs'
 import {
   documentHash,
   documentTree,
@@ -149,14 +154,7 @@ export async function pdfTranslate(
   const password = flagString(args, 'password')
   const bytes = readInput(path)
   const facts = await pdfFacts(bytes, password)
-  if (formats.includes('pdf') && facts.encrypted) {
-    throw new CliError(
-      EXIT.usage,
-      'the PDF is encrypted: a translated PDF cannot be written into it; nothing was sent',
-      { supported_formats: ['md', 'epub'] },
-      { reason: 'unsupported', suggestion: 'pass --format md,epub' },
-    )
-  }
+  if (formats.includes('pdf') && facts.encrypted) await assertProtectionKept(bytes, password)
   const spec = flagString(args, 'pages')
   const pages = spec === undefined ? undefined : parsePageList(spec, facts.pages)
   const force = flagBool(args, 'force')
@@ -353,6 +351,7 @@ async function finish(o: FinishInput): Promise<CommandResult> {
       if (format === 'pdf') {
         writeback = await writeTranslatedPdfFile(
           o.bytes,
+          o.source.password,
           o.tree,
           translated,
           out,
