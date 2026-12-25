@@ -268,4 +268,11 @@ export const ar = {
   appStatusMergeUnsupported:
     'لا يمكن دمج هذه الأشكال (تُستثنى الخطوط والصور والجداول والمخططات وبعض الأشكال)',
   appStatusMergeEmpty: 'لم يتبقَّ شيء بعد الدمج (الأشكال لا تتداخل)',
+  appLangTitle: 'اللغة',
+  appLangScopeDocument: 'المستند',
+  appLangScopeSlide: 'الشريحة',
+  appLangScopeSelected: 'الكائنات المحددة',
+  appLangNote:
+    'يقسم PowerPoint الأسطر وفق لغة النص. إذا انقسمت الكلمات الكورية في نهاية السطر، فاضبط اللغة على الكورية.',
+  appLangNoText: 'لا يوجد نص لتعيين لغته',
 } satisfies Record<keyof typeof zh, string>

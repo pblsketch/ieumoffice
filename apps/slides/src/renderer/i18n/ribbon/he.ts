@@ -351,6 +351,7 @@ export const he = {
   ribbonAnimPaneTip: 'הצגה או הסתרה של חלונית ההנפשה (הצגת סדר, סידור מחדש, מחיקה)',
   ribbonAnimStart: 'התחלה:',
   ribbonAnimTriggerTip: 'הפעלה (בלחיצה / עם הקודמת / אחרי הקודמת)',
+  ribbonAnimTriggerOf: 'גורם מפעיל: {name}',
   ribbonAnimOnClick: 'בלחיצה',
   ribbonAnimWithPrev: 'עם הקודמת',
   ribbonAnimAfterPrev: 'אחרי הקודמת',

@@ -356,6 +356,7 @@ export const th = {
   ribbonAnimPaneTip: 'แสดง/ซ่อนบานหน้าต่างภาพเคลื่อนไหว (ดูลำดับ จัดเรียงใหม่ ลบ)',
   ribbonAnimStart: 'เริ่ม:',
   ribbonAnimTriggerTip: 'วิธีเริ่ม (เมื่อคลิก / พร้อมกับก่อนหน้า / หลังจากก่อนหน้า)',
+  ribbonAnimTriggerOf: 'ทริกเกอร์: {name}',
   ribbonAnimOnClick: 'เมื่อคลิก',
   ribbonAnimWithPrev: 'พร้อมกับก่อนหน้า',
   ribbonAnimAfterPrev: 'หลังจากก่อนหน้า',

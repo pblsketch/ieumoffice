@@ -364,6 +364,7 @@ export const hi = {
   ribbonAnimPaneTip: 'एनिमेशन फलक दिखाएँ या छिपाएँ (क्रम देखें, पुनर्व्यवस्थित करें, हटाएँ)',
   ribbonAnimStart: 'प्रारंभ:',
   ribbonAnimTriggerTip: 'ट्रिगर (क्लिक पर / पिछले के साथ / पिछले के बाद)',
+  ribbonAnimTriggerOf: 'ट्रिगर: {name}',
   ribbonAnimOnClick: 'क्लिक पर',
   ribbonAnimWithPrev: 'पिछले के साथ',
   ribbonAnimAfterPrev: 'पिछले के बाद',

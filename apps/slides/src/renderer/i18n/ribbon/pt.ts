@@ -365,6 +365,7 @@ export const pt = {
   ribbonAnimPaneTip: 'Mostrar ou ocultar o painel de animação (ver ordem, reordenar, excluir)',
   ribbonAnimStart: 'Início:',
   ribbonAnimTriggerTip: 'Disparo (ao clicar / com a anterior / após a anterior)',
+  ribbonAnimTriggerOf: 'Disparador: {name}',
   ribbonAnimOnClick: 'Ao Clicar',
   ribbonAnimWithPrev: 'Com a Anterior',
   ribbonAnimAfterPrev: 'Após a Anterior',

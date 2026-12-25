@@ -5704,6 +5704,12 @@ body.vib .slide-list {
   border-left-color: var(--slides-anim-media);
 }
 
+.anim-trigger-head {
+  padding: 8px 4px 2px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
 .anim-row-no {
   width: 16px;
   text-align: right;
@@ -8274,6 +8280,14 @@ body.show-curtain::after {
   margin: 4px 0 0;
   font-size: 12px;
   color: var(--danger);
+}
+
+/* what a dialog's choice does, under its fields (Language) */
+.modal .dlg-help {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 /* Override .modal label / .modal input full-row styles: checkbox/radio rows lay out inline */

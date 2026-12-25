@@ -100,6 +100,7 @@ import type {
   EditConnectorEndpointsOp,
   SetShapeGeometryOp,
   SetElementFontOp,
+  SetTextLanguageOp,
   SetElementParagraphFormatOp,
   FindReplaceOp,
   SetSlideLayoutOp,
@@ -262,6 +263,7 @@ const api: SlidesApi = {
     ipcRenderer.invoke('slides:local-page-generate', op),
   editText: (op: EditTextOp) => ipcRenderer.invoke('slides:edit-text', op),
   setElementFont: (op: SetElementFontOp) => ipcRenderer.invoke('slides:set-element-font', op),
+  setTextLanguage: (op: SetTextLanguageOp) => ipcRenderer.invoke('slides:set-text-language', op),
   setElementParagraphFormat: (op: SetElementParagraphFormatOp) =>
     ipcRenderer.invoke('slides:set-element-paragraph-format', op),
   findReplace: (op: FindReplaceOp) => ipcRenderer.invoke('slides:find-replace', op),

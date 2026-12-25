@@ -277,4 +277,11 @@ export const ru = {
   appStatusMergeUnsupported:
     'Эти фигуры нельзя объединить (линии, рисунки, таблицы, диаграммы и некоторые фигуры не учитываются)',
   appStatusMergeEmpty: 'После объединения ничего не осталось (фигуры не перекрываются)',
+  appLangTitle: 'Язык',
+  appLangScopeDocument: 'Документ',
+  appLangScopeSlide: 'Слайд',
+  appLangScopeSelected: 'Выбранные объекты',
+  appLangNote:
+    'PowerPoint переносит строки по правилам языка текста. Если корейские слова разрываются в конце строки, выберите корейский язык.',
+  appLangNoText: 'Нет текста, для которого можно задать язык',
 } satisfies Record<keyof typeof zh, string>

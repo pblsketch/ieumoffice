@@ -3,6 +3,7 @@
  * Single click selects, double click applies directly; OK calls back onConfirm.
  */
 import { useState, type ReactNode } from 'react'
+import type { ChartStyleInfo } from '@genoffice/pptx-render'
 import type { ChartPresetDef } from '../insert-presets'
 import { useI18n, type StringKey } from '../i18n/locale'
 import { useModalDialog } from './modal-dialog'
@@ -24,6 +25,15 @@ const KINDS: Array<{ kind: ChartKind; label: StringKey }> = [
   { kind: 'radar', label: 'ribbonChartKindRadar' },
   { kind: 'comboBarLine', label: 'ribbonChartKindCombo' },
 ]
+
+/** The dialog's entry a chart is; undefined for a type it has no card for (a funnel, a treemap, …). */
+export function chartDialogKind(
+  info: Pick<ChartStyleInfo, 'kind' | 'presetKind'> | null | undefined,
+): ChartKind | undefined {
+  return (
+    KINDS.find((k) => k.kind === info?.presetKind) ?? KINDS.find((k) => k.kind === info?.kind)
+  )?.kind
+}
 
 const C1 = '#4472C4'
 const C2 = '#ED7D31'
@@ -300,7 +310,7 @@ interface Props {
 export function ChartTypeDialog({ current, onConfirm, onClose }: Props) {
   const { t } = useI18n()
   const { titleId, dialogProps } = useModalDialog(onClose)
-  const [selected, setSelected] = useState<ChartKind>(current ?? 'bar')
+  const [selected, setSelected] = useState(current)
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -323,7 +333,11 @@ export function ChartTypeDialog({ current, onConfirm, onClose }: Props) {
           <button className="btn-ghost" onClick={onClose}>
             {t('paneCancel')}
           </button>
-          <button className="btn-primary" onClick={() => onConfirm(selected)}>
+          <button
+            className="btn-primary"
+            disabled={!selected}
+            onClick={() => selected && onConfirm(selected)}
+          >
             {t('paneOk')}
           </button>
         </div>

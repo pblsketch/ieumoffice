@@ -368,6 +368,7 @@ export const nl = {
     'Het animatievenster weergeven of verbergen (volgorde bekijken, herschikken, verwijderen)',
   ribbonAnimStart: 'Starten:',
   ribbonAnimTriggerTip: 'Trigger (bij klikken / met vorige / na vorige)',
+  ribbonAnimTriggerOf: 'Trigger: {name}',
   ribbonAnimOnClick: 'Bij klikken',
   ribbonAnimWithPrev: 'Met vorige',
   ribbonAnimAfterPrev: 'Na vorige',

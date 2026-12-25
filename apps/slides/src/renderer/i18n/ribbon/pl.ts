@@ -367,6 +367,7 @@ export const pl = {
     'Pokaż lub ukryj okienko animacji (przeglądaj kolejność, zmieniaj kolejność, usuwaj)',
   ribbonAnimStart: 'Początek:',
   ribbonAnimTriggerTip: 'Wyzwalacz (przy kliknięciu / z poprzednią / po poprzedniej)',
+  ribbonAnimTriggerOf: 'Wyzwalacz: {name}',
   ribbonAnimOnClick: 'Przy kliknięciu',
   ribbonAnimWithPrev: 'Z poprzednią',
   ribbonAnimAfterPrev: 'Po poprzedniej',

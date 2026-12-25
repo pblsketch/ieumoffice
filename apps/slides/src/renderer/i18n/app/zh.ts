@@ -253,4 +253,10 @@ export const zh = {
   appStatusAnimPainted: '已应用动画',
   appStatusMergeUnsupported: '无法合并这些形状（线条、图片、表格、图表和部分形状除外）',
   appStatusMergeEmpty: '合并结果为空（形状没有重叠）',
+  appLangTitle: '语言',
+  appLangScopeDocument: '文档',
+  appLangScopeSlide: '幻灯片',
+  appLangScopeSelected: '所选对象',
+  appLangNote: 'PowerPoint 按文字的语言换行。如果韩文单词在行尾被拆开，请将语言设为韩语。',
+  appLangNoText: '没有可设置语言的文字',
 }

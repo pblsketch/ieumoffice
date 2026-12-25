@@ -16,7 +16,7 @@
 - 같은 입력과 같은 메트릭이면 어느 환경에서나 같은 RenderTree가 나와야 한다. 브라우저의 `measureText`에 기대지 않는다. Node 테스트에서 줄바꿈과 좌표를 고정할 수 있는 이유가 이것이다.
 - 기하 값은 전부 px이고, 뷰포트 배율과 중첩 그룹의 오프셋·배율이 이미 반영된 절대 좌표다. 정렬(문단 정렬, 세로 맞춤)도 글리프 좌표에 구워 넣는다. 그리는 쪽이 다시 계산할 것을 남기지 않는다.
 - 렌더 트리의 색은 문서 데이터다. UI 테마 값을 참조하지 않고, 밝은 테마와 어두운 테마에서 같은 결과를 낸다.
-- `pptx-engine`의 기본 진입점에서는 타입만 import한다. 실행 코드가 필요하면 하위 경로(`/table-grid`, `/identity`, `/background-promote`)로 가져온다. 이 패키지는 렌더러 번들에 들어가고, 엔진 기본 진입점은 `node:crypto` 같은 Node 전용 import를 끌고 온다.
+- `pptx-engine`의 기본 진입점에서는 타입만 import한다. 실행 코드가 필요하면 하위 경로(`/table-grid`, `/identity`, `/background-promote`, `/chart-subkind`)로 가져온다. 이 패키지는 렌더러 번들에 들어가고, 엔진 기본 진입점은 `node:crypto` 같은 Node 전용 import를 끌고 온다.
 - 같은 이유로 엔진의 상수를 가져오지 않고 복사해 둔 값이 있다. `DEFAULT_INSETS_EMU`는 엔진의 `DEFAULT_BODY_INSETS`와 같아야 하고 테스트가 이를 확인한다. 한쪽만 바꾸지 않는다.
 - 비정상 입력이 `NaN`으로 번지지 않게 한다. 좌표 변환 함수는 유한수가 아닌 입력에 0을 돌려주고, `makeViewport`는 크기가 0 이하이거나 유한수가 아니면 기본 슬라이드 크기(9144000×6858000 EMU)로, 목표 폭이 비정상이면 배율 1로 떨어진다.
 - 프로세스 수명 동안 남는 캐시에는 상한을 둔다. 이미지 DPI 캐시와 이미지 종횡비 캐시는 각각 256건이고, 넘치면 가장 오래된 항목부터 버린다. 키로 data URL 전체를 쥐고 있지 않는다(길이와 앞부분 해시만 쓴다).
@@ -37,9 +37,18 @@
 - 이미지 해상도 태그(PNG pHYs, JPEG 밀도)를 읽는 이유는 PowerPoint가 타일 채움의 한 칸 크기를 이 값으로 정하기 때문이다. 태그가 없으면 144dpi로 본다.
 - `bidi-js`에는 타입이 없다. 이 패키지의 소스를 직접 컴파일해 쓰는 소비자(`packages/ui`, Docs 렌더러)는 각자 선언 파일을 둔다.
 
+## 원본과 다른 점
+
+2026-12-25에 원본 `61b91fd`와 맞췄다(결정 0274). 남은 차이는 아래다.
+
+- **2014 차트 확장은 고치기 전까지 파일에 든 그림으로 그린다.** `build-slide.ts`의 `savedChartNode`가 그림을 `bgFill`로 넣고 나머지 그리기 요소를 비운다. 틀의 가로세로 비가 그림과 2% 넘게 다르면 직접 그린다. 시험: `tests/chartex-saved-picture.test.ts`.
+- **JPEG 크기는 `image-dpi.ts`의 `jpegSize` 하나로 읽는다.** 원본의 `imageAspect`는 표식 앞의 채움 바이트(`0xFF`)를 건너뛰지 않는다.
+- **PowerPoint와 견주는 시험**(`tests/ppt-parity.test.ts`)과 견본·정답은 우리 것이다.
+
 ## 테스트
 
-- `npm run test -w @genoffice/pptx-render`, 또는 패키지 폴더에서 `npx vitest run`. 이 패키지에는 픽스처 폴더가 없다. 일부 테스트가 `packages/pptx-engine/tests/fixtures/`의 pptx를 엔진으로 열어 쓰고, 나머지는 슬라이드 모델 객체를 직접 만든다. 글꼴 파일을 읽는 테스트는 없다. 정확한 메트릭 경로는 가짜 글꼴 객체로 검증한다.
+- `npm run test -w @genoffice/pptx-render`, 또는 패키지 폴더에서 `npx vitest run`. 이 패키지에는 픽스처 폴더가 없다. 일부 테스트가 `packages/pptx-engine/tests/fixtures/`의 pptx를 엔진으로 열어 쓰고, 나머지는 슬라이드 모델 객체를 직접 만든다. 글꼴 파일을 읽는 테스트는 `ppt-parity.test.ts` 하나이고 앱에 든 글꼴만 쓴다. 나머지는 정확한 메트릭 경로를 가짜 글꼴 객체로 검증한다.
 - vitest 별칭이 `pptx-engine`과 그 하위 경로를 소스로 묶는다. 문자열 별칭은 접두 치환이라 하위 경로를 패키지 이름보다 먼저 적어야 한다. 엔진의 새 하위 경로를 쓰면 별칭도 추가한다.
+- **PowerPoint와 견주는 시험**(`tests/ppt-parity.test.ts`)은 견본 글상자 771개의 줄 나눔과 자리를 PowerPoint가 준 정답과 맞댄다. 아직 다른 상자는 `tests/ppt-parity/known-gaps.json`에 있고 이 목록은 줄어들기만 한다. 글 배치를 바꾸면 이 시험부터 돌리고, 좋아졌으면 `UPDATE_PPT_PARITY=1`로 목록을 다시 쓴다. 정답을 다시 재는 법은 `tools/slides-parity/README.md`에 있다.
 - 레이아웃 규칙을 바꾸면 좌표·줄 수·넘침 수치를 숫자로 단언하는 사례를 넣고, 방어 코드를 바꾸면 비정상 입력이 유한한 결과로 끝나는지를 넣는다.
 - Windows에서 원본 코드 그대로도 실패하는 테스트는 없다.

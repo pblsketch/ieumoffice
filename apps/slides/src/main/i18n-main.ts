@@ -2381,3 +2381,9 @@ export const tMain = createI18n({
 /** Translate with the current UI language. */
 export const tm = (key: Parameters<typeof tMain>[1], params?: Parameters<typeof tMain>[2]) =>
   tMain(getUiLang(), key, params)
+
+/** The UI language as the full tag documents carry (ko → ko-KR): what a new deck is made in. */
+export const uiLangTag = (): string => {
+  const { language, region } = new Intl.Locale(getUiLang()).maximize()
+  return region ? `${language}-${region}` : language
+}

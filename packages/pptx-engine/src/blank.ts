@@ -5,6 +5,7 @@
  * exactly the same edit/save pipeline as opening a real file.
  */
 import JSZip from 'jszip'
+import { escapeXmlAttr } from './xml-utils'
 
 const XMLDECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n'
 const NS_A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
@@ -142,12 +143,25 @@ const THEME1 =
   `<a:fmtScheme name="Office">${fillStyles}${lnStyles}${effectStyles}${bgFillStyles}</a:fmtScheme>` +
   '</a:themeElements></a:theme>'
 
-/** Generate blank presentation bytes (16:9, one blank slide). */
-export async function createBlankPptx(): Promise<Uint8Array> {
+/**
+ * Generate blank presentation bytes (16:9, one blank slide). `lang` is the language the deck is
+ * made in: PowerPoint writes it on the default paragraph properties, and text typed later takes
+ * its language tags from there when its own characters do not say (see text-lang.ts).
+ */
+export async function createBlankPptx(opts: { lang?: string } = {}): Promise<Uint8Array> {
   const zip = new JSZip()
   zip.file('[Content_Types].xml', CONTENT_TYPES)
   zip.file('_rels/.rels', ROOT_RELS)
-  zip.file('ppt/presentation.xml', PRESENTATION)
+  zip.file(
+    'ppt/presentation.xml',
+    opts.lang
+      ? PRESENTATION.replace(
+          '</p:presentation>',
+          () =>
+            `<p:defaultTextStyle><a:defPPr><a:defRPr lang="${escapeXmlAttr(opts.lang!)}"/></a:defPPr></p:defaultTextStyle></p:presentation>`,
+        )
+      : PRESENTATION,
+  )
   zip.file('ppt/_rels/presentation.xml.rels', PRESENTATION_RELS)
   zip.file('ppt/slides/slide1.xml', BLANK_SLIDE_XML)
   zip.file('ppt/slides/_rels/slide1.xml.rels', SLIDE1_RELS)

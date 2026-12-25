@@ -279,4 +279,11 @@ export const ms = {
   appStatusMergeUnsupported:
     'Bentuk ini tidak boleh dicantumkan (garisan, gambar, jadual, carta dan sesetengah bentuk dikecualikan)',
   appStatusMergeEmpty: 'Tiada apa-apa yang tinggal selepas dicantumkan (bentuk tidak bertindih)',
+  appLangTitle: 'Bahasa',
+  appLangScopeDocument: 'Dokumen',
+  appLangScopeSlide: 'Slaid',
+  appLangScopeSelected: 'Objek dipilih',
+  appLangNote:
+    'PowerPoint memutuskan baris mengikut bahasa teks. Jika perkataan Korea terpisah di hujung baris, tetapkan bahasa kepada Korea.',
+  appLangNoText: 'Tiada teks untuk ditetapkan bahasanya',
 } satisfies Record<keyof typeof zh, string>

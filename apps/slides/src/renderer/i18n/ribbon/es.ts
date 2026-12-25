@@ -373,6 +373,7 @@ export const es = {
   ribbonAnimPaneTip: 'Mostrar u ocultar el panel de animación (ver orden, reordenar, eliminar)',
   ribbonAnimStart: 'Inicio:',
   ribbonAnimTriggerTip: 'Desencadenador (al hacer clic / con la anterior / después de la anterior)',
+  ribbonAnimTriggerOf: 'Desencadenador: {name}',
   ribbonAnimOnClick: 'Al hacer clic',
   ribbonAnimWithPrev: 'Con la anterior',
   ribbonAnimAfterPrev: 'Después de la anterior',

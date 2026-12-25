@@ -4,12 +4,12 @@
  * and written back wholesale (setAnimations overwrite-style); this only displays and sends back intents.
  */
 import React from 'react'
-import type { AnimEffectKind, AnimationItem } from '../../shared/ipc'
-import { animClassOf, animGalleryKind } from '../animation-play'
+import type { AnimationItem } from '../../shared/ipc'
+import { animClassOf, animGalleryKind, animStandIn } from '../animation-play'
 import { useI18n, type StringKey } from '../i18n/locale'
 import { IconSidebarCollapse } from './icons'
 
-const EFFECT_KEY: Record<AnimEffectKind, StringKey> = {
+const EFFECT_KEY: Record<ReturnType<typeof animStandIn>, StringKey> = {
   appear: 'paneAnimEffAppear',
   fade: 'paneAnimEffFade',
   flyIn: 'paneAnimEffFlyIn',
@@ -68,12 +68,20 @@ export function AnimationPane({
 }: Props) {
   const { t } = useI18n()
   // Step numbering: onClick increments; withPrev/afterPrev share the previous entry's number (0 = auto-play)
+  // an object's triggered effects count their own clicks, under that object's heading
   const stepNos: number[] = []
+  const heads: boolean[] = []
   let no = 0
-  for (const it of items) {
-    if (it.trigger === 'onClick') no++
+  items.forEach((it, i) => {
+    const head = it.triggerId != null && it.triggerId !== items[i - 1]?.triggerId
+    if (head) no = 0
+    if (it.trigger === 'onClick' || head) no++
     stepNos.push(no)
-  }
+    heads.push(head)
+  })
+  // a triggered effect trades places only with the ones on the same trigger
+  const canMove = (i: number, dir: -1 | 1) =>
+    !!items[i + dir] && items[i + dir]!.triggerId === items[i]!.triggerId
 
   return (
     <aside className="comments-pane anim-pane">
@@ -108,49 +116,57 @@ export function AnimationPane({
           </div>
         )}
         {items.map((it, i) => (
-          <div
-            key={i}
-            className={`anim-row anim-${animClassOf(it.effect)} ${selected === i ? 'selected' : ''}`}
-            onClick={() => onSelect(selected === i ? -1 : i)}
-            data-tip={`${t(TRIGGER_KEY[it.trigger])} · ${t('paneAnimSeconds', { sec: (it.durationMs / 1000).toFixed(2) })}${it.delayMs ? ` · ${t('paneAnimDelaySeconds', { sec: (it.delayMs / 1000).toFixed(2) })}` : ''}`}
-          >
-            <span className="anim-row-no">{stepNos[i] || ''}</span>
-            <span className="anim-row-trigger" data-tip={t(TRIGGER_KEY[it.trigger])}>
-              {TRIGGER_GLYPH[it.trigger]}
-            </span>
-            <span className="anim-row-main">
-              <span className="anim-row-effect">{t(EFFECT_KEY[animGalleryKind(it)])}</span>
-              <span className="anim-row-target">
-                {it.targetName}
-                {it.paragraph != null && ` · ${t('paneAnimParaN', { n: it.paragraph + 1 })}`}
+          <React.Fragment key={i}>
+            {heads[i] && (
+              <div className="anim-trigger-head">
+                {t('ribbonAnimTriggerOf', { name: it.triggerName ?? '' })}
+              </div>
+            )}
+            <div
+              className={`anim-row anim-${animClassOf(it.effect)} ${selected === i ? 'selected' : ''}`}
+              onClick={() => onSelect(selected === i ? -1 : i)}
+              data-tip={`${t(TRIGGER_KEY[it.trigger])} · ${t('paneAnimSeconds', { sec: (it.durationMs / 1000).toFixed(2) })}${it.delayMs ? ` · ${t('paneAnimDelaySeconds', { sec: (it.delayMs / 1000).toFixed(2) })}` : ''}`}
+            >
+              <span className="anim-row-no">{stepNos[i] || ''}</span>
+              <span className="anim-row-trigger" data-tip={t(TRIGGER_KEY[it.trigger])}>
+                {TRIGGER_GLYPH[it.trigger]}
               </span>
-            </span>
-            <span className="anim-row-actions" onClick={(e) => e.stopPropagation()}>
-              <button
-                disabled={i === 0}
-                data-tip={t('paneMoveUp')}
-                aria-label={t('paneMoveUp')}
-                onClick={() => onMove(i, -1)}
-              >
-                ▲
-              </button>
-              <button
-                disabled={i === items.length - 1}
-                data-tip={t('paneMoveDown')}
-                aria-label={t('paneMoveDown')}
-                onClick={() => onMove(i, 1)}
-              >
-                ▼
-              </button>
-              <button
-                data-tip={t('paneAnimDelete')}
-                aria-label={t('paneAnimDelete')}
-                onClick={() => onDelete(i)}
-              >
-                ✕
-              </button>
-            </span>
-          </div>
+              <span className="anim-row-main">
+                <span className="anim-row-effect">
+                  {t(EFFECT_KEY[animStandIn(animGalleryKind(it))])}
+                </span>
+                <span className="anim-row-target">
+                  {it.targetName}
+                  {it.paragraph != null && ` · ${t('paneAnimParaN', { n: it.paragraph + 1 })}`}
+                </span>
+              </span>
+              <span className="anim-row-actions" onClick={(e) => e.stopPropagation()}>
+                <button
+                  disabled={!canMove(i, -1)}
+                  data-tip={t('paneMoveUp')}
+                  aria-label={t('paneMoveUp')}
+                  onClick={() => onMove(i, -1)}
+                >
+                  ▲
+                </button>
+                <button
+                  disabled={!canMove(i, 1)}
+                  data-tip={t('paneMoveDown')}
+                  aria-label={t('paneMoveDown')}
+                  onClick={() => onMove(i, 1)}
+                >
+                  ▼
+                </button>
+                <button
+                  data-tip={t('paneAnimDelete')}
+                  aria-label={t('paneAnimDelete')}
+                  onClick={() => onDelete(i)}
+                >
+                  ✕
+                </button>
+              </span>
+            </div>
+          </React.Fragment>
         ))}
       </div>
     </aside>

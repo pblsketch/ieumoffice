@@ -282,4 +282,11 @@ export const pt = {
   appStatusMergeUnsupported:
     'Não é possível mesclar estas formas (linhas, imagens, tabelas, gráficos e algumas formas ficam de fora)',
   appStatusMergeEmpty: 'Nada sobrou após a mesclagem (as formas não se sobrepõem)',
+  appLangTitle: 'Idioma',
+  appLangScopeDocument: 'Documento',
+  appLangScopeSlide: 'Slide',
+  appLangScopeSelected: 'Objetos selecionados',
+  appLangNote:
+    'O PowerPoint quebra as linhas de acordo com o idioma do texto. Se palavras coreanas ficarem divididas no fim da linha, escolha coreano.',
+  appLangNoText: 'Não há texto para definir o idioma',
 } satisfies Record<keyof typeof zh, string>

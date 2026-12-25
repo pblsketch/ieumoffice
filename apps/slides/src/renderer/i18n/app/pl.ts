@@ -281,4 +281,11 @@ export const pl = {
   appStatusMergeUnsupported:
     'Nie można scalić tych kształtów (linie, obrazy, tabele, wykresy i niektóre kształty są pomijane)',
   appStatusMergeEmpty: 'Po scaleniu nic nie zostało (kształty nie nakładają się)',
+  appLangTitle: 'Język',
+  appLangScopeDocument: 'Dokument',
+  appLangScopeSlide: 'Slajd',
+  appLangScopeSelected: 'Zaznaczone obiekty',
+  appLangNote:
+    'PowerPoint dzieli wiersze według języka tekstu. Jeśli koreańskie słowa są rozdzielane na końcu wiersza, ustaw język koreański.',
+  appLangNoText: 'Brak tekstu, dla którego można ustawić język',
 } satisfies Record<keyof typeof zh, string>

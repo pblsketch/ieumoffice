@@ -272,4 +272,11 @@ export const cs = {
   appStatusMergeUnsupported:
     'Tyto obrazce nelze sloučit (čáry, obrázky, tabulky, grafy a některé obrazce jsou vynechány)',
   appStatusMergeEmpty: 'Po sloučení nic nezůstalo (obrazce se nepřekrývají)',
+  appLangTitle: 'Jazyk',
+  appLangScopeDocument: 'Dokument',
+  appLangScopeSlide: 'Snímek',
+  appLangScopeSelected: 'Vybrané objekty',
+  appLangNote:
+    'PowerPoint zalamuje řádky podle jazyka textu. Pokud se korejská slova dělí na konci řádku, nastavte korejštinu.',
+  appLangNoText: 'Není zde text, kterému by šlo nastavit jazyk',
 } satisfies Record<keyof typeof zh, string>
