@@ -55,6 +55,16 @@ export interface PcUniverSync {
   installFindRevealFix(runtime: UniverRuntime): () => void
   installWrapMeasureLifecycle(runtime: UniverRuntime): Disposable
   resolveRenderedSheetId(runtime: UniverRuntime): string | undefined
+  /** The cells a chart draws, edits included; `pendingFormula`: one has no result yet. */
+  readChartGrid(
+    state: LazyWorkbookState,
+    runtime: UniverRuntime,
+    sheetId: string,
+    rangeText: string,
+  ): Promise<{
+    readonly values: (string | number | boolean | null | undefined)[][]
+    readonly pendingFormula: boolean
+  }>
 }
 
 export interface PcLoadBudget {
@@ -94,6 +104,19 @@ export interface PcFormulaNewlineDisplay {
   installFormulaNewlineDisplay(runtime: UniverRuntime): Disposable
 }
 
+/** WorkbookVisuals.tsx `InstalledVisualFrame`: an object's cells and its box in sheet px. */
+export interface InstalledVisualFrame {
+  readonly visual: WorkbookFile['visuals'][number]
+  readonly fromRow: number
+  readonly fromColumn: number
+  readonly toRow: number
+  readonly toColumn: number
+  readonly marginX: number
+  readonly marginY: number
+  readonly width: number
+  readonly height: number
+}
+
 /** The read-only half of the desktop's picture layer (no editing callbacks are passed). */
 export interface PcWorkbookVisuals {
   installWorkbookVisuals(
@@ -101,6 +124,8 @@ export interface PcWorkbookVisuals {
     file: Pick<WorkbookFile, 'sessionId' | 'visuals'>,
     sheetId: string,
   ): Disposable[]
+  /** Where the last install for the sheet put each object. */
+  installedVisualFrames(sheetId: string): readonly InstalledVisualFrame[]
   installCellImages(
     runtime: UniverRuntime,
     sessionId: string,

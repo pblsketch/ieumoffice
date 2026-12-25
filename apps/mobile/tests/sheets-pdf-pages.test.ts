@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   pcPageBreakPreview,
   pcPrintHtml,
+  type PrintVisual,
   type PrintWorksheet,
 } from '../src/renderer/editors/sheets/pdf/pcPrintModules'
-import { pageBatches, planSheetPages } from '../src/renderer/editors/sheets/pdf/pageJob'
+import { planPageJob } from '../src/renderer/editors/sheets/pdf/pageJob'
 import {
   resolveEffectivePageSetup,
   type EffectivePageSetup,
@@ -78,6 +79,7 @@ function bothWays(
   setup: EffectivePageSetup,
   breaks: { rowBreaks: number[]; colBreaks: number[] } | null = null,
   batchPages = 3,
+  visuals: { visuals: PrintVisual[]; css: string } = { visuals: [], css: '' },
 ) {
   const desktop = pcPrintHtml.layoutSheetPrint(
     worksheet,
@@ -85,21 +87,21 @@ function bothWays(
     'Book',
     'Sheet1',
     new Map(),
-    { visuals: [], css: '' },
+    visuals,
     { breaks, now: NOW },
   )
   const desktopHtml = pcPrintHtml.assemblePrintHtml([desktop]).html
-  const plan = planSheetPages({ worksheet, setup, breaks })
-  const context = {
+  const plan = planPageJob({
     worksheet,
     setup,
+    breaks,
     fileName: 'Book',
     sheetName: 'Sheet1',
     pictures: new Map(),
+    visuals,
     now: NOW,
-    plan,
-  }
-  const phone = [...pageBatches(context, batchPages)]
+  })
+  const phone = [...plan.batches(batchPages)]
   return { desktop, desktopHtml, plan, phone }
 }
 
@@ -193,6 +195,90 @@ describe('sheet PDF pages on the phone', () => {
     expect(phone.flatMap((batch) => pageDivs(batch.html))).toEqual(pageDivs(desktopHtml))
   })
 
+  it('puts pictures on every page the desktop puts them on', () => {
+    const visual = (id: string, extra: Partial<PrintVisual>): PrintVisual => ({
+      id,
+      fromRow: 0,
+      fromColumn: 0,
+      toRow: 0,
+      toColumn: 0,
+      offsetXPx: 0,
+      offsetYPx: 0,
+      widthPx: 100,
+      heightPx: 100,
+      html: `<div class="xlsx-print-visual">${id}</div>`,
+      ...extra,
+    })
+    const visuals = {
+      visuals: [
+        visual('inside', { fromRow: 2, fromColumn: 2, offsetXPx: 7.3, offsetYPx: 3.1 }),
+        // Begins on the first page, goes on over the next ones.
+        visual('tall', { fromRow: 30, toRow: 120, fromColumn: 1, heightPx: 1900 }),
+        visual('wide', { fromRow: 8, fromColumn: 5, toColumn: 14, widthPx: 1300 }),
+        // Past the last cell with a value: the desktop's print area grows for it.
+        visual('beyond', { fromRow: 150, toRow: 156, fromColumn: 15, toColumn: 17 }),
+        // Its first row is hidden, so the desktop does not print it.
+        visual('hidden', { fromRow: 4 }),
+      ],
+      css: '.xlsx-image { width: 100%; }',
+    }
+    const worksheet = fakeWorksheet({
+      rows: 140,
+      columns: 12,
+      hiddenRows: new Set([4]),
+      rowHeight: (row) => (row % 7 === 0 ? 33 : 20),
+    })
+    const setups: Partial<EffectivePageSetup>[] = [
+      {},
+      { scale: 60, printHeadings: true, orientation: 'landscape' },
+      { printTitles: '1:2', printTitleColumns: 'A:A' },
+      { printAreas: ['B2:H60', 'A100:L140'] },
+    ]
+    for (const extra of setups) {
+      const { desktop, desktopHtml, plan, phone } = bothWays(
+        worksheet,
+        setupWith(extra),
+        null,
+        3,
+        visuals,
+      )
+      expect(plan.pages).toEqual(desktop.pages.map((record) => record.page))
+      expect(phone.flatMap((batch) => pageDivs(batch.html))).toEqual(pageDivs(desktopHtml))
+      expect(phone[0]?.html).toContain(visuals.css)
+      expect(desktopHtml).toContain('>tall<')
+      expect(desktopHtml).not.toContain('>hidden<')
+    }
+    const { desktopHtml } = bothWays(worksheet, setupWith({}), null, 3, visuals)
+    expect(pageDivs(desktopHtml).filter((page) => page.includes('>tall<')).length).toBeGreaterThan(
+      1,
+    )
+    expect(desktopHtml).toContain('>beyond<')
+  })
+
+  it('prints repeated titles on later pages as on the first', () => {
+    // A long title over empty cells, and a number, in rows and columns repeated on every page.
+    const worksheet = fakeWorksheet({
+      rows: 150,
+      columns: 16,
+      value: (row, column) => {
+        if (row === 0)
+          return column === 1 ? '여러 칸에 걸쳐 보이는 긴 제목' : column === 5 ? 2026 : ''
+        return column === 0 ? row : `가${row}-${column}`
+      },
+    })
+    const { desktopHtml, phone } = bothWays(
+      worksheet,
+      setupWith({ printTitles: '1:1', printTitleColumns: 'A:A' }),
+    )
+    const pages = phone.flatMap((batch) => pageDivs(batch.html))
+    expect(pages).toEqual(pageDivs(desktopHtml))
+    const titled = pages.filter((page) => page.includes('긴 제목'))
+    expect(titled.length).toBeGreaterThan(1)
+    const titleRow = (page: string) => /<thead>.*?<\/thead>/.exec(page)?.[0]
+    expect(titleRow(titled[1]!)).toContain('overflow:visible')
+    expect(new Set(titled.map(titleRow)).size).toBe(1)
+  })
+
   it('prints an empty sheet as one blank page, like the desktop', () => {
     const worksheet = fakeWorksheet({ rows: 0, columns: 0, value: () => '' })
     const { desktopHtml, plan, phone } = bothWays(worksheet, setupWith({}))
@@ -213,27 +299,27 @@ describe('sheet PDF pages on the phone', () => {
       }),
     ).toThrow(pcPrintHtml.PrintError)
     // ...the phone prints all of it, never reading more than one page at once.
-    const plan = planSheetPages({ worksheet, setup, breaks: null })
-    const context = {
+    const plan = planPageJob({
       worksheet,
       setup,
+      breaks: null,
       fileName: 'Book',
       sheetName: 'Sheet1',
       pictures: new Map(),
+      visuals: { visuals: [], css: '' },
       now: NOW,
-      plan,
-    }
+    })
     let pages = 0
     let nextRow = 0
     let largestBatchHtml = 0
-    for (const batch of pageBatches(context, 16)) {
+    for (const batch of plan.batches(16)) {
       largestBatchHtml = Math.max(largestBatchHtml, batch.html.length)
-      for (const record of batch.records) {
-        expect(record.page.rowStart).toBe(nextRow)
-        nextRow = record.page.rowEnd + 1
+      for (const page of batch.pages) {
+        expect(page.rowStart).toBe(nextRow)
+        nextRow = page.rowEnd + 1
         pages += 1
       }
-      expect(pageDivs(batch.html)).toHaveLength(batch.records.length)
+      expect(pageDivs(batch.html)).toHaveLength(batch.pages.length)
     }
     expect(nextRow).toBe(rows)
     expect(pages).toBe(plan.pages.length)

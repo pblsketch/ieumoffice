@@ -52,7 +52,10 @@ import {
   type GlyphPictureStyle,
 } from '../../shared/glyphPicture'
 import { clusters, type TextLine } from '../../shared/textLayer'
+import { PictureCovers, type Matrix, type Opacity } from './pictureCover'
+import { placePictures } from './placePictures'
 import { intersect, PageGround, type Box, type Rgba } from './textVisibility'
+import type { VisualText } from './visualStage'
 import { FaceResolver, fontFaceCss, parseFontFamilyList, type LoadedFace } from './fonts'
 
 const PX_TO_PT = 0.75
@@ -299,6 +302,8 @@ export class PrintFrame {
       await doc.fonts.ready
       if (doc.fonts.status === 'loaded') break
     }
+    // A picture's own size decides how it fits its box.
+    await Promise.all([...doc.images].map((image) => image.decode().catch(() => undefined)))
     return pages
   }
 
@@ -365,12 +370,18 @@ function unzoomContent(page: HTMLElement): void {
   content.style.height = `${clipBox.height / scale}px`
 }
 
+/** A picture in the PDF, and which parts of it can be seen through. */
+export interface SheetPicture {
+  readonly image: PDFImage
+  readonly opacity: Opacity
+}
+
 /** pdf-lib objects and counters shared by every page of one export. */
 export interface PdfSink {
   readonly pdf: PDFDocument
   readonly resolver: FaceResolver
   font(face: LoadedFace): Promise<PDFFont>
-  image(src: string): Promise<PDFImage | null>
+  image(src: string): Promise<SheetPicture | null>
   /** The picture of characters no bundled face has, null when the device cannot draw them. */
   glyphs(
     document: Document,
@@ -389,6 +400,7 @@ export async function drawPrintPage(
   pageElement: HTMLElement,
   paper: { widthIn: number; heightIn: number },
   sink: PdfSink,
+  pictureTexts?: ReadonlyMap<string, VisualText>,
 ): Promise<PDFPage> {
   const page = sink.pdf.addPage([paper.widthIn * 72, paper.heightIn * 72])
   const heightPt = paper.heightIn * 72
@@ -423,13 +435,19 @@ export async function drawPrintPage(
     height: paper.heightIn * CSS_PX_PER_IN,
   }
 
-  // Header and footer (outside the zoomed content).
-  for (const hf of pageElement.querySelectorAll<HTMLElement>(':scope > .hf')) {
-    await drawTextIn(hf, flat, paperBox, new PageGround())
-  }
-
+  const nothing = new PictureCovers([])
   const content = pageElement.querySelector<HTMLElement>(':scope > .content')
   const geometry = contentGeometry.get(pageElement)
+  // Header and footer (outside the zoomed content), over and under it in the markup's order.
+  const drawEdges = async (over: boolean) => {
+    for (const hf of pageElement.querySelectorAll<HTMLElement>(':scope > .hf')) {
+      const follows = Boolean(
+        content && content.compareDocumentPosition(hf) & Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      if (follows === over) await drawTextIn(hf, flat, paperBox, new PageGround(), nothing)
+    }
+  }
+  await drawEdges(false)
   if (content && geometry) {
     const contentRect = content.getBoundingClientRect()
     const mapping: Mapping = {
@@ -467,17 +485,37 @@ export async function drawPrintPage(
         texts.push({ cell, box: mapBox(rectOf(clipElement), mapping), style })
       }
     }
+    // Pictures lie over the cells. What they hide has to be known before the text is written.
+    const layer = content.querySelector<HTMLElement>('.ov')
+    const inPage = intersect(clipBox, paperBox)
+    const placed =
+      layer && inPage
+        ? await placePictures(layer, {
+            page,
+            toPage: matrixOf(mapping),
+            clip: inPage,
+            ground,
+            picture: (src) => sink.image(src),
+            text: (src) => pictureTexts?.get(src),
+            unseenText: (lines) => sink.unseenText(page, lines),
+          })
+        : null
+    const covers = placed ? new PictureCovers(placed.covers) : nothing
     // Text goes over the fills of every cell, as the browser paints it: a text that runs over
     // the empty cells beside it is not covered by their color.
     for (const { cell, box, style } of texts) {
       const inContent = intersect(box, clipBox)
       const shown = inContent && intersect(inContent, paperBox)
-      if (shown) await drawTextIn(cell, mapping, shown, ground, style)
+      if (shown) await drawTextIn(cell, mapping, shown, ground, covers, style)
     }
-    // Charts and pictures over the cells: the phone's PDF leaves them out (the grid shows pictures).
-    sink.stats.skippedVisuals += content.querySelectorAll('.pv').length
     ops.push(popGraphicsState())
+    if (placed) {
+      if (placed.operators) ops.push(placed.operators)
+      sink.stats.pictures += placed.drawn
+      sink.stats.skippedVisuals += placed.failed
+    }
   }
+  await drawEdges(true)
 
   // Encoded and compressed now: pdf-lib keeps pushed operators as objects
   // until save(), which for thousands of pages is gigabytes of heap.
@@ -491,6 +529,7 @@ export async function drawPrintPage(
     mapping: Mapping,
     clipBox: Box,
     ground: PageGround,
+    covers: PictureCovers,
     containerStyle?: CSSStyleDeclaration,
   ): Promise<void> {
     const view = container.ownerDocument.defaultView
@@ -511,7 +550,8 @@ export async function drawPrintPage(
       const parent = node.parentElement
       if (!parent) continue
       const style = view.getComputedStyle(parent)
-      await drawTextNode(node as Text, text, style, mapping, clipBox, ground, underline, strike)
+      const seen = (box: Box, color: Rgba) => visibility(box, color, clipBox, ground, covers)
+      await drawTextNode(node as Text, text, style, mapping, seen, underline, strike)
     }
     ops.push(popGraphicsState())
   }
@@ -521,8 +561,7 @@ export async function drawPrintPage(
     text: string,
     style: CSSStyleDeclaration,
     mapping: Mapping,
-    clipBox: Box,
-    ground: PageGround,
+    shows: (box: Box, color: Rgba) => 'all' | 'part' | 'none',
     underline: boolean,
     strike: boolean,
   ): Promise<void> {
@@ -548,7 +587,7 @@ export async function drawPrintPage(
       range.setEnd(node, end)
       return mapBox(boxOfRect(range.getBoundingClientRect()), mapping)
     }
-    const seen = (box: Box) => ground.shows(box, color, clipBox)
+    const seen = (box: Box) => shows(box, color)
     for (const line of textLines(node, text, style.whiteSpace, range)) {
       const runs = faceRuns(text, line.start, line.end, sink.resolver, families, bold)
       const parts = runs
@@ -687,7 +726,7 @@ export async function drawPrintPage(
   }
 
   async function drawPicture(image: HTMLImageElement, mapping: Mapping): Promise<void> {
-    const embedded = await sink.image(image.getAttribute('src') ?? '')
+    const embedded = (await sink.image(image.getAttribute('src') ?? ''))?.image
     if (!embedded) return
     const box = mapBox(rectOf(image), mapping)
     const name = page.node.newXObject('Image', embedded.ref)
@@ -707,6 +746,31 @@ export async function drawPrintPage(
     sink.stats.pictures += 1
   }
 }
+
+/** How much of text of `color` in `box` can be seen, cut to `clip` and under `covers`. */
+function visibility(
+  box: Box,
+  color: Rgba,
+  clip: Box,
+  ground: PageGround,
+  covers: PictureCovers,
+): 'all' | 'part' | 'none' {
+  const shown = ground.shows(box, color, clip)
+  const inside = shown === 'none' ? null : intersect(box, clip)
+  if (!inside) return 'none'
+  const hidden = covers.hides(inside)
+  return hidden === 'all' ? 'none' : hidden === 'part' ? 'part' : shown
+}
+
+/** `mapBox` as a matrix from layout px to page px. */
+const matrixOf = ({ originX, originY, scale, pageLeft, pageTop }: Mapping): Matrix => [
+  scale,
+  0,
+  0,
+  scale,
+  originX * (1 - scale) - pageLeft,
+  originY * (1 - scale) - pageTop,
+]
 
 const boxOfRect = (rect: DOMRect): Box => ({
   left: rect.left,

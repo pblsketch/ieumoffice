@@ -11,7 +11,11 @@ import {
   resolveEffectivePageSetup,
   type EffectivePageSetup,
 } from '../../sheets/src/renderer/print-settings'
-import type { PcPrintHtml, PrintWorksheet } from '../src/renderer/editors/sheets/pdf/pcPrintModules'
+import type {
+  PcPrintHtml,
+  PrintVisual,
+  PrintWorksheet,
+} from '../src/renderer/editors/sheets/pdf/pcPrintModules'
 import { BASE64, pageScript, pdfReader } from './helpers/pdfInChromium'
 
 // The desktop's print markup alone: pcPrintModules.ts would bring the whole grid along.
@@ -47,6 +51,8 @@ window.sheetPdf = async (html, paper) => {
 
 interface Stats {
   readonly missingGlyphs: number
+  readonly pictures: number
+  readonly skippedVisuals: number
 }
 
 declare global {
@@ -100,6 +106,35 @@ function sheetOf(
   return sheet as unknown as PrintWorksheet
 }
 
+/** The desktop's rules for a picture (apps/sheets/src/renderer/styles.css), as its snapshot has them. */
+const PICTURE_CSS = `
+.xlsx-print-visual { display: contents; }
+.xlsx-image { display: block; width: 100%; height: 100%; margin: 0; object-fit: contain; }
+.xlsx-image-crop { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
+.xlsx-image-crop img { position: absolute; display: block; max-width: none; }
+.xlsx-image-rotated { position: absolute; inset: 0; container-type: size; }
+.xlsx-image-rotated-inner { position: absolute; top: 50%; left: 50%; }
+`
+
+/** A picture over the cells at `left`, `top` px of the sheet, with the desktop's markup inside. */
+const picture = (
+  box: { left: number; top: number; width: number; height: number },
+  markup: string,
+): PrintVisual => ({
+  id: `p${box.left}-${box.top}`,
+  fromRow: 0,
+  fromColumn: 0,
+  // Grows the printed area the way the desktop does for a picture past the data.
+  toRow: Math.floor((box.top + box.height) / 24),
+  toColumn: 3,
+  offsetXPx: box.left,
+  offsetYPx: box.top,
+  widthPx: box.width,
+  heightPx: box.height,
+  html: `<div class="xlsx-print-visual" style="position:relative">${markup}</div>`,
+})
+const plain = (src: string, style = '') => `<img class="xlsx-image" style="${style}" src="${src}">`
+
 const squeeze = (text: string) => text.replace(/\s+/gu, '')
 const fill = (rgb: string) => ({ bg: { rgb } })
 const ink = (rgb: string) => ({ cl: { rgb } })
@@ -128,12 +163,15 @@ describe.skipIf(!existsSync(chromium.executablePath()))(
       name: string,
       sheet: PrintWorksheet,
       setup: Partial<EffectivePageSetup> = {},
+      visuals: readonly PrintVisual[] = [],
     ) {
       const document = pcPrintHtml.layoutSheetPrint(
         sheet,
         { ...resolveEffectivePageSetup({}, null, null), ...setup },
         'Book',
         'Sheet1',
+        new Map(),
+        { visuals, css: PICTURE_CSS },
       )
       const { html } = pcPrintHtml.assemblePrintHtml([document])
       const { pdf, stats } = await page.evaluate(
@@ -258,6 +296,177 @@ describe.skipIf(!existsSync(chromium.executablePath()))(
       expect(all).not.toContain('비밀')
       expect(all.match(/漢字/g)).toHaveLength(1)
       expect(painted).toBeGreaterThan(2000)
+    })
+
+    describe('with pictures over the cells', () => {
+      /** Pictures made in the page: one color, one with its right half see-through, four corners. */
+      const made = () =>
+        page.evaluate(() => {
+          const draw = (
+            type: string,
+            paint: (ctx: CanvasRenderingContext2D) => void,
+            [width, height] = [80, 80],
+          ) => {
+            const canvas = document.createElement('canvas')
+            canvas.width = width as number
+            canvas.height = height as number
+            paint(canvas.getContext('2d') as CanvasRenderingContext2D)
+            return canvas.toDataURL(type)
+          }
+          const fillAll = (color: string) => (ctx: CanvasRenderingContext2D) => {
+            ctx.fillStyle = color
+            ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+          }
+          return {
+            red: draw('image/png', fillAll('#ff0000')),
+            photo: draw('image/jpeg', fillAll('#0000ff')),
+            half: draw('image/png', (ctx) => {
+              ctx.fillStyle = '#ff0000'
+              ctx.fillRect(0, 0, 40, 80)
+            }),
+            ring: draw('image/png', (ctx) => {
+              ctx.strokeStyle = '#ff0000'
+              ctx.lineWidth = 6
+              ctx.strokeRect(5, 5, 70, 70)
+            }),
+            corners: draw('image/png', (ctx) => {
+              const colors = ['#ff0000', '#00ff00', '#0000ff', '#000000']
+              colors.forEach((color, at) => {
+                ctx.fillStyle = color
+                ctx.fillRect((at % 2) * 40, Math.floor(at / 2) * 40, 40, 40)
+              })
+            }),
+            webp: draw('image/webp', fillAll('#ff00ff')),
+          }
+        })
+
+      const setup = {
+        margins: { left: 0.5, right: 0.5, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 },
+      }
+      /** RGB of the PDF at sheet px (margins half an inch, PDF pixels two to a point). */
+      const colorAt = (
+        { pages }: { pages: { width: number; pixels: Uint8Array }[] },
+        left: number,
+        top: number,
+      ) => {
+        const sheet = pages[0]!
+        const at = (Math.round(72 + top * 1.5) * sheet.width + Math.round(72 + left * 1.5)) * 4
+        return [sheet.pixels[at + 2], sheet.pixels[at + 1], sheet.pixels[at]].map((channel) =>
+          Math.round((channel as number) / 51),
+        )
+      }
+      const RED = [5, 0, 0]
+      const GREEN = [0, 5, 0]
+      const BLUE = [0, 0, 5]
+      const WHITE = [5, 5, 5]
+
+      const rows = sheetOf(
+        [
+          ['첫줄덮인글', '둘째칸글'],
+          ['아랫줄글', '끝글'],
+        ],
+        { widths: [90, 90] },
+      )
+
+      it('leaves out text an opaque picture hides', async () => {
+        const { red, photo } = await made()
+        for (const src of [red, photo]) {
+          const result = await exported('hidden-by-picture', rows, setup, [
+            picture({ left: 0, top: 0, width: 88, height: 24 }, plain(src, 'object-fit:fill')),
+          ])
+          expect(result.html).toContain('첫줄덮인글')
+          expect(result.all).not.toMatch(/첫줄|덮인/)
+          for (const text of ['둘째칸글', '아랫줄글', '끝글']) expect(result.all).toContain(text)
+          expect(result.stats).toMatchObject({ pictures: 1, skippedVisuals: 0 })
+          expect(colorAt(result, 44, 12)).toEqual(src === red ? RED : BLUE)
+          expect(colorAt(result, 44, 40)).not.toEqual(RED)
+        }
+      })
+
+      it('keeps text that shows through a picture or beside its paint', async () => {
+        const { half, ring, red } = await made()
+        // A seal over a name: the name is seen inside the ring.
+        const seal = await exported('seal', rows, setup, [
+          picture({ left: 0, top: -30, width: 88, height: 88 }, plain(ring)),
+        ])
+        expect(seal.all).toContain('첫줄덮인글')
+        // Its left half is paint, its right half nothing.
+        const cut = await exported('half', rows, setup, [
+          picture({ left: 0, top: 0, width: 88, height: 24 }, plain(half, 'object-fit:fill')),
+        ])
+        expect(cut.all).not.toContain('첫줄')
+        expect(cut.all).toContain('인글')
+        const faint = await exported('faint', rows, setup, [
+          picture(
+            { left: 0, top: 0, width: 88, height: 24 },
+            plain(red, 'object-fit:fill;opacity:0.5'),
+          ),
+        ])
+        expect(faint.all).toContain('첫줄덮인글')
+        const [red5, green5, blue5] = colorAt(faint, 86, 3) as number[]
+        expect(red5).toBe(5)
+        expect([2, 3]).toContain(green5)
+        expect([2, 3]).toContain(blue5)
+      })
+
+      it('hides text that two pictures cover together', async () => {
+        const { red, photo } = await made()
+        const { all } = await exported('two', rows, setup, [
+          picture({ left: 0, top: 0, width: 37, height: 24 }, plain(red, 'object-fit:fill')),
+          picture({ left: 37, top: 0, width: 51, height: 24 }, plain(photo, 'object-fit:fill')),
+        ])
+        expect(all).not.toMatch(/[첫덮인]/)
+        expect(all).toContain('둘째칸글')
+      })
+
+      it('fits, crops and turns a picture as the desktop does', async () => {
+        const { red, corners, webp } = await made()
+        // Square picture in a wide box: white on both sides, and nothing hidden there.
+        const wide = await exported('contain', rows, setup, [
+          picture({ left: 0, top: 60, width: 200, height: 40 }, plain(red)),
+        ])
+        expect(colorAt(wide, 100, 80)).toEqual(RED)
+        expect(colorAt(wide, 60, 80)).toEqual(WHITE)
+        expect(colorAt(wide, 140, 80)).toEqual(WHITE)
+        // Only the right half of the picture, filling the box.
+        const cropped = await exported('crop', rows, setup, [
+          picture(
+            { left: 0, top: 60, width: 80, height: 80 },
+            `<span class="xlsx-image-crop"><img src="${corners}" style="width:200%;height:100%;left:-100%;top:0%"></span>`,
+          ),
+        ])
+        expect(colorAt(cropped, 10, 70)).toEqual(GREEN)
+        expect(colorAt(cropped, 70, 70)).toEqual(GREEN)
+        expect(colorAt(cropped, 10, 130)).toEqual([0, 0, 0])
+        expect(colorAt(cropped, 90, 70)).toEqual(WHITE)
+        // A quarter turn clockwise: top left goes to top right.
+        const turned = await exported('turned', rows, setup, [
+          picture(
+            { left: 0, top: 60, width: 80, height: 80 },
+            `<div class="xlsx-image-rotated"><div class="xlsx-image-rotated-inner" style="width:100cqw;height:100cqh;transform:translate(-50%, -50%) rotate(90deg)">${plain(corners)}</div></div>`,
+          ),
+        ])
+        expect(colorAt(turned, 60, 80)).toEqual(RED)
+        expect(colorAt(turned, 60, 120)).toEqual(GREEN)
+        expect(colorAt(turned, 20, 80)).toEqual(BLUE)
+        // A kind of file a PDF does not know.
+        const other = await exported('webp', rows, setup, [
+          picture({ left: 0, top: 60, width: 40, height: 40 }, plain(webp)),
+        ])
+        expect(colorAt(other, 20, 80)).toEqual([5, 0, 5])
+        expect(other.stats.pictures).toBe(1)
+      })
+
+      it('counts a picture it cannot read and goes on', async () => {
+        const { all, stats } = await exported('broken', rows, setup, [
+          picture(
+            { left: 0, top: 0, width: 88, height: 24 },
+            plain('data:image/png;base64,AAAA', 'object-fit:fill'),
+          ),
+        ])
+        expect(stats).toMatchObject({ pictures: 0, skippedVisuals: 1 })
+        expect(all).toContain('첫줄덮인글')
+      })
     })
 
     it('counts what the device cannot draw either, and still draws the rest', async () => {

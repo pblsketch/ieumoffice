@@ -2,8 +2,9 @@
 import type { PDFDocument, PDFFont, PDFImage } from 'pdf-lib'
 import { glyphPicture, type GlyphPicture } from '../../shared/glyphPicture'
 import type { TextLayerWriter } from '../../shared/textLayerPdf'
-import type { PdfSink } from './domToPdf'
+import type { PdfSink, SheetPicture } from './domToPdf'
 import { FaceResolver, type LoadedFace } from './fonts'
+import { opacityOf, SOLID } from './pictureCover'
 
 export function createSink(
   pdf: PDFDocument,
@@ -15,7 +16,7 @@ export function createSink(
     Promise<{ readonly image: PDFImage; readonly picture: GlyphPicture } | null>
   >()
   const fonts = new Map<LoadedFace, Promise<PDFFont>>()
-  const images = new Map<string, Promise<PDFImage | null>>()
+  const images = new Map<string, Promise<SheetPicture | null>>()
   return {
     pdf,
     resolver: new FaceResolver(faces),
@@ -51,7 +52,7 @@ export function createSink(
     image(src) {
       let image = images.get(src)
       if (!image) {
-        image = embedDataUrl(pdf, src)
+        image = embedPicture(pdf, src)
         images.set(src, image)
       }
       return image
@@ -59,13 +60,93 @@ export function createSink(
   }
 }
 
-async function embedDataUrl(pdf: PDFDocument, src: string): Promise<PDFImage | null> {
-  const match = /^data:(image\/(?:png|jpe?g));base64,(.*)$/i.exec(src)
-  if (!match) return null
-  const bytes = Uint8Array.from(atob(match[2] as string), (char) => char.charCodeAt(0))
+/** A picture's longest side when it has to be drawn anew, px. */
+const REDRAWN_SIDE = 4096
+/** Side at which a picture is searched for see-through parts, px. */
+const LOOKED_AT_SIDE = 1024
+
+async function embedPicture(pdf: PDFDocument, src: string): Promise<SheetPicture | null> {
+  if (!src) return null
   try {
-    return /png$/i.test(match[1] as string) ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes)
-  } catch {
+    const bytes = new Uint8Array(await (await fetch(src)).arrayBuffer())
+    if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+      // A PDF does not turn a photo by its camera's note; a browser does.
+      const image = jpegOrientation(bytes) === 1 ? await tried(pdf.embedJpg(bytes)) : null
+      if (image) return { image, opacity: SOLID }
+    }
+    const drawn = await loadedImage(src)
+    const look = drawnAt(drawn, LOOKED_AT_SIDE)
+    const { width, height } = look.canvas
+    const opacity = opacityOf(look.getImageData(0, 0, width, height).data, width, height)
+    look.canvas.width = look.canvas.height = 0
+    const isPng = bytes[0] === 0x89 && bytes[1] === 0x50
+    const image =
+      (isPng ? await tried(pdf.embedPng(bytes)) : null) ??
+      (await pdf.embedPng(await pngOf(drawnAt(drawn, REDRAWN_SIDE).canvas)))
+    return { image, opacity }
+  } catch (reason) {
+    console.warn('picture left out of the PDF', reason)
     return null
   }
+}
+
+const tried = (making: Promise<PDFImage>): Promise<PDFImage | null> => making.catch(() => null)
+
+async function loadedImage(src: string): Promise<HTMLImageElement> {
+  const image = new Image()
+  image.src = src
+  await image.decode()
+  return image
+}
+
+function drawnAt(image: HTMLImageElement, longest: number): CanvasRenderingContext2D {
+  // An SVG without a size of its own has none to tell.
+  const width = image.naturalWidth || 300
+  const height = image.naturalHeight || 150
+  const scale = Math.min(1, longest / Math.max(width, height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(width * scale))
+  canvas.height = Math.max(1, Math.round(height * scale))
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) throw new Error('Canvas 2D context unavailable')
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+  return ctx
+}
+
+async function pngOf(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+  canvas.width = canvas.height = 0
+  if (!blob) throw new Error('Failed to encode a picture')
+  return new Uint8Array(await blob.arrayBuffer())
+}
+
+/** The EXIF orientation of a JPEG, 1 (upright) when it has none. */
+export function jpegOrientation(bytes: Uint8Array): number {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  let at = 2
+  while (at + 4 <= bytes.length && bytes[at] === 0xff) {
+    const marker = bytes[at + 1]
+    // The picture itself starts here: no notes after it.
+    if (marker === 0xda) break
+    const size = view.getUint16(at + 2)
+    const exif = at + 4
+    if (marker === 0xe1 && exif + 14 <= bytes.length && view.getUint32(exif) === 0x45786966) {
+      const tiff = exif + 6
+      const little = view.getUint16(tiff) === 0x4949
+      const directory = tiff + view.getUint32(tiff + 4, little)
+      if (directory + 2 > bytes.length) return 1
+      const count = view.getUint16(directory, little)
+      for (let entry = 0; entry < count; entry += 1) {
+        const place = directory + 2 + entry * 12
+        if (place + 12 > bytes.length) return 1
+        if (view.getUint16(place, little) === 0x0112) {
+          const value = view.getUint16(place + 8, little)
+          return value >= 1 && value <= 8 ? value : 1
+        }
+      }
+      return 1
+    }
+    at += 2 + size
+  }
+  return 1
 }

@@ -8,14 +8,23 @@ import { build } from 'esbuild'
 
 const MOBILE = fileURLToPath(new URL('../../', import.meta.url))
 
-/** `entry` (TypeScript, paths from apps/mobile) as one script, font files as data URLs. */
-export async function pageScript(entry: string): Promise<string> {
+/**
+ * `entry` (TypeScript, paths from apps/mobile) as one script, font files as data URLs.
+ * `modules`: contents to use for modules of these names instead of their files (paths from
+ * apps/mobile too); for the ones that only Vite can read (`import.meta.glob`).
+ */
+export async function pageScript(
+  entry: string,
+  modules: Readonly<Record<string, string>> = {},
+): Promise<string> {
   const bundle = await build({
     stdin: { contents: entry, resolveDir: MOBILE, loader: 'ts' },
     bundle: true,
     write: false,
     format: 'iife',
     define: { 'process.env.NODE_ENV': '"production"' },
+    jsx: 'automatic',
+    loader: { '.css': 'empty', '.png': 'dataurl', '.svg': 'dataurl', '.ttf': 'dataurl' },
     plugins: [
       {
         name: 'font-urls',
@@ -27,6 +36,23 @@ export async function pageScript(entry: string): Promise<string> {
           setup.onLoad({ filter: /.*/, namespace: 'font-url' }, (args) => ({
             contents: readFileSync(args.path),
             loader: 'dataurl',
+          }))
+          setup.onResolve({ filter: /\?raw$/ }, (args) => ({
+            path: join(args.resolveDir, args.path.replace(/\?raw$/, '')),
+            namespace: 'raw',
+          }))
+          setup.onLoad({ filter: /.*/, namespace: 'raw' }, (args) => ({
+            contents: readFileSync(args.path),
+            loader: 'text',
+          }))
+          setup.onResolve({ filter: /.*/ }, (args) => {
+            const name = args.path.split('/').at(-1) as string
+            return name in modules ? { path: name, namespace: 'given' } : null
+          })
+          setup.onLoad({ filter: /.*/, namespace: 'given' }, (args) => ({
+            contents: modules[args.path] as string,
+            resolveDir: MOBILE,
+            loader: 'ts',
           }))
         },
       },

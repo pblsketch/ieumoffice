@@ -22,10 +22,10 @@ import {
   linesOf,
   markSpaces,
   readSvgGlyphs,
-  type PagePixels,
   type TextLine,
 } from './textLayer'
 import { PdfFileWriter } from './pdfFile'
+import { drawSvgOn, pixelsOf } from './svgCanvas'
 import { TextLayerWriter } from './textLayerPdf'
 
 /** A4 dimensions in PDF points (72 pt / inch). */
@@ -1104,30 +1104,6 @@ export async function renderSvgPageToJpeg(
   }
 }
 
-/** Draws `svg` over the whole canvas on white paper. */
-async function drawSvgOn(
-  canvas: HTMLCanvasElement,
-  svg: string,
-): Promise<CanvasRenderingContext2D> {
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas 2D context unavailable')
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }))
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image()
-      el.onload = () => resolve(el)
-      el.onerror = () => reject(new Error('Failed to decode SVG page image'))
-      el.src = url
-    })
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-  return ctx
-}
-
 /**
  * The text a person can see on the page picture `page` holds (textLayer.ts). A page whose
  * text cannot be checked against its picture goes out as the picture alone.
@@ -1141,11 +1117,6 @@ async function textOfPage(
   layout: string,
 ): Promise<readonly TextLine[]> {
   const { width, height } = page.canvas
-  const pixelsOf = (ctx: CanvasRenderingContext2D): PagePixels => ({
-    width,
-    height,
-    rows: (top, count) => ctx.getImageData(0, top, width, count).data,
-  })
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
