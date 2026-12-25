@@ -167,7 +167,14 @@ jobs:
       # tests/helpers/build-docx.ts); a diff here means the generator and the
       # committed fixtures have drifted apart.
       - name: Check committed fixtures match the generator
-        run: git diff --exit-code -- fixtures/generated
+        run: |
+          git diff --exit-code -- fixtures/generated
+          untracked=$(git ls-files --others --exclude-standard -- fixtures/generated)
+          if [ -n "$untracked" ]; then
+            echo "Untracked generated fixtures:"
+            echo "$untracked"
+            exit 1
+          fi
 
   # The unit-test suite, spread over runners. Each runner stays serial (TEST_JOBS=1):
   # `docs/operations.md` explains why the merge gate does not overlap suites on
@@ -376,4 +383,5 @@ jobs:
           path: |
             e2e/artifacts
             e2e/test-results
+            e2e/playwright-report
           retention-days: 7
