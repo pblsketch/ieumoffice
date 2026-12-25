@@ -19,6 +19,7 @@ Eine Sprachnotiz nimmt eine Besprechung, ein Interview oder einen Vortrag auf un
 | Sie arbeiten in einem anderen Tab, oder Sie schließen den Tab oder das Fenster und wählen **Weiter aufnehmen** | Sie läuft weiter. Die Schaltfläche **Aufnahme läuft** oben bringt Sie zurück.                                            |
 | Die App stürzt ab                                                                                              | Sie läuft weiter, und die App öffnet sich wieder.                                                                        |
 | Das Mikrofon wird abgezogen                                                                                    | Sie läuft mit einem anderen Mikrofon weiter, und Sie erfahren, mit welchem.                                              |
+| Vom Mikrofon kommt kein Ton                                                                                    | Sie läuft weiter, und Sie erfahren es. In diesem Hinweis können Sie ein anderes Mikrofon ausprobieren.                   |
 | Der Computer geht in den Ruhezustand, oder Sie klappen den Laptop zu                                           | Sie stoppt. Wacht der Computer innerhalb von 10 Minuten auf, geht sie von selbst weiter. Danach werden Sie erst gefragt. |
 | Der Computer wird heruntergefahren                                                                             | Sie endet. Was bis dahin aufgenommen wurde, bleibt erhalten.                                                             |
 | Der Datenträger ist voll                                                                                       | Sie wird gespeichert und endet. Vorher werden Sie gewarnt.                                                               |
@@ -28,6 +29,7 @@ Eine Sprachnotiz nimmt eine Besprechung, ein Interview oder einen Vortrag auf un
 - Beim ersten Mal werden Sie gefragt, ob die Sprachmodelle heruntergeladen werden sollen, etwa 500 MB. Danach geht es ohne Internet.
 - Es werden 14 Sprachen verstanden, darunter Englisch, Koreanisch, Japanisch und Chinesisch, und bis zu 8 Sprechende unterschieden.
 - Wie lange das dauert, hängt von Ihrem Computer ab. Sie können weiterarbeiten und den Text korrigieren, der schon da ist.
+- Ein Computer am Stromnetz mit genug freiem Arbeitsspeicher (insgesamt mindestens 16 GB) beginnt schon während der Aufnahme. So ist auch bei einer langen Aufnahme der Text bald nach dem Ende da.
 - Der Text ist nicht fehlerfrei. Namen, Zahlen und Stellen, an denen mehrere gleichzeitig sprechen, sind oft falsch. Drücken Sie auf die Zeit neben einem Absatz, um ab dort zu hören.
 
 ## Text und Sprechende korrigieren

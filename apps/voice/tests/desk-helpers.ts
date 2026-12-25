@@ -67,6 +67,10 @@ export class FakeSpeech implements SpeechForNotes {
   /** Runs that wait for a piece to be allowed. */
   private readonly waiting = new Set<() => void>()
 
+  /** Everything that was allowed has been heard, and more was asked for. */
+  get waits(): boolean {
+    return this.waiting.size > 0
+  }
   allow(pieces: number): void {
     this.allowed += pieces
     for (const wake of this.waiting) wake()
@@ -95,7 +99,7 @@ export class FakeSpeech implements SpeechForNotes {
     try {
       if (note.alike === 'only') return await onRecord({ kind: 'alike', groups: this.alike })
       if (note.known === 'nothing') await onRecord(heardStart(note.fromMs, MODELS))
-      if (note.known !== 'voices') {
+      if (note.known !== 'voices' && !note.grows) {
         onProgress?.({ step: 'voices', atMs: 0 })
         const stretches = Array.from({ length: Math.ceil(note.durationMs / 1_000) }, (_, i) => ({
           voice: this.voices === 1 ? 0 : (i % this.voices) + 1,

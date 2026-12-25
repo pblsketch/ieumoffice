@@ -19,6 +19,7 @@ Uma nota de voz grava uma reunião, uma entrevista ou uma aula e a transforma em
 | Você trabalha em outra aba, ou fecha a aba ou a janela e escolhe **Continuar a gravação** | Continua. O botão **Gravando** no alto leva você de volta.                                                    |
 | O aplicativo falha                                                                        | Continua, e o aplicativo abre de novo.                                                                        |
 | O microfone é desconectado                                                                | Continua com outro microfone e informa qual.                                                                  |
+| Nenhum som vem do microfone                                                               | Continua e avisa você. Nesse aviso você pode testar outro microfone.                                          |
 | O computador é suspenso ou você fecha o notebook                                          | Para. Se o computador voltar em até 10 minutos, ela recomeça sozinha. Depois disso, primeiro pergunta a você. |
 | O computador é desligado                                                                  | Termina. O que foi gravado até ali é mantido.                                                                 |
 | O disco fica cheio                                                                        | É salva e termina. Antes disso você recebe um aviso.                                                          |
@@ -28,6 +29,7 @@ Uma nota de voz grava uma reunião, uma entrevista ou uma aula e a transforma em
 - Na primeira vez, o aplicativo pergunta se deve baixar os modelos de fala, cerca de 500 MB. Depois disso, funciona sem internet.
 - Entende 14 idiomas, entre eles inglês, coreano, japonês e chinês, e distingue até 8 pessoas.
 - O tempo necessário depende do seu computador. Você pode continuar trabalhando e corrigir o texto que já apareceu.
+- Um computador ligado na tomada e com memória de sobra (16 GB ou mais no total) começa enquanto você ainda grava. Assim, mesmo uma gravação longa tem o texto logo depois de terminar.
 - O texto não é perfeito. Nomes, números e trechos em que várias pessoas falam ao mesmo tempo costumam sair errados. Pressione o horário ao lado de um parágrafo para ouvir a partir dali.
 
 ## Corrigir o texto e as pessoas

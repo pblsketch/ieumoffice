@@ -19,6 +19,7 @@ Una nota vocale registra una riunione, un'intervista o una lezione e la trasform
 | Lavori in un'altra scheda, oppure chiudi la scheda o la finestra e scegli **Continua a registrare** | Continua. Il pulsante **Registrazione in corso** in alto ti riporta lì.                               |
 | L'app si blocca                                                                                     | Continua, e l'app si riapre.                                                                          |
 | Il microfono viene scollegato                                                                       | Continua con un altro microfono e ti dice quale.                                                      |
+| Dal microfono non arriva suono                                                                      | Continua e ti avvisa. In quell’avviso puoi provare un altro microfono.                                |
 | Il computer va in sospensione o chiudi il portatile                                                 | Si ferma. Se il computer si riattiva entro 10 minuti, riprende da sola. Dopo, prima ti viene chiesto. |
 | Il computer si spegne                                                                               | Termina. Ciò che è stato registrato fino ad allora resta.                                             |
 | Il disco è pieno                                                                                    | Viene salvata e termina. Prima ricevi un avviso.                                                      |
@@ -28,6 +29,7 @@ Una nota vocale registra una riunione, un'intervista o una lezione e la trasform
 - La prima volta ti viene chiesto se scaricare i modelli vocali, circa 500 MB. Dopo funziona senza internet.
 - Capisce 14 lingue, tra cui inglese, coreano, giapponese e cinese, e distingue fino a 8 persone.
 - Il tempo necessario dipende dal tuo computer. Intanto puoi continuare a lavorare e correggere il testo già presente.
+- Un computer collegato alla corrente e con memoria libera a sufficienza (almeno 16 GB in tutto) comincia già durante la registrazione. Così anche una registrazione lunga ha il suo testo poco dopo la fine.
 - Il testo non è perfetto. Nomi, numeri e punti in cui più persone parlano insieme sono spesso sbagliati. Premi l'ora accanto a un paragrafo per ascoltare da lì.
 
 ## Correggere il testo e le persone

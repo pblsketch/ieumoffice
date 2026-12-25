@@ -260,6 +260,10 @@ export class RecordingDesk extends EventEmitter<DeskEvents> {
     return this.mine().recording.resume()
   }
 
+  pick(device: string): Promise<void> {
+    return this.mine().recording.pick(device)
+  }
+
   keepRecording(confirmFromMs: number): Promise<void> {
     return this.mine().recording.keepRecording(confirmFromMs)
   }

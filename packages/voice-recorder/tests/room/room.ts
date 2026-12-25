@@ -172,14 +172,26 @@ export class Room {
       .map((name) => join(dir, name))
   }
 
+  /** How much sound is in the files now, in milliseconds. */
+  lengthMs(files = this.files()): number {
+    return JSON.parse(this.tool('measure', files).toString()).durationMs
+  }
+
+  /** What they hold between two times, 16 numbers for each millisecond. */
+  sound(fromMs: number, toMs: number, files = this.files()): Int16Array {
+    const range = ['--from-ms', String(fromMs), '--to-ms', String(toMs)]
+    const bytes = this.tool('range', files, ...range)
+    return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length >> 1)
+  }
+
+  private tool(command: string, files: string[], ...rest: string[]): Buffer {
+    const ins = files.flatMap((file) => ['--in', file])
+    return execFileSync(TOOL, [command, ...ins, ...rest], { maxBuffer: 1 << 28 })
+  }
+
   /** What was recorded, found again in what was played. */
   stretches(files = this.files()): Stretch[] {
-    const ins = files.flatMap((file) => ['--in', file])
-    const measured = JSON.parse(execFileSync(TOOL, ['measure', ...ins], { encoding: 'utf8' }))
-    const to = ['--from-ms', '0', '--to-ms', String(measured.durationMs)]
-    const bytes = execFileSync(TOOL, ['range', ...ins, ...to], { maxBuffer: 1 << 28 })
-    const recorded = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length >> 1)
-    return stretches(recorded, playedSound(16_000))
+    return stretches(this.sound(0, this.lengthMs(files), files), playedSound(16_000))
   }
 
   /** The processes that know this room, by their command lines. */

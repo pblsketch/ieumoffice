@@ -225,6 +225,9 @@ const ai: EpubAiApi = {
   cancelToolCall: (callId) => ipcRenderer.invoke(AI_CHANNELS.toolCancel, callId),
   imageSearch: (query, maxResults) =>
     ipcRenderer.invoke(AI_CHANNELS.imageSearch, query, maxResults),
+  aiToolCapabilities: () => ipcRenderer.invoke(AI_CHANNELS.toolCapabilities),
+  generateImage: (op) => ipcRenderer.invoke(EPUB_CHANNELS.aiGenerateImage, op),
+  addPicture: (source) => ipcRenderer.invoke(EPUB_CHANNELS.addPicture, source),
 }
 
 const api: EpubApi = { ...core, ...translate, ...ai }

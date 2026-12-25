@@ -99,6 +99,9 @@ export const vi = {
   stays:
     'Ghi âm vẫn tiếp tục khi bạn làm việc ở thẻ khác. Dù ứng dụng bị treo, âm thanh đến lúc đó vẫn còn.',
   microphoneNow: 'Micrô đã thay đổi. Hiện là {name}.',
+  otherMicrophones: 'Thử micrô khác',
+  tryingMicrophone: 'Đang kiểm tra {name}. Hãy nói gì đó.',
+  silentToo: '{name} cũng không có âm thanh.',
   writingHere: 'Đang lưu vào máy tính này',
   notWriting: 'Không có âm thanh nào đang được lưu',
   freeSpace: 'Còn trống {size}',

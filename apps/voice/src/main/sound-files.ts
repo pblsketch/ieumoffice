@@ -96,12 +96,17 @@ interface Outputs {
   opus?: string
 }
 
+const roomOn = (dir: string): Promise<number> =>
+  statfs(dir).then(({ bavail, bsize }) => bavail * bsize)
+
 export class SoundFiles {
   constructor(
     private readonly folders: WorkFolders,
     /** `ieum-voice-tool` */
     private readonly program: string,
     private readonly decodeAac: DecodeAac,
+    /** Free bytes where this folder lies. */
+    private readonly room = roomOn,
   ) {}
 
   /** Rejects with an `OpenSoundError`, or with the reason of `signal`. Then nothing is left. */
@@ -192,6 +197,7 @@ export class SoundFiles {
     const info = await this.probe(place, signal)
     // The tool finds its way in these at once.
     if (info.format === 'ogg-opus') return place
+    await this.needRoom(0, segment.durationMs)
     // Under another name first: what is there under this one is whole.
     const half = this.folders.decodedSound(folder, randomUUID())
     try {
@@ -274,11 +280,11 @@ export class SoundFiles {
     return new Running(this.program, args, signal)
   }
 
+  /** A recording may be going on, and one that finds the disk full ends. */
   private async needRoom(bytes: number, durationMs: number): Promise<void> {
     await mkdir(this.folders.home, { recursive: true })
-    const { bavail, bsize } = await statfs(this.folders.home)
     const need = bytes + durationMs * SPEECH_BYTES_PER_MS + ROOM_TO_SPARE
-    if (bavail * bsize < need) throw new OpenSoundError('disk')
+    if ((await this.room(this.folders.home)) < need) throw new OpenSoundError('disk')
   }
 }
 

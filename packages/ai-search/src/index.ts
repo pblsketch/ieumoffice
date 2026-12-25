@@ -27,6 +27,7 @@ export * from './codex-image-subscription'
 export * from './antigravity-image-generator'
 export * from './antigravity-image-subscription'
 export * from './headless-ledger'
+export * from './subscription-settler'
 export * from './tool-capabilities'
 export * from './tool-routing'
 

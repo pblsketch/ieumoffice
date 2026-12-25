@@ -101,6 +101,9 @@ export const id = {
   stays:
     'Perekaman terus berjalan saat Anda bekerja di tab lain. Walaupun aplikasi mogok, suara sampai saat itu tetap ada.',
   microphoneNow: 'Mikrofon berganti. Sekarang {name}.',
+  otherMicrophones: 'Coba mikrofon lain',
+  tryingMicrophone: 'Memeriksa {name}. Katakan sesuatu.',
+  silentToo: 'Tidak ada suara dari {name} juga.',
   writingHere: 'Menyimpan ke komputer ini',
   notWriting: 'Tidak ada suara yang disimpan',
   freeSpace: '{size} kosong',

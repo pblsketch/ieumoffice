@@ -56,6 +56,7 @@ vi.mock('@genoffice/ai-search', () => ({
   registerCodexImageGenerator: () => {},
   createAntigravityImageGenerator: () => async () => null,
   registerAntigravityImageGenerator: () => {},
+  registerSubscriptionStatusSettler: () => {},
 }))
 vi.mock('@genoffice/ai-provider/subscription', () => ({
   ensureSubscriptionIpc: (_ipc: unknown, setup: Setup) => {
