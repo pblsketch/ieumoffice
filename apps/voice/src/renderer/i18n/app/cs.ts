@@ -99,6 +99,9 @@ export const cs = {
   stays:
     'Nahrávání pokračuje, i když pracujete na jiných kartách. I kdyby aplikace spadla, zvuk do té chvíle zůstane.',
   microphoneNow: 'Mikrofon se změnil. Teď je to {name}.',
+  otherMicrophones: 'Zkusit jiný mikrofon',
+  tryingMicrophone: 'Zkouší se {name}. Řekněte něco.',
+  silentToo: 'Ani z mikrofonu {name} nepřichází zvuk.',
   writingHere: 'Ukládá se do tohoto počítače',
   notWriting: 'Žádný zvuk se neukládá',
   freeSpace: 'Volné místo: {size}',

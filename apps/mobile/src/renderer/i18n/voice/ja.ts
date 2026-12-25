@@ -70,6 +70,9 @@ export const ja = {
   voiceNoticeNotRecording: '通話やほかのアプリがマイクを使っています。',
   voiceNoticeOpenApp: '録音を続けるには、アプリを開いたままにしてください。',
   voiceNoticeNoSound: 'マイクから音が入っていません。録音は続いています。',
+  voiceOtherMicrophones: '別のマイクを試す',
+  voiceTryingMicrophone: '{name} を確認しています。何か話してみてください。',
+  voiceSilentToo: '{name} からも音が入っていません。',
   voiceNoticeNoSpeech: '30分間、話し声がありませんでした。まだ録音していますか？',
   voiceNoticePausedLong: '録音を止めてから30分たちました。録音を続けますか、終了しますか？',
   voiceNoticeDiskLow:

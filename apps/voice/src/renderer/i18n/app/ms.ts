@@ -104,6 +104,9 @@ export const ms = {
   stays:
     'Rakaman diteruskan semasa anda bekerja dalam tab lain. Walaupun aplikasi ranap, bunyi sehingga ketika itu tetap ada.',
   microphoneNow: 'Mikrofon telah bertukar. Sekarang {name}.',
+  otherMicrophones: 'Cuba mikrofon lain',
+  tryingMicrophone: 'Memeriksa {name}. Sebut sesuatu.',
+  silentToo: 'Tiada bunyi daripada {name} juga.',
   writingHere: 'Menyimpan pada komputer ini',
   notWriting: 'Tiada bunyi yang disimpan',
   freeSpace: '{size} kosong',

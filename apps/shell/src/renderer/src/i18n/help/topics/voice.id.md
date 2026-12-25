@@ -19,6 +19,7 @@ Catatan suara merekam rapat, wawancara, atau kuliah dan mengubahnya menjadi teks
 | Anda bekerja di tab lain, atau menutup tab atau jendela dan memilih **Terus merekam** | Berlanjut. Tombol **Sedang merekam** di atas membawa Anda kembali.                                                |
 | Aplikasi mogok                                                                        | Berlanjut, dan aplikasi terbuka lagi.                                                                             |
 | Mikrofon terlepas                                                                     | Berlanjut dengan mikrofon lain, dan Anda diberi tahu yang mana.                                                   |
+| Tidak ada suara dari mikrofon                                                         | Terus berjalan, dan Anda diberi tahu. Di pemberitahuan itu Anda dapat mencoba mikrofon lain.                      |
 | Komputer tidur, atau Anda menutup laptop                                              | Berhenti. Jika komputer aktif lagi dalam 10 menit, perekaman berlanjut sendiri. Setelah itu, Anda ditanya dahulu. |
 | Komputer dimatikan                                                                    | Berakhir. Yang terekam sampai saat itu tetap ada.                                                                 |
 | Disk penuh                                                                            | Disimpan lalu berakhir. Sebelumnya Anda diberi peringatan.                                                        |
@@ -28,6 +29,7 @@ Catatan suara merekam rapat, wawancara, atau kuliah dan mengubahnya menjadi teks
 - Pada kali pertama, Anda ditanya apakah model ucapan akan diunduh, sekitar 500 MB. Setelah itu fitur ini berfungsi tanpa internet.
 - Ada 14 bahasa yang dipahami, di antaranya Inggris, Korea, Jepang, dan Mandarin, dan hingga 8 pembicara dibedakan.
 - Lamanya bergantung pada komputer Anda. Sementara itu Anda bisa terus bekerja dan memperbaiki teks yang sudah ada.
+- Komputer yang tersambung ke listrik dan memorinya masih longgar (total 16 GB atau lebih) sudah mulai selagi Anda merekam. Jadi, teks rekaman yang panjang pun muncul tak lama setelah selesai.
 - Teksnya tidak sempurna. Nama, angka, dan bagian saat beberapa orang berbicara bersamaan sering salah. Tekan waktu di samping paragraf untuk mendengarkan dari sana.
 
 ## Memperbaiki teks dan pembicara

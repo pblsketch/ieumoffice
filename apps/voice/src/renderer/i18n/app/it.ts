@@ -106,6 +106,9 @@ export const it = {
   stays:
     'La registrazione continua mentre lavori in altre schede. Anche se l’app si blocca, il suono fino a quel momento resta.',
   microphoneNow: 'Il microfono è cambiato. Ora è {name}.',
+  otherMicrophones: 'Prova un altro microfono',
+  tryingMicrophone: "Verifica di {name} in corso. Di' qualcosa.",
+  silentToo: 'Nemmeno da {name} arriva suono.',
   writingHere: 'Salvataggio su questo computer',
   notWriting: 'Nessun suono viene salvato',
   freeSpace: '{size} liberi',

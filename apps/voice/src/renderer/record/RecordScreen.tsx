@@ -7,6 +7,7 @@ import { Icon } from '../components/icons'
 import { watchComposing } from '../editor/composing'
 import { useI18n, type StringKey, type TFunc } from '../i18n/locale'
 import { NotePad, type PadParts } from './NotePad'
+import { OtherMicrophones } from './OtherMicrophones'
 import type { PadDesk } from './pad'
 import { Questions } from './Questions'
 import { Wave } from './Wave'
@@ -213,6 +214,12 @@ export function RecordScreen({ screen }: { screen: RecordingScreen }): ReactElem
                 <Button onClick={() => window.voiceApi.openMicrophoneSettings()}>
                   {t('openSettings')}
                 </Button>
+              )}
+              {notice.type === 'no-sound' && !trouble && (
+                <OtherMicrophones
+                  status={status}
+                  onPick={(device) => void order({ type: 'pick', device })}
+                />
               )}
             </section>
           )

@@ -70,6 +70,9 @@ export const en = {
   voiceNoticeNotRecording: 'A call or another app holds the microphone.',
   voiceNoticeOpenApp: 'Keep the app open to go on recording.',
   voiceNoticeNoSound: 'No sound comes from the microphone. Recording goes on.',
+  voiceOtherMicrophones: 'Try another microphone',
+  voiceTryingMicrophone: 'Checking {name}. Say something.',
+  voiceSilentToo: 'No sound comes from {name} either.',
   voiceNoticeNoSpeech: 'Nobody has spoken for 30 minutes. Are you still recording?',
   voiceNoticePausedLong:
     'The recording has been paused for 30 minutes. Go on recording, or finish?',

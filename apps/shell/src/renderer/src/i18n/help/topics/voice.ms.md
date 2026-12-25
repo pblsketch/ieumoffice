@@ -19,6 +19,7 @@ Nota suara merakam mesyuarat, temu bual atau kuliah dan menukarkannya kepada tek
 | Anda bekerja dalam tab lain, atau menutup tab atau tetingkap dan memilih **Teruskan rakaman** | Diteruskan. Butang **Sedang merakam** di atas membawa anda kembali.                                                     |
 | Aplikasi ranap                                                                                | Diteruskan, dan aplikasi dibuka semula.                                                                                 |
 | Mikrofon tercabut                                                                             | Diteruskan dengan mikrofon lain, dan anda diberitahu yang mana satu.                                                    |
+| Tiada bunyi daripada mikrofon                                                                 | Diteruskan, dan anda diberitahu. Dalam makluman itu anda boleh mencuba mikrofon lain.                                   |
 | Komputer tidur, atau anda menutup komputer riba                                               | Terhenti. Jika komputer aktif semula dalam masa 10 minit, rakaman bersambung sendiri. Selepas itu, anda ditanya dahulu. |
 | Komputer dimatikan                                                                            | Tamat. Apa yang dirakam sehingga ketika itu tetap ada.                                                                  |
 | Cakera penuh                                                                                  | Disimpan dan tamat. Anda diberi amaran sebelum itu.                                                                     |
@@ -28,6 +29,7 @@ Nota suara merakam mesyuarat, temu bual atau kuliah dan menukarkannya kepada tek
 - Pada kali pertama, anda ditanya sama ada hendak memuat turun model pertuturan, kira-kira 500 MB. Selepas itu ia berfungsi tanpa internet.
 - Sebanyak 14 bahasa difahami, antaranya Inggeris, Korea, Jepun dan Cina, dan sehingga 8 penutur dibezakan.
 - Tempoh yang diperlukan bergantung pada komputer anda. Sementara itu anda boleh terus bekerja dan membetulkan teks yang sudah ada.
+- Komputer yang disambungkan ke bekalan kuasa dan mempunyai memori lebihan (jumlah 16 GB atau lebih) sudah bermula semasa anda merakam. Jadi, teks rakaman yang panjang pun muncul tidak lama selepas tamat.
 - Teksnya tidak sempurna. Nama, nombor dan bahagian apabila beberapa orang bercakap serentak sering salah. Tekan masa di sebelah perenggan untuk mendengar dari situ.
 
 ## Membetulkan teks dan penutur

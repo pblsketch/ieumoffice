@@ -75,6 +75,9 @@ export const de = {
   voiceNoticeNotRecording: 'Ein Anruf oder eine andere App verwendet das Mikrofon.',
   voiceNoticeOpenApp: 'Lass die App offen, damit die Aufnahme weitergeht.',
   voiceNoticeNoSound: 'Vom Mikrofon kommt kein Ton. Die Aufnahme läuft weiter.',
+  voiceOtherMicrophones: 'Anderes Mikrofon ausprobieren',
+  voiceTryingMicrophone: '{name} wird geprüft. Sag etwas.',
+  voiceSilentToo: 'Auch von {name} kommt kein Ton.',
   voiceNoticeNoSpeech: 'Seit 30 Minuten hat niemand gesprochen. Nimmst du noch auf?',
   voiceNoticePausedLong: 'Die Aufnahme ist seit 30 Minuten pausiert. Fortsetzen oder beenden?',
   voiceNoticeDiskLow:

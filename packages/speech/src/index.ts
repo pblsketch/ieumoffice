@@ -1,4 +1,5 @@
 export { appSpeech, speechPlaces, type ElectronParts } from './app'
+export { canHearBeside } from './effort'
 export { SpeechError, type SpeechErrorCode } from './error'
 export {
   DIARIZE_MODEL,

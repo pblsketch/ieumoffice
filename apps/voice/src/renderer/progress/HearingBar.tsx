@@ -39,7 +39,10 @@ function Progress({
   )
 }
 
-const FAILED: Partial<Record<string, StringKey>> = { sound: 'failedSound' }
+const FAILED: Partial<Record<string, StringKey>> = {
+  sound: 'failedSound',
+  'no-space': 'modelNoSpace',
+}
 
 export function HearingBar({
   view,

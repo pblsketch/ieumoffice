@@ -7,13 +7,18 @@ export interface QueueOptions {
   signal: AbortSignal
   /** How many are ahead, at once and whenever it changes. 0: it is this one's turn. */
   onPlace?: (ahead: number) => void
+  /** Nobody waits for it: it only begins when the line is empty, and is ended for whoever comes. */
+  makesWay?: boolean
 }
 
 interface Waiting {
   go: () => void
   onPlace: (ahead: number) => void
   stop: AbortController
+  makesWay: boolean
 }
+
+const madeWay = () => new DOMException('something else is written down first', 'AbortError')
 
 export class SpeechQueue {
   /** The first one is running. */
@@ -23,13 +28,15 @@ export class SpeechQueue {
   /** Runs `work` when its turn comes. The next begins only when its promise has settled. */
   async add<T>(
     work: (signal: AbortSignal) => Promise<T>,
-    { signal, onPlace = () => {} }: QueueOptions,
+    { signal, onPlace = () => {}, makesWay = false }: QueueOptions,
   ): Promise<T> {
     signal.throwIfAborted()
+    if (makesWay && this.line.length > 0) throw madeWay()
     const stop = new AbortController()
     const pass = () => stop.abort(signal.reason)
     signal.addEventListener('abort', pass, { once: true })
-    const one: Waiting = { go: () => {}, onPlace, stop }
+    const one: Waiting = { go: () => {}, onPlace, stop, makesWay }
+    if (this.line[0]?.makesWay) this.line[0].stop.abort(madeWay())
     this.line.push(one)
     try {
       if (this.line[0] !== one) {
@@ -39,7 +46,7 @@ export class SpeechQueue {
             once: true,
           })
         })
-        onPlace(this.line.indexOf(one))
+        onPlace(this.ahead(one))
         await turn
       }
       onPlace(0)
@@ -61,11 +68,18 @@ export class SpeechQueue {
     await ended
   }
 
+  /** One that makes way is as good as gone. */
+  private ahead(one: Waiting): number {
+    return this.line.slice(0, this.line.indexOf(one)).filter(({ makesWay }) => !makesWay).length
+  }
+
   private leave(one: Waiting): void {
     const at = this.line.indexOf(one)
     this.line.splice(at, 1)
     if (at === 0) this.line[0]?.go()
-    for (let i = Math.max(at, 1); i < this.line.length; i++) this.line[i]!.onPlace(i)
+    if (!one.makesWay) {
+      for (const later of this.line.slice(Math.max(at, 1))) later.onPlace(this.ahead(later))
+    }
     if (this.line.length > 0) return
     for (const done of this.idle) done()
     this.idle = []

@@ -14,9 +14,10 @@ import {
 } from '@genoffice/voice-note'
 import { ALIKE_LIMIT_MS, alikeGroupsOf, alikePlan, PAUSE_MS } from './alike'
 import { SpeechError } from './error'
+import { Listener } from './listener'
 import type { Comparison, Sound, Work } from './messages'
 import { DIARIZE_MODEL, speechLanguage, TRANSCRIBE_MODEL, type SpeechModel } from './models'
-import { Hosts, type StartHost } from './process'
+import { Hosts, type Answer, type StartHost } from './process'
 import { SpeechQueue } from './queue'
 import { ModelStore, type Fetch } from './store'
 
@@ -55,6 +56,19 @@ export interface NoteToHear extends SoundToHear {
   alike?: 'first' | 'only'
   /** The voices an earlier run found, for `alike`. Without any there is nothing to look at. */
   stretches?: readonly Stretch[]
+  /** The name of a recording. What was heard of it with `grows` is found again by it. */
+  recording?: string
+  /**
+   * It is still being recorded, and more is to come behind `durationMs`. The words are heard as
+   * far as no later sound changes them. Who speaks is told only when all of it is there; until
+   * then a process of its own remembers what it heard, if the sound is there from its beginning.
+   * A run after the end goes on from both (`known: 'start'`) and gives what it would have given
+   * alone.
+   *
+   * Nobody waits for this. It does not begin while anything else is heard, and ends for
+   * whatever comes: with an `AbortError`, both times.
+   */
+  grows?: true
 }
 
 export interface HearOptions {
@@ -73,6 +87,7 @@ export class Speech {
   readonly models: ModelStore
   private readonly hosts: Hosts
   private readonly queue = new SpeechQueue()
+  private listener: Listener | null = null
 
   constructor(private readonly setup: SpeechSetup) {
     this.models = new ModelStore(setup.models, setup.olderModels, setup.fetch)
@@ -90,8 +105,8 @@ export class Speech {
   }
 
   /** Ends everything, also what waits. Resolves when no process is left. */
-  stopAll(): Promise<void> {
-    return this.queue.stopAll()
+  async stopAll(): Promise<void> {
+    await Promise.all([this.queue.stopAll(), this.listener?.close()])
   }
 
   /** Ends what may be using them, then deletes the models. */
@@ -111,11 +126,13 @@ export class Speech {
    */
   async hearNote(note: NoteToHear, options: HearNoteOptions): Promise<void> {
     const { signal, onPlace, onRecord, onProgress } = options
+    const { grows = false } = note
     this.needsEngine()
     const task = {
       ...this.taskFor(note, speechLanguage(note.language)),
       gaps: [...note.gaps],
       fromMs: note.fromMs,
+      grows,
     }
     await this.queue.add(
       async (turn) => {
@@ -126,20 +143,21 @@ export class Speech {
         let { stretches } = note
         const step = (name: 'voices' | 'words', model: SpeechModel) => {
           onProgress?.({ step: name, atMs: name === 'voices' ? 0 : note.fromMs })
-          return write.during(turn, (inStep) =>
-            this.hosts.run({ ...task, step: name, model: models.get(model)! }, inStep, (answer) => {
-              if (answer.kind === 'compared') return
-              if (answer.kind !== 'progress') write.add(answer)
-              if (answer.kind === 'voices') {
-                stretches = answer.stretches
-                return
-              }
-              onProgress?.({
-                step: name,
-                atMs: answer.kind === 'piece' ? answer.endMs : answer.atMs,
-              })
-            }),
-          )
+          const work = { ...task, step: name, model: models.get(model)! }
+          const onAnswer = (answer: Answer) => {
+            if (answer.kind === 'compared') return
+            if (answer.kind !== 'progress') write.add(answer)
+            if (answer.kind === 'voices') {
+              stretches = answer.stretches
+              return
+            }
+            onProgress?.({ step: name, atMs: answer.kind === 'piece' ? answer.endMs : answer.atMs })
+          }
+          return write.during(turn, (inStep) => {
+            if (name === 'words') return this.hosts.run(work, inStep, onAnswer)
+            if (grows) return this.listen(note, work, inStep)
+            return this.findVoices(note, work, inStep, onAnswer)
+          })
         }
         const alike = async () => {
           await write.written()
@@ -162,8 +180,49 @@ export class Speech {
           await write.written()
         }
       },
-      { signal, ...(onPlace && { onPlace }) },
+      { signal, makesWay: grows, ...(onPlace && { onPlace }) },
     )
+  }
+
+  /** Hears who speaks in a recording that goes on. Nothing is told of it yet. */
+  private async listen(
+    { recording, sounds }: NoteToHear,
+    work: Work,
+    signal: AbortSignal,
+  ): Promise<void> {
+    // Voices are told apart in all of a note. Of one that is gone on with only the new sound is here.
+    if (recording === undefined || sounds[0]?.startMs !== 0) return
+    let { listener } = this
+    if (!listener?.isOpen || listener.recording !== recording) {
+      await listener?.close()
+      signal.throwIfAborted()
+      listener = this.listener = new Listener(recording, this.hosts)
+    }
+    await listener.more(work, signal)
+    signal.throwIfAborted()
+  }
+
+  /** From where `listen` has got to in this recording, or from the beginning. */
+  private async findVoices(
+    { recording, known, durationMs }: NoteToHear,
+    work: Work,
+    signal: AbortSignal,
+    onAnswer: (answer: Answer) => void,
+  ): Promise<void> {
+    const { listener } = this
+    if (listener?.isOpen && listener.recording === recording) {
+      try {
+        // When nothing of it is known any more, that was another state of this sound.
+        if (known === 'start' && listener.heardMs <= durationMs) {
+          return await listener.rest(work, signal, onAnswer)
+        }
+      } catch (error) {
+        if (signal.aborted) throw error
+      } finally {
+        await listener.close()
+      }
+    }
+    await this.hosts.run(work, signal, onAnswer)
   }
 
   /** Never fails. Null: it did not come to an answer. */

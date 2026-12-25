@@ -158,9 +158,11 @@ describe('a recorder that cannot be started again', () => {
     const second = await start(late)
     await wait(1_000)
     for (const place of [ending, late]) pretend(place, 'process.exit(3)')
+    // Known before the order goes out: on a slow computer the recorder would carry it out meanwhile.
+    const pids = [await ending.recorderPid(), await late.recorderPid()]
     const end = first.recording.finish()
     const failed = expect(end).rejects.toMatchObject({ code: 'io' })
-    for (const place of [ending, late]) kill(await place.recorderPid())
+    pids.forEach((pid) => kill(pid))
     await until('the bad news', () => second.events.at(-1) === 'lost', 50_000)
     await failed
     expect(first.events).toEqual(['lost'])

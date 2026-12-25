@@ -19,6 +19,7 @@ Une note vocale enregistre une réunion, un entretien ou un cours et le transfor
 | Vous travaillez dans un autre onglet, ou fermez l'onglet ou la fenêtre en choisissant **Continuer l’enregistrement** | Il continue. Le bouton **Enregistrement en cours** en haut vous y ramène.                                                  |
 | L'application plante                                                                                                 | Il continue, et l'application se rouvre.                                                                                   |
 | Le microphone est débranché                                                                                          | Il continue avec un autre microphone et vous dit lequel.                                                                   |
+| Aucun son ne vient du microphone                                                                                     | Il continue et vous prévient. Dans ce message, vous pouvez essayer un autre microphone.                                    |
 | L'ordinateur se met en veille, ou vous fermez le portable                                                            | Il s'arrête. Il reprend seul si l'ordinateur se réveille dans les 10 minutes. Au-delà, la question vous est d'abord posée. |
 | L'ordinateur s'éteint                                                                                                | Il se termine. Ce qui a été enregistré jusque-là est conservé.                                                             |
 | Le disque est plein                                                                                                  | Il est sauvegardé et se termine. Vous êtes averti avant.                                                                   |
@@ -28,6 +29,7 @@ Une note vocale enregistre une réunion, un entretien ou un cours et le transfor
 - La première fois, il vous est proposé de télécharger les modèles de reconnaissance vocale, environ 500 Mo. Ensuite, tout fonctionne sans Internet.
 - 14 langues sont comprises, dont l'anglais, le coréen, le japonais et le chinois, et jusqu'à 8 personnes sont distinguées.
 - La durée dépend de votre ordinateur. Vous pouvez continuer à travailler et corriger le texte déjà présent.
+- Un ordinateur branché sur le secteur et qui a assez de mémoire libre (16 Go ou plus au total) commence pendant l’enregistrement. Même un long enregistrement a donc son texte peu après la fin.
 - Le texte n'est pas parfait. Les noms, les nombres et les moments où plusieurs personnes parlent à la fois sont souvent faux. Appuyez sur l'heure à côté d'un paragraphe pour écouter à partir de là.
 
 ## Corriger le texte et les intervenants

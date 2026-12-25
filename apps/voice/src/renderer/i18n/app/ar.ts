@@ -100,6 +100,9 @@ export const ar = {
   stays:
     'يستمر التسجيل أثناء عملك في علامات تبويب أخرى. وحتى إذا تعطّل التطبيق، يبقى الصوت المسجّل حتى تلك اللحظة.',
   microphoneNow: 'تغيّر الميكروفون. إنه الآن {name}.',
+  otherMicrophones: 'جرّب ميكروفونًا آخر',
+  tryingMicrophone: 'يجري فحص {name}. قل شيئًا.',
+  silentToo: 'لا يصل صوت من {name} أيضًا.',
   writingHere: 'جارٍ الحفظ على هذا الكمبيوتر',
   notWriting: 'لا يُحفظ أي صوت',
   freeSpace: 'المساحة الخالية {size}',

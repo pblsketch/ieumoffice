@@ -74,6 +74,9 @@ export const ru = {
   voiceNoticeNotRecording: 'Микрофон занят звонком или другим приложением.',
   voiceNoticeOpenApp: 'Чтобы запись продолжалась, не закрывайте приложение.',
   voiceNoticeNoSound: 'Из микрофона не поступает звук. Запись продолжается.',
+  voiceOtherMicrophones: 'Попробовать другой микрофон',
+  voiceTryingMicrophone: 'Проверяется {name}. Скажите что-нибудь.',
+  voiceSilentToo: 'Из {name} звук тоже не поступает.',
   voiceNoticeNoSpeech: 'Никто не говорил уже 30 минут. Вы ещё записываете?',
   voiceNoticePausedLong: 'Запись приостановлена уже 30 минут. Продолжить или завершить?',
   voiceNoticeDiskLow:

@@ -208,6 +208,8 @@ export type OpenSoundResult =
 export type RecordingCommand =
   | { type: 'pause' }
   | { type: 'resume' }
+  /** one of the status' `others` */
+  | { type: 'pick'; device: string }
   | { type: 'finish' }
   | { type: 'keep-recording'; confirmFromMs: number }
   | { type: 'discard-and-finish'; confirmFromMs: number }

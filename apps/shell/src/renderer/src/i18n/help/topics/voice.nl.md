@@ -19,6 +19,7 @@ Een spraaknotitie neemt een vergadering, een interview of een lezing op en maakt
 | Je werkt in een ander tabblad, of sluit het tabblad of het venster en kiest **Blijven opnemen** | Loopt door. De knop **Opname loopt** bovenaan brengt je terug.                                                            |
 | De app crasht                                                                                   | Loopt door, en de app gaat weer open.                                                                                     |
 | De microfoon wordt losgekoppeld                                                                 | Loopt door met een andere microfoon, en je hoort welke dat is.                                                            |
+| Er komt geen geluid van de microfoon                                                            | Loopt door, en je krijgt een melding. Daarin kun je een andere microfoon proberen.                                        |
 | De computer gaat in slaapstand, of je klapt de laptop dicht                                     | Stopt. Wordt de computer binnen 10 minuten wakker, dan gaat de opname vanzelf verder. Daarna wordt het je eerst gevraagd. |
 | De computer wordt uitgezet                                                                      | Eindigt. Wat tot dan toe is opgenomen, blijft bewaard.                                                                    |
 | De schijf is vol                                                                                | Wordt opgeslagen en eindigt. Je krijgt vooraf een waarschuwing.                                                           |
@@ -28,6 +29,7 @@ Een spraaknotitie neemt een vergadering, een interview of een lezing op en maakt
 - De eerste keer wordt gevraagd of je de spraakmodellen wilt downloaden, ongeveer 500 MB. Daarna werkt het zonder internet.
 - Er worden 14 talen begrepen, waaronder Engels, Koreaans, Japans en Chinees, en maximaal 8 sprekers onderscheiden.
 - Hoelang dit duurt, hangt af van je computer. Je kunt intussen doorwerken en de tekst die er al is verbeteren.
+- Een computer die op netstroom draait en geheugen over heeft (minstens 16 GB in totaal), begint al tijdens de opname. Zo is de tekst ook bij een lange opname er kort na het einde.
 - De tekst is niet volmaakt. Namen, getallen en plekken waar meerdere mensen tegelijk praten, zijn vaak fout. Druk op de tijd naast een alinea om vanaf daar te luisteren.
 
 ## De tekst en de sprekers verbeteren

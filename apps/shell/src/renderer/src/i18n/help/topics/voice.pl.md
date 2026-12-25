@@ -19,6 +19,7 @@ Notatka głosowa nagrywa spotkanie, wywiad lub wykład i zamienia je na tekst z 
 | Pracujesz w innej karcie albo zamykasz kartę lub okno i wybierasz **Kontynuuj nagrywanie** | Trwa dalej. Przycisk **Trwa nagrywanie** u góry prowadzi z powrotem.                                                 |
 | Aplikacja ulega awarii                                                                     | Trwa dalej, a aplikacja otwiera się ponownie.                                                                        |
 | Mikrofon zostaje odłączony                                                                 | Trwa dalej z innym mikrofonem i pokazuje, z którym.                                                                  |
+| Z mikrofonu nie dochodzi dźwięk                                                            | Trwa dalej i informuje o tym. W tym komunikacie można wypróbować inny mikrofon.                                      |
 | Komputer przechodzi w stan uśpienia albo zamykasz laptopa                                  | Zatrzymuje się. Jeśli komputer wybudzi się w ciągu 10 minut, rusza dalej samo. Później najpierw pojawia się pytanie. |
 | Komputer zostaje wyłączony                                                                 | Kończy się. To, co nagrano do tej chwili, pozostaje.                                                                 |
 | Dysk jest pełny                                                                            | Zostaje zapisane i kończy się. Wcześniej pojawia się ostrzeżenie.                                                    |
@@ -28,6 +29,7 @@ Notatka głosowa nagrywa spotkanie, wywiad lub wykład i zamienia je na tekst z 
 - Za pierwszym razem pojawia się pytanie o pobranie modeli mowy, około 500 MB. Potem działa to bez internetu.
 - Rozumiane jest 14 języków, w tym angielski, koreański, japoński i chiński, a rozróżnianych jest do 8 osób.
 - Czas przepisywania zależy od komputera. W tym czasie możesz pracować dalej i poprawiać tekst, który już jest.
+- Komputer podłączony do prądu i z zapasem pamięci (łącznie co najmniej 16 GB) zaczyna już w trakcie nagrywania. Dzięki temu nawet długie nagranie ma tekst wkrótce po zakończeniu.
 - Tekst nie jest doskonały. Nazwiska, liczby i miejsca, w których kilka osób mówi naraz, często są błędne. Naciśnij czas obok akapitu, aby słuchać od tego miejsca.
 
 ## Poprawianie tekstu i osób
