@@ -4997,6 +4997,7 @@ describe('pictures', () => {
   })
 
   it('tells the model how a ChatGPT plan makes pictures when none can be made', () => {
+    expect(IMAGE_GEN_OFF_NOTE).toContain('Google Antigravity')
     expect(IMAGE_GEN_OFF_NOTE).toContain(
       'If the user uses a ChatGPT plan, making pictures needs the Codex program signed in with the same ChatGPT account (Settings > AI > Codex).',
     )

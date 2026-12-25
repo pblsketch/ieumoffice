@@ -623,3 +623,49 @@ describe('a run asked for from outside the panel', () => {
     expect(JSON.stringify(fake.requests[0]!.messages)).toContain('b.xmind')
   })
 })
+
+describe('generate_image follows the connection', () => {
+  async function connecting() {
+    const options: FakeOptions = {
+      pending: 'C:/maps/a.xmind',
+      bytes: await (await documentOf(plainSheet())).save(),
+      statuses: statusMap('checking', 'checking'),
+    }
+    const fake = fakeApi(options)
+    const listeners = new Set<(statuses: SubscriptionStatusMap) => void>()
+    let available = false
+    Object.assign(fake.api, {
+      aiToolCapabilities: async () => ({ imageGeneration: { available } }),
+    })
+    Object.assign(fake.api.subscription, {
+      onChanged: (listener: (statuses: SubscriptionStatusMap) => void) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+    })
+    await mountApp(fake)
+    const connect = async () => {
+      available = true
+      options.statuses = statusMap('ready', 'ready')
+      await act(async () => listeners.forEach((listener) => listener(options.statuses)))
+      await settle(16)
+    }
+    return { fake, connect }
+  }
+
+  it('is offered when the check ends after the panel opened, with no focus change', async () => {
+    const { fake, connect } = await connecting()
+    await connect()
+    await sendMessage('draw a cat')
+    expect(fake.requests[0]!.tools!.map((tool) => tool.name)).toContain('generate_image')
+  })
+
+  it('is offered to a request that was held for the check', async () => {
+    const { fake, connect } = await connecting()
+    await sendMessage('draw a cat')
+    expect(fake.requests).toHaveLength(0)
+    await connect()
+    expect(fake.requests).toHaveLength(1)
+    expect(fake.requests[0]!.tools!.map((tool) => tool.name)).toContain('generate_image')
+  })
+})

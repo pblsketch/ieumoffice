@@ -68,7 +68,7 @@ import {
   useSubscriptionUsageUpdates,
   AiChangesCard,
 } from '@genoffice/ui'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import type {
   DragEvent as ReactDragEvent,
@@ -745,38 +745,36 @@ export function AiPanel({
   }, [panelWidth])
 
   const settingsRef = useRef<AiSettings | null>(null)
-  /** whether generate_image can run, as the main process answers (refreshed on mount and window focus) */
-  const imageGenAvailableRef = useRef(false)
-  /** whether a connected AI can look at a picture; null until the main process answers */
-  const imageAnalysisAvailableRef = useRef<boolean | null>(null)
-  useEffect(() => {
-    let alive = true
-    const refresh = () => {
-      // tests render the panel without a full preload bridge: a missing call must not take it down
-      Promise.resolve()
-        .then(() => window.hwpApi.aiToolCapabilities())
-        .then((capabilities) => {
-          if (alive) {
-            imageGenAvailableRef.current = capabilities?.imageGeneration?.available === true
-            imageAnalysisAvailableRef.current = capabilities?.imageAnalysis?.available ?? null
-          }
-        })
-        .catch(() => {
-          if (alive) imageGenAvailableRef.current = false
-        })
-    }
-    refresh()
-    window.addEventListener('focus', refresh)
-    return () => {
-      alive = false
-      window.removeEventListener('focus', refresh)
-    }
-  }, [])
   /** the settings as last read, for what the panel shows and gates (settingsRef stays the run's own copy) */
   const [aiSettings, setAiSettings] = useState<AiSettings | null>(null)
   /** connection of the two subscription providers, and the actions of their connect cards */
   const subscription = useSubscriptionConnection()
   const statuses = subscription.statuses
+  /** whether generate_image can run, as the main process answers (refreshed with the connection and before each run) */
+  const imageGenAvailableRef = useRef(false)
+  /** whether a connected AI can look at a picture; null until the main process answers */
+  const imageAnalysisAvailableRef = useRef<boolean | null>(null)
+  const refreshPictureTools = useCallback(
+    (): Promise<void> =>
+      // tests render the panel without a full preload bridge: a missing call must not take it down
+      Promise.resolve()
+        .then(() => window.hwpApi.aiToolCapabilities())
+        .then((capabilities) => {
+          imageGenAvailableRef.current = capabilities?.imageGeneration?.available === true
+          imageAnalysisAvailableRef.current = capabilities?.imageAnalysis?.available ?? null
+        })
+        .catch(() => {
+          imageGenAvailableRef.current = false
+        }),
+    [],
+  )
+  // a connection that came or went changes which picture tools can run
+  useEffect(() => {
+    const refresh = () => void refreshPictureTools()
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [refreshPictureTools, statuses])
   const refreshSubscriptionRef = useRef(subscription.refresh)
   refreshSubscriptionRef.current = subscription.refresh
   /** The send gate every editor shares: holds a request made during a status check or in front
@@ -1392,6 +1390,8 @@ export function AiPanel({
           // right after launch the list waits for the bundled Python check; the first
           // request must not go out before it says whether build_document is offered
           gosuReadRef.current,
+          // a request held for the connection check goes out the moment the check ends
+          refreshPictureTools(),
         ])
         if (!isCurrent()) return
         settingsRef.current = settings

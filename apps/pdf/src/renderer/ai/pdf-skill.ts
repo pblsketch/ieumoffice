@@ -67,7 +67,7 @@ const SYSTEM_PROMPT = brandText(
 const SELECTION_CONTEXT_CHARS = 12_000
 
 const IMAGE_GEN_OFF_NOTE =
-  '\n\nNote: generate_image is currently unavailable (no image provider: no Codex subscription connected and no media API key in Settings). Do not call or promise it; use image_search for imagery.' +
+  '\n\nNote: generate_image is currently unavailable (no image provider: no Codex or Google Antigravity subscription connected and no media API key in Settings). Do not call or promise it; use image_search for imagery.' +
   " If the user uses a ChatGPT plan, making images needs the Codex program signed in with the same ChatGPT account (Settings > AI > Codex); the app's direct ChatGPT connection cannot make images because OpenAI does not allow it."
 
 /**

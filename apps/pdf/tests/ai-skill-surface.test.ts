@@ -44,7 +44,7 @@ const sha = (text: string) => createHash('sha256').update(text, 'utf8').digest('
 // was added (taken from the unchanged pdf-skill.ts); any change here is a PC change
 const DESKTOP = {
   prompt: 'b913ae60797ffb083230d5fd2c1c1c43616dce231d203bd9070ae89abb6e7566',
-  promptImageOff: '47e1c79e29a4fca356192cc029799843f115021d443409ff636c0fd4271dd281',
+  promptImageOff: '951b1d9efb6727362999023ad775f02222987119ec94257e02ae76f4cf599e75',
   context: '16e2c1e3e866f029d204020bd865c1ad3985384aa1c5ea03b3fea180fbd53c03',
   contextReadOnly: 'fd5b06dda9a9980f725f1726ab68258dbc98f4c7a7192dd313c5e367858ac75d',
 }

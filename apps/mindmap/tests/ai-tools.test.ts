@@ -1346,6 +1346,7 @@ describe('pictures', () => {
     expect(off.systemPrompt).toContain(IMAGE_GEN_OFF_NOTE)
     expect(IMAGE_GEN_OFF_NOTE).toContain('Codex program signed in with the same ChatGPT account')
     expect(IMAGE_GEN_OFF_NOTE).toContain('OpenAI does not allow it')
+    expect(IMAGE_GEN_OFF_NOTE).toContain('Google Antigravity')
 
     const on = createMindmapSkill({ ...deps, imageGenAvailable: () => true })
     expect(on.tools.map((tool) => tool.name)).toContain('generate_image')
