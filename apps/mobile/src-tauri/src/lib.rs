@@ -9,6 +9,7 @@ pub mod secrets;
 pub mod sheets;
 pub mod storage;
 pub mod voice;
+pub mod web_content;
 
 use crate::ai::MobileAiService;
 use crate::search::DocSearchService;
@@ -36,7 +37,10 @@ pub fn handle_opened_urls(bridge: &dyn NativeFileBridge, urls: &[url::Url]) -> u
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "ios")]
+    let builder = web_content::reload_when_terminated(builder);
+    builder
         .plugin(tauri_plugin_ieum_mobile::init_file())
         .plugin(tauri_plugin_ieum_mobile::init_auth())
         .plugin(tauri_plugin_ieum_mobile::init_scan())
