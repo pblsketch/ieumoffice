@@ -24,7 +24,14 @@ export async function pageScript(
     format: 'iife',
     define: { 'process.env.NODE_ENV': '"production"' },
     jsx: 'automatic',
-    loader: { '.css': 'empty', '.png': 'dataurl', '.svg': 'dataurl', '.ttf': 'dataurl' },
+    loader: {
+      '.css': 'empty',
+      '.png': 'dataurl',
+      '.svg': 'dataurl',
+      '.ttf': 'dataurl',
+      '.woff': 'dataurl',
+      '.woff2': 'dataurl',
+    },
     plugins: [
       {
         name: 'font-urls',
@@ -37,8 +44,8 @@ export async function pageScript(
             contents: readFileSync(args.path),
             loader: 'dataurl',
           }))
-          setup.onResolve({ filter: /\?raw$/ }, (args) => ({
-            path: join(args.resolveDir, args.path.replace(/\?raw$/, '')),
+          setup.onResolve({ filter: /\?(raw|inline)$/ }, (args) => ({
+            path: join(args.resolveDir, args.path.replace(/\?\w+$/, '')),
             namespace: 'raw',
           }))
           setup.onLoad({ filter: /.*/, namespace: 'raw' }, (args) => ({

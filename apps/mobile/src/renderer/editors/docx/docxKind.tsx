@@ -263,6 +263,62 @@ export function createDocxEditorKind(
                 </Suspense>
               )
             },
+            /** The pages as the page view shows them; the PDF says it may differ from the original. */
+            async exportPdf(doc, _target, exportOptions) {
+              if (doc.encrypted) {
+                host.showToast({ message: host.translate('homePrintProtected'), tone: 'error' })
+                return null
+              }
+              const loaded = await parse.result
+              if (disposed || !loaded || !('parsed' in loaded)) {
+                throw new Error('The Word document could not be read')
+              }
+              const { parsed } = loaded
+              const [{ exportDocxPdf }, { holdPdf }] = await Promise.all([
+                import('./pdf/exportDocxPdf'),
+                import('@genoffice/mobile-bridge/print'),
+              ])
+              const file = await holdPdf(client, {
+                sessionId: doc.session.sessionId,
+                suggestedName: doc.session.name,
+              })
+              try {
+                const { lost } = await exportDocxPdf({
+                  parsed: async () => {
+                    const now =
+                      (await unsavedPageBytes()) ?? (persisted !== original ? persisted : null)
+                    if (!now) return parsed
+                    const worker = (options.parse ?? parseDocxOffThread)(now.slice())
+                    try {
+                      const result = await worker.result
+                      if (!result || !('parsed' in result)) {
+                        throw new Error('The edited Word document could not be read')
+                      }
+                      return result.parsed
+                    } finally {
+                      worker.dispose()
+                    }
+                  },
+                  embeddedFonts: parsed.embeddedFonts,
+                  lang,
+                  write: (part) => file.append(part),
+                  onProgress: exportOptions?.onProgress,
+                })
+                await file.flush()
+                return {
+                  kind: 'file',
+                  file,
+                  fileName: doc.session.name,
+                  notices: [
+                    { key: 'docxReadLayout' },
+                    ...(lost > 0 ? [{ key: 'docxPdfLost', params: { count: lost } } as const] : []),
+                  ],
+                }
+              } catch (reason) {
+                await file.close()
+                throw reason
+              }
+            },
             async share(doc) {
               try {
                 const edited =
