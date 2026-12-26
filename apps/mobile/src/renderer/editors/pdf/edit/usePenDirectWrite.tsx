@@ -1,5 +1,6 @@
-// The edit frame's side of writing with a pen from view mode (spec S4, penDirectWrite.ts): which
-// tool the pen starts, when a certificate-signed file keeps the pen out, and the first-time hint
+// The edit frame's side of writing with a pen while no tool is on (spec S4, penDirectWrite.ts), in
+// view mode and in edit mode alike: which tool the pen starts, what on a page keeps its own
+// presses, when a certificate-signed file keeps the pen out, and the first-time hint
 // "a pen writes at once, a finger scrolls and zooms" (mockup 14). The hint shows once per device,
 // only in view mode of a writable document on a device that has seen a pen, and only while no
 // other notice, tip or sheet is on screen (one notice at a time); [Got it] or the first stroke
@@ -14,7 +15,12 @@ import { useInkEngine } from '../features/ink/layer'
 import type { PdfInkState } from '../features/ink/types'
 import type { PdfOpenedDocument } from '../view'
 import type { PdfEditSession } from './editSession'
-import { createPenDirectWriter, type PenDirectTool, type PenDirectWriter } from './penDirectWrite'
+import {
+  createPenDirectWriter,
+  PEN_PRESS_TARGETS,
+  type PenDirectTool,
+  type PenDirectWriter,
+} from './penDirectWrite'
 import { hasIntactSignature } from './signatureRisk'
 import type { PdfToolId } from './types'
 
@@ -63,7 +69,11 @@ function signedFile(model: PdfOpenedDocument): boolean {
   return signed
 }
 
-/** The writing tool a pen starts from view mode: the last one used, else the pen (spec S4). */
+/** What answers its own presses in edit mode: a placed signature, a mark, a new link, their handles… */
+const OWN_PRESSES =
+  'button, input, textarea, select, [contenteditable], [role="button"], .m-pdf-form-place, .m-pdf-sign-catch'
+
+/** The writing tool a pen starts while none is on: the last one used, else the pen (spec S4). */
 export function penDirectTool(lastTool: PdfInkState['lastTool']): PenDirectTool {
   return lastTool === 'handHighlighter' || lastTool === 'highlighter' ? lastTool : 'pen'
 }
@@ -77,11 +87,13 @@ export interface PenDirectInput {
   readonly enterEdit: () => void
   readonly ink: PdfInkState
   readonly setActiveTool: (tool: PdfToolId | null) => void
+  /** Edit mode with no tool on, and nothing else that takes the page (redaction, an open text box). */
+  readonly bareEdit: boolean
 }
 
 export interface PenDirectChrome {
-  /** The viewer's pen handler (view mode only). */
-  readonly writer: PenDirectWriter
+  /** The viewer's pen handler, in view mode and in edit mode with no tool on. */
+  readonly writer: PenDirectWriter | undefined
   /** The first-time hint, drawn in the stage. */
   readonly hint: ReactNode
 }
@@ -96,10 +108,13 @@ export function usePenDirectWrite(input: PenDirectInput): PenDirectChrome {
 
   const [writer] = useState(() =>
     createPenDirectWriter({
-      verdict(pageIndex) {
-        const { mode, canEdit, model, session } = latest.current
-        if (mode !== 'view' || !canEdit) return 'off'
-        if (signedFile(model)) return 'signed'
+      verdict(pageIndex, target) {
+        const { mode, canEdit, model, session, bareEdit } = latest.current
+        if (!canEdit || !(mode === 'view' || bareEdit)) return 'off'
+        // the notice sends the person to edit mode to write: there the pen does (a save asks)
+        if (mode === 'view' && signedFile(model)) return 'signed'
+        const own = bareEdit ? target?.closest(OWN_PRESSES) : null
+        if (own && !own.matches(PEN_PRESS_TARGETS)) return 'off'
         // a page marked for deletion takes no new drawings
         return session.store.getSnapshot().deleted.has(pageIndex) ? 'off' : 'write'
       },
@@ -110,17 +125,17 @@ export function usePenDirectWrite(input: PenDirectInput): PenDirectChrome {
         session.services.showToast(t('pdfInkDirectSigned'))
       },
       startWriting() {
-        const { enterEdit, setActiveTool, ink } = latest.current
+        const { mode, enterEdit, setActiveTool, ink } = latest.current
         const tool = penDirectTool(ink.lastTool)
-        // a pen from view mode writes strokes: a shape left picked would take the first one
+        // this pen writes strokes: a shape left picked would take the first one
         ink.setShape(null)
-        enterEdit()
+        if (mode === 'view') enterEdit()
         setActiveTool(tool)
         return tool
       },
       startForm() {
-        const { enterEdit, setActiveTool } = latest.current
-        enterEdit()
+        const { mode, enterEdit, setActiveTool } = latest.current
+        if (mode === 'view') enterEdit()
         setActiveTool(null)
       },
       wrote() {
@@ -135,12 +150,13 @@ export function usePenDirectWrite(input: PenDirectInput): PenDirectChrome {
     writer.flush()
   })
 
-  const { mode, canEdit, model, ink, t } = input
-  const penWrites = mode === 'view' && canEdit && ink.penPrefs.penSeen
+  const { mode, canEdit, model, ink, t, bareEdit } = input
+  const listens = mode === 'view' || bareEdit
+  const penWrites = listens && canEdit && ink.penPrefs.penSeen
   // the pen's first stroke should not wait for the handwriting engine
   useInkEngine(penWrites)
 
-  const wanted = penWrites && !putAway && !signedFile(model)
+  const wanted = penWrites && mode === 'view' && !putAway && !signedFile(model)
   const [clear, setClear] = useState(false)
   useEffect(() => {
     if (!wanted || typeof document === 'undefined') return
@@ -171,5 +187,5 @@ export function usePenDirectWrite(input: PenDirectInput): PenDirectChrome {
       </div>
     ) : null
 
-  return { writer, hint }
+  return { writer: listens ? writer : undefined, hint }
 }

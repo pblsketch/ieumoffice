@@ -1,9 +1,9 @@
-// Writing with a pen straight from view mode (T22, spec S4 "writing from view mode", S16 3·6): a
+// Writing with a pen while no tool is on (T22, spec S4 "writing from view mode", S16 3·6): a
 // pen on a page switches to edit mode with the last writing tool and the first stroke is written
 // whole across the switch; a dot is a stroke too; a short press on a link follows it and one on a
 // form field opens it; a pen held on text selects it; a certificate-signed file keeps the pen out
 // (one notice); a read-only document and a finger scroll as before; the first-time hint shows once
-// and never over another notice.
+// and never over another notice. Edit mode with no tool on follows the same rules.
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
@@ -664,6 +664,223 @@ describe('a highlight with a memo in view mode', () => {
     await settle()
     expect(currentMode).toBe('edit')
     expect(written()).toHaveLength(1)
+  })
+})
+
+/** A 1×1 picture. */
+const DOT_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
+// ── writing from edit mode with no tool on ──────────────────────────────────
+
+describe('a pen in edit mode with no tool on', () => {
+  /** The document in edit mode, as [Edit] leaves it: no tool on. */
+  async function editing(bytes: Uint8Array) {
+    const started = await startDoc(bytes)
+    mountView(started.doc)
+    await settle()
+    act(() => setHarnessMode('edit'))
+    await settle(8)
+    expect(q('pdf-ink-write-layer-0')).toBeNull()
+    return started
+  }
+  const more = (id: string) => {
+    act(() => q('editor-more-btn')!.click())
+    act(() => q(`editor-more-${id}`)!.click())
+  }
+  const strokes = (edit: PdfEditDocument['editSession']) =>
+    inks(edit).filter((d) => d.kind === 'ink') as Ink[]
+
+  it('writes the first stroke whole, with the last writing tool', async () => {
+    saveInkSettings({ settings: DEFAULT_INK_SETTINGS, lastTool: 'handHighlighter' })
+    const { edit } = await editing(await pdf())
+    write(1, [40, 300], [200, 310])
+    await settle()
+    expect(currentMode).toBe('edit')
+    expect(strokes(edit)).toHaveLength(1)
+    const ink = strokes(edit)[0]!
+    expect(ink.tool).toBe('highlighter')
+    expect(ink.paths[0]![0]!).toBeCloseTo(40, 0)
+    expect(ink.paths[0]!.at(-2)!).toBeCloseTo(200, 0)
+    // the tool stays on: the next stroke is the write layer's own
+    expect(q('pdf-ink-write-layer-0')).not.toBeNull()
+    const layer = q('pdf-ink-write-layer-0')!
+    pointer(layer, 'pointerdown', 2, 'pen', [40, 200])
+    pointer(layer, 'pointermove', 2, 'pen', [120, 205])
+    pointer(layer, 'pointerup', 2, 'pen', [200, 210])
+    await settle()
+    expect(strokes(edit)).toHaveLength(2)
+  })
+
+  it.each(['eraser', 'lasso'] as const)('starts the pen, not the %s used last', async (last) => {
+    saveInkSettings({ settings: DEFAULT_INK_SETTINGS, lastTool: last })
+    const { edit } = await editing(await pdf())
+    pointer(page0(), 'pointerdown', 1, 'pen', [100, 250])
+    pointer(page0(), 'pointerup', 1, 'pen', [100, 250])
+    await settle()
+    // a tap is a dot
+    expect(strokes(edit)).toHaveLength(1)
+    expect(strokes(edit)[0]!.tool).not.toBe('highlighter')
+  })
+
+  it('leaves a finger and a mouse as they were', async () => {
+    const { edit } = await editing(await pdf())
+    for (const [id, kind] of [
+      [1, 'touch'],
+      [2, 'mouse'],
+    ] as [number, Kind][]) {
+      expect(pointer(page0(), 'pointerdown', id, kind, [60, 300]).defaultPrevented).toBe(false)
+      pointer(page0(), 'pointermove', id, kind, [120, 320])
+      pointer(page0(), 'pointerup', id, kind, [160, 330])
+    }
+    await settle()
+    expect(inks(edit)).toHaveLength(0)
+    expect(q('pdf-ink-write-layer-0')).toBeNull()
+  })
+
+  it('follows a link on a short press and writes when the pen moves on from it', async () => {
+    const { edit } = await editing(await pdf({ link: true }))
+    const link = document.querySelector<HTMLElement>('.m-pdf-link')!
+    const clicks = vi.fn()
+    link.addEventListener('click', clicks)
+    pointer(link, 'pointerdown', 1, 'pen', [250, 280])
+    pointer(link, 'pointerup', 1, 'pen', [250, 280])
+    await settle()
+    expect(clicks).toHaveBeenCalledTimes(1)
+    expect(inks(edit)).toHaveLength(0)
+    pointer(link, 'pointerdown', 2, 'pen', [250, 280])
+    pointer(page0(), 'pointermove', 2, 'pen', [290, 290])
+    pointer(page0(), 'pointerup', 2, 'pen', [330, 300])
+    await settle()
+    expect(clicks).toHaveBeenCalledTimes(1)
+    expect(strokes(edit)).toHaveLength(1)
+  })
+
+  it('opens a form field on a short press on it, and writes from it on a stroke', async () => {
+    const { edit } = await editing(await pdf({ field: true }))
+    await vi.waitFor(() => expect(document.querySelector('[data-field="name"]')).not.toBeNull())
+    const field = () => document.querySelector<HTMLElement>('[data-field="name"]')!
+    field().getBoundingClientRect = () => new DOMRect(40, 176, 200, 24)
+    pointer(field(), 'pointerdown', 1, 'pen', [100, 188])
+    pointer(field(), 'pointermove', 1, 'pen', [160, 220])
+    pointer(page0(), 'pointerup', 1, 'pen', [200, 240])
+    await settle()
+    expect(strokes(edit)).toHaveLength(1)
+    expect(q('pdf-form-text-input')).toBeNull()
+    act(() => setHarnessMode('view'))
+    await settle()
+    act(() => setHarnessMode('edit'))
+    await settle()
+    expect(q('pdf-ink-write-layer-0')).toBeNull()
+    field().getBoundingClientRect = () => new DOMRect(40, 176, 200, 24)
+    pointer(field(), 'pointerdown', 2, 'pen', [100, 188])
+    pointer(field(), 'pointerup', 2, 'pen', [100, 188])
+    await settle()
+    expect(q('pdf-form-text-input')).not.toBeNull()
+    expect(strokes(edit)).toHaveLength(1)
+  })
+
+  it('opens a memo on a short press and writes nothing', async () => {
+    const { edit } = await editing(await pdf({ memo: true }))
+    await vi.waitFor(() => expect(document.querySelector('.m-pdf-annot-pin')).not.toBeNull())
+    const pin = document.querySelector<HTMLElement>('.m-pdf-annot-pin')!
+    const clicks = vi.fn()
+    pin.addEventListener('click', clicks)
+    pointer(pin, 'pointerdown', 1, 'pen', [210, 290])
+    pointer(pin, 'pointerup', 1, 'pen', [210, 290])
+    await settle()
+    expect(clicks).toHaveBeenCalledTimes(1)
+    expect(strokes(edit)).toHaveLength(0)
+  })
+
+  it('picks the word under a pen held still, and writes nothing', async () => {
+    const { edit } = await editing(await pdf())
+    // (no canvas here, so the page never says it is drawn)
+    page0().dataset.rendered = 'true'
+    page0().getBoundingClientRect = () => new DOMRect(0, 0, 400, 500)
+    document.querySelector<HTMLElement>('.m-pdf-scroll')!.getBoundingClientRect = () =>
+      new DOMRect(0, 0, 400, 500)
+    // "Hello" is drawn at x 40, 100 down from the top
+    pointer(page0(), 'pointerdown', 1, 'pen', [52, 96])
+    await sleep(PEN_DIRECT_ANSWER_MS + 600)
+    expect(q('pdf-selection-start')).not.toBeNull()
+    pointer(page0(), 'pointermove', 1, 'pen', [90, 130])
+    pointer(page0(), 'pointerup', 1, 'pen', [90, 130])
+    await settle()
+    expect(inks(edit)).toHaveLength(0)
+    expect(q('pdf-ink-write-layer-0')).toBeNull()
+  })
+
+  it('writes in a certificate-signed file: the notice in view mode sends people here', async () => {
+    const { edit, fake } = await editing(withIntactSignature(await pdf()))
+    write(1, [60, 300], [160, 330])
+    await settle()
+    expect(strokes(edit)).toHaveLength(1)
+    expect(fake.toasts).not.toContain(tr('pdfInkDirectSigned'))
+  })
+
+  it('leaves its presses to what is being placed on the page, and to what was placed', async () => {
+    const { edit } = await editing(await pdf())
+    more('pdfFormCheck')
+    const place = q('pdf-form-place-0')!
+    expect(pointer(place, 'pointerdown', 1, 'pen', [250, 400]).defaultPrevented).toBe(false)
+    pointer(place, 'pointerup', 1, 'pen', [250, 400])
+    act(() => q('pdf-form-place-cancel')!.click())
+    const rect: [number, number, number, number] = [240, 90, 260, 110]
+    act(() =>
+      edit.services.dispatch([
+        {
+          op: 'addImageEdit',
+          id: 'mark-1',
+          input: {
+            kind: 'insertImage',
+            pageIndex: 0,
+            image: DOT_PNG,
+            rect,
+            layer: 'aboveText',
+            rotate: 0,
+          },
+          staticFill: { id: 'mark-1', kind: 'check', pageIndex: 0, rect },
+        },
+      ]),
+    )
+    await settle()
+    const mark = q('pdf-form-mark')!
+    expect(pointer(mark, 'pointerdown', 2, 'pen', [250, 400]).defaultPrevented).toBe(false)
+    pointer(mark, 'pointermove', 2, 'pen', [280, 420])
+    pointer(mark, 'pointerup', 2, 'pen', [280, 420])
+    await settle()
+    expect(inks(edit)).toHaveLength(0)
+    // and the paper beside it is written on
+    write(3, [40, 200], [200, 210])
+    await settle()
+    expect(strokes(edit)).toHaveLength(1)
+  })
+
+  it('keeps out while hiding for good has the page', async () => {
+    const { edit } = await editing(await pdf())
+    more('pdfEdit-redact')
+    await settle()
+    expect(pointer(page0(), 'pointerdown', 1, 'pen', [60, 300]).defaultPrevented).toBe(false)
+    pointer(page0(), 'pointermove', 1, 'pen', [120, 320])
+    pointer(page0(), 'pointerup', 1, 'pen', [160, 330])
+    await settle()
+    expect(inks(edit)).toHaveLength(0)
+  })
+
+  it('neither writes nor erases with the side button held', async () => {
+    const { edit } = await editing(await pdf())
+    nativeButton(true)
+    write(1, [140, 250], [140, 350])
+    await settle()
+    expect(inks(edit)).toHaveLength(0)
+    expect(q('pdf-ink-write-layer-0')).toBeNull()
+  })
+
+  it('shows no first-time hint there', async () => {
+    savePenPrefs({ penSeen: true, fingerDraws: false })
+    await editing(await pdf())
+    expect(q('pdf-pen-direct-hint')).toBeNull()
   })
 })
 

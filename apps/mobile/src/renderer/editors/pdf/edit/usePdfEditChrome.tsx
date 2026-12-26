@@ -183,8 +183,19 @@ export function createPdfEditExtension(
       ink: inkHandle.state,
     })
     const chromes = usePdfFeatureChromes(features, contextFor)
-    // a pen on a page in view mode switches to edit mode and writes (spec S4)
-    const penDirect = usePenDirectWrite({ ...ctx, session, ink: inkHandle.state, setActiveTool })
+    const hideDefaultEditToolbar = PDF_FEATURE_ORDER.some(
+      (id) => chromes[id].hideDefaultEditToolbar,
+    )
+    const pageTaken = PDF_FEATURE_ORDER.some((id) => chromes[id].blocksTextSelection)
+    // a pen on a page writes while no tool is on, in view mode (which it leaves) and in edit mode
+    // (spec S4)
+    const penDirect = usePenDirectWrite({
+      ...ctx,
+      session,
+      ink: inkHandle.state,
+      setActiveTool,
+      bareEdit: editing && activeTool === null && !hideDefaultEditToolbar && !pageTaken,
+    })
     // two fingers undo, three redo, while editing with the pen menu's switch on (decision 0259)
     useInkFingerTaps({
       on: editing && inkHandle.state.fingerTapUndo,
@@ -303,9 +314,6 @@ export function createPdfEditExtension(
       ],
     )
 
-    const hideDefaultEditToolbar = PDF_FEATURE_ORDER.some(
-      (id) => chromes[id].hideDefaultEditToolbar,
-    )
     // one bottom bar on a phone: a feature's own bar (the text style bar, redaction) takes the
     // handwriting bar's place there; a tablet keeps its row under the app bar, so the pages stay
     const showInkBar = editing && (inkTopRow || !hideDefaultEditToolbar)
@@ -403,8 +411,7 @@ export function createPdfEditExtension(
       textSelection: {
         modeKey: `${mode}:${activeTool ?? ''}:${hideDefaultEditToolbar ? 'custom' : ''}:${replacingFeature ?? ''}`,
         enabled:
-          (activeTool === null || !PDF_TOOLS_WITHOUT_TEXT_SELECTION.has(activeTool)) &&
-          !PDF_FEATURE_ORDER.some((id) => chromes[id].blocksTextSelection),
+          (activeTool === null || !PDF_TOOLS_WITHOUT_TEXT_SELECTION.has(activeTool)) && !pageTaken,
         ...selectionMenu,
         onNoTextAtHold,
       },
