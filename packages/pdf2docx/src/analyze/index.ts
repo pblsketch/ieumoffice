@@ -38,7 +38,8 @@ import { detectFootnotes } from './footnotes'
 import { extractEmptyFrames } from './frames'
 import { detectFormTables } from './form'
 import { clusterCombiningMarks, groupIntoLines } from './lines'
-import { detectListBlocks, type ListSeq } from './lists'
+import { detectLists, drawnDots } from './bullets'
+import type { ListSeq } from './lists'
 import { mergeSideBySidePanels } from './panels'
 import { encodeRgbaPng } from '../extract/png'
 import { normalizeArabicForms } from './rtl'
@@ -309,6 +310,7 @@ function assembleColumn(
   landscape: boolean,
   pageBodyLeftX0?: number,
   keepUnitGaps = false,
+  dots: ReturnType<typeof drawnDots> = [],
 ): PageColumn {
   // row-major unit order (P14 A): same-row units whose baselines differ by a
   // hair (a 21pt number badge beside a 14pt card title) must flatten left →
@@ -324,8 +326,9 @@ function assembleColumn(
   }
   const blocksOf = (lines: Line[]): TextBlock[] =>
     detectTocBlocks(
-      detectListBlocks(
+      detectLists(
         groupIntoBlocks(lines, body, { pinOpenLeadedBreaks: landscape }),
+        dots,
         listSeq,
         pageBodyLeftX0,
       ),
@@ -487,6 +490,8 @@ export interface AnalyzeOptions {
   /** shared across a document's pages so an ordered list split by a page
    * break keeps its numbering (default: a fresh per-page state) */
   listSeq?: ListSeq
+  /** Word output: drawn bullets become lists (bullets.ts) */
+  wordMarks?: boolean
 }
 
 export function analyzePage(extracted: ExtractedPage, opts: AnalyzeOptions = {}): IrPage {
@@ -878,6 +883,7 @@ export function analyzePage(extracted: ExtractedPage, opts: AnalyzeOptions = {})
   // numIds); a run split by a page break continues on the next page
   const listSeq: ListSeq = opts.listSeq ?? { next: 0 }
   const carriedRun = listSeq.lastOrdered
+  const dots = opts.wordMarks ? drawnDots(extracted.paths) : []
   /** vertical strokes consumed as w:cols separators (P14 C) */
   const sepStrokes = new Set<Stroke>()
   let sections: PageSection[]
@@ -901,10 +907,11 @@ export function analyzePage(extracted: ExtractedPage, opts: AnalyzeOptions = {})
       }
     }
     const textBlocks: TextBlock[] = detectTocBlocks(
-      detectListBlocks(
+      detectLists(
         groupIntoBlocks(lines, body, {
           pinOpenLeadedBreaks: extracted.widthPt > extracted.heightPt,
         }),
+        dots,
         listSeq,
       ),
     )
@@ -937,6 +944,7 @@ export function analyzePage(extracted: ExtractedPage, opts: AnalyzeOptions = {})
             extracted.widthPt > extracted.heightPt,
             ls.columns.length > 1 ? c.box.x0 : (pageBodyLeftX0 ?? c.box.x0),
             opts.absoluteLayout === true,
+            dots,
           ),
         ),
         gutterWidthsPt: ls.gutters.map((g) => g.hi - g.lo),

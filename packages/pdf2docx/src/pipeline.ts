@@ -50,6 +50,8 @@ export interface ConvertOptions {
    * text-free render of the page instead of collapsing to one bitmap.
    */
   absoluteLayout?: boolean
+  /** Word output: see AnalyzeOptions.wordMarks */
+  wordMarks?: boolean
 }
 
 /** per-page conversion outcome (P4): lets callers surface degraded/scanned pages */
@@ -360,6 +362,7 @@ export function extractIrDocument(pdf: Uint8Array, opts: ConvertOptions): IrDocu
         let page = analyzePage(extracted, {
           absoluteLayout: opts.absoluteLayout === true,
           listSeq,
+          wordMarks: opts.wordMarks,
         })
         let graphicsUnderlay = false
 
