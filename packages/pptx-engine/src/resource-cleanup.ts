@@ -8,7 +8,7 @@
  */
 import type { Slide } from './types'
 import { PackageArchive, relsPathFor, resolveTarget } from './zip'
-import { decodeNumericCharRefs } from './xml-utils'
+import { decodeNumericCharRefs, dropRepeatedDefaults } from './xml-utils'
 
 export interface ResourceCleanupStats {
   relationshipsRemoved: number
@@ -394,7 +394,8 @@ function safeDecodeURIComponent(value: string): string {
  * overrides for parts never written into the ZIP (such as `slideMaster2.xml`).
  * PowerPoint rejects dangling OPC overrides with a repair prompt, so pruning
  * them on save keeps round-tripped decks valid while leaving clean decks
- * byte-identical.
+ * byte-identical. A deck that declares both `JPG` and `jpg`, as this app once
+ * wrote them, does not open at all: the second goes too.
  */
 export function pruneDanglingContentTypeOverrides(archive: PackageArchive): number {
   const ctPath = '[Content_Types].xml'
@@ -410,7 +411,7 @@ export function pruneDanglingContentTypeOverrides(archive: PackageArchive): numb
 
   const seen = new Set<string>()
   let removed = 0
-  const next = xml.replace(OVERRIDE_TAG, (tag) => {
+  const pruned = xml.replace(OVERRIDE_TAG, (tag) => {
     const rawPartName = PART_NAME_ATTRIBUTE.exec(tag)?.[2]
     if (!rawPartName) return tag
     const partName = unescapeXmlAttr(rawPartName).replace(/^\/+/, '')
@@ -425,8 +426,7 @@ export function pruneDanglingContentTypeOverrides(archive: PackageArchive): numb
     return tag
   })
 
-  if (removed > 0) {
-    archive.entries.set(ctPath, Buffer.from(next, 'utf8'))
-  }
+  const next = dropRepeatedDefaults(pruned)
+  if (next !== xml) archive.entries.set(ctPath, Buffer.from(next, 'utf8'))
   return removed
 }

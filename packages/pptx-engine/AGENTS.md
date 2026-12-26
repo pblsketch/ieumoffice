@@ -53,6 +53,7 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`가 zip 전체를 �
 - **비어 있는 자기 placeholder는 형제 스타일을 빌리지 않는다.** `findStyleInMap`은 상속받는 placeholder(같은 idx)가 그 층에 있으면 lstStyle이 없어도 형제(같은 type의 다른 idx)로 넘어가지 않고 다음 층(마스터)으로 간다. 아무것도 정하지 않은 placeholder는 `entries`에 없으므로 `parsePlaceholderMap`이 `present`에 모든 placeholder를 따로 적는다. Keynote가 내보낸 pptx(본문 idx 1은 비어 있고 idx 21 소제목이 buNone)에서 글머리표가 사라지던 문제. 시험: `tests/placeholder-unstyled-own-entry.test.ts`.
 - **그룹 안쪽 도형에 붙은 연결선도 따라간다.** `updateConnectorsForMoved`가 그룹의 자손까지 연결 대상으로 찾고, 그룹의 `chOff`/`chExt` 배율·회전·뒤집기를 거쳐 슬라이드 좌표로 옮긴다. 배율 규칙은 `pptx-render`의 `buildGroup`·`placeTransform`과 같아야 한다. `chExt`가 0이거나 없으면 그룹 자신의 `ext`로 대신하고(배율이 걸린 그룹 안에서는 바깥 배율이 된다), 음수면 1:1이다. 90도 단위가 아닌 각도는 렌더러와 같은 근사다. 같은 `cNvPr` id가 겹치면 최상위 요소가 이긴다. 다시 놓는 것은 슬라이드 최상위의 연결선뿐이고, 그룹 안에 든 연결선은 그대로 둔다. 움직이지 않은 그룹 안쪽 도형에 붙은 끝은 파일의 위치를 지킨다. 시험: `tests/connector-follow-group.test.ts`.
 - **그룹 안쪽 도형의 위치·뒤집기를 XML에 쓸 수 없으면 실패로 알린다.** `editGroupChildTransform`·`flipGroupChild`는 고칠 xfrm 자리가 없으면(`p:xfrm` 없는 `graphicFrame`, 자기 xfrm이 없는 중첩 그룹 등) `false`를 돌려주고 모델·그룹 XML·`structureDirty`를 그대로 둔다. 전에는 모델만 바뀐 채 `true`였다. 이미 같은 값이라 XML이 그대로인 것은 성공이다. 시험: 같은 파일.
+- **확장자 등록은 대소문자를 가리지 않는다.** `[Content_Types].xml`의 `Default`에 `JPG`와 `jpg`가 함께 있으면 PowerPoint가 파일을 열지 못한다. 그림과 영상을 넣을 때 `hasDefaultFor`가 대소문자 없이 견주고, 이미 겹친 덱은 저장할 때 `dropRepeatedDefaults`가 하나만 남긴다. 시험: `tests/repeated-extension.test.ts`.
 
 ## 테스트
 
