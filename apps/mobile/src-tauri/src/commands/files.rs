@@ -3,7 +3,7 @@ use crate::hwp::{HwpFixPayload, TabSpot};
 use crate::storage::{
     HwpBackupEntry, MobileDocFormat, MobileDocSession, MobileFileService, MobileShareMode,
     PdfStageTarget, ReadFileBytesResult, RecentDocEntry, RecoveryEntry, RestoreBackupResult,
-    RestoreTarget, SaveFileBytesResult, TextProbeResult, TextRangeResult,
+    RestoreTarget, SaveFileBytesResult, StagedParts, TextProbeResult, TextRangeResult,
 };
 use serde::Serialize;
 use std::sync::Arc;
@@ -78,6 +78,73 @@ pub async fn mobile_read_file_bytes(
     run_blocking_file_op(move || svc.read_file_bytes(&session_id)).await
 }
 
+/// A PDF as raw bytes: as text in an answer they take several times as long to reach the page.
+#[tauri::command]
+pub async fn mobile_read_pdf_bytes(
+    state: State<'_, Arc<MobileFileService>>,
+    session_id: String,
+) -> MobileResult<tauri::ipc::Response> {
+    let svc = state.inner().clone();
+    let bytes = run_blocking_file_op(move || svc.read_pdf_bytes(&session_id)).await?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PartsBegun {
+    pub id: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PartsLength {
+    pub bytes: u64,
+}
+
+/// Begins a file that comes piece by piece (`storage/parts.rs`).
+#[tauri::command]
+pub async fn mobile_parts_begin(
+    state: State<'_, Arc<MobileFileService>>,
+) -> MobileResult<PartsBegun> {
+    let svc = state.inner().clone();
+    run_blocking_file_op(move || Ok(PartsBegun { id: svc.parts_begin()? })).await
+}
+
+#[tauri::command]
+pub async fn mobile_parts_append(
+    state: State<'_, Arc<MobileFileService>>,
+    id: String,
+    offset: u64,
+    chunk_base64: String,
+) -> MobileResult<PartsLength> {
+    let svc = state.inner().clone();
+    run_blocking_file_op(move || {
+        Ok(PartsLength {
+            bytes: svc.parts_append(&id, offset, &chunk_base64)?,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn mobile_parts_discard(
+    state: State<'_, Arc<MobileFileService>>,
+    id: String,
+) -> MobileResult<OkResult> {
+    let svc = state.inner().clone();
+    run_blocking_file_op(move || {
+        svc.parts_discard(&id)?;
+        Ok(OkResult { ok: true })
+    })
+    .await
+}
+
+fn no_contents() -> MobileError {
+    MobileError::with_detail(
+        MobileErrorCode::InvalidArgument,
+        "mobile.save.missingBytes",
+        "neither bytesBase64 nor parts was given",
+    )
+}
+
 #[tauri::command]
 pub async fn mobile_text_probe(
     state: State<'_, Arc<MobileFileService>>,
@@ -125,34 +192,51 @@ pub async fn mobile_hwp_new_tabs(
 pub async fn mobile_save_file_bytes(
     state: State<'_, Arc<MobileFileService>>,
     session_id: String,
-    bytes_base64: String,
+    bytes_base64: Option<String>,
+    parts: Option<StagedParts>,
     hwp_fix: Option<HwpFixPayload>,
 ) -> MobileResult<SaveFileBytesResult> {
     let svc = state.inner().clone();
-    run_blocking_file_op(move || svc.save_file_bytes(&session_id, &bytes_base64, hwp_fix)).await
+    run_blocking_file_op(move || match (parts, bytes_base64) {
+        (Some(parts), _) => svc.save_file_from_path(&session_id, &svc.parts_path(&parts)?, hwp_fix),
+        (None, Some(bytes)) => svc.save_file_bytes(&session_id, &bytes, hwp_fix),
+        (None, None) => Err(no_contents()),
+    })
+    .await
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn mobile_save_as_file_bytes(
     state: State<'_, Arc<MobileFileService>>,
     session_id: Option<String>,
     suggested_name: String,
     format: MobileDocFormat,
-    bytes_base64: String,
+    bytes_base64: Option<String>,
+    parts: Option<StagedParts>,
     hwp_fix: Option<HwpFixPayload>,
     forbid_same_target: Option<bool>,
 ) -> MobileResult<MobileDocSession> {
     let svc = state.inner().clone();
     let forbid_same = forbid_same_target.unwrap_or(false);
-    run_blocking_file_op(move || {
-        svc.save_as_file_bytes_with_guard(
+    run_blocking_file_op(move || match (parts, bytes_base64) {
+        (Some(parts), _) => svc.save_as_file_from_path_with_guard(
             session_id.as_deref(),
             &suggested_name,
             format,
-            &bytes_base64,
+            &svc.parts_path(&parts)?,
             hwp_fix,
             forbid_same,
-        )
+        ),
+        (None, Some(bytes)) => svc.save_as_file_bytes_with_guard(
+            session_id.as_deref(),
+            &suggested_name,
+            format,
+            &bytes,
+            hwp_fix,
+            forbid_same,
+        ),
+        (None, None) => Err(no_contents()),
     })
     .await
 }
@@ -164,10 +248,18 @@ pub async fn mobile_share_file(
     suggested_name: String,
     mode: MobileShareMode,
     bytes_base64: Option<String>,
+    parts: Option<StagedParts>,
 ) -> MobileResult<OkResult> {
     let svc = state.inner().clone();
     run_blocking_file_op(move || {
-        svc.share_file(&session_id, &suggested_name, mode, bytes_base64.as_deref())?;
+        match (mode, parts) {
+            (MobileShareMode::Edited, Some(parts)) => svc.share_edited_from_path(
+                &session_id,
+                &suggested_name,
+                &svc.parts_path(&parts)?,
+            )?,
+            _ => svc.share_file(&session_id, &suggested_name, mode, bytes_base64.as_deref())?,
+        }
         Ok(OkResult { ok: true })
     })
     .await
@@ -195,9 +287,16 @@ pub fn mobile_recovery_write(
     doc_key: String,
     format: MobileDocFormat,
     title: String,
-    bytes_base64: String,
+    bytes_base64: Option<String>,
+    parts: Option<StagedParts>,
 ) -> MobileResult<OkResult> {
-    state.recovery_write(&doc_key, format, &title, &bytes_base64)?;
+    match (parts, bytes_base64) {
+        (Some(parts), _) => {
+            state.recovery_write_from_path(&doc_key, format, &title, &state.parts_path(&parts)?)?
+        }
+        (None, Some(bytes)) => state.recovery_write(&doc_key, format, &title, &bytes)?,
+        (None, None) => return Err(no_contents()),
+    }
     Ok(OkResult { ok: true })
 }
 

@@ -42,6 +42,12 @@ export function base64ToBytes(b64: string): Uint8Array {
   return out
 }
 
+/** The file itself, as raw bytes where the client has them: as text a large one takes far longer. */
+const fileBytes = async (client: MobileClient, sessionId: string): Promise<Uint8Array> =>
+  client.readPdfBytes
+    ? client.readPdfBytes(sessionId)
+    : base64ToBytes((await client.readFileBytes(sessionId)).bytesBase64)
+
 // An empty saved language means "follow the phone" (settings/defaultPrefs.ts), as in App;
 // normalizeLang alone turns it into English, so the password sheet came up in English.
 async function appLang(client: MobileClient): Promise<Lang> {
@@ -80,7 +86,7 @@ export function createPdfEditorKind(deps: PdfKindDeps = {}): EditorKind {
             ? base64ToBytes(recoveryBytesBase64)
             : isUntitled
               ? await (deps.blankPdf ?? view.pcBlankPdfBytes)()
-              : base64ToBytes((await client.readFileBytes(session.sessionId)).bytesBase64))
+              : await fileBytes(client, session.sessionId))
         model = await view.openPdfModel({
           bytes,
           fileName: session.name,

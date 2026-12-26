@@ -8,6 +8,11 @@
 import type { Params } from '@genoffice/i18n'
 import type { MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import { isMobileCommandError } from '@genoffice/mobile-bridge/transport'
+import {
+  FileContentDropped,
+  withFileContent,
+  type FileContentArgs,
+} from '@genoffice/mobile-bridge/file-content'
 import type { ActiveDocState } from '@genoffice/mobile-bridge/session-state'
 import { imageRectKey } from '../../../../../../pdf/src/renderer/ImageEditLayer'
 import { savedAnnotsInUse } from '../../../../../../pdf/src/renderer/edit-state'
@@ -106,13 +111,8 @@ export interface PdfEditSession {
   editedBytes(): Promise<{ readonly bytes: Uint8Array; readonly pages: readonly number[] } | null>
 }
 
-export function bytesToBase64(bytes: Uint8Array): string {
-  let text = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  }
-  return btoa(text)
-}
+/** The contents as `saveFileBytes` takes them. */
+const contentOf = (content: FileContentArgs) => content.parts ?? content.bytesBase64
 
 const VERIFY_FAILED = /save-verify-failed pages=([\d,]+)/
 const MAX_REDACTION_REGIONS = 500
@@ -384,8 +384,23 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     bytes: Uint8Array,
     saveAs: boolean,
   ): Promise<MobileDocSession | null> => {
+    try {
+      return await withFileContent(host.client, bytes, (content) =>
+        writeContent(doc, content, saveAs),
+      )
+    } catch {
+      // the bytes did not get to the native side: the file is as it was
+      toastError(t('pdfEditSaveFailed'))
+      return null
+    }
+  }
+
+  const writeContent = async (
+    doc: ActiveDocState,
+    content: FileContentArgs,
+    saveAs: boolean,
+  ): Promise<MobileDocSession | null> => {
     const client = host.client
-    const bytesBase64 = bytesToBase64(bytes)
     if (saveAs) {
       let next: MobileDocSession
       try {
@@ -393,7 +408,7 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
           sessionId: doc.session.sessionId,
           suggestedName: pdfFileName(doc.session.name),
           format: 'pdf',
-          bytesBase64,
+          ...content,
         })
       } catch (err) {
         if (!(isMobileCommandError(err) && err.code === 'USER_CANCELLED')) {
@@ -407,12 +422,12 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       return next
     }
     try {
-      await client.saveFileBytes(doc.session.sessionId, bytesBase64)
+      await client.saveFileBytes(doc.session.sessionId, contentOf(content))
     } catch (err) {
       if (isMobileCommandError(err) && err.code === 'READ_ONLY_URI') {
         // the file cannot be written back: the same bytes go to a new file
         host.setNotice(t('readonlyShareNotice'))
-        return writeBytes(doc, bytes, true)
+        return writeContent(doc, content, true)
       }
       toastError(t('pdfEditSaveFailed'))
       return null
@@ -659,13 +674,7 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       applyOptions?.onStage?.('saving')
       const previousDocKey = docSession.docKey
       const inPlace = isRedactedCopy()
-      const bytesBase64 = bytesToBase64(bytes)
-      let nextSession: MobileDocSession
-      let savedAsNew = false
-
-      const classifySaveAsError = (
-        err: unknown,
-      ): Extract<PdfRedactionApplyResult, { ok: false }> => {
+      const failed = (err: unknown): Extract<PdfRedactionApplyResult, { ok: false }> => {
         if (isMobileCommandError(err)) {
           if (err.code === 'USER_CANCELLED') return { ok: false, reason: 'cancelled' }
           if (err.messageKey === 'mobile.saveAs.sameAsOriginal') {
@@ -679,51 +688,33 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
         }
       }
 
-      if (inPlace) {
-        try {
-          await host.client.saveFileBytes(docSession.sessionId, bytesBase64)
-          nextSession = docSession
-        } catch (err) {
-          if (isMobileCommandError(err) && err.code === 'READ_ONLY_URI') {
+      let nextSession: MobileDocSession
+      let savedAsNew = false
+      try {
+        nextSession = await withFileContent(host.client, bytes, async (content) => {
+          if (inPlace) {
             try {
-              nextSession = await host.client.saveAsFileBytes({
-                sessionId: docSession.sessionId,
-                suggestedName: redactedPdfFileName(docSession.name),
-                format: 'pdf',
-                bytesBase64,
-                forbidSameTarget: true,
-              })
-              savedAsNew = true
-              docSession = nextSession
-              redactionCopySessionId = nextSession.sessionId
-              host.updateSession({ session: nextSession, dirty: false, isUntitled: false })
-            } catch (saveAsErr) {
-              return classifySaveAsError(saveAsErr)
-            }
-          } else {
-            return {
-              ok: false,
-              reason: 'failed',
-              message: err instanceof Error ? err.message : String(err),
+              await host.client.saveFileBytes(docSession.sessionId, contentOf(content))
+              return docSession
+            } catch (err) {
+              if (!(isMobileCommandError(err) && err.code === 'READ_ONLY_URI')) throw err
             }
           }
-        }
-      } else {
-        try {
-          nextSession = await host.client.saveAsFileBytes({
+          const copy = await host.client.saveAsFileBytes({
             sessionId: docSession.sessionId,
             suggestedName: redactedPdfFileName(docSession.name),
             format: 'pdf',
-            bytesBase64,
+            ...content,
             forbidSameTarget: true,
           })
           savedAsNew = true
-          docSession = nextSession
-          redactionCopySessionId = nextSession.sessionId
-          host.updateSession({ session: nextSession, dirty: false, isUntitled: false })
-        } catch (err) {
-          return classifySaveAsError(err)
-        }
+          docSession = copy
+          redactionCopySessionId = copy.sessionId
+          host.updateSession({ session: copy, dirty: false, isUntitled: false })
+          return copy
+        })
+      } catch (err) {
+        return failed(err)
       }
 
       // Discard recovery copy for the pre-redaction document so restoring never undoes redaction.
@@ -818,7 +809,9 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
         return false
       }
       try {
-        await host.client.saveFileBytes(docSession.sessionId, bytesToBase64(bytes))
+        await withFileContent(host.client, bytes, (content) =>
+          host.client.saveFileBytes(docSession.sessionId, contentOf(content)),
+        )
       } catch {
         toastError(t('pdfEditSaveFailed'))
         return false
@@ -920,12 +913,14 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       try {
         // unsaved edits are shared as the document would be saved
         const bytes = await withEdits(current)
-        await host.client.shareFile({
-          sessionId: doc.session.sessionId,
-          suggestedName: doc.session.name,
-          mode: 'edited',
-          bytesBase64: bytesToBase64(bytes),
-        })
+        await withFileContent(host.client, bytes, (content) =>
+          host.client.shareFile({
+            sessionId: doc.session.sessionId,
+            suggestedName: doc.session.name,
+            mode: 'edited',
+            ...content,
+          }),
+        )
       } catch {
         toastError(t('pdfEditShareFailed'))
       }
@@ -987,13 +982,25 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
           buildSavePdfRequest(edits, current, extras),
         )
         if (model !== current) return 'superseded'
-        const outcome = await host.client.recoveryWrite({
-          docKey: doc.session.docKey,
-          format: 'pdf',
-          title: doc.session.name,
-          bytesBase64: bytesToBase64(bytes),
-        })
-        return outcome.ok === false ? 'failed' : 'written'
+        try {
+          const outcome = await withFileContent(
+            host.client,
+            bytes,
+            (content) =>
+              host.client.recoveryWrite({
+                docKey: doc.session.docKey,
+                format: 'pdf',
+                title: doc.session.name,
+                ...content,
+              }),
+            // a save that began meanwhile writes the same edits, and deletes the copy
+            { wanted: () => model === current && saving === null && !applyingRedaction },
+          )
+          return outcome.ok === false ? 'failed' : 'written'
+        } catch (err) {
+          if (err instanceof FileContentDropped) return 'superseded'
+          throw err
+        }
       })
     },
   }

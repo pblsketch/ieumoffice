@@ -677,6 +677,16 @@ pub fn sanitize_pdf_name(raw: &str) -> String {
     format!("{stem}.pdf")
 }
 
+/// A new place for a file that another app is given; it is deleted at a start of the app a day later
+/// (`cleanup_stale_shared_pdfs`).
+pub(crate) fn shared_file_path(share_dir: &Path, suggested_name: &str) -> MobileResult<PathBuf> {
+    let dir = share_dir.join(format!("{SHARED_DIR_PREFIX}{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).map_err(io_err)?;
+    // as the bridge names a file it is given as bytes: "3/4 test.pdf" keeps all of its name
+    let name = suggested_name.replace(['/', '\\'], "_");
+    Ok(dir.join(if name.is_empty() { "document.pdf" } else { &name }))
+}
+
 /// Moves a held PDF to the folder of files other apps were given.
 fn share_folder_of(stage: &mut ActiveStage) -> MobileResult<()> {
     let from = stage.parent_dir_to_clean.clone();

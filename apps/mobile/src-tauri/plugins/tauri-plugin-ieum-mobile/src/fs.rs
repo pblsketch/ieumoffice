@@ -2069,6 +2069,22 @@ pub fn write_new_uri_from_file(
     stream_and_verify(bridge, uri, src, work_dir)
 }
 
+/// Writes the local file `src` to the document that somebody picked to save as. The picker also lets
+/// them choose one that is there already: its contents are kept until the new ones are in it, as in
+/// `write_uri_from_file`. One that is empty, or cannot be read yet, is new.
+pub fn write_picked_uri_from_file(
+    bridge: &dyn NativeFileBridge,
+    uri: &str,
+    src: &Path,
+    work_dir: &Path,
+) -> Result<(), NativeFsError> {
+    if matches!(bridge.read_uri_bytes_bounded(uri, 0), Ok(None)) {
+        write_uri_from_file(bridge, uri, src, work_dir)
+    } else {
+        write_new_uri_from_file(bridge, uri, src, work_dir)
+    }
+}
+
 fn stream_and_verify(
     bridge: &dyn NativeFileBridge,
     uri: &str,

@@ -1,4 +1,5 @@
 import type { AgentMessage, AgentToolCall, AgentToolDef } from '@genoffice/agent-core'
+import type { FileContentArgs, StagedFile } from './file-content'
 
 export const MOBILE_ERROR_CODES = [
   'PERMISSION_DENIED',
@@ -352,40 +353,49 @@ export interface MobileClient {
   consumePendingOpenIntent(): Promise<MobileDocSession | null>
   readFileBytes(sessionId: string): Promise<ReadFileBytesResult>
   /**
+   * A PDF as it is in its file. The answer is raw bytes and not text, which takes several times as
+   * long to reach the page. Left out by a client that has no such answer: `readFileBytes` is asked.
+   */
+  readPdfBytes?(sessionId: string): Promise<Uint8Array>
+  /**
    * Opens the active protected HWP/HWPX document with `password`: the plain document comes back
    * as from `readFileBytes`, and saves lock it with the same password. A wrong password is a
    * `PASSWORD_PROTECTED` error with `mobile.hwp.wrongPassword`.
    */
   hwpUnlock(sessionId: string, password: string): Promise<ReadFileBytesResult>
   hwpNewTabs(sessionId: string, bytesBase64: string, format: 'hwp' | 'hwpx'): Promise<TabSpot[]>
+  /** `content`: the bytes in base64, or a file staged by `withFileContent`. */
   saveFileBytes(
     sessionId: string,
-    bytesBase64: string,
+    content: string | StagedFile,
     hwpFix?: HwpFixPayload,
   ): Promise<SaveFileBytesResult>
-  saveAsFileBytes(params: {
-    sessionId?: string
-    suggestedName: string
-    format: MobileDocFormat
-    bytesBase64: string
-    hwpFix?: HwpFixPayload
-    /** When true, rejects overwriting the currently open source document (e.g. PDF redaction copy). */
-    forbidSameTarget?: boolean
-  }): Promise<MobileDocSession>
+  saveAsFileBytes(
+    params: FileContentArgs & {
+      sessionId?: string
+      suggestedName: string
+      format: MobileDocFormat
+      hwpFix?: HwpFixPayload
+      /** When true, rejects overwriting the currently open source document (e.g. PDF redaction copy). */
+      forbidSameTarget?: boolean
+    },
+  ): Promise<MobileDocSession>
   shareFile(params: {
     sessionId: string
     suggestedName: string
     mode: MobileShareMode
     bytesBase64?: string
+    parts?: StagedFile
   }): Promise<{ ok: boolean }>
   listRecentDocs(): Promise<RecentDocEntry[]>
   removeRecentDoc(id: string): Promise<{ ok: boolean }>
-  recoveryWrite(params: {
-    docKey: string
-    format: MobileDocFormat
-    title: string
-    bytesBase64: string
-  }): Promise<{ ok: boolean }>
+  recoveryWrite(
+    params: FileContentArgs & {
+      docKey: string
+      format: MobileDocFormat
+      title: string
+    },
+  ): Promise<{ ok: boolean }>
   recoveryList(): Promise<RecoveryEntry[]>
   recoveryRead(docKey: string): Promise<string>
   recoveryDiscard(docKey: string): Promise<{ ok: boolean }>
@@ -461,14 +471,22 @@ export function createMobileClient(transport: MobileTransport): MobileClient {
       invokeMobileCommand(transport, 'mobile_consume_pending_open_intent'),
     readFileBytes: (sessionId) =>
       invokeMobileCommand(transport, 'mobile_read_file_bytes', { sessionId }),
+    readPdfBytes: async (sessionId) => {
+      const raw = await invokeMobileCommand<ArrayBuffer | Uint8Array | number[]>(
+        transport,
+        'mobile_read_pdf_bytes',
+        { sessionId },
+      )
+      return raw instanceof Uint8Array ? raw : new Uint8Array(raw)
+    },
     hwpUnlock: (sessionId, password) =>
       invokeMobileCommand(transport, 'mobile_hwp_unlock', { sessionId, password }),
     hwpNewTabs: (sessionId, bytesBase64, format) =>
       invokeMobileCommand(transport, 'mobile_hwp_new_tabs', { sessionId, bytesBase64, format }),
-    saveFileBytes: (sessionId, bytesBase64, hwpFix) =>
+    saveFileBytes: (sessionId, content, hwpFix) =>
       invokeMobileCommand(transport, 'mobile_save_file_bytes', {
         sessionId,
-        bytesBase64,
+        ...(typeof content === 'string' ? { bytesBase64: content } : { parts: content }),
         ...(hwpFix ? { hwpFix } : {}),
       }),
     saveAsFileBytes: (params) =>
@@ -476,7 +494,7 @@ export function createMobileClient(transport: MobileTransport): MobileClient {
         sessionId: params.sessionId ?? null,
         suggestedName: params.suggestedName,
         format: params.format,
-        bytesBase64: params.bytesBase64,
+        ...(params.parts ? { parts: params.parts } : { bytesBase64: params.bytesBase64 }),
         ...(params.hwpFix ? { hwpFix: params.hwpFix } : {}),
         ...(params.forbidSameTarget ? { forbidSameTarget: true } : {}),
       }),
@@ -485,7 +503,7 @@ export function createMobileClient(transport: MobileTransport): MobileClient {
         sessionId: params.sessionId,
         suggestedName: params.suggestedName,
         mode: params.mode,
-        bytesBase64: params.bytesBase64 ?? null,
+        ...(params.parts ? { parts: params.parts } : { bytesBase64: params.bytesBase64 ?? null }),
       }),
     listRecentDocs: () => invokeMobileCommand(transport, 'mobile_list_recent_docs'),
     removeRecentDoc: (id) => invokeMobileCommand(transport, 'mobile_remove_recent_doc', { id }),

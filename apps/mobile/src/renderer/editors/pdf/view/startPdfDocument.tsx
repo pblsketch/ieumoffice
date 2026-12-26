@@ -16,6 +16,7 @@ import type { Lang, Params } from '@genoffice/i18n'
 import { openExternalUrl } from '@genoffice/mobile-bridge/home'
 import type { DocumentJumpTarget } from '@genoffice/mobile-bridge/search'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
+import { withFileContent } from '@genoffice/mobile-bridge/file-content'
 import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import type { SearchMatch } from '../../../../../../pdf/src/renderer/search'
 import { translateMobile, type MobileStringKey } from '../../../i18n/strings'
@@ -214,14 +215,6 @@ export function createKeptView(initial: PdfViewState = INITIAL_PDF_VIEW_STATE): 
   }
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
-  let text = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  }
-  return btoa(text)
-}
-
 /** Share: the file as it is on disk, or — for a document with no file yet — its bytes. */
 export async function sharePdfOriginal(
   client: MobileClient,
@@ -229,12 +222,14 @@ export async function sharePdfOriginal(
   model: Pick<PdfOpenedDocument, 'isUntitled' | 'fromRecovery' | 'originalBytes'>,
 ): Promise<void> {
   if (model.isUntitled || model.fromRecovery) {
-    await client.shareFile({
-      sessionId: session.sessionId,
-      suggestedName: session.name,
-      mode: 'edited',
-      bytesBase64: bytesToBase64(model.originalBytes),
-    })
+    await withFileContent(client, model.originalBytes, (content) =>
+      client.shareFile({
+        sessionId: session.sessionId,
+        suggestedName: session.name,
+        mode: 'edited',
+        ...content,
+      }),
+    )
     return
   }
   await client.shareFile({
