@@ -32,7 +32,7 @@ concurrency:
 jobs:
   link:
     # The arm64 Macs are often not to be had (see mac-build.yml). What comes out is the same.
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       # Older linkers write a table that is too full without a word.
