@@ -3,6 +3,7 @@
 // small bitmaps at a time (spec 3.9, 5: visible range only, no page cap).
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
+import { holdPage } from '../../view/pageUse'
 
 /** CSS width the thumbnail bitmap is drawn for; the tile scales it to fit. */
 const THUMB_CSS_WIDTH = 120
@@ -49,10 +50,12 @@ export function PageThumb({
     let cancelled = false
     let task: RenderTask | null = null
     let canvas: HTMLCanvasElement | null = null
+    let letGo: (() => void) | null = null
     void (async () => {
       try {
         const page = await doc.getPage(pageNo)
         if (cancelled) return
+        letGo = holdPage(page)
         const rotation = (((page.rotate + rotationDelta) % 360) + 360) % 360
         const base = page.getViewport({ scale: 1, rotation })
         const viewport = page.getViewport({ scale: THUMB_CSS_WIDTH / base.width, rotation })
@@ -69,6 +72,8 @@ export function PageThumb({
         if (!cancelled) holder.replaceChildren(canvas)
       } catch {
         // a page PDF.js cannot draw stays plain paper
+      } finally {
+        letGo?.()
       }
     })()
     return () => {

@@ -23,6 +23,7 @@ import {
 import { clampScale } from '../../../../../../pdf/src/renderer/view-config'
 import { fitsWidth, useFloatingReporter, useFloatingSurface } from '../../../ds'
 import { DEFAULT_FINGER_TAP_OPTIONS, fingerClaimed } from '../../shared/penInput'
+import { flickTo, restAt } from './flick'
 import {
   canFastScroll,
   computePageLayout,
@@ -189,6 +190,20 @@ export interface PdfViewerProps {
 
 /** The view has come to rest when it did not move for this long. */
 const SETTLE_MS = 140
+/** The same for a flick held up by a finger, which does not slow down before it stops. */
+const FLICK_END_MS = 100
+/**
+ * Calls `then` when nothing calls the returned function for that long, and a frame after it: a busy
+ * page hears of its scrolling late, but before that frame. Drawing meanwhile would keep it busy.
+ */
+function onceStill(then: () => void): () => void {
+  let frame = 0
+  const timer = setTimeout(() => (frame = requestAnimationFrame(then)), FLICK_END_MS)
+  return () => {
+    clearTimeout(timer)
+    cancelAnimationFrame(frame)
+  }
+}
 /** Two fingers that pushed a screen this far (share of its width) turn the page. */
 const TURN_SHARE = 0.12
 
@@ -361,6 +376,18 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
   const scrubbing = useRef(false)
   /** About where the scroll thumb is while it is dragged: page boxes without bitmaps go along. */
   const [scrubTop, setScrubTop] = useState<number | null>(null)
+  /** Where the view was when pages began to rush past: the drawn pages stay there until it slows. */
+  const [drawnAt, setDrawnAt] = useState<number | null>(null)
+  const flickRef = useRef(restAt(0, 0))
+  const flickEndRef = useRef<(() => void) | null>(null)
+  /** The view was put at a place, or stopped there: what shows is drawn. */
+  const restHere = useCallback((at: number) => {
+    flickEndRef.current?.()
+    flickRef.current = restAt(at, performance.now())
+    setDrawnAt(null)
+    setScrollAt(at)
+  }, [])
+  useEffect(() => () => flickEndRef.current?.(), [])
   const [pinching, setPinching] = useState(false)
   /**
    * The page the person was taken to, and where the view came to rest for it. It stays the
@@ -457,7 +484,8 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
 
   const viewLength = across ? viewport.width : viewport.height
   const visible = visiblePageRange(layout, scrollAt, viewLength || 1)
-  const win = renderWindow(visible, sizes.length, spread === 'one' ? 1 : 2)
+  const drawn = drawnAt === null ? visible : visiblePageRange(layout, drawnAt, viewLength || 1)
+  const win = renderWindow(drawn, sizes.length, spread === 'one' ? 1 : 2)
   const near = scrubTop === null ? visible : visiblePageRange(layout, scrubTop, viewLength || 1)
   const hasBox = (slot: number, pageIndex: number) =>
     inWindow(win, slot) ||
@@ -563,12 +591,12 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
     el.scrollTop = Math.max(0, top)
     el.scrollLeft = Math.max(0, left)
     const at = across ? el.scrollLeft : el.scrollTop
-    setScrollAt(at)
+    restHere(at)
     const current = anchor.current === undefined ? undefined : order[anchor.current]
     if (current !== undefined && anchor.current !== currentPageAt(layout, at, viewLength)) {
       setWentTo({ page: current, at })
     }
-  }, [layout, viewport, order, floating, across, spread, viewLength])
+  }, [layout, viewport, order, floating, across, spread, viewLength, restHere])
 
   // what outlives the viewer: zoom and the page at the top
   const viewRef = useRef<PdfViewState | null>(null)
@@ -626,23 +654,41 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
     // the view moved on: coming back to the same place by hand does not count
     setWentTo((prev) => (prev && Math.abs(prev.at - at) > 1 ? null : prev))
     if (across) settleSoonRef.current()
+    const pageThere = (y: number) => visiblePageRange(layoutRef.current, y, 1)?.first ?? 0
     if (!scrubbing.current) {
-      setScrollAt(at)
-      onSideways()
+      const before = flickRef.current
+      const screen = across ? el.clientWidth : el.clientHeight
+      flickRef.current = flickTo(before, at, performance.now(), screen)
+      flickEndRef.current?.()
+      if (!flickRef.current.rushing) {
+        setDrawnAt(null)
+        setScrollAt(at)
+        onSideways()
+        return
+      }
+      if (!before.rushing) setDrawnAt(before.steps.at(-1)!.at)
+      // the page boxes and the page number go along
+      setScrollAt((prev) => (pageThere(prev) === pageThere(at) ? prev : at))
+      flickEndRef.current = onceStill(() => {
+        restHere(at)
+        onSideways()
+      })
       return
     }
-    const pageThere = (y: number) => visiblePageRange(layoutRef.current, y, 1)?.first ?? 0
     setScrubTop((prev) =>
       prev !== null && Math.abs(pageThere(prev) - pageThere(at)) < NEAR_PAGES / 2 ? prev : at,
     )
-  }, [onSideways])
+  }, [onSideways, restHere])
 
   const onScrubChange = useCallback(
     (active: boolean) => {
       // Keep the bitmap window in place until the thumb reaches its destination.
       scrubbing.current = active
-      if (active) floating.programScroll()
-      else {
+      if (active) {
+        floating.programScroll()
+        flickEndRef.current?.()
+        flickRef.current = restAt(flickRef.current.steps.at(-1)!.at, performance.now())
+      } else {
         setScrubTop(null)
         onScroll()
       }
@@ -854,7 +900,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
         el.scrollLeft = pinch.contentX - pinch.clientX
         el.scrollTop = pinch.contentY - pinch.clientY
         const { flow: now, rows } = layoutRef.current
-        setScrollAt(now === 'across' ? el.scrollLeft : el.scrollTop)
+        restHere(now === 'across' ? el.scrollLeft : el.scrollTop)
         if (now === 'across' && fitsRef.current) {
           // a push of two fingers turns the page like a flick of one
           const from = rows.findIndex((r) => pinch.contentX < r.end)
@@ -893,7 +939,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
       surface.removeEventListener('touchend', onEnd)
       surface.removeEventListener('touchcancel', onEnd)
     }
-  }, [floating, settleOn])
+  }, [floating, settleOn, restHere])
 
   const scrollToPage = useCallback(
     (pageIndex: number) => {
@@ -908,10 +954,10 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
         el.scrollTop = 0
       } else el.scrollTop = Math.max(0, l.rows[rowOfPage(page, spread)]!.start - PDF_PAGE_GAP)
       const at = l.flow === 'across' ? el.scrollLeft : el.scrollTop
-      setScrollAt(at)
+      restHere(at)
       setWentTo({ page: slotsRef.current.order[page]!, at })
     },
-    [floating, spread],
+    [floating, spread, restHere],
   )
 
   const fitToWidth = useCallback(() => {
@@ -945,7 +991,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
           el.scrollLeft = Math.max(0, left - el.clientWidth / 4)
         }
         const at = l.flow === 'across' ? el.scrollLeft : el.scrollTop
-        setScrollAt(at)
+        restHere(at)
         setWentTo({ page: pageIndex, at })
       },
       fitToWidth,
@@ -962,7 +1008,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
         return { position, fraction: Math.min(Math.max(down, 0), 1) }
       },
     }),
-    [currentPageIndex, fitToWidth, floating, geomOf, scrollToPage, spread, win],
+    [currentPageIndex, fitToWidth, floating, geomOf, scrollToPage, spread, win, restHere],
   )
 
   /** Rows near the view a flick may stop at; a zoomed page is moved freely. */
@@ -1055,6 +1101,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
                       scale={scale}
                       rotationDelta={rotation}
                       rendered={rendered}
+                      inView={inWindow(drawn, slot)}
                       annotationMode={annotationMode}
                       hiddenAnnotIds={hiddenAnnotIds?.get(i)}
                       keepPhotos={darkPaper}
