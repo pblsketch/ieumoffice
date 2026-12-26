@@ -17,8 +17,8 @@ Slides is the presentation editor: it opens and saves .pptx files.
 
 The tab strip (macOS starts at Home; Windows adds a File tab):
 
-- **Home**: insert & format — text box, shapes, pictures, tables, charts; font & paragraph; align & arrange (z-order/align/distribute); layout.
-- **Insert**: text box, table (rows/columns selectable), pictures, page number, a jump button (click it while presenting to jump to a slide) and more.
+- **Home**: clipboard, slides and layouts, font and paragraph, align & arrange, find. The small button at the end of the font and paragraph groups opens the full **Font** or **Paragraph** dialog; Font sets Latin and East Asian letters apart. **Paste** ▾ has **Paste Special**, and **Find/Replace** ▾ has **Replace Font**, which swaps a font in the whole deck.
+- **Insert**: text box, table (rows/columns selectable), pictures, page number, a jump button (click it while presenting to jump to a slide) and more. **Equation** and **Symbol** go in where you are typing.
 - **Draw**: the **pen** (hand-draw on the slide, saved as ink on the page) and the **highlighter** (translucent, thicker strokes), with pen width; click the tool again to cancel.
 - **Design**: themes, color scheme and background; masters and layouts.
 - **Transitions**: pick how the current slide comes in. **Effect Options** sets the direction; next to it are the length and the sound. **After** moves the show on by itself once that time is up. **Apply To All** gives every slide the same transition; **None** removes it.
@@ -32,17 +32,23 @@ The tab strip (macOS starts at Home; Windows adds a File tab):
 Try it: select the title text box ▸ Animations tab ▸ pick an entrance effect ▸ **Preview** plays it on the canvas.
 
 - **Slide Show**: present from the start or the current slide, plus show settings. A deck saved with slide timings moves on by itself; choose otherwise in **Set Up Slide Show**.
-- **Review**: **new comment** on the current slide (written into the pptx, visible in PowerPoint).
+- **Review**: **new comment** on the current slide (written into the pptx, visible in PowerPoint). **AutoCorrect** sets what is corrected as you type.
 - **View**: **Normal** (thumbnails + canvas), **Outline** (browse and jump by text), **Slide Sorter** (grid overview, double-click to edit), **Reading** (full-screen, page by page; Esc exits); plus **Slide Master**, **Presenter View**, **Custom Show**, **Hide Slide**, and toggles for **Ruler**, **Gridlines**, **Guides**, **Notes** and the **Thumbnail Pane**. Zoom in/out/100% and **Fit Window** live here too.
   - Those toggles are per session — they come back on their default when you reopen the app. The exceptions are the ones you would not want to lose: **guide positions** are saved with the deck, and the thumbnail pane remembers its width.
   - **Custom Show** picks which slides a kiosk run plays, and is saved with the deck.
+
+## Typing text
+
+- Start a line with `- `, `* ` or `1. `, type some text and press Enter: it becomes a list. Backspace at the start of an item takes its bullet off, and Tab moves it in a level.
+- As you type, `1/2` becomes ½, the st of `1st` is raised, `--` becomes a dash and straight quotes turn curly. Press Ctrl+Z (⌘Z) right away to get back what you typed. **Review → AutoCorrect** turns each of these off.
+- A Latin font picked for mixed text changes the Latin letters and numbers only; Korean, Chinese and Japanese text keeps its own font. A Korean font changes both.
 
 ## Right-click menus
 
 The menu follows where you right-click:
 
 - **On empty canvas**: new slide (layout selectable), cut/copy/paste the slide (also **paste as picture** and **paste keeping source formatting**), duplicate/delete/hide slide, **add section** (before), section rename/move up/down/remove/collapse-all/expand-all, **format background** / **change background image**, reset slide layout.
-- **On a selected element**: edit text, hyperlink, size & position, **align** (left/center-h/right/top/center-v/bottom) and distribute horizontally/vertically, bring to front / send to back, group/ungroup/regroup, flip horizontal/vertical, crop picture / replace picture / save as picture, change shape, **set as default shape**, edit points; text elements also get bold/italic/underline/bullets/numbering.
+- **On a selected element**: edit text, hyperlink, size & position, **align** (left/center-h/right/top/center-v/bottom) and distribute horizontally/vertically, bring to front / send to back, group/ungroup/regroup, flip horizontal/vertical, crop picture / replace picture / save as picture, change shape, **set as default shape**, edit points; text elements also get bold/italic/underline/bullets/numbering. While you edit text, the **Font…** and **Paragraph…** dialogs open from here too.
 - **On a selected table**: insert rows/columns (above/below/left/right), delete rows/columns, merge / merge right / merge down, split cell, **cell shading**, cell content anchoring (top/middle/bottom).
 
 ## Content

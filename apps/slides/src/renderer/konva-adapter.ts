@@ -1830,7 +1830,7 @@ export function glyphToDraw(run: GlyphRun): GlyphDraw {
       ? {
           image: run.image,
           imageW: run.widthPx,
-          imageH: run.ascentPx ?? run.fontSizePx * 0.8,
+          imageH: (run.ascentPx ?? run.fontSizePx * 0.8) + (run.equation?.descentPx ?? 0),
           y: run.baselineY - (run.ascentPx ?? run.fontSizePx * 0.8),
         }
       : {}),

@@ -77,6 +77,8 @@ describe('setFont run properties', () => {
       { baselinePct: 250 },
       { baselinePct: 'high' },
       { eaFontFamily: ' ' },
+      { latinFontFamily: '' },
+      { csFontFamily: 3 },
     ])
       expect(setFont(font).applied).toBe(false)
     expect(firstRun().underline).toBeFalsy()
@@ -166,5 +168,19 @@ describe('applyEditParagraphs: the marks the editor states per run', () => {
       { srcPara: 0, runs: [{ text: '\u4e2d', srcRun: 0, ...BASE, eaFont: 'SimSun' }] },
     ])[0]!.runs[0]!
     expect(cjk).toMatchObject({ fontFamily: 'SimSun', latinFamily: 'Arial', eaFont: 'SimSun' })
+  })
+
+  it('a Latin face leaves the East Asian one, and a face restated changes nothing', () => {
+    const text = '\u4e2d a'
+    const [run] = applyEditParagraphs(
+      [{ runs: [{ text, fontFamily: 'SimSun', eaFont: 'SimSun', latinFont: 'Arial' }] }],
+      [{ srcPara: 0, runs: [{ text, srcRun: 0, latinFont: 'Georgia', eaFont: 'SimSun' }] }],
+    )[0]!.runs
+    expect(run).toMatchObject({
+      fontFamily: 'SimSun',
+      latinFamily: 'Georgia',
+      latinFont: 'Georgia',
+    })
+    expect(run!.eaFontDirty).toBeUndefined()
   })
 })

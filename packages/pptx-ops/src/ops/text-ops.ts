@@ -40,6 +40,7 @@ import {
   runFacesMoved,
   traceElementText,
 } from '@genoffice/pptx-engine'
+import { shrunkPt } from '@genoffice/pptx-render'
 import type { EditParagraph } from '../types'
 import {
   applyEditParagraphs,
@@ -324,7 +325,9 @@ register({
       underlineColor?: unknown
       strikeStyle?: unknown
       baselinePct?: unknown
+      latinFontFamily?: unknown
       eaFontFamily?: unknown
+      csFontFamily?: unknown
       lang?: unknown
       noProof?: unknown
       outline?: { color?: unknown; widthEmu?: unknown } | null
@@ -362,11 +365,10 @@ register({
         throw new GuidedError('op "setFont": "font.baselinePct" must be -100..100 (percent).')
       }
     }
-    if (
-      font.eaFontFamily !== undefined &&
-      (typeof font.eaFontFamily !== 'string' || !font.eaFontFamily.trim())
-    ) {
-      throw new GuidedError('op "setFont": "font.eaFontFamily" must be a font name.')
+    for (const key of ['latinFontFamily', 'eaFontFamily', 'csFontFamily'] as const) {
+      const family = font[key]
+      if (family !== undefined && (typeof family !== 'string' || !family.trim()))
+        throw new GuidedError(`op "setFont": "font.${key}" must be a font name.`)
     }
     if (font.lang !== undefined && !isLanguageTag(font.lang)) {
       throw new GuidedError('op "setFont": "font.lang" must be a language tag such as "en-US".')
@@ -430,6 +432,8 @@ register({
       const taken = (): boolean => true
       const unset = (v: unknown): boolean =>
         v === null || v === false || v === 0 || v === '' || v === 'none'
+      // its text has one font: one picked for the scripts it covers is given to all of it
+      const sameFont = (v: unknown): boolean => unset(v) || v === f.latinFontFamily
       const carried = new Map<string, (v: unknown) => boolean>([
         ['bold', taken],
         ['italic', taken],
@@ -437,6 +441,9 @@ register({
         ['color', taken],
         ['colorScheme', taken],
         ['fontFamily', taken],
+        ['latinFontFamily', taken],
+        ['eaFontFamily', sameFont],
+        ['csFontFamily', sameFont],
         ['fontSizePt', (v) => Math.abs((v as number) - (now.fontSizePt ?? (v as number))) <= 0.01],
         // the Font dialog sends a plain underline as on, with the single style beside it
         ['underlineStyle', (v) => unset(v) || (v === 'sng' && f.underline === true)],
@@ -447,7 +454,6 @@ register({
           'baselinePct',
           'underlineColor',
           'strikeStyle',
-          'eaFontFamily',
           'outline',
           'shadow',
           'glow',
@@ -486,13 +492,14 @@ register({
       : picked
     const diagram = resolveDiagram(ctx, op)
     if (diagram) {
+      const family = font.fontFamily ?? font.latinFontFamily
       // what the runs of its points can say; the size is the layout's, which fits the text
       const text = {
         ...(font.bold !== undefined ? { bold: font.bold } : {}),
         ...(font.italic !== undefined ? { italic: font.italic } : {}),
         ...(font.underline !== undefined ? { underline: font.underline } : {}),
         ...(font.color !== undefined ? { color: font.color } : {}),
-        ...(font.fontFamily ? { fontFamily: font.fontFamily } : {}),
+        ...(family ? { fontFamily: family } : {}),
       }
       if (!Object.keys(text).length || !formatDiagram(ctx, op, diagram, { text })) {
         throw new GuidedError(
@@ -501,8 +508,10 @@ register({
       }
       return { op, after: op.font }
     }
+    // as PowerPoint steps: from the size the text is drawn at, in a box that shrinks it too
     const sizeMap = fontSizeStep
-      ? (pt: number | undefined) => applyFontSizeStep(pt ?? DEFAULT_FONT_SIZE_PT, fontSizeStep)
+      ? (pt: number | undefined, shrink: number) =>
+          applyFontSizeStep(shrunkPt(pt ?? DEFAULT_FONT_SIZE_PT, shrink), fontSizeStep)
       : undefined
     const { index, slide } = resolveSlide(ctx, op)
     let id = String(op.target?.el ?? '')
@@ -580,8 +589,10 @@ register({
       }
       requireBulletImageFormat('setParagraphFormat', img.ext)
     }
-    if (fmt.rtl !== undefined && typeof fmt.rtl !== 'boolean') {
-      throw new GuidedError('op "setParagraphFormat": "format.rtl" must be a boolean.')
+    for (const field of ['rtl', 'eaLnBrk', 'latinLnBrk', 'hangingPunct']) {
+      if (fmt[field] !== undefined && typeof fmt[field] !== 'boolean') {
+        throw new GuidedError(`op "setParagraphFormat": "format.${field}" must be a boolean.`)
+      }
     }
     if (op.group) {
       const { index, slide } = resolveSlide(ctx, op)

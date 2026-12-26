@@ -343,6 +343,7 @@ Bunlar seçili bir şeklin metnine ya da metin kutusunun içindeyken imlecin par
 | Kalın                                            | ⌘B    | Ctrl+B          |
 | Eğik                                             | ⌘I    | Ctrl+I          |
 | Altı Çizili                                      | ⌘U    | Ctrl+U          |
+| Yazı Tipi penceresini aç                         | ⌘T    | Ctrl+T          |
 | Sola hizala                                      | ⌘L    | Ctrl+L          |
 | Ortala                                           | ⌘E    | Ctrl+E          |
 | Sağa hizala                                      | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ Yazı tipi basamağı tuşları, noktalama tuşları yerine bunları bildiren kl
 | Kes                                              | ⌘X          | Ctrl+X             |
 | Yapıştır                                         | ⌘V          | Ctrl+V             |
 | Yalnızca biçimi yapıştır                         | ⇧⌘V         | Ctrl+Shift+V       |
+| Özel Yapıştır                                    | ⌃⌘V         | Ctrl+Alt+V         |
 | Yalnızca biçimi kopyala (şekiller seçiliyken)    | ⇧⌘C         | Ctrl+Shift+C       |
 | Yerinde çoğalt (şekiller seçiliyken)             | ⌘D          | Ctrl+D             |
 | Seçimi grupla (şekiller seçiliyken)              | ⌘G          | Ctrl+G             |

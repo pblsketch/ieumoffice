@@ -5,7 +5,12 @@
  */
 import { describe, it, expect } from 'vitest'
 import { parseSlide } from '../src/parse'
-import { patchTextElementXml, setElementFont } from '../src/index'
+import {
+  generateParagraphXml,
+  patchedElementXml,
+  patchTextElementXml,
+  setElementFont,
+} from '../src/index'
 import type { TextElement } from '../src/types'
 
 const slideWith = (sp: string) =>
@@ -646,6 +651,98 @@ describe('an East Asian face of its own (a:ea)', () => {
       latinFamily: 'Arial',
       eaFont: 'SimSun',
     })
+  })
+})
+
+describe('a Latin or complex-script face of its own (a:latin, a:cs)', () => {
+  const reface = (runXml: string, ...patches: Array<Parameters<typeof setElementFont>[2]>) => {
+    const { slide, el } = parseEl(runXml)
+    for (const patch of patches) expect(setElementFont(slide, el.id, patch)).toBe(true)
+    const run = el.text!.paragraphs[0]!.runs[0]!
+    return { run, out: patchTextElementXml(el, el.anchor.originalXml) }
+  }
+
+  it('leaves the East Asian face, so Hangul stays in the Korean font', () => {
+    const { run, out } = reface(
+      '<a:r><a:rPr><a:latin typeface="Verdana"/><a:ea typeface="Batang"/><a:cs typeface="Tahoma"/></a:rPr><a:t>\ud55c\uae00 text</a:t></a:r>',
+      { latinFontFamily: 'Arial', csFontFamily: 'Arial' },
+    )
+    expect(out).toContain(
+      '<a:latin typeface="Arial"/><a:ea typeface="Batang"/><a:cs typeface="Arial"/>',
+    )
+    expect(run).toMatchObject({ fontFamily: 'Batang', latinFamily: 'Arial' })
+  })
+
+  it('goes in its place among the slots the run has', () => {
+    const { run, out } = reface(
+      '<a:r><a:rPr><a:ea typeface="Batang"/><a:hlinkClick r:id="rId2"/></a:rPr><a:t>text</a:t></a:r>',
+      { latinFontFamily: 'Arial', csFontFamily: 'Arial' },
+    )
+    expect(out).toContain(
+      '<a:latin typeface="Arial"/><a:ea typeface="Batang"/><a:cs typeface="Arial"/><a:hlinkClick',
+    )
+    expect(run.fontFamily).toBe('Arial')
+  })
+
+  it('a run that names no face gets that one only', () => {
+    const { out } = reface('<a:r><a:t>\ud55c\uae00 text</a:t></a:r>', { latinFontFamily: 'Arial' })
+    expect(out).toMatch(/<a:rPr[^>]*><a:latin typeface="Arial"\/><\/a:rPr>/)
+  })
+
+  it('set over a font given to the whole run: the others keep that font', () => {
+    const { out } = reface(
+      '<a:r><a:t>\ud55c\uae00 text</a:t></a:r>',
+      { fontFamily: 'Batang' },
+      { latinFontFamily: 'Arial' },
+    )
+    expect(out).toContain(
+      '<a:latin typeface="Arial"/><a:ea typeface="Batang"/><a:cs typeface="Batang"/>',
+    )
+  })
+})
+
+describe('soft breaks and the paragraph mark have the look of the text', () => {
+  const LINES =
+    '<a:r><a:rPr lang="ko-KR" sz="1800"/><a:t>one</a:t></a:r><a:br><a:rPr lang="ko-KR" sz="1800"/></a:br>' +
+    '<a:br/><a:endParaRPr lang="ko-KR" sz="1800"/>'
+  const saved = (edit: (slide: ReturnType<typeof parseEl>['slide'], el: TextElement) => void) => {
+    const { slide, el } = parseEl(LINES)
+    edit(slide, el)
+    return /<a:p>(.*)<\/a:p>/.exec(patchedElementXml(el))![1]!
+  }
+
+  it('a size or a colour set on all of it is set on them too, as PowerPoint does', () => {
+    const big = saved((slide, el) => setElementFont(slide, el.id, { fontSizePt: 40 }))
+    expect(big).toBe(
+      LINES.replaceAll('sz="1800"', 'sz="4000"').replace(
+        '<a:br/>',
+        '<a:br><a:rPr sz="4000"/></a:br>',
+      ),
+    )
+    const red = saved((slide, el) => setElementFont(slide, el.id, { color: '#FF0000' }))
+    expect(red.match(/FF0000/g)).toHaveLength(4)
+  })
+
+  it('an edit of the text leaves them as they are', () => {
+    const typed = saved((_slide, el) => {
+      el.text!.paragraphs[0]!.runs[0]!.text = 'two'
+      el.dirty = true
+    })
+    expect(typed).toBe(LINES.replace('one', 'two'))
+  })
+
+  it('a break typed into a run has the properties of that run', () => {
+    const typed = saved((_slide, el) => {
+      Object.assign(el.text!.paragraphs[0]!.runs[0]!, { text: 'a\nb', fontSize: 40 })
+      el.dirty = true
+    })
+    expect(typed).toContain('<a:t>a</a:t></a:r><a:br><a:rPr lang="ko-KR" sz="4000"/></a:br><a:r>')
+    // and so has one in text the file knows nothing of
+    const run = { text: 'a\nb', fontSize: 40 }
+    expect(generateParagraphXml({ runs: [run] })).toContain(
+      '<a:t>a</a:t></a:r><a:br><a:rPr sz="4000"/></a:br><a:r>',
+    )
+    expect(generateParagraphXml({ runs: [{ text: 'a\nb' }] })).toContain('</a:r><a:br/><a:r>')
   })
 })
 

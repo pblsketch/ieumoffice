@@ -212,11 +212,16 @@ export interface GlyphRun {
   srcText?: string
   /** Small caps: a lowercase stretch, set at the reduced size */
   capLower?: boolean
+  /** The size the file has the run at (pt), where it is drawn at another: text shrunk to fit its box,
+   *  raised or lowered text, small capitals */
+  sizePt?: number
   /** The model run's character spacing in points and its own East Asian face (theme references left out), as the file states them */
   letterSpacingPt?: number
   /** the run's own kerning threshold in points (a:rPr kern; 0 = off), when the file states one */
   kernPt?: number
   eaFont?: string
+  /** On East Asian text: the face its Latin letters are set in, when that is another one */
+  latinFont?: string
   /** The run's own proofing language (a:rPr lang), and whether the spelling check skips it */
   lang?: string
   noProof?: boolean
@@ -346,6 +351,10 @@ export interface TextLine {
 }
 
 export interface ParaFormat {
+  /** 'dist': Distributed, justified to the last line too */
+  align: 'left' | 'center' | 'right' | 'justify' | 'dist'
+  /** It is a list item: a blank one draws no bullet, but what is typed into it gets one */
+  bullet: boolean
   marLEmu: number
   indentEmu: number
   /** null = given as a percentage of the line */
@@ -359,6 +368,10 @@ export interface ParaFormat {
   letterSpacingPt: number | null
   /** the runs' a:rPr kern in points (0 = off); undefined when none states one, null when they differ */
   kernPt?: number | null
+  /** a:pPr eaLnBrk / latinLnBrk / hangingPunct, or what holds where nothing states them */
+  eaLnBrk: boolean
+  latinLnBrk: boolean
+  hangingPunct: boolean
 }
 
 export interface RenderTextLayout {

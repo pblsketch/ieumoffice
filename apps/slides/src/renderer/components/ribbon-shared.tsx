@@ -24,6 +24,8 @@ import type { ZoomMode } from '../zoom-actions'
 import type { SlideThemePreset } from '../themes'
 import type { CaseMode } from '../text-case'
 import type { MergeMode } from '../merge-shapes'
+import type { ParaAlign, ParagraphFormatPatch } from '../style-actions'
+import type { TextRibbon } from '../use-text-tools'
 import type { ChartStyleInfo } from '@genoffice/pptx-render'
 import { BUILTIN_FONT_FAMILIES } from '@genoffice/ui'
 import type { ContextTabRequest } from './context-tabs'
@@ -46,6 +48,14 @@ export type InsertDropKey =
   | 'animOptions'
   | 'addanim'
   | 'animTrigger'
+  | 'paste'
+  | 'bullets'
+  | 'numbering'
+  | 'lineSpacing'
+  | 'textDirection'
+  | 'columns'
+  | 'alignText'
+  | 'find'
 
 export const BIG = 28
 
@@ -219,8 +229,6 @@ export type RibbonPanelKey =
   | 'color'
   | 'font'
   | 'size'
-  | 'lineSpacing'
-  | 'para'
   | 'layoutPick'
   | 'slideSize'
   | 'transparency'
@@ -244,7 +252,7 @@ export type RibbonPanelKey =
 
 /** Ribbon popups are mutually exclusive: a trigger closes every sibling popup
  *  on mousedown, before its own click-toggle runs. A trigger rendered inside
- *  another popup (collapse flyout, paragraph panel) keeps its anchor open —
+ *  another popup (the flyout of a folded group) keeps its anchor open —
  *  closing it would unmount the popup being opened. */
 export function closeSiblingPanels(
   e: ReactMouseEvent<HTMLElement>,
@@ -252,31 +260,65 @@ export function closeSiblingPanels(
   own: RibbonPanelKey,
 ): void {
   const nested = e.currentTarget.closest('.rb-drop') != null
-  closePanels(nested ? [own, 'collapse', 'para'] : [own])
+  closePanels(nested ? [own, 'collapse'] : [own])
 }
+
+/** How a group folds into one button on a narrow window: see COLLAPSE_ORDER in Ribbon.tsx. */
+interface Folding {
+  collapsed: boolean
+  open: boolean
+  onToggle: () => void
+  icon: ReactNode
+  /** its buttons do one thing and are done, so picking one closes the flyout */
+  once?: boolean
+}
+
+export const folding = (
+  rb: RibbonTabCtx,
+  groupId: string,
+  icon: ReactNode,
+  once = false,
+): Folding => ({
+  collapsed: rb.collapsedGroups.includes(groupId),
+  open: rb.collapseOpen === groupId,
+  onToggle: () => {
+    rb.closePanels(['collapse'])
+    rb.setCollapseOpen((v) => (v === groupId ? null : groupId))
+  },
+  icon,
+  once,
+})
 
 export function Group({
   label,
   children,
   groupId,
+  inText,
   collapse,
 }: {
   label: string
   children: ReactNode
   /** identity for width measurement + collapse bookkeeping */
   groupId?: string
+  /** what is in it is for the text being edited, which stays open whatever in here is pressed */
+  inText?: boolean
   /** present on collapsible groups; `collapsed` switches to the dropdown form */
-  collapse?: { collapsed: boolean; open: boolean; onToggle: () => void; icon: ReactNode }
+  collapse?: Folding
 }) {
+  const keepEdit = inText ? { 'data-keep-edit': '' } : {}
   if (collapse?.collapsed) {
     return (
-      <div className="ribbon-group" data-rbgroup={groupId}>
+      <div className="ribbon-group" data-rbgroup={groupId} {...keepEdit}>
         <div className="ribbon-group-items">
           <div className="rb-drop-wrap">
             <button
               className={`rb-big ${collapse.open ? 'active' : ''}`}
               data-tip={label}
-              onMouseDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => {
+                // the text being typed keeps the caret, for the tools in the flyout
+                e.preventDefault()
+                e.stopPropagation()
+              }}
               onClick={collapse.onToggle}
             >
               <span className="rb-big-icon">
@@ -286,7 +328,16 @@ export function Group({
               <span>{label}</span>
             </button>
             {collapse.open && (
-              <div className="rb-drop rb-collapse-panel" onMouseDown={(e) => e.stopPropagation()}>
+              <div
+                className="rb-drop rb-collapse-panel"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  const picked = (e.target as HTMLElement).closest('button')
+                  // but for a button that opens a list of its own, or sets one up
+                  if (collapse.once && picked && !picked.matches('.rb-drop-wrap > *, .rb-swatch'))
+                    collapse.onToggle()
+                }}
+              >
                 {children}
               </div>
             )}
@@ -297,7 +348,7 @@ export function Group({
     )
   }
   return (
-    <div className="ribbon-group" data-rbgroup={groupId}>
+    <div className="ribbon-group" data-rbgroup={groupId} {...keepEdit}>
       <div className="ribbon-group-items">{children}</div>
       <div className="ribbon-group-label">{label}</div>
     </div>
@@ -420,26 +471,13 @@ export function GalleryStrip<K extends string>({
   card: (item: K) => ReactNode
   all: ReactNode
 }) {
-  const { closePanels, collapsedGroups, collapseOpen, insertDrop, setCollapseOpen, setInsertDrop } =
-    rb
+  const { closePanels, insertDrop, setInsertDrop } = rb
   const strip = items.slice(0, shown)
   if (current != null && !strip.includes(current)) strip[strip.length - 1] = current
-  const folded = collapsedGroups.includes(groupId)
+  const fold = folding(rb, groupId, icon)
   return (
-    <Group
-      label={label}
-      groupId={groupId}
-      collapse={{
-        collapsed: folded,
-        open: collapseOpen === groupId,
-        onToggle: () => {
-          closePanels(['collapse'])
-          setCollapseOpen((v) => (v === groupId ? null : groupId))
-        },
-        icon,
-      }}
-    >
-      {folded ? (
+    <Group label={label} groupId={groupId} collapse={fold}>
+      {fold.collapsed ? (
         all
       ) : (
         <>
@@ -570,20 +608,20 @@ export interface Props {
   /** Current bullet char of the selection for the bullet gallery ('' = no bullet; null = mixed/unknown, nothing highlighted) */
   curBulletChar: string | null
   /** Current paragraph alignment of the selection ('left' when unset; null = mixed/no text, nothing highlighted) */
-  curAlign: 'left' | 'center' | 'right' | 'justify' | null
+  curAlign: ParaAlign | null
+  /** Fonts, paragraphs and text boxes: what the buttons show and the dialogs they open */
+  text: TextRibbon
   /** Effective base direction of the selection's paragraphs (null = mixed/no text, nothing highlighted) */
   curRtl: boolean | null
   /** Editing: change the selection's font / set size (pt) */
   onFontFamily: (family: string) => void
   onFontSize: (pt: number) => void
   /** Paragraph alignment: execCommand while editing, element-level op when elements are selected */
-  onAlign: (align: 'left' | 'center' | 'right' | 'justify') => void
+  onAlign: (align: ParaAlign) => void
   /** Paragraph base direction toggle (selection while editing, element-level otherwise) */
   onDirection: (rtl: boolean) => void
-  /** Strikethrough: element-level toggle when selected but not editing (editing goes through onFormat) */
-  onStrike: () => void
-  /** B/I/U element-level toggle (when selected but not editing) */
-  onTextToggle: (kind: 'bold' | 'italic' | 'underline') => void
+  /** B/I/U/strikethrough of the whole text (when selected but not editing) */
+  onTextToggle: (kind: 'bold' | 'italic' | 'underline' | 'strike') => void
   /** Element-level font color (selected but not editing; editing goes through onTextColor) */
   onElementTextColor: (hex: string) => void
   /** Open the find/replace panel (⌘F) */
@@ -597,21 +635,7 @@ export interface Props {
   /** Slide Size › Custom Size… */
   onCustomSlideSize: () => void
   /** Element-level paragraph format (bullets/numbering/line spacing) */
-  onParagraphFormat: (patch: {
-    bullet?: 'char' | 'number' | 'blip' | 'none'
-    bulletChar?: string
-    bulletFont?: string
-    numType?: string
-    startAt?: number
-    bulletImage?: { base64: string; ext: string }
-    bulletHangEmu?: number
-    bulletSizePct?: number
-    bulletColor?: string
-    lineSpacingPct?: number
-    spaceBeforePt?: number
-    spaceAfterPt?: number
-    indentDelta?: 1 | -1
-  }) => void
+  onParagraphFormat: (patch: ParagraphFormatPatch) => void
   onInsertTable: (rows: number, cols: number) => void
   /** The Transitions tab: the current page's transition and what can be done with it */
   transitions: TransitionsRibbon
@@ -689,8 +713,6 @@ export interface Props {
   currentSlide: number
   /** Open the header & footer dialog */
   onOpenHeaderFooter: () => void
-  /** Open the equation dialog */
-  onOpenEquation: () => void
   /** Open a dialog to insert video/audio */
   onInsertMedia: (kind: 'video' | 'audio') => void
   /** Open a dialog to insert a 3D model (embedded glb + poster placeholder) */
@@ -841,7 +863,6 @@ export interface RibbonTabCtx extends Pick<
   | 'onOpenZoom'
   | 'hasSections'
   | 'onNewComment'
-  | 'onOpenEquation'
   | 'onOpenHeaderFooter'
   | 'onOpenLink'
   | 'onParagraphFormat'
@@ -849,7 +870,6 @@ export interface RibbonTabCtx extends Pick<
   | 'onResetLayout'
   | 'onSetLayout'
   | 'onSlideShow'
-  | 'onStrike'
   | 'onTextColor'
   | 'onTextToggle'
   | 'onToggleAi'
@@ -857,6 +877,7 @@ export interface RibbonTabCtx extends Pick<
   | 'onToggleScreenRecord'
   | 'recording'
   | 'slideCount'
+  | 'text'
   | 'zoom'
 > {
   arrangeOpen: boolean
@@ -887,10 +908,8 @@ export interface RibbonTabCtx extends Pick<
   lastColor: string
   layoutOpen: boolean
   layoutPickOpen: boolean
-  lineSpacingOpen: boolean
   onCustomBulletColor: (value: string) => void
   onCustomTextColor: (value: string) => void
-  paraOpen: boolean
   setArrangeOpen: Dispatch<SetStateAction<boolean>>
   setCaseOpen: Dispatch<SetStateAction<boolean>>
   setHighlightOpen: Dispatch<SetStateAction<boolean>>
@@ -903,8 +922,6 @@ export interface RibbonTabCtx extends Pick<
   setLastColor: Dispatch<SetStateAction<string>>
   setLayoutOpen: Dispatch<SetStateAction<boolean>>
   setLayoutPickOpen: Dispatch<SetStateAction<boolean>>
-  setLineSpacingOpen: Dispatch<SetStateAction<boolean>>
-  setParaOpen: Dispatch<SetStateAction<boolean>>
   setSizeDraft: Dispatch<SetStateAction<string | null>>
   setSizeOpen: Dispatch<SetStateAction<boolean>>
   setSlideShowFromStart: Dispatch<SetStateAction<boolean>>

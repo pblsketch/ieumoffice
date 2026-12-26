@@ -15,7 +15,14 @@ import { extractBrushFormat, computeBrushApply, type BrushFormat } from './forma
 import { batched } from './history-batch'
 import { t } from './i18n/locale'
 import { rememberRepeat } from './repeat-action'
-import { applySelectionRunFormat, selectionRunFormat } from './TextEditOverlay'
+import {
+  applySelectionRunFormat,
+  restoreEditSelection,
+  returnToText,
+  selectionRunFormat,
+} from './TextEditOverlay'
+import { flushActiveEdit } from './active-edit'
+import { SLIDE_PASTE_MODE, type PasteFormat } from './paste-special'
 import * as tableActions from './table-actions'
 import { parseTsvGrid } from './table-selection'
 
@@ -187,49 +194,74 @@ export function pasteParagraphs(text: string): {
   }
 }
 
+/** Text from elsewhere: across the cells picked in a table, or in a box of its own. */
+async function pasteText(ctx: ActionCtx, text: string): Promise<void> {
+  if (ctx.tableSelection && ctx.tableSelection.cells.length > 0) {
+    const start = ctx.tableSelection.cells[0]!
+    const grid = parseTsvGrid(text)
+    if (await tableActions.pasteGridIntoTable(ctx, ctx.tableSelection.sourceId, start, grid)) return
+  }
+  const w = 400
+  const { paragraphs, truncated } = pasteParagraphs(text)
+  const r = await window.slidesApi.addElement({
+    slideIndex: ctx.current,
+    kind: 'textbox',
+    xPx: ((ctx.slide?.widthPx ?? FIT_WIDTH) - w) / 2,
+    yPx: (ctx.slide?.heightPx ?? FIT_WIDTH * 0.5625) / 2 - 40,
+    wPx: w,
+    hPx: 80,
+    fitWidthPx: FIT_WIDTH,
+    paragraphs,
+  })
+  if (!r) return
+  ctx.applySlide(ctx.current, r.slide)
+  ctx.setSelectedIds([r.sourceId])
+  if (truncated) ctx.setStatus(t('appStatusPasteTruncated'))
+}
+
+/** The objects last copied in this app */
+async function pasteCopied(ctx: ActionCtx): Promise<void> {
+  const r = await window.slidesApi.pasteElements({ slideIndex: ctx.current, fitWidthPx: FIT_WIDTH })
+  if (!r) return
+  ctx.applySlide(ctx.current, r.slide)
+  ctx.setSelectedIds(r.sourceIds)
+  ctx.setEditing(null)
+}
+
+/** Cut, Copy or Paste for the text being edited; false when none is, and it is for the objects. */
+export function clipText(ctx: ActionCtx, op: 'cut' | 'copy' | 'paste'): boolean {
+  if (!ctx.editing && !ctx.editingCell) return false
+  returnToText()
+  void window.slidesApi.nativeClipboard(op)
+  return true
+}
+
 export async function pasteClipboard(ctx: ActionCtx): Promise<void> {
   const external = await window.slidesApi.clipboardExternal()
-  if (external.kind === 'slide') {
-    await pasteSlideAfter(ctx, Math.max(...ctx.selectedSlides, ctx.current))
+  if (external.kind === 'slide')
+    return pasteSlideAfter(ctx, Math.max(...ctx.selectedSlides, ctx.current))
+  if (external.kind === 'image') return insertExternalImage(ctx, external.base64, external.ext)
+  if (external.kind === 'text') return pasteText(ctx, external.text)
+  return pasteCopied(ctx)
+}
+
+/** Paste Special…: the clipboard as the one format picked, by the ways a plain paste takes it in. */
+export async function pasteAs(ctx: ActionCtx, format: PasteFormat): Promise<void> {
+  const typing = !!(ctx.editing || ctx.editingCell)
+  if (typing && (format === 'html' || format === 'text')) {
+    // the dialog held the focus: the caret goes back first, so that the paste lands there
+    if (restoreEditSelection())
+      await window.slidesApi.nativeClipboard(format === 'html' ? 'paste' : 'pasteAndMatchStyle')
     return
   }
-  if (external.kind === 'image') {
-    await insertExternalImage(ctx, external.base64, external.ext)
-    return
-  }
-  if (external.kind === 'text') {
-    if (ctx.tableSelection && ctx.tableSelection.cells.length > 0) {
-      const start = ctx.tableSelection.cells[0]!
-      const grid = parseTsvGrid(external.text)
-      if (await tableActions.pasteGridIntoTable(ctx, ctx.tableSelection.sourceId, start, grid)) {
-        return
-      }
-    }
-    const w = 400
-    const { paragraphs, truncated } = pasteParagraphs(external.text)
-    const r = await window.slidesApi.addElement({
-      slideIndex: ctx.current,
-      kind: 'textbox',
-      xPx: ((ctx.slide?.widthPx ?? FIT_WIDTH) - w) / 2,
-      yPx: (ctx.slide?.heightPx ?? FIT_WIDTH * 0.5625) / 2 - 40,
-      wPx: w,
-      hPx: 80,
-      fitWidthPx: FIT_WIDTH,
-      paragraphs,
-    })
-    if (r) {
-      ctx.applySlide(ctx.current, r.slide)
-      ctx.setSelectedIds([r.sourceId])
-      if (truncated) ctx.setStatus(t('appStatusPasteTruncated'))
-    }
-    return
-  }
-  const r = await window.slidesApi.pasteElements({ slideIndex: ctx.current, fitWidthPx: FIT_WIDTH })
-  if (r) {
-    ctx.applySlide(ctx.current, r.slide)
-    ctx.setSelectedIds(r.sourceIds)
-    ctx.setEditing(null)
-  }
+  // what lands on the slide waits for the text left open under the dialog to commit
+  if (typing && restoreEditSelection()) await flushActiveEdit(ctx)
+  const mode = SLIDE_PASTE_MODE[format]
+  if (mode) return pasteSlideAfter(ctx, Math.max(...ctx.selectedSlides, ctx.current), mode)
+  if (format === 'object') return pasteCopied(ctx)
+  const clip = await window.slidesApi.clipboardExternal(format === 'picture' ? 'image' : 'text')
+  if (clip.kind === 'image') await insertExternalImage(ctx, clip.base64, clip.ext)
+  if (clip.kind === 'text') await pasteText(ctx, clip.text)
 }
 
 /** Duplicate in place (⌘D / Option+drag copy): doesn't touch the app clipboard, the copy becomes selected. */

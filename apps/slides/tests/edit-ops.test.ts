@@ -1425,4 +1425,23 @@ describe('setFont fontSizeStep', () => {
     expect(r.applied).toBe(true)
     expect(runs().map((run) => run.fontSize)).toEqual([43, 1, 17])
   })
+
+  // PowerPoint for Windows, measured: 28 pt text shrunk to 92.5% shows at 26, and steps from there
+  it('in a box that shrinks its text steps from the size shown', () => {
+    const body = (els().find((e) => e.id === titleId) as TextElement).text!
+    Object.assign(body, { autofit: 'shrink', fontScale: 0.925 })
+    runs().splice(0, 3, { text: 'a', fontSize: 28 }, { text: 'b', fontSize: 20 })
+    const step = (dir: 1 | -1) =>
+      runTxn(opened, {
+        ops: [
+          {
+            op: 'setFont',
+            target: { slide: 0, el: titleId },
+            font: { fontSizeStep: { dir, mode: 'ladder' } },
+          },
+        ],
+      })
+    expect(step(-1).applied).toBe(true)
+    expect(runs().map((run) => run.fontSize)).toEqual([24, 18])
+  })
 })

@@ -343,6 +343,7 @@ Agiscono sul testo di una forma selezionata, oppure sul paragrafo del cursore qu
 | Grassetto                                            | ⌘B    | Ctrl+B          |
 | Corsivo                                              | ⌘I    | Ctrl+I          |
 | Sottolineato                                         | ⌘U    | Ctrl+U          |
+| Apri la finestra Carattere                           | ⌘T    | Ctrl+T          |
 | Allinea a sinistra                                   | ⌘L    | Ctrl+L          |
 | Centra                                               | ⌘E    | Ctrl+E          |
 | Allinea a destra                                     | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ I tasti della scala dei caratteri accettano anche i tasti . e , con Shift premut
 | Taglia                                                            | ⌘X          | Ctrl+X             |
 | Incolla                                                           | ⌘V          | Ctrl+V             |
 | Incolla solo la formattazione                                     | ⇧⌘V         | Ctrl+Shift+V       |
+| Incolla speciale                                                  | ⌃⌘V         | Ctrl+Alt+V         |
 | Copia solo la formattazione (con forme selezionate)               | ⇧⌘C         | Ctrl+Shift+C       |
 | Duplica sul posto (con forme selezionate)                         | ⌘D          | Ctrl+D             |
 | Raggruppa la selezione (con forme selezionate)                    | ⌘G          | Ctrl+G             |

@@ -343,6 +343,7 @@ These act on the text of a selected shape, or on the caret's paragraph when you 
 | Bold                                       | ⌘B    | Ctrl+B          |
 | Italic                                     | ⌘I    | Ctrl+I          |
 | Underline                                  | ⌘U    | Ctrl+U          |
+| Open the Font dialog                       | ⌘T    | Ctrl+T          |
 | Align left                                 | ⌘L    | Ctrl+L          |
 | Align centre                               | ⌘E    | Ctrl+E          |
 | Align right                                | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ The font-ladder keys also take the . and , keys with Shift held, for the keyboar
 | Cut                                         | ⌘X          | Ctrl+X             |
 | Paste                                       | ⌘V          | Ctrl+V             |
 | Paste format only                           | ⇧⌘V         | Ctrl+Shift+V       |
+| Paste Special                               | ⌃⌘V         | Ctrl+Alt+V         |
 | Copy format only (with shapes selected)     | ⇧⌘C         | Ctrl+Shift+C       |
 | Duplicate in place (with shapes selected)   | ⌘D          | Ctrl+D             |
 | Group selection (with shapes selected)      | ⌘G          | Ctrl+G             |

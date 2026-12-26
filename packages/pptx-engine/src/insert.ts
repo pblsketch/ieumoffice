@@ -22,7 +22,7 @@ import { sameParts } from './parts'
 import { relsPathFor } from './zip'
 import type { OpenedPptx } from './index'
 import { cleanupDeletedElementResources } from './resource-cleanup'
-import { tagNewParagraphs } from './text-lang'
+import { tagNewParagraphs, textLangAttrs } from './text-lang'
 
 /**
  * 'textbox' is a special value (plain text box without prstGeom); anything else is
@@ -340,9 +340,13 @@ function clampInt(v: number, min: number, max: number, fallback = min): number {
  * Build the table graphicFrame fragment (equal-width columns / equal-height rows,
  * default built-in style, empty cells). Insertion goes through appendRawElements
  * (materialize+reparse), reusing the existing table parsing/rendering pipeline.
+ *
+ * Each cell has the mark of its paragraph, as PowerPoint writes it: the look that text typed
+ * there takes from the table's style is read off it (the header row is bold).
  */
-export function buildTableXml(slide: Slide, opts: NewTableOptions): string {
+export function buildTableXml(slide: Slide, opts: NewTableOptions, deckLang?: string): string {
   const id = nextCNvPrId(slide)
+  const blank = `<a:p><a:endParaRPr${textLangAttrs('', deckLang)}/></a:p>`
   // Hostile op JSON can carry NaN/Infinity rows/cols (Math.max passes them
   // through, Array.from({length: Infinity}) throws) and Infinity spans
   // (w="Infinity" is Word-unopenable): clamp everything up front.
@@ -372,7 +376,7 @@ export function buildTableXml(slide: Slide, opts: NewTableOptions): string {
     if (p?.hMerge) attrs.push('hMerge="1"')
     if (p?.vMerge) attrs.push('vMerge="1"')
     const tcPr = p?.anchor && p.anchor !== 't' ? `<a:tcPr anchor="${p.anchor}"/>` : '<a:tcPr/>'
-    return `<a:tc${attrs.length ? ` ${attrs.join(' ')}` : ''}><a:txBody><a:bodyPr/><a:lstStyle/><a:p/></a:txBody>${tcPr}</a:tc>`
+    return `<a:tc${attrs.length ? ` ${attrs.join(' ')}` : ''}><a:txBody><a:bodyPr/><a:lstStyle/>${blank}</a:txBody>${tcPr}</a:tc>`
   }
   const trs = rowHs
     .map(

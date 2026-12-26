@@ -22,6 +22,7 @@ export const tr = {
   aiFactCheckPrompt:
     'Bu sunumdaki bilgileri doğrulayın: rakamları, tarihleri, adları ve iddiaları kontrol edin, hataları belirtip düzeltin',
   aiImageBtn: 'AI Görsel',
+  aiTools: 'Yapay zekâ araçları',
   aiImagePrompt:
     'Bu slaytın içeriğine uygun bir görsel oluşturun ve slaytta uygun bir yere ekleyin',
   aiBeautifyBtn: 'AI ile Güzelleştir',

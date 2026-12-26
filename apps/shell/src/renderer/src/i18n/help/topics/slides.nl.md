@@ -17,8 +17,8 @@ Slides is de presentatie-editor: opent en bewaart .pptx-bestanden.
 
 De tabbladenbalk (in macOS begint die bij Start; Windows voegt er een tabblad Bestand aan):
 
-- **Start**: invoegen en opmaken — tekstvakken, vormen, afbeeldingen, tabellen, grafieken; lettertype en alinea; uitlijnen en ordenen (volgorde/uitlijning/verdelen); indeling.
-- **Invoegen**: tekstvak, tabel (rijen/kolommen instelbaar), afbeeldingen, paginanummer, een springknop (klik erop tijdens de presentatie om naar een dia te gaan) en meer.
+- **Start**: klembord, dia's en indelingen, lettertype en alinea, uitlijnen en ordenen, zoeken. De kleine knop aan het eind van de groepen voor lettertype en alinea opent het volledige venster **Lettertype** of **Alinea**; in het eerste kiest u apart een Latijns en een Oost-Aziatisch lettertype. Onder **Plakken** ▾ staat **Plakken speciaal** en onder **Zoeken/Vervangen** ▾ staat **Lettertype vervangen**, dat een lettertype in de hele presentatie vervangt.
+- **Invoegen**: tekstvak, tabel (rijen/kolommen instelbaar), afbeeldingen, paginanummer, een springknop (klik erop tijdens de presentatie om naar een dia te gaan) en meer. **Vergelijking** en **Symbool** komen op de plek waar u typt.
 - **Tekenen**: de **pen** (teken met de hand op de dia, wordt opgeslagen als penstreek op de pagina) en de **markeur** (doorschijnend, dikkere streken), met penbreedte; nogmaals op het gereedschap klikken annuleert.
 - **Ontwerpen**: thema's, kleurenschema en achtergrond; masters en indelingen.
 - **Overgangen**: kies hoe de huidige dia verschijnt. **Effectopties** bepaalt de richting; ernaast staan de duur en het geluid. Met **Na** gaat de voorstelling na die tijd vanzelf verder. **Op alles toepassen** geeft elke dia dezelfde overgang; **Geen** verwijdert hem.
@@ -32,17 +32,23 @@ De tabbladenbalk (in macOS begint die bij Start; Windows voegt er een tabblad Be
 Probeer het: selecteer het tekstvak met de titel ▸ tabblad Animaties ▸ kies een binnenkomsteffect ▸ **Voorbeeld** speelt het op het tekenvlak af.
 
 - **Diavoorstelling**: presenteren vanaf het begin of vanaf de huidige dia, plus weergave-instellingen. Een bestand met opgeslagen tijden gaat vanzelf verder; wijzigen kan via **Diavoorstelling instellen**.
-- **Controleren**: **nieuwe opmerking** op de huidige dia (wordt in het.pptx geschreven en is in PowerPoint zichtbaar).
+- **Controleren**: **nieuwe opmerking** op de huidige dia (wordt in het.pptx geschreven en is in PowerPoint zichtbaar). Bij **AutoCorrectie** stelt u in wat tijdens het typen wordt verbeterd.
 - **Beeld**: **Normaal** (miniaturen en tekenvlak), **Overzichtsweergave** (bladeren en springen op tekst), **Diasorteerder** (rasteroverzicht, dubbelklik om te bewerken), **Leesweergave** (volledig scherm, pagina per pagina; Esc sluit af); daarnaast **Diamodel**, **Weergave voor presentator**, **Aangepaste diavoorstelling** en **Dia verbergen**, plus schakelaars voor **Liniaal**, **Rasterlijnen**, **Hulplijnen**, **Notities** en het **Miniaturenvenster**. Inzoomen/uitzoomen/100 % en **Aan venster aanpassen** staan hier ook.
   - Die schakelaars gelden per sessie — ze staan weer op hun standaardwaarde zodra je de app heropent. De uitzonderingen zijn degene die je niet kwijt zou willen zijn: de posities van de **hulplijnen** worden met de presentatie opgeslagen, en het miniaturenvenster onthoudt zijn breedte.
   - **Aangepaste diavoorstelling** bepaalt welke dia's een kioskrun afspeelt, en wordt met de presentatie opgeslagen.
+
+## Tekst typen
+
+- Begin een regel met `- `, `* ` of `1. `, typ wat tekst en druk op Enter: het wordt een lijst. Backspace aan het begin van een item haalt het opsommingsteken weg en Tab springt een niveau in.
+- Tijdens het typen wordt `1/2` ½, komt de st van `1st` in superscript, wordt `--` een gedachtestreepje en worden rechte aanhalingstekens gekruld. Druk meteen op Ctrl+Z (⌘Z) om terug te krijgen wat u typte. Bij **Controleren → AutoCorrectie** zet u elk van deze correcties uit.
+- Een Latijns lettertype verandert in gemengde tekst alleen de Latijnse letters en cijfers; Koreaanse, Chinese en Japanse tekst houdt het eigen lettertype. Een Koreaans lettertype verandert beide.
 
 ## Contextmenu's
 
 Het menu volgt de plek waar je met de rechtermuisknop klikt:
 
 - **Op een leeg tekenvlak**: nieuwe dia (indeling te kiezen), dia knippen/kopiëren/plakken (ook **plakken als afbeelding** en **plakken met behoud van bronopmaak**), dia dupliceren/verwijderen/verbergen, **sectie toevoegen** (ervoor), sectie hernoemen/omhoog/omlaag/verwijderen/alles inklappen/alles uitklappen, **achtergrond opmaken** / **achtergrondafbeelding wijzigen**, dia-indeling herstellen.
-- **Op een geselecteerd element**: tekst bewerken, hyperlink, grootte en positie, **uitlijnen** (links/midden horizontaal/rechts/boven/midden verticaal/onder) en horizontaal en verticaal verdelen, naar voren / naar achteren, groeperen/degroeperen/opnieuw groeperen, horizontaal/verticaal spiegelen, afbeelding bijsnijden / afbeelding vervangen / opslaan als afbeelding, vorm wijzigen, **instellen als standaardvorm**, punten bewerken; tekstelementen krijgen ook vet/curatief/onderstreept/opsommingstekenken/nummering.
+- **Op een geselecteerd element**: tekst bewerken, hyperlink, grootte en positie, **uitlijnen** (links/midden horizontaal/rechts/boven/midden verticaal/onder) en horizontaal en verticaal verdelen, naar voren / naar achteren, groeperen/degroeperen/opnieuw groeperen, horizontaal/verticaal spiegelen, afbeelding bijsnijden / afbeelding vervangen / opslaan als afbeelding, vorm wijzigen, **instellen als standaardvorm**, punten bewerken; tekstelementen krijgen ook vet/curatief/onderstreept/opsommingstekenken/nummering. Tijdens het bewerken van tekst opent u hier ook de vensters **Lettertype…** en **Alinea…**.
 - **Op een geselecteerde tabel**: rijen/kolommen invoegen (boven/onder/links/rechts), rijen/kolommen verwijderen, samenvoegen / naar rechts samenvoegen / naar beneden samenvoegen, cel splitsen, **celarcering**, celinhoud verankeren (boven/midden/onder).
 
 ## Inhoud

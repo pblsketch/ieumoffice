@@ -265,6 +265,8 @@ export function buildCtxItems(ctx: ActionCtx): Array<CtxItem | null> {
         onClick: onSel(() => styleActions.onFormat('underline')),
       },
       null,
+      { label: t('appCtxFontDlg'), hint: '⌘T', onClick: onSel(ctx.textDialogs.openFont) },
+      { label: t('appCtxParagraphDlg'), onClick: onSel(ctx.textDialogs.openParagraph) },
       {
         label: t('ribbonBullets'),
         onClick: onSel(() => styleActions.onParagraphFormat(ctx, { bullet: 'char' })),

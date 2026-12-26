@@ -62,6 +62,7 @@ import {
   resolveGroup,
   resolveGroupChildId,
   resolveSlide,
+  retypedText,
   type Op,
   type OpContext,
   type OpRecord,
@@ -218,6 +219,7 @@ register({
         ? { adjustments: op.adjustments as NewElementOptions['adjustments'] }
         : {}),
     })
+    if (el.text) retypedText(ctx, slide, el)
     return { op, created: [el.id] }
   },
 })

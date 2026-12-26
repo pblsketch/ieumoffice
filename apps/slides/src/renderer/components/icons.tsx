@@ -137,24 +137,6 @@ export function IconAlignLeft(props: IconProps) {
   )
 }
 
-export function IconDirLtr(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M 4.53 5.78 h 14.94 M 4.53 9.51 h 9.96 M 4.53 16.98 h 10.65" />
-      <path d="M 14.7 14.1 l 4.35 2.88 -4.35 2.88 z" fill="currentColor" stroke="none" />
-    </Svg>
-  )
-}
-
-export function IconDirRtl(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M 4.53 5.78 h 14.94 M 9.51 9.51 h 9.96 M 8.82 16.98 h 10.65" />
-      <path d="M 9.3 14.1 l -4.35 2.88 4.35 2.88 z" fill="currentColor" stroke="none" />
-    </Svg>
-  )
-}
-
 export function IconAlignCenter(props: IconProps) {
   return (
     <Svg {...props}>
@@ -175,6 +157,66 @@ export function IconAlignJustify(props: IconProps) {
   return (
     <Svg {...props}>
       <path d="M 4.53 5.78 h 14.94 M 4.53 9.51 h 14.94 M 4.53 13.25 h 14.94 M 4.53 16.98 h 14.94" />
+    </Svg>
+  )
+}
+
+/** Every line, the last one too, spread letter by letter */
+export function IconDistributed(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M 4.53 4.6 v 14.8 M 19.47 4.6 v 14.8" />
+      <path d="M 8 7.4 h 1.6 M 11.2 7.4 h 1.6 M 14.4 7.4 h 1.6 M 8 12 h 1.6 M 11.2 12 h 1.6 M 14.4 12 h 1.6 M 8 16.6 h 1.6 M 11.2 16.6 h 1.6 M 14.4 16.6 h 1.6" />
+    </Svg>
+  )
+}
+
+/** A letter, and the way its lines run */
+export function IconTextDirection(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M 4.2 16.6 L 8.6 5.4 L 13 16.6 M 5.7 12.9 h 5.8" />
+      <path d="M 18 5.4 v 12.6 M 15.4 15.4 L 18 18 l 2.6 -2.6" />
+    </Svg>
+  )
+}
+
+/** Where lines stand between the top and the bottom of the box */
+export function IconTextAnchor(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M 4.53 4.6 h 14.94 M 4.53 19.4 h 14.94" />
+      <path d="M 7.6 10.2 h 8.8 M 7.6 13.8 h 8.8" />
+    </Svg>
+  )
+}
+
+/** Opens the dialog with everything the group has: lines of text and an arrow to the corner */
+export function IconDialog(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M 3.9 6.4 h 11.1 M 3.9 11.8 h 8.4 M 3.9 17.2 h 5.7" />
+      <path d="M 14.7 14.8 h 6.6 v 6.6 M 21.3 14.8 l -6.4 6.6" />
+    </Svg>
+  )
+}
+
+/** A word put right as it is typed */
+export function IconAutoCorrect(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M 3.6 15.2 L 7.6 5 l 4 10.2 M 5 11.8 h 5.2" />
+      <path d="M 3.6 19.2 h 8" />
+      <path d="M 13.8 15.6 l 2.7 2.8 l 4.6 -6" />
+    </Svg>
+  )
+}
+
+/** The font group, once it is folded into one button */
+export function IconFont(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M 5.4 18.8 L 12 4.8 L 18.6 18.8 M 7.9 13.9 h 8.2" />
     </Svg>
   )
 }

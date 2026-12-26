@@ -1,21 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  EQUATION_BODY_PR,
   EQUATION_BOX_PX,
-  EQUATION_FONT_FAMILY,
-  EQUATION_FONT_PT,
   equationInsertFrame,
   graphicFrameInsertFrame,
   summaryZoomLayout,
   zoomCascadeFrames,
   zoomInsertFrame,
 } from '../src/renderer/insert-defaults'
-import {
-  insertChart,
-  insertEquation,
-  insertSmartArt,
-  insertZoom,
-} from '../src/renderer/insert-actions'
+import { insertChart, insertSmartArt, insertZoom } from '../src/renderer/insert-actions'
 import {
   insertSectionZooms,
   insertSlideZooms,
@@ -53,11 +45,8 @@ function expectPt(
 }
 
 describe('insert default frames (PowerPoint for Mac measurements)', () => {
-  it('equation: a 1 in square centered, Cambria Math italic 18 pt, wrap="none" + spAutoFit', () => {
+  it('equation: a 1 in square centered', () => {
     expect(EQUATION_BOX_PX).toBe(96)
-    expect(EQUATION_FONT_PT).toBe(18)
-    expect(EQUATION_FONT_FAMILY).toBe('Cambria Math')
-    expect(EQUATION_BODY_PR).toEqual({ wrap: 'none', autoFit: 'resize' })
     expectPt(wide, equationInsertFrame(wide), [444, 234, 72, 72])
     expectPt(standard, equationInsertFrame(standard), [324, 234, 72, 72])
   })
@@ -215,26 +204,6 @@ describe('insert actions use the measured frames', () => {
       list.map((sec) => ({ ...sec, id: sec.id || `{${sec.name}}` })),
     )
     vi.mocked(renderSlidesToPngBase64).mockResolvedValue(['UE5H'])
-  })
-
-  it('insertEquation drops the auto-fit square and opens it for editing', async () => {
-    await insertEquation(ctx, 'E = mc²')
-    expect(setEqDialogOpen).toHaveBeenCalledWith(false)
-    expect(api.addElement).toHaveBeenCalledWith({
-      slideIndex: 0,
-      kind: 'textbox',
-      xPx: 592,
-      yPx: 312,
-      wPx: 96,
-      hPx: 96,
-      fitWidthPx: 1280,
-      bodyPr: { wrap: 'none', autoFit: 'resize' },
-      paragraphs: [
-        { runs: [{ text: 'E = mc²', fontSize: 18, italic: true, fontFamily: 'Cambria Math' }] },
-      ],
-    })
-    expect(setSelectedIds).toHaveBeenCalledWith(['sp9'])
-    expect(setEditing).toHaveBeenCalledWith({ sourceId: 'sp9' })
   })
 
   it('insertChart and insertSmartArt share the 2/3-width 3:2 frame', async () => {

@@ -29,6 +29,7 @@ import type {
   Transform,
   PPrDirty,
 } from './types'
+import { FONT_SLOTS, FONT_SLOT_TAGS } from './font-slots'
 import { escapeXmlText, escapeXmlAttr, unescapeXml } from './xml-utils'
 import { schemeClrWithAlpha } from './scheme-color'
 import { ommlToText } from './omml-text'
@@ -99,7 +100,7 @@ export function patchTextElementXml(el: TextElement, originalXml: string): strin
         modelParagraphs[index]!.runs.length,
     )
 
-  // Count and kind aligned position by position (sentinel ⇔ <a:br>) → lossless in-place patch of each run, br bytes untouched
+  // Count and kind aligned position by position (sentinel ⇔ <a:br>) → lossless in-place patch of each run
   const aligned =
     paragraphsAligned &&
     runSpans.length === modelRuns.length &&
@@ -118,8 +119,8 @@ export function patchTextElementXml(el: TextElement, originalXml: string): strin
       out += originalXml.slice(cursor, span.start)
       const slice = originalXml.slice(span.start, span.end)
       out +=
-        span.kind === 'br' || span.newlineOnly
-          ? slice
+        span.kind === 'br'
+          ? patchBreak(slice, modelRuns[i]!)
           : span.raw
             ? generateRunXml(modelRuns[i]!)
             : patchRun(slice, modelRuns[i]!)
@@ -216,6 +217,8 @@ export function patchParagraphPPrXml(paraXml: string, p: Paragraph, which: PPrDi
   if (which.align) setPPrAttr('algn', algnOf(p))
   if (which.rtl) setPPrAttr('rtl', p.rtl != null ? (p.rtl ? '1' : '0') : undefined)
   if (which.level) setPPrAttr('lvl', p.level ? String(p.level) : undefined)
+  for (const k of ['eaLnBrk', 'latinLnBrk', 'hangingPunct'] as const)
+    if (which[k]) setPPrAttr(k, p[k] != null ? (p[k] ? '1' : '0') : undefined)
   if (which.indents) {
     setPPrAttr('marL', p.marL != null ? String(clampInt(p.marL, 0, 51206400)) : undefined)
     setPPrAttr(
@@ -396,6 +399,18 @@ const spcPctXml = (pct: number) => `<a:spcPct val="${clampInt(pct * 1000, 0, 132
 /** Replacement-string form of a fragment: String.replace expands $& / $1 in the replacement. */
 const literal = (s: string) => s.replace(/\$/g, '$$$$')
 
+/**
+ * Patch a soft break. It has properties like a run, and PowerPoint makes a line with nothing but the
+ * break as high as they say, so what is set on the text around it is set on it too.
+ */
+export function patchBreak(brXml: string, run: TextRun): string {
+  const rPr = /^<a:br\b[^>]*>([\s\S]*)<\/a:br>$/.exec(brXml)?.[1] ?? ''
+  const asRun = `<a:r>${rPr}<a:t>\n</a:t></a:r>`
+  const patched = patchRun(asRun, run)
+  if (patched === asRun) return brXml
+  return patched.replace(/^<a:r>/, '<a:br>').replace(/<a:t>\n<\/a:t><\/a:r>$/, '</a:br>')
+}
+
 /** Patch a single <a:r>: replace the <a:t> text + adjust <a:rPr> formatting as needed. */
 export function patchRun(runXml: string, run: TextRun): string {
   let out = runXml
@@ -508,10 +523,7 @@ function patchRunProps(runXml: string, run: TextRun): string {
     if (run.fontFamily && !run.latinFont && !run.eaFont && !run.fontImplicit) {
       runXml = patchRunFont(runXml, run.fontFamily)
     }
-    if (run.eaFontDirty && run.eaFont) {
-      if (run.latinFontDirty && run.latinFont) runXml = patchRunFont(runXml, run.latinFont)
-      runXml = patchRunEaFont(runXml, run.eaFont)
-    }
+    for (const [tag, face] of setFaces(run)) runXml = patchRunFace(runXml, tag, face)
     if (run.underlineColorDirty) runXml = patchRunUnderlineFill(runXml, run.underlineColor)
     if (run.effectsPatch) runXml = patchRunEffects(runXml, run.effectsPatch)
     if (run.highlightEdited) runXml = patchRunHighlight(runXml, run.highlight)
@@ -528,9 +540,9 @@ function patchRunProps(runXml: string, run: TextRun): string {
     const font =
       run.fontFamily && !run.fontImplicit && !run.latinFont && !run.eaFont
         ? fontSlotsXml(escapeXmlAttr(run.fontFamily))
-        : run.eaFontDirty && run.eaFont
-          ? `<a:ea typeface="${escapeXmlAttr(run.eaFont)}"/>`
-          : ''
+        : setFaces(run)
+            .map(([tag, face]) => `<${tag} typeface="${escapeXmlAttr(face)}"/>`)
+            .join('')
     const ln = run.outlineDirty && run.outline ? runOutlineXml(run.outline) : ''
     const fxInner = run.effectsPatch ? patchEffectLstInner(undefined, run.effectsPatch) : ''
     const fx = fxInner ? `<a:effectLst>${fxInner}</a:effectLst>` : ''
@@ -651,9 +663,14 @@ function fontSlotsXml(esc: string): string {
   return `<a:latin typeface="${esc}"/><a:ea typeface="${esc}"/><a:cs typeface="${esc}"/>`
 }
 
-/** The font slots, in CT_TextCharacterProperties order. */
-const FONT_SLOTS = ['a:latin', 'a:ea', 'a:cs']
-const IS_FONT_SLOT = new Set(FONT_SLOTS)
+const SLOT_TAGS: string[] = Object.values(FONT_SLOT_TAGS)
+const IS_FONT_SLOT = new Set(SLOT_TAGS)
+/** The faces a run was given one by one this session. */
+const setFaces = (run: TextRun): Array<[tag: string, face: string]> =>
+  FONT_SLOTS.flatMap((slot) => {
+    const face = run[`${slot}Dirty`] && run[slot]
+    return face ? [[FONT_SLOT_TAGS[slot], face] as [string, string]] : []
+  })
 /** The rPr children that follow the font slots, so the group is inserted ahead of the first one. */
 const AFTER_FONT_SLOTS = new Set(['a:sym', 'a:hlinkClick', 'a:hlinkMouseOver', 'a:rtl', 'a:extLst'])
 
@@ -797,7 +814,7 @@ function patchRunFont(runXml: string, family: string): string {
   }
   // Rebuild the group whole so it comes out as latin, ea, cs however few of the three the run
   // arrived with, keeping each existing element's other attributes (pitchFamily, charset, panose)
-  const block = FONT_SLOTS.map((tag) => {
+  const block = SLOT_TAGS.map((tag) => {
     const found = slots.find((s) => s.name === tag)
     if (!found) return `<${tag} typeface="${esc}"/>`
     return setTypeface(runXml.slice(found.start, found.end), esc)
@@ -842,10 +859,10 @@ function patchRunUnderlineFill(runXml: string, color: string | undefined): strin
   return out.slice(0, at) + fill + out.slice(at)
 }
 
-/** Set the rPr's own <a:ea> typeface, leaving a:latin and a:cs as the file has them. */
-function patchRunEaFont(runXml: string, family: string): string {
+/** Set one font slot of the run's own rPr, leaving the others as the file has them. */
+function patchRunFace(runXml: string, tag: string, family: string): string {
   const esc = escapeXmlAttr(family)
-  const slot = `<a:ea typeface="${esc}"/>`
+  const slot = `<${tag} typeface="${esc}"/>`
   const rPr = ownRPr(runXml)
   if (!rPr) return runXml
   if (rPr.selfClosing) {
@@ -853,18 +870,18 @@ function patchRunEaFont(runXml: string, family: string): string {
   }
   const children = topLevelChildren(runXml, rPr.innerStart, rPr.innerEnd)
   if (children.some((c) => !RPR_KNOWN_CHILDREN.has(c.name))) return runXml
-  const ea = children.find((c) => c.name === 'a:ea')
-  if (ea) {
+  const own = children.find((c) => c.name === tag)
+  if (own) {
     return (
-      runXml.slice(0, ea.start) +
-      setTypeface(runXml.slice(ea.start, ea.end), esc) +
-      runXml.slice(ea.end)
+      runXml.slice(0, own.start) +
+      setTypeface(runXml.slice(own.start, own.end), esc) +
+      runXml.slice(own.end)
     )
   }
-  const latin = children.find((c) => c.name === 'a:latin')
+  const before = SLOT_TAGS.slice(0, SLOT_TAGS.indexOf(tag))
   const at =
-    latin?.end ??
-    children.find((c) => c.name === 'a:cs' || AFTER_FONT_SLOTS.has(c.name))?.start ??
+    children.filter((c) => before.includes(c.name)).at(-1)?.end ??
+    children.find((c) => IS_FONT_SLOT.has(c.name) || AFTER_FONT_SLOTS.has(c.name))?.start ??
     rPr.innerEnd
   return runXml.slice(0, at) + slot + runXml.slice(at)
 }
@@ -1262,14 +1279,16 @@ function equationXml(r: TextRun): string {
 
 export function generateRunXml(r: TextRun): string {
   if (r.rawXml) return equationXml(r)
-  // Soft-break sentinel → <a:br/>; embedded line endings in text (new editor Shift+Enter input) splits into alternating run+br
-  if (isSoftBreakRun(r)) return '<a:br/>'
-  // CRLF (Windows) and a lone CR (old Mac) are line breaks too; a raw CR left in <a:t> reads back as an extra break
+  // Embedded line endings in text (new editor Shift+Enter input) split into alternating run+br. CRLF (Windows)
+  // and a lone CR (old Mac) are line breaks too; a raw CR left in <a:t> reads back as an extra break
   if (/[\r\n]/.test(r.text) && !r.field) {
+    const { redact: _redact, ...look } = r
+    const [, rPr] = /^<a:r>(.*)<a:t><\/a:t><\/a:r>$/s.exec(generateRunXml({ ...look, text: '' }))!
+    const br = rPr === '<a:rPr/>' ? '<a:br/>' : `<a:br>${rPr}</a:br>`
     return r.text
       .split(/\r\n|\r|\n/)
       .map((part) => (part ? generateRunXml({ ...r, text: part }) : ''))
-      .join('<a:br/>')
+      .join(br)
   }
   const attrs = buildRPrAttrs(r)
   // Text outline (WordArt): the CT_TextCharacterProperties child order requires ln before fill

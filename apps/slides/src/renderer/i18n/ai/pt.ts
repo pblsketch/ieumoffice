@@ -22,6 +22,7 @@ export const pt = {
   aiFactCheckPrompt:
     'Cheque os fatos desta apresentação: verifique números, datas, nomes e afirmações, aponte e corrija os erros',
   aiImageBtn: 'Imagem IA',
+  aiTools: 'Ferramentas de IA',
   aiImagePrompt:
     'Gere uma imagem condizente com o conteúdo deste slide e insira-a em um local adequado',
   aiBeautifyBtn: 'Design IA',

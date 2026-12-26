@@ -343,6 +343,7 @@ Những phím này tác động tới văn bản của một hình đang chọn,
 | Đậm                                   | ⌘B    | Ctrl+B          |
 | Nghiêng                               | ⌘I    | Ctrl+I          |
 | Gạch chân                             | ⌘U    | Ctrl+U          |
+| Mở hộp thoại Phông chữ                | ⌘T    | Ctrl+T          |
 | Căn trái                              | ⌘L    | Ctrl+L          |
 | Căn giữa                              | ⌘E    | Ctrl+E          |
 | Căn phải                              | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ Các phím thang phông cũng nhận phím . và , khi giữ Shift, dành cho nh
 | Cắt                                       | ⌘X          | Ctrl+X             |
 | Dán                                       | ⌘V          | Ctrl+V             |
 | Chỉ dán định dạng                         | ⇧⌘V         | Ctrl+Shift+V       |
+| Dán đặc biệt                              | ⌃⌘V         | Ctrl+Alt+V         |
 | Chỉ sao chép định dạng (khi đã chọn hình) | ⇧⌘C         | Ctrl+Shift+C       |
 | Nhân bản tại chỗ (khi đã chọn hình)       | ⌘D          | Ctrl+D             |
 | Nhóm vùng chọn (khi đã chọn hình)         | ⌘G          | Ctrl+G             |

@@ -17,8 +17,8 @@ Slides es el editor de presentaciones: abre y guarda archivos .pptx.
 
 La barra de pestañas (en macOS empieza por Inicio; en Windows se añade una pestaña Archivo):
 
-- **Inicio**: insertar y dar formato: cuadro de texto, formas, imágenes, tablas, gráficos; fuente y párrafo; alinear y organizar (superposición/alinear/distribuir); diseño.
-- **Insertar**: cuadro de texto, tabla (filas y columnas a elegir), imágenes, número de página, un botón de salto (púlselo durante la presentación para ir a una diapositiva) y más.
+- **Inicio**: portapapeles, diapositivas y diseños, fuente y párrafo, alinear y organizar, buscar. El botón pequeño al final de los grupos de fuente y de párrafo abre el cuadro completo de **Fuente** o de **Párrafo**; en el de fuente se eligen por separado la fuente latina y la de Asia oriental. En **Pegar** ▾ está **Pegado especial**, y en **Buscar** ▾ está **Reemplazar fuente**, que cambia una fuente en toda la presentación.
+- **Insertar**: cuadro de texto, tabla (filas y columnas a elegir), imágenes, número de página, un botón de salto (púlselo durante la presentación para ir a una diapositiva) y más. **Ecuación** y **Símbolo** se insertan donde está escribiendo.
 - **Dibujar**: el **lápiz** (dibujar a mano en la diapositiva, guardado como tinta en la página) y el **marcador de resaltado** (trazos translúcidos y más gruesos), con grosor de trazo; pulsar otra vez la herramienta la cancela.
 - **Diseño**: temas, esquema de color y fondo; patrones y diseños.
 - **Transiciones**: elija cómo aparece la diapositiva actual. **Opciones de efectos** fija la dirección; al lado están la duración y el sonido. Con **Después de**, la presentación avanza sola cuando pasa ese tiempo. **Aplicar a todo** da la misma transición a todas las diapositivas; **Ninguna** la quita.
@@ -32,17 +32,23 @@ La barra de pestañas (en macOS empieza por Inicio; en Windows se añade una pes
 Pruébelo: seleccione el cuadro de texto del título ▸ pestaña Animaciones ▸ elija un efecto de entrada ▸ **Vista previa** lo reproduce en el lienzo.
 
 - **Presentación con diapositivas**: presentar desde el principio o desde la diapositiva actual, más los ajustes de presentación. Un archivo guardado con intervalos avanza solo; para cambiarlo, abra **Configurar presentación con diapositivas**.
-- **Revisar**: **nuevo comentario** en la diapositiva actual (se escribe en el pptx y es visible en PowerPoint).
+- **Revisar**: **nuevo comentario** en la diapositiva actual (se escribe en el pptx y es visible en PowerPoint). En **Autocorrección** se decide qué se corrige al escribir.
 - **Vista**: **Normal** (miniaturas y lienzo), **Vista Esquema** (recorrer y saltar por el texto), **Clasificador de diapositivas** (vista general en cuadrícula, doble clic para editar), **Vista de lectura** (pantalla completa, diapositiva a diapositiva; Esc para salir); además **Patrón de diapositivas**, **Vista Moderador**, **Presentación personalizada** y **Ocultar diapositiva**, y conmutadores para **Regla**, **Líneas de cuadrícula**, **Guías**, **Notas** y el **Panel de miniaturas**. Acercar/alejar/100 % y **Ajustar a la ventana** también están aquí.
   - Esos conmutadores son por sesión — vuelven a su valor predeterminado al reabrir la aplicación. Las excepciones son las que no querrías perder: las posiciones de las **guías** se guardan con la presentación, y el panel de miniaturas recuerda su ancho.
   - **Presentación personalizada** elige qué diapositivas reproduce una ejecución en modo quiosco, y se guarda con la presentación.
+
+## Escribir texto
+
+- Empiece una línea con `- `, `* ` o `1. `, escriba algo y pulse Entrar: se convierte en una lista. Retroceso al principio de un elemento quita la viñeta, y Tab lo baja un nivel.
+- Al escribir, `1/2` pasa a ½, el st de `1st` se convierte en superíndice, `--` pasa a ser un guion largo y las comillas rectas se vuelven tipográficas. Pulse Ctrl+Z (⌘Z) enseguida para recuperar lo que escribió. En **Revisar → Autocorrección** puede desactivar cada corrección.
+- En un texto mixto, una fuente latina solo cambia las letras latinas y los números; el texto en coreano, chino o japonés conserva su fuente. Una fuente coreana cambia ambos.
 
 ## Menús contextuales
 
 El menú depende de dónde haga clic derecho:
 
 - **Sobre el lienzo vacío**: diapositiva nueva (diseño a elegir), cortar/copiar/pegar la diapositiva (también **Pegar como imagen** y **Pegar conservando el formato de origen**), duplicar/quitar/ocultar la diapositiva, **agregar sección** (antes), renombrar la sección/mover arriba/mover abajo/quitar/contraer todo/expandir todo, **formato del fondo** / **cambiar la imagen del fondo**, restablecer el diseño de la diapositiva.
-- **Sobre un elemento seleccionado**: editar texto, hipervínculo, tamaño y posición, **alinear** (izquierda/centrar horizontal/derecha/arriba/centrar vertical/abajo) y distribuir horizontal y verticalmente, traer al frente / enviar al fondo, agrupar/desagrupar/reagrupar, voltear horizontal/verticalmente, recortar imagen / reemplazar imagen / guardar como imagen, cambiar la forma, **establecer como forma predeterminada**, editar puntos; los elementos de texto reciben además negrita/cursiva/subrayado/viñetas/numeración.
+- **Sobre un elemento seleccionado**: editar texto, hipervínculo, tamaño y posición, **alinear** (izquierda/centrar horizontal/derecha/arriba/centrar vertical/abajo) y distribuir horizontal y verticalmente, traer al frente / enviar al fondo, agrupar/desagrupar/reagrupar, voltear horizontal/verticalmente, recortar imagen / reemplazar imagen / guardar como imagen, cambiar la forma, **establecer como forma predeterminada**, editar puntos; los elementos de texto reciben además negrita/cursiva/subrayado/viñetas/numeración. Mientras edita texto, desde aquí también se abren los cuadros **Fuente…** y **Párrafo…**.
 - **Sobre una tabla seleccionada**: insertar filas/columnas (arriba/abajo/izquierda/derecha), quitar filas/columnas, combinar / combinar a la derecha / combinar hacia abajo, dividir celdas, **sombreado de celda**, anclar el contenido de la celda (arriba/centro/abajo).
 
 ## Contenido

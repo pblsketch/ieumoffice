@@ -58,11 +58,12 @@ export interface Face {
 const RECORD = 16
 const MOST_TABLES = 256
 
-/**
- * The face whose table directory is at `offset` in a font file, as a file of its own with only the
- * tables asked for. The rest are in its directory, with nothing in them.
- */
-export function readTables(path: string, offset: number, wanted: readonly string[]): DataView {
+/** A font file of the tables of the face whose directory is at `offset`, those `keep` picks. */
+function fileOf(
+  path: string,
+  offset: number,
+  keep: (tag: string) => 'whole' | 'empty' | undefined,
+) {
   const fd = openSync(path, 'r')
   try {
     const read = (at: number, length: number): Buffer => {
@@ -73,22 +74,42 @@ export function readTables(path: string, offset: number, wanted: readonly string
     const count = read(offset, 12).readUInt16BE(4)
     if (!count || count > MOST_TABLES) throw new Error('no table directory')
     const directory = read(offset, 12 + RECORD * count)
-    const tables: Buffer[] = []
-    let end = directory.length
-    for (let at = 12; at < directory.length; at += RECORD) {
-      const table = wanted.includes(directory.toString('latin1', at, at + 4))
-        ? read(directory.readUInt32BE(at + 8), directory.readUInt32BE(at + 12))
-        : Buffer.alloc(0)
-      directory.writeUInt32BE(end, at + 8)
-      directory.writeUInt32BE(table.length, at + 12)
-      tables.push(table)
+    const records: Buffer[] = []
+    for (let at = 12; at < directory.length; at += RECORD)
+      if (keep(directory.toString('latin1', at, at + 4)))
+        records.push(directory.subarray(at, at + RECORD))
+    const head = directory.subarray(0, 12)
+    head.writeUInt16BE(records.length, 4)
+    let end = 12 + RECORD * records.length
+    const tables = records.map((record) => {
+      const table =
+        keep(record.toString('latin1', 0, 4)) === 'whole'
+          ? read(record.readUInt32BE(8), record.readUInt32BE(12))
+          : Buffer.alloc(0)
+      record.writeUInt32BE(end, 8)
+      record.writeUInt32BE(table.length, 12)
       end += table.length
-    }
-    const file = Buffer.concat([directory, ...tables])
-    return new DataView(file.buffer, file.byteOffset, file.byteLength)
+      return table
+    })
+    return Buffer.concat([head, ...records, ...tables])
   } finally {
     closeSync(fd)
   }
+}
+
+/**
+ * The face whose table directory is at `offset` in a font file, as a file of its own with only the
+ * tables asked for. The rest are in its directory, with nothing in them.
+ */
+export function readTables(path: string, offset: number, wanted: readonly string[]): DataView {
+  const file = fileOf(path, offset, (tag) => (wanted.includes(tag) ? 'whole' : 'empty'))
+  return new DataView(file.buffer, file.byteOffset, file.byteLength)
+}
+
+/** The same without a word of the rest, for a reader that would take them for tables. */
+export function copyTables(path: string, offset: number, wanted: readonly string[]): ArrayBuffer {
+  const file = fileOf(path, offset, (tag) => (wanted.includes(tag) ? 'whole' : undefined))
+  return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer
 }
 
 /** The tables of a file of readTables, each by itself; empty where it was not asked for one. */

@@ -13,6 +13,7 @@ import React, {
 } from 'react'
 import type { GradientFillSpec } from '../../shared/ipc'
 import type { ChartStyleInfo } from '@genoffice/pptx-render'
+import { FONT_SIZE_PT_MAX, FONT_SIZE_PT_MIN } from '@genoffice/pptx-ops/font-size'
 import {
   useDismissablePopover,
   useRibbonCollapse,
@@ -28,7 +29,6 @@ import {
 import { getRecentColors, pushRecentColor } from '../recent-colors'
 import { ICON_COLORS } from '../insert-presets'
 import { THEME_PRESETS, type SlideThemePreset } from '../themes'
-import { restoreEditSelection } from '../TextEditOverlay'
 import { armColorInput, toPickerHex } from '../color-input'
 import { nextPreset, prevPreset } from '../zoom-steps'
 import { TABLE_SHADING_COLORS } from './table-shading-colors'
@@ -56,6 +56,7 @@ import {
   IconRedo,
   IconRehearse,
   IconSave,
+  IconAutoCorrect,
   IconLanguage,
   IconLock,
   IconSetupShow,
@@ -637,6 +638,8 @@ function DisabledBig({ icon, label }: { icon: ReactNode; label: string }) {
 /** per-tab priority for responsive collapse: when the ribbon
  * body overflows, these groups (in order) fold into a single dropdown button */
 const COLLAPSE_ORDER: Record<string, string[]> = {
+  home: ['slides', 'panes', 'aiTools', 'slideShow', 'paragraph', 'clipboard', 'font'],
+  insert: ['media', 'links', 'symbols', 'images', 'illustrations', 'text'],
   transitions: ['transitions'],
   animations: ['animation'],
 }
@@ -1053,6 +1056,7 @@ export function Ribbon({
   onTextColor,
   curBulletChar,
   curAlign,
+  text,
   curRtl,
   curFontFamily,
   curFontSizePt,
@@ -1061,7 +1065,6 @@ export function Ribbon({
   onFontSize,
   onAlign,
   onDirection,
-  onStrike,
   onTextToggle,
   onElementTextColor,
   onFindReplace,
@@ -1117,7 +1120,6 @@ export function Ribbon({
   slideCount,
   currentSlide,
   onOpenHeaderFooter,
-  onOpenEquation,
   onInsertMedia,
   onInsertModel3d,
   recording,
@@ -1171,8 +1173,6 @@ export function Ribbon({
   const [colorOpen, setColorOpen] = useState(false)
   const [fontOpen, setFontOpen] = useState(false)
   const [sizeOpen, setSizeOpen] = useState(false)
-  const [lineSpacingOpen, setLineSpacingOpen] = useState(false)
-  const [paraOpen, setParaOpen] = useState(false)
   const [layoutPickOpen, setLayoutPickOpen] = useState(false)
   const [slideSizeOpen, setSlideSizeOpen] = useState(false)
   const [deckSize, setDeckSize] = useState<{ cx: number; cy: number } | null>(null)
@@ -1253,8 +1253,6 @@ export function Ribbon({
     if (!keep.includes('color')) setColorOpen(false)
     if (!keep.includes('font')) setFontOpen(false)
     if (!keep.includes('size')) setSizeOpen(false)
-    if (!keep.includes('lineSpacing')) setLineSpacingOpen(false)
-    if (!keep.includes('para')) setParaOpen(false)
     if (!keep.includes('layoutPick')) setLayoutPickOpen(false)
     if (!keep.includes('slideSize')) setSlideSizeOpen(false)
     if (!keep.includes('transparency')) setTransparencyOpen(false)
@@ -1295,7 +1293,6 @@ export function Ribbon({
     spacingOpen ||
     mergeOpen ||
     slideShowOpen ||
-    paraOpen ||
     pictureBorderOpen ||
     changeShapeOpen ||
     shapeStyleOpen ||
@@ -1303,7 +1300,6 @@ export function Ribbon({
     layoutPickOpen ||
     slideSizeOpen ||
     transparencyOpen ||
-    lineSpacingOpen ||
     collapseOpen != null
 
   // Clicking elsewhere collapses every popup (the font color palette uses
@@ -1396,11 +1392,20 @@ export function Ribbon({
     }
     evaluate()
     const ro = new ResizeObserver(evaluate)
-    ro.observe(el)
     // group contents can change width without the body resizing (font loads,
-    // locale, contextual controls) — watch every group as well
-    el.querySelectorAll<HTMLElement>('.ribbon-group').forEach((g) => ro.observe(g))
-    return () => ro.disconnect()
+    // locale, contextual controls) — watch every group as well, and those that
+    // come later (the AI tools wait for the settings) as they come
+    const watch = () => {
+      ro.observe(el)
+      el.querySelectorAll<HTMLElement>('.ribbon-group').forEach((g) => ro.observe(g))
+    }
+    watch()
+    const added = new MutationObserver(watch)
+    added.observe(el, { childList: true })
+    return () => {
+      added.disconnect()
+      ro.disconnect()
+    }
   }, [tab, collapsedGroups, galleryPick])
 
   // Contextual tab auto-switch: pictures/tables/charts jump to their format
@@ -1459,38 +1464,31 @@ export function Ribbon({
       )}
     </div>
   )
-  // Apply a typed font size: any positive value, 0.5pt steps, clamped to 1-999.
-  // While text-editing, restore the selection saved when the input took focus so the size applies
-  // to the selection instead of element-level
+  // Apply a typed font size, as PowerPoint takes one: 1 to 4000 points, to the hundredth; anything
+  // else changes nothing. While text is edited, it goes to the selection saved when the input took
+  // the focus (returnToText)
   const commitSizeDraft = () => {
-    const v = parseFloat((sizeDraft ?? '').replace(',', '.'))
-    if (!Number.isFinite(v) || v <= 0) return
-    const pt = Math.min(999, Math.max(1, Math.round(v * 2) / 2))
-    if (editing) restoreEditSelection()
-    onFontSize(pt)
+    const pt = Number((sizeDraft ?? '').normalize('NFKC').replace(',', '.') || NaN)
+    if (pt >= FONT_SIZE_PT_MIN && pt <= FONT_SIZE_PT_MAX) onFontSize(Math.round(pt * 100) / 100)
   }
 
-  // Apply a free-typed font name, same selection dance as commitSizeDraft
+  // Apply a free-typed font name, to the same as commitSizeDraft
   const commitFontDraft = (name?: string) => {
     const v = (name ?? fontDraft ?? '').trim()
     if (!v) return
-    if (editing) restoreEditSelection()
     onFontFamily(v)
   }
 
   // Custom font color via the native picker: debounced (the picker fires onChange
-  // continuously while dragging). The picker steals focus, so while editing the
-  // saved selection is restored before each apply
+  // continuously while dragging)
   const customColorTimer = useRef<number | null>(null)
   const onCustomTextColor = (value: string) => {
     const hex = value.toUpperCase()
     setLastColor(hex)
     if (customColorTimer.current) window.clearTimeout(customColorTimer.current)
     customColorTimer.current = window.setTimeout(() => {
-      if (editing) {
-        restoreEditSelection()
-        onTextColor(hex)
-      } else onElementTextColor(hex)
+      if (editing) onTextColor(hex)
+      else onElementTextColor(hex)
     }, 200)
   }
 
@@ -1591,7 +1589,6 @@ export function Ribbon({
     onOpenZoom,
     hasSections,
     onNewComment,
-    onOpenEquation,
     onOpenHeaderFooter,
     onOpenLink,
     onParagraphFormat,
@@ -1599,7 +1596,6 @@ export function Ribbon({
     onResetLayout,
     onSetLayout,
     onSlideShow,
-    onStrike,
     onTextColor,
     onTextToggle,
     onToggleAi,
@@ -1607,6 +1603,7 @@ export function Ribbon({
     onToggleScreenRecord,
     recording,
     slideCount,
+    text,
     zoom,
     arrangeOpen,
     caseOpen,
@@ -1628,10 +1625,8 @@ export function Ribbon({
     lastColor,
     layoutOpen,
     layoutPickOpen,
-    lineSpacingOpen,
     onCustomBulletColor,
     onCustomTextColor,
-    paraOpen,
     setArrangeOpen,
     setCaseOpen,
     setHighlightOpen,
@@ -1644,8 +1639,6 @@ export function Ribbon({
     setLastColor,
     setLayoutOpen,
     setLayoutPickOpen,
-    setLineSpacingOpen,
-    setParaOpen,
     setSizeDraft,
     setSizeOpen,
     setSlideShowFromStart,
@@ -1822,6 +1815,8 @@ export function Ribbon({
             key={tb}
             className={`ribbon-tab ${collapse.tabClass(tab === tb)}`}
             data-tip={collapse.tabTip(tab === tb)}
+            // the text being typed keeps the caret, for the tools of the other tab
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               collapse.onTabPress(tab === tb)
               setTab(tb)
@@ -1835,6 +1830,7 @@ export function Ribbon({
           <button
             key={contextTab}
             className={`ribbon-tab ribbon-tab-context ${collapse.tabClass(tab === contextTab)}`}
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               collapse.onTabPress(tab === contextTab)
               setTab(contextTab)
@@ -2271,6 +2267,12 @@ export function Ribbon({
                   <IconLanguage size={BIG} />
                 </span>
                 <span>{t('appLangTitle')}</span>
+              </button>
+              <button className="rb-big" onClick={text.openAutoCorrect}>
+                <span className="rb-big-icon">
+                  <IconAutoCorrect size={BIG} />
+                </span>
+                <span>{t('appAcTabAutoCorrect')}</span>
               </button>
             </Group>
             <div className="ribbon-sep" />

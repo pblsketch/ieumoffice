@@ -21,7 +21,7 @@ export interface EditRun {
    * Marks the editor sets on a selection and reads back as stated, not as displayed. Absent =
    * keep the source run's value: casing ('none' states it off), character spacing (pt),
    * underline style (a:rPr u value) and colour ('' = the text's own), strike style, the exact
-   * super/subscript offset in percent, and the East Asian face.
+   * super/subscript offset in percent, and a face for one kind of script (a:latin, a:ea, a:cs).
    */
   cap?: 'none' | 'small' | 'all'
   /** null reads as 0 (normal spacing) */
@@ -32,7 +32,9 @@ export interface EditRun {
   underlineColor?: string
   strikeStyle?: 'sngStrike' | 'dblStrike'
   baselinePct?: number
+  latinFont?: string
   eaFont?: string
+  csFont?: string
   /** Proofing language (a:rPr lang) and whether the spelling check skips the run; absent = the source run's */
   lang?: string
   noProof?: boolean
@@ -79,7 +81,8 @@ export interface EditRun {
 /** One paragraph (with alignment). */
 export interface EditParagraph {
   runs: EditRun[]
-  align?: 'left' | 'center' | 'right' | 'justify'
+  /** 'dist': justified to the last line too, letter by letter */
+  align?: 'left' | 'center' | 'right' | 'justify' | 'dist'
   /** Indent level 0..8 (returned after editor Tab/⇧Tab adjustment; defaults to the original paragraph's) */
   level?: number
   /** Source model paragraph index; the main process uses it to inherit bullet/line spacing etc. (both halves of a split share a source) */
@@ -102,6 +105,10 @@ export interface EditParagraph {
   spaceAfterPt?: number
   /** Paragraph base direction toggled during this edit session (false = explicit LTR) */
   rtl?: boolean
+  /** Asian typography switches set during this edit session: see ParagraphFormatPatch */
+  eaLnBrk?: boolean
+  latinLnBrk?: boolean
+  hangingPunct?: boolean
 }
 
 /** One geometry primitive collected by the edit-script sandbox (px, viewport space). */

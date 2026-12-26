@@ -22,6 +22,7 @@ import type { PathPointMenuRow } from './motion-path-edit'
 import type { SlidesViewMode } from './components/ribbon-shared'
 import type { CustomShow } from './slideshow-utils'
 import type { TableCellSelection } from './table-selection'
+import type { TextRibbon } from './use-text-tools'
 
 type Set<T> = React.Dispatch<React.SetStateAction<T>>
 
@@ -250,6 +251,8 @@ export interface ActionCtx {
   overlayOpen: boolean
   cutoutTarget: CutoutTargetState | null
   setCutoutTarget: Set<CutoutTargetState | null>
+  /** Font…, Paragraph… and Paste Special… for the text picked or being typed */
+  textDialogs: Pick<TextRibbon, 'openFont' | 'openParagraph' | 'openPasteSpecial'>
   editPointsTarget: EditPointsState | null
   setEditPointsTarget: Set<EditPointsState | null>
   /** Edit Points commit (box-local px path); preview follows the adjust-handle gesture semantics */
@@ -263,7 +266,6 @@ export interface ActionCtx {
   redactDialog: RedactDialogState | null
   setRedactDialog: Set<RedactDialogState | null>
   setHfDialog: Set<HfDialogState | null>
-  setEqDialogOpen: Set<boolean>
   setChartDataDialogInit: Set<ChartDataDialogInit | null>
   setChartDataDialogOpen: Set<boolean>
   setFindOpen: Set<boolean>

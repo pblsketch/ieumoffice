@@ -343,6 +343,7 @@ Ini berlaku pada teks bentuk yang terpilih, atau pada paragraf tempat caret bera
 | Tebal                                        | ⌘B    | Ctrl+B          |
 | Miring                                       | ⌘I    | Ctrl+I          |
 | Garis bawah                                  | ⌘U    | Ctrl+U          |
+| Buka dialog Font                             | ⌘T    | Ctrl+T          |
 | Rata kiri                                    | ⌘L    | Ctrl+L          |
 | Rata tengah                                  | ⌘E    | Ctrl+E          |
 | Rata kanan                                   | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ Tombol tangga font itu juga menerima tombol . dan , dengan Shift ditahan, untuk 
 | Potong                                                   | ⌘X          | Ctrl+X             |
 | Tempel                                                   | ⌘V          | Ctrl+V             |
 | Tempel format saja                                       | ⇧⌘V         | Ctrl+Shift+V       |
+| Tempel Spesial                                           | ⌃⌘V         | Ctrl+Alt+V         |
 | Salin format saja (dengan bentuk terpilih)               | ⇧⌘C         | Ctrl+Shift+C       |
 | Duplikat di tempat (dengan bentuk terpilih)              | ⌘D          | Ctrl+D             |
 | Kelompokkan seleksi (dengan bentuk terpilih)             | ⌘G          | Ctrl+G             |

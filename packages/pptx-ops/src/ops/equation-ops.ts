@@ -10,6 +10,7 @@ import {
   register,
   resolveElement,
   resolveSlide,
+  retypedText,
   type Op,
   type OpRecord,
 } from './registry'
@@ -90,6 +91,7 @@ register({
         bodyPr: { wrap: 'none', insetsEmu: { l: 0, t: 0, r: 0, b: 0 }, autoFit: 'resize' },
         noFill: true,
       })
+      retypedText(ctx, slide, el)
       return { op, created: [el.id], after: { text: run.text } }
     }
     const { el } = resolveElement(ctx, op, { types: ['text', 'shape'] })

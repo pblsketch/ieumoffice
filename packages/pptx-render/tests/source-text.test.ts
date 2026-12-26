@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Paragraph, TextBody } from '@genoffice/pptx-engine'
 import { HeuristicMetrics } from '../src/metrics'
 import { layoutText } from '../src/text-layout'
-import { sourcePieces } from '../src/source-text'
+import { sourcePieces, statedPt } from '../src/source-text'
 import { makeViewport } from '../src/coords'
 
 const vp = makeViewport({ cx: 9525 * 1000, cy: 9525 * 1000 }, 1000)
@@ -51,5 +51,37 @@ describe('the text of a laid-out paragraph as its file has it', () => {
       ['가', false],
       [' ', true],
     ])
+  })
+})
+
+describe('the size of a drawn run as its file has it', () => {
+  const sizes = (paragraph: Paragraph, more: Partial<TextBody> = {}) =>
+    lay(paragraph, 400, more)[0]!.runs.map((r) => [r.text, r.sizePt, statedPt(r, vp.scale)])
+
+  it('is the one drawn, and only stated where it is not', () => {
+    expect(sizes({ runs: [{ text: 'plain', fontSize: 12.34 }, { text: 'default' }] })).toEqual([
+      ['plain', undefined, 12.34],
+      ['default', undefined, 18],
+    ])
+    expect(
+      sizes({
+        runs: [
+          { text: 'x', fontSize: 20 },
+          { text: '2', fontSize: 20, baseline: 30 },
+          { text: 'Ab', fontSize: 20, cap: 'small' },
+        ],
+      }),
+    ).toEqual([
+      ['x', undefined, 20],
+      ['2', 20, 20],
+      ['A', undefined, 20],
+      ['B', 20, 20],
+    ])
+  })
+
+  it('comes through a box that shrinks its text, on blank lines too', () => {
+    const shrunk = { autofit: 'shrink', fontScale: 0.625 } as const
+    expect(sizes({ runs: [{ text: 'word', fontSize: 18 }] }, shrunk)).toEqual([['word', 18, 18]])
+    expect(sizes({ runs: [{ text: '', fontSize: 40 }] }, shrunk)).toEqual([['', 40, 40]])
   })
 })

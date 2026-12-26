@@ -42,15 +42,18 @@ import {
   hangulSpace,
   sfntTables,
   boldWidth,
+  isWideChar,
   standInFaces,
   panoseSans,
   type BoldStep,
   type FontMetricsProvider,
+  type GlyphOutline,
   type OpentypeFontLike,
   type RunStyle,
 } from '@genoffice/pptx-render'
 import { classifyCjkScript, classifyCjkScriptByNameScript } from '../shared/cjk-script'
 import { readFace, readTables, type Face } from './face-reader'
+import { outlineReader, type OutlineReader } from './glyph-outlines'
 import { scanFontDirs, type ScanTask } from './font-scan'
 import { familyBeforeStyle, windowsNamesake, WINDOWS_FACES } from './windows-faces'
 import {
@@ -1094,6 +1097,8 @@ class FontRegistry {
   private hangulSpaces = new WeakMap<Face, number>()
   /** Face -> reader of its vertical metrics */
   private vertical = new WeakMap<Face, NonNullable<OpentypeFontLike['vertical']>>()
+  /** Face -> reader of its outlines */
+  private outlines = new WeakMap<Face, OutlineReader>()
   /** Flat scanned font files, in scan order (family-name index source) */
   private scannedPaths: string[] = []
   /** Normalized family spelling of name 1 (the family Windows lists) -> font file paths */
@@ -1314,6 +1319,18 @@ class FontRegistry {
         this.vertical.set(face.font, read)
       }
       return read(char)
+    }
+  }
+
+  /** The outline of a character in a parsed face; null for one it does not have. */
+  outlineOf(face: FaceHit, char: string): GlyphOutline | null {
+    let read = this.outlines.get(face.font)
+    try {
+      if (!read) this.outlines.set(face.font, (read = outlineReader(face.path, face.offset)))
+      return read(char)
+    } catch {
+      this.outlines.set(face.font, () => null)
+      return null
     }
   }
 
@@ -1769,10 +1786,35 @@ interface FaceEntry {
   offset: number
 }
 
+/** Faces with the mathematical alphabets and operators, most like Office's first. */
+const MATH_FAMILIES = [
+  'Cambria Math',
+  'STIX Two Math',
+  'Latin Modern Math',
+  'Noto Sans Math',
+  'DejaVu Math TeX Gyre',
+  'STIXGeneral',
+  'DejaVu Serif',
+  'DejaVu Sans',
+  'Arial Unicode MS',
+]
+
+/** For the East Asian words people type inside an equation. */
+const CJK_FAMILIES = [
+  'Malgun Gothic',
+  'Microsoft YaHei',
+  'PingFang SC',
+  'Hiragino Sans',
+  'Yu Gothic',
+  'Noto Sans CJK SC',
+  'Arial Unicode MS',
+]
+
 /** Create a metrics provider injected with system fonts (falls back to heuristics per run when no font is found). */
 export function createSystemFontMetrics(deck?: DeckFonts): FontMetricsProvider {
   initShapedMetrics()
   const registry = getRegistry()
+  const outlines = new Map<string, GlyphOutline | null>()
   const cache = new Map<string, FaceEntry | undefined>()
   /** The same by the style itself: the words of a run share one */
   const known = new WeakMap<RunStyle, { entry: FaceEntry | undefined }>()
@@ -2026,6 +2068,26 @@ export function createSystemFontMetrics(deck?: DeckFonts): FontMetricsProvider {
       return inner.kernPair(left, right, calibri)
     },
     hangulSpace: (style) => inner.hangulSpace(glyphStyle(style)),
+    glyphOutline: (char, style) => {
+      const key = `${char}|${style.fontFamily}|${style.bold ? 1 : 0}`
+      let hit = outlines.get(key)
+      if (hit === undefined) {
+        const upright = { ...style, italic: false }
+        // The named face first, then math faces, then whatever stands in for a missing one
+        const more = isWideChar(char.codePointAt(0) ?? 0) ? CJK_FAMILIES : MATH_FAMILIES
+        const tried = [style.fontFamily, ...more].flatMap(
+          (fontFamily) => registry.resolve({ ...upright, fontFamily }, deck) ?? [],
+        )
+        const faces = [
+          ...tried.filter((f) => !f.substituted),
+          ...tried.filter((f) => f.substituted),
+        ]
+        hit = null
+        for (const face of faces) if ((hit = registry.outlineOf(face, char))) break
+        outlines.set(key, hit)
+      }
+      return hit
+    },
     replacesLikeWindows: WIN_FAMILIES,
     covers: (char, style) => inner.covers(char, glyphStyle(style)),
     standIn: (char, style) => {

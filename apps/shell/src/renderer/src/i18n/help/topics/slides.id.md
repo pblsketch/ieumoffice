@@ -17,8 +17,8 @@ Slides adalah editor presentasi: membuka dan menyimpan file .pptx.
 
 Baris tab (di macOS dimulai dari Beranda; Windows menambahkan tab File):
 
-- **Beranda**: sisip & format — kotak teks, bentuk, gambar, tabel, bagan; font & paragraf; rata & atur (urutan-z/perataan/sebar); tata letak.
-- **Sisipkan**: kotak teks, tabel (baris/kolom bisa dipilih), gambar, nomor halaman, tombol lompat (klik saat Presentasi untuk melompat ke slide tertentu) dan lainnya.
+- **Beranda**: papan klip, slide dan tata letak, font dan paragraf, rata dan atur, cari. Tombol kecil di ujung grup font dan paragraf membuka dialog lengkap **Font** atau **Paragraf**; di dialog font, font Latin dan font Asia Timur dipilih terpisah. **Tempel** ▾ berisi **Tempel Spesial**, dan **Cari/Ganti** ▾ berisi **Ganti Font** yang mengganti sebuah font di seluruh presentasi.
+- **Sisipkan**: kotak teks, tabel (baris/kolom bisa dipilih), gambar, nomor halaman, tombol lompat (klik saat Presentasi untuk melompat ke slide tertentu) dan lainnya. **Persamaan** dan **Simbol** masuk di tempat Anda sedang mengetik.
 - **Gambar**: **pena** (gambar bebas di slide, disimpan sebagai tinta di halaman) dan **stabilo** (transparan, goresan lebih tebal), beserta lebar pena; klik lagi alatnya untuk membatalkan.
 - **Desain**: tema, skema warna dan latar; master dan tata letak.
 - **Transisi**: pilih cara slide saat ini muncul. **Opsi Efek** mengatur arahnya; di sebelahnya ada durasi dan suara. Dengan **Setelah**, peragaan berlanjut sendiri setelah waktu itu habis. **Terapkan ke Semua** memberi semua slide transisi yang sama; **Tidak Ada** menghapusnya.
@@ -32,17 +32,23 @@ Baris tab (di macOS dimulai dari Beranda; Windows menambahkan tab File):
 Coba: pilih kotak teks judul ▸ tab Animasi ▸ pilih efek masuk ▸ **Pratinjau** memainkannya di kanvas.
 
 - **Peragaan Slide**: presentasi dari awal atau dari slide saat ini, plus pengaturan presentasi. File yang menyimpan waktu slide berlanjut sendiri; untuk mengubahnya, buka **Siapkan Peragaan Slide**.
-- **Tinjau**: **komentar baru** pada slide saat ini (ditulis ke dalam pptx, terlihat di PowerPoint).
+- **Tinjau**: **komentar baru** pada slide saat ini (ditulis ke dalam pptx, terlihat di PowerPoint). **Koreksi Otomatis** mengatur apa yang diperbaiki saat Anda mengetik.
 - **Tampilan**: **Normal** (thumbnail + kanvas), **Kerangka** (telusuri dan lompat berdasarkan teks), **Pengurut Slide** (ikhtisar kisi, klik dua kali untuk mengedit), **Tampilan Baca** (layar penuh, satu halaman demi satu; Esc untuk keluar); ditambah **Master Slide**, **Tampilan Penyaji**, **Peragaan Slide Kustom** dan **Sembunyikan Slide**, serta sakelar untuk **Penggaris**, **Garis Kisi**, **Panduan**, **Catatan** dan **Panel Gambar Mini**. Perbesar/perkecil/100 % dan **Paskan ke Jendela** juga ada di sini.
   - Sakelar tersebut berlaku per sesi — kembali ke nilai baku saat Anda membuka kembali aplikasi. Pengecualiannya adalah yang tidak ingin Anda kehilangan: posisi **panduan** disimpan bersama dek, dan panel gambar mini mengingat lebarnya.
   - **Peragaan Slide Kustom** memilih slide mana yang diputar oleh sesi kiosk, dan disimpan bersama dek.
+
+## Mengetik teks
+
+- Mulai baris dengan `- `, `* `, atau `1. `, ketik teksnya, lalu tekan Enter: baris itu menjadi daftar. Backspace di awal butir menghapus tandanya, dan Tab memasukkannya satu tingkat.
+- Saat mengetik, `1/2` menjadi ½, st pada `1st` menjadi superskrip, `--` menjadi tanda pisah, dan kutip lurus menjadi kutip lengkung. Segera tekan Ctrl+Z (⌘Z) untuk mengembalikan yang Anda ketik. Masing-masing dapat dimatikan di **Tinjau → Koreksi Otomatis**.
+- Pada teks campuran, font Latin hanya mengubah huruf Latin dan angka; teks Korea, Tionghoa, dan Jepang tetap memakai fontnya sendiri. Font Korea mengubah keduanya.
 
 ## Menu klik kanan
 
 Menu menyesuaikan tempat Anda klik:
 
 - **Di kanvas kosong**: slide baru (bisa pilih tata letak), potong/salin/tempel slide (juga **tempel sebagai gambar** dan **tempel dengan mempertahankan format sumber**), duplikat/hapus/sembunyikan slide, **tambahkan bagian** (sebelumnya), ganti nama/naik/turun/hapus/ciutkan semua/ekspansi semua bagian, **format latar belakang** / **ganti gambar latar**, atur ulang tata letak slide.
-- **Pada elemen yang dipilih**: edit teks, hyperlink, ukuran & posisi, **ratakan** (kiri/tengah-horizontal/kanan/atas/tengah/bawah) dan sebarkan secara horizontal/vertikal, bawa ke depan / kirim ke belakang, kelompokkan/pisahkan kelompok/kelompokkan ulang, balik horizontal/vertikal, pangkas gambar / ganti gambar / simpan sebagai gambar, ubah bentuk, **jadikan bentuk bawaan**, edit titik; elemen teks juga mendapat tebal/miring/garis bawah/daftar poin/penomoran.
+- **Pada elemen yang dipilih**: edit teks, hyperlink, ukuran & posisi, **ratakan** (kiri/tengah-horizontal/kanan/atas/tengah/bawah) dan sebarkan secara horizontal/vertikal, bawa ke depan / kirim ke belakang, kelompokkan/pisahkan kelompok/kelompokkan ulang, balik horizontal/vertikal, pangkas gambar / ganti gambar / simpan sebagai gambar, ubah bentuk, **jadikan bentuk bawaan**, edit titik; elemen teks juga mendapat tebal/miring/garis bawah/daftar poin/penomoran. Saat menyunting teks, dialog **Font…** dan **Paragraf…** juga dapat dibuka dari sini.
 - **Pada tabel yang dipilih**: sisip baris/kolom (atas/bawah/kiri/kanan), hapus baris/kolom, gabungkan / gabungkan ke kanan / gabungkan ke bawah, pisahkan sel, **arsir sel**, perataan isi sel (atas/tengah/bawah).
 
 ## Isi

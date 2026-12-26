@@ -343,6 +343,7 @@ Atuam sobre o texto de uma forma selecionada, ou sobre o parágrafo onde está o
 | Negrito                                            | ⌘B    | Ctrl+B          |
 | Itálico                                            | ⌘I    | Ctrl+I          |
 | Sublinhado                                         | ⌘U    | Ctrl+U          |
+| Abrir a caixa Fonte                                | ⌘T    | Ctrl+T          |
 | Alinhar à esquerda                                 | ⌘L    | Ctrl+L          |
 | Centrar                                            | ⌘E    | Ctrl+E          |
 | Alinhar à direita                                  | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ As teclas da escala de letras também aceitam as teclas . e , com Shift premido,
 | Cortar                                                    | ⌘X          | Ctrl+X             |
 | Colar                                                     | ⌘V          | Ctrl+V             |
 | Colar apenas a formatação                                 | ⇧⌘V         | Ctrl+Shift+V       |
+| Colar especial                                            | ⌃⌘V         | Ctrl+Alt+V         |
 | Copiar apenas a formatação (com formas selecionadas)      | ⇧⌘C         | Ctrl+Shift+C       |
 | Duplicar no local (com formas selecionadas)               | ⌘D          | Ctrl+D             |
 | Agrupar a seleção (com formas selecionadas)               | ⌘G          | Ctrl+G             |

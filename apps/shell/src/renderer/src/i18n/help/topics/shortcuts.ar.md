@@ -345,6 +345,7 @@ GenOffice Slides محرر عروض تقديمية بأسلوب PowerPoint. مع�
 | غامق                               | ⌘B    | Ctrl+B          |
 | مائل                               | ⌘I    | Ctrl+I          |
 | تسطير                              | ⌘U    | Ctrl+U          |
+| فتح مربع حوار الخط                 | ⌘T    | Ctrl+T          |
 | محاذاة لليسار                      | ⌘L    | Ctrl+L          |
 | توسيط                              | ⌘E    | Ctrl+E          |
 | محاذاة لليمين                      | ⌘R    | Ctrl+R          |
@@ -364,6 +365,7 @@ GenOffice Slides محرر عروض تقديمية بأسلوب PowerPoint. مع�
 | قص                                    | ⌘X          | Ctrl+X             |
 | لصق                                   | ⌘V          | Ctrl+V             |
 | لصق التنسيق فقط                       | ⇧⌘V         | Ctrl+Shift+V       |
+| لصق خاص                               | ⌃⌘V         | Ctrl+Alt+V         |
 | نسخ التنسيق فقط (مع تحديد أشكال)      | ⇧⌘C         | Ctrl+Shift+C       |
 | تكرار في المكان نفسه (مع تحديد أشكال) | ⌘D          | Ctrl+D             |
 | تجميع التحديد (مع تحديد أشكال)        | ⌘G          | Ctrl+G             |

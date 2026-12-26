@@ -343,6 +343,7 @@ Ces commandes agissent sur le texte d’une forme sélectionnée, ou sur le para
 | Gras                                                        | ⌘B    | Ctrl+B          |
 | Italique                                                    | ⌘I    | Ctrl+I          |
 | Souligné                                                    | ⌘U    | Ctrl+U          |
+| Ouvrir la boîte de dialogue Police                          | ⌘T    | Ctrl+T          |
 | Aligner à gauche                                            | ⌘L    | Ctrl+L          |
 | Centrer                                                     | ⌘E    | Ctrl+E          |
 | Aligner à droite                                            | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ Les touches de l’échelle de police acceptent aussi les touches . et , avec Ma
 | Couper                                                         | ⌘X          | Ctrl+X             |
 | Coller                                                         | ⌘V          | Ctrl+V             |
 | Coller la mise en forme seule                                  | ⇧⌘V         | Ctrl+Shift+V       |
+| Collage spécial                                                | ⌃⌘V         | Ctrl+Alt+V         |
 | Copier la mise en forme seule (avec des formes sélectionnées)  | ⇧⌘C         | Ctrl+Shift+C       |
 | Dupliquer sur place (avec des formes sélectionnées)            | ⌘D          | Ctrl+D             |
 | Grouper la sélection (avec des formes sélectionnées)           | ⌘G          | Ctrl+G             |

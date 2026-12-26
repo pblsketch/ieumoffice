@@ -12,7 +12,7 @@ import JSZip from 'jszip'
 import { partBytes, type Part } from './parts'
 import { isXmlPart, PackageArchive, relsPathFor, resolveTarget, type Relationship } from './zip'
 import { eaScriptOfLang, parseClrMap, parseTheme, themeWithOverride, type Theme } from './theme'
-import { tagWrittenRuns, textScriptChanged } from './text-lang'
+import { deckTextLang, tagWrittenRuns, textScriptChanged } from './text-lang'
 import {
   ownDiagramShapes,
   resolveDiagramColor,
@@ -25,6 +25,7 @@ import {
   isMemberBlock,
   isObjectBlock,
   CJK_RE,
+  CS_RE,
   EA_SYMBOLS_RE,
   type ParseContext,
 } from './parse'
@@ -121,6 +122,7 @@ import { stripStaleEmbeddedFonts } from './embedded-fonts'
 import { pruneDanglingContentTypeOverrides } from './resource-cleanup'
 import { placeConnectorsGluedTo, unglueConnectorsFrom } from './connector-follow'
 import { patchObjectBlock } from './member-block'
+import { FONT_SLOTS, type FontSlot } from './font-slots'
 import { canGroupElement, ensureCreationId, matchesElementRef } from './identity'
 import { isMasterPartPath, listMasterParts, parseMasterPart, partTheme } from './master-edit'
 import type {
@@ -463,6 +465,7 @@ export {
   withTextLang,
   type TextLangTags,
 } from './text-lang'
+export { FONT_SLOTS, type FontSlot } from './font-slots'
 export { runFacesMoved, settleRunFaces, textFacesChanged } from './run-faces'
 export { escapeXmlText, escapeXmlAttr } from './xml-utils'
 export {
@@ -4178,7 +4181,8 @@ export function addTable(
 ): { slide: Slide; elementId: string } | null {
   const slide = opened.deck.slides[slideIndex]
   if (!slide) return null
-  const r = appendRawElements(opened, slideIndex, [buildTableXml(slide, opts)])
+  const xml = buildTableXml(slide, opts, deckTextLang(opened))
+  const r = appendRawElements(opened, slideIndex, [xml])
   return r ? { slide: r.slide, elementId: r.elementIds[r.elementIds.length - 1]! } : null
 }
 
@@ -5006,8 +5010,10 @@ export interface ElementFontPatch {
   strikeStyle?: 'sngStrike' | 'dblStrike'
   /** a:rPr baseline in percent (30 = superscript, -25 = subscript, 0 = none) */
   baselinePct?: number
-  /** a:ea typeface, leaving the Latin and complex-script faces as they are */
+  /** One face alone, a:latin, a:ea or a:cs, leaving the others as they are; `fontFamily` sets all three */
+  latinFontFamily?: string
   eaFontFamily?: string
+  csFontFamily?: string
   /** a:rPr lang: the language the text is proofed as (a BCP 47 tag) */
   lang?: string
   /** a:rPr noProof: true keeps the spelling check off the text */
@@ -5020,22 +5026,27 @@ export interface ElementFontPatch {
   reflection?: ReflectionPatch | null
 }
 
-/** Give a run an East Asian face of its own (a:ea), leaving its Latin face as it is. */
-export function setRunEaFont(r: TextRun, family: string, latinChanged = false): void {
-  const latin = r.latinFamily ?? r.fontFamily
-  // a rebuilt run writes the slots it holds, so the Latin face has to be one of them
-  if (!r.latinFont && !r.fontImplicit && latin) {
-    r.latinFont = latin
-    if (latinChanged) r.latinFontDirty = true
-  }
-  r.eaFont = family
-  r.eaFontDirty = true
-  // what parse does on reopening: East Asian text draws with a:ea, its Latin characters with a:latin
-  if (CJK_RE.test(r.text)) {
-    if (latin && latin !== family) r.latinFamily = latin
-    else delete r.latinFamily
-    r.fontFamily = family
-  } else if (latin !== family && EA_SYMBOLS_RE.test(r.text)) r.eaFamily = family
+/** Give a run a face of its own for one kind of script, leaving its others as they are. */
+export function setRunFace(r: TextRun, slot: FontSlot, family: string): void {
+  // a font given to the whole run earlier in the session is in `fontFamily` alone: every slot has it
+  if (r.fontFamily && !r.latinFont && !r.eaFont && !r.fontImplicit)
+    for (const s of FONT_SLOTS) {
+      r[s] = r.fontFamily
+      r[`${s}Dirty`] = true
+    }
+  r[slot] = family
+  r[`${slot}Dirty`] = true
+  // what parse does on reopening: the run draws with the face of its script, the Latin characters
+  // of East Asian text with a:latin, the symbols of Latin text with a:ea
+  const drawn = CS_RE.test(r.text) ? 'csFont' : CJK_RE.test(r.text) ? 'eaFont' : 'latinFont'
+  const latin = slot === 'latinFont' ? family : (r.latinFamily ?? r.fontFamily)
+  if (slot === drawn) r.fontFamily = family
+  if (slot === 'latinFont') delete r.latinScriptHint
+  if (drawn === 'eaFont' && latin && latin !== r.fontFamily) r.latinFamily = latin
+  else delete r.latinFamily
+  if (slot !== 'eaFont') return
+  if (drawn === 'latinFont' && family !== r.fontFamily && EA_SYMBOLS_RE.test(r.text))
+    r.eaFamily = family
   else delete r.eaFamily
 }
 
@@ -5045,8 +5056,9 @@ export function setRunLang(r: TextRun, lang: string): void {
   r.eaLang = eaScriptOfLang(r.altLang) ?? eaScriptOfLang(lang) ?? 'none'
 }
 
-/** Per-run size rewrite (relative grow/shrink); undefined = the run inherits its size. */
-export type FontSizeMap = (pt: number | undefined) => number
+/** Per-run size rewrite (relative grow/shrink); undefined = the run inherits its size. `shrink`: the
+ *  ratio its box draws its text at to fit it, 1 for one that does not. */
+export type FontSizeMap = (pt: number | undefined, shrink: number) => number
 
 function checkFontColorScheme(patch: ElementFontPatch): void {
   if (!patch.colorScheme) return
@@ -5057,16 +5069,17 @@ function checkFontColorScheme(patch: ElementFontPatch): void {
 }
 
 function applyFontPatch(
-  paragraphs: Paragraph[],
+  { paragraphs, autofit, fontScale }: Pick<TextBody, 'paragraphs' | 'autofit' | 'fontScale'>,
   patch: ElementFontPatch,
   sizeMap?: FontSizeMap,
 ): void {
+  const shrink = (autofit === 'shrink' && fontScale) || 1
   const colorNodeXml = patch.colorScheme ? schemeClrNodeXml(patch.colorScheme) : undefined
   for (const p of paragraphs) {
     // Empty paragraph (e.g. a blank table cell): leave an empty marker run so the
     // format persists and text typed later inherits it
     if (!p.runs.length) p.runs.push({ text: '' })
-    for (const r of p.runs) {
+    for (const r of p.endMark ? [...p.runs, p.endMark] : p.runs) {
       // the mark of an empty paragraph has a look of its own from here on
       delete r.paraMark
       if (patch.fontFamily !== undefined) {
@@ -5083,7 +5096,7 @@ function applyFontPatch(
         delete r.eaFamily
       }
       if (patch.fontSizePt !== undefined || sizeMap) {
-        r.fontSize = sizeMap ? sizeMap(r.fontSize) : patch.fontSizePt
+        r.fontSize = sizeMap ? sizeMap(r.fontSize, shrink) : patch.fontSizePt
         delete r.fontSizeImplicit
       }
       if (patch.strike !== undefined) {
@@ -5154,8 +5167,10 @@ function applyFontPatch(
         if (patch.baselinePct) r.baseline = patch.baselinePct
         else if (r.baseline != null) r.baseline = 0
       }
-      if (patch.eaFontFamily !== undefined)
-        setRunEaFont(r, patch.eaFontFamily, patch.fontFamily !== undefined)
+      for (const slot of FONT_SLOTS) {
+        const family = patch[`${slot}Family`]
+        if (family !== undefined) setRunFace(r, slot, family)
+      }
       if (patch.outline !== undefined) {
         if (patch.outline)
           r.outline = {
@@ -5207,11 +5222,11 @@ export function setElementFont(
   checkFontColorScheme(patch)
   const el = slide.elements.find((e) => e.id === elementId)
   if (!el) return false
-  const apply = (paragraphs: Paragraph[]) => applyFontPatch(paragraphs, patch, sizeMap)
+  const apply = (text: TextBody) => applyFontPatch(text, patch, sizeMap)
   if (el.type === 'text' || el.type === 'shape') {
     const t = el as TextElement
     if (!t.text?.paragraphs.length) return false
-    apply(t.text.paragraphs)
+    apply(t.text)
     el.dirty = true
     return true
   }
@@ -5224,7 +5239,7 @@ export function setElementFont(
         const cell = row[c]!
         if (cell.merged || !cell.text?.paragraphs.length) continue
         if (cells && !cells.some((x) => x.row === r && x.col === c)) continue
-        apply(cell.text.paragraphs)
+        apply(cell.text)
         if (editTableCellText(slide, elementId, r, c, cell.text.paragraphs)) changed = true
       }
     }
@@ -5415,15 +5430,35 @@ export interface ParagraphFormatPatch {
   /** a:pPr marL / indent (EMU; a negative indent hangs the first line) */
   marLEmu?: number
   indentEmu?: number
-  align?: Paragraph['align']
+  /** 'dist': Distributed, every line spread to both edges letter by letter */
+  align?: Paragraph['align'] | 'dist'
   /** Paragraph base direction (a:pPr rtl); false writes an explicit rtl="0" */
   rtl?: boolean
+  /** Paragraph > Asian Typography: line-start and line-end rules, breaks inside a word, marks hung past the edge */
+  eaLnBrk?: boolean
+  latinLnBrk?: boolean
+  hangingPunct?: boolean
   /** Indent level delta (multi-level list Tab/⇧Tab; clamp 0..8) */
   indentDelta?: 1 | -1
 }
 
-/** Hanging indent PowerPoint writes when bulleting a plain text box (0.3125in) */
-const BULLET_HANG_EMU = 285750
+/** How far PowerPoint hangs a new bullet: 22.5pt for a character or a picture, 27pt for a number, 31.5pt for a Roman one */
+const bulletHangEmu = (type: string, numType = ''): number =>
+  type !== 'number' ? 285750 : numType.startsWith('roman') ? 400050 : 342900
+
+/** What a level adds to the left margin, in text boxes and in the masters PowerPoint makes */
+export const LEVEL_STEP_EMU = 457200
+
+/** The left margin a paragraph has of its own, once it is moved to another level */
+export const marginAtLevel = (marL: number, from: number, to: number): number =>
+  Math.max(0, marL + (to - from) * LEVEL_STEP_EMU)
+
+/** The font a new round bullet is drawn in, whatever the text is set in: a Hangul face draws it wide */
+const NEW_BULLET_FONT = 'Arial'
+
+/** Where the first line of a paragraph starts: its margin once its bullet is taken off, and what a new one hangs from */
+const firstLineEmu = (p: Paragraph): number =>
+  Math.max(0, (p.marL ?? (p.level ?? 0) * LEVEL_STEP_EMU) + Math.min(0, p.indent ?? 0))
 
 /**
  * Apply a paragraph-format patch to model paragraphs in place. Exported for
@@ -5445,7 +5480,7 @@ export function applyParagraphFormat(
       if (patch.bullet === 'none') {
         p.bullet = { type: 'none' }
         // Removing the bullet also retracts the hanging indent
-        p.marL = 0
+        p.marL = firstLineEmu(p)
         p.indent = 0
         mark('marL')
         mark('indent')
@@ -5461,7 +5496,9 @@ export function applyParagraphFormat(
           ...(prev?.sizePct != null ? { sizePct: prev.sizePct } : {}),
           ...(prev?.sizePt != null ? { sizePt: prev.sizePt } : {}),
         }
-        const font = patch.bulletChar ? patch.bulletFont : (patch.bulletFont ?? prev?.font)
+        const font = patch.bulletChar
+          ? patch.bulletFont
+          : (patch.bulletFont ?? prev?.font ?? NEW_BULLET_FONT)
         if (patch.bullet === 'number') {
           const prevNum = prev?.type === 'number' ? prev : undefined
           const startAt = patch.startAt ?? prevNum?.startAt
@@ -5481,11 +5518,12 @@ export function applyParagraphFormat(
             ...(font ? { font } : {}),
           }
         }
-        // Add the default hanging indent when absent (stepped by level);
-        // an explicit bulletHangEmu always re-applies
-        const hang = patch.bulletHangEmu ?? BULLET_HANG_EMU
+        // Add the default hanging indent when absent; an explicit bulletHangEmu always re-applies
         if (patch.bulletHangEmu != null || !(p.indent != null && p.indent < 0)) {
-          p.marL = hang * ((p.level ?? 0) + 1)
+          const hang =
+            patch.bulletHangEmu ??
+            bulletHangEmu(p.bullet.type, p.bullet.type === 'number' ? p.bullet.numType : '')
+          p.marL = firstLineEmu(p) + hang
           p.indent = -hang
           mark('marL')
           mark('indent')
@@ -5498,7 +5536,7 @@ export function applyParagraphFormat(
       // Standalone hang adjustment: only touches paragraphs that render a bullet
       const hasBullet = p.bullet && p.bullet.type !== 'none'
       if (hasBullet || (p.indent != null && p.indent < 0)) {
-        p.marL = patch.bulletHangEmu * ((p.level ?? 0) + 1)
+        p.marL = firstLineEmu(p) + patch.bulletHangEmu
         p.indent = -patch.bulletHangEmu
         mark('marL')
         mark('indent')
@@ -5565,8 +5603,9 @@ export function applyParagraphFormat(
       dirty.spcAft = true
     }
     if (patch.align) {
-      p.align = patch.align
+      p.align = patch.align === 'dist' ? 'justify' : patch.align
       delete p.justifyKind
+      if (patch.align === 'dist') p.justifyKind = 'dist'
       mark('align')
       dirty.align = true
     }
@@ -5574,14 +5613,21 @@ export function applyParagraphFormat(
       p.rtl = patch.rtl
       dirty.rtl = true
     }
+    for (const k of ['eaLnBrk', 'latinLnBrk', 'hangingPunct'] as const) {
+      if (patch[k] == null) continue
+      p[k] = patch[k]
+      mark(k)
+      dirty[k] = true
+    }
     if (patch.indentDelta) {
       const lvl = Math.max(0, Math.min(8, (p.level ?? 0) + patch.indentDelta))
       if (lvl !== (p.level ?? 0)) {
+        const from = p.level ?? 0
         p.level = lvl || undefined
         dirty.level = true
-        // Own-bullet hanging indent steps with the level; inherited indents are left to the materialize reparse
+        // A hanging indent of its own steps with the level; inherited indents are left to the materialize reparse
         if (p.pPrExplicit?.marL && p.indent != null && p.indent < 0) {
-          p.marL = -p.indent * (lvl + 1)
+          p.marL = marginAtLevel(p.marL ?? 0, from, lvl)
           dirty.indents = true
         }
       }
@@ -7657,7 +7703,7 @@ export function setGroupChildFont(
   if (!child || (child.type !== 'text' && child.type !== 'shape')) return false
   const t = child as TextElement
   if (!t.text?.paragraphs.length) return false
-  applyFontPatch(t.text.paragraphs, patch, sizeMap)
+  applyFontPatch(t.text, patch, sizeMap)
   if (!patchGroupMemberXml(found!.grp, found!.chain, (xml) => writtenTextXml(t, xml))) return false
   slide.structureDirty = true
   return true

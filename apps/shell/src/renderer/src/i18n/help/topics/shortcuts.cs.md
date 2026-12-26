@@ -343,6 +343,7 @@ Ty působí na text vybraného tvaru, nebo na odstavec s kurzorem, když jste uv
 | Tučné                                 | ⌘B    | Ctrl+B          |
 | Kurzíva                               | ⌘I    | Ctrl+I          |
 | Podtržení                             | ⌘U    | Ctrl+U          |
+| Otevřít okno Písmo                    | ⌘T    | Ctrl+T          |
 | Zarovnat doleva                       | ⌘L    | Ctrl+L          |
 | Vycentrovat                           | ⌘E    | Ctrl+E          |
 | Zarovnat doprava                      | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ Klávesy žebříku písma berou také klávesy . a , s drženým Shift, pro roz
 | Vyjmout                                         | ⌘X          | Ctrl+X             |
 | Vložit                                          | ⌘V          | Ctrl+V             |
 | Vložit pouze formát                             | ⇧⌘V         | Ctrl+Shift+V       |
+| Vložit jinak                                    | ⌃⌘V         | Ctrl+Alt+V         |
 | Kopírovat pouze formát (s vybranými tvary)      | ⇧⌘C         | Ctrl+Shift+C       |
 | Duplikovat na místě (s vybranými tvary)         | ⌘D          | Ctrl+D             |
 | Skupovat výběr (s vybranými tvary)              | ⌘G          | Ctrl+G             |

@@ -4,19 +4,26 @@
  * ribbon font group (execCommand on the selection). On exit, walk the DOM to extract the
  * paragraph/run structure (each run's format preserved independently) and go through IPC editText.
  */
+import { bulletHangPx, typedListMarker } from './auto-list'
+import { editorScale, listKind, shiftIndentLevel, tabTypesCharacter } from './indent-level'
 import React, { useEffect, useRef } from 'react'
 import type { EditCaret } from './action-context'
 import {
   formatAutoNum,
   DEFAULT_INSETS_EMU,
   emuToPx,
+  SCRIPT_SIZE_RATIO,
+  shrunkPt,
   SMALL_CAP_SCALE,
   sourcePieces,
 } from '@genoffice/pptx-render'
 import type { GlyphRun, ShapeRenderNode, TextLine } from '@genoffice/pptx-render'
+import { shortcutLetterOf } from '@genoffice/ui'
 import type { EditParagraph, EditRun, LinkTargetOp } from '../shared/ipc'
 import { decodeLinkTarget, encodeLinkTarget } from '../shared/run-link'
 import { displayFontFamily, letterFit } from './konva-adapter'
+import { isEastAsian, sizeStatusOf, type FontStatus } from './picked-text'
+import { facesOf } from './system-fonts'
 import { pinPieces, unpinFar, type EditorFlow, type EditorPiece } from './edit-pin'
 import { ZOOM_PREVIEW_EVENT } from './zoom-preview'
 import {
@@ -25,6 +32,11 @@ import {
   type FontSizeStep,
 } from '@genoffice/pptx-ops/font-size'
 import { bulletRunText } from './bullet-presets'
+import { autocorrectEdit, autocorrectPrefs, replaceEntries } from './autocorrect'
+import { caretMoved, giveFormat, leaveMark, settleMark } from './caret-format'
+import { EditHistory } from './edit-history'
+import { keepLineLook, refitLines, respace } from './edit-lines'
+import { MARK, placeOf, selectPoints } from './editor-points'
 import { isCaretAtEditorEdge, parseTsvGrid, type CellNavDir } from './table-selection'
 
 interface Props {
@@ -67,6 +79,8 @@ interface Props {
   onDragExitCell?: (paragraphs: EditParagraph[] | null, ev: MouseEvent) => boolean
   /** Pasting tabular (TSV) text into a table cell: spread across neighboring cells */
   onPasteTableGrid?: (paragraphs: EditParagraph[] | null, grid: string[][]) => void
+  /** Double-click on an equation: the host offers to change it (paragraph and run as the model has them) */
+  onEditEquation?: (para: number, run: number) => void
 }
 
 /**
@@ -202,9 +216,22 @@ function setEditorBullet(
 /** Re-derive the ::before after a ribbon bullet toggle on a paragraph div (marks set by applySelectionParagraphFormat). */
 function refreshEditorBullet(b: HTMLElement, root: HTMLElement): void {
   const kind = b.dataset.bullet ?? b.dataset.hadBullet
+  const side = root.style.writingMode ? 'marginInlineStart' : 'marginLeft'
+  const moveBy = (px: number) => {
+    const margin = (parseFloat(b.style[side]) || 0) + px
+    b.style[side] = margin > 0 ? `${margin}px` : ''
+  }
   if (!kind || kind === 'none') {
+    // what hung before the text takes its margin with it, and gets it back when it is put on again
+    if (b.dataset.bulletText != null) {
+      const hang = b.style.getPropertyValue('--bullet-hang')
+      moveBy(-(parseFloat(hang) || 0))
+      b.dataset.hung = `${b.style.getPropertyValue('--bullet-w')} ${hang}`
+    }
     delete b.dataset.bulletText
     delete b.dataset.bulletImg
+    b.style.removeProperty('--bullet-w')
+    b.style.removeProperty('--bullet-hang')
     return
   }
   // Toggled back on without a glyph pick: the original bullet preview still applies
@@ -215,14 +242,17 @@ function refreshEditorBullet(b: HTMLElement, root: HTMLElement): void {
   const cs = window.getComputedStyle(sample)
   const sizePx = parseFloat(b.style.getPropertyValue('--bullet-size')) || parseFloat(cs.fontSize)
   let widthPx = parseFloat(b.style.getPropertyValue('--bullet-w'))
+  let hangPx = parseFloat(b.style.getPropertyValue('--bullet-hang')) || widthPx
   if (!widthPx) {
-    // Fresh bullet: the engine will write PowerPoint's 0.3125" hanging indent
-    widthPx = 22.5 * (parseFloat(root.dataset.norm ?? '') || 1)
-    b.style.marginLeft = `${widthPx}px`
+    // Fresh bullet: hung as far as the engine will write it
+    const [width, hang] = (b.dataset.hung ?? '').split(' ').map(parseFloat)
+    widthPx = width || bulletHangPx(kind, b.dataset.numType) * editorScale(root)
+    hangPx = hang || widthPx
+    b.style.textIndent = ''
+    moveBy(hangPx)
   }
-  const hangPx = parseFloat(b.style.getPropertyValue('--bullet-hang')) || widthPx
   let text = '•'
-  let font = cs.fontFamily
+  let font = kind === 'char' ? 'Arial' : cs.fontFamily
   if (kind === 'number') {
     // Same counting as the layout: consecutive numbered siblings of one scheme continue from
     // the first one's start number
@@ -259,7 +289,7 @@ function refreshEditorBullet(b: HTMLElement, root: HTMLElement): void {
     return
   } else if (b.dataset.bulletChar) {
     text = bulletRunText(b.dataset.bulletChar, b.dataset.bulletFont)
-    if (b.dataset.bulletFont) font = b.dataset.bulletFont
+    font = b.dataset.bulletFont ?? cs.fontFamily
   }
   setEditorBullet(b, { text, font, sizePx, color: cs.color, widthPx, hangPx })
 }
@@ -287,6 +317,19 @@ function runSpan(
   span.dataset.runContainer = 'true'
   span.dataset.runPara = String(para)
   if (srcRun != null) span.dataset.srcRun = String(srcRun)
+  // A field is one unit, as in PowerPoint: the caret passes it and a delete takes it whole
+  if (run.field) {
+    span.dataset.field = run.field
+    if (run.fieldId) span.dataset.fieldId = run.fieldId
+    span.contentEditable = 'false'
+  }
+  // So is an equation: it shows as it is drawn and goes back as it came
+  if (run.equation) {
+    span.dataset.equation = run.srcText ?? run.text
+    // a copy of the unit, here or in other text, is the same equation
+    if (run.equation.xml) span.dataset.omml = run.equation.xml
+    span.contentEditable = 'false'
+  }
   if (run.link) span.setAttribute('href', run.link)
   if (run.bold) span.style.fontWeight = 'bold'
   if (run.srcBold !== undefined) span.dataset.srcBold = run.srcBold ? '1' : '0'
@@ -302,17 +345,29 @@ function runSpan(
   ].filter(Boolean)
   if (deco.length) span.style.textDecoration = deco.join(' ')
   else if (run.link) span.style.textDecoration = 'none' // suppress the UA <a> underline
+  // one element has one line style: a styled underline takes it before a double strike
+  if (run.underline && (run.underlineStyle || run.underlineColor)) {
+    styleUnderline(span, run.underlineStyle ?? 'sng', run.underlineColor ?? '')
+  } else if (run.strikeDouble) span.style.textDecorationStyle = 'double'
+  if (run.strikeDouble) span.dataset.strikeStyle = 'dblStrike'
   // Super/subscript: the initial DOM must restore it (otherwise extraction sends explicit 0/false and wipes the original format)
-  if (run.baselinePct) span.style.verticalAlign = run.baselinePct > 0 ? 'super' : 'sub'
+  if (run.baselinePct) {
+    span.style.verticalAlign = run.baselinePct > 0 ? 'super' : 'sub'
+    span.dataset.baseline = String(run.baselinePct)
+  }
   if (!stacked) span.style.lineHeight = '0'
   // The text is the file's own ("Hello"), shown in capitals. A run in small ones that opens
   // on a lowercase stretch is laid out at the reduced size
-  if (run.cap === 'all') span.style.textTransform = 'uppercase'
-  else if (run.cap) span.style.fontVariantCaps = 'small-caps'
+  if (run.cap) styleCap(span, run.cap)
+  if (run.letterSpacingPt) span.dataset.spc = String(run.letterSpacingPt)
+  if (run.kernPt != null) span.dataset.kern = String(run.kernPt)
+  if (run.eaFont) span.dataset.eaFont = run.eaFont
+  if (run.lang || run.noProof) styleProofing(span, run.lang, run.noProof)
   span.style.fontSize = `${run.capLower ? run.fontSizePx / SMALL_CAP_SCALE : run.fontSizePx}px`
   // Raised text is drawn at two thirds of its size, shrunk text in whole points: as long as
   // the run stands at the size it was given here, that says nothing of the one it has
   if (srcRun != null) span.dataset.shownSize = span.style.fontSize
+  if (run.sizePt) span.dataset.sizePt = String(run.sizePt)
   if (run.fontFamily) {
     const display = displayFontFamily(run.fontFamily)
     span.style.fontFamily = display
@@ -322,6 +377,9 @@ function runSpan(
     // default / missing-font substitution like Arial, which must never be written into the file).
     span.dataset.displayFont = firstFontFamily(display)
     if (run.srcFontFamily) span.dataset.font = run.srcFontFamily
+    const face = run.srcFontFamily ?? run.fontFamily
+    span.dataset.latinFace = run.latinFont ?? face
+    if (run.latinFont || isEastAsian(run.text)) span.dataset.eaFace = face
   }
   // With its opacity, which stays in the model: a colour is read back without one
   span.style.color = run.color.startsWith('#') ? run.color : `#${run.color}`
@@ -373,6 +431,7 @@ export function populateEditorDom(
     const lineHeight = Math.min(...paraLines.map(heightOf))
     if (!stacked) {
       p.style.lineHeight = `${lineHeight}px`
+      keepLineLook(p, paraLines, lineHeight)
       const gap = first.top - prevEnd
       // Text that goes on in the next column of the box starts over at the top
       if (gap > 0.01) {
@@ -388,6 +447,7 @@ export function populateEditorDom(
     p.dir = effRtl === inferParaRtl(paraLines) ? 'auto' : effRtl ? 'rtl' : 'ltr'
     const align = paraLines[0]?.align
     if (align) p.style.textAlign = align
+    if (first.para?.align === 'dist') p.style.textAlignLast = 'justify'
     // Body text starts at marL, exactly like the canvas (lists/indent used to snap to the
     // inset edge on entering edit); first-line indent applies only without a bullet
     const marL = (!stacked && first.marLPx) || 0
@@ -410,6 +470,11 @@ export function populateEditorDom(
     }
     // Original bullet kind, for the ribbon's toggle-off semantics while editing
     const bulletRun = first.runs.find((r) => r.isBullet)
+    if (!bulletRun && first.para) {
+      // a blank list item draws no bullet
+      if (first.para.bullet) p.dataset.listed = '1'
+      else p.dataset.hadBullet = 'none'
+    }
     if (bulletRun) {
       p.dataset.hadBullet = bulletRun.numType ? 'number' : bulletRun.image ? 'blip' : 'char'
       if (bulletRun.numType) p.dataset.hadNumType = bulletRun.numType
@@ -467,6 +532,18 @@ export function populateEditorDom(
         if (!reuse) {
           p.appendChild(span)
           if (run.fontFamily) spanFont = displayFontFamily(run.fontFamily)
+        }
+        if (run.equation && run.image) {
+          const img = document.createElement('img')
+          img.src = run.image
+          img.alt = text
+          img.draggable = false
+          img.style.width = `${run.widthPx}px`
+          img.style.height = `${(run.ascentPx ?? 0) + run.equation.descentPx}px`
+          img.style.verticalAlign = `${-run.equation.descentPx}px`
+          span.appendChild(img)
+          if (line && flow === 'level') pieces.push({ el: span, run, line })
+          continue
         }
         const fragment = document.createElement('span')
         fragment.dataset.layoutFragment = 'true'
@@ -555,6 +632,263 @@ function fragmentAround(node: Node | null | undefined, root: HTMLElement): HTMLE
   return null
 }
 
+/** The field or equation a node sits in, if any: one unit for the caret. */
+function fieldAround(node: Node | null, root: HTMLElement): HTMLElement | null {
+  const el = node instanceof HTMLElement ? node : (node?.parentElement ?? null)
+  const field = el?.closest<HTMLElement>('[data-field],[data-equation]')
+  return field && root.contains(field) ? field : null
+}
+
+/**
+ * Puts a new equation, typed as LaTeX, at the caret of the open editor; the commit that
+ * follows turns it into the equation. False when the caret is not in this editor.
+ */
+export function placeEquationAtCaret(root: HTMLElement, latex: string): boolean {
+  const sel = window.getSelection()
+  const range = sel?.rangeCount ? sel.getRangeAt(0) : null
+  if (!range || !root.contains(range.startContainer) || fieldAround(range.startContainer, root))
+    return false
+  const unit = document.createElement('span')
+  unit.dataset.equation = latex
+  unit.dataset.latex = latex
+  unit.contentEditable = 'false'
+  unit.textContent = latex
+  range.deleteContents()
+  range.insertNode(unit)
+  range.setStartAfter(unit)
+  range.collapse(true)
+  return true
+}
+
+/** Gives the equation of this paragraph and run a new formula; false when it is not in the editor. */
+export function retypeEquation(
+  root: HTMLElement,
+  para: number,
+  run: number,
+  latex: string,
+): boolean {
+  const unit = root.querySelector<HTMLElement>(
+    `[data-src-para="${para}"] [data-equation][data-src-run="${run}"]`,
+  )
+  if (!unit) return false
+  unit.dataset.latex = latex
+  return true
+}
+
+/** The text run nearest an equation in its paragraph: what text typed beside it looks like. */
+function textRunNear(unit: HTMLElement): HTMLElement | null {
+  const isText = (n: Element | null): n is HTMLElement =>
+    n instanceof HTMLElement &&
+    n.dataset.runContainer === 'true' &&
+    n.dataset.equation == null &&
+    n.dataset.field == null
+  for (let n = unit.previousElementSibling; n; n = n.previousElementSibling) if (isText(n)) return n
+  for (let n = unit.nextElementSibling; n; n = n.nextElementSibling) if (isText(n)) return n
+  return null
+}
+
+const isParagraph = (n: Node | null): n is HTMLElement =>
+  n instanceof HTMLElement && n.dataset.srcPara != null
+const isUnit = (n: Node): boolean =>
+  n instanceof HTMLElement && (n.dataset.equation != null || n.dataset.field != null)
+
+/**
+ * A field or an equation pasted beside itself can land outside every paragraph, with the
+ * paragraph it was pasted into cut in two around it (Chromium on Linux does this for a
+ * unit that is not editable). The unit and the second half go back into the first, so the
+ * paste is what it is elsewhere: more of the same line.
+ */
+export function rejoinSplitParagraphs(root: HTMLElement): void {
+  for (const first of [...root.children]) {
+    if (!isParagraph(first) || first.parentElement !== root) continue
+    const strays: Node[] = []
+    let next = first.nextSibling
+    while (next && !isParagraph(next)) {
+      strays.push(next)
+      next = next.nextSibling
+    }
+    if (!strays.some(isUnit)) continue
+    // the cut left the first half ending in a line break of its own
+    // (a run holding only a <br>, or the bare <br> itself)
+    const tail = first.lastElementChild
+    const breakOnly =
+      !!tail &&
+      !isUnit(tail) &&
+      !tail.textContent &&
+      (tail.tagName === 'BR' || !!tail.querySelector('br'))
+    if (breakOnly) tail!.remove()
+    let last: Node | null = null
+    for (const stray of strays) {
+      const empty = !isUnit(stray) && !stray.textContent
+      if (empty) stray.parentNode?.removeChild(stray)
+      else {
+        first.appendChild(stray)
+        if (isUnit(stray)) last = stray
+      }
+    }
+    if (isParagraph(next) && next.dataset.srcPara === first.dataset.srcPara) {
+      while (next.firstChild) first.appendChild(next.firstChild)
+      next.remove()
+    }
+    // the caret goes where the paste left it: right after the unit
+    const sel = window.getSelection()
+    if (last && sel) {
+      const range = document.createRange()
+      range.setStartAfter(last)
+      range.collapse(true)
+      sel.removeAllRanges()
+      sel.addRange(range)
+    }
+  }
+}
+
+/**
+ * Text typed right beside a field lands in the paragraph as a bare text node, outside
+ * every run: it takes the field's look and traces to its run, as plain text.
+ */
+export function adoptTextBesideFields(root: HTMLElement): void {
+  rejoinSplitParagraphs(root)
+  for (const field of root.querySelectorAll<HTMLElement>('[data-field],[data-equation]')) {
+    // beside an equation the text is the paragraph's, not the math's
+    const donor = field.dataset.equation != null ? textRunNear(field) : field
+    if (!donor) continue
+    for (const text of [field.previousSibling, field.nextSibling]) {
+      if (!(text instanceof Text) || !text.data) continue
+      const sel = window.getSelection()
+      const caret = sel?.rangeCount && sel.anchorNode === text ? sel.anchorOffset : null
+      const span = donor.cloneNode(false) as HTMLElement
+      span.removeAttribute('contenteditable')
+      delete span.dataset.field
+      delete span.dataset.fieldId
+      if (donor === field) span.dataset.fieldText = 'true'
+      text.replaceWith(span)
+      span.appendChild(text)
+      // moving the node drops the caret out of it
+      if (caret != null) sel!.collapse(text, caret)
+    }
+  }
+}
+
+/** What holds text in its line in the box it was laid out in, and is nothing of its own */
+const LAYOUT_STYLES = [
+  'line-height',
+  'margin-top',
+  'margin-block-start',
+  'position',
+  'left',
+  'top',
+] as const
+
+/**
+ * The numbers the runs and the paragraphs of `root` trace back by hold in it alone, as it is now:
+ * each is given the name of that, and the size (pt) its run has, for when it is pasted elsewhere.
+ */
+export function nameTraces(root: HTMLElement, id: string): void {
+  let hash = 5381
+  for (const ch of id + root.innerHTML) hash = (hash * 33) ^ ch.codePointAt(0)!
+  root.dataset.traces = (hash >>> 0).toString(36)
+  for (const el of root.querySelectorAll<HTMLElement>('[data-src-para],[data-src-run]')) {
+    el.dataset.traces = root.dataset.traces
+    if (el.dataset.runContainer && !el.dataset.sizePt)
+      el.dataset.sizePt = String(pxToPt(parseFloat(el.style.fontSize), editorScale(root)))
+  }
+}
+
+/**
+ * What a selection is copied as. Chromium copies text within one run as a bare styled span, without
+ * what makes a field one, and every size in the pixels it is drawn at here. So it is the editor's own
+ * elements, without what holds them in their lines and with their sizes in points: the content of
+ * one paragraph as it stands, several as paragraphs of their own.
+ */
+export function selectionMarkup(root: HTMLElement): { html: string; text: string } | null {
+  const sel = window.getSelection()
+  const range = sel?.rangeCount ? sel.getRangeAt(0) : null
+  if (!range || range.collapsed || !root.contains(range.commonAncestorContainer)) return null
+  const holder = document.createElement('div')
+  holder.appendChild(range.cloneContents())
+  // text from inside a run comes without it
+  const inside = range.commonAncestorContainer
+  let at = inside instanceof HTMLElement ? inside : inside.parentElement!
+  for (; at !== root && at.tagName !== 'DIV'; at = at.parentElement!) {
+    const around = at.cloneNode() as HTMLElement
+    around.append(...holder.childNodes)
+    holder.append(around)
+  }
+  // and text typed where there was none has the look of the box
+  for (const line of [holder, ...holder.querySelectorAll('div')])
+    for (const node of [...line.childNodes]) {
+      const own = '[data-run-container]'
+      if (node instanceof HTMLElement && (node.matches(`div,${own}`) || node.querySelector(own)))
+        continue
+      const span = document.createElement('span')
+      const { color, fontFamily, fontSize } = root.style
+      Object.assign(span.style, { color, fontFamily, fontSize })
+      node.replaceWith(span)
+      span.append(node)
+    }
+  const paragraphs = [...holder.querySelectorAll<HTMLElement>('[data-src-para]')]
+  if (paragraphs.length === 1) paragraphs[0]!.replaceWith(...paragraphs[0]!.childNodes)
+  for (const el of holder.querySelectorAll<HTMLElement>('[style]')) {
+    releaseFragment(el)
+    LAYOUT_STYLES.forEach((name) => el.style.removeProperty(name))
+    const { fontSize } = el.style
+    if (!fontSize) continue
+    const { shownSize, sizePt } = el.dataset
+    const pt = shownSize === fontSize && sizePt
+    el.style.fontSize = `${pt || pxToPt(parseFloat(fontSize), editorScale(root))}pt`
+    // runs of spaces, and the breaks in a paragraph
+    el.style.whiteSpace = 'pre-wrap'
+  }
+  // the copy of a field is another field; and where a box has no name for them (nameTraces), what a
+  // run or a paragraph traces back to is another one wherever it is pasted
+  const traced = root.dataset.traces !== undefined
+  for (const el of holder.querySelectorAll<HTMLElement>(
+    traced ? '[data-field][data-src-run]' : '[data-src-run],[data-src-para]',
+  )) {
+    delete el.dataset.srcRun
+    delete el.dataset.srcPara
+  }
+  if (paragraphs.length < 2)
+    return { html: holder.innerHTML, text: (holder.textContent ?? '').replaceAll(MARK, '') }
+  const lines: string[] = []
+  let beside = false
+  for (const node of holder.childNodes) {
+    const paragraph = paragraphs.includes(node as HTMLElement)
+    if (paragraph || !beside) lines.push(node.textContent ?? '')
+    else lines[lines.length - 1] += node.textContent ?? ''
+    beside = !paragraph
+  }
+  return { html: holder.innerHTML, text: lines.join('\n').replaceAll(MARK, '') }
+}
+
+/**
+ * Takes in what was pasted. Text of another box traces to nothing here: it is text of its own, of the
+ * size it has there. Sizes come in points (selectionMarkup, and other programs) and are shown as the
+ * others here are.
+ */
+export function adoptPasted(root: HTMLElement): void {
+  for (const el of root.querySelectorAll<HTMLElement>('[data-traces]')) {
+    const { traces, runContainer, srcRun, shownSize, sizePt } = el.dataset
+    if (traces === root.dataset.traces && !(runContainer && srcRun === undefined)) {
+      if (el.style.fontSize.endsWith('pt')) el.style.fontSize = shownSize ?? ''
+      continue
+    }
+    for (const key of ['traces', 'srcRun', 'runPara', 'srcPara'] as const) delete el.dataset[key]
+    el.querySelectorAll<HTMLElement>('[data-fit]').forEach((sized) => delete sized.dataset.fit)
+    if (runContainer) el.style.fontSize = `${sizePt}pt`
+  }
+  const lines = new Set<HTMLElement | null>()
+  for (const el of root.querySelectorAll<HTMLElement>(
+    '[style*="font-size"],[data-run-container]',
+  )) {
+    const { fontSize, lineHeight } = el.style
+    const pt = fontSize.endsWith('pt') && parseFloat(fontSize)
+    if (pt) showSize(el, pt, shrunkPt(pt, fitAround(el)), root)
+    if (pt || (el.dataset.runContainer && !lineHeight)) lines.add(el.closest('[data-line-ratio]'))
+  }
+  lines.forEach((line) => line && refitLines(line))
+}
+
 /** Release only the fragments an edit touches (the given target ranges plus the current
  * selection; a collapsed caret also frees its neighbor fragments — Backspace/Delete at a
  * fragment edge mutates them). Untouched fragments keep their canvas-measured advances, so
@@ -639,6 +973,7 @@ export function TextEditOverlay({
   onSelectAllCells,
   onDragExitCell,
   onPasteTableGrid,
+  onEditEquation,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
@@ -716,13 +1051,19 @@ export function TextEditOverlay({
     if (populatedIdRef.current === node.id) return
     populatedIdRef.current = node.id
     exitingRef.current = false
+    div.dataset.scale = String(scale)
     div.dataset.norm = String(norm) // The ribbon helpers for font size increase/decrease/set take the conversion factor from here
+    if (norm < scale) div.dataset.fit = String(node.text?.fontScale)
+    else delete div.dataset.fit
     const lines = flow === 'stack' ? (node.text?.lines ?? []) : levelLines
     const pieces = populateEditorDom(div, lines, { flow, naturalFlow: isTableCell })
     if (frameRef.current) {
       pinPieces(frameRef.current, pieces, flow, insets, levelLines, node.text?.lines)
     }
+    nameTraces(div, node.sourceId)
     initialRef.current = JSON.stringify(extractParagraphs(div, norm))
+    openHistory?.close()
+    openHistory = new EditHistory(div)
     div.focus()
     const sel = window.getSelection()
     if (sel && (replaceWith || selectAll)) {
@@ -763,7 +1104,15 @@ export function TextEditOverlay({
         caretPoint?.x != null && caretPoint?.y != null
           ? (document.caretRangeFromPoint?.(caretPoint.x, caretPoint.y) ?? null)
           : null
-      if (hit && div.contains(hit.startContainer)) {
+      const unit = hit && fieldAround(hit.startContainer, div)
+      if (hit && unit) {
+        // a point on a field: the caret goes to its nearer side, a double-click takes it whole
+        const rect = unit.getBoundingClientRect()
+        hit.selectNode(unit)
+        if (caretPoint?.select !== 'word') hit.collapse(caretPoint!.x! < rect.left + rect.width / 2)
+        sel.removeAllRanges()
+        sel.addRange(hit)
+      } else if (hit && div.contains(hit.startContainer)) {
         sel.removeAllRanges()
         sel.addRange(hit)
         if (caretPoint?.select === 'word') {
@@ -790,6 +1139,8 @@ export function TextEditOverlay({
     savedSel = null
     const div = ref.current
     if (!div) return onCancel()
+    leaveMark()
+    adoptTextBesideFields(div)
     const paras = extractParagraphs(div, norm)
     if (JSON.stringify(paras) === initialRef.current) return onCancel()
     onCommit(paras)
@@ -799,6 +1150,8 @@ export function TextEditOverlay({
   const changedParagraphs = (): EditParagraph[] | null | undefined => {
     const div = ref.current
     if (!div) return undefined
+    leaveMark()
+    adoptTextBesideFields(div)
     const paras = extractParagraphs(div, norm)
     return JSON.stringify(paras) === initialRef.current ? null : paras
   }
@@ -810,14 +1163,66 @@ export function TextEditOverlay({
   useEffect(() => {
     const div = ref.current
     if (!div) return
-    const onBeforeInput = (ev: InputEvent) =>
+    const onBeforeInput = (ev: InputEvent) => {
       releaseFragmentsAtEdit(div, ev.getTargetRanges?.() ?? [])
-    const onInput = () => releaseFragmentsAtEdit(div)
+      if (ev.isComposing || autocorrecting) return
+      const { inputType } = ev
+      openHistory?.expect(false)
+      const switched = KEY_FORMATS[inputType]
+      if (switched) toggleFormat(switched)
+      const taken =
+        !!switched ||
+        (inputType === 'insertText'
+          ? !!ev.data && autocorrectTyped(div, ev.data)
+          : inputType === 'insertParagraph'
+            ? enterTyped(div)
+            : inputType === 'deleteContentBackward'
+              ? takeBulletAtCaret(div)
+              : inputType.startsWith('history') &&
+                stepEditHistory(inputType === 'historyRedo' ? 1 : -1))
+      if (taken) ev.preventDefault()
+      else if (EDITS.test(inputType)) {
+        openHistory?.expect(true)
+        // one that changes nothing has no input event
+        setTimeout(() => openHistory?.expect(false))
+      }
+    }
+    const onInput = (ev: Event) => {
+      releaseFragmentsAtEdit(div)
+      const { inputType, isComposing } = ev as InputEvent
+      // an IME holds its text node until the composition ends
+      if (isComposing) return
+      settleMark()
+      if (/^insertFrom(?:Paste|Drop)$/.test(inputType)) adoptPasted(div)
+      adoptTextBesideFields(div)
+      // a format is made of several commands, and counts when all of them are done
+      if (autocorrecting || !EDITS.test(inputType)) return
+      openHistory?.take(inputType)
+      openHistory?.expect(false)
+    }
+    const onCompositionStart = () => openHistory?.compose(true)
+    const onCompositionEnd = () => {
+      settleMark()
+      adoptTextBesideFields(div)
+      openHistory?.compose(false)
+    }
+    const onSelectionChange = () => {
+      caretMoved(div)
+      openHistory?.move()
+    }
     div.addEventListener('beforeinput', onBeforeInput)
     div.addEventListener('input', onInput)
+    div.addEventListener('compositionstart', onCompositionStart)
+    div.addEventListener('compositionend', onCompositionEnd)
+    document.addEventListener('selectionchange', onSelectionChange)
     return () => {
       div.removeEventListener('beforeinput', onBeforeInput)
       div.removeEventListener('input', onInput)
+      div.removeEventListener('compositionstart', onCompositionStart)
+      div.removeEventListener('compositionend', onCompositionEnd)
+      document.removeEventListener('selectionchange', onSelectionChange)
+      openHistory?.close()
+      openHistory = null
     }
   }, [])
 
@@ -829,7 +1234,7 @@ export function TextEditOverlay({
     const onDown = (ev: MouseEvent) => {
       const div = ref.current
       if (!div || div.contains(document.activeElement)) return
-      const t = ev.target instanceof HTMLElement ? ev.target : null
+      const t = ev.target instanceof Element ? ev.target : null
       if (t && (div.parentElement?.contains(t) || t.closest('[data-keep-edit]'))) return
       commitRef.current()
     }
@@ -927,7 +1332,7 @@ export function TextEditOverlay({
         onBlur={(e) => {
           // Keep-edit controls (font size input, native color picker) take focus without committing;
           // they save/restore the selection and apply to it instead of element-level
-          const to = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null
+          const to = e.relatedTarget instanceof Element ? e.relatedTarget : null
           if (to?.closest('[data-keep-edit]')) return
           commit()
         }}
@@ -940,6 +1345,27 @@ export function TextEditOverlay({
           exitingRef.current = true
           savedSel = null
           onPasteTableGrid(changedParagraphs() ?? null, parseTsvGrid(text))
+        }}
+        onCopy={(e) => {
+          const picked = selectionMarkup(e.currentTarget)
+          if (!picked) return
+          e.preventDefault()
+          e.clipboardData.setData('text/html', picked.html)
+          e.clipboardData.setData('text/plain', picked.text)
+        }}
+        onCut={(e) => {
+          const picked = selectionMarkup(e.currentTarget)
+          if (!picked) return
+          e.preventDefault()
+          e.clipboardData.setData('text/html', picked.html)
+          e.clipboardData.setData('text/plain', picked.text)
+          document.execCommand('delete')
+        }}
+        onDoubleClick={(e) => {
+          const unit = (e.target as HTMLElement).closest<HTMLElement>('[data-equation]')
+          const para = unit?.closest<HTMLElement>('[data-src-para]')
+          const run = parseInt(unit?.dataset.srcRun ?? '', 10)
+          if (para && !Number.isNaN(run)) onEditEquation?.(parseInt(para.dataset.srcPara!, 10), run)
         }}
         onContextMenu={(e) => {
           if (!onContextMenu) return
@@ -959,6 +1385,16 @@ export function TextEditOverlay({
           }
         }}
         onKeyDown={(e) => {
+          if (!e.nativeEvent.isComposing) {
+            const chord =
+              (e.metaKey || e.ctrlKey) && !e.altKey ? shortcutLetterOf(e.nativeEvent) : null
+            if (chord === 'z' || chord === 'y') {
+              e.preventDefault()
+              stepEditHistory(chord === 'y' || e.shiftKey ? 1 : -1)
+              return
+            }
+            if (/^(?:Arrow|Home|End|Page|Backspace|Delete)/.test(e.key)) leaveMark()
+          }
           const arrowDir: CellNavDir | null =
             e.key === 'ArrowLeft'
               ? 'left'
@@ -1045,26 +1481,14 @@ export function TextEditOverlay({
               onTabNav(paras, e.shiftKey ? -1 : 1)
             }
           } else if (e.key === 'Tab') {
-            // Multi-level lists: Tab/⇧Tab adjust the caret paragraph's indent level (lvl written on commit;
-            // editing only shows a marginLeft visual hint, real indentation is laid out by the canvas per master styles)
+            // Tab types a tab, or moves the selected paragraphs a level in; Shift+Tab a level out
             e.preventDefault()
             const selNow = window.getSelection()
-            let blk: HTMLElement | null =
-              selNow?.anchorNode instanceof HTMLElement
-                ? selNow.anchorNode
-                : (selNow?.anchorNode?.parentElement ?? null)
-            while (blk && blk !== ref.current && blk.tagName !== 'DIV') blk = blk.parentElement
-            if (blk && blk !== ref.current) {
-              const cur = parseInt(blk.dataset.level ?? '0', 10) || 0
-              const next = Math.max(0, Math.min(8, cur + (e.shiftKey ? -1 : 1)))
-              if (next) {
-                blk.dataset.level = String(next)
-                blk.style.marginLeft = `${next * 24}px`
-              } else {
-                delete blk.dataset.level
-                blk.style.marginLeft = ''
-              }
-            }
+            if (!ref.current || !selNow?.rangeCount) return
+            const range = selNow.getRangeAt(0)
+            if (!e.shiftKey && tabTypesCharacter(ref.current, range)) {
+              document.execCommand('insertText', false, '\t')
+            } else shiftIndentLevel(ref.current, range, e.shiftKey ? -1 : 1)
           } else if (e.key === 'Enter' && e.shiftKey) {
             // Shift+Enter = in-paragraph soft break (<a:br/>). The default behavior inserts <br>,
             // and execCommand('insertText','\n') splits the div in Chromium — both become paragraph splits,
@@ -1080,6 +1504,7 @@ export function TextEditOverlay({
               range.collapse(true)
               sel.removeAllRanges()
               sel.addRange(range)
+              openHistory?.take('insertLineBreak')
             }
           }
         }}
@@ -1114,6 +1539,7 @@ export function TextEditOverlay({
           caretColor: baseColor,
           boxSizing: 'border-box',
           whiteSpace: wrap ? 'pre-wrap' : 'pre',
+          tabSize: `${Math.max(emuToPx(914400, scale), 1)}px`,
           // bodyPr numCol: the text goes on at the top of the next column when it reaches the
           // bottom of the box
           ...(columnCount > 1
@@ -1151,11 +1577,24 @@ function cssAlign(v: string): EditParagraph['align'] | undefined {
   return undefined
 }
 
+/** Distributed is what the editor shows justified to the last line too. */
+const blockAlign = (el: HTMLElement): EditParagraph['align'] | undefined => {
+  const align = cssAlign(el.style.textAlign)
+  return align === 'justify' && el.style.textAlignLast === 'justify' ? 'dist' : align
+}
+
+/** The switches of Paragraph > Asian Typography: the canvas breaks lines by them once the edit is committed */
+const BREAK_SWITCHES = ['eaLnBrk', 'latinLnBrk', 'hangingPunct'] as const
+
 /** Whether adjacent runs share source and format (mergeable losslessly). When both srcRun are undefined, merge newly typed text by format.
  * The mark is part of the format: a withheld run and its unmarked neighbour share srcRun and every
  * visual attribute, so without this term they would merge and the words would silently come back. */
 function sameRunFormat(a: EditRun, b: EditRun): boolean {
   return (
+    !a.equation &&
+    !b.equation &&
+    !a.equationXml &&
+    !b.equationXml &&
     a.srcRun === b.srcRun &&
     a.srcPara === b.srcPara &&
     a.bold === b.bold &&
@@ -1167,7 +1606,17 @@ function sameRunFormat(a: EditRun, b: EditRun): boolean {
     a.fontFamily === b.fontFamily &&
     a.color === b.color &&
     (a.highlight ?? null) === (b.highlight ?? null) &&
-    (a.letterSpacing ?? null) === (b.letterSpacing ?? null) &&
+    a.cap === b.cap &&
+    (a.letterSpacing || 0) === (b.letterSpacing || 0) &&
+    a.kern === b.kern &&
+    a.underlineStyle === b.underlineStyle &&
+    a.underlineColor === b.underlineColor &&
+    a.strikeStyle === b.strikeStyle &&
+    a.baselinePct === b.baselinePct &&
+    FACES.every((f) => a[f] === b[f]) &&
+    a.lang === b.lang &&
+    a.noProof === b.noProof &&
+    a.field === b.field &&
     (a.redact ?? null) === (b.redact ?? null) &&
     (a.link ? encodeLinkTarget(a.link) : '') === (b.link ? encodeLinkTarget(b.link) : '')
   )
@@ -1228,6 +1677,8 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
   let curSrcPara: number | undefined
   let curLevel = 0
   let curFmt: Partial<EditParagraph> = {}
+  // a blank paragraph the file gives no mark: what its text looks like is not known here
+  let unmarked = false
   const pushPara = () => {
     paragraphs.push({
       runs: cur.length ? splitSoftBreaks(mergeAdjacentRuns(cur)) : [{ text: '' }],
@@ -1241,8 +1692,8 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
 
   const runOf = (text: string, inherited: Partial<EditRun>): EditRun => ({
     text,
-    bold: !!inherited.bold,
-    italic: !!inherited.italic,
+    ...(inherited.bold || !unmarked ? { bold: !!inherited.bold } : {}),
+    ...(inherited.italic || !unmarked ? { italic: !!inherited.italic } : {}),
     underline: !!inherited.underline,
     strike: !!inherited.strike,
     baseline: inherited.baseline ?? 0,
@@ -1250,7 +1701,23 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
     ...(inherited.fontFamily ? { fontFamily: inherited.fontFamily } : {}),
     ...(inherited.color ? { color: inherited.color } : {}),
     ...(inherited.highlight !== undefined ? { highlight: inherited.highlight } : {}),
-    ...(inherited.letterSpacing !== undefined ? { letterSpacing: inherited.letterSpacing } : {}),
+    ...(inherited.cap ? { cap: inherited.cap } : {}),
+    ...(inherited.letterSpacing != null ? { letterSpacing: inherited.letterSpacing } : {}),
+    ...(inherited.kern != null ? { kern: inherited.kern } : {}),
+    ...(inherited.lang ? { lang: inherited.lang } : {}),
+    ...(inherited.noProof != null ? { noProof: inherited.noProof } : {}),
+    ...(inherited.underline && inherited.underlineStyle
+      ? { underlineStyle: inherited.underlineStyle }
+      : {}),
+    ...(inherited.underline && inherited.underlineColor != null
+      ? { underlineColor: inherited.underlineColor }
+      : {}),
+    ...(inherited.strike && inherited.strikeStyle ? { strikeStyle: inherited.strikeStyle } : {}),
+    ...(inherited.baselinePct != null ? { baselinePct: inherited.baselinePct } : {}),
+    ...Object.fromEntries(FACES.flatMap((f) => (inherited[f] ? [[f, inherited[f]]] : []))),
+    ...(inherited.field !== undefined ? { field: inherited.field } : {}),
+    ...(inherited.equation ? { equation: inherited.equation } : {}),
+    ...(inherited.equationXml ? { equationXml: inherited.equationXml } : {}),
     ...(inherited.srcRun != null ? { srcRun: inherited.srcRun } : {}),
     // a run Backspace brought here from the next paragraph counts in that one
     ...(inherited.srcPara != null && inherited.srcPara !== curSrcPara
@@ -1283,7 +1750,8 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
       pushPara()
     }
     if (isBlock) {
-      curAlign = cssAlign(el.style.textAlign) ?? rootAlign
+      unmarked = !el.querySelector('[data-run-container]')
+      curAlign = blockAlign(el) ?? rootAlign
       const sp = el.dataset ? parseInt(el.dataset.srcPara ?? '', 10) : NaN
       curSrcPara = Number.isNaN(sp) ? undefined : sp
       const lv = el.dataset ? parseInt(el.dataset.level ?? '0', 10) : 0
@@ -1317,11 +1785,19 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
       }
       const ls = num(ds?.lineSpacingPct)
       if (ls != null) curFmt.lineSpacingPct = ls
+      const lp = num(ds?.lineSpacingPt)
+      if (lp != null) curFmt.lineSpacingPt = lp
+      const ml = num(ds?.marLEmu)
+      if (ml != null) curFmt.marLEmu = ml
+      const ind = num(ds?.indentEmu)
+      if (ind != null) curFmt.indentEmu = ind
       const sb = num(ds?.spaceBeforePt)
       if (sb != null) curFmt.spaceBeforePt = sb
       const sa = num(ds?.spaceAfterPt)
       if (sa != null) curFmt.spaceAfterPt = sa
       if (ds?.rtl === '1' || ds?.rtl === '0') curFmt.rtl = ds.rtl === '1'
+      for (const k of BREAK_SWITCHES)
+        if (ds?.[k] === '1' || ds?.[k] === '0') curFmt[k] = ds[k] === '1'
     }
     const style = el.style
     const cs = window.getComputedStyle(el)
@@ -1335,6 +1811,7 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
     // The withholding mark rides on the run span, read back off the element the same way
     // bold/colour/underline are. Inherited like them, so a wrapper inside a run container
     // (what applySelectionRedaction creates) marks the text under it without touching srcRun.
+    if (el.dataset?.fieldText) next.field = null
     const redactLabel = el.dataset?.redact
     if (redactLabel) next.redact = redactLabel
     if (el.tagName === 'A') {
@@ -1359,9 +1836,35 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
       el.tagName === 'DEL'
     )
       next.strike = true
+    // Marks the Font dialog sets are read off their attributes, never off how they are shown
+    const ds = el.dataset
+    if (ds?.cap === 'none' || ds?.cap === 'small' || ds?.cap === 'all') next.cap = ds.cap
+    if (ds?.spc != null && Number.isFinite(Number(ds.spc))) next.letterSpacing = Number(ds.spc)
+    if (ds?.kern != null && Number.isFinite(Number(ds.kern))) next.kern = Number(ds.kern)
+    if (ds?.uStyle) next.underlineStyle = ds.uStyle
+    if (ds?.uColor != null) next.underlineColor = ds.uColor
+    if (ds?.strikeStyle === 'sngStrike' || ds?.strikeStyle === 'dblStrike')
+      next.strikeStyle = ds.strikeStyle
+    for (const slot of FACES) if (ds?.[slot]) next[slot] = ds[slot]
+    if (ds?.lang) next.lang = ds.lang
+    if (ds?.noProof === '1' || ds?.noProof === '0') next.noProof = ds.noProof === '1'
+    const offset = ds?.baseline != null ? Number(ds.baseline) : NaN
+    if (Number.isFinite(offset)) {
+      next.baselinePct = offset
+      next.baseline = offset
+    }
     // Super/subscript: <sub>/<sup> (execCommand product) or vertical-align (for initial DOM restoration)
-    if (el.tagName === 'SUP' || style.verticalAlign === 'super') next.baseline = 30
-    else if (el.tagName === 'SUB' || style.verticalAlign === 'sub') next.baseline = -25
+    const script =
+      el.tagName === 'SUP' || style.verticalAlign === 'super'
+        ? 30
+        : el.tagName === 'SUB' || style.verticalAlign === 'sub'
+          ? -25
+          : 0
+    if (script) {
+      next.baseline = script
+      // toggled after the offset was set: the offset no longer stands
+      if (Number.isNaN(offset)) delete next.baselinePct
+    }
     if (style.color) next.color = rgbToHex(style.color)
     // Highlight (populate's run background or hiliteColor's product); transparent = removed
     if (style.backgroundColor) {
@@ -1369,24 +1872,19 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
         ? null
         : (rgbToHex(style.backgroundColor) ?? next.highlight)
     }
-    // Character spacing set in this edit (applySelectionLetterSpacing). The fragments' own
-    // letter-spacing is display-only and never read back: the source run keeps its spc.
-    const lsMark = el.dataset?.letterSpacing
-    if (lsMark != null) {
-      const pt = parseFloat(lsMark)
-      next.letterSpacing = Number.isFinite(pt) && pt ? pt : null
-    }
     // As shown, a run whose weight was drawn other than its own has it still
     const srcBold = el.dataset?.srcBold
     if (srcBold && !!next.bold !== (srcBold === '1')) next.bold = srcBold === '1'
     if (style.fontSize) {
       const px = parseFloat(style.fontSize)
-      if (el.dataset?.shownSize === style.fontSize) delete next.fontSize
-      else if (!Number.isNaN(px)) next.fontSize = pxToPt(px, norm)
+      if (el.dataset?.shownSize !== style.fontSize) {
+        if (!Number.isNaN(px)) next.fontSize = pxToPt(px, norm)
+      } else if (el.dataset.sized !== undefined) next.fontSize = Number(el.dataset.sizePt)
+      else delete next.fontSize
     }
     if (style.fontFamily) {
       const fam = firstFontFamily(style.fontFamily)
-      if (fam) {
+      if (fam && fam.toLowerCase() !== el.dataset?.shownFace?.toLowerCase()) {
         const orig = el.dataset?.font
         const baked = el.dataset?.displayFont
         if (baked && baked.toLowerCase() === fam.toLowerCase()) {
@@ -1395,18 +1893,53 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
           // substitution baked into the DOM is not a user change)
           if (orig) next.fontFamily = orig
           else delete next.fontFamily
+        } else if (
+          orig &&
+          firstFontFamily(displayFontFamily(orig)).toLowerCase() === fam.toLowerCase()
+        ) {
+          next.fontFamily = orig
         } else {
-          next.fontFamily =
-            orig && firstFontFamily(displayFontFamily(orig)).toLowerCase() === fam.toLowerCase()
-              ? orig
-              : fam
+          Object.assign(next, facesOf(fam))
         }
       }
+    }
+    const equation = el.dataset?.equation
+    if (equation != null) {
+      // the run's own text, untouched: that is what keeps its OMML on commit; a formula
+      // typed since is the equation it becomes
+      const latex = el.dataset.latex
+      const omml = el.dataset.omml
+      walk(
+        document.createTextNode(equation),
+        latex ? { ...next, equation: latex } : omml ? { ...next, equationXml: omml } : next,
+      )
+      // a paste can land inside the unit it was made beside: what it brought is an
+      // equation of its own, after this one
+      for (const inner of el.querySelectorAll<HTMLElement>('[data-equation]')) {
+        if (inner.parentElement?.closest('[data-equation]') === el) walk(inner, inherited)
+      }
+      return
+    }
+    const fieldType = el.dataset?.field
+    if (fieldType) {
+      // one run whatever a format command split it into: the field is kept or dropped whole
+      const at = cur.length
+      for (const child of Array.from(el.childNodes)) walk(child, next)
+      const parts = cur.splice(at)
+      if (parts.length)
+        cur.push({
+          ...parts[0]!,
+          text: parts.map((r) => r.text).join(''),
+          field: fieldType,
+          ...(el.dataset.fieldId ? { fieldId: el.dataset.fieldId } : {}),
+        })
+      return
     }
     for (const child of Array.from(el.childNodes)) walk(child, next)
     if (isBlock) {
       // Block end = paragraph end (alignment/source paragraph doesn't leak into following siblings)
       if (cur.length) pushPara()
+      unmarked = false
       curAlign = rootAlign
       curLevel = 0
       curSrcPara = undefined
@@ -1432,6 +1965,54 @@ export function extractParagraphs(root: HTMLElement, norm: number): EditParagrap
  */
 let savedSel: { root: HTMLElement; range: Range } | null = null
 
+/** The steps of the text being edited */
+let openHistory: EditHistory | null = null
+
+/** Undo (-1) or redo (1) in the text being edited; false when the caret is not in it. */
+export function stepEditHistory(by: -1 | 1): boolean {
+  if (!openHistory || document.activeElement !== openHistory.root) return false
+  openHistory.step(by)
+  saveEditSelection()
+  return true
+}
+
+/** A field of the ribbon that has the focus gives it back to the text being edited, if one is. */
+export function returnToText(): HTMLElement | null {
+  const editable = () => {
+    const el = document.activeElement
+    return el instanceof HTMLElement && el.isContentEditable ? el : null
+  }
+  return editable() ?? (restoreEditSelection() ? editable() : null)
+}
+
+/** Every change of character format goes through this: with no text selected see caret-format.ts. */
+export function formatAtCaret(change: () => void): void {
+  const root = returnToText()
+  if (!root) return change()
+  giveFormat(root, change)
+  saveEditSelection()
+}
+
+/** What the browser calls the changes of text it makes by itself */
+const EDITS = /^(?:insert|delete)/
+
+/** What the browser calls the formats that have keys of its own */
+const KEY_FORMATS: Record<string, string> = {
+  formatBold: 'bold',
+  formatItalic: 'italic',
+  formatUnderline: 'underline',
+}
+
+/** Turns bold, italic… over; a word that has it in part goes by the letter before the caret. */
+export function toggleFormat(command: string): void {
+  returnToText()
+  const on = document.queryCommandState(command)
+  formatAtCaret(() => {
+    document.execCommand(command)
+    if (document.queryCommandState(command) === on) document.execCommand(command)
+  })
+}
+
 export function saveEditSelection(): void {
   const root = document.activeElement
   const sel = window.getSelection()
@@ -1446,6 +2027,14 @@ export function restoreEditSelection(): boolean {
   if (!sel) return false
   sel.removeAllRanges()
   sel.addRange(savedSel.range)
+  return true
+}
+
+/** Types `text` at the saved selection and saves the caret after it, for the next insert. */
+export function insertAtEditSelection(text: string): boolean {
+  if (!restoreEditSelection()) return false
+  document.execCommand('insertText', false, text)
+  saveEditSelection()
   return true
 }
 
@@ -1540,38 +2129,487 @@ function editorRootOf(range: Range): HTMLElement | null {
  * same one a partial bold already makes.
  */
 function markRange(range: Range, label: string): boolean {
+  return (
+    wrapRangeText(range, (span) => {
+      span.dataset.redact = label
+      span.style.textDecoration = 'underline'
+    }).length > 0
+  )
+}
+
+/** Wrap each stretch of text the range covers in a span of its own, innermost, and hand it to `dress`. */
+function wrapRangeText(range: Range, dress: (span: HTMLElement) => void): HTMLElement[] {
   const root = editorRootOf(range)
-  if (!root) return false
-  // Collected before any mutation: splitting a text node invalidates a live walker.
-  const texts: Text[] = []
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const spans = root ? wrapRange(range, root) : []
+  spans.forEach(dress)
+  return spans
+}
+
+/** The spans, in the order of the text; `breaks`: around what holds a blank line open too. */
+function wrapRange(range: Range, root: HTMLElement, breaks = false): HTMLElement[] {
+  // Collected before any mutation: splitting a text node invalidates a live walker, and the range
+  const found: Array<[node: Node, from: number, to: number]> = []
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const text = n as Text
-    if (!text.data.length) continue
-    if (text === range.startContainer || text === range.endContainer) continue
-    if (range.intersectsNode(text)) texts.push(text)
+    if (!(n instanceof Text ? n.data : breaks && n.nodeName === 'BR')) continue
+    if (!range.intersectsNode(n)) continue
+    const from = n === range.startContainer ? range.startOffset : 0
+    const to = n === range.endContainer ? range.endOffset : (n as Text).length
+    if (to === undefined || to > from) found.push([n, from, to])
   }
-  for (const endpoint of [range.startContainer, range.endContainer]) {
-    if (endpoint instanceof Text && endpoint.data.length && range.intersectsNode(endpoint)) {
-      texts.push(endpoint)
+  return found.map(([node, from, to]) => {
+    let target = node
+    if (node instanceof Text) {
+      // Split the tail off first, then the head: the surviving node is exactly [from, to)
+      if (to < node.data.length) node.splitText(to)
+      if (from > 0) target = node.splitText(from)
     }
-  }
-  if (!texts.length) return false
-  for (const text of texts) {
-    const from = text === range.startContainer ? range.startOffset : 0
-    const to = text === range.endContainer ? range.endOffset : text.data.length
-    if (to <= from) continue
-    // Split the tail off first, then the head: the surviving node is exactly [from, to)
-    if (to < text.data.length) text.splitText(to)
-    let target = text
-    if (from > 0) target = target.splitText(from)
     const span = document.createElement('span')
-    span.dataset.redact = label
-    span.style.textDecoration = 'underline'
     target.parentNode?.insertBefore(span, target)
     span.appendChild(target)
+    return span
+  })
+}
+
+const CSS_UNDERLINE: Record<string, string> = {
+  dbl: 'double',
+  wavy: 'wavy',
+  wavyHeavy: 'wavy',
+  wavyDbl: 'wavy',
+  dotted: 'dotted',
+  dottedHeavy: 'dotted',
+  dash: 'dashed',
+  dashHeavy: 'dashed',
+  dashLong: 'dashed',
+  dashLongHeavy: 'dashed',
+  dotDash: 'dashed',
+  dotDashHeavy: 'dashed',
+  dotDotDash: 'dashed',
+  dotDotDashHeavy: 'dashed',
+}
+
+/** The nearest CSS line for an underline style (a:rPr u) and colour ('' = the text's own). */
+function styleUnderline(el: HTMLElement, style: string, color: string): void {
+  if (style !== 'sng') el.dataset.uStyle = style
+  el.style.textDecorationStyle = CSS_UNDERLINE[style] ?? 'solid'
+  el.style.textDecorationThickness = /heavy/i.test(style) ? '0.13em' : ''
+  if (color) {
+    el.dataset.uColor = color
+    el.style.textDecorationColor = normalizeCss(color)
+  }
+}
+
+function styleCap(el: HTMLElement, cap: 'none' | 'small' | 'all'): void {
+  el.dataset.cap = cap
+  el.style.fontVariantCaps = cap === 'small' ? 'small-caps' : 'normal'
+  el.style.textTransform = cap === 'all' ? 'uppercase' : 'none'
+}
+
+let autocorrecting = false
+
+/** The caret, the paragraph it is in and the text before it there; null with something selected. */
+function caretParagraph(
+  root: HTMLElement,
+): { sel: Selection; caret: Range; para: HTMLElement; before: string } | null {
+  const sel = window.getSelection()
+  const caret = sel?.rangeCount ? sel.getRangeAt(0) : null
+  if (!sel || !caret?.collapsed || !root.contains(caret.startContainer)) return null
+  const para = Array.from(root.children).find((el) => el.contains(caret.startContainer))
+  if (!(para instanceof HTMLElement)) return null
+  const upTo = document.createRange()
+  upTo.selectNodeContents(para)
+  upTo.setEnd(caret.startContainer, caret.startOffset)
+  return { sel, caret, para, before: upTo.toString().replaceAll(MARK, '') }
+}
+
+/**
+ * AutoCorrect Options…: a character that completes a correction is typed, and then what it corrects
+ * is, so a step back leaves the text as it was typed. False leaves the keystroke to the editor.
+ * `ends`: the paragraph is being left, which completes what a space would, and types none.
+ */
+function autocorrectTyped(root: HTMLElement, typed: string, ends = false): boolean {
+  const caret = caretParagraph(root)
+  if (!caret) return false
+  const { sel, para, before } = caret
+  const edit = autocorrectEdit(before, typed, autocorrectPrefs(), replaceEntries())
+  if (!edit || (edit.link && linkAround(sel.anchorNode))) return false
+  const covered = edit.link?.length ?? edit.raise ?? edit.remove
+  const at = [...root.children].indexOf(para)
+  const end = before.length
+  const select = (from: number, to: number) =>
+    selectPoints(root, { para: at, at: from }, { para: at, at: to })
+  // a field or an equation is not text that was typed
+  select(end - covered, end)
+  const picked = sel.rangeCount ? sel.getRangeAt(0).cloneContents() : null
+  select(end, end)
+  if (picked?.querySelector('[data-field],[data-equation]')) return false
+  autocorrecting = true
+  try {
+    if (!ends) {
+      document.execCommand('insertText', false, typed)
+      openHistory?.take('insertText')
+    }
+    const after = end + (ends ? 0 : typed.length)
+    if (edit.link || edit.raise) {
+      select(end - covered, end)
+      if (edit.link)
+        document.execCommand(
+          'createLink',
+          false,
+          encodeLinkTarget({ kind: 'url', url: edit.link.url }),
+        )
+      else document.execCommand('superscript')
+      select(after, after)
+      // the paragraph that Enter makes next is not to go on raised
+      if (edit.raise && document.queryCommandState('superscript'))
+        document.execCommand('superscript')
+    } else {
+      select(end - covered, after)
+      document.execCommand('insertText', false, ends ? edit.insert.slice(0, -1) : edit.insert)
+    }
+  } finally {
+    autocorrecting = false
   }
   return true
+}
+
+/**
+ * Enter in the text: what is before the caret is corrected as a space would, and a paragraph that
+ * starts with a list marker becomes a list (see auto-list.ts). True when the new paragraph is made
+ * here; a step back from the list leaves it, and the marker.
+ */
+function enterTyped(root: HTMLElement): boolean {
+  autocorrectTyped(root, ' ', true)
+  const caret = autocorrectPrefs().autoLists ? caretParagraph(root) : null
+  if (!caret || listKind(caret.para) !== 'none') return false
+  const { para, before } = caret
+  const marker = typedListMarker(para.textContent ?? '')
+  if (!marker || before.length <= marker.length) return false
+  const place = { para: [...root.children].indexOf(para), at: 0 }
+  const typed = document.createRange()
+  typed.setStart(...placeOf(root, place, true))
+  typed.setEnd(...placeOf(root, { ...place, at: marker.length }))
+  if (typed.cloneContents().querySelector('[data-field],[data-equation]')) return false
+  autocorrecting = true
+  try {
+    document.execCommand('insertParagraph')
+  } finally {
+    autocorrecting = false
+  }
+  openHistory?.take('insertParagraph')
+  typed.deleteContents()
+  for (const item of [para, para.nextElementSibling]) {
+    if (!(item instanceof HTMLElement)) continue
+    item.dataset.bullet = marker.bullet
+    if (marker.bulletChar) item.dataset.bulletChar = marker.bulletChar
+    if (marker.bulletFont) item.dataset.bulletFont = marker.bulletFont
+    if (marker.numType) item.dataset.numType = marker.numType
+    refreshEditorBullet(item, root)
+  }
+  return true
+}
+
+/** Takes the bullet of a paragraph off, as an edit of the text it stands before. */
+function dropBullet(para: HTMLElement, root: HTMLElement): void {
+  para.dataset.bullet = 'none'
+  for (const key of ['bulletChar', 'bulletFont', 'numType', 'startAt'] as const)
+    delete para.dataset[key]
+  refreshEditorBullet(para, root)
+  // the numbers below count anew
+  for (let el = para.nextElementSibling; el; el = el.nextElementSibling)
+    if (el instanceof HTMLElement && listKind(el) === 'number' && el.dataset.bulletText != null)
+      refreshEditorBullet(el, root)
+}
+
+/** Backspace at the start of a list item takes its bullet first, and only then the line break before it. */
+function takeBulletAtCaret(root: HTMLElement): boolean {
+  const at = caretParagraph(root)
+  if (!at || at.before || listKind(at.para) === 'none') return false
+  // an equation or a picture before the caret has no text
+  const { startContainer: node, startOffset } = at.caret
+  if (startOffset && node.childNodes[startOffset - 1]?.nodeName !== 'BR') return false
+  dropBullet(at.para, root)
+  return true
+}
+
+/**
+ * The proofing language and the no-proofing flag. The language stays a data attribute: a real
+ * `lang` would also change which fallback face draws East Asian text in the editor.
+ */
+function styleProofing(el: HTMLElement, lang: string | undefined, noProof: boolean | undefined) {
+  if (lang) el.dataset.lang = lang
+  if (noProof !== undefined) {
+    el.dataset.noProof = noProof ? '1' : '0'
+    el.spellcheck = !noProof
+  }
+}
+
+/** What the Font dialog sets on a selection beyond what execCommand can: see EditRun. */
+export interface RunMarks {
+  cap?: 'none' | 'small' | 'all'
+  letterSpacingPt?: number
+  /** kerning threshold in points (0 = off) */
+  kernPt?: number
+  /** a:rPr u value; the selection's own underline is taken off first by the caller */
+  underlineStyle?: string
+  /** '' = the text's own colour */
+  underlineColor?: string
+  strikeStyle?: 'sngStrike' | 'dblStrike'
+  baselinePct?: number
+  latinFont?: string
+  eaFont?: string
+  csFont?: string
+  /** Tools > Set Proofing Language… */
+  lang?: string
+  noProof?: boolean
+}
+
+/** The faces a stretch of text can be given one by one, as `data-` attributes and as fields of a run */
+const FACES = ['latinFont', 'eaFont', 'csFont'] as const
+/** The faces the run has as the slide shows it: for the ribbon and the Font dialog, never read back */
+const RUN_FACE = { latinFont: 'latinFace', eaFont: 'eaFace' } as const
+
+/**
+ * Show a face on the East Asian text of `span`, or on the rest of it. It says nothing of the file:
+ * the face a run is given is the attribute the span has, and this is never read back.
+ */
+function showFace(span: HTMLElement, family: string, eastAsian: boolean): void {
+  const parts: Array<{ text: string; shown: boolean }> = []
+  for (const ch of span.textContent ?? '') {
+    const last = parts.at(-1)
+    const shown = ch.trim() || !last ? isEastAsian(ch) === eastAsian : last.shown
+    if (last?.shown === shown) last.text += ch
+    else parts.push({ text: ch, shown })
+  }
+  const face = displayFontFamily(family)
+  const dress = (el: HTMLElement) => {
+    el.style.fontFamily = face
+    el.dataset.shownFace = firstFontFamily(face)
+    return el
+  }
+  if (parts.length === 1 && parts[0]!.shown) dress(span)
+  if (parts.length < 2) return
+  span.replaceChildren(
+    ...parts.map(({ text, shown }) =>
+      shown ? dress(Object.assign(document.createElement('span'), { textContent: text })) : text,
+    ),
+  )
+}
+
+/**
+ * The font text of the editor is shown in, by the name the file has for it: what draws it may be a
+ * stand-in (Arial for DengXian).
+ */
+export function shownFace(el: HTMLElement): string {
+  let styled: HTMLElement | null = el
+  // a face given to the text of the other script says nothing of this one's
+  while (styled && (!styled.style.fontFamily || styled.dataset.shownFace))
+    styled = styled.parentElement
+  const shown = firstFontFamily(styled?.style.fontFamily ?? '')
+  const at = el.closest<HTMLElement>('[data-display-font]')?.dataset
+  if (at?.displayFont?.toLowerCase() !== shown.toLowerCase()) return shown
+  const run = el.closest<HTMLElement>('[data-run-container]')?.dataset
+  return (isEastAsian(el.textContent) ? run?.eaFace : run?.latinFace) || at.font || shown
+}
+
+const markAround = (node: Node | null, key: string, root: HTMLElement): string | undefined => {
+  for (let el = node instanceof HTMLElement ? node : node?.parentElement; el && el !== root;)
+    if (el.dataset[key] != null) return el.dataset[key]
+    else el = el.parentElement
+  return undefined
+}
+
+/** The offset a stretch of text stands at: a stated one, else what a plain super/subscript shows as. */
+function baselineAround(node: Node | null, root: HTMLElement): number {
+  for (let el = node instanceof HTMLElement ? node : node?.parentElement; el && el !== root;) {
+    if (el.dataset.baseline != null) return Number(el.dataset.baseline) || 0
+    if (el.tagName === 'SUP' || el.style.verticalAlign === 'super') return 30
+    if (el.tagName === 'SUB' || el.style.verticalAlign === 'sub') return -25
+    el = el.parentElement
+  }
+  return 0
+}
+
+function selectedTexts(): { root: HTMLElement; range: Range; texts: Node[] } | null {
+  const sel = window.getSelection()
+  const range = sel?.rangeCount ? sel.getRangeAt(0) : savedSel?.range
+  const root = range && editorRootOf(range)
+  if (!range || !root) return null
+  if (range.collapsed) return { root, range, texts: [textBeside(range)] }
+  const texts: Node[] = []
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!(n as Text).data.length || !range.intersectsNode(n)) continue
+    if (n === range.startContainer && range.startOffset >= (n as Text).data.length) continue
+    if (n === range.endContainer && range.endOffset === 0) continue
+    texts.push(n)
+  }
+  return { root, range, texts: texts.length ? texts : [textBeside(range)] }
+}
+
+/** What the caret, or the start of a range without text, stands at: what is before it, else after it */
+function textBeside({ startContainer: at, startOffset: offset }: Range): Node {
+  const before = at.childNodes[offset - 1]
+  let n = before ?? at.childNodes[offset] ?? at
+  while (n.firstChild) n = (before ? n.lastChild : n.firstChild)!
+  return n
+}
+
+/** The face of the Latin and of the East Asian text among `texts`: null when it differs, '' when it is not known. */
+function faces(texts: Node[], root: HTMLElement): Record<(typeof FACES)[number], string | null> {
+  const face = (slot: 'latinFont' | 'eaFont') => {
+    const own = texts.filter(
+      (n) => n.textContent?.trim() && isEastAsian(n.textContent) === (slot === 'eaFont'),
+    )
+    const found = own.length
+      ? own.map((n) => markAround(n, slot, root) ?? shownFace(n.parentElement ?? root))
+      : texts.map((n) => markAround(n, slot, root) ?? markAround(n, RUN_FACE[slot], root) ?? '')
+    return found.every((f) => f === found[0]) ? found[0]! : null
+  }
+  return { latinFont: face('latinFont'), eaFont: face('eaFont'), csFont: '' }
+}
+
+/** What the font box and the size box show of the text selected in the editor or at its caret, as fontStatusOf does. */
+export function selectionFont(): FontStatus | null {
+  const found = selectedTexts()
+  if (!found) return null
+  const { root, texts } = found
+  const words = texts.filter((n) => n.textContent?.trim())
+  const { latinFont, eaFont } = faces(texts, root)
+  const eastAsian = words.length && words.every((n) => isEastAsian(n.textContent))
+  return {
+    family: (eastAsian ? eaFont : latinFont) ?? '',
+    ...sizeStatusOf(
+      texts.map((n) => sizeShown(n instanceof HTMLElement ? n : (n.parentElement ?? root), root)),
+    ),
+  }
+}
+
+/** The marks the editor selection stands at; a key the selection differs in is null. */
+export function selectionRunMarks():
+  | {
+      [K in keyof RunMarks]-?: NonNullable<RunMarks[K]> | null
+    }
+  | null {
+  const found = selectedTexts()
+  if (!found) return null
+  const { root, texts } = found
+  const shared = <T,>(read: (n: Node) => T): T | null => {
+    const first = read(texts[0]!)
+    return texts.every((n) => read(n) === first) ? first : null
+  }
+  return {
+    cap: shared((n) => (markAround(n, 'cap', root) ?? 'none') as 'none' | 'small' | 'all'),
+    letterSpacingPt: shared((n) => Number(markAround(n, 'spc', root)) || 0),
+    // -1: the text states no threshold of its own
+    kernPt: shared((n) => Number(markAround(n, 'kern', root) ?? -1)),
+    underlineStyle: shared((n) => markAround(n, 'uStyle', root) ?? 'sng'),
+    underlineColor: shared((n) => markAround(n, 'uColor', root) ?? ''),
+    strikeStyle: shared(
+      (n) => (markAround(n, 'strikeStyle', root) ?? 'sngStrike') as 'sngStrike' | 'dblStrike',
+    ),
+    baselinePct: shared((n) => baselineAround(n, root)),
+    ...faces(texts, root),
+    lang: shared((n) => markAround(n, 'lang', root) ?? ''),
+    noProof: shared((n) => markAround(n, 'noProof', root) === '1'),
+  }
+}
+
+/**
+ * The model paragraphs the editor selection (or caret) is in, by index; null when there is no
+ * selection or one of them is not traced to a model paragraph.
+ */
+export function selectionSourceParagraphs(): number[] | null {
+  const sel = window.getSelection()
+  const live = sel?.rangeCount ? sel.getRangeAt(0) : null
+  const range = live && editorRootOf(live) ? live : savedSel?.range
+  const root = range && editorRootOf(range)
+  if (!range || !root) return null
+  const found = new Set<number>()
+  for (const el of Array.from(root.children)) {
+    if (!(el instanceof HTMLElement) || el.tagName !== 'DIV' || !range.intersectsNode(el)) continue
+    const at = parseInt(el.dataset.srcPara ?? '', 10)
+    if (Number.isNaN(at)) return null
+    found.add(at)
+  }
+  return found.size ? [...found] : null
+}
+
+/**
+ * Set marks on the editor selection (already restored by the caller). Each kind of mark gets a
+ * span of its own around the text, so a later change of one replaces only that one; extraction
+ * reads the attributes back.
+ */
+export function applySelectionRunMarks(marks: RunMarks): boolean {
+  const sel = window.getSelection()
+  const range = sel?.rangeCount ? sel.getRangeAt(0) : null
+  const root = range && editorRootOf(range)
+  if (!range || !root || range.collapsed) return false
+  const norm = parseFloat(root.dataset.norm ?? '') || 1
+  const release = (span: HTMLElement) => releaseFragment(span.closest('[data-layout-fragment]'))
+  let hit = false
+  const each = (dress: (span: HTMLElement) => void) => {
+    const spans = wrapRangeText(range, dress)
+    if (!spans.length) return
+    spans.forEach(release)
+    hit = true
+    // moving a whole text node into its span collapses the range past it
+    range.setStartBefore(spans[0]!)
+    range.setEndAfter(spans[spans.length - 1]!)
+  }
+  if (marks.cap) each((span) => styleCap(span, marks.cap!))
+  if (marks.letterSpacingPt !== undefined) {
+    each((span) => {
+      span.dataset.spc = String(marks.letterSpacingPt)
+      span.style.letterSpacing = `${(marks.letterSpacingPt! * 96 * norm) / 72}px`
+    })
+  }
+  if (marks.kernPt !== undefined) each((span) => (span.dataset.kern = String(marks.kernPt)))
+  if (marks.baselinePct !== undefined) {
+    const pct = marks.baselinePct
+    const spans: HTMLElement[] = []
+    each((span) => spans.push(span))
+    for (const span of spans) {
+      const before = baselineAround(span.parentElement, root)
+      span.dataset.baseline = String(pct)
+      span.style.verticalAlign = pct > 0 ? 'super' : pct < 0 ? 'sub' : 'baseline'
+      // the size a super/subscript shows at comes from the stylesheet, so it is never read back
+      if (!before !== !pct) span.dataset.scriptShift = pct ? 'down' : 'up'
+    }
+  }
+  if (marks.underlineStyle !== undefined || marks.underlineColor !== undefined) {
+    each((span) => {
+      if (marks.underlineStyle !== undefined) span.style.textDecoration = 'underline'
+      styleUnderline(
+        span,
+        marks.underlineStyle ?? markAround(span.parentElement, 'uStyle', root) ?? 'sng',
+        marks.underlineColor ?? '',
+      )
+      if (marks.underlineStyle !== undefined) span.dataset.uStyle = marks.underlineStyle
+      if (marks.underlineColor !== undefined) span.dataset.uColor = marks.underlineColor
+    })
+  }
+  if (marks.strikeStyle) {
+    each((span) => {
+      span.dataset.strikeStyle = marks.strikeStyle
+      span.style.textDecoration = 'line-through'
+      span.style.textDecorationStyle = marks.strikeStyle === 'dblStrike' ? 'double' : 'solid'
+    })
+  }
+  if (marks.lang || marks.noProof !== undefined) {
+    each((span) => styleProofing(span, marks.lang, marks.noProof))
+  }
+  for (const slot of FACES) {
+    const family = marks[slot]
+    if (!family) continue
+    each((span) => {
+      span.dataset[slot] = family
+      // complex-script text is drawn with the Latin face until it is committed
+      if (slot !== 'csFont') showFace(span, family, slot === 'eaFont')
+    })
+  }
+  if (hit) saveEditSelection()
+  return hit
 }
 
 /**
@@ -1632,9 +2670,15 @@ export function applySelectionParagraphFormat(patch: {
   startAt?: number
   bulletImage?: { base64: string; ext: string }
   lineSpacingPct?: number
+  lineSpacingPt?: number
+  marLEmu?: number
+  indentEmu?: number
   spaceBeforePt?: number
   spaceAfterPt?: number
   rtl?: boolean
+  eaLnBrk?: boolean
+  latinLnBrk?: boolean
+  hangingPunct?: boolean
 }): boolean {
   const sel = window.getSelection()
   if (!sel?.rangeCount) return false
@@ -1656,8 +2700,7 @@ export function applySelectionParagraphFormat(patch: {
   if (!blocks.length) return false
   let bullet = patch.bullet
   if (bullet && bullet !== 'none' && !patch.bulletChar && !patch.numType && !patch.bulletImage) {
-    const cur = blocks[0]!.dataset.bullet ?? blocks[0]!.dataset.hadBullet
-    if (cur === bullet) bullet = 'none'
+    if (listKind(blocks[0]!) === bullet) bullet = 'none'
   }
   for (const b of blocks) {
     if (bullet) {
@@ -1698,15 +2741,39 @@ export function applySelectionParagraphFormat(patch: {
     }
     if (patch.lineSpacingPct != null) {
       b.dataset.lineSpacingPct = String(patch.lineSpacingPct)
-      // Rough live preview; the canvas re-lays out with the real metrics on commit
-      b.style.lineHeight = String(patch.lineSpacingPct / 100)
     }
-    if (patch.spaceBeforePt != null) b.dataset.spaceBeforePt = String(patch.spaceBeforePt)
-    if (patch.spaceAfterPt != null) b.dataset.spaceAfterPt = String(patch.spaceAfterPt)
+    if (patch.lineSpacingPt != null) {
+      b.dataset.lineSpacingPt = String(patch.lineSpacingPt)
+      delete b.dataset.lineSpacingPct
+    } else if (patch.lineSpacingPct != null) delete b.dataset.lineSpacingPt
+    if (patch.lineSpacingPct != null || patch.lineSpacingPt != null) refitLines(b)
+    if (patch.marLEmu != null) {
+      b.dataset.marLEmu = String(patch.marLEmu)
+      const side = root.style.writingMode ? 'marginInlineStart' : 'marginLeft'
+      b.style[side] = `${(patch.marLEmu / 9525) * editorScale(root)}px`
+    }
+    if (patch.indentEmu != null) {
+      b.dataset.indentEmu = String(patch.indentEmu)
+      const px = (patch.indentEmu / 9525) * editorScale(root)
+      if (b.dataset.bulletText == null) b.style.textIndent = `${px}px`
+      else if (px < 0) {
+        b.style.setProperty('--bullet-w', `${-px}px`)
+        b.style.setProperty('--bullet-hang', `${-px}px`)
+      }
+    }
+    if (patch.spaceBeforePt != null) {
+      b.dataset.spaceBeforePt = String(patch.spaceBeforePt)
+      respace(b, 'before', patch.spaceBeforePt)
+    }
+    if (patch.spaceAfterPt != null) {
+      b.dataset.spaceAfterPt = String(patch.spaceAfterPt)
+      respace(b, 'after', patch.spaceAfterPt)
+    }
     if (patch.rtl != null) {
       b.dataset.rtl = patch.rtl ? '1' : '0'
       b.dir = patch.rtl ? 'rtl' : 'ltr' // live preview; the canvas re-lays out on commit
     }
+    for (const k of BREAK_SWITCHES) if (patch[k] != null) b.dataset[k] = patch[k] ? '1' : '0'
   }
   const touched = new Set(blocks)
   // Start at belongs to the list, not the paragraph: PowerPoint stamps it on every consecutive
@@ -1801,7 +2868,7 @@ export function liveBulletChar(): string | null | undefined {
     // paragraph whose original glyph never reached the DOM stays unknowable
     const glyph = b.dataset.bulletChar
       ? bulletRunText(b.dataset.bulletChar, b.dataset.bulletFont)
-      : b.dataset.bullet === 'char' && b.dataset.hadBullet == null
+      : b.dataset.bullet === 'char' && (b.dataset.hadBullet ?? 'none') === 'none'
         ? '•'
         : null
     if (glyph == null) return null
@@ -1815,7 +2882,7 @@ export function liveBulletChar(): string | null | undefined {
  * the caret's block when collapsed; a block with no inline text-align falls back to the
  * root's, then 'left' (the engine default, so some alignment is always current).
  * undefined = no overlay mounted; null = mixed. */
-export function liveAlign(): 'left' | 'center' | 'right' | 'justify' | null | undefined {
+export function liveAlign(): EditParagraph['align'] | null {
   const root = document.querySelector('[data-src-para]')?.parentElement
   if (!(root instanceof HTMLElement)) return undefined
   const rootAlign = cssAlign(root.style.textAlign)
@@ -1825,80 +2892,113 @@ export function liveAlign(): 'left' | 'center' | 'right' | 'justify' | null | un
   if (!blocks.length) return rootAlign ?? 'left'
   const sel = window.getSelection()
   const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null
-  const found = new Set<NonNullable<ReturnType<typeof cssAlign>>>()
+  const found = new Set<NonNullable<EditParagraph['align']>>()
   for (const b of blocks) {
     if (range && !range.intersectsNode(b)) continue
-    found.add(cssAlign(b.style.textAlign) ?? rootAlign ?? 'left')
+    found.add(blockAlign(b) ?? rootAlign ?? 'left')
   }
   // selection outside the overlay (e.g. focus stolen by ribbon chrome): read all blocks
-  if (!found.size)
-    for (const b of blocks) found.add(cssAlign(b.style.textAlign) ?? rootAlign ?? 'left')
+  if (!found.size) for (const b of blocks) found.add(blockAlign(b) ?? rootAlign ?? 'left')
   return found.size === 1 ? [...found][0]! : null
 }
 
-/**
- * Font size increase/decrease while editing: execCommand('fontSize', 7) wraps the selection as a
- * placeholder, then <font size="7"> is replaced with a span whose size steps along the PowerPoint
- * ladder (or by one point) from the original px (inherited from the parent computed style) —
- * extractParagraphs reads back style.fontSize.
- */
-export function resizeSelectionFont(dir: 1 | -1, mode: FontSizeStep['mode'] = 'ladder'): void {
-  const root = document.activeElement
-  if (!(root instanceof HTMLElement) || !root.isContentEditable) return
-  const norm = parseFloat(root.dataset.norm ?? '') || 1
-  // When the selection exactly covers a sized span (our own product from the
-  // previous click), execCommand replaces that span with the <font> wrapper —
-  // the current size is gone before we can read it, and the parent computed
-  // style still holds the pre-step size, so every further click would restep
-  // from the same base. Snapshot each selected text node's size first: the
-  // wrap moves text nodes intact, so they key the snapshot across the reflow.
-  const selRange = (() => {
-    const sel = window.getSelection()
-    return sel && sel.rangeCount ? sel.getRangeAt(0) : null
-  })()
-  const preSizes = new Map<Node, number>()
-  if (selRange) {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-    while (walker.nextNode()) {
-      const node = walker.currentNode
-      if (!selRange.intersectsNode(node) || !node.parentElement) continue
-      const px = parseFloat(window.getComputedStyle(node.parentElement).fontSize)
-      if (Number.isFinite(px)) preSizes.set(node, px)
-    }
+/** Increase / Decrease List Level on the paragraphs the selection is in; false when it is not in the editor. */
+export function moveSelectionLevel(delta: 1 | -1): boolean {
+  const root = document.querySelector('[data-src-para]')?.parentElement
+  const sel = window.getSelection()
+  const range = sel?.rangeCount ? sel.getRangeAt(0) : null
+  if (!root || !range || !root.contains(range.startContainer)) return false
+  shiftIndentLevel(root, range, delta)
+  return true
+}
+
+const JUSTIFY = {
+  left: 'justifyLeft',
+  center: 'justifyCenter',
+  right: 'justifyRight',
+  justify: 'justifyFull',
+  dist: 'justifyFull',
+} as const
+
+/** Aligns the paragraphs the selection is in. */
+export function applySelectionAlign(align: NonNullable<EditParagraph['align']>): void {
+  document.execCommand(JUSTIFY[align])
+  const sel = window.getSelection()
+  const range = sel?.rangeCount ? sel.getRangeAt(0) : null
+  const root = document.querySelector('[data-src-para]')?.parentElement
+  for (const b of root && range ? Array.from(root.children) : [])
+    if (b instanceof HTMLElement && range!.intersectsNode(b))
+      b.style.textAlignLast = align === 'dist' ? 'justify' : ''
+}
+
+/** The ratio the text in `el` is shrunk by to fit its box; 1 once all of it was given a size */
+const fitAround = (el: HTMLElement): number =>
+  Number(el.closest<HTMLElement>('[data-fit]')?.dataset.fit) || 1
+
+/** The size (pt) the text in `el` shows at, raised text at that of the text it stands by. */
+function sizeShown(el: HTMLElement, root: HTMLElement): number {
+  for (let at: HTMLElement | null = el; at; at = at === root ? null : at.parentElement) {
+    const { fontSize } = at.style
+    if (!fontSize) continue
+    const { sizePt, shownSize } = at.dataset
+    return sizePt && shownSize === fontSize
+      ? shrunkPt(Number(sizePt), fitAround(at))
+      : pxToPt(parseFloat(fontSize), editorScale(root))
   }
-  document.execCommand('styleWithCSS', false, 'false')
-  document.execCommand('fontSize', false, '7')
-  const spans: HTMLElement[] = []
-  root.querySelectorAll('font[size="7"]').forEach((f) => {
-    const font = f as HTMLElement
-    let basePx: number | undefined
-    const walker = document.createTreeWalker(font, NodeFilter.SHOW_TEXT)
-    while (walker.nextNode()) {
-      const snap = preSizes.get(walker.currentNode)
-      if (snap !== undefined) {
-        basePx = snap
-        break
-      }
-    }
-    basePx ??=
-      parseFloat(window.getComputedStyle(font.parentElement ?? root).fontSize) ||
-      (DEFAULT_FONT_SIZE_PT * 96) / 72
-    const pt = applyFontSizeStep(pxToPt(basePx, norm), { dir, mode })
-    const span = document.createElement('span')
-    span.style.fontSize = `${(pt * 96 * norm) / 72}px`
-    while (font.firstChild) span.appendChild(font.firstChild)
-    font.replaceWith(span)
-    // The resized text's canvas-measured advances are stale: free the enclosing/contained fragments
-    releaseFragment(span.closest('[data-layout-fragment]'))
-    span.querySelectorAll<HTMLElement>('[data-layout-fragment]').forEach(releaseFragment)
-    spans.push(span)
+  return DEFAULT_FONT_SIZE_PT
+}
+
+/** Gives `el` a size of its own, `pt` in the file, and shows it at `shown`. */
+function showSize(el: HTMLElement, pt: number, shown: number, root: HTMLElement): void {
+  const drawn = shown * (baselineAround(el, root) ? SCRIPT_SIZE_RATIO : 1)
+  el.style.fontSize = `${(drawn * 96 * editorScale(root)) / 72}px`
+  Object.assign(el.dataset, { sized: '', sizePt: String(pt), shownSize: el.style.fontSize })
+}
+
+/**
+ * Sizes each stretch of the selected text, and the blank lines in it: `next` is given the size it
+ * shows at. As PowerPoint does in a box that shrinks its text, a part of it is written larger, to
+ * show at the size asked for; sizing all of it drops the ratio, which the commit finds anew.
+ */
+function sizeSelection(next: (shown: number) => number): void {
+  const root = document.activeElement
+  const sel = window.getSelection()
+  const range = sel?.rangeCount ? sel.getRangeAt(0) : null
+  if (!(root instanceof HTMLElement) || !root.isContentEditable || !range || range.collapsed) return
+  const all = range.toString() === root.textContent
+  const sized = wrapRange(range, root, true).map((span) => {
+    const held = span.parentElement!
+    const pt = next(sizeShown(held, root))
+    // a size given before is replaced, not covered
+    const again = held.dataset.sized !== undefined && held.childNodes.length === 1
+    if (again) span.replaceWith(...span.childNodes)
+    const el = again ? held : span
+    if (all) el.dataset.fit = '1'
+    const fit = fitAround(el)
+    showSize(el, fit < 1 ? Math.max(1, Math.round(pt / fit)) : pt, pt, root)
+    // the widths measured for it no longer hold
+    releaseFragment(el.closest('[data-layout-fragment]'))
+    return el
   })
-  reselectSpans(spans)
+  reselectSpans(sized)
+}
+
+/** Font size increase/decrease while editing, along the PowerPoint ladder or by one point. */
+export function resizeSelectionFont(dir: 1 | -1, mode: FontSizeStep['mode'] = 'ladder'): void {
+  sizeSelection((shown) => applyFontSizeStep(shown, { dir, mode }))
+}
+
+/** Set an absolute font size (pt) on the selection while editing. */
+export function setSelectionFontSizePt(pt: number): void {
+  sizeSelection(() => pt)
 }
 
 /** replaceWith kills the live selection — re-select the new spans so the highlight and repeated grow/shrink clicks survive */
 function reselectSpans(spans: HTMLElement[]): void {
   if (!spans.length) return
+  new Set(spans.map((span) => span.closest<HTMLElement>('[data-src-para]'))).forEach(
+    (p) => p && refitLines(p),
+  )
   const sel = window.getSelection()
   if (!sel) return
   const range = document.createRange()
@@ -1914,74 +3014,15 @@ export function firstFontFamily(cssList: string): string {
   return (cssList.split(',')[0] ?? '').trim().replace(/^['"]|['"]$/g, '')
 }
 
-/**
- * The value to hand execCommand('fontName'): the command parses it as a CSS font-family and
- * silently does nothing when the parser rejects it — a bare number token ("A2Z 1", "Paperlogy 4"),
- * a leading digit ("Bauhaus 93"), a period ("Modern No. 20") all make the picked font a no-op
- * while the command still reports success. Quote anything that is not a plain ident sequence
- * (letters, digits and hyphen per word — East Asian names are letters too); quoting is always
- * accepted, and the quoted product still reads back through firstFontFamily.
- */
-const PLAIN_FONT_NAME =
-  /^[A-Za-z_\u00a1-\uffff][A-Za-z0-9_\u00a1-\uffff-]*(?: [A-Za-z_\u00a1-\uffff][A-Za-z0-9_\u00a1-\uffff-]*)*$/
-
-export function fontNameCommandValue(family: string): string {
-  return PLAIN_FONT_NAME.test(family)
-    ? family
-    : `"${family.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
-}
-
-/**
- * Change the selection's font while editing: execCommand('fontName') on the selection, then unify
- * the product into span style.fontFamily = the display stack with CJK fallbacks (extractParagraphs
- * takes only the first item on commit).
- */
+/** Change the selection's font while editing, for the scripts the font has. */
 export function applySelectionFontFamily(family: string): void {
-  const root = document.activeElement
-  if (!(root instanceof HTMLElement) || !root.isContentEditable) return
-  document.execCommand('styleWithCSS', false, 'true')
-  document.execCommand('fontName', false, fontNameCommandValue(family))
-  // Handle both products: <font face="…"> (path where styleWithCSS doesn't apply) and span style
-  root.querySelectorAll('font[face]').forEach((f) => {
-    const font = f as HTMLElement
-    const span = document.createElement('span')
-    // The face attribute may carry the quoted command value; read back the bare family name
-    span.style.fontFamily = displayFontFamily(
-      firstFontFamily(font.getAttribute('face') ?? '') || family,
-    )
-    while (font.firstChild) span.appendChild(font.firstChild)
-    font.replaceWith(span)
-  })
-  root.querySelectorAll('span').forEach((s) => {
-    if (s.style.fontFamily && firstFontFamily(s.style.fontFamily) === family)
-      s.style.fontFamily = displayFontFamily(family)
-  })
+  applySelectionRunMarks(facesOf(family))
 }
 
-/** Set an absolute font size (pt) on the selection while editing: fontSize=7 placeholder then replaced by a px span (same as resizeSelectionFont). */
-export function setSelectionFontSizePt(pt: number): void {
-  const root = document.activeElement
-  if (!(root instanceof HTMLElement) || !root.isContentEditable) return
-  const norm = parseFloat(root.dataset.norm ?? '') || 1
-  const px = Math.min(400, Math.max(8, (pt * 96) / 72)) * norm
-  document.execCommand('styleWithCSS', false, 'false')
-  document.execCommand('fontSize', false, '7')
-  const spans: HTMLElement[] = []
-  root.querySelectorAll('font[size="7"]').forEach((f) => {
-    const font = f as HTMLElement
-    const span = document.createElement('span')
-    span.style.fontSize = `${px}px`
-    while (font.firstChild) span.appendChild(font.firstChild)
-    font.replaceWith(span)
-    spans.push(span)
-  })
-  reselectSpans(spans)
-}
-
-// Viewport px font size → model pt (divide back by viewport scale × autofit fontScale).
-// Half-pt resolution, matching the ribbon size box (commitSizeDraft).
+// Viewport px font size → pt (divide back by viewport scale × autofit fontScale), to the
+// hundredth, which is what the file has it to
 function pxToPt(px: number, norm: number): number {
-  return Math.round(((px * 72) / (96 * norm)) * 2) / 2
+  return Math.round((px * 7200) / (96 * norm)) / 100
 }
 
 function normalizeCss(c: string): string {
@@ -2062,17 +3103,14 @@ export function selectionRunFormat(): SelectionRunFormat | null {
   if (!(root instanceof HTMLElement) || !root.isContentEditable) return null
   const sel = window.getSelection()
   if (!sel?.rangeCount || sel.getRangeAt(0).collapsed) return null
-  const start = sel.getRangeAt(0).startContainer
-  const el = start instanceof HTMLElement ? start : start.parentElement
+  const el = selectedTexts()?.texts[0]!.parentElement
   if (!el || !root.contains(el)) return null
   const cs = window.getComputedStyle(el)
-  const norm = parseFloat(root.dataset.norm ?? '') || 1
-  const px = parseFloat(cs.fontSize)
   const family = firstFontFamily(cs.fontFamily)
   const color = rgbToHex(cs.color)
   return {
     ...(family ? { fontFamily: family } : {}),
-    ...(Number.isFinite(px) ? { fontSizePt: pxToPt(px, norm) } : {}),
+    fontSizePt: sizeShown(el, root),
     bold: document.queryCommandState('bold'),
     italic: document.queryCommandState('italic'),
     underline: document.queryCommandState('underline'),
@@ -2121,41 +3159,7 @@ export function applySelectionHighlight(hex: string | null): boolean {
   return true
 }
 
-/**
- * Set the character spacing (pt; 0 = normal) of the editor selection. Each selected text
- * node is wrapped in a span carrying the value (data-letter-spacing, read back on commit);
- * the measured fragments around it give up their fixed advance.
- */
+/** Set the character spacing (pt; 0 = normal) of the editor selection; false without one. */
 export function applySelectionLetterSpacing(pt: number): boolean {
-  const root = document.activeElement
-  if (!(root instanceof HTMLElement) || !root.isContentEditable) return false
-  const sel = window.getSelection()
-  if (!sel?.rangeCount || sel.getRangeAt(0).collapsed) return false
-  const range = sel.getRangeAt(0)
-  const norm = parseFloat(root.dataset.norm ?? '') || 1
-  const parts: Array<{ node: Text; start: number; end: number }> = []
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  while (walker.nextNode()) {
-    const node = walker.currentNode as Text
-    if (!range.intersectsNode(node)) continue
-    const start = node === range.startContainer ? range.startOffset : 0
-    const end = node === range.endContainer ? range.endOffset : node.data.length
-    if (end > start) parts.push({ node, start, end })
-  }
-  if (!parts.length) return false
-  const spans: HTMLElement[] = []
-  for (const p of parts) {
-    let node = p.node
-    if (p.end < node.data.length) node.splitText(p.end)
-    if (p.start > 0) node = node.splitText(p.start)
-    const span = document.createElement('span')
-    span.dataset.letterSpacing = String(pt)
-    span.style.letterSpacing = pt ? `${(pt * 96 * norm) / 72}px` : 'normal'
-    node.parentNode!.insertBefore(span, node)
-    span.appendChild(node)
-    releaseFragment(fragmentAround(span, root))
-    spans.push(span)
-  }
-  reselectSpans(spans)
-  return true
+  return applySelectionRunMarks({ letterSpacingPt: pt })
 }

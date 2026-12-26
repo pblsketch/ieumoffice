@@ -17,8 +17,8 @@ Slides ist der Präsentations-Editor: Er öffnet und speichert .pptx-Dateien.
 
 Die Tab-Leiste (unter macOS beginnt sie mit „Start“; unter Windows kommt ein Tab „Datei“ hinzu):
 
-- **Start**: Einfügen und Formatieren — Textfeld, Formen, Bilder, Tabellen, Diagramme; Schriftart und Absatz; Ausrichten und Anordnen (Z-Reihenfolge/Ausrichten/Verteilen); Layout.
-- **Einfügen**: Textfeld, Tabelle (Zeilen und Spalten wählbar), Bilder, Seitenzahl, eine Sprungschaltfläche (in der Präsentation anklicken, um zu einer Folie zu springen) und mehr.
+- **Start**: Zwischenablage, Folien und Layouts, Schriftart und Absatz, Ausrichten und Anordnen, Suchen. Die kleine Schaltfläche am Ende der Gruppen für Schrift und Absatz öffnet den vollständigen Dialog **Schriftart** oder **Absatz**; im Dialog für die Schriftart lassen sich lateinische und ostasiatische Zeichen getrennt einstellen. Unter **Einfügen** ▾ finden Sie **Inhalte einfügen**, unter **Suchen** ▾ **Schriftart ersetzen**, womit Sie eine Schriftart in der ganzen Präsentation austauschen.
+- **Einfügen**: Textfeld, Tabelle (Zeilen und Spalten wählbar), Bilder, Seitenzahl, eine Sprungschaltfläche (in der Präsentation anklicken, um zu einer Folie zu springen) und mehr. **Formel** und **Symbol** werden dort eingefügt, wo Sie gerade schreiben.
 - **Zeichnen**: der **Stift** (freihand auf der Folie zeichnen, wird als Tinte auf der Seite gespeichert) und der **Textmarker** (halbtransparente, dickere Striche), mit Strichstärke; ein erneuter Klick auf das Werkzeug bricht ab.
 - **Entwurf**: Designs, Farbschema und Hintergrund; Master und Layouts.
 - **Übergänge**: legen Sie fest, wie die aktuelle Folie erscheint. **Effektoptionen** bestimmt die Richtung, daneben stehen Dauer und Sound. Mit **Nach** geht die Präsentation nach dieser Zeit von selbst weiter. **Für alle übernehmen** gibt jeder Folie denselben Übergang; **Ohne** entfernt ihn.
@@ -32,17 +32,23 @@ Die Tab-Leiste (unter macOS beginnt sie mit „Start“; unter Windows kommt ein
 Ausprobieren: Titelfeld auswählen ▸ Tab „Animationen“ ▸ Eingangseffekt wählen ▸ **Vorschau** spielt ihn auf der Arbeitsfläche ab.
 
 - **Bildschirmpräsentation**: von Anfang an oder ab der aktuellen Folie präsentieren, dazu Präsentationseinstellungen. Eine Datei mit gespeicherten Folienzeiten läuft von selbst weiter; ändern können Sie das unter **Bildschirmpräsentation einrichten**.
-- **Überprüfen**: **neuer Kommentar** auf der aktuellen Folie (wird in die pptx geschrieben und ist in PowerPoint sichtbar).
+- **Überprüfen**: **neuer Kommentar** auf der aktuellen Folie (wird in die pptx geschrieben und ist in PowerPoint sichtbar). Unter **AutoKorrektur** legen Sie fest, was beim Tippen korrigiert wird.
 - **Ansicht**: **Normal** (Miniaturen und Arbeitsfläche), **Gliederungsansicht** (über den Text blättern und springen), **Foliensortierung** (Rasterübersicht, Doppelklick zum Bearbeiten), **Leseansicht** (vollbild, Blatt für Blatt; Esc beendet); außerdem **Folienmaster**, **Referentenansicht**, **Benutzerdefinierte Bildschirmpräsentation** und **Folie ausblenden** sowie Schalter für **Lineal**, **Gitternetzlinien**, **Führungslinien**, **Notizen** und den **Miniaturansichtsbereich**. Verkleinern/Vergrößern/100 % und **An Fenster anpassen** liegen ebenfalls hier.
   - Diese Schalter gelten pro Sitzung — beim nächsten Start der App stehen sie wieder auf ihrem Standardwert. Die Ausnahmen sind die, die Sie nicht verlieren wollen: Die Positionen der **Führungslinien** werden mit der Präsentation gespeichert, und der Miniaturansichtsbereich merkt sich seine Breite.
   - **Benutzerdefinierte Bildschirmpräsentation** legt fest, welche Folien ein Kiosk-Lauf abspielt, und wird mit der Präsentation gespeichert.
+
+## Text eingeben
+
+- Beginnen Sie eine Zeile mit `- `, `* ` oder `1. `, schreiben Sie etwas und drücken Sie die Eingabetaste: Die Zeile wird zur Liste. Mit der Rücktaste am Anfang eines Eintrags entfernen Sie das Aufzählungszeichen, mit Tab rücken Sie ihn eine Ebene ein.
+- Beim Tippen wird aus `1/2` das Zeichen ½, das st in `1st` wird hochgestellt, aus `--` wird ein Gedankenstrich und aus geraden werden typografische Anführungszeichen. Drücken Sie sofort Strg+Z (⌘Z), um zurückzubekommen, was Sie getippt haben. Unter **Überprüfen → AutoKorrektur** lässt sich jede dieser Korrekturen ausschalten.
+- Eine lateinische Schriftart ändert in gemischtem Text nur lateinische Buchstaben und Ziffern; koreanischer, chinesischer und japanischer Text behält seine Schriftart. Eine koreanische Schriftart ändert beides.
 
 ## Rechtsklick-Menüs
 
 Das Menü richtet sich danach, wo Sie rechtsklicken:
 
 - **Auf leerer Arbeitsfläche**: neue Folie (Layout wählbar), Folie ausschneiden/kopieren/einfügen (auch **als Bild einfügen** und **unter Beibehaltung der Quellformatierung einfügen**), Folie duplizieren/löschen/ausblenden, **Abschnitt hinzufügen** (davor), Abschnitt umbenennen/nach oben/nach unten verschieben/entfernen/alle einklappen/alle ausklappen, **Hintergrund formatieren** / **Hintergrundbild ändern**, Folienlayout zurücksetzen.
-- **Auf einem ausgewählten Element**: Text bearbeiten, Hyperlink, Größe und Position, **Ausrichten** (links/horizontal zentriert/rechts/oben/vertikal zentriert/unten) sowie horizontal und vertikal verteilen, in den Vordergrund / in den Hintergrund, gruppieren/Gruppierung aufheben/neu gruppieren, horizontal/vertikal spiegeln, Bild zuschneiden / Bild ersetzen / als Bild speichern, Form ändern, **als Standardform festlegen**, Punkte bearbeiten; Textelemente erhalten zusätzlich Fett/Kursiv/Unterstrichen/Aufzählung/Nummerierung.
+- **Auf einem ausgewählten Element**: Text bearbeiten, Hyperlink, Größe und Position, **Ausrichten** (links/horizontal zentriert/rechts/oben/vertikal zentriert/unten) sowie horizontal und vertikal verteilen, in den Vordergrund / in den Hintergrund, gruppieren/Gruppierung aufheben/neu gruppieren, horizontal/vertikal spiegeln, Bild zuschneiden / Bild ersetzen / als Bild speichern, Form ändern, **als Standardform festlegen**, Punkte bearbeiten; Textelemente erhalten zusätzlich Fett/Kursiv/Unterstrichen/Aufzählung/Nummerierung. Beim Bearbeiten von Text öffnen Sie hier auch die Dialoge **Schriftart…** und **Absatz…**.
 - **Auf einer ausgewählten Tabelle**: Zeilen/Spalten einfügen (oben/unten/links/rechts), Zeilen/Spalten löschen, verbinden / nach rechts verbinden / nach unten verbinden, Zelle teilen, **Zellschattierung**, Zellinhalt ausrichten (oben/Mitte/unten).
 
 ## Inhalte

@@ -88,6 +88,7 @@ import {
 } from '@genoffice/electron-utils'
 import {
   animationsOf,
+  equationLatex,
   resolveGroupChildId,
   runTxn,
   type Op,
@@ -132,7 +133,9 @@ import {
   listSlideLayouts,
   editChartElement,
   getChartElementData,
+  listReplaceableFonts,
   materializeSlide,
+  patchSlideXml,
   listMasterParts,
   parseMasterPart,
   EMU_PER_PT,
@@ -174,6 +177,8 @@ import {
   type Paragraph,
   type Part,
   type Slide,
+  type TableElement,
+  type TextElement,
 } from '@genoffice/pptx-engine'
 import {
   closeFilesOf,
@@ -220,6 +225,8 @@ import type {
   AddChartOp,
   AddCommentOp,
   AddElementOp,
+  EquationRef,
+  InsertEquationOp,
   AddImageBytesOp,
   AddInkOp,
   ReplacePictureBytesOp,
@@ -239,6 +246,11 @@ import type {
   AddSmartArtOp,
   AddTableOp,
   ApplyThemeOp,
+  ClipboardContents,
+  ElementTarget,
+  NativeClipboardOp,
+  ReplaceFontOp,
+  SlidesApi,
   HeaderFooterOp,
   SetLinkOp,
   CopyElementsOp,
@@ -1582,6 +1594,37 @@ function journaledTxn(
   return r
 }
 
+/** The objects a text pick of the ribbon reaches: those named, and members of the groups named. */
+type TextTargets = Pick<
+  SetElementFontOp,
+  'slideIndex' | 'sourceIds' | 'members' | 'cells' | 'groupId'
+>
+
+const textTargetOps = (at: TextTargets) => [
+  ...at.sourceIds.map((id) => ({
+    target: { slide: at.slideIndex, el: id },
+    ...(at.groupId ? { group: at.groupId } : {}),
+    ...(at.cells ? { cells: at.cells } : {}),
+  })),
+  ...(at.members ?? []).map((m) => ({
+    target: { slide: at.slideIndex, el: m.sourceId },
+    group: m.groupId,
+  })),
+]
+
+/** The slide as it is drawn once the boxes of those objects follow their text (refitBoxes). */
+function refitTargets(session: Session, at: TextTargets): RenderSlide | null {
+  const drawn = refitBoxes(
+    session,
+    at.slideIndex,
+    at.sourceIds,
+    rebuildSlide(session, at.slideIndex),
+    { groupId: at.groupId },
+  )
+  const groups = [...new Set((at.members ?? []).map((m) => m.groupId))]
+  return groups.length ? refitBoxes(session, at.slideIndex, groups, drawn) : drawn
+}
+
 /** Ops that change the text of a box or the room it has. */
 const REFIT_OPS = new Set([
   'setText',
@@ -2033,25 +2076,27 @@ export function registerSlidesIpc(): void {
       underline: op.underline,
       color: op.color,
       highlight: op.highlight,
+      cap: op.cap,
       letterSpacingPt: op.letterSpacingPt,
+      kernPt: op.kernPt,
+      underlineStyle: op.underlineStyle,
+      underlineColor: op.underlineColor,
+      strikeStyle: op.strikeStyle,
+      baselinePct: op.baselinePct,
+      latinFontFamily: op.latinFontFamily,
+      eaFontFamily: op.eaFontFamily,
+      csFontFamily: op.csFontFamily,
     }
     pushHistory(session)
     const r = journaledTxn(session, 'edit', {
       isolation: 'per_op',
-      ops: op.sourceIds.map((id) => ({
-        op: 'setFont',
-        target: { slide: op.slideIndex, el: id },
-        font,
-        ...(op.groupId ? { group: op.groupId } : {}),
-      })),
+      ops: textTargetOps(op).map((at) => ({ op: 'setFont', ...at, font })),
     })
     if (!r.applied) {
       session.undoStack.pop() // All non-text elements (images etc.): nothing happened, pop the just-pushed history
       return null
     }
-    return refitBoxes(session, op.slideIndex, op.sourceIds, rebuildSlide(session, op.slideIndex), {
-      groupId: op.groupId,
-    })
+    return refitTargets(session, op)
   })
 
   ipcMain.handle('slides:set-text-language', (e, op: SetTextLanguageOp) => {
@@ -2093,21 +2138,22 @@ export function registerSlidesIpc(): void {
       bulletSizePct: op.bulletSizePct,
       bulletColor: op.bulletColor,
       lineSpacingPct: op.lineSpacingPct,
+      lineSpacingPt: op.lineSpacingPt,
+      marLEmu: op.marLEmu,
+      indentEmu: op.indentEmu,
       spaceBeforePt: op.spaceBeforePt,
       spaceAfterPt: op.spaceAfterPt,
       align: op.align,
       rtl: op.rtl,
+      eaLnBrk: op.eaLnBrk,
+      latinLnBrk: op.latinLnBrk,
+      hangingPunct: op.hangingPunct,
       indentDelta: op.indentDelta,
     }
     pushHistory(session)
     const r = journaledTxn(session, 'edit', {
       isolation: 'per_op',
-      ops: op.sourceIds.map((id) => ({
-        op: 'setParagraphFormat',
-        target: { slide: op.slideIndex, el: id },
-        format,
-        ...(op.groupId ? { group: op.groupId } : {}),
-      })),
+      ops: textTargetOps(op).map((at) => ({ op: 'setParagraphFormat', ...at, format })),
     })
     if (!r.applied) {
       session.undoStack.pop()
@@ -2119,9 +2165,7 @@ export function registerSlidesIpc(): void {
       materializeSlide(session.opened, op.slideIndex)
       return refitBoxes(session, op.slideIndex, refs, rebuildSlide(session, op.slideIndex))
     }
-    return refitBoxes(session, op.slideIndex, op.sourceIds, rebuildSlide(session, op.slideIndex), {
-      groupId: op.groupId,
-    })
+    return refitTargets(session, op)
   })
 
   // px→EMU (inverting the viewport scale) for one setTransform. In-group editing: the
@@ -2692,6 +2736,54 @@ export function registerSlidesIpc(): void {
     if (!r) return null
     const rebuilt = rebuildSlide(session, op.slideIndex)
     return rebuilt ? { slide: rebuilt, sourceId: r.records![0]!.created![0]! } : null
+  })
+
+  ipcMain.handle('slides:insert-equation', (e, op: InsertEquationOp) => {
+    const session = sessions.get(e.sender.id)
+    if (!session) return null
+    const scale = op.fitWidthPx / (session.opened.deck.size.cx / EMU_PER_PX_96)
+    const toEmu = (px: number) => Math.round((px / scale) * EMU_PER_PX_96)
+    const r = sessionTxn(session, {
+      ops: [
+        {
+          op: 'insertEquation',
+          target: { slide: op.slideIndex },
+          latex: op.latex,
+          box: { x: toEmu(op.xPx), y: toEmu(op.yPx), cx: toEmu(op.wPx), cy: toEmu(op.hPx) },
+        },
+      ],
+    })
+    if (!r) return null
+    const sourceId = r.records![0]!.created![0]!
+    const drawn = rebuildSlide(session, op.slideIndex)
+    // PowerPoint fits the box to the equation and leaves it centred where the box was asked for
+    refitBoxes(session, op.slideIndex, [sourceId], drawn)
+    const el = session.opened.deck.slides[op.slideIndex]?.elements.find((x) =>
+      matchesElementRef(x, sourceId),
+    )
+    if (el) {
+      const { offset } = el.transform
+      const x = Math.round(toEmu(op.xPx + op.wPx / 2) - offset.cx / 2)
+      const y = Math.round(toEmu(op.yPx + op.hPx / 2) - offset.cy / 2)
+      el.transform = { ...el.transform, offset: { ...offset, x, y } }
+      el.dirtyTransform = true
+    }
+    const slide = rebuildSlide(session, op.slideIndex)
+    return slide ? { slide, sourceId } : null
+  })
+
+  ipcMain.handle('slides:equation-latex', (e, at: EquationRef) => {
+    const slide = sessions.get(e.sender.id)?.opened.deck.slides[at.slideIndex]
+    if (!slide) return null
+    const el = at.groupId
+      ? findGroupChild(slide, at.groupId, resolveGroupChildId(slide, at.groupId, at.sourceId))
+          ?.child
+      : slide.elements.find((x) => matchesElementRef(x, at.sourceId))
+    const text = at.cell
+      ? (el as TableElement | undefined)?.rows?.[at.cell.row]?.[at.cell.col]?.text
+      : (el as TextElement | undefined)?.text
+    const run = text?.paragraphs[at.para]?.runs[at.run]
+    return run?.rawXml ? equationLatex(run) : null
   })
 
   // Shim over the canonical op (see @genoffice/pptx-ops): the op owns validation/mutation/journal;
@@ -3746,6 +3838,25 @@ export function registerSlidesIpc(): void {
     return r ? rebuildSlide(session, op.slideIndex) : null
   })
 
+  ipcMain.handle(
+    'slides:set-table-cell-vert',
+    (e, op: Parameters<SlidesApi['setTableCellVert']>[0]) => {
+      const session = sessions.get(e.sender.id)
+      if (!session) return null
+      const r = sessionTxn(session, {
+        ops: [
+          {
+            op: 'setTableCellTextDirection',
+            target: { slide: op.slideIndex, el: op.sourceId },
+            cells: op.cells,
+            vert: op.vert,
+          },
+        ],
+      })
+      return r ? rebuildSlide(session, op.slideIndex) : null
+    },
+  )
+
   ipcMain.handle('slides:set-table-col-width', (e, op: SetTableColWidthOp) => {
     const session = sessions.get(e.sender.id)
     if (!session) return null
@@ -4012,54 +4123,37 @@ export function registerSlidesIpc(): void {
     return rebuildSlide(session, op.slideIndex)
   })
 
-  ipcMain.handle(
-    'slides:set-text-anchor',
-    (e, op: { slideIndex: number; sourceId: string; anchor: 'top' | 'middle' | 'bottom' }) => {
-      const session = sessions.get(e.sender.id)
-      if (!session) return null
-      const r = sessionTxn(session, {
-        ops: [
-          {
-            op: 'setTextAnchor',
-            target: { slide: op.slideIndex, el: op.sourceId },
-            anchor: op.anchor,
-          },
-        ],
-      })
-      return r ? rebuildSlide(session, op.slideIndex) : null
-    },
-  )
+  ipcMain.handle('slides:set-text-anchor', (e, op: Parameters<SlidesApi['setTextAnchor']>[0]) => {
+    const session = sessions.get(e.sender.id)
+    if (!session) return null
+    const r = sessionTxn(session, {
+      ops: textTargetOps({ ...op, sourceIds: op.sourceIds ?? [op.sourceId] }).map((at) => ({
+        op: 'setTextAnchor',
+        ...at,
+        anchor: op.anchor,
+      })),
+    })
+    return r ? rebuildSlide(session, op.slideIndex) : null
+  })
 
   ipcMain.handle(
     'slides:set-text-body-props',
-    (
-      e,
-      op: {
-        slideIndex: number
-        sourceId: string
-        props: {
-          vert?: 'horz' | 'eaVert' | 'vert' | 'vert270' | 'wordArtVert'
-          autofit?: 'none' | 'shrink' | 'resize'
-          insets?: Partial<{ l: number; t: number; r: number; b: number }>
-          wrap?: boolean
-        }
-      },
-    ) => {
+    (e, op: Parameters<SlidesApi['setTextBodyProps']>[0]) => {
       const session = sessions.get(e.sender.id)
       if (!session) return null
+      const targets = op.targets ?? [{ sourceId: op.sourceId }]
+      const at = {
+        slideIndex: op.slideIndex,
+        sourceIds: targets.filter((t) => !t.groupId).map((t) => t.sourceId),
+        members: targets.filter((t): t is Required<ElementTarget> => !!t.groupId),
+      }
       const r = sessionTxn(session, {
-        ops: [
-          {
-            op: 'setTextBodyProps',
-            target: { slide: op.slideIndex, el: op.sourceId },
-            props: op.props,
-          },
-        ],
+        ops: textTargetOps(at).map((o) => ({ op: 'setTextBodyProps', ...o, props: op.props })),
       })
       if (!r) return null
-      // Autofit takes effect as soon as it is chosen, not at the next text edit; insets, wrapping
-      // and direction change the room text has, so they refit the box too
-      return refitBoxes(session, op.slideIndex, [op.sourceId], rebuildSlide(session, op.slideIndex))
+      // Autofit takes effect as soon as it is chosen, not at the next text edit; insets, wrapping,
+      // columns and direction change the room text has, so they refit the box too
+      return refitTargets(session, at)
     },
   )
 
@@ -4091,21 +4185,34 @@ export function registerSlidesIpc(): void {
     }
   }
 
-  ipcMain.handle('slides:clipboard-external', () => {
-    if (slideClipboard && clipboardMarker('io.genoffice.slides.slide')) return { kind: 'slide' }
-    if (elementClipboard && elementClipboardMarkerMatches(elementClipboard.token))
-      return { kind: 'internal' }
-    const img = clipboard.readImage()
-    if (!img.isEmpty()) return { kind: 'image', base64: img.toPNG().toString('base64'), ext: 'png' }
-    const text = clipboard.readText()
-    if (text.trim()) return { kind: 'text', text }
+  const ownSlideCopy = () => !!slideClipboard && clipboardMarker('io.genoffice.slides.slide')
+  const ownElementCopy = () =>
+    !!elementClipboard && elementClipboardMarkerMatches(elementClipboard.token)
+
+  ipcMain.handle('slides:clipboard-external', (_e, only?: 'image' | 'text') => {
+    if (!only && ownSlideCopy()) return { kind: 'slide' }
+    if (!only && ownElementCopy()) return { kind: 'internal' }
+    if (only !== 'text') {
+      const img = clipboard.readImage()
+      if (!img.isEmpty())
+        return { kind: 'image', base64: img.toPNG().toString('base64'), ext: 'png' }
+    }
+    if (only !== 'image') {
+      const text = clipboard.readText()
+      if (text.trim()) return { kind: 'text', text }
+    }
     return { kind: 'none' }
   })
 
+  ipcMain.handle('slides:clipboard-contents', (): ClipboardContents => ({
+    source: ownSlideCopy() ? 'slide' : ownElementCopy() ? 'elements' : 'external',
+    image: !clipboard.readImage().isEmpty(),
+    text: clipboard.readText().trim().length > 0,
+  }))
+
   // Menu-enable probe: is there anything a paste would act on? (no image decode)
   ipcMain.handle('slides:clipboard-probe', () => {
-    if (slideClipboard && clipboardMarker('io.genoffice.slides.slide')) return true
-    if (elementClipboard && elementClipboardMarkerMatches(elementClipboard.token)) return true
+    if (ownSlideCopy() || ownElementCopy()) return true
     if (clipboard.availableFormats().some((f) => f.startsWith('image/'))) return true
     return clipboard.readText().trim().length > 0
   })
@@ -4712,6 +4819,31 @@ export function registerSlidesIpc(): void {
     return buildAllRenderSlides(session.opened, op.fitWidthPx)
   })
 
+  ipcMain.handle('slides:list-replaceable-fonts', (e) => {
+    const session = sessions.get(e.sender.id)
+    if (!session) return []
+    return listReplaceableFonts(session.opened, session.opened.deck.slides.map(patchSlideXml))
+  })
+
+  // Entry surgery like apply-theme: the deck reparses in memory so resolved fonts refresh
+  ipcMain.handle('slides:replace-font', (e, op: ReplaceFontOp) => {
+    const session = sessions.get(e.sender.id)
+    if (!session) return null
+    const payload = { op: 'replaceFont', from: op.from, to: op.to }
+    const plan = runTxn(session.opened, { ops: [payload], dryRun: true })
+    if (plan.failures?.length) return { error: plan.failures[0]!.error }
+    pushHistory(session)
+    const r = journaledTxn(session, 'edit', { ops: [payload] })
+    if (!r.applied) {
+      session.undoStack.pop()
+      return { error: r.failures?.[0]?.error ?? 'replaceFont failed' }
+    }
+    session.opened = reparseDeck(session.opened)
+    markMetaDirty(session)
+    session.fitWidthPx = op.fitWidthPx
+    return buildAllRenderSlides(session.opened, op.fitWidthPx)
+  })
+
   ipcMain.handle('slides:set-transition', (e, op: SetTransitionOp) => {
     const session = sessions.get(e.sender.id)
     if (!session) return false
@@ -5122,9 +5254,10 @@ export function registerSlidesIpc(): void {
   })
 
   // System clipboard while text-editing (menu commands are echoed back by the renderer per context)
-  ipcMain.handle('slides:native-clipboard', (e, op: 'cut' | 'copy' | 'paste') => {
+  ipcMain.handle('slides:native-clipboard', (e, op: NativeClipboardOp) => {
     if (op === 'cut') e.sender.cut()
     else if (op === 'copy') e.sender.copy()
+    else if (op === 'pasteAndMatchStyle') e.sender.pasteAndMatchStyle()
     else e.sender.paste()
   })
 

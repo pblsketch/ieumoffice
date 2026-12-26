@@ -22,6 +22,7 @@ export const nl = {
   aiFactCheckPrompt:
     'Factcheck deze presentatie: controleer cijfers, datums, namen en beweringen, en wijs fouten aan en corrigeer ze',
   aiImageBtn: 'AI-afbeelding',
+  aiTools: 'AI-hulpmiddelen',
   aiImagePrompt:
     'Genereer een afbeelding die past bij de inhoud van deze dia en voeg deze op een geschikte plek in',
   aiBeautifyBtn: 'AI-opmaak',

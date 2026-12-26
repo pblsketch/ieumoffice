@@ -51,7 +51,26 @@ const FACES = [
   'eaLang',
 ] as const
 
+/** What a run that states nothing of its own takes from the deck, and the flag that says it did */
+const INHERITED = [
+  ['color', 'colorInherited'],
+  ['fontSize', 'fontSizeImplicit'],
+  ['bold', 'boldImplicit'],
+  ['italic', 'italicImplicit'],
+] as const
+
+/**
+ * Text put on the slide knows nothing of the theme. Left so it is shown black whatever the
+ * background, and the first edit writes that colour down.
+ */
+function takeInherited(run: TextRun, from: TextRun): void {
+  for (const [key, implied] of INHERITED)
+    if (run[key] === undefined && from[implied])
+      Object.assign(run, { [key]: from[key], [implied]: true })
+}
+
 function takeFaces(run: TextRun, from: TextRun): void {
+  takeInherited(run, from)
   // A font just given to the run goes into every slot, and is written from `fontFamily`
   if (run.fontFamily && !run.latinFont && !run.eaFont && !run.fontImplicit) return
   for (const key of FACES) {
@@ -84,11 +103,14 @@ function settleBody(body: TextBody | undefined, read: TextBody | undefined): voi
     for (const run of p.runs) {
       const from = at
       at += said([run]).length
-      if (from === at || run.rawXml) continue
+      if (from === at) continue
       // a run that is written in parts, one for each of its lines, draws with the faces of all
       const parts = spans.filter((s) => s.from < at && s.to > from).map((s) => s.run)
       const source = parts.find((r) => r.latinFamily) ?? parts.find((r) => r.eaFamily) ?? parts[0]
-      if (source) takeFaces(run, source)
+      if (!source) continue
+      // an equation names its own faces and is drawn in the colour of the text around it
+      if (run.rawXml) takeInherited(run, source)
+      else takeFaces(run, source)
     }
   })
 }

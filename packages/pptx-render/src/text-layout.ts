@@ -136,13 +136,19 @@ function scaleHexAlpha(hex: string, factor: number): string {
 // at baseline 13.3 / 30 / -25 / 100 % all measure 12pt in the PDF export)
 export const SCRIPT_SIZE_RATIO = 2 / 3
 
+/**
+ * PowerPoint renders autofit text at round(size × fontScale) whole points — glyphs
+ * and the 1.2em line pitch both quantize (probe-measured: 20pt at 46/44/42.5% all
+ * draw 9pt, 47.5/48% draw 10pt, 28pt×46%=12.88 draws 13pt, 20pt×52%=10.4 draws 10pt).
+ * Explicit fractional sizes without autofit (10.5pt) are untouched. Its size box names
+ * the size drawn too.
+ */
+export const shrunkPt = (sizePt: number, fontScale = 1): number =>
+  fontScale !== 1 ? Math.max(1, Math.round(sizePt * fontScale)) : sizePt
+
 function runStyle(run: TextRun, scale: number, fontScale: number): RunStyle {
   const sizePt = (run.fontSize ?? DEFAULT_SIZE_PT) * (run.baseline ? SCRIPT_SIZE_RATIO : 1)
-  // PowerPoint renders autofit text at round(size × fontScale) whole points — glyphs
-  // and the 1.2em line pitch both quantize (probe-measured: 20pt at 46/44/42.5% all
-  // draw 9pt, 47.5/48% draw 10pt, 28pt×46%=12.88 draws 13pt, 20pt×52%=10.4 draws 10pt).
-  // Explicit fractional sizes without autofit (10.5pt) are untouched.
-  const effPt = fontScale !== 1 ? Math.max(1, Math.round(sizePt * fontScale)) : sizePt
+  const effPt = shrunkPt(sizePt, fontScale)
   // PowerPoint kerns only at effective size ≥ the rPr kern threshold (absent = 12 pt
   // default, 0 = never; probe-measured). The autofit fontScale counts toward the size.
   const kernMinPt = run.kern ?? 12
@@ -444,6 +450,8 @@ function paraFormatOf(p: Paragraph): ParaFormat {
   const spacings = new Set(runs.map((r) => r.letterSpacing ?? r.letterSpacingInherited ?? 0))
   const kerns = new Set(runs.map((r) => r.kern))
   return {
+    align: p.align === 'justify' && p.justifyKind === 'dist' ? 'dist' : (p.align ?? 'left'),
+    bullet: !!p.bullet && p.bullet.type !== 'none',
     marLEmu: p.marL ?? 0,
     indentEmu: p.indent ?? 0,
     spaceBeforePt: p.spaceBeforePct ? null : (p.spaceBefore ?? 0),
@@ -454,6 +462,9 @@ function paraFormatOf(p: Paragraph): ParaFormat {
     cap: caps.size > 1 ? 'mixed' : ([...caps][0] ?? 'none'),
     letterSpacingPt: spacings.size > 1 ? null : ([...spacings][0] ?? 0),
     ...(kerns.size > 1 ? { kernPt: null } : [...kerns][0] != null ? { kernPt: [...kerns][0] } : {}),
+    eaLnBrk: p.eaLnBrk ?? true,
+    latinLnBrk: p.latinLnBrk ?? false,
+    hangingPunct: p.hangingPunct ?? true,
   }
 }
 
@@ -467,7 +478,7 @@ export const SMALL_CAP_SCALE = 0.8
  * walking the model text alongside the drawn text; whitespace the wrap swallowed is stepped over,
  * and a run that does not line up keeps its drawn text.
  */
-function attachRunSource(p: Paragraph, lines: TextLine[]): void {
+function attachRunSource(p: Paragraph, lines: TextLine[], scale: number): void {
   const cursors = new Map<number, number>()
   const sources = new Map<number, string[]>()
   for (const line of lines) {
@@ -480,6 +491,8 @@ function attachRunSource(p: Paragraph, lines: TextLine[]): void {
       const run = p.runs[g.srcRunIdx]
       if (!run) continue
       if (!!run.bold !== g.bold) g.srcBold = !!run.bold
+      const sizePt = run.fontSize ?? DEFAULT_SIZE_PT
+      if (g.fontSizePx !== ptToPx(sizePt, scale)) g.sizePt = sizePt
       if (run.underline && run.underlineStyle && run.underlineStyle !== 'sng')
         g.underlineStyle = run.underlineStyle
       if (run.underline && run.underlineColor) g.underlineColor = run.underlineColor
@@ -488,6 +501,8 @@ function attachRunSource(p: Paragraph, lines: TextLine[]): void {
       if (spc) g.letterSpacingPt = spc
       if (run.kern != null) g.kernPt = run.kern
       if (run.eaFont && !run.eaFont.startsWith('+')) g.eaFont = run.eaFont
+      if (run.latinFamily && (g.srcFontFamily ?? g.fontFamily) !== run.latinFamily)
+        g.latinFont = run.latinFamily
       if (run.lang) g.lang = run.lang
       if (run.noProof) g.noProof = true
       if (run.field) g.field = run.field
@@ -1204,7 +1219,8 @@ function layoutParagraph(
   let lastStop = -1
   const kerns: KernCache = new Map()
 
-  const pushLine = (toks: Token[]) => {
+  /** `look`: the run that says how high the line is should it hold no text */
+  const pushLine = (toks: Token[], look = p.runs[0]) => {
     // Strip trailing whitespace (recorded verbatim: the editor re-adds it when joining wrapped lines back into a paragraph).
     // Text that does not wrap keeps it: PowerPoint counts it in the width a line is aligned by
     // and a box grows to, and underlines it
@@ -1233,8 +1249,8 @@ function layoutParagraph(
       )
       const st: RunStyle = tallest
         ? tallest.style
-        : src
-          ? runStyle(src, scale, fontScale)
+        : look
+          ? runStyle(look, scale, fontScale)
           : {
               fontFamily: DEFAULT_FONT,
               fontSizePx: ptToPx(
@@ -1307,9 +1323,9 @@ function layoutParagraph(
     cur[at] = { ...cur[at]!, wOverride: wide }
     curW += wide
   }
-  const endLine = () => {
+  const endLine = (look?: TextRun) => {
     closeTab()
-    pushLine(cur)
+    pushLine(cur, look)
     cur = []
     curW = 0
     lastStop = -1
@@ -1347,7 +1363,8 @@ function layoutParagraph(
     let tok: Token = tokens[i]!
     // <a:br/> forced break: breaks regardless of wrap; record the sentinel run index for editor round-trips
     if (tok.isBreak) {
-      endLine()
+      // PowerPoint for Windows: a line of nothing but the break is as high as the break's own size
+      endLine(p.runs[tok.srcRun])
       lines[lines.length - 1]!.softBreakAfter = tok.srcRun
       endedWithBreak = true
       continue
@@ -1394,8 +1411,9 @@ function layoutParagraph(
   }
   closeTab()
   if (cur.length) pushLine(cur)
-  // A trailing <a:br/> shows an empty last line (PowerPoint counts it when anchoring)
-  else if (endedWithBreak) pushLine([])
+  // A trailing <a:br/> shows an empty last line (PowerPoint counts it when anchoring), as high as
+  // the paragraph mark, or as the break when there is none
+  else if (endedWithBreak) pushLine([], p.endMark ?? p.runs.at(-1))
   if (!lines.length) pushLine([])
   return lines
 }
@@ -2444,7 +2462,7 @@ function layoutAll(
       })
       y += ln.height
     })
-    attachRunSource(p, outLines.slice(paraFirstLine))
+    attachRunSource(p, outLines.slice(paraFirstLine), scale)
     if (!(trimEdgeSpacing && pIdx === body.paragraphs.length - 1))
       y +=
         ptToPx(p.spaceAfter ?? 0, scale) + (p.spaceAfterPct ? singleH * (p.spaceAfterPct / 100) : 0)

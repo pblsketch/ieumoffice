@@ -20,6 +20,7 @@ export const zh = {
   aiFactCheckBtn: 'AI 事实核查',
   aiFactCheckPrompt: '核查这份幻灯片的内容:检查数据、日期、名称和论断是否属实,指出并纠正错误',
   aiImageBtn: 'AI 配图',
+  aiTools: 'AI 工具',
   aiImagePrompt: '根据这一页的内容生成一张相关配图,并插入到幻灯片的合适位置',
   aiBeautifyBtn: 'AI 美化',
   aiBeautifyPrompt: '美化这一页幻灯片:优化排版、配色和字体层级,使页面更专业美观',

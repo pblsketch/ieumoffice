@@ -3,6 +3,7 @@ import type {
   GroupRenderNode,
   RenderNode,
   RenderSlide,
+  RenderTextLayout,
   ShapeRenderNode,
   ChartRenderNode,
   PictureRenderNode,
@@ -48,7 +49,9 @@ import { useVisibleThumbs } from './use-visible-thumbs'
 import { MasterView } from './MasterView'
 import {
   TextEditOverlay,
-  firstFontFamily,
+  formatAtCaret,
+  selectionFont,
+  stepEditHistory,
   liveAlign,
   liveBulletChar,
   liveRtl,
@@ -106,7 +109,7 @@ import { FormatPane } from './components/FormatPane'
 import { CommentsPane } from './components/CommentsPane'
 import { commentNavigationTarget, deckStructureKey, type CommentsMode } from './comments-view'
 import { AnimationPane } from './components/AnimationPane'
-import { EquationDialog, HeaderFooterDialog, LinkDialog } from './components/InsertDialogs'
+import { HeaderFooterDialog, LinkDialog } from './components/InsertDialogs'
 import { RedactDialog } from './components/RedactDialog'
 import { ZoomDialog } from './components/ZoomDialog'
 import { SlideSizeDialog } from './components/SlideSizeDialog'
@@ -212,7 +215,12 @@ import {
   type NotesDraft,
 } from '../shared/notes-draft'
 import { useEscOverlay, useEscOverlayOpen } from './esc-overlay'
+import { useMeasurementUnit } from './measurement-unit'
+import { fontStatusOf, pickedText, textOf, type FontStatus } from './picked-text'
 import { useMotion } from './use-motion'
+import { useTextTools } from './use-text-tools'
+import type { ParaAlign } from './style-actions'
+import { useFieldAutocorrect } from './autocorrect-field'
 import { buildCtxItems } from './context-menu-items'
 import { isMac, nextSelection } from './platform-modifiers'
 import * as placeholderNav from './placeholder-nav'
@@ -263,35 +271,6 @@ function outlineOf(s: RenderSlide): { title: string; lines: string[] } {
   return { title: title.text, lines }
 }
 
-/** Collect fonts/sizes (pt) of all text runs in a node (including group children, table cells) for ribbon display.
- * fontSizePx includes viewport scale and autofit fontScale; divide them out to get pt. */
-function collectFontRuns(
-  node: RenderNode,
-  scale: number,
-  out: Array<{ family: string; sizePt: number }>,
-) {
-  const pushLayout = (text?: {
-    lines: Array<{
-      runs: Array<{ fontFamily: string; srcFontFamily?: string; fontSizePx: number }>
-    }>
-    fontScale?: number
-  }) => {
-    const norm = scale * (text?.fontScale ?? 1) || 1
-    for (const line of text?.lines ?? [])
-      for (const run of line.runs)
-        out.push({
-          // Prefer the model's font name: fontFamily may be a missing-font substitution product
-          // (DengXian on mac shows Arial otherwise, even though the file says DengXian)
-          family: run.srcFontFamily ?? run.fontFamily,
-          sizePt: Math.round((((run.fontSizePx / norm) * 72) / 96) * 2) / 2,
-        })
-  }
-  if (node.type === 'shape' || node.type === 'text') pushLayout(node.text)
-  else if (node.type === 'table') for (const cell of node.cells) pushLayout(cell.text)
-  else if (node.type === 'group')
-    for (const child of node.children) collectFontRuns(child, scale, out)
-}
-
 /** Per-paragraph bullet chars of one laid-out text body for the ribbon bullet gallery: '' for a
  * paragraph with no bullet, '#img' for a picture bullet, '#num:<scheme>' for numbered. Lines group into
  * paragraphs on paraStart so wrap continuations don't count. */
@@ -339,22 +318,18 @@ function collectBulletChars(node: RenderNode, out: Set<string>) {
   else if (node.type === 'group') for (const child of node.children) collectBulletChars(child, out)
 }
 
-type ParaAlign = 'left' | 'center' | 'right' | 'justify'
-
 /** Per-paragraph alignment of one laid-out text body: layout stamps `align` on every line
  * of a paragraph only when explicit, so an unset line reads as 'left' (the engine default —
  * some alignment is always current). Only paragraph-start lines count (wrap continuations
  * repeat the same value). */
-function collectBodyAligns(
-  text: { lines: Array<{ align?: ParaAlign; paraStart?: boolean }> } | undefined,
-  out: Set<ParaAlign>,
-) {
+function collectBodyAligns(text: Pick<RenderTextLayout, 'lines'> | undefined, out: Set<ParaAlign>) {
   if (!text) return
   if (!text.lines.length) {
     out.add('left')
     return
   }
-  for (const line of text.lines) if (line.paraStart) out.add(line.align ?? 'left')
+  for (const line of text.lines)
+    if (line.paraStart) out.add(line.para?.align ?? line.align ?? 'left')
 }
 
 /** Same collection across a node's text bodies (group children, all table cells). */
@@ -550,9 +525,17 @@ export function App() {
   // The clipboard is app-wide (copies land from other windows) and external content counts too
   useEffect(() => {
     const probe = () => void window.slidesApi.clipboardProbe().then(setHasClipboard)
+    // text is in the clipboard only once the event that puts it there is over
+    const copied = () => void setTimeout(probe)
     probe()
     window.addEventListener('focus', probe)
-    return () => window.removeEventListener('focus', probe)
+    window.addEventListener('copy', copied)
+    window.addEventListener('cut', copied)
+    return () => {
+      window.removeEventListener('focus', probe)
+      window.removeEventListener('copy', copied)
+      window.removeEventListener('cut', copied)
+    }
   }, [])
   const [showAnimPane, setShowAnimPane] = useState(false)
   const [showSelPane, setShowSelPane] = useState(false)
@@ -600,7 +583,7 @@ export function App() {
   const [showRuler, setShowRuler] = useState(false)
   const [showGrid, setShowGrid] = useState(false)
   const [showGuides, setShowGuides] = useState(false)
-  const [formatSizeNonce, setFormatSizeNonce] = useState(0)
+  const [formatRequest, setFormatRequest] = useState<'size' | 'textbox' | null>(null)
   // Draggable guides (pos = 0..1 relative to page width/height); persisted to localStorage by document path
   const [guides, setGuides] = useState<Array<{ axis: 'v' | 'h'; pos: number }>>([
     { axis: 'v', pos: 0.5 },
@@ -674,7 +657,6 @@ export function App() {
   const [linkDialog, setLinkDialog] = useState<LinkDialogState | null>(null)
   const [redactDialog, setRedactDialog] = useState<RedactDialogState | null>(null)
   const [hfDialog, setHfDialog] = useState<HfDialogState | null>(null)
-  const [eqDialogOpen, setEqDialogOpen] = useState(false)
   const [zoomDialog, setZoomDialog] = useState<zoomActions.ZoomMode | null>(null)
   /** Design › Slide Size › Custom Size… open, with the deck size it opened on */
   const [slideSizeDialog, setSlideSizeDialog] = useState<{ cx: number; cy: number } | null>(null)
@@ -842,7 +824,7 @@ export function App() {
 
   // ── Stage rulers (PowerPoint-style fixed chrome outside the zoomed canvas) ──
   /** ruler unit follows the UI language: imperial for English, metric elsewhere */
-  const rulerUnit: RulerUnit = lang === 'en' ? 'in' : 'cm'
+  const rulerUnit: RulerUnit = useMeasurementUnit()
   /** where slide coordinate 0 falls, in px relative to the stage viewport
    * (= ruler-local px, since each ruler strip is flush with .stage-wrap) */
   const [rulerOrigin, setRulerOrigin] = useState<{ x: number; y: number } | null>(null)
@@ -1257,7 +1239,7 @@ export function App() {
     // Preserve native undo while typing. The cleared AI composer explicitly yields to deck undo.
     const target = document.activeElement as HTMLElement | null
     if (editing || (isTextUndoTarget(target) && !shouldRouteHistoryToDeck(target))) {
-      document.execCommand('undo')
+      if (!stepEditHistory(-1)) document.execCommand('undo')
       return
     }
     const { current, slide } = ctxRef.current
@@ -1267,7 +1249,7 @@ export function App() {
   const redo = useCallback(async () => {
     const target = document.activeElement as HTMLElement | null
     if (editing || (isTextUndoTarget(target) && !shouldRouteHistoryToDeck(target))) {
-      document.execCommand('redo')
+      if (!stepEditHistory(1)) document.execCommand('redo')
       return
     }
     const { current, slide } = ctxRef.current
@@ -1921,10 +1903,6 @@ export function App() {
       insertActions.applyHf(ctxRef.current, opts),
     [],
   )
-  const insertEquation = useCallback(
-    (text: string) => insertActions.insertEquation(ctxRef.current, text),
-    [],
-  )
   const insertMediaFile = useCallback(
     (kind: 'video' | 'audio') => insertActions.insertMediaFile(ctxRef.current, kind),
     [],
@@ -2026,13 +2004,13 @@ export function App() {
   }, [])
 
   /** Open the format pane (Home ribbon toggle / element context menu); never auto-opens on selection */
-  const openFormat = useCallback((section?: 'size') => {
+  const openFormat = useCallback((section?: 'size' | 'textbox') => {
     setShowFormat(true)
     setShowBgFormat(false)
     setShowAnimPane(false)
     setShowComments(false)
     setShowSelPane(false)
-    if (section === 'size') setFormatSizeNonce((n) => n + 1)
+    if (section) setFormatRequest(section)
   }, [])
 
   // ── Slide show tab (show-actions.ts): start show / presenter view / hide slide ──
@@ -2963,10 +2941,12 @@ export function App() {
   )
 
   // Text / element styling (style-actions.ts)
+  const textRefreshRef = useRef<(() => void) | null>(null)
   const onFormat = useCallback((cmd: FormatCmd) => {
     if (cmd === 'fontSizeUp' || cmd === 'fontSizeDown')
       styleActions.onGrowShrinkFont(ctxRef.current, cmd)
     else styleActions.onFormat(cmd)
+    textRefreshRef.current?.()
   }, [])
   const onFontFamily = useCallback(
     (family: string) => styleActions.onFontFamily(ctxRef.current, family),
@@ -2975,7 +2955,7 @@ export function App() {
   const onFontSize = useCallback((pt: number) => styleActions.onFontSize(ctxRef.current, pt), [])
 
   // While editing, track font and size at the caret/selection (ribbon font group display)
-  const [selFont, setSelFont] = useState<{ family: string; sizePt: number } | null>(null)
+  const [selFont, setSelFont] = useState<FontStatus | null>(null)
   // Paragraph alignment at the editing caret/selection (overlay DOM); null outside editing
   const [selAlign, setSelAlign] = useState<ParaAlign | null>(null)
   // Effective base direction at the editing caret/selection; null outside editing / mixed
@@ -2994,31 +2974,22 @@ export function App() {
       if (!el?.isContentEditable) return
       setSelAlign(liveAlign() ?? null)
       setSelRtl(liveRtl() ?? null)
-      const cs = window.getComputedStyle(el)
-      // Prefer the model font name baked into the run container (data-font) when the display font
-      // is unchanged; the computed style may be a fallback/substitution product (e.g. Arial for DengXian)
-      const container = el.closest('[data-display-font]') as HTMLElement | null
-      const displayed = firstFontFamily(cs.fontFamily)
-      const family =
-        container?.dataset.font &&
-        container.dataset.displayFont?.toLowerCase() === displayed.toLowerCase()
-          ? container.dataset.font
-          : displayed
-      // The editor DOM is in viewport px (including scale/autofit fontScale); divide by norm to get model pt
-      const root = el.closest('[contenteditable="true"]') as HTMLElement | null
-      const norm = parseFloat(root?.dataset.norm ?? '') || 1
-      const sizePt = Math.round(((parseFloat(cs.fontSize) * 72) / (96 * norm)) * 2) / 2
-      setSelFont((v) => (v && v.family === family && v.sizePt === sizePt ? v : { family, sizePt }))
+      const font = selectionFont()
+      setSelFont((v) => (JSON.stringify(v) === JSON.stringify(font) ? v : font))
     }
     update()
     document.addEventListener('selectionchange', update)
     return () => document.removeEventListener('selectionchange', update)
   }, [inTextEdit])
 
-  const onTextColor = useCallback((hex: string) => {
-    document.execCommand('styleWithCSS', false, 'true')
-    document.execCommand('foreColor', false, hex)
-  }, [])
+  const onTextColor = useCallback(
+    (hex: string) =>
+      formatAtCaret(() => {
+        document.execCommand('styleWithCSS', false, 'true')
+        document.execCommand('foreColor', false, hex)
+      }),
+    [],
+  )
 
   const onAlign = useCallback((align: ParaAlign) => {
     styleActions.onAlign(ctxRef.current, align)
@@ -3031,7 +3002,6 @@ export function App() {
       styleActions.onTextToggle(ctxRef.current, kind),
     [],
   )
-  const onStrike = useCallback(() => onTextToggle('strike'), [onTextToggle])
   const onElementTextColor = useCallback(
     (hex: string) => styleActions.onElementTextColor(ctxRef.current, hex),
     [],
@@ -3218,58 +3188,25 @@ export function App() {
   const hasTextSelection = useMemo(
     () =>
       selectedIds.some((id) => {
-        const n = slide?.nodes.find((x) => x.sourceId === id)
-        return !!n && (n.type === 'shape' || n.type === 'text' || n.type === 'table')
+        const n = findNodeCtx(id)?.node
+        if (n?.type === 'group') return textOf(n).length > 0
+        return n?.type === 'shape' || n?.type === 'text' || n?.type === 'table'
       }),
-    [selectedIds, slide],
+    [selectedIds, findNodeCtx],
   )
 
-  const lastFontRef = useRef<{ family: string; sizePt: number; sizeMixed?: boolean } | null>(null)
+  const lastFontRef = useRef<FontStatus | null>(null)
   const fontStatus = useMemo(() => {
-    let st: { family: string; sizePt: number; sizeMixed?: boolean } | null = null
-    if (inTextEdit) {
-      st = selFont
-    } else if (tableSelection && tableSelection.cells.length > 0 && slide) {
-      const tbl = slide.nodes.find((n) => n.sourceId === tableSelection.sourceId)
-      if (tbl?.type === 'table') {
-        const runs: Array<{ family: string; sizePt: number }> = []
-        const selCells = tbl.cells.filter((c) =>
-          tableSelection.cells.some((s) => s.row === c.row && s.col === c.col),
-        )
-        collectFontRuns({ ...tbl, cells: selCells }, slide.scale ?? 1, runs)
-        if (runs.length) {
-          const families = new Set(runs.map((r) => r.family))
-          const sizes = runs.map((r) => r.sizePt)
-          const minSize = Math.min(...sizes)
-          st = {
-            family: families.size === 1 ? runs[0]!.family : '',
-            sizePt: minSize,
-            sizeMixed: sizes.some((s) => s !== minSize),
-          }
-        }
-      }
-    } else if (selectedIds.length) {
-      const runs: Array<{ family: string; sizePt: number }> = []
-      for (const n of slide?.nodes ?? []) {
-        if (selectedIds.includes(n.sourceId)) collectFontRuns(n, slide?.scale ?? 1, runs)
-      }
-      if (runs.length) {
-        const families = new Set(runs.map((r) => r.family))
-        const sizes = runs.map((r) => r.sizePt)
-        const minSize = Math.min(...sizes)
-        st = {
-          family: families.size === 1 ? runs[0]!.family : '',
-          sizePt: minSize,
-          sizeMixed: sizes.some((s) => s !== minSize),
-        }
-      } else {
-        st = lastFontRef.current // Textless elements like pictures/charts: keep the last value
-      }
-    }
-    if (!st && defaultFont) st = { family: defaultFont, sizePt: 18 }
+    let st: FontStatus | null = null
+    if (inTextEdit) st = selFont
+    else if (selectedIds.length)
+      st =
+        fontStatusOf(pickedText({ selectedIds, findNodeCtx, tableSelection }), slide?.scale ?? 1) ??
+        lastFontRef.current // Textless elements like pictures/charts: keep the last value
+    if (!st && defaultFont) st = { family: defaultFont, sizePt: 18, sizeMixed: false }
     if (st) lastFontRef.current = st
     return st
-  }, [inTextEdit, selFont, tableSelection, selectedIds, slide, defaultFont])
+  }, [inTextEdit, selFont, tableSelection, selectedIds, slide, defaultFont, findNodeCtx])
 
   // Current bullet char for the ribbon bullet gallery highlight: '' = no bullet
   // (None tile), a glyph = its preset tile, null = mixed/unknown (no highlight)
@@ -3360,6 +3297,17 @@ export function App() {
     return found.size === 1 ? [...found][0]! : null
   }, [inTextEdit, selRtl, tableSelection, selectedIds, findNodeCtx])
 
+  const openTextOptions = useCallback(() => openFormat('textbox'), [openFormat])
+  const notesField = useFieldAutocorrect()
+  const textTools = useTextTools({
+    ctxRef,
+    view: { selectedIds, findNodeCtx, tableSelection, editing, editingCell },
+    font: fontStatus,
+    align: curAlign,
+    openTextOptions,
+  })
+  textRefreshRef.current = textTools.refresh
+
   // Refresh the action-module context every render so extracted actions never see stale state
   ctxRef.current = {
     slides,
@@ -3433,7 +3381,6 @@ export function App() {
     redactDialog,
     setRedactDialog,
     setHfDialog,
-    setEqDialogOpen,
     setChartDataDialogInit,
     setChartDataDialogOpen,
     setFindOpen,
@@ -3463,6 +3410,7 @@ export function App() {
     onTransform,
     openBgFormat,
     openFormat,
+    textDialogs: textTools.ribbon,
     newComment: () => openComments(true),
     openChangeShape: (targetId, x, y) => setShapeGalleryAt({ targetId, x, y }),
   }
@@ -3654,16 +3602,15 @@ export function App() {
         hasSelection={selectedIds.length > 0}
         hasTextSelection={hasTextSelection}
         canPaste={hasClipboard}
-        onCopy={() => void copySelected()}
-        onCut={() => void cutSelected()}
-        onPaste={() => void pasteClipboard()}
+        onCopy={() => clipboardActions.clipText(ctxRef.current, 'copy') || void copySelected()}
+        onCut={() => clipboardActions.clipText(ctxRef.current, 'cut') || void cutSelected()}
+        onPaste={() => clipboardActions.clipText(ctxRef.current, 'paste') || void pasteClipboard()}
         hasBrushFormat={brushFormat !== null}
         brushMode={brushMode}
         onFormatBrushClick={onFormatBrushClick}
         onFormatBrushDoubleClick={onFormatBrushDoubleClick}
         onTextColor={onTextColor}
         onAlign={onAlign}
-        onStrike={onStrike}
         onTextToggle={onTextToggle}
         onElementTextColor={onElementTextColor}
         onFindReplace={() => setFindOpen(true)}
@@ -3682,6 +3629,7 @@ export function App() {
         onDirection={onDirection}
         curBulletChar={curBulletChar}
         curAlign={curAlign}
+        text={textTools.ribbon}
         curRtl={curRtl}
         curFontFamily={fontStatus?.family ?? null}
         curFontSizePt={fontStatus?.sizePt ?? null}
@@ -3740,7 +3688,6 @@ export function App() {
         slideCount={slides.length}
         currentSlide={current}
         onOpenHeaderFooter={() => void openHeaderFooter()}
-        onOpenEquation={() => setEqDialogOpen(true)}
         onInsertMedia={(kind) => void insertMediaFile(kind)}
         onInsertModel3d={() => void insertModel3dFile()}
         recording={recording}
@@ -4537,6 +4484,7 @@ export function App() {
                                     : (paragraphs) => void nextPlaceholder(paragraphs)
                                 }
                                 onFollowLink={followRunLink}
+                                onEditEquation={textTools.editEquation}
                                 frameColor={selectionChromeColor(slide, images, editNode.box)}
                                 zoom={zoom}
                                 onContextMenu={onTextContextMenu}
@@ -4614,6 +4562,7 @@ export function App() {
                                   )
                                 }}
                                 onFollowLink={followRunLink}
+                                onEditEquation={textTools.editEquation}
                                 frameColor={selectionChromeColor(slide, images, cellEditNode.box)}
                                 zoom={zoom}
                                 onContextMenu={onTextContextMenu}
@@ -4731,6 +4680,7 @@ export function App() {
                         onMouseDown={(e) => startNotesDrag(e, notesHeight)}
                       />
                       <textarea
+                        ref={notesField}
                         value={notesText}
                         placeholder={
                           notesHeight < 60 ? t('appNotesClickToAdd') : t('appNotesPlaceholder')
@@ -4754,8 +4704,8 @@ export function App() {
                     viewScale={slide?.scale}
                     slideSizePx={slide ? { w: slide.widthPx, h: slide.heightPx } : undefined}
                     onTransform={onTransform}
-                    sizeRequest={formatSizeNonce}
-                    onSizeRequestDone={() => setFormatSizeNonce(0)}
+                    request={formatRequest}
+                    onRequestDone={() => setFormatRequest(null)}
                     onFill={(id, fill) => void onFill(id, fill)}
                     onImageFill={(id) =>
                       void window.slidesApi
@@ -5035,12 +4985,7 @@ export function App() {
           onClose={() => setHfDialog(null)}
         />
       )}
-      {eqDialogOpen && (
-        <EquationDialog
-          onInsert={(text) => void insertEquation(text)}
-          onClose={() => setEqDialogOpen(false)}
-        />
-      )}
+      {textTools.dialogs}
       {zoomDialog && (
         <ZoomDialog
           mode={zoomDialog}

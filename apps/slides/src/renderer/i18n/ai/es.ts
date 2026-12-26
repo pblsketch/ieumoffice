@@ -22,6 +22,7 @@ export const es = {
   aiFactCheckPrompt:
     'Verifica los datos de esta presentación: comprueba cifras, fechas, nombres y afirmaciones, y señala y corrige los errores',
   aiImageBtn: 'Imagen IA',
+  aiTools: 'Herramientas de IA',
   aiImagePrompt:
     'Genera una imagen acorde con el contenido de esta diapositiva e insértala en un lugar adecuado',
   aiBeautifyBtn: 'Diseño IA',

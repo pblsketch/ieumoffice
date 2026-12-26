@@ -60,8 +60,14 @@ describe('tableStructure count', () => {
 })
 
 describe('setFont on picked cells', () => {
+  /** The cells whose own text says bold: the header row is bold by the table's style */
   const bolds = () =>
-    table().rows.map((row) => row.map((c) => !!c.text?.paragraphs[0]?.runs[0]?.bold))
+    table().rows.map((row) =>
+      row.map((c) => {
+        const run = c.text?.paragraphs[0]?.runs[0]
+        return !!run?.bold && !run.boldImplicit
+      }),
+    )
 
   beforeEach(() => {
     const r = runTxn(opened, {

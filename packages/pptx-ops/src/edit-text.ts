@@ -8,9 +8,11 @@
  * (letterSpacing/field/outline, and hyperlinks whose rId didn't resolve).
  */
 import {
+  FONT_SLOTS,
   encodeRunLink,
+  marginAtLevel,
   schemeClrNodeXml,
-  setRunEaFont,
+  setRunFace,
   setRunLang,
   tagWrittenRuns,
   textScriptChanged,
@@ -162,7 +164,10 @@ export function applyEditParagraphs(
         ) {
           return { ...oldRun }
         }
-        const recolored = r.color != null && hex6(r.color) !== hex6(oldRun?.color)
+        // text whose colour nothing in the deck states is drawn black, and comes back so
+        const recolored =
+          r.color != null &&
+          hex6(r.color) !== hex6(oldRun ? (oldRun.color ?? '#000000') : undefined)
         const merged = {
           ...oldRun,
           text: r.text,
@@ -337,12 +342,9 @@ export function applyEditParagraphs(
         if (r.lang && r.lang !== oldRun?.lang) setRunLang(merged as TextRun, r.lang)
         if (r.noProof !== undefined && r.noProof !== (oldRun?.noProof ?? false))
           merged.noProof = r.noProof
-        if (r.eaFont && r.eaFont !== oldRun?.eaFont) {
-          setRunEaFont(
-            merged as TextRun,
-            r.eaFont,
-            r.fontFamily != null && fontKey(r.fontFamily) !== fontKey(oldRun?.fontFamily),
-          )
+        for (const slot of FONT_SLOTS) {
+          const face = r[slot]
+          if (face && face !== oldRun?.[slot]) setRunFace(merged as TextRun, slot, face)
         }
         // Hyperlink (r.link === undefined keeps the old link — see EditRun.link): the DOM
         // round-trips resolvable links, so compare against the resolved old value; a link the
@@ -386,7 +388,7 @@ export function applyEditParagraphs(
         if (merged.paraMark && (merged.text || looksOther(merged, oldRun!))) delete merged.paraMark
         return merged
       }),
-      align: p.align ?? oldPara?.align,
+      align: p.align ? (p.align === 'dist' ? 'justify' : p.align) : oldPara?.align,
       // Indent level: returned by the editor after Tab adjustment; 0 resets to the default
       // (lvl attribute removed). For a paragraph with its own bullet (explicit marL + hanging
       // indent), the left indent steps with the level; inherited indents are re-resolved by
@@ -395,15 +397,20 @@ export function applyEditParagraphs(
         ? {
             level: p.level || undefined,
             ...(oldPara?.pPrExplicit?.marL && oldPara.indent != null && oldPara.indent < 0
-              ? { marL: -oldPara.indent * (p.level + 1) }
+              ? { marL: marginAtLevel(oldPara.marL ?? 0, oldPara.level ?? 0, p.level) }
               : {}),
           }
         : {}),
       // Only mark alignment explicit on a real change (the editor always returns the computed
       // display value; untouched paragraphs keep inheriting)
-      ...(p.align != null && oldPara && p.align !== oldPara.align
-        ? { pPrExplicit: { ...oldPara.pPrExplicit, align: true }, justifyKind: undefined }
-        : {}),
+      ...(p.align != null && oldPara && p.align !== shownAlign(oldPara)
+        ? {
+            pPrExplicit: { ...oldPara.pPrExplicit, align: true },
+            justifyKind: p.align === 'dist' ? ('dist' as const) : undefined,
+          }
+        : p.align === 'dist' && !oldPara
+          ? { justifyKind: 'dist' as const }
+          : {}),
     }
     tagWrittenRuns(
       next.runs,
@@ -413,6 +420,10 @@ export function applyEditParagraphs(
     return next
   })
 }
+
+/** The alignment the editor shows a paragraph with: of the kinds of justified text, Distributed is its own */
+const shownAlign = (p: Paragraph): EditParagraph['align'] =>
+  p.align === 'justify' && p.justifyKind === 'dist' ? 'dist' : p.align
 
 /** Engine patch plus the picture-bullet source the op layer lands as a media part first */
 export type EditParagraphFormatPatch = ParagraphFormatPatch & {
@@ -454,6 +465,9 @@ export function collectParagraphFormatPatches(
       ...(p.spaceBeforePt != null ? { spaceBeforePt: p.spaceBeforePt } : {}),
       ...(p.spaceAfterPt != null ? { spaceAfterPt: p.spaceAfterPt } : {}),
       ...(p.rtl != null ? { rtl: p.rtl } : {}),
+      ...(p.eaLnBrk != null ? { eaLnBrk: p.eaLnBrk } : {}),
+      ...(p.latinLnBrk != null ? { latinLnBrk: p.latinLnBrk } : {}),
+      ...(p.hangingPunct != null ? { hangingPunct: p.hangingPunct } : {}),
     }
     if (Object.keys(patch).length) out.push({ index: i, patch })
   })

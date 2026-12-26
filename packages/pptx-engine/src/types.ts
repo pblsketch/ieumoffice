@@ -193,12 +193,12 @@ export interface TextRun {
   underlineExplicitNone?: boolean
   /** Underline colour from <a:uFill><a:solidFill> (absent = the underline follows the text colour) */
   underlineColor?: ResolvedColor
-  /** The underline colour or the East Asian face was set this session: the patch path writes
-   *  the a:uFill / a:ea child, which it otherwise leaves as the file has it */
+  /** The underline colour or the face of one script was set this session: the patch path writes the
+   *  a:uFill / a:latin / a:ea / a:cs child, which it otherwise leaves as the file has it */
   underlineColorDirty?: boolean
-  eaFontDirty?: boolean
-  /** With eaFontDirty: the Latin face changed in the same step and is written first */
   latinFontDirty?: boolean
+  eaFontDirty?: boolean
+  csFontDirty?: boolean
   /**
    * Withheld from the model: `label` is the only part a model ever sees, in
    * place of this run's words. The words themselves stay in the document and in
@@ -387,6 +387,8 @@ export interface ParagraphDefaultRunProps {
 
 export interface Paragraph {
   runs: TextRun[]
+  /** The paragraph mark (<a:endParaRPr>) after a soft break at the end: the line there is as high as it */
+  endMark?: TextRun
   /** Which paragraph of the element's XML it came from (text-source.ts) */
   src?: number
   align?: TextAlign
@@ -544,6 +546,10 @@ export interface PPrDirty {
   rtl?: boolean
   /** marL + indent as a pair (bullet indent linkage) */
   indents?: boolean
+  /** The line-break switches of the paragraph (Paragraph > Asian Typography) */
+  eaLnBrk?: boolean
+  latinLnBrk?: boolean
+  hangingPunct?: boolean
   /** Restrict the patch to these paragraph indices; absent = all paragraphs */
   paraIndices?: number[]
 }

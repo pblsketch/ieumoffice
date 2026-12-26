@@ -410,7 +410,11 @@ function parseShapeFragment(
     // a bare a14:m: PowerPoint never writes it, but the equation would otherwise
     // disappear from the paragraph (and from a table cell's text) on parse
     .replace(BARE_MATH_RE, mathBlockAsRun)
-    .replace(/<a:br\b[^>]*\/>|<a:br\b[\s\S]*?<\/a:br>/g, '<a:r><a:t>\n</a:t></a:r>')
+    // its own properties go along: they set how high a line with nothing but the break is
+    .replace(
+      /<a:br\b[^>]*\/>|<a:br\b[^>]*>([\s\S]*?)<\/a:br>/g,
+      (_all, rPr: string = '') => `<a:r>${rPr}<a:t>\n</a:t></a:r>`,
+    )
     .replace(/<a:fld\b/g, '<a:r')
     .replace(/<\/a:fld>/g, '</a:r>')
   if (sp.name === 'p:grpSp' && groupExceedsBudget(fragXml)) {
@@ -4124,7 +4128,9 @@ function parseParagraph(
   // A field with no cached text (<a:fld type="slidenum"> straight from the layout,
   // never opened in PowerPoint) is not empty: its value is substituted at render time.
   // Without a mark it goes on in the style the paragraph before ends in (PowerPoint for Windows).
-  const endPr = p['a:endParaRPr']
+  // One that states nothing is still a mark; the reader hands it over as an empty string.
+  const stated = p['a:endParaRPr']
+  const endPr = stated === '' ? {} : stated
   const empty = runs.every((r) => !r.text && !r.field && !r.rawXml)
   const mark =
     endPr && typeof endPr === 'object'
@@ -4134,6 +4140,8 @@ function parseParagraph(
         : undefined
   if (empty && mark) runs.splice(0, runs.length, mark)
   ends.run = mark ?? runs[runs.length - 1]
+  // after a break at the end there is one more line, as high as the paragraph mark says
+  const endMark = endPr && runs.at(-1)?.text === '\n' ? mark : undefined
 
   // Line spacing: spcPct (%) or spcPts (absolute pt); space before/after: spcPts / spcPct (as % of single line height).
   // An explicit node overrides wholesale; otherwise inherited from the lstStyle/placeholder/master txStyles chain
@@ -4286,6 +4294,7 @@ function parseParagraph(
     ...(dflt?.defTabSz != null ? { defTabSz: dflt.defTabSz } : {}),
     ...tabs,
     ...(defRPr ? { defRPr } : {}),
+    ...(endMark ? { endMark } : {}),
   }
 }
 

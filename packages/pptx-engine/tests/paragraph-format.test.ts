@@ -285,6 +285,53 @@ describe('paragraph direction rtl', () => {
   })
 })
 
+// Measured in PowerPoint for Windows
+describe('how far a list hangs', () => {
+  const format = (pPr: string, patch: Parameters<typeof setElementParagraphFormat>[2]) => {
+    const { slide, el } = parseOne(`<a:bodyPr/><a:p>${pPr}<a:r><a:t>x</a:t></a:r></a:p>`)
+    setElementParagraphFormat(slide, el.id, patch)
+    const { marL, indent } = el.text!.paragraphs[0]!
+    return [marL, indent]
+  }
+
+  it('hangs a number further than a bullet, and a Roman one further still', () => {
+    expect(format('', { bullet: 'char' })).toEqual([285750, -285750])
+    expect(format('', { bullet: 'number' })).toEqual([342900, -342900])
+    expect(format('', { bullet: 'number', numType: 'romanUcPeriod' })).toEqual([400050, -400050])
+  })
+
+  it('hangs from where the text of the level starts, and leaves it there once taken off', () => {
+    const second = '<a:pPr marL="457200" lvl="1"/>'
+    expect(format(second, { bullet: 'char' })).toEqual([742950, -285750])
+    const listed =
+      '<a:pPr marL="800100" lvl="1" indent="-342900"><a:buAutoNum type="arabicPeriod"/></a:pPr>'
+    expect(format(listed, { bullet: 'none' })).toEqual([457200, 0])
+  })
+
+  it('draws a new bullet in a font of its own', () => {
+    const { slide, el } = parseOne('<a:bodyPr/><a:p><a:r><a:t>x</a:t></a:r></a:p>')
+    setElementParagraphFormat(slide, el.id, { bullet: 'char' })
+    expect(patchedElementXml(el)).toContain('<a:buFont typeface="Arial"/><a:buChar char="\u2022"/>')
+  })
+})
+
+describe('Paragraph > Asian Typography and Distributed', () => {
+  it('writes the switches and dist, and takes dist off for another alignment', () => {
+    const { slide, el } = parseOne('<a:bodyPr/><a:p><a:r><a:t>x</a:t></a:r></a:p>')
+    setElementParagraphFormat(slide, el.id, {
+      align: 'dist',
+      eaLnBrk: false,
+      latinLnBrk: true,
+      hangingPunct: false,
+    })
+    const out = patchedElementXml(el)
+    for (const attr of ['algn="dist"', 'eaLnBrk="0"', 'latinLnBrk="1"', 'hangingPunct="0"'])
+      expect(out).toContain(attr)
+    setElementParagraphFormat(slide, el.id, { align: 'justify' })
+    expect(patchedElementXml(el)).toContain('algn="just"')
+  })
+})
+
 describe('multi-level indentation indentDelta', () => {
   it('bounds imported paragraph levels before numbering layout', () => {
     const { el } = parseOne(
@@ -302,7 +349,7 @@ describe('multi-level indentation indentDelta', () => {
     setElementParagraphFormat(slide, el.id, { indentDelta: 1 })
     const out = patchedElementXml(el)
     expect(out).toContain('lvl="1"')
-    expect(out).toContain('marL="571500"') // 285750 * (1+1)
+    expect(out).toContain('marL="742950"') // half an inch more, as PowerPoint writes it
     setElementParagraphFormat(slide, el.id, { indentDelta: -1 })
     const out2 = patchedElementXml(el)
     expect(out2).not.toContain('lvl=')

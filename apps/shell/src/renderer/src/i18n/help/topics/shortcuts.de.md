@@ -343,6 +343,7 @@ Diese Befehle wirken auf den Text einer ausgewählten Form oder auf den Absatz a
 | Fett                                                        | ⌘B    | Ctrl+B          |
 | Kursiv                                                      | ⌘I    | Ctrl+I          |
 | Unterstrichen                                               | ⌘U    | Ctrl+U          |
+| Dialog „Schriftart“ öffnen                                  | ⌘T    | Ctrl+T          |
 | Linksbündig                                                 | ⌘L    | Ctrl+L          |
 | Zentriert                                                   | ⌘E    | Ctrl+E          |
 | Rechtsbündig                                                | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ Die Tasten der Größenliste verstehen auch die Tasten . und , mit gedrückter U
 | Ausschneiden                                               | ⌘X          | Ctrl+X             |
 | Einfügen                                                   | ⌘V          | Ctrl+V             |
 | Nur Formatierung einfügen                                  | ⇧⌘V         | Ctrl+Shift+V       |
+| Inhalte einfügen                                           | ⌃⌘V         | Ctrl+Alt+V         |
 | Nur Formatierung kopieren (mit ausgewählten Formen)        | ⇧⌘C         | Ctrl+Shift+C       |
 | An Ort und Stelle duplizieren (mit ausgewählten Formen)    | ⌘D          | Ctrl+D             |
 | Auswahl gruppieren (mit ausgewählten Formen)               | ⌘G          | Ctrl+G             |

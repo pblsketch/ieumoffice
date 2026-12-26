@@ -96,7 +96,8 @@ describe('format painter: extract', () => {
                   text: 'Hello',
                   fontFamily: 'Fallback Sans',
                   srcFontFamily: 'Pretendard',
-                  // 24pt × 96/72 × scale 2 × fontScale 0.5 = 32px
+                  // 24pt drawn at half of it: 12 × 96/72 × scale 2
+                  sizePt: 24,
                   fontSizePx: 32,
                   color: '#123456FF',
                   bold: true,

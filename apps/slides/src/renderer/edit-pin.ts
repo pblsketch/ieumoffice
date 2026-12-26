@@ -116,6 +116,13 @@ const HANG = 0.8
 /** `origin` = the top left of the content area the lines are measured from. */
 function levelMiss(origin: { x: number; y: number }): Miss {
   return ({ run }, at) => {
+    // an equation is the picture of it, which stands on the baseline by its own height
+    if (run.equation) {
+      return {
+        x: origin.x + run.x - at.left,
+        y: origin.y + run.baselineY - (run.ascentPx ?? 0) - at.top,
+      }
+    }
     const family = displayFontFamily(run.fontFamily)
     const drop = konvaBaselineDrop(family, run.fontSizePx, run.bold, run.italic)
     return {

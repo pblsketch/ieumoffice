@@ -222,6 +222,12 @@ export interface EditTextOp {
  * Change font/size directly on a selected element (not in text-editing mode): applies to all of
  * the element's text runs (text/shape/table; like changing font on a selected shape in PowerPoint).
  */
+/** One object an edit reaches: top-level, or a member, at any depth, of the top-level group named */
+export interface ElementTarget {
+  sourceId: string
+  groupId?: string
+}
+
 export interface SetElementFontOp {
   slideIndex: number
   sourceIds: string[]
@@ -238,8 +244,26 @@ export interface SetElementFontOp {
   color?: string
   /** Text highlight #RRGGBB; null removes it */
   highlight?: string | null
+  /** Character casing; 'none' overrides an inherited one */
+  cap?: 'none' | 'small' | 'all'
   /** Character spacing in points; null or 0 = normal */
   letterSpacingPt?: number | null
+  /** kerning threshold in points; 0 turns kerning off */
+  kernPt?: number
+  /** Underline style (a:rPr u value) and colour (null = the text's own) */
+  underlineStyle?: string
+  underlineColor?: string | null
+  strikeStyle?: 'sngStrike' | 'dblStrike'
+  /** Superscript / subscript offset in percent (0 = neither) */
+  baselinePct?: number
+  /** The face of one kind of script (a:latin, a:ea, a:cs), leaving the others; `fontFamily` sets all */
+  latinFontFamily?: string
+  eaFontFamily?: string
+  csFontFamily?: string
+  /** members of selected groups, changed in the same undo step as `sourceIds` */
+  members?: Array<Required<ElementTarget>>
+  /** a single table in sourceIds: only these cells */
+  cells?: Array<{ row: number; col: number }>
   /** In-group editing: all sourceIds are direct children of that group */
   groupId?: string
 }
@@ -262,6 +286,10 @@ export interface SetTextLanguageOp {
 export interface SetElementParagraphFormatOp {
   slideIndex: number
   sourceIds: string[]
+  /** members of selected groups, changed in the same undo step as `sourceIds` */
+  members?: Array<Required<ElementTarget>>
+  /** a single table in sourceIds: only these cells */
+  cells?: Array<{ row: number; col: number }>
   /** 'char' bullet dot / 'number' numbered / 'blip' picture / 'none' explicitly none */
   bullet?: 'char' | 'number' | 'blip' | 'none'
   /** Custom bullet character (with bullet: 'char'; defaults to '•') */
@@ -282,16 +310,32 @@ export interface SetElementParagraphFormatOp {
   bulletColor?: string
   /** Line spacing (%, 100 = single) */
   lineSpacingPct?: number
+  /** Exact line spacing (pt); the left margin and the first line's indent (EMU) */
+  lineSpacingPt?: number
+  marLEmu?: number
+  indentEmu?: number
   /** Space before / after (pt) */
   spaceBeforePt?: number
   spaceAfterPt?: number
-  align?: 'left' | 'center' | 'right' | 'justify'
+  /** 'dist': justified to the last line too, letter by letter */
+  align?: 'left' | 'center' | 'right' | 'justify' | 'dist'
   /** Paragraph base direction (false = explicit LTR) */
   rtl?: boolean
+  /** Paragraph > Asian Typography: line-start and line-end rules, breaks inside a word, marks hung past the edge */
+  eaLnBrk?: boolean
+  latinLnBrk?: boolean
+  hangingPunct?: boolean
   /** Indent level increment/decrement (multi-level lists; applies to all paragraphs) */
   indentDelta?: 1 | -1
   /** In-group editing: all sourceIds are direct children of that group */
   groupId?: string
+}
+
+/** Home > Replace > Replace Fonts: one font of the deck swapped for another, everywhere */
+export interface ReplaceFontOp {
+  from: string
+  to: string
+  fitWidthPx: number
 }
 
 /** Whole-picture opacity (0..1; 1 = opaque, clears the marker). */
@@ -394,6 +438,24 @@ export interface FindReplaceOp {
 export type InsertKind = 'textbox' | (string & {})
 
 /** Add-element intent: pixel coordinates (relative to the fitWidth viewport); the main process converts back to EMU. */
+export interface InsertEquationOp {
+  slideIndex: number
+  latex: string
+  xPx: number
+  yPx: number
+  wPx: number
+  hPx: number
+  fitWidthPx: number
+}
+
+/** One equation in the text of an object: of a member of a group, or of a cell of a table */
+export interface EquationRef extends ElementTarget {
+  slideIndex: number
+  cell?: { row: number; col: number }
+  para: number
+  run: number
+}
+
 export interface AddElementOp {
   slideIndex: number
   kind: InsertKind
@@ -749,6 +811,18 @@ export interface ShapeKey {
   name: string
   /** <p:cNvPr hidden="1">: the element is in the file but never drawn (Selection Pane eye) */
   hidden?: boolean
+}
+
+/** bodyPr / tcPr vert: how the text of a box or a cell runs */
+export type TextVert = 'horz' | 'eaVert' | 'vert' | 'vert270' | 'wordArtVert'
+
+export type NativeClipboardOp = 'cut' | 'copy' | 'paste' | 'pasteAndMatchStyle'
+
+export interface ClipboardContents {
+  /** 'slide' and 'elements' mean the last copy was made in this app */
+  source: 'slide' | 'elements' | 'external'
+  image: boolean
+  text: boolean
 }
 
 /** Overwrite-set the whole page's animation list (add/remove/reorder/param changes all use this). */
@@ -1645,6 +1719,10 @@ export interface SlidesApi {
   setTextAnchor: (op: {
     slideIndex: number
     sourceId: string
+    /** every shape given, in one undo step; `sourceId` is ignored when set */
+    sourceIds?: string[]
+    /** group members, named with their top-level group, in the same undo step */
+    members?: Array<Required<ElementTarget>>
     anchor: 'top' | 'middle' | 'bottom'
   }) => Promise<RenderSlide | null>
   /** Shape/picture effects (shadow / glow / soft edge); null clears an effect */
@@ -1657,16 +1735,28 @@ export interface SlidesApi {
   setTextBodyProps: (op: {
     slideIndex: number
     sourceId: string
+    /** every shape given, in one undo step; `sourceId` is ignored when set */
+    targets?: ElementTarget[]
     props: {
-      vert?: 'horz' | 'eaVert' | 'vert' | 'vert270' | 'wordArtVert'
+      vert?: TextVert
       autofit?: 'none' | 'shrink' | 'resize'
       /** Internal margins (EMU); only the provided sides are written */
       insets?: Partial<{ l: number; t: number; r: number; b: number }>
       wrap?: boolean
+      numCol?: number
+      /** Gap between columns (EMU) */
+      spcCol?: number
     }
   }) => Promise<RenderSlide | null>
-  /** External clipboard content probe (internal/slide = last copy came from this app) */
-  clipboardExternal: () => Promise<
+  /** What a paste could take from the clipboard right now, for Paste Special */
+  clipboardContents: () => Promise<ClipboardContents>
+  /**
+   * External clipboard content probe (internal/slide = last copy came from this app).
+   * `only` reads that one kind whatever else is there, markers of this app included.
+   */
+  clipboardExternal: (
+    only?: 'image' | 'text',
+  ) => Promise<
     | { kind: 'internal' }
     | { kind: 'slide' }
     | { kind: 'image'; base64: string; ext: string }
@@ -1678,6 +1768,10 @@ export interface SlidesApi {
   /** Ungroup; children promoted to top level (coordinates converted), returns the updated page */
   ungroupElement: (op: UngroupElementOp) => Promise<RenderSlide | null>
   addElement: (op: AddElementOp) => Promise<{ slide: RenderSlide; sourceId: string } | null>
+  /** A new equation, typed as LaTeX, in a text box of its own */
+  insertEquation: (op: InsertEquationOp) => Promise<{ slide: RenderSlide; sourceId: string } | null>
+  /** The LaTeX of an equation; null for one this app can show and not write back */
+  equationLatex: (at: EquationRef) => Promise<string | null>
   deleteElement: (op: DeleteElementOp) => Promise<RenderSlide | null>
   /** Multi-selection delete in one undo step */
   deleteElements: (op: DeleteElementsOp) => Promise<RenderSlide | null>
@@ -1726,6 +1820,13 @@ export interface SlidesApi {
   setTableColWidth: (op: SetTableColWidthOp) => Promise<RenderSlide | null>
   setTableRowHeight: (op: SetTableRowHeightOp) => Promise<RenderSlide | null>
   setTableCellAnchor: (op: SetTableCellAnchorOp) => Promise<RenderSlide | null>
+  /** Text direction of the cells given, in one undo step */
+  setTableCellVert: (op: {
+    slideIndex: number
+    sourceId: string
+    cells: Array<{ row: number; col: number }>
+    vert: TextVert
+  }) => Promise<RenderSlide | null>
   editFill: (op: EditFillOp) => Promise<RenderSlide | null>
   editStroke: (op: EditStrokeOp) => Promise<RenderSlide | null>
   /** Mirror selected elements horizontally/vertically */
@@ -1807,6 +1908,9 @@ export interface SlidesApi {
   ) => Promise<{ footer: string | null; slideNum: boolean; date: string | null }>
   /** Apply a theme (color/font scheme + per-page background); returns the reparsed full RenderSlide set, null = no-op, { error } = failed (state rolled back) */
   applyTheme: (op: ApplyThemeOp) => Promise<RenderSlide[] | { error: string } | null>
+  /** The fonts Replace Fonts lists: those the deck's text names */
+  listReplaceableFonts: () => Promise<string[]>
+  replaceFont: (op: ReplaceFontOp) => Promise<RenderSlide[] | { error: string } | null>
   /** Set the transition effect (takes effect in PowerPoint shows of the saved pptx); returns success */
   setTransition: (op: SetTransitionOp) => Promise<boolean>
   /** The current page's transition with its options (echoed on page switch) */
@@ -1871,7 +1975,7 @@ export interface SlidesApi {
   /** Delete a comment; returns the page's updated comment list, null on failure */
   deleteComment: (op: DeleteCommentOp) => Promise<SlideComment[] | null>
   /** System clipboard while text-editing (webContents.cut/copy/paste, for menu command echo) */
-  nativeClipboard: (op: 'cut' | 'copy' | 'paste') => Promise<void>
+  nativeClipboard: (op: NativeClipboardOp) => Promise<void>
   /** Nestable history transaction; all edits between begin/end become one undo step.
       The outermost end registers an AI rollback point and returns its id (null when nothing changed). */
   beginHistoryBatch: () => Promise<boolean>

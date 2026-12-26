@@ -15,6 +15,7 @@ import {
   generateParagraphXml,
   generateRunXml,
   isSoftBreakRun,
+  patchBreak,
   patchParagraphPPrXml,
   patchRun,
   topLevelChildren,
@@ -171,6 +172,8 @@ const parsedAlign = (algn: string | undefined): Paragraph['align'] =>
 
 const asRun = (rPr: string): string => `<a:r>${rPr}<a:t></a:t></a:r>`
 const breakLike = (rPr: string): string => (rPr ? `<a:br>${rPr}</a:br>` : '<a:br/>')
+const patchedRPr = (rPr: string, run: TextRun): string =>
+  firstChild(patchRun(asRun(rPr), run), 'a:rPr')
 /** The mark's properties as a run's, and a run's as the mark's. */
 const markAs = (xml: string, from: string, to: string): string =>
   xml.replace(new RegExp(`^<${from}\\b`), `<${to}`).replace(new RegExp(`</${from}>$`), `</${to}>`)
@@ -184,10 +187,13 @@ function runXml(run: TextRun, source: SourceParagraph[]): string {
       : own?.runs[index!]
   // An equation is its own bytes, with what the model restyled in them
   if (!from || run.rawXml) return generateRunXml(run)
-  if (isSoftBreakRun(run)) return isBreak(from) ? from.xml : breakLike(from.rPr)
+  if (isSoftBreakRun(run))
+    return from.name === 'a:r' && isBreak(from)
+      ? patchRun(from.xml, run)
+      : patchBreak(from.name === 'a:br' ? from.xml : breakLike(from.rPr), run)
   if (run.field) {
     if (from.name !== 'a:fld' || attrOf(OPEN_TAG.exec(from.xml)![0], 'id') !== run.fieldId)
-      return withRPr(generateRunXml(run), firstChild(patchRun(asRun(from.rPr), run), 'a:rPr'))
+      return withRPr(generateRunXml(run), patchedRPr(from.rPr, run))
     return patchRun(from.xml, run)
   }
   const base = from.name === 'a:r' && !isBreak(from) ? from.xml : asRun(from.rPr)
@@ -195,7 +201,7 @@ function runXml(run: TextRun, source: SourceParagraph[]): string {
   return run.text
     .split(/\r\n|\r|\n/)
     .map((text, i, parts) => (text || parts.length === 1 ? patchRun(base, { ...run, text }) : ''))
-    .join(breakLike(from.rPr))
+    .join(breakLike(patchedRPr(from.rPr, run)))
 }
 
 const withRPr = (xml: string, rPr: string): string => {
@@ -211,7 +217,16 @@ function paragraphXml(p: Paragraph, source: SourceParagraph[]): string {
   const pPr = pPrXml(p, from)
   let runs = p.runs.map((r) => runXml(r, source))
   let { end } = from
-  let same = runs.length === from.runs.length && runs.every((x, i) => x === from.runs[i]!.xml)
+  if (end && p.endMark)
+    end = markAs(
+      patchedRPr(markAs(end, 'a:endParaRPr', 'a:rPr'), p.endMark),
+      'a:rPr',
+      'a:endParaRPr',
+    )
+  let same =
+    end === from.end &&
+    runs.length === from.runs.length &&
+    runs.every((x, i) => x === from.runs[i]!.xml)
   if (isBlank(p.runs)) {
     const [run] = p.runs
     if (run!.paraMark && run!.src?.[0] === p.src && run!.src![1] === MARK) {

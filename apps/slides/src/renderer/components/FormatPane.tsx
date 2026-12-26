@@ -515,9 +515,9 @@ interface Props {
     } | null,
   ) => void
   onCollapse: () => void
-  /** Bumped by "Size and Position…": jump to the Size & Properties tab, then report back so the request is one-shot */
-  sizeRequest?: number
-  onSizeRequestDone?: () => void
+  /** "Size and Position…" and the text options of the ribbon: show that part, then report back so the request is one-shot */
+  request?: 'size' | 'textbox' | null
+  onRequestDone?: () => void
   /** Picture: enter crop mode */
   onPictureCrop?: () => void
   /** Picture: enter cutout (background removal) mode */
@@ -803,8 +803,8 @@ export function FormatPane({
   onEffects,
   onStroke,
   onCollapse,
-  sizeRequest,
-  onSizeRequestDone,
+  request,
+  onRequestDone,
   onPictureCrop,
   onPictureCutout,
   pictureCanCutout,
@@ -834,12 +834,13 @@ export function FormatPane({
   const [shapeSub, setShapeSub] = useState<'fill' | 'effects' | 'size'>('fill')
   const [textSub, setTextSub] = useState<'fill' | 'effects' | 'textbox'>('textbox')
   useEffect(() => {
-    if (!sizeRequest) return
-    setPaneTab('shape')
-    setShapeSub('size')
-    onSizeRequestDone?.()
+    if (!request) return
+    setPaneTab(request === 'size' ? 'shape' : 'text')
+    if (request === 'size') setShapeSub('size')
+    else setTextSub('textbox')
+    onRequestDone?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sizeRequest])
+  }, [request])
   // PPT-style collapsible fill / line sections
   const [fillOpen, setFillOpen] = useState(true)
   const [lineOpen, setLineOpen] = useState(true)

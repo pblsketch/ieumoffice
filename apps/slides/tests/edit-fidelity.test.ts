@@ -831,7 +831,13 @@ describe('soft line break <a:br/>: visible in edit mode + preserved on commit + 
     {
       runs: [
         { text: '第一行', fontSize: 18, color: '#112233' },
-        { text: '\n', fontSize: 18 },
+        {
+          text: '\n',
+          fontSize: 18,
+          fontSizeImplicit: true,
+          boldImplicit: true,
+          italicImplicit: true,
+        },
         { text: '第二行', fontSize: 18, color: '#112233' },
       ],
     },
@@ -949,10 +955,11 @@ describe('applyEditParagraphs: font/underline fidelity markers', () => {
     document.body.appendChild(div)
     populateEditorDom(div, layout(jpParas).lines)
     const span = div.querySelector('span[data-src-run="0"]') as HTMLElement
-    span.style.fontFamily = 'Arial, sans-serif' // simulate applySelectionFontFamily output
+    span.style.fontFamily = 'Arial, sans-serif' // what a font picked at the caret leaves
     const out = extractParagraphs(div, 1)
     div.remove()
-    expect(out[0]!.runs[0]!.fontFamily).toBe('Arial')
+    // of a font the PC says nothing about: for every script
+    expect(out[0]!.runs[0]).toMatchObject({ latinFont: 'Arial', eaFont: 'Arial', csFont: 'Arial' })
   })
 
   it('run without explicit font + bold in edit mode does not commit the layout Arial fallback', () => {
@@ -1162,6 +1169,21 @@ describe('text nobody typed into comes back as the file has it', () => {
       expect(next[1]!.runs).toHaveLength(1)
     })
 
+    it('without a mark says nothing of the look of what is typed there', () => {
+      const div = document.createElement('div')
+      populateEditorDom(div, layout([{ runs: [] }]).lines)
+      div.children[0]!.replaceChildren(document.createTextNode('새 글'))
+      expect(applyEditParagraphs([{ runs: [] }], extractParagraphs(div, 1))[0]!.runs).toEqual([
+        expect.objectContaining({ text: '새 글', bold: undefined, italic: undefined }),
+      ])
+      div.innerHTML = '<div data-src-para="0">새 <b>글</b></div>'
+      const typed = extractParagraphs(div, 1)[0]!.runs.map((r) => [r.text, r.bold])
+      expect(typed).toEqual([
+        ['새 ', undefined],
+        ['글', true],
+      ])
+    })
+
     it.each(Object.entries(looks))('%s: gives its look to what is typed there', (_name, look) => {
       const old = blank(look)
       const div = document.createElement('div')
@@ -1241,7 +1263,7 @@ describe('per-paragraph format on the editing selection', () => {
   it('populate marks the original bullet kind per paragraph (toggle-off reference)', () => {
     const div = populate(HEADING_AND_BODY)
     const blocks = div.querySelectorAll<HTMLElement>('[data-src-para]')
-    expect(blocks[0]!.dataset.hadBullet).toBeUndefined()
+    expect(blocks[0]!.dataset.hadBullet).toBe('none')
     expect(blocks[1]!.dataset.hadBullet).toBe('char')
     div.remove()
   })

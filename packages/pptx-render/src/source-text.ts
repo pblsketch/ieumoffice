@@ -41,3 +41,7 @@ export function sourcePieces(lines: readonly TextLine[]): SourcePiece[] {
   }
   return out
 }
+
+/** The size the file has a drawn run at (pt), to the hundredth */
+export const statedPt = (run: GlyphRun, scale: number): number =>
+  run.sizePt ?? Math.round((run.fontSizePx * 75) / (scale || 1)) / 100

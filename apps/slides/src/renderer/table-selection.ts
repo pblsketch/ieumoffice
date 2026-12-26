@@ -1,12 +1,7 @@
 /**
  * Pure table cell selection, navigation, formatting, clipboard TSV, and merge helpers.
  */
-import {
-  SMALL_CAP_SCALE,
-  sourcePieces,
-  type TableRenderNode,
-  type TextLine,
-} from '@genoffice/pptx-render'
+import { sourcePieces, statedPt, type TableRenderNode, type TextLine } from '@genoffice/pptx-render'
 import {
   applyFontSizeStep,
   DEFAULT_FONT_SIZE_PT,
@@ -297,15 +292,14 @@ interface CellSeg {
   fontSizePt?: number
 }
 
-function cellParaSegs(lines: TextLine[], norm: number): CellSeg[] {
+function cellParaSegs(lines: TextLine[], scale: number): CellSeg[] {
   const segs: CellSeg[] = []
   for (const { text, srcRun, run, isBreak } of sourcePieces(lines)) {
     const prev = segs[segs.length - 1]
     if (isBreak || !run) segs.push({ srcRun, text, br: true })
     else if (prev && !prev.br && srcRun != null && prev.srcRun === srcRun) prev.text += text
     else {
-      const px = run.capLower ? run.fontSizePx / SMALL_CAP_SCALE : run.fontSizePx
-      segs.push({ srcRun, text, fontSizePt: Math.round((((px / norm) * 72) / 96) * 2) / 2 })
+      segs.push({ srcRun, text, fontSizePt: statedPt(run, scale) })
     }
   }
   return segs
@@ -350,7 +344,6 @@ export function buildPatchedCellParagraphs(
     return [{ runs: [{ text: '' }], srcPara: 0 }]
   }
   const lines = cell.text?.lines ?? []
-  const norm = scale * (cell.text?.fontScale ?? 1) || 1
   if (!lines.length) {
     // Empty cell: only paragraph-level or run-level formatting creates a styled empty paragraph
     if (patch.caseMode) return null
@@ -387,7 +380,7 @@ export function buildPatchedCellParagraphs(
 
   let caseChanged = false
   const paras = groupParagraphLines(lines).map((group, pi): EditParagraph => {
-    const segs = cellParaSegs(group, norm)
+    const segs = cellParaSegs(group, scale)
     let transformed: string | null = null
     if (patch.caseMode) {
       const joined = segs.map((s) => s.text).join('')
