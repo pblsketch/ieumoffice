@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { withPdfDocument, type PdfiumModule } from '../../pdf2docx/src/extract'
+import { lostPagePdf } from '../../pdf2docx/tests/helpers/lost-page'
 import type { OcrEngine } from '../../pdf2docx/src/ocr'
 import {
   deriveTranslatedTree,
@@ -909,6 +910,34 @@ describe('bilingual PDF', () => {
     // the source on the left half, the translation on the right
     expect(sheet.xs[0]).toBeLessThan(612)
     expect(sheet.xs[1]).toBeGreaterThan(612)
+  })
+
+  it('is finished when the source has lost a page: an empty sheet keeps its place', async () => {
+    const m = await loadPdfium()
+    const pdf = await lostPagePdf({
+      pages: ['The first page here', 'The second page here', 'The third page here'],
+      lost: [2],
+    })
+    const { tree } = await extractDocumentTree(pdf, { pdfium: m })
+    const translated = translate(tree, 'en', { first: 'One in short', third: 'Three in short' })
+    const { pdf: out, report } = await run(pdf, tree, translated, {
+      fontLocator: latinLocator,
+      bilingual: true,
+    })
+    expect(report.translated).toBe(2)
+    const sheets = withPdfDocument(m, out, (doc) =>
+      Array.from({ length: m._FPDF_GetPageCount(doc) }, (_, i) => {
+        const page = m._FPDF_LoadPage(doc, i)
+        const seen = [m._FPDF_GetPageWidthF(page), m._FPDFPage_CountObjects(page)]
+        m._FPDF_ClosePage(page)
+        return seen
+      }),
+    )
+    expect(sheets).toEqual([
+      [1224, 2],
+      [1224, 0],
+      [1224, 2],
+    ])
   })
 
   it('shows a turned page as a reader sees it', async () => {
