@@ -112,7 +112,7 @@ export const id = {
   homeHelpStudyBody9:
     'Pilih tulisan tangan dengan [Laso], lalu ketuk [Jadi teks] untuk mengubahnya menjadi teks. Perbaiki yang salah, lalu ketuk [Ubah menjadi kotak teks] atau [Salin teksnya saja]. [Cari] mencari teks dokumen dan tulisan tangan sekaligus. Tulisan tangan hanya dibaca di perangkat ini. Android mengunduh data pengenalan satu kali saat pertama dipakai.',
   homeHelpStudyBody10:
-    'Ketuk [⋯] > [Ubah ke Word, Excel, atau gambar] untuk membuat file [Word], [Excel], [Gambar], atau [Teks] dari PDF, dengan semua halaman atau hanya yang Anda pilih. Pengubahan dilakukan di perangkat ini dan file asli tetap utuh. Halaman yang rumit bisa tampak berbeda.',
+    'Ketuk [⋯] > [Ubah ke Word, Excel, atau gambar] untuk membuat file [Word], [Excel], [Gambar], atau [Teks] dari PDF, dengan semua halaman atau hanya yang Anda pilih. Pengubahan dilakukan di perangkat ini dan file asli tetap utuh. Halaman yang rumit bisa tampak berbeda. Tulisan tangan, sorotan, kotak teks, gambar yang ditambahkan, dan sejenisnya tidak ikut pada halaman yang dipindahkan sebagai teks. Teks yang ditutup selotip dapat dibaca di sana. Agar tetap ada, pilih [Gambar].',
   homeHelpStudyBody11:
     'Di layar lebar seperti tablet, [⋯] > [Berdampingan] membuka halaman lain dari dokumen yang sama di sampingnya. Di panel [Referensi] Anda hanya bisa menggulir, memperbesar, dan membuka tautan, tidak bisa menulis atau mengubah. Panel ini juga bisa dibuka saat mengedit, jadi Anda bisa menulis sambil melihat. [Tukar halaman] menukar halaman yang tampil di kedua sisi.',
 

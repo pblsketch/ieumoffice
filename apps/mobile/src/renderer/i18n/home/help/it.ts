@@ -114,7 +114,7 @@ export const it = {
   homeHelpStudyBody9:
     'Seleziona la scrittura con [Lazo] e tocca [In testo] per trasformarla in testo. Correggi gli errori, poi tocca [Converti in casella di testo] o [Copia solo il testo]. [Cerca] cerca insieme nel testo del documento e nella tua scrittura. La scrittura viene letta solo su questo dispositivo. Android scarica una sola volta i dati di riconoscimento, al primo uso.',
   homeHelpStudyBody10:
-    'Tocca [⋯] > [Converti in Word, Excel o immagini] per creare un file [Word], [Excel], [Immagine] o [Testo] da un PDF, con tutte le pagine o solo quelle che scegli. Avviene su questo dispositivo e l’originale non cambia. Le pagine complesse possono avere un aspetto diverso.',
+    'Tocca [⋯] > [Converti in Word, Excel o immagini] per creare un file [Word], [Excel], [Immagine] o [Testo] da un PDF, con tutte le pagine o solo quelle che scegli. Avviene su questo dispositivo e l’originale non cambia. Le pagine complesse possono avere un aspetto diverso. Scrittura, evidenziazioni, caselle di testo, immagini aggiunte e simili non compaiono nelle pagine riportate come testo. Il testo coperto dal nastro lì è leggibile. Per conservarli, scegli [Immagine].',
   homeHelpStudyBody11:
     'Su uno schermo ampio, come quello di un tablet, [⋯] > [Affiancato] apre accanto un’altra pagina dello stesso documento. Nel riquadro [Riferimento] puoi solo scorrere, ingrandire e aprire i link, non scrivere né modificare. Si apre anche durante la modifica, così puoi guardare una pagina e scrivere su un’altra. [Scambia le pagine] scambia le pagine mostrate ai due lati.',
 

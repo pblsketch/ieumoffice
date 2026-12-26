@@ -14,6 +14,10 @@ export const ko = {
   pdfConvertSomePages: '고르기',
   pdfConvertNote:
     '이 기기에서 바꾸고 밖으로 보내지 않습니다. 원본은 그대로 두고 새 파일을 만듭니다. 복잡한 쪽은 모양이 달라질 수 있습니다.',
+  pdfConvertMarks:
+    '필기, 형광펜, 글상자, 넣은 사진 등은 글로 옮기는 쪽에 들어가지 않습니다. 함께 담으려면 그림으로 바꾸세요.',
+  pdfConvertTape: '테이프로 가린 글은 만든 파일에 그대로 보입니다.',
+  pdfConvertMemos: '메모의 내용은 만든 파일에 들어가지 않습니다.',
   pdfConvertMakeWord: '워드 파일 만들기',
   pdfConvertMakeExcel: '엑셀 파일 만들기',
   pdfConvertMakePicture: '그림 파일 만들기',

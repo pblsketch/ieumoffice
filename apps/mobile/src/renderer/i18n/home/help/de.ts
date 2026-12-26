@@ -115,7 +115,7 @@ export const de = {
   homeHelpStudyBody9:
     'Wählen Sie Handschrift mit [Lasso] aus und tippen Sie auf [In Text], um sie in Text umzuwandeln. Berichtigen Sie Fehler und tippen Sie dann auf [In ein Textfeld umwandeln] oder [Nur den Text kopieren]. [Suchen] durchsucht den Text des Dokuments und Ihre Handschrift zusammen. Handschrift wird nur auf diesem Gerät gelesen. Android lädt beim ersten Mal einmalig Erkennungsdaten herunter.',
   homeHelpStudyBody10:
-    'Tippen Sie auf [⋯] > [In Word, Excel oder Bilder umwandeln], um aus einem PDF eine Datei zu machen: [Word], [Excel], [Bild] oder [Text], mit allen Seiten oder nur mit den gewählten. Das geschieht auf diesem Gerät, das Original bleibt unverändert. Aufwendige Seiten können anders aussehen.',
+    'Tippen Sie auf [⋯] > [In Word, Excel oder Bilder umwandeln], um aus einem PDF eine Datei zu machen: [Word], [Excel], [Bild] oder [Text], mit allen Seiten oder nur mit den gewählten. Das geschieht auf diesem Gerät, das Original bleibt unverändert. Aufwendige Seiten können anders aussehen. Handschrift, Hervorhebungen, Textfelder, eingefügte Bilder und Ähnliches fehlen auf Seiten, die als Text übernommen werden. Mit Klebeband verdeckter Text ist dort lesbar. Um sie zu behalten, wählen Sie [Bild].',
   homeHelpStudyBody11:
     'Auf einem breiten Bildschirm, etwa auf einem Tablet, öffnet [⋯] > [Nebeneinander] eine andere Seite desselben Dokuments daneben. Im Bereich [Referenz] können Sie nur blättern, zoomen und Links öffnen, nicht schreiben oder ändern. Er lässt sich auch beim Bearbeiten öffnen, sodass Sie beim Schreiben nachsehen können. [Seiten tauschen] vertauscht die Seiten, die links und rechts zu sehen sind.',
 

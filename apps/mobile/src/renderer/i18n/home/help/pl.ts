@@ -114,7 +114,7 @@ export const pl = {
   homeHelpStudyBody9:
     'Zaznacz pismo narzędziem [Lasso] i dotknij [Na tekst], aby zamienić je w tekst. Popraw błędy, a potem dotknij [Zamień na pole tekstowe] lub [Kopiuj tylko tekst]. [Szukaj] przeszukuje jednocześnie tekst dokumentu i pismo odręczne. Pismo jest odczytywane tylko na tym urządzeniu. Android przy pierwszym użyciu jednorazowo pobiera dane do rozpoznawania.',
   homeHelpStudyBody10:
-    'Dotknij [⋯] > [Zamień na Word, Excel lub obrazy], aby utworzyć z PDF plik [Word], [Excel], [Obraz] lub [Tekst], ze wszystkich stron albo tylko z wybranych. Odbywa się to na tym urządzeniu, a oryginał się nie zmienia. Złożone strony mogą wyglądać inaczej.',
+    'Dotknij [⋯] > [Zamień na Word, Excel lub obrazy], aby utworzyć z PDF plik [Word], [Excel], [Obraz] lub [Tekst], ze wszystkich stron albo tylko z wybranych. Odbywa się to na tym urządzeniu, a oryginał się nie zmienia. Złożone strony mogą wyglądać inaczej. Pismo odręczne, wyróżnienia, pola tekstowe, dodane obrazy itp. nie trafiają na strony przenoszone jako tekst. Tekst zakryty taśmą można tam przeczytać. Aby je zachować, wybierz [Obraz].',
   homeHelpStudyBody11:
     'Na szerokim ekranie, na przykład na tablecie, [⋯] > [Obok siebie] otwiera obok inną stronę tego samego dokumentu. W okienku [Podgląd pomocniczy] można tylko przewijać, powiększać i otwierać łącza, a nie pisać ani zmieniać. Otwiera się też podczas edycji, więc można patrzeć na jedną stronę i pisać na drugiej. [Zamień strony] zamienia strony widoczne po obu stronach.',
 

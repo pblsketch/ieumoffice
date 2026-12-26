@@ -113,7 +113,7 @@ export const nl = {
   homeHelpStudyBody9:
     'Selecteer handschrift met [Lasso] en tik op [Naar tekst] om er tekst van te maken. Verbeter de fouten en tik op [Omzetten in tekstvak] of [Alleen de tekst kopiëren]. [Zoeken] zoekt tegelijk in de tekst van het document en in je handschrift. Handschrift wordt alleen op dit apparaat gelezen. Android downloadt de eerste keer eenmalig herkenningsgegevens.',
   homeHelpStudyBody10:
-    'Tik op [⋯] > [Omzetten naar Word, Excel of afbeeldingen] om van een pdf een bestand te maken: [Word], [Excel], [Afbeelding] of [Tekst], met alle pagina’s of alleen de gekozen. Dat gebeurt op dit apparaat en het origineel blijft zoals het is. Ingewikkelde pagina’s kunnen er anders uitzien.',
+    'Tik op [⋯] > [Omzetten naar Word, Excel of afbeeldingen] om van een pdf een bestand te maken: [Word], [Excel], [Afbeelding] of [Tekst], met alle pagina’s of alleen de gekozen. Dat gebeurt op dit apparaat en het origineel blijft zoals het is. Ingewikkelde pagina’s kunnen er anders uitzien. Handschrift, markeringen, tekstvakken, toegevoegde afbeeldingen en dergelijke ontbreken op pagina’s die als tekst worden overgenomen. Tekst onder tape is daar leesbaar. Kies [Afbeelding] om ze te behouden.',
   homeHelpStudyBody11:
     'Op een breed scherm, zoals dat van een tablet, opent [⋯] > [Naast elkaar] een andere pagina van hetzelfde document ernaast. In het venster [Referentie] kun je alleen bladeren, zoomen en links openen, niet schrijven of bewerken. Het gaat ook open tijdens het bewerken, zodat je kunt kijken en schrijven tegelijk. [Pagina’s omwisselen] wisselt de pagina’s om die aan beide kanten te zien zijn.',
 

@@ -14,6 +14,10 @@ export const es = {
   pdfConvertSomePages: 'Elegir',
   pdfConvertNote:
     'Se convierte en este dispositivo y no se envía nada. El original no cambia y se crea un archivo nuevo. Las páginas complejas pueden verse distintas.',
+  pdfConvertMarks:
+    'La escritura, los resaltados, los cuadros de texto, las imágenes añadidas, etc. no aparecen en las páginas que se pasan como texto. Para conservarlos, convierte a imágenes.',
+  pdfConvertTape: 'El texto tapado con cinta se puede leer en el archivo nuevo.',
+  pdfConvertMemos: 'El contenido de las notas no se incluye en el archivo nuevo.',
   pdfConvertMakeWord: 'Crear archivo de Word',
   pdfConvertMakeExcel: 'Crear archivo de Excel',
   pdfConvertMakePicture: 'Crear archivo de imagen',

@@ -14,6 +14,10 @@ export const pt = {
   pdfConvertSomePages: 'Escolher',
   pdfConvertNote:
     'A conversão é feita neste dispositivo e nada é enviado. O original não muda e um novo arquivo é criado. Páginas complexas podem ficar diferentes.',
+  pdfConvertMarks:
+    'Escrita, destaques, caixas de texto, imagens adicionadas e afins não aparecem nas páginas passadas como texto. Para mantê-los, converta em imagens.',
+  pdfConvertTape: 'O texto coberto com fita pode ser lido no novo arquivo.',
+  pdfConvertMemos: 'O conteúdo das notas não entra no novo arquivo.',
   pdfConvertMakeWord: 'Criar arquivo do Word',
   pdfConvertMakeExcel: 'Criar arquivo do Excel',
   pdfConvertMakePicture: 'Criar arquivo de imagem',

@@ -14,6 +14,10 @@ export const tr = {
   pdfConvertSomePages: 'Seç',
   pdfConvertNote:
     'Dönüştürme bu cihazda yapılır, hiçbir yere gönderilmez. Özgün dosya değişmez, yeni bir dosya oluşturulur. Karmaşık sayfalar farklı görünebilir.',
+  pdfConvertMarks:
+    'El yazısı, vurgular, metin kutuları, eklenen resimler ve benzerleri metin olarak aktarılan sayfalarda yer almaz. Bunları korumak için resme dönüştürün.',
+  pdfConvertTape: 'Bantla kapatılan metin yeni dosyada okunabilir.',
+  pdfConvertMemos: 'Notların içeriği yeni dosyada yer almaz.',
   pdfConvertMakeWord: 'Word dosyası oluştur',
   pdfConvertMakeExcel: 'Excel dosyası oluştur',
   pdfConvertMakePicture: 'Resim dosyası oluştur',

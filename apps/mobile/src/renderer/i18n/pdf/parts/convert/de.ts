@@ -14,6 +14,10 @@ export const de = {
   pdfConvertSomePages: 'Auswählen',
   pdfConvertNote:
     'Die Umwandlung geschieht auf diesem Gerät, nichts wird gesendet. Das Original bleibt unverändert, es entsteht eine neue Datei. Komplexe Seiten können anders aussehen.',
+  pdfConvertMarks:
+    'Handschrift, Hervorhebungen, Textfelder, eingefügte Bilder und Ähnliches fehlen auf Seiten, die als Text übernommen werden. Um sie zu behalten, wandeln Sie in Bilder um.',
+  pdfConvertTape: 'Mit Klebeband verdeckter Text ist in der neuen Datei lesbar.',
+  pdfConvertMemos: 'Der Inhalt von Notizen steht nicht in der neuen Datei.',
   pdfConvertMakeWord: 'Word-Datei erstellen',
   pdfConvertMakeExcel: 'Excel-Datei erstellen',
   pdfConvertMakePicture: 'Bilddatei erstellen',

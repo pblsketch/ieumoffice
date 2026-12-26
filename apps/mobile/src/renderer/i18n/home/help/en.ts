@@ -109,7 +109,7 @@ export const en = {
   homeHelpStudyBody9:
     'Pick handwriting with [Lasso] and tap [To text] to turn it into text. Correct any mistakes, then tap [Turn into a text box] or [Copy the text only]. [Search] looks through the text of the document and your handwriting together. Handwriting is read on this device only. Android downloads recognition data once, the first time.',
   homeHelpStudyBody10:
-    'Tap [⋯] > [Convert to Word, Excel or pictures] to make a [Word], [Excel], [Picture] or [Text] file from a PDF, with all pages or only those you choose. It is done on this device, and the original stays as it is. Complex pages may look different.',
+    'Tap [⋯] > [Convert to Word, Excel or pictures] to make a [Word], [Excel], [Picture] or [Text] file from a PDF, with all pages or only those you choose. It is done on this device, and the original stays as it is. Complex pages may look different. Handwriting, highlights, text boxes, added pictures and the like are left out of pages carried over as text. Text covered with tape can be read there. To keep them, choose [Picture].',
   homeHelpStudyBody11:
     'On a wide screen, such as a tablet, [⋯] > [Side by side] opens another page of the same document beside the one you are reading. In the [Reference] pane you can scroll, zoom and follow links, but not write or edit. It opens while you edit too, so you can look at one page and write on another. [Swap pages] exchanges the pages shown on the two sides.',
 

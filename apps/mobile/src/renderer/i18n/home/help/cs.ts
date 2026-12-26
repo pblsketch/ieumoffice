@@ -112,7 +112,7 @@ export const cs = {
   homeHelpStudyBody9:
     'Vyberte rukopis nástrojem [Laso] a klepnutím na [Na text] ho převeďte na text. Opravte chyby a klepněte na [Převést na textové pole] nebo [Kopírovat jen text]. [Hledat] hledá zároveň v textu dokumentu i v rukopisu. Rukopis se čte jen v tomto zařízení. Android si při prvním použití jednou stáhne data pro rozpoznávání.',
   homeHelpStudyBody10:
-    'Klepnutím na [⋯] > [Převést do Wordu, Excelu nebo obrázků] vytvoříte z PDF soubor [Word], [Excel], [Obrázek] nebo [Text], ze všech stránek nebo jen z vybraných. Převod probíhá v tomto zařízení a originál se nemění. Složité stránky mohou vypadat jinak.',
+    'Klepnutím na [⋯] > [Převést do Wordu, Excelu nebo obrázků] vytvoříte z PDF soubor [Word], [Excel], [Obrázek] nebo [Text], ze všech stránek nebo jen z vybraných. Převod probíhá v tomto zařízení a originál se nemění. Složité stránky mohou vypadat jinak. Rukopis, zvýraznění, textová pole, vložené obrázky apod. se na stránky převedené jako text nepřenesou. Text zakrytý páskou je na nich čitelný. Chcete-li je zachovat, zvolte [Obrázek].',
   homeHelpStudyBody11:
     'Na široké obrazovce, třeba na tabletu, otevře [⋯] > [Vedle sebe] vedle jinou stránku téhož dokumentu. V podokně [Referenční okno] jde jen posouvat, přibližovat a otevírat odkazy, ne psát ani upravovat. Otevřít ho můžete i při úpravách, takže se můžete dívat a přitom psát. [Prohodit stránky] vymění stránky zobrazené na obou stranách.',
 

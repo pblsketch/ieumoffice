@@ -14,6 +14,10 @@ export const nl = {
   pdfConvertSomePages: 'Kiezen',
   pdfConvertNote:
     'Het omzetten gebeurt op dit apparaat en er wordt niets verstuurd. Het origineel blijft ongewijzigd en er komt een nieuw bestand. Complexe pagina’s kunnen er anders uitzien.',
+  pdfConvertMarks:
+    'Handschrift, markeringen, tekstvakken, toegevoegde afbeeldingen en dergelijke ontbreken op pagina’s die als tekst worden overgenomen. Zet om naar afbeeldingen om ze te behouden.',
+  pdfConvertTape: 'Tekst onder tape is leesbaar in het nieuwe bestand.',
+  pdfConvertMemos: 'De inhoud van notities staat niet in het nieuwe bestand.',
   pdfConvertMakeWord: 'Word-bestand maken',
   pdfConvertMakeExcel: 'Excel-bestand maken',
   pdfConvertMakePicture: 'Afbeelding maken',

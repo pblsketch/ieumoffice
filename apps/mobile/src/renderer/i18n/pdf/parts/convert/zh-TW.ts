@@ -14,6 +14,10 @@ export const zhTW = {
   pdfConvertSomePages: '選擇',
   pdfConvertNote:
     '在此裝置上轉換，不會傳送到外部。原始檔案保持不變，另外建立新檔案。複雜頁面的樣式可能有所不同。',
+  pdfConvertMarks:
+    '手寫、螢光標示、文字方塊、加入的圖片等不會出現在轉為文字的頁面中。要一併保留，請轉換為圖片。',
+  pdfConvertTape: '用膠帶遮住的文字在新檔案中會直接顯示出來。',
+  pdfConvertMemos: '註解的內容不會包含在新檔案中。',
   pdfConvertMakeWord: '建立 Word 檔案',
   pdfConvertMakeExcel: '建立 Excel 檔案',
   pdfConvertMakePicture: '建立圖片檔案',

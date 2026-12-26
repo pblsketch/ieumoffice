@@ -14,6 +14,10 @@ export const cs = {
   pdfConvertSomePages: 'Vybrat',
   pdfConvertNote:
     'Převod probíhá v tomto zařízení a nic se neodesílá. Originál zůstane beze změny a vytvoří se nový soubor. Složité stránky mohou vypadat jinak.',
+  pdfConvertMarks:
+    'Rukopis, zvýraznění, textová pole, vložené obrázky apod. se na stránky převedené jako text nepřenesou. Chcete-li je zachovat, převeďte na obrázky.',
+  pdfConvertTape: 'Text zakrytý páskou je v novém souboru čitelný.',
+  pdfConvertMemos: 'Obsah poznámek se do nového souboru nepřenese.',
   pdfConvertMakeWord: 'Vytvořit soubor Word',
   pdfConvertMakeExcel: 'Vytvořit soubor Excel',
   pdfConvertMakePicture: 'Vytvořit obrázek',

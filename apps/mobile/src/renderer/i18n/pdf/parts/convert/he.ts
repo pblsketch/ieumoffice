@@ -14,6 +14,10 @@ export const he = {
   pdfConvertSomePages: 'בחירה',
   pdfConvertNote:
     'ההמרה נעשית במכשיר הזה ודבר אינו נשלח החוצה. המקור נשאר כפי שהוא ונוצר קובץ חדש. עמודים מורכבים עשויים להיראות אחרת.',
+  pdfConvertMarks:
+    'כתב יד, הדגשות, תיבות טקסט, תמונות שנוספו וכדומה אינם מופיעים בעמודים שמועברים כטקסט. כדי לשמור אותם, המירו לתמונות.',
+  pdfConvertTape: 'טקסט שמכוסה בסרט גלוי בקובץ החדש.',
+  pdfConvertMemos: 'תוכן ההערות אינו נכלל בקובץ החדש.',
   pdfConvertMakeWord: 'יצירת קובץ Word',
   pdfConvertMakeExcel: 'יצירת קובץ Excel',
   pdfConvertMakePicture: 'יצירת קובץ תמונה',

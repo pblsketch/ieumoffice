@@ -14,6 +14,10 @@ export const id = {
   pdfConvertSomePages: 'Pilih',
   pdfConvertNote:
     'Diubah di perangkat ini dan tidak dikirim ke mana pun. Berkas asli tetap sama dan berkas baru dibuat. Halaman yang rumit mungkin terlihat berbeda.',
+  pdfConvertMarks:
+    'Tulisan tangan, sorotan, kotak teks, gambar yang ditambahkan, dan sejenisnya tidak ikut pada halaman yang dipindahkan sebagai teks. Agar tetap ada, ubah ke gambar.',
+  pdfConvertTape: 'Teks yang ditutup selotip dapat dibaca di file baru.',
+  pdfConvertMemos: 'Isi memo tidak ikut di file baru.',
   pdfConvertMakeWord: 'Buat berkas Word',
   pdfConvertMakeExcel: 'Buat berkas Excel',
   pdfConvertMakePicture: 'Buat berkas gambar',

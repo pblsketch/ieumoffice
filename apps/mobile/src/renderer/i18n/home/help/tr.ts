@@ -113,7 +113,7 @@ export const tr = {
   homeHelpStudyBody9:
     'El yazısını [Kement] ile seçip [Metne] düğmesine dokununca metne dönüşür. Yanlışları düzeltip [Metin kutusuna dönüştür] veya [Yalnızca metni kopyala] düğmesine dokunun. [Ara] belgenin metninde ve el yazınızda birlikte arar. El yazısı yalnızca bu cihazda okunur. Android ilk kullanımda tanıma verilerini bir kez indirir.',
   homeHelpStudyBody10:
-    'PDF’den [Word], [Excel], [Resim] veya [Metin] dosyası yapmak için [⋯] > [Word, Excel veya resme dönüştür] seçeneğine dokunun; tüm sayfaları ya da yalnızca seçtiklerinizi dönüştürebilirsiniz. İşlem bu cihazda yapılır ve asıl dosya değişmez. Karmaşık sayfalar farklı görünebilir.',
+    'PDF’den [Word], [Excel], [Resim] veya [Metin] dosyası yapmak için [⋯] > [Word, Excel veya resme dönüştür] seçeneğine dokunun; tüm sayfaları ya da yalnızca seçtiklerinizi dönüştürebilirsiniz. İşlem bu cihazda yapılır ve asıl dosya değişmez. Karmaşık sayfalar farklı görünebilir. El yazısı, vurgular, metin kutuları, eklenen resimler ve benzerleri metin olarak aktarılan sayfalarda yer almaz. Bantla kapatılan metin orada okunabilir. Bunları korumak için [Resim] biçimini seçin.',
   homeHelpStudyBody11:
     'Tablet gibi geniş ekranlarda [⋯] > [Yan yana], aynı belgenin başka bir sayfasını yanda açar. [Başvuru] bölmesinde yalnızca kaydırabilir, yakınlaştırabilir ve bağlantıları açabilirsiniz; yazamaz veya değiştiremezsiniz. Düzenleme sırasında da açılır, böylece bakarak yazabilirsiniz. [Sayfaları değiştir], iki yanda görünen sayfaları birbiriyle değiştirir.',
 

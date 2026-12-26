@@ -14,6 +14,10 @@ export const en = {
   pdfConvertSomePages: 'Choose',
   pdfConvertNote:
     'Converted on this device and never sent anywhere. The original stays as it is and a new file is made. Complex pages may look different.',
+  pdfConvertMarks:
+    'Handwriting, highlights, text boxes, added pictures and the like are left out of pages carried over as text. To keep them, convert to pictures.',
+  pdfConvertTape: 'Text covered with tape can be read in the new file.',
+  pdfConvertMemos: 'What memos say is not in the new file.',
   pdfConvertMakeWord: 'Create Word file',
   pdfConvertMakeExcel: 'Create Excel file',
   pdfConvertMakePicture: 'Create picture file',

@@ -113,7 +113,7 @@ export const fr = {
   homeHelpStudyBody9:
     'Sélectionnez votre écriture avec [Lasso], puis touchez [En texte] pour la convertir en texte. Corrigez les erreurs, puis touchez [Convertir en zone de texte] ou [Copier seulement le texte]. [Rechercher] cherche à la fois dans le texte du document et dans votre écriture. L’écriture n’est lue que sur cet appareil. Android télécharge une seule fois les données de reconnaissance, à la première utilisation.',
   homeHelpStudyBody10:
-    'Touchez [⋯] > [Convertir en Word, Excel ou images] pour créer un fichier [Word], [Excel], [Image] ou [Texte] à partir d’un PDF, avec toutes les pages ou seulement celles que vous choisissez. Tout se fait sur cet appareil et l’original reste intact. Les pages complexes peuvent avoir un aspect différent.',
+    'Touchez [⋯] > [Convertir en Word, Excel ou images] pour créer un fichier [Word], [Excel], [Image] ou [Texte] à partir d’un PDF, avec toutes les pages ou seulement celles que vous choisissez. Tout se fait sur cet appareil et l’original reste intact. Les pages complexes peuvent avoir un aspect différent. L’écriture, les surlignages, les zones de texte, les images ajoutées, etc. n’apparaissent pas dans les pages reprises sous forme de texte. Le texte caché sous un ruban y est lisible. Pour les garder, choisissez [Image].',
   homeHelpStudyBody11:
     'Sur un écran large, comme celui d’une tablette, [⋯] > [Côte à côte] ouvre une autre page du même document à côté. Dans le volet [Référence], on peut seulement faire défiler, zoomer et ouvrir les liens, pas écrire ni modifier. Il s’ouvre aussi pendant la modification : vous pouvez regarder une page et écrire sur l’autre. [Échanger les pages] échange les pages affichées des deux côtés.',
 

@@ -14,6 +14,10 @@ export const vi = {
   pdfConvertSomePages: 'Chọn',
   pdfConvertNote:
     'Việc chuyển đổi diễn ra trên thiết bị này và không gửi gì ra ngoài. Bản gốc giữ nguyên và một tệp mới được tạo. Các trang phức tạp có thể trông khác.',
+  pdfConvertMarks:
+    'Chữ viết tay, phần tô sáng, hộp văn bản, ảnh đã thêm, v.v. không có trên các trang được chuyển thành văn bản. Để giữ lại, hãy chuyển sang hình ảnh.',
+  pdfConvertTape: 'Văn bản bị băng dính che vẫn đọc được trong tệp mới.',
+  pdfConvertMemos: 'Nội dung ghi chú không có trong tệp mới.',
   pdfConvertMakeWord: 'Tạo tệp Word',
   pdfConvertMakeExcel: 'Tạo tệp Excel',
   pdfConvertMakePicture: 'Tạo tệp hình ảnh',

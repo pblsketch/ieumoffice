@@ -14,6 +14,10 @@ export const it = {
   pdfConvertSomePages: 'Scegli',
   pdfConvertNote:
     'La conversione avviene su questo dispositivo e nulla viene inviato. L’originale resta invariato e viene creato un nuovo file. Le pagine complesse possono apparire diverse.',
+  pdfConvertMarks:
+    'Scrittura, evidenziazioni, caselle di testo, immagini aggiunte e simili non compaiono nelle pagine riportate come testo. Per conservarli, converti in immagini.',
+  pdfConvertTape: 'Il testo coperto dal nastro è leggibile nel nuovo file.',
+  pdfConvertMemos: 'Il contenuto delle note non è incluso nel nuovo file.',
   pdfConvertMakeWord: 'Crea file Word',
   pdfConvertMakeExcel: 'Crea file Excel',
   pdfConvertMakePicture: 'Crea file immagine',

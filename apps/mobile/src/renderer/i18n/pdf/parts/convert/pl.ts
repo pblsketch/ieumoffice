@@ -14,6 +14,10 @@ export const pl = {
   pdfConvertSomePages: 'Wybierz',
   pdfConvertNote:
     'Zamiana odbywa się na tym urządzeniu i nic nie jest wysyłane. Oryginał pozostaje bez zmian, powstaje nowy plik. Złożone strony mogą wyglądać inaczej.',
+  pdfConvertMarks:
+    'Pismo odręczne, wyróżnienia, pola tekstowe, dodane obrazy itp. nie trafiają na strony przenoszone jako tekst. Aby je zachować, zamień na obrazy.',
+  pdfConvertTape: 'Tekst zakryty taśmą można przeczytać w nowym pliku.',
+  pdfConvertMemos: 'Treść notatek nie trafia do nowego pliku.',
   pdfConvertMakeWord: 'Utwórz plik Word',
   pdfConvertMakeExcel: 'Utwórz plik Excel',
   pdfConvertMakePicture: 'Utwórz plik obrazu',

@@ -3,7 +3,7 @@
 // and its save code are real; the converter is a stand-in, which has its own tests.
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { PDFDocument, StandardFonts } from 'pdf-lib'
+import { PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import { encryptDocument, permissionsFromP } from '../../pdf/src/main/pdf-crypt'
@@ -209,6 +209,191 @@ afterEach(() => {
   setSharedPdfEngine(null)
   setEngineAssetLoader(null)
   vi.restoreAllMocks()
+})
+
+/** Five pages: a highlight on the second, a link and a memo on the third, a hidden pen on
+ * the fourth, a memo that says nothing on the fifth. */
+async function marked() {
+  const doc = await PDFDocument.load(await pdf(5))
+  const add = (at: number, fields: Record<string, unknown>) => {
+    const annot = doc.context.obj({ Type: 'Annot', F: 4, Rect: [40, 390, 120, 420], ...fields })
+    const ref = doc.context.register(annot)
+    doc.getPage(at).node.addAnnot(ref)
+    return ref.objectNumber
+  }
+  const quad = [40, 420, 120, 420, 40, 390, 120, 390]
+  const highlight = add(1, { Subtype: 'Highlight', QuadPoints: quad, C: [1, 1, 0] })
+  const uri = doc.context.obj({ S: 'URI', URI: PDFName.of('x') })
+  add(2, { Subtype: 'Link', A: uri })
+  add(2, { Subtype: 'Text', Contents: PDFString.of('Look here') })
+  add(4, { Subtype: 'Text' })
+  add(3, { Subtype: 'Ink', F: 2, InkList: [[40, 390, 120, 420]] })
+  return { bytes: await doc.save({ useObjectStreams: false }), highlight }
+}
+const typeRange = (value: string) =>
+  act(async () => {
+    const field = document.querySelector<HTMLInputElement>('.m-pdf-convert input')!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+/** The lines of the sheet that speak of what will be missing or uncovered. */
+const SAID = { pdfConvertMarks: 'marks', pdfConvertTape: 'tape', pdfConvertMemos: 'memos' } as const
+const told = () =>
+  [...document.querySelectorAll('.m-pdf-convert-note')].flatMap(({ textContent }) =>
+    Object.entries(SAID).flatMap(([key, what]) =>
+      textContent === ko(key as keyof typeof SAID) ? [what] : [],
+    ),
+  )
+const says = (...what: string[]) => until(() => told().join() === what.join())
+/** What is read of the pages has been read. */
+const settled = () => act(() => new Promise((r) => setTimeout(r, 150)))
+
+describe('things put on the pages', () => {
+  it('are said to be missing from text, while the chosen pages have some', async () => {
+    const { bytes } = await marked()
+    await start(bytes)
+    await says('marks', 'memos')
+    // a picture has the pin of a memo alone
+    await tap(button('그림'))
+    expect(told()).toEqual(['memos'])
+    for (const format of ['엑셀', '글', '워드']) {
+      await tap(button(format))
+      expect(told()).toEqual(['marks', 'memos'])
+    }
+    // the page on the screen is the first
+    await tap(button('지금 쪽'))
+    await says()
+    await tap(button('고르기'))
+    await typeRange('1, 4-5')
+    await settled()
+    expect(told()).toEqual([])
+    await typeRange('1-2')
+    await says('marks')
+    await typeRange('1-9')
+    await says()
+    await typeRange('3')
+    await says('memos')
+  })
+
+  it('tell of the text under tape, which only a picture keeps covered', async () => {
+    const tape = (pageIndex: number) =>
+      ({
+        op: 'addDrawing',
+        drawing: { kind: 'tape', pageIndex, color: [1, 0.8, 0.8], rect: [30, 390, 200, 420] },
+      }) as const
+    const s = await start(await pdf(3))
+    await act(async () => void s.editSession.store.dispatch([tape(1)]))
+    await tap(button('고르기'))
+    await typeRange('2')
+    await says('tape')
+    await tap(button('그림'))
+    expect(told()).toEqual([])
+    const { bytes } = (await s.editSession.editedBytes())!
+    act(() => roots.splice(0).forEach((root) => root.unmount()))
+    // the same strip in the file, and a square of another app on the third page
+    const doc = await PDFDocument.load(bytes)
+    const square = { Type: 'Annot', Subtype: 'Square', F: 4, Rect: [40, 390, 120, 420] }
+    doc.getPage(2).node.addAnnot(doc.context.register(doc.context.obj(square)))
+    const again = await start(await doc.save({ useObjectStreams: false }))
+    await says('marks', 'tape')
+    await tap(button('고르기'))
+    await typeRange('2')
+    await says('tape')
+    await typeRange('3')
+    await says('marks')
+    await typeRange('1')
+    await says()
+    expect(again.editSession.store.hasEdits()).toBe(false)
+  })
+
+  it('count as the document is now: with what is not saved, by the page as it is numbered', async () => {
+    const { bytes, highlight } = await marked()
+    const s = await start(bytes, { currentPage: 4 })
+    await tap(button('지금 쪽'))
+    await settled()
+    expect(told()).toEqual([])
+    await tap(button('고르기'))
+    await act(async () => {
+      s.editSession.store.dispatch([
+        { op: 'deletePage', pageIndex: 0 },
+        {
+          op: 'deleteSavedAnnot',
+          annot: {
+            pageIndex: 1,
+            objNum: highlight,
+            type: 'highlight',
+            quads: [[40, 420, 120, 420, 40, 390, 120, 390]],
+            rect: [40, 390, 120, 420],
+          },
+        },
+        {
+          op: 'addDrawing',
+          drawing: {
+            kind: 'ink',
+            pageIndex: 4,
+            color: [0, 0, 1],
+            width: 2,
+            paths: [[40, 40, 90, 90]],
+          },
+        },
+        {
+          op: 'addDrawing',
+          drawing: {
+            kind: 'note',
+            pageIndex: 3,
+            color: [1, 0.8, 0],
+            at: [40, 40],
+            contents: '되돌아보기',
+          },
+        },
+      ])
+    })
+    expect(s.editSession.store.hasEdits()).toBe(true)
+    await typeRange('1')
+    await settled()
+    expect(told()).toEqual([])
+    await typeRange('3')
+    await says('memos')
+    await typeRange('4')
+    await says('marks')
+  })
+
+  it('include a text box that is still being typed in', async () => {
+    const s = await start(await pdf(1))
+    await settled()
+    expect(told()).toEqual([])
+    await tap(q('pdf-convert-sheet')!.querySelector('header button'))
+    let taken = false
+    const flush = vi.fn(async () => {
+      if (taken) {
+        s.editSession.store.dispatch([
+          {
+            op: 'addDrawing',
+            drawing: {
+              kind: 'freetext',
+              pageIndex: 0,
+              rect: [40, 40, 140, 70],
+              text: '가나다',
+              fontSize: 14,
+              color: [0, 0, 0],
+              bold: false,
+              font: 'arial',
+            },
+          },
+        ])
+      }
+      return taken
+    })
+    const unregister = s.editSession.services.registerDraft({ flush } as never)
+    // one that the document cannot take has said why
+    await tap(q('row'))
+    expect(flush).toHaveBeenCalledOnce()
+    expect(q('pdf-convert-sheet')).toBeNull()
+    taken = true
+    await tap(q('row'))
+    unregister()
+    await says('marks')
+  })
 })
 
 describe('change to another format', () => {

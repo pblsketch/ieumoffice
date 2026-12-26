@@ -114,7 +114,7 @@ export const ms = {
   homeHelpStudyBody9:
     'Pilih tulisan tangan dengan [Laso], kemudian ketik [Jadi teks] untuk menukarnya kepada teks. Betulkan yang salah, kemudian ketik [Tukar kepada kotak teks] atau [Salin teks sahaja]. [Cari] mencari teks dokumen dan tulisan tangan serentak. Tulisan tangan hanya dibaca pada peranti ini. Android memuat turun data pengecaman sekali pada kali pertama.',
   homeHelpStudyBody10:
-    'Ketik [⋯] > [Tukar kepada Word, Excel atau gambar] untuk membuat fail [Word], [Excel], [Gambar] atau [Teks] daripada PDF, dengan semua halaman atau hanya yang anda pilih. Penukaran dibuat pada peranti ini dan fail asal tidak berubah. Halaman yang rumit mungkin kelihatan berbeza.',
+    'Ketik [⋯] > [Tukar kepada Word, Excel atau gambar] untuk membuat fail [Word], [Excel], [Gambar] atau [Teks] daripada PDF, dengan semua halaman atau hanya yang anda pilih. Penukaran dibuat pada peranti ini dan fail asal tidak berubah. Halaman yang rumit mungkin kelihatan berbeza. Tulisan tangan, sorotan, kotak teks, gambar yang ditambah dan seumpamanya tidak disertakan pada halaman yang dipindahkan sebagai teks. Teks yang ditutup dengan pita boleh dibaca di situ. Untuk mengekalkannya, pilih [Gambar].',
   homeHelpStudyBody11:
     'Pada skrin lebar seperti tablet, [⋯] > [Sebelah-menyebelah] membuka halaman lain daripada dokumen yang sama di sebelahnya. Dalam anak tetingkap [Rujukan] anda hanya boleh menatal, mengezum dan membuka pautan, tidak boleh menulis atau mengubah. Ia juga boleh dibuka semasa menyunting, jadi anda boleh menulis sambil melihat. [Tukar halaman] menukar halaman yang dipaparkan di kedua-dua belah.',
 

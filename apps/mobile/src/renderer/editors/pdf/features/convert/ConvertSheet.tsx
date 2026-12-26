@@ -1,6 +1,6 @@
 // "Change to another format": the kind of file, the pages, and the work while it goes on.
 import './convert.css'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { parsePageRange } from '@genoffice/pdf-ops/page-range'
 import { Sheet } from '../../../../components/Sheet'
 import { IconImage, IconTable } from '../../../../components/MobileIcons'
@@ -10,6 +10,7 @@ import type { MobileStringKey } from '../../../../i18n/strings'
 import type { ConvertFailure } from '../../../../tools/convert'
 import { ProblemNote } from '../../../../tools/flow/ProblemNote'
 import { TextField } from '../../../../tools/options/fields'
+import { NOTHING_ADDED, type AddedMarks } from './addedMarks'
 import { convertFailureKey, type ConvertChoice } from './convertRun'
 import { IconToText, IconToWord } from './icons'
 
@@ -27,6 +28,12 @@ export interface ConvertSheetProps {
   /** Null while nothing is being made. */
   readonly work: { readonly done: number; readonly total: number } | null
   readonly failure: Exclude<ConvertFailure, 'stopped'> | null
+  /** Tells, maybe more than once, what was put on these pages (from 1). */
+  readonly findAdded: (
+    pages: readonly number[],
+    signal: AbortSignal,
+    tell: (added: AddedMarks) => void,
+  ) => void
   readonly t: (key: MobileStringKey, params?: Params) => string
   /** `pages` undefined: all of them. */
   readonly onStart: (format: ConvertChoice, pages: string | undefined) => void
@@ -41,6 +48,7 @@ export function ConvertSheet({
   currentPages,
   work,
   failure,
+  findAdded,
   t,
   onStart,
   onChanged,
@@ -52,6 +60,15 @@ export function ConvertSheet({
   const [which, setWhich] = useState<'all' | 'this' | 'range'>('all')
   const [range, setRange] = useState('')
   const [badRange, setBadRange] = useState(false)
+  const [added, setAdded] = useState(NOTHING_ADDED)
+  const chosen = { all: `1-${pageCount}`, this: currentPages, range }[which]
+  useEffect(() => {
+    const pages = parsePageRange(chosen, pageCount)
+    const stopped = new AbortController()
+    if (pages.ok) findAdded(pages.pages, stopped.signal, setAdded)
+    else setAdded(NOTHING_ADDED)
+    return () => stopped.abort()
+  }, [chosen, pageCount, findAdded])
   const icon = iconPx('l')
   const changed = () => {
     setBadRange(false)
@@ -64,6 +81,12 @@ export function ConvertSheet({
     }
     onStart(format, { all: undefined, this: currentPages, range }[which])
   }
+  const asText = format !== 'png'
+  const lost = [
+    ...(asText && added.marks ? (['pdfConvertMarks'] as const) : []),
+    ...(asText && added.tape ? (['pdfConvertTape'] as const) : []),
+    ...(added.memos ? (['pdfConvertMemos'] as const) : []),
+  ]
   // the last page is read, but a Word file takes a moment more
   const counted = work !== null && work.total > 0 && work.done < work.total
   const working = counted
@@ -137,6 +160,11 @@ export function ConvertSheet({
                 }}
               />
             )}
+            {lost.map((key) => (
+              <p key={key} className="m-pdf-convert-note" role="status" data-testid={key}>
+                {t(key)}
+              </p>
+            ))}
             <p className="m-pdf-convert-note">{t('pdfConvertNote')}</p>
             {failure && (
               <ProblemNote role="alert" testId="pdf-convert-problem">

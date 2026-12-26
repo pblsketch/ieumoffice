@@ -114,7 +114,7 @@ export const es = {
   homeHelpStudyBody9:
     'Selecciona tu escritura con [Lazo] y toca [A texto] para convertirla en texto. Corrige los errores y toca [Convertir en cuadro de texto] o [Copiar solo el texto]. [Buscar] busca a la vez en el texto del documento y en tu escritura. La escritura solo se lee en este dispositivo. Android descarga una vez los datos de reconocimiento, la primera vez.',
   homeHelpStudyBody10:
-    'Toca [⋯] > [Convertir a Word, Excel o imágenes] para crear un archivo [Word], [Excel], [Imagen] o [Texto] a partir de un PDF, con todas las páginas o solo las que elijas. Se hace en este dispositivo y el original no cambia. Las páginas complejas pueden verse distintas.',
+    'Toca [⋯] > [Convertir a Word, Excel o imágenes] para crear un archivo [Word], [Excel], [Imagen] o [Texto] a partir de un PDF, con todas las páginas o solo las que elijas. Se hace en este dispositivo y el original no cambia. Las páginas complejas pueden verse distintas. La escritura, los resaltados, los cuadros de texto, las imágenes añadidas, etc. no aparecen en las páginas que se pasan como texto. El texto tapado con cinta se puede leer en ellas. Para conservarlos, elige [Imagen].',
   homeHelpStudyBody11:
     'En una pantalla ancha, como la de una tableta, [⋯] > [En paralelo] abre al lado otra página del mismo documento. En el panel [Referencia] solo puedes desplazarte, ampliar y abrir enlaces, no escribir ni editar. También se abre mientras editas, así que puedes mirar una página y escribir en otra. [Intercambiar páginas] intercambia las páginas que se ven a los dos lados.',
 

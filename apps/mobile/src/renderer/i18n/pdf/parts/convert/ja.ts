@@ -14,6 +14,10 @@ export const ja = {
   pdfConvertSomePages: '選択',
   pdfConvertNote:
     'この端末で変換し、外部には送信しません。元のファイルはそのままで、新しいファイルを作成します。複雑なページは見た目が変わることがあります。',
+  pdfConvertMarks:
+    '手書き、ハイライト、テキストボックス、追加した写真などは、文字として移すページには入りません。一緒に残すには画像に変換してください。',
+  pdfConvertTape: 'テープで隠した文字は、新しいファイルではそのまま見えます。',
+  pdfConvertMemos: 'メモの内容は新しいファイルに入りません。',
   pdfConvertMakeWord: 'Wordファイルを作成',
   pdfConvertMakeExcel: 'Excelファイルを作成',
   pdfConvertMakePicture: '画像ファイルを作成',

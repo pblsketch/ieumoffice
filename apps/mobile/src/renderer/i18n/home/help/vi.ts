@@ -108,7 +108,7 @@ export const vi = {
   homeHelpStudyBody9:
     'Chọn chữ viết tay bằng [Dây thòng lọng] rồi chạm [Thành chữ] để đổi thành văn bản. Sửa chỗ sai rồi chạm [Chuyển thành hộp văn bản] hoặc [Chỉ sao chép văn bản]. [Tìm kiếm] tìm cả chữ trong tài liệu lẫn chữ viết tay. Chữ viết tay chỉ được đọc trên thiết bị này. Android tải dữ liệu nhận dạng một lần khi dùng lần đầu.',
   homeHelpStudyBody10:
-    'Chạm [⋯] > [Chuyển sang Word, Excel hoặc hình ảnh] để tạo tệp [Word], [Excel], [Hình ảnh] hoặc [Văn bản] từ PDF, với mọi trang hoặc chỉ các trang bạn chọn. Việc đổi diễn ra trên thiết bị này và bản gốc giữ nguyên. Trang phức tạp có thể trông khác đi.',
+    'Chạm [⋯] > [Chuyển sang Word, Excel hoặc hình ảnh] để tạo tệp [Word], [Excel], [Hình ảnh] hoặc [Văn bản] từ PDF, với mọi trang hoặc chỉ các trang bạn chọn. Việc đổi diễn ra trên thiết bị này và bản gốc giữ nguyên. Trang phức tạp có thể trông khác đi. Chữ viết tay, phần tô sáng, hộp văn bản, ảnh đã thêm, v.v. không có trên các trang được chuyển thành văn bản. Văn bản bị băng dính che vẫn đọc được ở đó. Để giữ lại, hãy chọn [Hình ảnh].',
   homeHelpStudyBody11:
     'Trên màn hình rộng như máy tính bảng, [⋯] > [Xem cạnh nhau] mở một trang khác của cùng tài liệu ở bên cạnh. Trong khung [Tham khảo], bạn chỉ cuộn, phóng to và mở liên kết được, không viết hay sửa được. Khung này mở được cả khi đang chỉnh sửa, nên bạn có thể vừa xem vừa viết. [Đổi hai trang] đổi chỗ trang đang hiện ở hai bên.',
 

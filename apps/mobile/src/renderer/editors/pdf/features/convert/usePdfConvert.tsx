@@ -21,6 +21,7 @@ import { visiblePageList } from '../../edit/saveRequest'
 import type { PdfWorkspaceContext } from '../../view'
 import { pagesBeside } from '../../view/layout'
 import { usePdfLook } from '../../view/look/lookPrefs'
+import { findAddedMarks, type AddedMarks } from './addedMarks'
 import { ConvertSheet } from './ConvertSheet'
 import { copyingDenied, runConvert, type ConvertChoice, type Converted } from './convertRun'
 import { IconConvert } from './icons'
@@ -105,8 +106,18 @@ export function usePdfConvert(
       host.showToast({ message: t('pdfConvertDenied'), tone: 'error' })
       return
     }
+    // a text box still being typed in is one of the things the sheet speaks of
+    const typed = editSession.services.settleDrafts()
+    if (typed && !(await typed)) return
     setStep({ at: 'choose', failure: null })
-  }, [host, model, t])
+  }, [editSession, host, model, t])
+  const findAdded = useCallback(
+    (pages: readonly number[], signal: AbortSignal, tell: (added: AddedMarks) => void) => {
+      const { services, store } = editSession
+      void findAddedMarks(model, services.engine, store.getSnapshot(), pages, signal, tell)
+    },
+    [editSession, model],
+  )
   const moreItems = useMemo(
     (): EditorQuickActionItem[] => [
       {
@@ -174,6 +185,7 @@ export function usePdfConvert(
         currentPages={first === last ? `${first + 1}` : `${first + 1}-${last + 1}`}
         work={step.at === 'work' ? step : null}
         failure={step.at === 'choose' ? step.failure : null}
+        findAdded={findAdded}
         t={t}
         onStart={(format, chosen) => void start(format, chosen)}
         onChanged={() => setStep({ at: 'choose', failure: null })}
