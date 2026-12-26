@@ -1,6 +1,7 @@
-// Writing with a pen straight from view mode (spec S4 "writing from view mode"): a pen that comes
-// down on a page switches the document to edit mode with the last writing tool and writes from that
-// very point. The press is held here until it is clear what it is:
+// Writing with a pen while no tool is on (spec S4 "writing from view mode", and the same in edit
+// mode): a pen that comes down on a page switches the document to edit mode, if it is not in it,
+// with the last writing tool on, and writes from that very point. The press is held here until it
+// is clear what it is:
 //
 // - it moves past a small slop: a stroke. Edit mode is asked for, every sample is kept, and once
 //   the tool's page surface is drawn the samples are played to it as the pen's own events (same
@@ -32,15 +33,15 @@ export const PEN_DIRECT_ANSWER_MS = 600
 /** How long edit mode may take to draw the tool's surface before the press is given up. */
 export const PEN_DIRECT_SWITCH_MS = 2000
 
-/** The writing tools a pen starts in view mode (the last one used; spec S4). */
+/** The writing tools a pen starts while none is on (the last one used; spec S4). */
 export type PenDirectTool = 'pen' | 'handHighlighter' | 'highlighter'
 
-/** What view mode says about a pen on a page right now. */
+/** What the document says about a pen on a page right now. */
 export type PenDirectVerdict = 'write' | 'signed' | 'off'
 
 export interface PenDirectEnv {
   /** 'write': this pen writes; 'signed': a certificate-signed file (notice, then like a finger). */
-  verdict(pageIndex: number): PenDirectVerdict
+  verdict(pageIndex: number, target: Element | null): PenDirectVerdict
   /** A pen touched a certificate-signed file (the env says it once). */
   signedNotice(): void
   /** Switch to edit mode with the writing tool on; returns the tool. */
@@ -116,8 +117,10 @@ function inside(el: Element, x: number, y: number): boolean {
   return r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
 }
 
-/** What a short press opens in view mode by a click: links, memo pins and strips of tape. */
+/** What a short press opens by a click: links, memo pins and strips of tape. */
 const CLICK_TARGETS = '.m-pdf-link, .m-pdf-annot-pin, button.m-pdf-tape'
+/** All that a short press opens; a stroke may begin on it all the same. */
+export const PEN_PRESS_TARGETS = `${CLICK_TARGETS}, .m-pdf-form-field`
 
 /** The side button (or eraser end) is held, as the web or the Android app says it. */
 const erases = (event: PointerEvent) => isPenEraserSignal(event) || nativePenEraserActive()
@@ -250,6 +253,8 @@ export function createPenDirectWriter(env: PenDirectEnv): PenDirectWriter {
     p.timer = setTimer(() => {
       if (press === p && p.phase === 'form') end()
     }, PEN_DIRECT_SWITCH_MS)
+    // in edit mode the field takes presses already, and nothing may be drawn anew
+    openField(p)
   }
 
   /** The press stays still past the long-press time: the text selection decides. */
@@ -447,7 +452,7 @@ export function createPenDirectWriter(env: PenDirectEnv): PenDirectWriter {
       if (event.pointerType !== 'pen' || press || replayed.has(event)) return
       // the main tip only: a side button or an eraser end does what a finger does
       if (event.button !== 0 || erases(event)) return
-      const verdict = env.verdict(pageIndex)
+      const verdict = env.verdict(pageIndex, event.target instanceof Element ? event.target : null)
       if (verdict === 'signed') env.signedNotice()
       if (verdict !== 'write') return
       // no scrolling and no compatibility mouse events for this pen
