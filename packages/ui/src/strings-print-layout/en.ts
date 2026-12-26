@@ -97,12 +97,20 @@ export const en = {
   printer: 'Printer',
   defaultPrinter: 'Default printer',
   systemDialog: 'System print dialog…',
+  printerPreferences: 'Printer settings…',
+  printerPreferencesHint:
+    'Choose stapling, trays and other features of this printer here. Your changes are saved and also apply when you print from other programs.',
+  printerPreferencesOnce: 'For this print only, use the system print dialog',
+  printerPreferencesSystemHint:
+    'Choose stapling, trays and other printer features in the printer settings of the dialog that opens when you print.',
+  printerPreferencesFailed: "Couldn't open the printer settings.",
   copies: 'Copies',
   collate: 'Collate',
   duplex: 'Double-sided',
   duplexOff: 'Off',
   duplexLong: 'Flip on long edge',
   duplexShort: 'Flip on short edge',
+  duplexPrinter: 'Use printer settings',
   duplexHintPortraitLong: 'Pages turn sideways, like a book.',
   duplexHintPortraitShort: 'Pages turn upward, like a wall calendar.',
   duplexHintLandscapeLong:

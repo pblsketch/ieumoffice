@@ -31,6 +31,7 @@ import {
 import { withPdfDocument } from '../../../../../packages/pdf2docx/src/extract/pdfium'
 import { renderPageByIndexPng } from '../../../../../packages/pdf2docx/src/extract'
 import { HwpEngine, docxToHwp } from '@genoffice/docx2hwp'
+import { MissingPageError } from '@genoffice/pdf-ops'
 import { findBlankPages, type BlankPagesPdfium } from '../../../../pdf/src/main/blank-pages'
 import { stripDocumentMetadata } from '../../../../pdf/src/main/compress'
 import { ocrPdfBytes } from '../../../../pdf/src/main/ocr-pdf'
@@ -52,12 +53,15 @@ import {
   buildBilingualTree,
   buildTranslatedTree,
   ASSETS_DIR,
+  copyKeepingSeats,
+  type ChosenPages,
   deriveBilingualTree,
   deriveTranslatedTree,
   extractDocumentTree,
   extractEmbeddedImages,
   mergeAssetManifest,
   PageRangeError,
+  pageWarnings,
   parseAssetManifest,
   translationReport,
   treeToMarkdown,
@@ -254,6 +258,31 @@ function pagesOf(m: PdfiumModule, bytes: Uint8Array, source: JobSource): number[
     throw new PageRangeError(count, bad.length > 0 ? `page ${bad.join(', ')}` : 'empty range')
   }
   return [...new Set(source.pages)]
+}
+
+/**
+ * The chosen 0-based pages of `bytes`, which `unlocked` holds without its
+ * password (the same bytes when it has none).
+ */
+async function copyOfPages(
+  m: PdfiumModule,
+  source: JobSource,
+  bytes: Uint8Array,
+  unlocked: Uint8Array,
+  indices: readonly number[],
+): Promise<ChosenPages> {
+  const count = (pdf: Uint8Array, password?: string) =>
+    withPdfDocument(m, pdf, (doc) => m._FPDF_GetPageCount(doc), password)
+  // qpdf leaves the seats of lost pages out of the copy it unlocks
+  if (unlocked !== bytes && count(unlocked) !== count(bytes, source.password)) {
+    return copyKeepingSeats(m, bytes, indices, source.password)
+  }
+  try {
+    return { bytes: await extractPagesBytes(unlocked, [...indices]), lostPages: [] }
+  } catch (err) {
+    if (!(err instanceof MissingPageError)) throw err
+    return copyKeepingSeats(m, unlocked, indices)
+  }
 }
 
 /** write `data` only when nothing is at `path`; false when something is */
@@ -456,6 +485,7 @@ export async function runStructureJob(
       return {
         docHash,
         outPath: job.outPath,
+        warnings: pageWarnings(tree),
         ...(translated.report ? { translation: translated.report } : {}),
       } satisfies EpubJobValue
     }
@@ -586,65 +616,71 @@ export async function runStructureJob(
       const m = await deps.pdfium()
       let working = bytes
       let effectivePassword = job.source.password
+      let lostPages: number[] = []
+      /** the number a page of `working` has in the source document */
+      let sourcePage = (page: number): number => page
       if (job.source.pages && job.source.pages.length > 0) {
         const checkedPages = pagesOf(m, bytes, job.source)
+        sourcePage = (page) => checkedPages[page - 1] ?? page
         if (effectivePassword !== undefined) {
           if (!deps.qpdfWasmPath) throw new NotAvailableError('qpdf is not available')
           working = await decryptPdfBytes(deps.qpdfWasmPath, working, effectivePassword, (b, p) =>
             pdfiumOpens(m as unknown as RepairPdfium, b, p),
           )
         }
-        working = await extractPagesBytes(
-          working,
-          checkedPages.map((p) => p - 1),
-        )
+        const indices = checkedPages.map((p) => p - 1)
+        const chosen = await copyOfPages(m, job.source, bytes, working, indices)
+        working = chosen.bytes
+        lostPages = chosen.lostPages
         effectivePassword = undefined
       }
+      const told = (r: Omit<ConvertDocJobValue, 'outPath'>) => ({
+        pages: r.pages,
+        warnings: r.warnings.map((w) =>
+          w.replace(/^page (\d+):/, (_, page: string) => `page ${sourcePage(Number(page))}:`),
+        ),
+        pageResults: r.pageResults.map((p) => ({ ...p, page: sourcePage(p.page) })),
+        scannedDocument: r.scannedDocument,
+      })
       const ocr = deps.ocr()
       if (job.format === 'docx') {
         const res = await convertPdfToDocx(working, {
           pdfium: m,
           ...(ocr ? { ocr } : {}),
           ...(effectivePassword !== undefined ? { password: effectivePassword } : {}),
+          lostPages,
           onProgress,
         })
         await atomicWriteFile(job.outPath, res.docx)
         return {
           outPath: job.outPath,
-          pages: res.pages,
-          warnings: res.warnings,
-          pageResults: res.pageResults,
-          scannedDocument: res.scannedDocument,
+          ...told(res),
         } satisfies ConvertDocJobValue
       }
       if (job.format === 'xlsx') {
         const res = await convertPdfToXlsx(working, {
           pdfium: m,
           ...(effectivePassword !== undefined ? { password: effectivePassword } : {}),
+          lostPages,
           onProgress,
         })
         await atomicWriteFile(job.outPath, res.xlsx)
         return {
           outPath: job.outPath,
-          pages: res.pages,
-          warnings: res.warnings,
-          pageResults: res.pageResults,
-          scannedDocument: res.scannedDocument,
+          ...told(res),
         } satisfies ConvertDocJobValue
       }
       if (job.format === 'pptx') {
         const res = await convertPdfToPptx(working, {
           pdfium: m,
           ...(effectivePassword !== undefined ? { password: effectivePassword } : {}),
+          lostPages,
           onProgress,
         })
         await atomicWriteFile(job.outPath, res.pptx)
         return {
           outPath: job.outPath,
-          pages: res.pages,
-          warnings: res.warnings,
-          pageResults: res.pageResults,
-          scannedDocument: res.scannedDocument,
+          ...told(res),
         } satisfies ConvertDocJobValue
       }
       if (!deps.rhwpWasmPath) throw new NotAvailableError('HWP engine is not available')
@@ -652,6 +688,7 @@ export async function runStructureJob(
         pdfium: m,
         ...(ocr ? { ocr } : {}),
         ...(effectivePassword !== undefined ? { password: effectivePassword } : {}),
+        lostPages,
         onProgress,
       })
       const rhwpBytes = await readFile(deps.rhwpWasmPath)
@@ -662,10 +699,7 @@ export async function runStructureJob(
       await atomicWriteFile(job.outPath, hwp.bytes)
       return {
         outPath: job.outPath,
-        pages: docxRes.pages,
-        warnings: docxRes.warnings,
-        pageResults: docxRes.pageResults,
-        scannedDocument: docxRes.scannedDocument,
+        ...told(docxRes),
       } satisfies ConvertDocJobValue
     }
     case 'blankPages': {

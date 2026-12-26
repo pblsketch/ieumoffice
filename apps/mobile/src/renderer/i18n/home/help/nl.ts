@@ -123,7 +123,7 @@ export const nl = {
   homeHelpNew010Mobile:
     'Bestanden delen en ontvangen, leesweergave voor HWP, een welkomstrondleiding, opslagbeheer en het scherm aan laten tijdens het lezen.',
   homeHelpNew108Voice:
-    'Nieuw: spraaknotities. Neem een vergadering of gesprek op en lees wie wat heeft gezegd. Het uitschrijven gebeurt op je apparaat; de spraakmodellen (ongeveer 500 MB) worden maar één keer gedownload.',
+    'Nieuw: spraaknotities. Neem een vergadering of gesprek op en lees wie wat heeft gezegd. Het uitschrijven gebeurt op je apparaat; de spraakmodellen (ongeveer 640 MB) worden maar één keer gedownload.',
   homeHelpNew108PdfInk:
     'PDF: vulpen, balpen, markeerstiften, gum en lasso zitten nu in één balk. Je kunt vergroot schrijven, een marge toevoegen en notitiepagina’s invoegen.',
   homeHelpNew108Scan:

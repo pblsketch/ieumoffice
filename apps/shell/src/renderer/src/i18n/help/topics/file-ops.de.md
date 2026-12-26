@@ -55,6 +55,7 @@ Datei ▸ Drucken (⌘P/Strg+P) öffnet in jedem Editor — Docs, Sheets, Slides
 - **Wasserzeichen, Kopf-/Fußzeilen, Graustufen und Auflösung**: Fügen Sie reine Druck-Wasserzeichen (Text oder Bild) und 6 Kopf-/Fußzeilenfelder (Titel, Datum, Seitenzahl oder eigener Text) hinzu, ohne das Dokument zu verändern. Graustufen und Auflösung (Automatisch, 150, 300 oder 600 dpi) steuern die Rasterqualität.
 - **Seitenbereiche und Auswahl**: Docs und Markdown paginieren markierten Text ab Seite 1 neu; Slides druckt gewählte Folien; PDF gewählte Seiten; Hangul unterstützt Alle, Aktuelle Seite oder Bereich; Sheets druckt aktive Blätter, Arbeitsmappe oder Auswahl.
 - **Systemdruckdialog**: Wählen Sie für Broschüren den Duplexdruck über die kurze Kante und lassen Sie Seitenbereich sowie Seiten pro Blatt im Systemdialog unverändert.
+- **Heften, Papierfächer und andere Druckerfunktionen (Windows)**: **Druckereinstellungen** im Druckfenster öffnet die Einstellungen des gewählten Druckers. Änderungen dort werden gespeichert und gelten auch beim Drucken aus anderen Programmen. Nur für einen Druck wählen Sie die Funktion im Systemdruckdialog. Steht der beidseitige Druck auf **Druckereinstellung verwenden**, gilt die Duplexeinstellung des Druckers.
 
 PDFs werden in der aktuellen Seitenreihenfolge und Drehung gedruckt.
 

@@ -14,6 +14,7 @@ People who helped IeumOffice with code, docs, translations, or reproductions.
 - [@kimisjun](https://github.com/kimisjun) — 마인드맵을 창 없이 읽고 고치고 만드는 명령줄·MCP 명령어(`map`) · [PR 보기](https://github.com/pblsketch/ieumoffice/pulls?q=is%3Apr+author%3Akimisjun)
 - [@Neosiki](https://github.com/Neosiki) — CLI·HWP·ODT 오류 수정과 실제 문서로 재현한 문제 제보 · [PR 보기](https://github.com/pblsketch/ieumoffice/pulls?q=is%3Apr+author%3ANeosiki)
 - [@ryu982](https://github.com/ryu982) — Ctrl(⌘)+휠 확대·축소를 OS 설정과 무관하게 한 칸 5%씩 · [PR 보기](https://github.com/pblsketch/ieumoffice/pulls?q=is%3Apr+author%3Aryu982)
+- [@seunggabi](https://github.com/seunggabi) — CI의 단위 시험과 e2e를 여러 러너에 나눠 검사 시간 줄이기 · [PR 보기](https://github.com/pblsketch/ieumoffice/pulls?q=is%3Apr+author%3Aseunggabi)
 - [@thecodinglog](https://github.com/thecodinglog) — 엑셀 수식 입력줄 높이 고정과 크기 조절, 통계 메뉴·밝은 테마 선택 색·셀 메뉴의 AI 묻기 · [PR 보기](https://github.com/pblsketch/ieumoffice/pulls?q=is%3Apr+author%3Athecodinglog)
 - [@wlsgur11](https://github.com/wlsgur11) — 마크다운을 워드·PDF로 내보낼 때 표 정렬과 체크 표시 · [PR 보기](https://github.com/pblsketch/ieumoffice/pulls?q=is%3Apr+author%3Awlsgur11)
 - [@wonby1n](https://github.com/wonby1n) — EPUB 편집기에서 앱 안 MCP가 막 입력한 글까지 읽기 · [PR 보기](https://github.com/pblsketch/ieumoffice/pulls?q=is%3Apr+author%3Awonby1n)

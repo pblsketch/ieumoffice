@@ -97,12 +97,20 @@ export const ko = {
   printer: '프린터',
   defaultPrinter: '기본 프린터',
   systemDialog: '시스템 인쇄 대화 상자…',
+  printerPreferences: '프린터 설정 열기…',
+  printerPreferencesHint:
+    '스테이플, 용지함처럼 프린터마다 다른 기능은 여기서 고릅니다. 바꾼 값은 저장되어 다른 프로그램에서 인쇄할 때도 쓰입니다.',
+  printerPreferencesOnce: '이번 인쇄에만 쓸 값은 시스템 대화 상자에서 고르기',
+  printerPreferencesSystemHint:
+    '스테이플, 용지함 같은 프린터 기능은 인쇄를 누르면 열리는 대화 상자의 프린터 설정에서 고릅니다.',
+  printerPreferencesFailed: '프린터 설정 창을 열지 못했습니다.',
   copies: '매수',
   collate: '한 부씩 인쇄',
   duplex: '양면 인쇄',
   duplexOff: '끄기',
   duplexLong: '긴 쪽으로 넘김',
   duplexShort: '짧은 쪽으로 넘김',
+  duplexPrinter: '프린터 설정 따름',
   duplexHintPortraitLong: '책처럼 옆으로 넘깁니다.',
   duplexHintPortraitShort: '달력처럼 위로 넘깁니다.',
   duplexHintLandscapeLong:

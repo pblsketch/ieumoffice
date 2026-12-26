@@ -63,6 +63,7 @@ import { addInkAnnot, inkDrawingWritable } from './ink-annot'
 import { drawNotePaper } from './note-paper'
 import { applyPageMargin } from './page-margin'
 import { markSignature } from './signature-mark'
+import { pageSeats, pagesThere, seatedPages } from '@genoffice/pdf-ops'
 
 const num = (v: number) => Math.round(v * 100) / 100
 const STATIC_FORM_FILLS_KEY = PDFName.of('GenOfficeStaticFormFills')
@@ -1126,14 +1127,15 @@ export function applyFormWidgetEdits(pdfDoc: PDFDocument, edits: FormWidgetEditI
   }
 }
 
-/** Extract the given pages (original indices) into bytes of a new PDF */
+/** Extract the given pages (original indices, as PDFium counts them) into bytes of a new PDF */
 export async function extractPagesBytes(bytes: Uint8Array, pages: number[]): Promise<Uint8Array> {
   const src = await PDFDocument.load(bytes, { updateMetadata: false })
+  const seats = pageSeats(src)
   const out = await PDFDocument.create()
   // A repeated index is one page, not two: replacePagesBytes already dedupes,
   // and copying the same source page twice would duplicate its content stream.
-  const valid = [...new Set(pages.filter((p) => p >= 0 && p < src.getPageCount()))]
-  const copied = await out.copyPages(src, valid)
+  const valid = [...new Set(pages.filter((p) => p >= 0 && p < seats.length))]
+  const copied = await out.copyPages(src, seatedPages(seats, valid))
   for (const p of copied) out.addPage(p)
   return out.save({ useObjectStreams: false })
 }
@@ -1339,9 +1341,7 @@ export async function replacePagesBytes(
 ): Promise<{ merged: Uint8Array; removed: number; inserted: number }> {
   const dst = await PDFDocument.load(bytes, { updateMetadata: false })
   const src = await PDFDocument.load(otherBytes, { updateMetadata: false })
-  const valid = [...new Set(pages.filter((p) => p >= 0 && p < dst.getPageCount()))].sort(
-    (a, b) => a - b,
-  )
+  const valid = [...new Set(pagesThere(pageSeats(dst), pages))].sort((a, b) => a - b)
   if (valid.length === 0) throw new Error('replacePages: no valid pages to replace')
   const at = valid[0]!
   for (const p of [...valid].reverse()) dst.removePage(p)
@@ -1470,8 +1470,7 @@ export async function cropPagesBytes(
   const r = Math.min(Math.max(frac.r, l), 1)
   const b = Math.min(Math.max(frac.b, t), 1)
   if (r - l <= 0 || b - t <= 0) throw new Error('cropPages: empty crop rect')
-  for (const idx of pages) {
-    if (idx < 0 || idx >= doc.getPageCount()) continue
+  for (const idx of pagesThere(pageSeats(doc), pages)) {
     const page = doc.getPage(idx)
     const rot = ((page.getRotation().angle % 360) + 360) % 360
     const rect = displayFracToUserRect(rot, page.getCropBox(), l, t, r, b)

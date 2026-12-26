@@ -321,6 +321,7 @@ describe('shared label grid store', () => {
       PRINT_LAYOUT_SHARED_CHANNELS.labelSpecGet,
       PRINT_LAYOUT_SHARED_CHANNELS.labelSpecSet,
       PRINT_LAYOUT_SHARED_CHANNELS.listPrinters,
+      PRINT_LAYOUT_SHARED_CHANNELS.printerPreferences,
       PRINT_LAYOUT_SHARED_CHANNELS.quickPrintPrefGet,
       PRINT_LAYOUT_SHARED_CHANNELS.quickPrintPrefSet,
     ])

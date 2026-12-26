@@ -15,6 +15,7 @@ import { median, overlapRatio, rectArea, rectCenterX, rectCenterY, rectUnionAll 
 import type { Fill, PageShapes, PdfChar, Stroke, TableBlock, TableCellBlock } from '../ir'
 import { groupIntoBlocks } from './blocks'
 import { analyzeChars } from './chars'
+import { clusterBy } from './cluster'
 import { groupIntoLines } from './lines'
 import { splitIntoUnits } from './units'
 
@@ -49,60 +50,9 @@ const BORDER_COLOR_DOMINANCE = 0.8
 const touches = (a: Rect, b: Rect, tol: number): boolean =>
   a.x0 <= b.x1 + tol && b.x0 <= a.x1 + tol && a.y0 <= b.y1 + tol && b.y0 <= a.y1 + tol
 
-/** spatial-hash cell size (pt) for stroke grouping; must exceed CONNECT_TOL */
-const GROUP_CELL_PT = 24
-
-/** Union-find grouping of strokes by contact (within CONNECT_TOL).
- * Candidate pairs come from a spatial hash — the naive all-pairs scan is
- * O(n²) and a CAD page feeds tens of thousands of stroke segments. */
+/** Grouping of strokes by contact (within CONNECT_TOL). */
 export function groupStrokes(strokes: readonly Stroke[]): Stroke[][] {
-  const parent = strokes.map((_, i) => i)
-  const find = (i: number): number => {
-    while (parent[i] !== i) {
-      parent[i] = parent[parent[i]!]!
-      i = parent[i]!
-    }
-    return i
-  }
-  const union = (a: number, b: number): void => {
-    const ra = find(a)
-    const rb = find(b)
-    if (ra !== rb) parent[rb] = ra
-  }
-  const buckets = new Map<number, number[]>()
-  for (let i = 0; i < strokes.length; i++) {
-    const b = strokes[i]!.box
-    const cx0 = Math.floor((b.x0 - CONNECT_TOL) / GROUP_CELL_PT)
-    const cx1 = Math.floor((b.x1 + CONNECT_TOL) / GROUP_CELL_PT)
-    const cy0 = Math.floor((b.y0 - CONNECT_TOL) / GROUP_CELL_PT)
-    const cy1 = Math.floor((b.y1 + CONNECT_TOL) / GROUP_CELL_PT)
-    for (let cx = cx0; cx <= cx1; cx++) {
-      for (let cy = cy0; cy <= cy1; cy++) {
-        const key = cx * 0x10000 + cy
-        let list = buckets.get(key)
-        if (!list) buckets.set(key, (list = []))
-        list.push(i)
-      }
-    }
-  }
-  for (const list of buckets.values()) {
-    for (let a = 0; a < list.length; a++) {
-      const i = list[a]!
-      for (let b = a + 1; b < list.length; b++) {
-        const j = list[b]!
-        if (find(i) === find(j)) continue
-        if (touches(strokes[i]!.box, strokes[j]!.box, CONNECT_TOL)) union(i, j)
-      }
-    }
-  }
-  const byRoot = new Map<number, Stroke[]>()
-  for (let i = 0; i < strokes.length; i++) {
-    const root = find(i)
-    let list = byRoot.get(root)
-    if (!list) byRoot.set(root, (list = []))
-    list.push(strokes[i]!)
-  }
-  return [...byRoot.values()]
+  return clusterBy(strokes, (stroke) => stroke.box, CONNECT_TOL)
 }
 
 /** one grid boundary: clustered collinear line segments at `pos` */

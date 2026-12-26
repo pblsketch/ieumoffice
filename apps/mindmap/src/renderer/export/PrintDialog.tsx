@@ -195,6 +195,7 @@ export function MapPrintDialog(props: MapPrintDialogProps): ReactElement {
       documentTitle={job.suggestedName}
       initialDestination={initialDestination}
       listPrinters={printLayout.listPrinters}
+      onOpenPrinterPreferences={printLayout.openPrinterPreferences}
       onPlainPrint={() => onPlainPrint(job.html)}
       onPrint={(_range, options, printJob, overlays) =>
         void run('print', options, { printJob, overlays })

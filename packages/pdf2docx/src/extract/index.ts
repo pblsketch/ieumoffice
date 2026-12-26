@@ -18,6 +18,7 @@ import {
 import type { PdfChar, PageRender, RawPath, RawSubpath } from '../ir'
 import { pageAnchorName } from '../ir'
 import { isEastAsianScript, scriptOf } from '../script'
+import { PageOpenError } from './lost-page'
 import type { PdfiumModule } from './pdfium'
 import {
   BITMAP_FORMAT_BGR,
@@ -44,6 +45,8 @@ import {
 import { familyFromPsName, italicFromPsName, SUBSET_PREFIX, weightFromPsName } from './fontname'
 import type { PsNameWeight } from './fontname'
 import { encodeRgbaPng } from './png'
+import { liesOnItsHead, setUpright } from './upside-down'
+import { isWrittenDown } from './written-down'
 
 export { withPdfDocument, withAlloc, PdfLoadError } from './pdfium'
 export type { PdfiumModule, PdfLoadErrorCode } from './pdfium'
@@ -75,6 +78,8 @@ export interface ExtractedPage {
   degraded: boolean
   degradedReason?: string
   scanned: boolean
+  /** the page object is not in the file: an empty seat (lost-page.ts) */
+  lost?: boolean
   hasStructTree: boolean
   render?: PageRender
   /** vector-illustration regions rasterized into `images` (their chars/paths are dropped) */
@@ -2708,7 +2713,7 @@ export function extractPage(
   options: ExtractOptions = {},
 ): ExtractedPage {
   const page = m._FPDF_LoadPage(doc, pageIndex)
-  if (!page) throw new Error(`could not load page ${pageIndex + 1}`)
+  if (!page) throw new PageOpenError(pageIndex)
   try {
     const widthPt = m._FPDF_GetPageWidthF(page)
     const heightPt = m._FPDF_GetPageHeightF(page)
@@ -2994,6 +2999,12 @@ export function extractPage(
       ).length
       if (textChars.length >= BAD_UNICODE_MIN_CHARS && upsideDown / textChars.length > 0.5) {
         for (const c of chars) c.angle = normalizeAngle(c.angle - Math.PI)
+        // …unless the page really lies on its head: then its content turns too
+        if (liesOnItsHead(chars, upsideDown, textChars.length)) {
+          const boxes = images.map((img) => img.box)
+          if (contentBox) boxes.push(contentBox)
+          chars = setUpright({ chars, boxes, paths }, rotateToDisplay(2, widthPt, heightPt))
+        }
       }
     }
 
@@ -3052,6 +3063,11 @@ export function extractPage(
       const before = chars.length
       chars = chars.filter((c) => c.isGenerated || Math.abs(c.angle) <= ANGLED_CHAR_RAD)
       rotatedDropped = before - chars.length
+    }
+    // after the turns above: what still runs from top to bottom was written so
+    if (!quality.scanned && !quality.degraded && isWrittenDown(chars)) {
+      quality.degraded = true
+      quality.reason = 'vertical-text'
     }
     const needsRender = quality.scanned || quality.degraded
     const render = needsRender

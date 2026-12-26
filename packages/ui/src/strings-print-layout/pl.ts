@@ -98,12 +98,20 @@ export const pl = {
   printer: 'Drukarka',
   defaultPrinter: 'Drukarka domyślna',
   systemDialog: 'Systemowe okno drukowania…',
+  printerPreferences: 'Ustawienia drukarki…',
+  printerPreferencesHint:
+    'Tutaj wybierzesz zszywanie, podajniki i inne funkcje tej drukarki. Zmiany są zapisywane i działają też przy drukowaniu z innych programów.',
+  printerPreferencesOnce: 'Tylko dla tego wydruku użyj systemowego okna drukowania',
+  printerPreferencesSystemHint:
+    'Zszywanie, podajniki i inne funkcje wybierzesz w ustawieniach drukarki w oknie, które otworzy się przy drukowaniu.',
+  printerPreferencesFailed: 'Nie udało się otworzyć ustawień drukarki.',
   copies: 'Kopie',
   collate: 'Sortuj',
   duplex: 'Dwustronnie',
   duplexOff: 'Wyłączone',
   duplexLong: 'Odwróć wzdłuż dłuższej krawędzi',
   duplexShort: 'Odwróć wzdłuż krótszej krawędzi',
+  duplexPrinter: 'Według ustawień drukarki',
   duplexHintPortraitLong: 'Strony obraca się na bok, jak w książce.',
   duplexHintPortraitShort: 'Strony obraca się do góry, jak w kalendarzu ściennym.',
   duplexHintLandscapeLong:

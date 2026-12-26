@@ -20,6 +20,7 @@ import {
   usePrintJob,
   usePrintLayoutOptions,
   type LivePreviewBatchResult,
+  type OpenPrinterPreferences,
   type OverlayBundle,
   type PrintLabelSpecStore,
   type PrintLayoutJob,
@@ -58,6 +59,8 @@ export interface PrintDialogProps {
   initialDestination?: string
   /** installed OS printers; when absent the list offers Default printer and System print dialog */
   listPrinters?: () => Promise<PrinterInfo[]>
+  /** the driver's own settings window; absent where the system has none */
+  onOpenPrinterPreferences?: OpenPrinterPreferences
   /** the job's page sizes for these pages (undefined: all), null when unknown */
   pageSizes: (pages: number[] | undefined) => PageSize[] | null
   /** Print pressed with a valid range; `pages` undefined is the whole document */
@@ -130,6 +133,7 @@ export function PrintDialog(props: PrintDialogProps) {
     pageSizes,
     job,
     listPrinters,
+    onOpenPrinterPreferences,
     documentTitle,
     initialDestination,
     onPreviewFaces,
@@ -281,6 +285,7 @@ export function PrintDialog(props: PrintDialogProps) {
               faceSizes={faceSizes}
               grayscale={effectiveOptions.grayscale}
               disabled={running}
+              onOpenPrinterPreferences={onOpenPrinterPreferences}
             />
             {rangeRow('all', t('printRangeAll'))}
             {rangeRow('current', `${t('printRangeCurrent')} (${currentPage})`)}

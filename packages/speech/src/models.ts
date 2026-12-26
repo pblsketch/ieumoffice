@@ -14,7 +14,10 @@ export interface SpeechModel {
   sha256: string
 }
 
-/** Cohere Transcribe 2 Nano (Apache-2.0): what is said. */
+/**
+ * Cohere Transcribe 2 Nano (Apache-2.0): what is said. Phones fetch the same model less packed, which
+ * makes them faster and a computer slower (`hear/src/models.rs` in the mobile plugin).
+ */
 export const TRANSCRIBE_MODEL: SpeechModel = {
   file: 'cohere-transcribe-2.0-nano-Q5_K_M.gguf',
   url: 'https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q5_K_M.gguf',

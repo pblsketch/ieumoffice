@@ -2,6 +2,7 @@ export declare const AGENT_PLUGIN_ID: 'ieum-agent'
 
 import type { DocumentProfile } from '@genoffice/doc-rules'
 import type {
+  FindCaption,
   FindMatch,
   FindOptions,
   FindReplaceResult,
@@ -88,6 +89,8 @@ export interface AgentFindResult {
   count: number
   /** the first matches only; `count` is the real total */
   matches: AgentMatch[]
+  /** the captions that hold the text; not counted in `count`, and out of reach of a replace */
+  captions?: FindCaption[]
 }
 
 /**
@@ -1144,6 +1147,8 @@ export interface AgentTableSummary {
   cols: number
   /** the number of the table whose cell this one sits in; absent for a table of the body */
   inTable?: number
+  /** the text of the table's own caption; absent when it has none */
+  caption?: string
   /** the line of text the table follows, cut short; empty when there is none close by */
   near: string
   /** the text of its first cells that hold any, each cut short */
@@ -1181,6 +1186,8 @@ export type AgentReadTableResult =
       table: number
       rows: number
       cols: number
+      /** the text of the table's own caption; absent when it has none */
+      caption?: string
       cells: AgentTableCell[]
       /** the table goes on: the row to read from next */
       nextRow?: number
@@ -2108,6 +2115,8 @@ export interface AgentPicture {
   near: string
   /** the table it sits in, as listTables numbers tables; null when it is in the body text */
   table: number | null
+  /** the text of the picture's own caption; absent when it has none */
+  caption?: string
   placement?: { kind: 'inline' } | { kind: 'floating'; xMm: number; yMm: number }
 }
 
@@ -2153,7 +2162,8 @@ export interface AgentPluginSurface {
     fileName: string | undefined,
     expectedRevision: number,
   ): Promise<{ ok: true; wasDirty: boolean }> | undefined
-  readText(): string
+  /** the document's text; with `captions` the captions of tables and pictures are lines of it */
+  readText(options?: { captions?: boolean }): string
   listPictures(): AgentPictureList
   readPicture(picture: number): AgentReadPictureResult
   deletePicture(picture: number, options?: AgentChangeOptions): AgentPictureEditResult

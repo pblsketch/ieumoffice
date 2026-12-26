@@ -1357,6 +1357,20 @@ export function findMatches(doc, options = {}, deferTableDetails = false) {
   }
 }
 
+/**
+ * The captions (as the plugin lists them, each with its `paragraphs`) a query matches, under
+ * the same case, whole-word and regex rules as the document's text. None without a query or
+ * with a pattern that is not valid.
+ */
+export function captionsMatching(captions, options = {}) {
+  const query = typeof options?.query === 'string' ? options.query : ''
+  const matcher = compileQueryMatcher(query, Boolean(options?.caseSensitive), options?.regex)
+  if (!matcher.ok || matcher.mode === 'none') return []
+  const hit = (text) =>
+    matchTextHits(text, buildCodePointMap(text), matcher, Boolean(options?.wholeWord)).length > 0
+  return captions.filter((caption) => caption.paragraphs.some(hit) || hit(caption.text))
+}
+
 export function findMatchDetails(doc, matches, cache = {}) {
   const rows = matches.map((match) => ({ ...match }))
   refineMatchPages(doc, rows, { cache })

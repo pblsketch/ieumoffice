@@ -223,6 +223,7 @@ export function WhiteboardPrintDialog(props: WhiteboardPrintDialogProps): ReactE
       documentTitle={title}
       initialDestination={initialDestination}
       listPrinters={printLayout.listPrinters}
+      onOpenPrinterPreferences={printLayout.openPrinterPreferences}
       onRangeChange={(range) => setScope(scopeOf(range))}
       onPlainPrint={onPlainPrint}
       onPrint={(range, options, printJob, overlays) =>

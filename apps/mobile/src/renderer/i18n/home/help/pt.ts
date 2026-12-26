@@ -124,7 +124,7 @@ export const pt = {
   homeHelpNew010Mobile:
     'Compartilhar e receber arquivos, modo de leitura para HWP, guia de boas-vindas, gerenciamento de armazenamento e tela ligada durante a leitura.',
   homeHelpNew108Voice:
-    'Novidade: notas de voz. Grave uma reunião ou conversa e leia quem disse o quê. A transcrição é feita no aparelho; os modelos de fala (cerca de 500 MB) são baixados uma única vez.',
+    'Novidade: notas de voz. Grave uma reunião ou conversa e leia quem disse o quê. A transcrição é feita no aparelho; os modelos de fala (cerca de 640 MB) são baixados uma única vez.',
   homeHelpNew108PdfInk:
     'PDF: caneta-tinteiro, esferográfica, marca-textos, borracha e laço agora ficam em uma só barra. Você pode escrever ampliado, adicionar margem e inserir páginas de notas.',
   homeHelpNew108Scan:

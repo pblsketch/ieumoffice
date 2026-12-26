@@ -168,6 +168,8 @@ export interface PdfBatchItemOutcome {
   targetBytes?: number
   /** stripAnnots: annotations that stayed because they are locked */
   lockedKept?: number
+  /** convertFromPdf: sentences on pages kept as pictures or missing from the file */
+  pageNotes?: string[]
 }
 
 export interface PdfSpaceAudit {
@@ -199,6 +201,8 @@ export type PdfToolRunResult =
       oversizedPages?: number[]
       /** stripAnnots: annotations that stayed because they are locked */
       lockedKept?: number
+      /** convertFromPdf: sentences on pages kept as pictures or missing from the file */
+      pageNotes?: string[]
     }
   | {
       ok: false

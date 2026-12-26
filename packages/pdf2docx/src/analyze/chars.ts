@@ -7,7 +7,7 @@ import { median, overlapRatio, rectCenterX, rectCenterY } from '../geometry'
 import type { Line } from '../ir'
 import type { ExtractedPage } from '../extract'
 import { clusterCombiningMarks, groupIntoLines } from './lines'
-import { lineHasRtl, normalizeArabicForms, reorderVisualToLogical } from './rtl'
+import { lineHasRtl, normalizeArabicForms, reorderVisualToLogical, rtlReadings } from './rtl'
 import { buildSpans } from './spans'
 import { groupIntoWords } from './words'
 
@@ -224,9 +224,11 @@ export function normalizeRegionalFontArtifacts(chars: ExtractedPage['chars']): v
 export function analyzeChars(chars: ExtractedPage['chars']): Line[] {
   const clustered = clusterCombiningMarks(normalizeArabicForms(chars))
   const lines: Line[] = []
-  for (const raw of groupIntoLines(clustered)) {
+  const rawLines = groupIntoLines(clustered)
+  const readings = rtlReadings(rawLines.map((raw) => raw.chars))
+  for (const [i, raw] of rawLines.entries()) {
     const rtl = lineHasRtl(raw.chars)
-    const ordered = rtl ? reorderVisualToLogical(raw.chars) : raw.chars
+    const ordered = rtl ? reorderVisualToLogical(raw.chars, readings?.[i]) : raw.chars
     const spans = buildSpans(groupIntoWords(ordered, { inferSpaces: !rtl }))
     if (spans.length === 0) continue
     lines.push({
@@ -234,6 +236,7 @@ export function analyzeChars(chars: ExtractedPage['chars']): Line[] {
       box: raw.box,
       baseline: raw.baseline,
       endsWithHyphen: raw.endsWithHyphen,
+      ...(readings?.[i] ? { readsRtl: true } : {}),
     })
   }
   return lines

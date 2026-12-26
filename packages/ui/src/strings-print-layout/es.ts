@@ -100,12 +100,20 @@ export const es = {
   printer: 'Impresora',
   defaultPrinter: 'Impresora predeterminada',
   systemDialog: 'Diálogo de impresión del sistema…',
+  printerPreferences: 'Configuración de la impresora…',
+  printerPreferencesHint:
+    'Elija aquí el grapado, las bandejas y otras funciones de esta impresora. Los cambios se guardan y también se aplican al imprimir desde otros programas.',
+  printerPreferencesOnce: 'Solo para esta impresión, usar el diálogo de impresión del sistema',
+  printerPreferencesSystemHint:
+    'El grapado, las bandejas y otras funciones se eligen en la configuración de la impresora del diálogo que se abre al imprimir.',
+  printerPreferencesFailed: 'No se pudo abrir la configuración de la impresora.',
   copies: 'Copias',
   collate: 'Intercalar',
   duplex: 'Doble cara',
   duplexOff: 'Desactivado',
   duplexLong: 'Voltear por el borde largo',
   duplexShort: 'Voltear por el borde corto',
+  duplexPrinter: 'Según la impresora',
   duplexHintPortraitLong: 'Las páginas pasan hacia el lado, como un libro.',
   duplexHintPortraitShort: 'Las páginas pasan hacia arriba, como un calendario de pared.',
   duplexHintLandscapeLong:

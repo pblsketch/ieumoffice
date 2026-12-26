@@ -97,12 +97,20 @@ export const ms = {
   printer: 'Pencetak',
   defaultPrinter: 'Pencetak lalai',
   systemDialog: 'Dialog cetak sistem…',
+  printerPreferences: 'Tetapan pencetak…',
+  printerPreferencesHint:
+    'Pilih kokot, dulang dan ciri lain pencetak ini di sini. Perubahan disimpan dan turut digunakan apabila mencetak daripada program lain.',
+  printerPreferencesOnce: 'Untuk cetakan ini sahaja, gunakan dialog cetak sistem',
+  printerPreferencesSystemHint:
+    'Kokot, dulang dan ciri lain dipilih dalam tetapan pencetak pada dialog yang dibuka semasa mencetak.',
+  printerPreferencesFailed: 'Tetapan pencetak tidak dapat dibuka.',
   copies: 'Salinan',
   collate: 'Susun',
   duplex: 'Dua muka',
   duplexOff: 'Mati',
   duplexLong: 'Balik pada tepi panjang',
   duplexShort: 'Balik pada tepi pendek',
+  duplexPrinter: 'Ikut tetapan pencetak',
   duplexHintPortraitLong: 'Halaman diselak ke tepi, seperti buku.',
   duplexHintPortraitShort: 'Halaman diselak ke atas, seperti kalendar dinding.',
   duplexHintLandscapeLong:

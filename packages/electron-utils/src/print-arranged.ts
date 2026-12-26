@@ -49,6 +49,7 @@ import {
   type PrintLayoutSaveResult,
 } from './print-layout-channels'
 import { PRINT_READY_SCRIPT } from './print-window'
+import { openPrinterPreferences } from './printer-preferences'
 
 export * from './print-layout-channels'
 
@@ -1214,6 +1215,16 @@ export function ensurePrintLayoutIpc(setup: PrintLayoutSharedSetup): LabelSpecSt
           ...(isDefault ? { isDefault: true } : {}),
         }
       })
+    },
+  )
+  setup.ipcMain.handle(
+    PRINT_LAYOUT_SHARED_CHANNELS.printerPreferences,
+    async (event: PrintLayoutInvokeEvent, deviceName: unknown) => {
+      const printers = (await event?.sender?.getPrintersAsync?.()) ?? []
+      return openPrinterPreferences(
+        deviceName,
+        printers.map((p) => p.name),
+      )
     },
   )
   setup.ipcMain.handle(PRINT_LAYOUT_SHARED_CHANNELS.quickPrintPrefGet, () => quickPref.get())
