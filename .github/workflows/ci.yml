@@ -166,14 +166,22 @@ jobs:
       - name: Check committed fixtures match the generator
         run: git diff --exit-code -- fixtures/generated
 
+      # Renderer only (a Vite dev server and Chromium, no Electron and no built
+      # app), so it runs here instead of on the slowest e2e runner.
+      - name: Install Chromium for the Markdown browser tests
+        run: npx playwright install chromium
+
+      - name: Markdown browser tests
+        run: npx playwright test --config apps/markdown/playwright.config.ts
+
   # The unit-test suite, spread over runners. Each runner stays serial (TEST_JOBS=1):
   # `docs/operations.md` explains why the merge gate does not overlap suites on
   # one machine. Slices come from tools/run-workspace-tests.mjs, which reads the
   # root `test` script, so a new workspace joins a slice without editing this file.
   test:
     runs-on: ubuntu-latest
-    # One slice is about 11m of tests on top of about 6m of setup; the whole
-    # suite took 43m serial. The old 75m limit (#609, #791) was for the serial job.
+    # One slice is 13m to 16m of tests on top of about 4m of setup; the whole
+    # suite is about 53m serial. The old 75m limit (#609, #791) was for the serial job.
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -319,7 +327,13 @@ jobs:
         run: npm ci
 
       - name: Build apps
-        run: npm run build:all
+        # The same builds as `build:all`, four at a time: each app writes only its
+        # own output. The log of each build is printed when it ends.
+        # `shell: bash` turns on pipefail.
+        shell: bash
+        run: |
+          node -p "require('./package.json').scripts['build:all'].split(' && ').join('\n')" |
+            xargs -d '\n' -P 4 -I{} bash -c 'log=$({} 2>&1); code=$?; echo "$log"; exit $code'
 
       - name: Generate sheets fixtures
         run: npm run fixtures -w @genoffice/sheets
@@ -352,10 +366,6 @@ jobs:
       # required system libraries on this runner.
       - name: Install Chromium for layout tests
         run: npx playwright install chromium
-
-      - name: Markdown browser tests
-        if: matrix.shard == 1
-        run: npx playwright test --config apps/markdown/playwright.config.ts
 
       # Electron needs a display server on Linux runners. DEBUG=pw:browser
       # forwards the Electron process stdout/stderr into the CI log so launch

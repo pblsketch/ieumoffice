@@ -63,21 +63,26 @@ const FIRST = [
  * workspace. Unlisted workspaces count as DEFAULT_SECONDS.
  */
 const SECONDS = {
-  '@genoffice/docs': 470,
-  '@genoffice/sheets': 360,
-  '@genoffice/cli': 235,
-  '@genoffice/hwp': 220,
+  '@genoffice/mobile': 635,
+  '@genoffice/voice-recorder': 355,
+  '@genoffice/docs': 310,
+  '@genoffice/sheets': 305,
+  '@genoffice/hwp': 205,
+  '@genoffice/cli': 195,
   '@genoffice/markdown': 190,
-  '@genoffice/slides': 160,
-  '@genoffice/shell': 150,
-  '@genoffice/pdf': 130,
-  '@genoffice/docx-engine': 70,
-  '@genoffice/html': 60,
-  '@genoffice/mobile': 60,
-  '@genoffice/mindmap': 55,
-  '@genoffice/ui': 55,
+  '@genoffice/pdf': 180,
+  '@genoffice/shell': 135,
+  '@genoffice/slides': 130,
+  '@genoffice/docx-engine': 60,
+  '@genoffice/html': 45,
+  '@genoffice/mindmap': 45,
+  '@genoffice/ui': 40,
+  '@genoffice/pptx-engine': 35,
+  '@genoffice/html2docx': 30,
+  '@genoffice/epub': 25,
+  '@genoffice/file-parse': 20,
 }
-const DEFAULT_SECONDS = 20
+const DEFAULT_SECONDS = 6
 
 /** The workspaces of slice `index` (1-based) out of `count`, longest-first onto the lightest slice */
 function shardOf(names, index, count) {
