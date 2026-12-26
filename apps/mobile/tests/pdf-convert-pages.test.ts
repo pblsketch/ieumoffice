@@ -14,6 +14,7 @@ import { createEngineCore, initPdfium, type EnginePdfium } from '../src/renderer
 import { sheetNameOf } from '../src/renderer/tools/engine/sheetNames'
 import type { ConvertOptions } from '../src/renderer/tools/engine/types'
 import { buildScannedPdf, buildTablePdf } from '../../../packages/pdf2docx/tests/helpers/fixtures'
+import { marksPdf, SIDEWAYS_ROWS, sidewaysTablePdf, statisticsPdf } from './helpers/koreanLabels'
 
 const load = createRequire(import.meta.url)
 let pdfium: EnginePdfium
@@ -44,6 +45,7 @@ async function made(bytes: Uint8Array, options: ConvertOptions) {
   )
   return {
     pages: outcome.pages,
+    xml: xml.join(''),
     text: xml.join('').replace(/<[^>]*>/g, ' '),
     // the places of pictures: two that look the same are one file
     sheets: [...xml.join('').matchAll(/<sheet name="([^"]*)"/g)].map((sheet) => sheet[1]),
@@ -171,6 +173,38 @@ describe('the sheets of an Excel file', () => {
     expect(sheetNameOf([101, 103, 105, 107, 109, 111, 113])).toBe('Pages 101, 103, 105, 107, 109 …')
     expect(sheetNameOf([101, 103, 105, 107, 109, 111, 113]).length).toBeLessThanOrEqual(31)
   })
+})
+
+describe('labels written from top to bottom', () => {
+  /** cells that hold a number, not its letters */
+  const figuresIn = async (outcome: Awaited<ReturnType<typeof convert>>) => {
+    if (!outcome.ok) throw new Error(outcome.reason)
+    const zip = await JSZip.loadAsync(outcome.files[0]!.bytes)
+    const sheet = await zip.file('xl/worksheets/sheet1.xml')!.async('string')
+    return sheet.match(/<v>\d+<\/v>/g)?.length ?? 0
+  }
+
+  it.each([
+    ['a table of figures by region', statisticsPdf, 80],
+    ['a sheet of marks by subject', marksPdf, 160],
+  ])(
+    'leave the table a table: %s',
+    async (_name, build, figures) => {
+      const bytes = await build()
+      const { pages, xml } = await made(bytes, { format: 'docx' })
+      expect(pages).toEqual([{ page: 1, status: 'ok' }])
+      expect(xml).toContain('<w:tbl>')
+      expect(xml).not.toContain('<w:drawing>')
+      expect(await figuresIn(await convert(bytes, { format: 'xlsx' }))).toBe(figures)
+    },
+    60_000,
+  )
+
+  it('are not what a wide table stored on its side has: Excel has its cells', async () => {
+    const { pages, text } = await made(await sidewaysTablePdf(), { format: 'xlsx' })
+    expect(pages).toEqual([{ page: 1, status: 'ok' }])
+    for (const words of SIDEWAYS_ROWS.flat()) expect(text).toContain(words)
+  }, 60_000)
 })
 
 describe('a page written from top to bottom', () => {

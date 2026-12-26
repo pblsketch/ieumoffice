@@ -42,6 +42,7 @@ import { FlowDocument } from '../src/renderer/editors/pdf/flow/engine/document'
 import { rangeBoxes } from '../src/renderer/editors/pdf/flow'
 import type { FlowBlock, FlowPage, FlowText } from '../src/renderer/editors/pdf/flow'
 import { loadFace, pdfLibFontkit } from '../src/renderer/editors/sheets/pdf/fonts'
+import { marksPdf, statisticsPdf } from './helpers/koreanLabels'
 
 let m: PdfiumModule
 beforeAll(async () => {
@@ -501,6 +502,21 @@ describe('what a page is', () => {
     )
     expect(statusOf(await doc.save())).toEqual(['degraded vertical-text', 'degraded vertical-text'])
   }, 60_000)
+
+  it.each([
+    ['a table of figures', statisticsPdf, '수도권의지역', '1914'],
+    ['a sheet of marks', marksPdf, '국어과목', '97'],
+  ])(
+    'reads %s whose labels are written down',
+    async (_name, build, label, figure) => {
+      const bytes = await build()
+      expect(statusOf(bytes)).toEqual(['text'])
+      const text = flowOf(bytes).flatMap(textsOf).join(' ')
+      expect(text.replace(/\s/g, '')).toContain(label)
+      expect(text).toContain(figure)
+    },
+    60_000,
+  )
 
   it('keeps the text of a page whose drawings a Word file could not hold', async () => {
     const bytes = await buildSlideDecorPdf()
