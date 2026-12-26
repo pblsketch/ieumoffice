@@ -69,7 +69,7 @@ export const ar = {
   appStatusRecording: 'جارٍ تسجيل الشاشة… انقر فوق «تسجيل الشاشة» مرة أخرى للإيقاف والإدراج',
   appStatusRecordingUnavailable: 'تسجيل الشاشة غير متوفر (تم رفض الإذن أو تم إلغاء التحديد)',
   appStatusTransitionAll: 'تم تطبيق الانتقال على جميع الشرائح',
-  appStatusTransitionSet: 'تم تعيين الانتقال (يسري في عروض شرائح PowerPoint)',
+  appStatusTransitionSet: 'تم تعيين الانتقال',
   appStatusAnimRemoved: 'تمت إزالة الحركات من الأشكال المحددة',
   appStatusAnimSet:
     'تم تعيين الحركة (يتم تشغيلها خطوة بخطوة أثناء العرض؛ تعمل أيضًا في PowerPoint)',
@@ -200,6 +200,14 @@ export const ar = {
   appCtxSetDefaultShape: 'تعيين كشكل افتراضي',
   appCtxChangeShape: 'تغيير الشكل…',
   appCtxEditPoints: 'تحرير النقاط',
+  appCtxPathAddPoint: 'إضافة نقطة',
+  appCtxPathDeletePoint: 'حذف نقطة',
+  appCtxPathOpen: 'فتح المسار',
+  appCtxPathClose: 'إغلاق المسار',
+  appCtxPathSmoothPoint: 'نقطة متجانسة',
+  appCtxPathStraightPoint: 'نقطة مستقيمة',
+  appCtxPathCornerPoint: 'نقطة زاوية',
+  appCtxPathExitEditPoint: 'إنهاء تحرير النقاط',
   appCtxGroup: 'تجميع',
   appCtxSaveAsPicture: 'حفظ كصورة…',
   appStatusPictureSaved: 'تم حفظ الصورة في {path}',
@@ -268,4 +276,11 @@ export const ar = {
   appStatusMergeUnsupported:
     'لا يمكن دمج هذه الأشكال (تُستثنى الخطوط والصور والجداول والمخططات وبعض الأشكال)',
   appStatusMergeEmpty: 'لم يتبقَّ شيء بعد الدمج (الأشكال لا تتداخل)',
+  appLangTitle: 'اللغة',
+  appLangScopeDocument: 'المستند',
+  appLangScopeSlide: 'الشريحة',
+  appLangScopeSelected: 'الكائنات المحددة',
+  appLangNote:
+    'يقسم PowerPoint الأسطر وفق لغة النص. إذا انقسمت الكلمات الكورية في نهاية السطر، فاضبط اللغة على الكورية.',
+  appLangNoText: 'لا يوجد نص لتعيين لغته',
 } satisfies Record<keyof typeof zh, string>

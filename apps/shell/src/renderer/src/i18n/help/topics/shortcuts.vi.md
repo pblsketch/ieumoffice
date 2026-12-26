@@ -406,19 +406,19 @@ Tab mang hai nghĩa khác nhau: ô kế tiếp bên trong một bảng, và hạ
 
 ### Trình chiếu
 
-| Hành động                       | macOS             | Windows / Linux                      |
-| ------------------------------- | ----------------- | ------------------------------------ |
-| Bắt đầu từ đầu                  | F5                | F5                                   |
-| Bắt đầu từ trang chiếu hiện tại | ⇧F5 hoặc ⌘⏎       | ⇧F5                                  |
-| Trang chiếu kế tiếp             | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
-| Trang chiếu trước               | ← ↑ Page Up       | Left, Up, Page Up                    |
-| Trang chiếu đầu                 | Home              | Home                                 |
-| Trang chiếu cuối                | End               | End                                  |
-| Tới trang chiếu N               | nhập N, rồi ⏎     | nhập N, rồi Enter                    |
-| Màn hình đen                    | B hoặc .          | B hoặc .                             |
-| Màn hình trắng                  | W hoặc ,          | W hoặc ,                             |
-| Khôi phục sau khi tắt màn hình  | phím bất kỳ       | phím bất kỳ                          |
-| Kết thúc trình chiếu            | Esc               | Esc                                  |
+| Hành động                           | macOS             | Windows / Linux                      |
+| ----------------------------------- | ----------------- | ------------------------------------ |
+| Bắt đầu từ đầu                      | F5                | F5                                   |
+| Bắt đầu từ trang chiếu hiện tại     | ⇧F5 hoặc ⌘⏎       | ⇧F5                                  |
+| Hiệu ứng hoặc trang chiếu tiếp theo | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
+| Hiệu ứng hoặc trang chiếu trước     | ← ↑ Page Up       | Left, Up, Page Up                    |
+| Trang chiếu đầu                     | Home              | Home                                 |
+| Trang chiếu cuối                    | End               | End                                  |
+| Tới trang chiếu N                   | nhập N, rồi ⏎     | nhập N, rồi Enter                    |
+| Màn hình đen                        | B hoặc .          | B hoặc .                             |
+| Màn hình trắng                      | W hoặc ,          | W hoặc ,                             |
+| Khôi phục sau khi tắt màn hình      | phím bất kỳ       | phím bất kỳ                          |
+| Kết thúc trình chiếu                | Esc               | Esc                                  |
 
 Bắt đầu từ trang chiếu hiện tại dùng cả ⌘⏎ lẫn ⇧F5 trên macOS. Trên Windows, cùng phím đó vẫn dành riêng để chuyển giữa các ô giữ chỗ.
 

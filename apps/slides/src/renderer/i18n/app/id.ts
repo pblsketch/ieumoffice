@@ -72,7 +72,7 @@ export const id = {
   appStatusRecordingUnavailable:
     'Rekaman layar tidak tersedia (izin ditolak atau pemilihan dibatalkan)',
   appStatusTransitionAll: 'Transisi diterapkan ke semua slide',
-  appStatusTransitionSet: 'Transisi diatur (berlaku dalam peragaan slide PowerPoint)',
+  appStatusTransitionSet: 'Transisi diatur',
   appStatusAnimRemoved: 'Animasi dihapus dari bentuk yang dipilih',
   appStatusAnimSet:
     'Animasi diatur (diputar bertahap selama peragaan slide; juga berfungsi di PowerPoint)',
@@ -206,6 +206,14 @@ export const id = {
   appCtxSetDefaultShape: 'Jadikan Bentuk Default',
   appCtxChangeShape: 'Ubah Bentuk…',
   appCtxEditPoints: 'Edit Titik',
+  appCtxPathAddPoint: 'Tambah Titik',
+  appCtxPathDeletePoint: 'Hapus Titik',
+  appCtxPathOpen: 'Buka Jalur',
+  appCtxPathClose: 'Tutup Jalur',
+  appCtxPathSmoothPoint: 'Titik Halus',
+  appCtxPathStraightPoint: 'Titik Lurus',
+  appCtxPathCornerPoint: 'Titik Sudut',
+  appCtxPathExitEditPoint: 'Keluar dari Edit Titik',
   appCtxGroup: 'Kelompokkan',
   appCtxSaveAsPicture: 'Simpan sebagai Gambar…',
   appStatusPictureSaved: 'Gambar disimpan ke {path}',
@@ -276,4 +284,11 @@ export const id = {
     'Bentuk ini tidak dapat digabungkan (garis, gambar, tabel, bagan, dan beberapa bentuk dikecualikan)',
   appStatusMergeEmpty:
     'Tidak ada yang tersisa setelah digabungkan (bentuk tidak saling tumpang tindih)',
+  appLangTitle: 'Bahasa',
+  appLangScopeDocument: 'Dokumen',
+  appLangScopeSlide: 'Slide',
+  appLangScopeSelected: 'Objek yang dipilih',
+  appLangNote:
+    'PowerPoint memotong baris menurut bahasa teks. Jika kata bahasa Korea terpotong di akhir baris, atur bahasanya ke bahasa Korea.',
+  appLangNoText: 'Tidak ada teks untuk diatur bahasanya',
 } satisfies Record<keyof typeof zh, string>

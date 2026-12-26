@@ -21,17 +21,17 @@ Baris tab (di macOS dimulai dari Beranda; Windows menambahkan tab File):
 - **Sisipkan**: kotak teks, tabel (baris/kolom bisa dipilih), gambar, nomor halaman, tombol lompat (klik saat Presentasi untuk melompat ke slide tertentu) dan lainnya.
 - **Gambar**: **pena** (gambar bebas di slide, disimpan sebagai tinta di halaman) dan **stabilo** (transparan, goresan lebih tebal), beserta lebar pena; klik lagi alatnya untuk membatalkan.
 - **Desain**: tema, skema warna dan latar; master dan tata letak.
-- **Transisi**: pilih transisi untuk slide saat ini (berlaku di presentasi PowerPoint), dengan Terapkan ke Semua; Tidak Ada menghapus efeknya.
+- **Transisi**: pilih cara slide saat ini muncul. **Opsi Efek** mengatur arahnya; di sebelahnya ada durasi dan suara. Dengan **Setelah**, peragaan berlanjut sendiri setelah waktu itu habis. **Terapkan ke Semua** memberi semua slide transisi yang sama; **Tidak Ada** menghapusnya.
 
 ![Tab Transisi](img/slides-transitions.png)
 
-- **Animasi**: efek masuk/penegas untuk bentuk yang dipilih, **jalur gerak** (bergerak mengikuti jalur); **Pratinjau** memainkan animasi slide di kanvas; Tidak Ada menghapusnya.
+- **Animasi**: efek **Masuk**, **Penekanan**, dan **Keluar** untuk objek yang dipilih, serta **Animasi Jalur** untuk menggerakkannya mengikuti jalur. **Opsi Efek** mengatur arah dan apakah teks muncul sekaligus atau per paragraf; **Pemicu** memulai efek dengan klik pada objek lain. **Panel Animasi** menampilkan efek sesuai urutan beserta waktunya. **Pratinjau** memutarnya di kanvas; **Tidak Ada** menghapusnya.
 
 ![Tab Animasi](img/slides-animations.png)
 
 Coba: pilih kotak teks judul ▸ tab Animasi ▸ pilih efek masuk ▸ **Pratinjau** memainkannya di kanvas.
 
-- **Peragaan Slide**: presentasi dari awal atau dari slide saat ini, plus pengaturan presentasi.
+- **Peragaan Slide**: presentasi dari awal atau dari slide saat ini, plus pengaturan presentasi. File yang menyimpan waktu slide berlanjut sendiri; untuk mengubahnya, buka **Siapkan Peragaan Slide**.
 - **Tinjau**: **komentar baru** pada slide saat ini (ditulis ke dalam pptx, terlihat di PowerPoint).
 - **Tampilan**: **Normal** (thumbnail + kanvas), **Kerangka** (telusuri dan lompat berdasarkan teks), **Pengurut Slide** (ikhtisar kisi, klik dua kali untuk mengedit), **Tampilan Baca** (layar penuh, satu halaman demi satu; Esc untuk keluar); ditambah **Master Slide**, **Tampilan Penyaji**, **Peragaan Slide Kustom** dan **Sembunyikan Slide**, serta sakelar untuk **Penggaris**, **Garis Kisi**, **Panduan**, **Catatan** dan **Panel Gambar Mini**. Perbesar/perkecil/100 % dan **Paskan ke Jendela** juga ada di sini.
   - Sakelar tersebut berlaku per sesi — kembali ke nilai baku saat Anda membuka kembali aplikasi. Pengecualiannya adalah yang tidak ingin Anda kehilangan: posisi **panduan** disimpan bersama dek, dan panel gambar mini mengingat lebarnya.

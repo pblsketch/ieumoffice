@@ -75,8 +75,7 @@ export const pt = {
   appStatusRecordingUnavailable:
     'Gravação de tela indisponível (permissão negada ou seleção cancelada)',
   appStatusTransitionAll: 'Transição aplicada a todos os slides',
-  appStatusTransitionSet:
-    'Transição definida (tem efeito nas apresentações de slides do PowerPoint)',
+  appStatusTransitionSet: 'Transição definida',
   appStatusAnimRemoved: 'Animações removidas das formas selecionadas',
   appStatusAnimSet:
     'Animação definida (reproduzida passo a passo durante a apresentação; também funciona no PowerPoint)',
@@ -211,6 +210,14 @@ export const pt = {
   appCtxSetDefaultShape: 'Definir como forma padrão',
   appCtxChangeShape: 'Alterar Forma…',
   appCtxEditPoints: 'Editar Pontos',
+  appCtxPathAddPoint: 'Adicionar Ponto',
+  appCtxPathDeletePoint: 'Excluir Ponto',
+  appCtxPathOpen: 'Abrir Caminho',
+  appCtxPathClose: 'Fechar Caminho',
+  appCtxPathSmoothPoint: 'Ponto Suave',
+  appCtxPathStraightPoint: 'Ponto Reto',
+  appCtxPathCornerPoint: 'Ponto de Canto',
+  appCtxPathExitEditPoint: 'Sair da Edição de Pontos',
   appCtxGroup: 'Agrupar',
   appCtxSaveAsPicture: 'Salvar como imagem…',
   appStatusPictureSaved: 'Imagem salva em {path}',
@@ -282,4 +289,11 @@ export const pt = {
   appStatusMergeUnsupported:
     'Não é possível mesclar estas formas (linhas, imagens, tabelas, gráficos e algumas formas ficam de fora)',
   appStatusMergeEmpty: 'Nada sobrou após a mesclagem (as formas não se sobrepõem)',
+  appLangTitle: 'Idioma',
+  appLangScopeDocument: 'Documento',
+  appLangScopeSlide: 'Slide',
+  appLangScopeSelected: 'Objetos selecionados',
+  appLangNote:
+    'O PowerPoint quebra as linhas de acordo com o idioma do texto. Se palavras coreanas ficarem divididas no fim da linha, escolha coreano.',
+  appLangNoText: 'Não há texto para definir o idioma',
 } satisfies Record<keyof typeof zh, string>

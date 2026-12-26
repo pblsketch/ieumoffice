@@ -15,10 +15,10 @@ import type {
   MasterPartItem,
   PasteSlideMode,
   SectionInfo,
-  TransitionKind,
 } from '../shared/ipc'
 import type { BrushFormat } from './format-brush'
 import type { InkTool } from './ink'
+import type { PathPointMenuRow } from './motion-path-edit'
 import type { SlidesViewMode } from './components/ribbon-shared'
 import type { CustomShow } from './slideshow-utils'
 import type { TableCellSelection } from './table-selection'
@@ -75,6 +75,8 @@ export type CtxMenuState =
   | { kind: 'gap'; x: number; y: number; pos: number }
   /** Section header; sectionId null = the unsectioned lead group */
   | { kind: 'section'; x: number; y: number; sectionId: string | null }
+  /** A point or the line of a motion path in Edit Points */
+  | { kind: 'pathPoint'; x: number; y: number; rows: PathPointMenuRow[]; exit: () => void }
   | null
 
 export interface CropTargetState {
@@ -214,12 +216,13 @@ export interface ActionCtx {
   setAnimPainter: Set<AnimPainterState | null>
   /** Show/hide the selection pane (Alt+F10) */
   toggleSelectionPane: () => void
-  selAnim: number
-  setSelAnim: Set<number>
-  setHoverAnim: Set<{ nonce: number; items: AnimationItem[] } | null>
-  setTransition: Set<TransitionKind>
-  animByParagraph: boolean
-  timingIdx: number
+  /** Rows picked in the Animation Pane; none while objects on the slide are what is picked */
+  selAnims: number[]
+  setSelAnims: Set<number[]>
+  /** An effect played on the slide: one hovered in a gallery, or one just applied */
+  setHoverAnim: Set<{ nonce: number; items: AnimationItem[]; applied?: boolean } | null>
+  /** Preview > AutoPreview: an effect plays once when it is applied */
+  autoPreview: boolean
 
   // Show / presenter / rehearse
   slideShow: SlideShowState | null

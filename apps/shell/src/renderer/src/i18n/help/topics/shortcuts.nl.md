@@ -410,8 +410,8 @@ Tab betekent twee verschillende dingen: de volgende cel in een tabel, en het lij
 | ------------------------------ | ---------------------- | ------------------------------------ |
 | Vanaf het begin starten        | F5                     | F5                                   |
 | Vanaf de huidige dia starten   | ⇧F5 of ⌘⏎              | ⇧F5                                  |
-| Volgende dia                   | → ↓ ␣ ⏎ Page Down      | Right, Down, Space, Enter, Page Down |
-| Vorige dia                     | ← ↑ Page Up            | Left, Up, Page Up                    |
+| Volgend effect of volgende dia | → ↓ ␣ ⏎ Page Down      | Right, Down, Space, Enter, Page Down |
+| Vorig effect of vorige dia     | ← ↑ Page Up            | Left, Up, Page Up                    |
 | Eerste dia                     | Home                   | Home                                 |
 | Laatste dia                    | End                    | End                                  |
 | Naar dia N gaan                | typ N en daarna ⏎      | typ N en daarna Enter                |

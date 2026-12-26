@@ -298,8 +298,10 @@ describe('mcp server', () => {
     // 1 KiB), and map_read, map_apply with its typed ops and map_create (decision 0150);
     // 140 KiB before HWP outline/find ops (decision 0172) and TOC/index ops (decision 0174,
     // about 4 KiB); 145 KiB before read_style took several names at once (decision 0237,
-    // under 0.1 KiB)
-    expect(bytes).toBeLessThanOrEqual(146 * 1024)
+    // under 0.1 KiB); 146 KiB before the slide ops that came with the 2026-12-24 engine:
+    // SmartArt layouts, colours, styles and nodes, click actions, cell margins and text
+    // direction, merged shapes, rerouted connectors, more effects (about 4.5 KiB, decision 0274)
+    expect(bytes).toBeLessThanOrEqual(151 * 1024)
     expect(bytes).toBeGreaterThan(60 * 1024)
   })
 

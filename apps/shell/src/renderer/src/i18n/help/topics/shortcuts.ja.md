@@ -410,8 +410,8 @@ Tab には二つの意味があります: テーブル内では次のセル、�
 | ---------------------- | ------------------ | ------------------------------------ |
 | 最初から開始           | F5                 | F5                                   |
 | 現在のスライドから開始 | ⇧F5 または ⌘⏎      | ⇧F5                                  |
-| 次のスライド           | → ↓ ␣ ⏎ Page Down  | Right, Down, Space, Enter, Page Down |
-| 前のスライド           | ← ↑ Page Up        | Left, Up, Page Up                    |
+| 次の効果またはスライド | → ↓ ␣ ⏎ Page Down  | Right, Down, Space, Enter, Page Down |
+| 前の効果またはスライド | ← ↑ Page Up        | Left, Up, Page Up                    |
 | 最初のスライド         | Home               | Home                                 |
 | 最後のスライド         | End                | End                                  |
 | N 枚目のスライドへ移動 | N を入力してから ⏎ | N を入力してから Enter               |

@@ -21,17 +21,17 @@ De tabbladenbalk (in macOS begint die bij Start; Windows voegt er een tabblad Be
 - **Invoegen**: tekstvak, tabel (rijen/kolommen instelbaar), afbeeldingen, paginanummer, een springknop (klik erop tijdens de presentatie om naar een dia te gaan) en meer.
 - **Tekenen**: de **pen** (teken met de hand op de dia, wordt opgeslagen als penstreek op de pagina) en de **markeur** (doorschijnend, dikkere streken), met penbreedte; nogmaals op het gereedschap klikken annuleert.
 - **Ontwerpen**: thema's, kleurenschema en achtergrond; masters en indelingen.
-- **Overgangen**: kies een overgang voor de huidige dia (werkt in PowerPoint-diavoorstelling), met toepassen op alles; Geen verwijdert hem.
+- **Overgangen**: kies hoe de huidige dia verschijnt. **Effectopties** bepaalt de richting; ernaast staan de duur en het geluid. Met **Na** gaat de voorstelling na die tijd vanzelf verder. **Op alles toepassen** geeft elke dia dezelfde overgang; **Geen** verwijdert hem.
 
 ![Het tabblad Overgangen](img/slides-transitions.png)
 
-- **Animaties**: binnenkomst- en nadrukeffecten voor de geselecteerde vorm, **bewegingspaden** (langs een pad bewegen); **voorbeeld** speelt de animaties van de dia op het tekenvlak af; Geen verwijdert ze.
+- **Animaties**: effecten voor de geselecteerde objecten: **Ingang**, **Nadruk** en **Afsluiten**, en **Padanimatie** om ze langs een pad te bewegen. **Effectopties** bepaalt de richting en of tekst in één keer of alinea voor alinea verschijnt; **Trigger** start een effect met een klik op een ander object. Het **Animatievenster** toont de effecten op volgorde met hun tijden. **Voorbeeld** speelt ze op het tekenvlak af; **Geen** verwijdert ze.
 
 ![Het tabblad Animaties](img/slides-animations.png)
 
 Probeer het: selecteer het tekstvak met de titel ▸ tabblad Animaties ▸ kies een binnenkomsteffect ▸ **Voorbeeld** speelt het op het tekenvlak af.
 
-- **Diavoorstelling**: presenteren vanaf het begin of vanaf de huidige dia, plus weergave-instellingen.
+- **Diavoorstelling**: presenteren vanaf het begin of vanaf de huidige dia, plus weergave-instellingen. Een bestand met opgeslagen tijden gaat vanzelf verder; wijzigen kan via **Diavoorstelling instellen**.
 - **Controleren**: **nieuwe opmerking** op de huidige dia (wordt in het.pptx geschreven en is in PowerPoint zichtbaar).
 - **Beeld**: **Normaal** (miniaturen en tekenvlak), **Overzichtsweergave** (bladeren en springen op tekst), **Diasorteerder** (rasteroverzicht, dubbelklik om te bewerken), **Leesweergave** (volledig scherm, pagina per pagina; Esc sluit af); daarnaast **Diamodel**, **Weergave voor presentator**, **Aangepaste diavoorstelling** en **Dia verbergen**, plus schakelaars voor **Liniaal**, **Rasterlijnen**, **Hulplijnen**, **Notities** en het **Miniaturenvenster**. Inzoomen/uitzoomen/100 % en **Aan venster aanpassen** staan hier ook.
   - Die schakelaars gelden per sessie — ze staan weer op hun standaardwaarde zodra je de app heropent. De uitzonderingen zijn degene die je niet kwijt zou willen zijn: de posities van de **hulplijnen** worden met de presentatie opgeslagen, en het miniaturenvenster onthoudt zijn breedte.

@@ -21,17 +21,17 @@ Dải thẻ (macOS bắt đầu từ Trang chủ; Windows có thêm thẻ Tệp)
 - **Chèn**: hộp văn bản, bảng (chọn số hàng/cột), hình ảnh, số trang, một nút nhảy (nhấp nút đó khi đang trình chiếu để tới một trang chiếu) và hơn thế.
 - **Vẽ**: **Bút** (vẽ tay trên trang chiếu, lưu thành nét mực trên trang) và **Bút dạ quang** (nét dày bán trong suốt), kèm độ rộng bút; nhấp lại vào công cụ để hủy.
 - **Thiết kế**: chủ đề, bảng màu và nền; bố cục chủ và bố cục.
-- **Chuyển tiếp**: chọn hiệu ứng chuyển tiếp cho trang chiếu hiện tại (có tác dụng trong chế độ trình chiếu của PowerPoint), kèm áp dụng cho tất cả; "Không có" để gỡ bỏ.
+- **Chuyển tiếp**: chọn cách trang chiếu hiện tại xuất hiện. **Tùy chọn Hiệu ứng** đặt hướng; bên cạnh là thời lượng và âm thanh. Khi bật **Sau**, trình chiếu tự chuyển tiếp lúc hết thời gian đó. **Áp dụng cho tất cả** đặt cùng một hiệu ứng chuyển tiếp cho mọi trang chiếu; **Không có** gỡ bỏ hiệu ứng.
 
 ![Thẻ Chuyển tiếp](img/slides-transitions.png)
 
-- **Hoạt hình**: hiệu ứng xuất hiện/nhấn mạnh cho hình dạng đang chọn, **đường chuyển động** (di chuyển dọc theo một đường); **Xem trước** phát các hoạt hình của trang chiếu trên canvas; "Không có" để gỡ bỏ.
+- **Hoạt hình**: hiệu ứng **Xuất hiện**, **Nhấn mạnh** và **Thoát** cho các đối tượng đang chọn, cùng **Hoạt hình đường dẫn** để di chuyển chúng dọc theo một đường. **Tùy chọn Hiệu ứng** đặt hướng và việc văn bản hiện ra cùng lúc hay theo từng đoạn; **Trình kích hoạt** bắt đầu hiệu ứng khi bấm vào một đối tượng khác. **Ngăn hoạt hình** liệt kê các hiệu ứng theo thứ tự kèm thời gian. **Xem trước** phát chúng trên canvas; **Không có** gỡ bỏ chúng.
 
 ![Thẻ Hoạt hình](img/slides-animations.png)
 
 Thử xem: chọn hộp văn bản tiêu đề ▸ thẻ Hoạt hình ▸ chọn một hiệu ứng xuất hiện ▸ **Xem trước** phát hiệu ứng đó trên canvas.
 
-- **Trình chiếu**: trình chiếu từ đầu hoặc từ trang chiếu hiện tại, cùng cài đặt trình chiếu.
+- **Trình chiếu**: trình chiếu từ đầu hoặc từ trang chiếu hiện tại, cùng cài đặt trình chiếu. Tệp có lưu thời gian chuyển trang sẽ tự chuyển tiếp; để thay đổi, hãy mở **Thiết lập trình chiếu**.
 - **Xem lại**: **nhận xét mới** trên trang chiếu hiện tại (được ghi vào tệp pptx và hiện trong PowerPoint).
 - **Chế độ xem**: **Bình thường** (hình thu nhỏ + canvas), **Chế độ xem dàn bài** (duyệt và nhảy theo nội dung chữ), **Bộ sắp xếp trang chiếu** (lưới nhìn tổng quan, nhấp đúp để sửa), **Chế độ xem đọc** (toàn màn hình, từng trang; Esc để thoát); thêm nữa là **Trang chiếu cái**, **Chế độ xem của diễn giả**, **Trình chiếu tùy chỉnh** và **Ẩn trang chiếu**, cùng các nút bật/tắt cho **Thước kẻ**, **Đường lưới**, **Đường căn hướng dẫn**, **Ghi chú** và **Ngăn hình thu nhỏ**. Phóng to/thu nhỏ/100 % và **Vừa với cửa sổ** cũng nằm ở đây.
   - Các nút bật/tắt đó chỉ giữ trong một phiên làm việc — chúng trở lại giá trị mặc định khi bạn mở lại ứng dụng. Ngoại lệ là những thứ bạn không muốn mất: vị trí **đường căn hướng dẫn** được lưu cùng bộ trang chiếu, còn ngăn hình thu nhỏ ghi nhớ chiều rộng của nó.

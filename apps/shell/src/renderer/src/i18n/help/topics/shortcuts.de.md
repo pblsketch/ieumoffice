@@ -410,8 +410,8 @@ Tab bedeutet zwei Dinge: die nächste Zelle in einer Tabelle und das Zurückstuf
 | ---------------------------------------- | -------------------- | ------------------------------------ |
 | Von vorne beginnen                       | F5                   | F5                                   |
 | Von der aktuellen Folie beginnen         | ⇧F5 oder ⌘⏎          | ⇧F5                                  |
-| Nächste Folie                            | → ↓ ␣ ⏎ Page Down    | Right, Down, Space, Enter, Page Down |
-| Vorherige Folie                          | ← ↑ Page Up          | Left, Up, Page Up                    |
+| Nächster Effekt oder nächste Folie       | → ↓ ␣ ⏎ Page Down    | Right, Down, Space, Enter, Page Down |
+| Vorheriger Effekt oder vorherige Folie   | ← ↑ Page Up          | Left, Up, Page Up                    |
 | Erste Folie                              | Home                 | Home                                 |
 | Letzte Folie                             | End                  | End                                  |
 | Zu Folie N springen                      | N eingeben, dann ⏎   | N eingeben, dann Enter               |

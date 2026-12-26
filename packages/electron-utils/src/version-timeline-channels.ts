@@ -15,6 +15,9 @@ export const VERSION_TIMELINE_CHANNELS = {
   getStats: 'version-timeline:get-stats',
 } as const
 
+/** A larger document has no versions kept: whoever can tell its size beforehand need not write it. */
+export const MAX_SINGLE_SNAPSHOT_BYTES = 20 * 1024 * 1024
+
 export type VersionSource = 'ai' | 'save' | 'checkpoint' | 'restore'
 export type TimelineEditorKind = 'html' | 'slides' | 'whiteboard'
 

@@ -410,8 +410,8 @@ Tab 有两个不同的含义：在表格内部是下一个单元格，在文本�
 | -------------------- | ----------------- | ------------------------------------ |
 | 从头开始放映         | F5                | F5                                   |
 | 从当前幻灯片开始放映 | ⇧F5 或 ⌘⏎         | ⇧F5                                  |
-| 下一张幻灯片         | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
-| 上一张幻灯片         | ← ↑ Page Up       | Left, Up, Page Up                    |
+| 下一个效果或下一页   | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
+| 上一个效果或上一页   | ← ↑ Page Up       | Left, Up, Page Up                    |
 | 第一张幻灯片         | Home              | Home                                 |
 | 最后一张幻灯片       | End               | End                                  |
 | 转到第 N 张幻灯片    | 输入 N，然后按 ⏎  | 输入 N，然后按 Enter                 |

@@ -410,8 +410,8 @@ Tab berarti dua hal berbeda: sel berikutnya di dalam tabel, dan menurunkan tingk
 | --------------------------- | ----------------- | ------------------------------------ |
 | Mulai dari awal             | F5                | F5                                   |
 | Mulai dari slide sekarang   | ⇧F5 atau ⌘⏎       | ⇧F5                                  |
-| Slide berikutnya            | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
-| Slide sebelumnya            | ← ↑ Page Up       | Left, Up, Page Up                    |
+| Efek atau slide berikutnya  | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
+| Efek atau slide sebelumnya  | ← ↑ Page Up       | Left, Up, Page Up                    |
 | Slide pertama               | Home              | Home                                 |
 | Slide terakhir              | End               | End                                  |
 | Ke slide N                  | ketik N, lalu ⏎   | ketik N, lalu Enter                  |

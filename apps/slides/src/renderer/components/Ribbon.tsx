@@ -11,7 +11,7 @@ import React, {
   useState,
   type ReactNode,
 } from 'react'
-import type { AnimEffectKind, GradientFillSpec, TransitionKind } from '../../shared/ipc'
+import type { GradientFillSpec } from '../../shared/ipc'
 import type { ChartStyleInfo } from '@genoffice/pptx-render'
 import {
   useDismissablePopover,
@@ -33,9 +33,9 @@ import { armColorInput, toPickerHex } from '../color-input'
 import { nextPreset, prevPreset } from '../zoom-steps'
 import { TABLE_SHADING_COLORS } from './table-shading-colors'
 import { useI18n, type StringKey } from '../i18n/locale'
+import { useEscOverlay } from '../esc-overlay'
 import {
   IconSlideMaster,
-  IconBullets,
   IconArrangeAll,
   IconComment,
   IconCursor,
@@ -45,7 +45,6 @@ import {
   IconNavPane,
   IconOutlineView,
   IconPageColor,
-  IconApplyAll,
   IconPageSize,
   IconPlayCurrent,
   IconPlayFromStart,
@@ -57,10 +56,9 @@ import {
   IconRedo,
   IconRehearse,
   IconSave,
+  IconLanguage,
   IconLock,
   IconSetupShow,
-  IconSparkle,
-  IconAnimPainter,
   IconMergeShapes,
   IconUndo,
   IconFitWindow,
@@ -70,28 +68,8 @@ import {
   IconSwitchRowCol,
   IconEditChartData,
   IconChangeChartType,
-  AnimEffectIcon,
-  IconTransNone,
-  IconTransMorph,
-  IconTransFade,
-  IconTransPush,
-  IconTransWipe,
-  IconTransSplit,
-  IconTransCircle,
-  IconTransCover,
-  IconTransPull,
-  IconTransDissolve,
-  IconTransZoom,
-  IconTransRandom,
-  IconAnimStar,
-  IconAnimNone,
   IconPageBorders,
   IconNoneX,
-  IconPathRight,
-  IconPathDown,
-  IconPathDiagonal,
-  IconPathCircle,
-  IconPathZigzag,
   IconShapes,
   IconShapeStyle,
   IconFillColor,
@@ -114,13 +92,15 @@ import texDenim from '../assets/textures/denim.png'
 import texCork from '../assets/textures/cork.png'
 import texParchment from '../assets/textures/parchment.png'
 import iconCrop from '../assets/icon-crop.png'
-import { ChartTypeDialog } from './ChartTypeDialog'
+import { ChartTypeDialog, chartDialogKind } from './ChartTypeDialog'
 import {
   BIG,
   Group,
   RbCaret,
+  RbCheck,
   RIBBON_SHAPE_STYLES,
   closeSiblingPanels,
+  type InsertDropKey,
   type Props,
   type RibbonPanelKey,
   type RibbonTabCtx,
@@ -129,8 +109,11 @@ export type { FormatCmd, SlidesViewMode } from './ribbon-shared'
 import type { FormatCmd } from './ribbon-shared'
 import { formatCmdLive } from './ribbon-shared'
 import { RibbonHomeTab } from './RibbonHomeTab'
+import { RibbonAnimationsTab } from './RibbonAnimationsTab'
 import { RibbonInsertTab } from './RibbonInsertTab'
+import { RibbonTransitionsTab } from './RibbonTransitionsTab'
 import { ShapeGalleryContent } from './ShapeGalleryPopover'
+import { fitGallery } from './gallery-fit'
 import { autoContextTabForElement, contextTabForElement, type ContextTab } from './context-tabs'
 import {
   defaultNewSlideSize,
@@ -280,77 +263,6 @@ function PenThumb({ kind, color }: { kind: PenPreset['kind']; color: string }) {
     </svg>
   )
 }
-
-const TRANSITIONS: Array<{ kind: TransitionKind; label: StringKey; icon: React.ReactElement }> = [
-  { kind: 'none', label: 'ribbonNone', icon: <IconTransNone size={BIG} /> },
-  { kind: 'morph', label: 'ribbonTransMorph', icon: <IconTransMorph size={BIG} /> },
-  { kind: 'fade', label: 'ribbonTransFade', icon: <IconTransFade size={BIG} /> },
-  { kind: 'push', label: 'ribbonTransPush', icon: <IconTransPush size={BIG} /> },
-  { kind: 'wipe', label: 'ribbonTransWipe', icon: <IconTransWipe size={BIG} /> },
-  { kind: 'split', label: 'ribbonTransSplit', icon: <IconTransSplit size={BIG} /> },
-  { kind: 'circle', label: 'ribbonTransCircle', icon: <IconTransCircle size={BIG} /> },
-  { kind: 'cover', label: 'ribbonTransCover', icon: <IconTransCover size={BIG} /> },
-  { kind: 'pull', label: 'ribbonTransPull', icon: <IconTransPull size={BIG} /> },
-  { kind: 'dissolve', label: 'ribbonTransDissolve', icon: <IconTransDissolve size={BIG} /> },
-  { kind: 'zoom', label: 'ribbonTransZoom', icon: <IconTransZoom size={BIG} /> },
-  { kind: 'random', label: 'ribbonTransRandom', icon: <IconTransRandom size={BIG} /> },
-]
-
-/** Animation effect gallery (entrance/emphasis/exit; icons drawn per effect, colored by class). */
-const ANIM_EFFECTS: Array<{
-  kind: AnimEffectKind
-  label: StringKey
-  cls: 'entr' | 'emph' | 'exit' | 'media'
-}> = [
-  { kind: 'appear', label: 'ribbonAnimAppear', cls: 'entr' },
-  { kind: 'fade', label: 'ribbonAnimFade', cls: 'entr' },
-  { kind: 'flyIn', label: 'ribbonAnimFlyIn', cls: 'entr' },
-  { kind: 'wipe', label: 'ribbonAnimWipe', cls: 'entr' },
-  { kind: 'wipeDown', label: 'ribbonAnimWipeDown', cls: 'entr' },
-  { kind: 'splitIn', label: 'ribbonAnimSplit', cls: 'entr' },
-  { kind: 'bounce', label: 'ribbonAnimBounce', cls: 'entr' },
-  { kind: 'flipIn', label: 'ribbonAnimFlip', cls: 'entr' },
-  { kind: 'zoom', label: 'ribbonAnimZoom', cls: 'entr' },
-  { kind: 'pulse', label: 'ribbonAnimPulse', cls: 'emph' },
-  { kind: 'spin', label: 'ribbonAnimSpin', cls: 'emph' },
-  { kind: 'grow', label: 'ribbonAnimGrowShrink', cls: 'emph' },
-  { kind: 'teeter', label: 'ribbonAnimTeeter', cls: 'emph' },
-  { kind: 'disappear', label: 'ribbonAnimDisappear', cls: 'exit' },
-  { kind: 'fadeOut', label: 'ribbonAnimFadeOut', cls: 'exit' },
-  { kind: 'flyOut', label: 'ribbonAnimFlyOut', cls: 'exit' },
-  { kind: 'wipeOut', label: 'ribbonAnimWipeOut', cls: 'exit' },
-  { kind: 'shrink', label: 'ribbonAnimShrinkTurn', cls: 'exit' },
-  { kind: 'zoomOut', label: 'ribbonAnimZoomOut', cls: 'exit' },
-  { kind: 'mediaPlay', label: 'ribbonAnimMediaPlay', cls: 'media' },
-  { kind: 'mediaPause', label: 'ribbonAnimMediaPause', cls: 'media' },
-  { kind: 'mediaStop', label: 'ribbonAnimMediaStop', cls: 'media' },
-]
-
-const ANIM_CLS_TITLE: Record<'entr' | 'emph' | 'exit' | 'media', StringKey> = {
-  entr: 'ribbonAnimEntrance',
-  emph: 'ribbonAnimEmphasis',
-  exit: 'ribbonAnimExit',
-  media: 'ribbonAnimMedia',
-}
-
-/** Motion path presets (path coordinates 0..1 relative to slide size, matching OOXML animMotion). */
-const MOTION_PATHS: Array<{ label: StringKey; icon: React.ReactElement; path: string }> = [
-  { label: 'ribbonPathLineRight', icon: <IconPathRight size={BIG} />, path: 'M 0 0 L 0.25 0' },
-  { label: 'ribbonPathLineDown', icon: <IconPathDown size={BIG} />, path: 'M 0 0 L 0 0.25' },
-  { label: 'ribbonPathDiagonal', icon: <IconPathDiagonal size={BIG} />, path: 'M 0 0 L 0.25 0.25' },
-  {
-    label: 'ribbonPathCircle',
-    icon: <IconPathCircle size={BIG} />,
-    path:
-      'M 0 0 C 0.069 0 0.125 0.056 0.125 0.125 C 0.125 0.194 0.069 0.25 0 0.25 ' +
-      'C -0.069 0.25 -0.125 0.194 -0.125 0.125 C -0.125 0.056 -0.069 0 0 0 Z',
-  },
-  {
-    label: 'ribbonPathZigzag',
-    icon: <IconPathZigzag size={BIG} />,
-    path: 'M 0 0 L 0.12 -0.12 L 0.24 0.12 L 0.36 0',
-  },
-]
 
 // ── Constants + helper components used by contextual tabs ─────────────────────
 
@@ -725,47 +637,8 @@ function DisabledBig({ icon, label }: { icon: ReactNode; label: string }) {
 /** per-tab priority for responsive collapse: when the ribbon
  * body overflows, these groups (in order) fold into a single dropdown button */
 const COLLAPSE_ORDER: Record<string, string[]> = {
-  animations: ['motionPaths', 'animation'],
-}
-
-/** Checkbox row for toggle commands (View tab's Show group) */
-function RbCheck({
-  label,
-  on,
-  disabled,
-  title,
-  onClick,
-}: {
-  label: string
-  on: boolean
-  disabled?: boolean
-  title?: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      className={`rb-check${on ? ' on' : ''}`}
-      disabled={disabled}
-      data-tip={title}
-      onClick={onClick}
-    >
-      <span className="rb-check-box">
-        {on && (
-          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M5 12.4 10 17.4l9-10.8"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        )}
-      </span>
-      <span>{label}</span>
-    </button>
-  )
+  transitions: ['transitions'],
+  animations: ['animation'],
 }
 
 /** Bundled seamless texture-fill presets (tiled at natural size when applied). */
@@ -1137,6 +1010,7 @@ export function Ribbon({
   onRedo,
   onSaveAs,
   onOpenPassword,
+  onOpenLanguage,
   onExportPdf,
   onPrint,
   onQuickPrint,
@@ -1191,8 +1065,6 @@ export function Ribbon({
   onTextToggle,
   onElementTextColor,
   onFindReplace,
-  animByParagraph,
-  onToggleAnimByParagraph,
   onSetLayout,
   onResetLayout,
   onSlideSize,
@@ -1200,24 +1072,8 @@ export function Ribbon({
   onCustomSlideSize,
   onParagraphFormat,
   onInsertTable,
-  transition,
-  onTransition,
-  selectedAnimEffect,
-  selectionIsMedia,
-  timingAnim,
-  onApplyAnimation,
-  onAnimHoverPreview,
-  onAnimHoverEnd,
-  onAddAnimation,
-  onApplyMotionPath,
-  onAnimTiming,
-  animPaneOpen,
-  onToggleAnimPane,
-  animPainterMode,
-  onAnimPainterClick,
-  onAnimPainterDoubleClick,
-  animCount,
-  onAnimPreview,
+  transitions,
+  animations,
   onSlideShow,
   onPresenterView,
   onCustomShow,
@@ -1268,6 +1124,7 @@ export function Ribbon({
   onToggleScreenRecord,
   contextElementType,
   tabRequest,
+  onTab,
   contextElementId: _contextElementId,
   contextSlideIndex: _contextSlideIndex,
   contextChartStyle,
@@ -1309,6 +1166,7 @@ export function Ribbon({
   const autoContextTab = autoContextTabForElement(contextElementType ?? null)
 
   const [tab, setTab] = useState<MainTab | ContextTab>('home')
+  useEffect(() => onTab?.(tab), [tab, onTab])
   const [fileOpen, setFileOpen] = useState(false)
   const [colorOpen, setColorOpen] = useState(false)
   const [fontOpen, setFontOpen] = useState(false)
@@ -1371,9 +1229,7 @@ export function Ribbon({
   const [slideShowOpen, setSlideShowOpen] = useState(false)
   const [slideShowFromStart, setSlideShowFromStart] = useState(false)
   // Insert tab dropdown galleries (at most one open at a time)
-  const [insertDrop, setInsertDrop] = useState<
-    'shapes' | 'icons' | 'chart' | 'smartart' | 'wordart' | 'zoom' | 'addanim' | null
-  >(null)
+  const [insertDrop, setInsertDrop] = useState<InsertDropKey | null>(null)
   // Chart design: dropdown panels (add chart element / change colors, at most one open at a time)
   const [chartDrop, setChartDrop] = useState<'elements' | 'colors' | null>(null)
   // Draw tab pen gallery: per-preset customisations live for the session;
@@ -1455,10 +1311,13 @@ export function Ribbon({
   // commits). The shared installer covers outside mousedown, window blur and
   // the shell app:chrome-pressed relay; panels survive via stopPropagation.
   useDismissablePopover(anyPanelOpen, closePanels)
+  // Escape closes the popup and leaves the selection on the slide alone
+  useEscOverlay(anyPanelOpen || fileOpen, closePanels)
 
   // ── Responsive collapse (PowerPoint model): the collapsed set is a pure
-  // function of the current width, never of resize history — pick the fewest
-  // COLLAPSE_ORDER groups whose folding lets the full inline layout fit.
+  // function of the current width, never of resize history — a gallery shows
+  // fewer cards, then pick the fewest COLLAPSE_ORDER groups whose folding lets
+  // the full inline layout fit.
   // Expanded/collapsed widths are cached per group so the required width is
   // computable in every state (before the first fold the collapsed width is
   // an estimate, corrected by measurement as soon as the group first folds).
@@ -1469,6 +1328,9 @@ export function Ribbon({
     compact: t('ribbonCompact'),
     expandFull: t('ribbonExpand'),
   })
+  // what the tab's gallery has in use: the cards that fit are found anew when it changes
+  const galleryPick =
+    tab === 'transitions' ? transitions.info.kind : tab === 'animations' ? animations.current : null
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const inlineWidthsRef = useRef(new Map<string, number>())
   const collapsedWidthsRef = useRef(new Map<string, number>())
@@ -1486,9 +1348,16 @@ export function Ribbon({
       if (!el.clientWidth) return
       const kids = Array.from(el.children) as HTMLElement[]
       if (!kids.length) return
-      const first = kids[0]!
-      const last = kids[kids.length - 1]!
-      let fullWidth = last.offsetLeft + last.offsetWidth - first.offsetLeft
+      const ends = [kids[0]!, kids[kids.length - 1]!]
+      const extent = () =>
+        Math.max(...ends.map((k) => k.offsetLeft + k.offsetWidth)) -
+        Math.min(...ends.map((k) => k.offsetLeft))
+      const { paddingLeft, paddingRight } = getComputedStyle(el)
+      const room = el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+      // a gallery gives up cards before anything folds
+      const gallery = el.querySelector('[data-fit-gallery]')
+      if (gallery) fitGallery(gallery, () => extent() > room)
+      let fullWidth = extent()
       // refresh width caches and normalize the measured extent to "all expanded"
       const saving = (g: string) =>
         Math.max(
@@ -1515,14 +1384,14 @@ export function Ribbon({
         }
         return k
       }
-      const mustCollapse = fitCount(el.clientWidth)
+      const mustCollapse = fitCount(room)
       // integer offset* measurements make the normalized width jitter by a
       // couple of px — demand a little real slack before unfolding so a
       // borderline width can't oscillate
       const next =
         mustCollapse >= collapsedGroups.length
           ? mustCollapse
-          : Math.min(Math.max(fitCount(el.clientWidth - 8), mustCollapse), collapsedGroups.length)
+          : Math.min(Math.max(fitCount(room - 8), mustCollapse), collapsedGroups.length)
       if (next !== collapsedGroups.length) setCollapsedGroups(order.slice(0, next))
     }
     evaluate()
@@ -1532,7 +1401,7 @@ export function Ribbon({
     // locale, contextual controls) — watch every group as well
     el.querySelectorAll<HTMLElement>('.ribbon-group').forEach((g) => ro.observe(g))
     return () => ro.disconnect()
-  }, [tab, collapsedGroups])
+  }, [tab, collapsedGroups, galleryPick])
 
   // Contextual tab auto-switch: pictures/tables/charts jump to their format
   // tab; shapes only reveal Shape Format (PowerPoint parity, so Home stays put for
@@ -1623,22 +1492,6 @@ export function Ribbon({
         onTextColor(hex)
       } else onElementTextColor(hex)
     }, 200)
-  }
-
-  // Hover preview for animation effects: fire after a short dwell so
-  // sweeping across the gallery doesn't spam previews; leaving cancels/stops.
-  const animHoverTimer = useRef<number | null>(null)
-  const animHoverStart = (effect: AnimEffectKind, motionPath?: string) => {
-    if (animHoverTimer.current) window.clearTimeout(animHoverTimer.current)
-    animHoverTimer.current = window.setTimeout(() => {
-      animHoverTimer.current = null
-      onAnimHoverPreview(effect, motionPath)
-    }, 350)
-  }
-  const animHoverStop = () => {
-    if (animHoverTimer.current) window.clearTimeout(animHoverTimer.current)
-    animHoverTimer.current = null
-    onAnimHoverEnd()
   }
 
   // Custom bullet color via the native picker: same debounce as font color
@@ -1770,6 +1623,7 @@ export function Ribbon({
     fmtBtn,
     fontOpen,
     iconColor,
+    insertDrop,
     lastBulletColor,
     lastColor,
     layoutOpen,
@@ -2306,300 +2160,9 @@ export function Ribbon({
             </Group>
           </>
         ) : tab === 'transitions' ? (
-          <>
-            <Group label={t('ribbonGroupTransitionToThis')}>
-              {TRANSITIONS.map((tr) => (
-                <button
-                  key={tr.kind}
-                  className={`rb-big ${transition === tr.kind ? 'active' : ''}`}
-                  disabled={!hasDoc}
-                  onClick={() => onTransition(tr.kind, false)}
-                  data-tip={
-                    tr.kind === 'none'
-                      ? t('ribbonTransNoneTip')
-                      : t('ribbonTransApplyTip', { name: t(tr.label) })
-                  }
-                >
-                  <span className="rb-big-icon rb-trans-glyph">{tr.icon}</span>
-                  <span>{t(tr.label)}</span>
-                </button>
-              ))}
-            </Group>
-            <div className="ribbon-sep" />
-            <Group label={t('ribbonGroupTiming')}>
-              <button
-                className="rb-big"
-                disabled={!hasDoc}
-                onClick={() => onTransition(transition, true)}
-                data-tip={t('ribbonTransApplyAllTip')}
-              >
-                <span className="rb-big-icon">
-                  <IconApplyAll size={BIG} />
-                </span>
-                <span>{t('ribbonApplyToAll')}</span>
-              </button>
-            </Group>
-          </>
+          <RibbonTransitionsTab rb={tabCtx} tab={transitions} />
         ) : tab === 'animations' ? (
-          <>
-            <Group label={t('ribbonPreview')}>
-              <button
-                className="rb-big"
-                disabled={!hasDoc || animCount === 0}
-                onClick={onAnimPreview}
-                data-tip={t('ribbonAnimPreviewTip')}
-              >
-                <span className="rb-big-icon">
-                  <IconPlayCurrent size={BIG} />
-                </span>
-                <span>{t('ribbonPreview')}</span>
-              </button>
-            </Group>
-            <div className="ribbon-sep" />
-            <Group
-              label={t('ribbonGroupAnimation')}
-              groupId="animation"
-              collapse={{
-                collapsed: collapsedGroups.includes('animation'),
-                open: collapseOpen === 'animation',
-                onToggle: () => {
-                  closePanels(['collapse'])
-                  setCollapseOpen((v) => (v === 'animation' ? null : 'animation'))
-                },
-                icon: (
-                  <span className="rb-anim-glyph rb-anim-entr">
-                    <IconAnimStar size={20} />
-                  </span>
-                ),
-              }}
-            >
-              <button
-                className="rb-big"
-                disabled={!hasDoc || !hasSelection}
-                onClick={() => onApplyAnimation('none')}
-                data-tip={t('ribbonAnimNoneTip')}
-              >
-                <span className="rb-big-icon rb-anim-glyph">
-                  <IconAnimNone size={BIG} />
-                </span>
-                <span>{t('ribbonNone')}</span>
-              </button>
-              {ANIM_EFFECTS.map((a) => (
-                <button
-                  key={a.kind}
-                  className={`rb-big ${selectedAnimEffect === a.kind ? 'active' : ''}`}
-                  disabled={!hasDoc || !hasSelection || (a.cls === 'media' && !selectionIsMedia)}
-                  onClick={() => onApplyAnimation(a.kind)}
-                  onMouseEnter={() => {
-                    if (hasDoc && hasSelection && a.cls !== 'media') animHoverStart(a.kind)
-                  }}
-                  onMouseLeave={animHoverStop}
-                  data-tip={t('ribbonAnimApplyTip', {
-                    cls: t(ANIM_CLS_TITLE[a.cls]),
-                    name: t(a.label),
-                  })}
-                >
-                  <span className={`rb-big-icon rb-anim-glyph rb-anim-${a.cls}`}>
-                    <AnimEffectIcon kind={a.kind} size={BIG} />
-                  </span>
-                  <span>{t(a.label)}</span>
-                </button>
-              ))}
-            </Group>
-            <div className="ribbon-sep" />
-            <Group
-              label={t('ribbonGroupMotionPaths')}
-              groupId="motionPaths"
-              collapse={{
-                collapsed: collapsedGroups.includes('motionPaths'),
-                open: collapseOpen === 'motionPaths',
-                onToggle: () => {
-                  closePanels(['collapse'])
-                  setCollapseOpen((v) => (v === 'motionPaths' ? null : 'motionPaths'))
-                },
-                icon: (
-                  <span className="rb-anim-glyph rb-anim-path">
-                    <IconPathDiagonal size={20} />
-                  </span>
-                ),
-              }}
-            >
-              {MOTION_PATHS.map((mp) => (
-                <button
-                  key={mp.label}
-                  className="rb-big"
-                  disabled={!hasDoc || !hasSelection}
-                  onClick={() => onApplyMotionPath(mp.path)}
-                  onMouseEnter={() => {
-                    if (hasDoc && hasSelection) animHoverStart('motionPath', mp.path)
-                  }}
-                  onMouseLeave={animHoverStop}
-                  data-tip={t('ribbonMotionPathTip', { name: t(mp.label) })}
-                >
-                  <span className="rb-big-icon rb-anim-glyph rb-anim-path">{mp.icon}</span>
-                  <span>{t(mp.label)}</span>
-                </button>
-              ))}
-            </Group>
-            <div className="ribbon-sep" />
-            <Group label={t('ribbonGroupAdvancedAnim')}>
-              {dropBig(
-                'addanim',
-                <IconSparkle size={BIG} />,
-                t('ribbonAddAnimation'),
-                t('ribbonAddAnimationTip'),
-                <div className="rb-menu rb-anim-menu">
-                  {(
-                    [
-                      'entr',
-                      'emph',
-                      'exit',
-                      ...(selectionIsMedia ? (['media'] as const) : []),
-                    ] as const
-                  ).map((cls) => (
-                    <React.Fragment key={cls}>
-                      <div className="rb-drop-title">{t(ANIM_CLS_TITLE[cls])}</div>
-                      {ANIM_EFFECTS.filter((a) => a.cls === cls).map((a) => (
-                        <button
-                          key={a.kind}
-                          onClick={() => {
-                            onAddAnimation(a.kind)
-                            setInsertDrop(null)
-                          }}
-                          onMouseEnter={() => {
-                            if (hasDoc && hasSelection && cls !== 'media') animHoverStart(a.kind)
-                          }}
-                          onMouseLeave={animHoverStop}
-                        >
-                          <span className={`rb-anim-glyph rb-anim-${a.cls}`}>
-                            <AnimEffectIcon kind={a.kind} size={15} />
-                          </span>{' '}
-                          {t(a.label)}
-                        </button>
-                      ))}
-                    </React.Fragment>
-                  ))}
-                </div>,
-                !hasDoc || !hasSelection,
-              )}
-              <button
-                className={`rb-big ${animPaneOpen ? 'active' : ''}`}
-                disabled={!hasDoc}
-                onClick={onToggleAnimPane}
-                data-tip={t('ribbonAnimPaneTip')}
-              >
-                <span className="rb-big-icon">
-                  <IconNavPane size={BIG} />
-                </span>
-                <span>{t('ribbonAnimPane')}</span>
-              </button>
-              {onAnimPainterClick && (
-                <button
-                  className={`rb-big ${animPainterMode ? 'active' : ''}`}
-                  disabled={!hasDoc || !hasSelection}
-                  data-tip={
-                    animPainterMode === 'continuous'
-                      ? t('ribbonAnimPainterTipContinuous')
-                      : animPainterMode === 'once'
-                        ? t('ribbonAnimPainterTipOnce')
-                        : t('ribbonAnimPainterTip')
-                  }
-                  onClick={onAnimPainterClick}
-                  onDoubleClick={(e) => {
-                    e.preventDefault()
-                    onAnimPainterDoubleClick?.()
-                  }}
-                >
-                  <span className="rb-big-icon">
-                    <IconAnimPainter size={BIG} />
-                  </span>
-                  <span>{t('ribbonAnimPainter')}</span>
-                </button>
-              )}
-              <button
-                className={`rb-big ${animByParagraph ? 'active' : ''}`}
-                disabled={!hasDoc}
-                onClick={onToggleAnimByParagraph}
-                data-tip={t('ribbonAnimByParaTip')}
-              >
-                <span className="rb-big-icon">
-                  <IconBullets size={BIG} />
-                </span>
-                <span>{t('ribbonAnimByPara')}</span>
-              </button>
-            </Group>
-            <div className="ribbon-sep" />
-            <Group label={t('ribbonGroupTiming')}>
-              <div className="rb-anim-timing">
-                <label>
-                  {t('ribbonAnimStart')}
-                  <Dropdown
-                    disabled={!timingAnim}
-                    value={timingAnim?.trigger ?? 'onClick'}
-                    tip={t('ribbonAnimTriggerTip')}
-                    options={(
-                      [
-                        ['onClick', t('ribbonAnimOnClick')],
-                        ['withPrev', t('ribbonAnimWithPrev')],
-                        ['afterPrev', t('ribbonAnimAfterPrev')],
-                      ] as const
-                    ).map(([k, label]) => ({ value: k, label }))}
-                    onPick={(trigger) => onAnimTiming({ trigger })}
-                  />
-                </label>
-                <label>
-                  {t('ribbonAnimDuration')}
-                  <input
-                    key={`dur-${timingAnim?.sourceId ?? ''}-${timingAnim?.durationMs ?? ''}`}
-                    type="number"
-                    min={0}
-                    step={0.1}
-                    disabled={!timingAnim}
-                    defaultValue={timingAnim ? (timingAnim.durationMs / 1000).toFixed(2) : ''}
-                    onBlur={(e) => {
-                      const v = parseFloat(e.target.value)
-                      if (
-                        timingAnim &&
-                        Number.isFinite(v) &&
-                        Math.round(v * 1000) !== timingAnim.durationMs
-                      )
-                        onAnimTiming({ durationMs: Math.max(0, Math.round(v * 1000)) })
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-                    }}
-                    title={t('ribbonAnimDurationTip')}
-                  />
-                  {t('ribbonSecondsUnit')}
-                </label>
-                <label>
-                  {t('ribbonAnimDelay')}
-                  <input
-                    key={`delay-${timingAnim?.sourceId ?? ''}-${timingAnim?.delayMs ?? ''}`}
-                    type="number"
-                    min={0}
-                    step={0.1}
-                    disabled={!timingAnim}
-                    defaultValue={timingAnim ? (timingAnim.delayMs / 1000).toFixed(2) : ''}
-                    onBlur={(e) => {
-                      const v = parseFloat(e.target.value)
-                      if (
-                        timingAnim &&
-                        Number.isFinite(v) &&
-                        Math.round(v * 1000) !== timingAnim.delayMs
-                      )
-                        onAnimTiming({ delayMs: Math.max(0, Math.round(v * 1000)) })
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-                    }}
-                    title={t('ribbonAnimDelayTip')}
-                  />
-                  {t('ribbonSecondsUnit')}
-                </label>
-              </div>
-            </Group>
-          </>
+          <RibbonAnimationsTab rb={tabCtx} tab={animations} />
         ) : tab === 'slideShow' ? (
           <>
             <Group label={t('ribbonGroupStartShow')}>
@@ -2694,6 +2257,20 @@ export function Ribbon({
                   <IconLock size={BIG} />
                 </span>
                 <span>{documentPasswordText(lang).title}</span>
+              </button>
+            </Group>
+            <div className="ribbon-sep" />
+            <Group label={t('appLangTitle')}>
+              <button
+                className="rb-big"
+                disabled={!hasDoc}
+                data-tip={t('appLangNote')}
+                onClick={onOpenLanguage}
+              >
+                <span className="rb-big-icon">
+                  <IconLanguage size={BIG} />
+                </span>
+                <span>{t('appLangTitle')}</span>
               </button>
             </Group>
             <div className="ribbon-sep" />
@@ -3276,11 +2853,7 @@ export function Ribbon({
             </Group>
             {chartTypeDlgOpen && (
               <ChartTypeDialog
-                current={
-                  contextChartStyle && contextChartStyle.kind !== 'unknown'
-                    ? contextChartStyle.kind
-                    : undefined
-                }
+                current={chartDialogKind(contextChartStyle)}
                 onClose={() => setChartTypeDlgOpen(false)}
                 onConfirm={(kind) => {
                   setChartTypeDlgOpen(false)

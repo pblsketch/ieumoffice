@@ -71,7 +71,7 @@ export const cs = {
   appStatusRecordingUnavailable:
     'Nahrávání obrazovky není k dispozici (oprávnění odepřeno nebo výběr zrušen)',
   appStatusTransitionAll: 'Přechod použit na všechny snímky',
-  appStatusTransitionSet: 'Přechod nastaven (projeví se při prezentaci v PowerPointu)',
+  appStatusTransitionSet: 'Přechod nastaven',
   appStatusAnimRemoved: 'Animace odebrány z vybraných obrazců',
   appStatusAnimSet:
     'Animace nastavena (během prezentace se přehrává krok za krokem; funguje i v PowerPointu)',
@@ -203,6 +203,14 @@ export const cs = {
   appCtxSetDefaultShape: 'Nastavit jako výchozí obrazec',
   appCtxChangeShape: 'Změnit obrazec…',
   appCtxEditPoints: 'Upravit body',
+  appCtxPathAddPoint: 'Přidat bod',
+  appCtxPathDeletePoint: 'Odstranit bod',
+  appCtxPathOpen: 'Otevřít cestu',
+  appCtxPathClose: 'Uzavřít cestu',
+  appCtxPathSmoothPoint: 'Hladký bod',
+  appCtxPathStraightPoint: 'Rovný bod',
+  appCtxPathCornerPoint: 'Rohový bod',
+  appCtxPathExitEditPoint: 'Ukončit úpravu bodů',
   appCtxGroup: 'Seskupit',
   appCtxSaveAsPicture: 'Uložit jako obrázek…',
   appStatusPictureSaved: 'Obrázek uložen do {path}',
@@ -272,4 +280,11 @@ export const cs = {
   appStatusMergeUnsupported:
     'Tyto obrazce nelze sloučit (čáry, obrázky, tabulky, grafy a některé obrazce jsou vynechány)',
   appStatusMergeEmpty: 'Po sloučení nic nezůstalo (obrazce se nepřekrývají)',
+  appLangTitle: 'Jazyk',
+  appLangScopeDocument: 'Dokument',
+  appLangScopeSlide: 'Snímek',
+  appLangScopeSelected: 'Vybrané objekty',
+  appLangNote:
+    'PowerPoint zalamuje řádky podle jazyka textu. Pokud se korejská slova dělí na konci řádku, nastavte korejštinu.',
+  appLangNoText: 'Není zde text, kterému by šlo nastavit jazyk',
 } satisfies Record<keyof typeof zh, string>

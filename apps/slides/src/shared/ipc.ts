@@ -11,9 +11,14 @@ import type { SlidesAiFonts } from '@genoffice/ui/slides-ai-fonts'
  * renderer sends edit intents (text/geometry changes) back to the main process, which applies
  * them to the model and rebuilds the RenderSlide.
  */
-import type { RenderSlide } from '@genoffice/pptx-render'
+import type { RenderSlide, TextLine } from '@genoffice/pptx-render'
 import type { SlideTemplatePreviewRole } from '@genoffice/pipelines/slides/templates'
 import type { CustGeomPathCmd, SlideComment, SectionInfo } from '@genoffice/pptx-engine'
+import type { AnimPresetKind } from '@genoffice/pptx-engine/anim-presets'
+import type {
+  SlideTransitionKind,
+  SlideTransitionVariant,
+} from '@genoffice/pptx-engine/transition-kinds'
 import type { FontSizeStep } from '@genoffice/pptx-ops/font-size'
 import type { LayoutSkeleton } from '../renderer/ai/layout-skeleton'
 import type { AiSettings, AiStreamChunk, AiStreamRequest } from '@genoffice/ai-provider'
@@ -237,6 +242,16 @@ export interface SetElementFontOp {
   letterSpacingPt?: number | null
   /** In-group editing: all sourceIds are direct children of that group */
   groupId?: string
+}
+
+/** Review > Language: marks text as being in a language (a:rPr lang) */
+export interface SetTextLanguageOp {
+  /** a tag as PowerPoint writes it, e.g. ko-KR */
+  lang: string
+  /** left out: every slide */
+  slideIndex?: number
+  /** objects of that slide, group members included; left out: all of them */
+  sourceIds?: string[]
 }
 
 /**
@@ -569,24 +584,61 @@ export interface ApplyThemeOp {
   fitWidthPx: number
 }
 
-export type TransitionKind =
-  | 'none'
-  | 'morph'
-  | 'fade'
-  | 'push'
-  | 'wipe'
-  | 'split'
-  | 'circle'
-  | 'cover'
-  | 'pull'
-  | 'dissolve'
-  | 'zoom'
-  | 'random'
+export type TransitionKind = SlideTransitionKind
+
+/** The choice a transition is set to (Transitions > Effect Options). */
+export type TransitionVariant = SlideTransitionVariant
+
+/** Everything the Transitions tab reads about one slide's transition. */
+export interface TransitionInfo {
+  kind: TransitionKind
+  /** null when the kind has no choices, or the file has one the app does not list */
+  variant: TransitionVariant | null
+  /** ms; null when the file leaves it to the effect */
+  durationMs: number | null
+  advanceOnClick: boolean
+  advanceMs: number | null
+  /** the sound the slide change starts; left out, none */
+  sound?: TransitionSound
+}
+
+/** Transitions > Sound: a WAV kept in the deck, or PowerPoint's Stop Previous Sound. */
+export type TransitionSound =
+  { kind: 'none' } | { kind: 'stop' } | { kind: 'file'; name: string; loop: boolean }
+
+export interface SetTransitionSoundOp {
+  slideIndex: number
+  /** left out when only `loop` changes */
+  sound?: 'none' | 'stop' | { name: string; wavBase64: string }
+  /** Loop Until Next Sound, on the sound the slide has */
+  loop?: boolean
+}
+
+/** What the show needs to enter a slide and to leave it. */
+export interface ShowTiming {
+  advanceMs: number | null
+  /** false when the slide's "On Mouse Click" is off */
+  advanceOnClick: boolean
+  /** the transition into the slide, with the direction and the length it is set to */
+  transition: Pick<TransitionInfo, 'kind' | 'variant' | 'durationMs'>
+  /** the sound the slide change starts or stops; left out, none */
+  sound?: TransitionSound
+  /** Ids of the objects, group members included, a Play, Pause or Stop in the slide's timing names */
+  mediaCallIds?: string[]
+}
+
+/** What the file says of its show (<p:showPr>), as far as the show follows it. */
+export interface DeckShowSetup {
+  /** "Using timings, if present"; false advances on clicks and keys alone */
+  useTimings: boolean
+  loop: boolean
+}
 
 // ── Shape animations (the "Animations" tab) ──────────────────────────
 
-/** Reveal direction for the directional effects. 'bottom' reveals upward (default). */
-export type AnimDirection = 'top' | 'bottom' | 'left' | 'right'
+/** Reveal direction for the directional effects. 'bottom' reveals upward (default); the corners are fly only. */
+export type AnimDirection =
+  'top' | 'bottom' | 'left' | 'right' | 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight'
 
 export type AnimEffectKind =
   | 'appear'
@@ -613,12 +665,23 @@ export type AnimEffectKind =
   | 'mediaPlay'
   | 'mediaPause'
   | 'mediaStop' // media commands on a video/audio shape
+  // the rest of PowerPoint's galleries, each written and played from its own behaviours
+  | AnimPresetKind
 
 export type AnimTrigger = 'onClick' | 'withPrev' | 'afterPrev'
 
 /** One animation (list order = play order); sourceId locates the target element. */
 export interface AnimationItem {
   sourceId: string
+  /** the target is a member of this top-level group, at any depth (`sourceId` is the member's id) */
+  groupId?: string
+  /**
+   * The effect plays on these shapes of the diagram `sourceId` is, not on the whole of it
+   * (filled by the main process from the kept effect; none for a part with no shape)
+   */
+  partIds?: string[]
+  /** The sound the effect plays as it starts: its relationship id on the slide (filled by the main process) */
+  sound?: string
   /** Target element display name (shown in the animation pane, filled by the main process) */
   targetName: string
   effect: AnimEffectKind
@@ -627,11 +690,56 @@ export interface AnimationItem {
   delayMs: number
   /** Path when effect='motionPath' (SVG subset M/L/C/Z, coordinates 0..1 relative to slide width/height) */
   motionPath?: string
+  /** PowerPoint's preset path the effect is (its presetID), while motionPath is still that preset's */
+  pathPreset?: number
+  /** Effect Options > Origin > Locked: the path stays where it is on the slide when its object moves */
+  pathLocked?: boolean
   /** Wipe/fly direction (enters only when the engine models one); the player reads it
    *  so a top wipe does not play bottom-up. Defaults per effect when absent. */
   direction?: AnimDirection
+  /** Effect Options off their default, as the engine names them ('vertical', 'out+box') */
+  variant?: string
   /** Per-paragraph animation: 0-based paragraph number; default = the whole shape */
   paragraph?: number
+  /** On the fill and the line of the shape alone, whose paragraphs come in after it */
+  background?: true
+  /** Trigger > On Click of: the object whose click plays the effect, outside the slide's own order */
+  triggerId?: string
+  /** the top-level group that object is a member of */
+  triggerGroupId?: string
+  /** that object's name (filled by the main process) */
+  triggerName?: string
+  /**
+   * The effect's own XML, for one the file wrote differently from what `effect` writes:
+   * it is saved back as it came, stretched when `durationMs` changes, and played from its
+   * behaviours. What makes another effect of it (kind, target, direction, option) drops it.
+   */
+  presetXml?: string
+  /**
+   * How long what follows the effect waits for it: its text build, its way back and its repeats
+   * included, as PowerPoint counts them (filled by the main process)
+   */
+  spanMs?: number
+  /** The theme colours an effect that names one plays with (slot -> RRGGBB) */
+  schemeColors?: Record<string, string>
+  /** Letters or words of the target's text, for an effect built by letter or by word (filled by the main process) */
+  buildUnits?: number
+  /** Intervals from the first piece's start to the last one's, when not one per piece (filled by the main process) */
+  buildSteps?: number
+  /** The target of a built effect draws a fill or a line of its own (filled by the main process) */
+  buildBody?: boolean
+  /** The target's text laid out in the font styles the effect passes through (filled by the main process) */
+  textVariants?: AnimTextVariant[]
+}
+
+/** A text laid out again with a font style an effect gives it: the lines as they then break. */
+export interface AnimTextVariant {
+  bold?: boolean
+  italic?: boolean
+  font?: string
+  /** The font size as a multiple of the text's own */
+  size: number
+  lines: TextLine[]
 }
 
 /** Element pairing key for Morph transitions: cNvPr id / name are stable across pages; sourceId is per-page temporary. */
@@ -646,13 +754,23 @@ export interface ShapeKey {
 /** Overwrite-set the whole page's animation list (add/remove/reorder/param changes all use this). */
 export interface SetAnimationsOp {
   slideIndex: number
-  items: Array<Omit<AnimationItem, 'targetName'>>
+  items: Array<Omit<AnimationItem, 'targetName' | 'triggerName'>>
 }
 
 /** Set the transition effect; slideIndex=-1 applies to all pages. */
 export interface SetTransitionOp {
   slideIndex: number
   kind: TransitionKind
+  variant?: TransitionVariant
+}
+
+/** Change parts of the transition a slide already has; keys left out stay. advanceMs null clears the timed advance. */
+export interface SetTransitionOptionsOp {
+  slideIndex: number
+  variant?: TransitionVariant
+  durationMs?: number
+  advanceOnClick?: boolean
+  advanceMs?: number | null
 }
 
 /** Batch-write each page's auto-advance time (<p:transition advTm>, ms; ms=null clears). Used by rehearsal timing save. */
@@ -1287,14 +1405,35 @@ export interface ShowSyncState {
   played: number
   /** Whether the current step is playing (audience plays that step from the start) */
   playing: boolean
-  /** Whether this page change is forward (audience plays the transition effect) */
+  /** Whether the page was come to from its beginning; one gone back to is shown played through */
   fresh: boolean
+  /** The transition into the page, for as long as it plays; the audience plays the same one */
+  turn?: ShowTurnSync
+  /** Trigger sequences fired on this page, by trigger object: steps done, one running or not */
+  triggers?: Record<string, { played: number; playing: boolean }>
   /** Reached the "end of show" black screen */
   ended: boolean
   /** Presenter toggled black screen (B key/toolbar button) */
   black: boolean
   /** Presenter toggled white screen (W key); absent from older presenters */
   white?: boolean
+}
+
+/** A page turn under way in a show. */
+export interface ShowTurnSync {
+  /** One number per page turn */
+  nonce: number
+  /** Original index of the page left; null at the start of the show */
+  from: number | null
+  play: {
+    kind: Exclude<TransitionKind, 'none' | 'random'>
+    variant: TransitionVariant | null
+    durationMs: number
+  }
+  /** A step back out of a page: its transition runs from its end to its start */
+  back?: boolean
+  /** A press ended it before its time */
+  cut?: boolean
 }
 
 /** Presenter ink/laser event; coordinates are 0..1 normalized relative to the slide area (laser x<0 = off) */
@@ -1304,8 +1443,12 @@ export type ShowInkEvent =
   | { type: 'stroke-move'; x: number; y: number }
   | { type: 'clear' }
 
-/** Navigation actions sent back from the audience window (click/keypress) */
-export type AudienceNavAction = 'next' | 'prev' | 'exit'
+/**
+ * Navigation actions sent back from the audience window: its keys, and a click with its place
+ * on the slide (0..1 across and down it; null off the slide)
+ */
+export type AudienceNavAction =
+  'next' | 'prev' | 'exit' | { click: { x: number; y: number } | null }
 
 export type MenuCommand =
   | 'open'
@@ -1377,8 +1520,9 @@ export interface SlidesApi {
   /** Korean name and Hangul coverage of the enumerated families (read from the font
    *  files); families that are not Korean are left out */
   fontFamilyInfo: (families: readonly string[]) => Promise<Array<[string, FontFamilyInfo]>>
-  /** Office-private faces referenced by layouts so far; the renderer registers them as FontFaces
-   *  (files invisible to Chromium — DFonts/cloud fonts), so drawing uses the measuring font. */
+  /** Faces referenced by layouts so far, so that drawing uses the measuring font: private ones
+   *  (files invisible to Chromium — DFonts/cloud fonts), which the renderer registers as
+   *  FontFaces, and `installed` ones, which it registers where the page cannot draw them by name. */
   privateFontFaces: () => Promise<
     Array<{
       id: string
@@ -1388,10 +1532,15 @@ export interface SlidesApi {
       weight?: string
       /** the file face the id serves now; changes when an installed font replaces a deck subset */
       src: string
+      installed?: true
+      /** it carries pictures of its letters for small sizes, by which the page may set its text */
+      strikes?: true
     }>
   >
   /** Single-face sfnt bytes for one private face (null = gone/unreadable) */
   privateFontData: (id: string) => Promise<ArrayBuffer | null>
+  /** Faces (by their `src`) the page could not load: the layout stops using them */
+  privateFontRejected: (srcs: string[]) => Promise<void>
   /** File picker → install local font files into the user font store */
   fontInstallLocal: () => Promise<{ families: string[] }>
   /** Open the bundled template font folder in Explorer; false when it could not be opened */
@@ -1444,6 +1593,8 @@ export interface SlidesApi {
   editText: (op: EditTextOp) => Promise<RenderSlide | null>
   /** Change font/size on selected elements wholesale (elements without text ignored; returns null if all ignored) */
   setElementFont: (op: SetElementFontOp) => Promise<RenderSlide | null>
+  /** One undo step whatever the scope; null when no text there took the language */
+  setTextLanguage: (op: SetTextLanguageOp) => Promise<SlideUpdate | null>
   /** Change paragraph format on selected elements (bullet/line spacing/paragraph spacing/align; elements without text ignored) */
   setElementParagraphFormat: (op: SetElementParagraphFormatOp) => Promise<RenderSlide | null>
   /** Replace (when count=0, update is null and no history step is created) */
@@ -1658,14 +1809,28 @@ export interface SlidesApi {
   applyTheme: (op: ApplyThemeOp) => Promise<RenderSlide[] | { error: string } | null>
   /** Set the transition effect (takes effect in PowerPoint shows of the saved pptx); returns success */
   setTransition: (op: SetTransitionOp) => Promise<boolean>
-  /** The current page's transition effect (echoed on page switch) */
-  getTransition: (slideIndex: number) => Promise<TransitionKind>
+  /** The current page's transition with its options (echoed on page switch) */
+  getTransitionInfo: (slideIndex: number) => Promise<TransitionInfo>
+  setTransitionOptions: (op: SetTransitionOptionsOp) => Promise<boolean>
+  setTransitionSound: (op: SetTransitionSoundOp) => Promise<boolean>
+  /** Other Sound…: a WAV file the user picks; null when the dialog is cancelled */
+  pickSoundFile: (title: string) => Promise<{ name: string; wavBase64: string } | null>
+  /** Give every other slide the transition, direction, duration and advance settings of one slide, in one undo step; false when no slide was changed */
+  applyTransitionToAll: (slideIndex: number) => Promise<boolean>
+  /** Every page's transition, sound and advance settings, for a show */
+  getShowTimings: () => Promise<ShowTiming[]>
+  /** The file's own show settings; null without a document */
+  getShowSetup: () => Promise<DeckShowSetup | null>
+  /** the slide's transition sound as a data URL for the show; null when it has none */
+  getTransitionSoundUrl: (slideIndex: number) => Promise<string | null>
+  /** The sound an effect of the slide plays, by its relationship id, as a data URL */
+  getEffectSoundUrl: (slideIndex: number, rId: string) => Promise<string | null>
   /** Batch-write each page's auto-advance time (rehearsal timing save; the saved pptx auto-advances in PowerPoint shows); returns success */
   setAdvanceTimes: (op: SetAdvanceTimesOp) => Promise<boolean>
-  /** Every page's saved auto-advance time in ms (<p:transition advTm>; null = none). Read-only, for the show's "use saved timings" mode */
-  getAdvanceTimes: () => Promise<Array<number | null>>
   /** The current page's animation list (read by the Animations tab / during shows) */
   getAnimations: (slideIndex: number) => Promise<AnimationItem[]>
+  /** A list as it would play on the page, with what the main process works out for it; nothing is saved */
+  previewAnimations: (op: SetAnimationsOp) => Promise<AnimationItem[]>
   /** Morph pairing keys of the current page's elements (matched against same-name/same-id elements on the previous page during morph tweening) */
   getShapeKeys: (slideIndex: number) => Promise<ShapeKey[]>
   /** Overwrite-set the whole page's animation list (takes effect in PowerPoint shows of the saved pptx); returns success */
@@ -2003,8 +2168,9 @@ export interface SlidesApi {
   } | null>
   /** A run started in this tab with these attachments; true when it was recorded as the hand-off's start */
   reportGenerateRunStarted?: (attachedPaths: string[]) => Promise<boolean>
-  /** The open deck as edited, for a skill's template, and whether it has redaction marks; null without a deck */
-  templateBytes?: () => Promise<{ bytes: Uint8Array; redacted: boolean } | null>
+  /** The open deck as edited, for a skill's template, and whether it has redaction marks; null without a
+   *  deck, or with one of more than `most` bytes */
+  templateBytes?: (most?: number) => Promise<{ bytes: Uint8Array; redacted: boolean } | null>
   /** Restore the open deck from a `.pptx` snapshot byte payload (pushes previous state to undo stack) */
   restoreTimelineBytes?: (bytes: Uint8Array) => Promise<RenderSlide[] | null>
 }

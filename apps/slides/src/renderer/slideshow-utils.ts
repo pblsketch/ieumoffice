@@ -41,6 +41,8 @@ export interface RehearseTiming {
   currentIndex: number
   /** Timestamp of entering the current slide (ms) */
   enteredAt: number
+  /** The transition into the current slide is still playing: none of its time counts yet */
+  entering?: boolean
 }
 
 /** Start rehearsal: begin timing from startIndex. */
@@ -57,12 +59,19 @@ export function switchRehearsePage(
   t: RehearseTiming,
   nextIndex: number,
   now: number,
+  entering = false,
 ): RehearseTiming {
   const perPageMs = t.perPageMs.slice()
   if (t.currentIndex >= 0 && t.currentIndex < perPageMs.length) {
-    perPageMs[t.currentIndex]! += Math.max(0, now - t.enteredAt)
+    // 1 ms keeps a slide left mid-transition a visited one
+    perPageMs[t.currentIndex]! += t.entering ? 1 : Math.max(0, now - t.enteredAt)
   }
-  return { perPageMs, currentIndex: nextIndex, enteredAt: now }
+  return { perPageMs, currentIndex: nextIndex, enteredAt: now, entering }
+}
+
+/** The transition into the slide has ended: its time is counted from here, as a timed show plays it back. */
+export function rehearseAfterTransition(t: RehearseTiming, now: number): RehearseTiming {
+  return t.entering ? { ...t, enteredAt: now, entering: false } : t
 }
 
 /** End rehearsal: accumulate the last slide's dwell, then convert to seconds per slide (rounded; visited slides count at least 1 second). */
@@ -75,4 +84,30 @@ export function finishRehearse(t: RehearseTiming, now: number): number[] {
 export function formatClock(ms: number): string {
   const sec = Math.max(0, Math.floor(ms / 1000))
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
+}
+
+// ── Entering and leaving a slide ─────────────────────────────────────────────────
+
+/**
+ * What entering a slide does to the transition sound: a slide come to by
+ * moving on plays its own or stops the one playing; a slide gone back or
+ * jumped to shows without its transition, and leaves the sound as it is.
+ */
+export function transitionSoundAction(
+  sound: { kind: 'none' | 'stop' | 'file' } | undefined,
+  entered: 'fresh' | 'all',
+): 'play' | 'stop' | 'keep' {
+  if (!sound || sound.kind === 'none' || entered !== 'fresh') return 'keep'
+  return sound.kind === 'file' ? 'play' : 'stop'
+}
+
+/**
+ * What a click on the slide does. With "On Mouse Click" off it still plays the slide's click
+ * animations, a last one playing included, but never turns the page.
+ */
+export function showClickAction(
+  advanceOnClick: boolean | undefined,
+  ended: boolean,
+): 'next' | 'steps' {
+  return advanceOnClick === false && !ended ? 'steps' : 'next'
 }

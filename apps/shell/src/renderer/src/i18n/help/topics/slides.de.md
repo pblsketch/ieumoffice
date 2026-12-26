@@ -21,17 +21,17 @@ Die Tab-Leiste (unter macOS beginnt sie mit „Start“; unter Windows kommt ein
 - **Einfügen**: Textfeld, Tabelle (Zeilen und Spalten wählbar), Bilder, Seitenzahl, eine Sprungschaltfläche (in der Präsentation anklicken, um zu einer Folie zu springen) und mehr.
 - **Zeichnen**: der **Stift** (freihand auf der Folie zeichnen, wird als Tinte auf der Seite gespeichert) und der **Textmarker** (halbtransparente, dickere Striche), mit Strichstärke; ein erneuter Klick auf das Werkzeug bricht ab.
 - **Entwurf**: Designs, Farbschema und Hintergrund; Master und Layouts.
-- **Übergänge**: einen Übergang für die aktuelle Folie wählen (wirkt in der Bildschirmpräsentation von PowerPoint), mit Anwendung auf alle; „Ohne“ entfernt ihn.
+- **Übergänge**: legen Sie fest, wie die aktuelle Folie erscheint. **Effektoptionen** bestimmt die Richtung, daneben stehen Dauer und Sound. Mit **Nach** geht die Präsentation nach dieser Zeit von selbst weiter. **Für alle übernehmen** gibt jeder Folie denselben Übergang; **Ohne** entfernt ihn.
 
 ![Der Tab Übergänge](img/slides-transitions.png)
 
-- **Animationen**: Eingangs- und Betonungseffekte für die ausgewählte Form, **Animationspfade** (entlang eines Pfades bewegen); **Vorschau** spielt die Animationen der Folie auf der Arbeitsfläche ab; „Ohne“ entfernt sie.
+- **Animationen**: Effekte für die ausgewählten Objekte: **Eingang**, **Betont** und **Beenden**, dazu **Pfadanimation** für Bewegungen entlang eines Pfades. **Effektoptionen** bestimmt die Richtung und ob Text auf einmal oder absatzweise erscheint; mit **Trigger** startet ein Effekt beim Klick auf ein anderes Objekt. Der **Animationsbereich** zeigt die Effekte in ihrer Reihenfolge mit ihren Zeiten. **Vorschau** spielt sie auf der Arbeitsfläche ab; **Ohne** entfernt sie.
 
 ![Der Tab Animationen](img/slides-animations.png)
 
 Ausprobieren: Titelfeld auswählen ▸ Tab „Animationen“ ▸ Eingangseffekt wählen ▸ **Vorschau** spielt ihn auf der Arbeitsfläche ab.
 
-- **Bildschirmpräsentation**: von Anfang an oder ab der aktuellen Folie präsentieren, dazu Präsentationseinstellungen.
+- **Bildschirmpräsentation**: von Anfang an oder ab der aktuellen Folie präsentieren, dazu Präsentationseinstellungen. Eine Datei mit gespeicherten Folienzeiten läuft von selbst weiter; ändern können Sie das unter **Bildschirmpräsentation einrichten**.
 - **Überprüfen**: **neuer Kommentar** auf der aktuellen Folie (wird in die pptx geschrieben und ist in PowerPoint sichtbar).
 - **Ansicht**: **Normal** (Miniaturen und Arbeitsfläche), **Gliederungsansicht** (über den Text blättern und springen), **Foliensortierung** (Rasterübersicht, Doppelklick zum Bearbeiten), **Leseansicht** (vollbild, Blatt für Blatt; Esc beendet); außerdem **Folienmaster**, **Referentenansicht**, **Benutzerdefinierte Bildschirmpräsentation** und **Folie ausblenden** sowie Schalter für **Lineal**, **Gitternetzlinien**, **Führungslinien**, **Notizen** und den **Miniaturansichtsbereich**. Verkleinern/Vergrößern/100 % und **An Fenster anpassen** liegen ebenfalls hier.
   - Diese Schalter gelten pro Sitzung — beim nächsten Start der App stehen sie wieder auf ihrem Standardwert. Die Ausnahmen sind die, die Sie nicht verlieren wollen: Die Positionen der **Führungslinien** werden mit der Präsentation gespeichert, und der Miniaturansichtsbereich merkt sich seine Breite.

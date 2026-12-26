@@ -76,7 +76,7 @@ export const fr = {
   appStatusRecordingUnavailable:
     'Enregistrement d’écran indisponible (autorisation refusée ou sélection annulée)',
   appStatusTransitionAll: 'Transition appliquée à toutes les diapositives',
-  appStatusTransitionSet: 'Transition définie (prend effet dans les diaporamas PowerPoint)',
+  appStatusTransitionSet: 'Transition définie',
   appStatusAnimRemoved: 'Animations supprimées des formes sélectionnées',
   appStatusAnimSet:
     'Animation définie (lecture étape par étape pendant le diaporama ; fonctionne aussi dans PowerPoint)',
@@ -212,6 +212,14 @@ export const fr = {
   appCtxSetDefaultShape: 'Définir comme forme par défaut',
   appCtxChangeShape: 'Modifier la forme…',
   appCtxEditPoints: 'Modifier les points',
+  appCtxPathAddPoint: 'Ajouter un point',
+  appCtxPathDeletePoint: 'Supprimer le point',
+  appCtxPathOpen: 'Ouvrir la trajectoire',
+  appCtxPathClose: 'Fermer la trajectoire',
+  appCtxPathSmoothPoint: 'Point lisse',
+  appCtxPathStraightPoint: 'Point symétrique',
+  appCtxPathCornerPoint: 'Point d’angle',
+  appCtxPathExitEditPoint: 'Quitter la modification des points',
   appCtxGroup: 'Grouper',
   appCtxSaveAsPicture: 'Enregistrer en tant qu’image…',
   appStatusPictureSaved: 'Image enregistrée dans {path}',
@@ -284,4 +292,11 @@ export const fr = {
   appStatusMergeUnsupported:
     'Impossible de fusionner ces formes (les traits, images, tableaux, graphiques et certaines formes sont exclus)',
   appStatusMergeEmpty: 'Il ne reste rien après la fusion (les formes ne se chevauchent pas)',
+  appLangTitle: 'Langue',
+  appLangScopeDocument: 'Document',
+  appLangScopeSlide: 'Diapositive',
+  appLangScopeSelected: 'Objets sélectionnés',
+  appLangNote:
+    'PowerPoint coupe les lignes selon la langue du texte. Si des mots coréens sont coupés en fin de ligne, choisissez le coréen.',
+  appLangNoText: 'Aucun texte dont définir la langue',
 } satisfies Record<keyof typeof zh, string>

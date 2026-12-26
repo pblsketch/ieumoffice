@@ -21,17 +21,17 @@ La barra delle schede (su macOS parte da Home; su Windows c'è anche una scheda 
 - **Inserisci**: casella di testo, tabella (con numero di righe/colonne selezionabile), immagini, numero di pagina, un pulsante di salto (premilo durante la presentazione per passare a una diapositiva) e altro.
 - **Disegno**: la **penna** (disegna a mano sulla diapositiva, salvato come tratto di penna sulla pagina) e il **marcatore** (tratti più spessi e semitrasparenti), con spessore della penna; premi di nuovo lo strumento per annullare.
 - **Progettazione**: temi, combinazione di colori e sfondo; master e layout.
-- **Transizioni**: scegli una transizione per la diapositiva corrente (ha effetto nel visualizzatore di PowerPoint), con applicazione a tutte; Nessuna la rimuove.
+- **Transizioni**: scegli come compare la diapositiva corrente. **Opzioni effetto** imposta la direzione; accanto ci sono la durata e l'audio. Con **Dopo** la presentazione avanza da sola passato quel tempo. **Applica a Tutte** dà la stessa transizione a tutte le diapositive; **Nessuna** la rimuove.
 
 ![La scheda Transizioni](img/slides-transitions.png)
 
-- **Animazioni**: effetti di entrata/evidenza per la forma selezionata, **percorsi di movimento** (muoversi lungo un tracciato); l'**anteprima** riproduce le animazioni della diapositiva sul telaio; Nessuna le rimuove.
+- **Animazioni**: effetti di **Entrata**, **Enfasi** e **Uscita** per gli oggetti selezionati, e **Animazione percorso** per muoverli lungo un tracciato. **Opzioni effetto** imposta la direzione e se il testo entra tutto insieme o un paragrafo alla volta; **Trigger** avvia un effetto al clic su un altro oggetto. Il **Riquadro Animazione** elenca gli effetti in ordine con i loro tempi. **Anteprima** li riproduce sul telaio; **Nessuna** li rimuove.
 
 ![La scheda Animazioni](img/slides-animations.png)
 
 Prova: seleziona la casella di testo del titolo ▸ scheda Animazioni ▸ scegli un effetto di entrata ▸ l'**Anteprima** lo riproduce sul telaio.
 
-- **Presentazione**: presentare dall'inizio o dalla diapositiva corrente, più le impostazioni della presentazione.
+- **Presentazione**: presentare dall'inizio o dalla diapositiva corrente, più le impostazioni della presentazione. Un file salvato con gli intervalli avanza da solo; per cambiarlo apri **Imposta Presentazione**.
 - **Revisione**: **nuovo commento** sulla diapositiva corrente (scritto nel file.pptx, visibile in PowerPoint).
 - **Visualizza**: **Normale** (miniatura + telaio), **Visualizzazione Struttura** (sfoglia e salta in base al testo), **Sequenza Diapositive** (panoramica a griglia, doppio clic per modificare), **Visualizzazione di Lettura** (a schermo intero, pagina per pagina; Esc per uscire); in più **Schema Diapositiva**, **Visualizzazione Relatore**, **Presentazione Personalizzata** e **Nascondi Diapositiva**, e interruttori per **Righello**, **Griglia**, **Guide**, **Note** e il **Riquadro Miniature**. Riduci/ingrandisci/100 % e **Adatta alla Finestra** si trovano qui.
   - Questi interruttori valgono per la sessione: tornano al valore predefinito quando riapri l'app. Le eccezioni sono quelle che non vorresti perdere: le posizioni delle **guide** vengono salvate con la presentazione, e il riquadro Miniature ricorda la sua larghezza.

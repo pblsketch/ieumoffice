@@ -3,17 +3,19 @@
  * small layout components, and the RibbonTabCtx bundle handed to the
  * extracted tab components.
  */
-import type { Dispatch, MouseEvent as ReactMouseEvent, ReactNode, SetStateAction } from 'react'
+import {
+  useState,
+  type Dispatch,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  type SetStateAction,
+} from 'react'
 import type {
-  AnimEffectKind,
-  AnimTrigger,
-  AnimationItem,
   EditChartOp,
   EditTableStyleOp,
   GetLayoutsResult,
   GradientFillSpec,
   InsertKind,
-  TransitionKind,
 } from '../../shared/ipc'
 import type { InkPenSettings, InkTool } from '../ink'
 import type { WordArtPreset } from '@genoffice/ui'
@@ -25,11 +27,25 @@ import type { MergeMode } from '../merge-shapes'
 import type { ChartStyleInfo } from '@genoffice/pptx-render'
 import { BUILTIN_FONT_FAMILIES } from '@genoffice/ui'
 import type { ContextTabRequest } from './context-tabs'
+import type { AnimationsRibbon } from './RibbonAnimationsTab'
+import type { TransitionsRibbon } from './RibbonTransitionsTab'
 import { useI18n } from '../i18n/locale'
 import { layoutLabel } from '../layout-names'
 
 export type InsertDropKey =
-  'shapes' | 'icons' | 'chart' | 'smartart' | 'wordart' | 'zoom' | 'addanim'
+  | 'shapes'
+  | 'icons'
+  | 'chart'
+  | 'smartart'
+  | 'wordart'
+  | 'zoom'
+  | 'transMore'
+  | 'transOptions'
+  | 'animPreview'
+  | 'animMore'
+  | 'animOptions'
+  | 'addanim'
+  | 'animTrigger'
 
 export const BIG = 28
 
@@ -288,6 +304,174 @@ export function Group({
   )
 }
 
+/** Checkbox row for toggle commands (View tab's Show group) */
+export function RbCheck({
+  label,
+  on,
+  disabled,
+  title,
+  onClick,
+}: {
+  label: string
+  on: boolean
+  disabled?: boolean
+  title?: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      className={`rb-check${on ? ' on' : ''}`}
+      disabled={disabled}
+      data-tip={title}
+      onClick={onClick}
+    >
+      <span className="rb-check-box">
+        {on && (
+          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M5 12.4 10 17.4l9-10.8"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
+      </span>
+      <span>{label}</span>
+    </button>
+  )
+}
+
+/** A time in seconds, taken when the field is left or Enter is pressed; blank for no one value. */
+export function SecondsInput({
+  ms,
+  step,
+  disabled,
+  label,
+  onCommit,
+}: {
+  ms: number | null
+  step: number
+  disabled?: boolean
+  label?: string
+  onCommit: (ms: number) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft == null) return
+    const typed = Math.round(parseFloat(draft.replace(',', '.')) * 1000)
+    setDraft(null)
+    if (Number.isFinite(typed) && Math.max(0, typed) !== ms) onCommit(Math.max(0, typed))
+  }
+  return (
+    <input
+      type="number"
+      min={0}
+      step={step}
+      disabled={disabled}
+      aria-label={label}
+      data-tip={label}
+      value={draft ?? (ms == null ? '' : (ms / 1000).toFixed(2))}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit()
+        else if (e.key === 'Escape') setDraft(null)
+      }}
+    />
+  )
+}
+
+/** The fewest cards a gallery shows before it folds into one button */
+const STRIP_LEAST = 3
+
+/**
+ * A gallery on the ribbon: its first few as cards, with the one in use always among them, and at
+ * their end a button that opens all of it. On a narrow window it shows fewer (gallery-fit.ts), then
+ * folds into one button.
+ */
+export function GalleryStrip<K extends string>({
+  rb,
+  groupId,
+  label,
+  moreLabel,
+  dropKey,
+  icon,
+  disabled,
+  items,
+  current,
+  shown,
+  card,
+  all,
+}: {
+  rb: RibbonTabCtx
+  groupId: string
+  label: string
+  moreLabel: string
+  dropKey: InsertDropKey
+  /** Stands for the gallery once it is folded */
+  icon: ReactNode
+  disabled: boolean
+  items: readonly K[]
+  current: K | null
+  shown: number
+  card: (item: K) => ReactNode
+  all: ReactNode
+}) {
+  const { closePanels, collapsedGroups, collapseOpen, insertDrop, setCollapseOpen, setInsertDrop } =
+    rb
+  const strip = items.slice(0, shown)
+  if (current != null && !strip.includes(current)) strip[strip.length - 1] = current
+  const folded = collapsedGroups.includes(groupId)
+  return (
+    <Group
+      label={label}
+      groupId={groupId}
+      collapse={{
+        collapsed: folded,
+        open: collapseOpen === groupId,
+        onToggle: () => {
+          closePanels(['collapse'])
+          setCollapseOpen((v) => (v === groupId ? null : groupId))
+        },
+        icon,
+      }}
+    >
+      {folded ? (
+        all
+      ) : (
+        <>
+          <div className="rb-strip" data-fit-gallery={STRIP_LEAST}>
+            {strip.map(card)}
+          </div>
+          <div className="rb-drop-wrap">
+            <button
+              className={`rb-split-more${insertDrop === dropKey ? ' active' : ''}`}
+              disabled={disabled}
+              aria-label={moreLabel}
+              data-tip={moreLabel}
+              onMouseDown={(e) => {
+                e.stopPropagation()
+                closeSiblingPanels(e, closePanels, 'insert')
+              }}
+              onClick={() => setInsertDrop((v) => (v === dropKey ? null : dropKey))}
+            >
+              <RbCaret />
+            </button>
+            {insertDrop === dropKey && (
+              <div className="rb-drop" onMouseDown={(e) => e.stopPropagation()}>
+                {all}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </Group>
+  )
+}
+
 export interface Props {
   hasDoc: boolean
   /** True when no slide has real content — the one-click AI actions grey out then */
@@ -306,6 +490,8 @@ export interface Props {
   onRedo: () => void
   onSaveAs: () => void
   onOpenPassword: () => void
+  /** Review > Language: the language the text is marked as */
+  onOpenLanguage: () => void
   /** Export as PDF (hidden slides skipped) */
   onExportPdf: () => void
   onPrint: (initialDestination?: string) => void
@@ -402,9 +588,6 @@ export interface Props {
   onElementTextColor: (hex: string) => void
   /** Open the find/replace panel (⌘F) */
   onFindReplace: () => void
-  /** Animation "by paragraph" toggle (entrance effects split into one per paragraph) */
-  animByParagraph: boolean
-  onToggleAnimByParagraph: () => void
   /** Switch the current page's layout / reset layout (placeholders back in position) */
   onSetLayout: (layoutPath: string) => void
   onResetLayout: () => void
@@ -430,40 +613,10 @@ export interface Props {
     indentDelta?: 1 | -1
   }) => void
   onInsertTable: (rows: number, cols: number) => void
-  /** Current page's transition effect (for display) */
-  transition: TransitionKind
-  /** Set the transition effect; allSlides=true applies to all pages */
-  onTransition: (kind: TransitionKind, allSlides: boolean) => void
-  // ── Animations tab ─────────────────────────────────────────────────────
-  /** Selected shape's current animation effect (gallery highlight; null when no selection/no animation) */
-  selectedAnimEffect: AnimEffectKind | null
-  /** Selection is a single video/audio shape (enables the Media effects, PowerPoint shows them only then) */
-  selectionIsMedia: boolean
-  /** Animation bound to the timing controls (animation pane selection first, else the selected shape's last one) */
-  timingAnim: AnimationItem | null
-  /** Apply an animation to the selected shape (replacing its existing ones); 'none' removes all its animations */
-  onApplyAnimation: (effect: AnimEffectKind | 'none') => void
-  /** Hover preview: play the effect on the selection without applying it; null path = plain effect */
-  onAnimHoverPreview: (effect: AnimEffectKind, motionPath?: string) => void
-  onAnimHoverEnd: () => void
-  /** Append one animation to the selected shape (stacking on existing ones, PowerPoint "Add Animation") */
-  onAddAnimation: (effect: AnimEffectKind) => void
-  /** Append one motion-path animation to the selected shape (moves along a preset path) */
-  onApplyMotionPath: (path: string) => void
-  /** Change timingAnim's trigger/duration/delay */
-  onAnimTiming: (patch: { trigger?: AnimTrigger; durationMs?: number; delayMs?: number }) => void
-  /** Animation pane (right side) toggle */
-  animPaneOpen: boolean
-  onToggleAnimPane: () => void
-  /** Animation painter: armed for one target ('once') or until Esc ('continuous') */
-  animPainterMode?: 'once' | 'continuous' | null
-  /** Animation painter button: click copies the selection's animations for one target, double click keeps painting */
-  onAnimPainterClick?: () => void
-  onAnimPainterDoubleClick?: () => void
-  /** Current page's animation count (preview button availability) */
-  animCount: number
-  /** Preview the current page's animations on the edit canvas */
-  onAnimPreview: () => void
+  /** The Transitions tab: the current page's transition and what can be done with it */
+  transitions: TransitionsRibbon
+  /** The Animations tab: the effects of what is picked and what can be done with them */
+  animations: AnimationsRibbon
   /** Start the show (fromStart=true from the beginning, false from the current page) */
   onSlideShow: (fromStart: boolean) => void
   /** Start presenter view (single-window version: current page + next-page preview + notes + timer) */
@@ -550,6 +703,8 @@ export interface Props {
   contextElementType?: 'table' | 'chart' | 'picture' | 'shape' | 'textShape' | 'mixed' | null
   /** Double-click on the canvas asks for the object's tools tab */
   tabRequest?: ContextTabRequest | null
+  /** Told which tab is up */
+  onTab?: (tab: string) => void
   /** Currently selected element sourceId (for contextual tab operation callbacks) */
   contextElementId?: string
   /** Current page index (for contextual tab operations) */
@@ -727,6 +882,7 @@ export interface RibbonTabCtx extends Pick<
   fmtBtn: (cmd: FormatCmd, label: ReactNode, title: string, className?: string) => ReactNode
   fontOpen: boolean
   iconColor: string
+  insertDrop: InsertDropKey | null
   lastBulletColor: string
   lastColor: string
   layoutOpen: boolean

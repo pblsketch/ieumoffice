@@ -75,7 +75,7 @@ export const ms = {
   appStatusRecordingUnavailable:
     'Rakaman skrin tidak tersedia (kebenaran ditolak atau pemilihan dibatalkan)',
   appStatusTransitionAll: 'Peralihan digunakan pada semua slaid',
-  appStatusTransitionSet: 'Peralihan ditetapkan (berkesan dalam persembahan slaid PowerPoint)',
+  appStatusTransitionSet: 'Peralihan ditetapkan',
   appStatusAnimRemoved: 'Animasi dialih keluar daripada bentuk yang dipilih',
   appStatusAnimSet:
     'Animasi ditetapkan (dimainkan langkah demi langkah semasa persembahan; turut berfungsi dalam PowerPoint)',
@@ -210,6 +210,14 @@ export const ms = {
   appCtxSetDefaultShape: 'Tetapkan sebagai Bentuk Lalai',
   appCtxChangeShape: 'Tukar Bentuk…',
   appCtxEditPoints: 'Edit Titik',
+  appCtxPathAddPoint: 'Tambah Titik',
+  appCtxPathDeletePoint: 'Padam Titik',
+  appCtxPathOpen: 'Buka Laluan',
+  appCtxPathClose: 'Tutup Laluan',
+  appCtxPathSmoothPoint: 'Titik Licin',
+  appCtxPathStraightPoint: 'Titik Lurus',
+  appCtxPathCornerPoint: 'Titik Bucu',
+  appCtxPathExitEditPoint: 'Keluar daripada Edit Titik',
   appCtxGroup: 'Kumpulkan',
   appCtxSaveAsPicture: 'Simpan sebagai Gambar…',
   appStatusPictureSaved: 'Gambar disimpan ke {path}',
@@ -279,4 +287,11 @@ export const ms = {
   appStatusMergeUnsupported:
     'Bentuk ini tidak boleh dicantumkan (garisan, gambar, jadual, carta dan sesetengah bentuk dikecualikan)',
   appStatusMergeEmpty: 'Tiada apa-apa yang tinggal selepas dicantumkan (bentuk tidak bertindih)',
+  appLangTitle: 'Bahasa',
+  appLangScopeDocument: 'Dokumen',
+  appLangScopeSlide: 'Slaid',
+  appLangScopeSelected: 'Objek dipilih',
+  appLangNote:
+    'PowerPoint memutuskan baris mengikut bahasa teks. Jika perkataan Korea terpisah di hujung baris, tetapkan bahasa kepada Korea.',
+  appLangNoText: 'Tiada teks untuk ditetapkan bahasanya',
 } satisfies Record<keyof typeof zh, string>

@@ -73,7 +73,7 @@ export const tr = {
   appStatusRecordingUnavailable:
     'Ekran kaydı kullanılamıyor (izin verilmedi veya seçim iptal edildi)',
   appStatusTransitionAll: 'Geçiş tüm slaytlara uygulandı',
-  appStatusTransitionSet: 'Geçiş ayarlandı (PowerPoint slayt gösterilerinde etkili olur)',
+  appStatusTransitionSet: 'Geçiş ayarlandı',
   appStatusAnimRemoved: 'Seçili şekillerden animasyonlar kaldırıldı',
   appStatusAnimSet:
     "Animasyon ayarlandı (slayt gösterilerinde adım adım oynatılır; PowerPoint'te de çalışır)",
@@ -206,6 +206,14 @@ export const tr = {
   appCtxSetDefaultShape: 'Varsayılan Şekil Olarak Ayarla',
   appCtxChangeShape: 'Şekli Değiştir…',
   appCtxEditPoints: 'Noktaları Düzenle',
+  appCtxPathAddPoint: 'Nokta Ekle',
+  appCtxPathDeletePoint: 'Noktayı Sil',
+  appCtxPathOpen: 'Yolu Aç',
+  appCtxPathClose: 'Yolu Kapat',
+  appCtxPathSmoothPoint: 'Düzgün Nokta',
+  appCtxPathStraightPoint: 'Düz Nokta',
+  appCtxPathCornerPoint: 'Köşe Noktası',
+  appCtxPathExitEditPoint: 'Nokta Düzenlemeden Çık',
   appCtxGroup: 'Grupla',
   appCtxSaveAsPicture: 'Resim Olarak Kaydet…',
   appStatusPictureSaved: 'Resim şuraya kaydedildi: {path}',
@@ -276,4 +284,11 @@ export const tr = {
   appStatusMergeUnsupported:
     'Bu şekiller birleştirilemiyor (çizgiler, resimler, tablolar, grafikler ve bazı şekiller dışarıda kalır)',
   appStatusMergeEmpty: 'Birleştirmeden sonra hiçbir şey kalmıyor (şekiller çakışmıyor)',
+  appLangTitle: 'Dil',
+  appLangScopeDocument: 'Belge',
+  appLangScopeSlide: 'Slayt',
+  appLangScopeSelected: 'Seçili nesneler',
+  appLangNote:
+    'PowerPoint satırları metnin diline göre böler. Korece sözcükler satır sonunda bölünüyorsa dili Korece yapın.',
+  appLangNoText: 'Dili ayarlanacak metin yok',
 } satisfies Record<keyof typeof zh, string>

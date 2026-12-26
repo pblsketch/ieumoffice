@@ -110,11 +110,6 @@
   --slides-swatch-ring: rgb(0 0 0 / 15%);
   --slides-swatch-ring-strong: rgb(0 0 0 / 25%);
   /* PowerPoint animation categories: entrance / emphasis / exit / motion path */
-  --slides-anim-entr: #107c41;
-  --slides-anim-emph: #c28e00;
-  --slides-anim-exit: #c43e1c;
-  --slides-anim-path: #2b7cd3;
-  --slides-anim-media: #7a5cc4;
   --slides-choice-check: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M2.5 6.5l2.5 2.5 4.5-5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
 
   /* content-side constants: thumbnails/sorter/master previews and layout
@@ -249,11 +244,6 @@
   --slides-scroll-thumb: rgb(255 255 255 / 28%);
   --slides-swatch-ring: rgb(255 255 255 / 25%);
   --slides-swatch-ring-strong: rgb(255 255 255 / 35%);
-  --slides-anim-entr: #58b380;
-  --slides-anim-emph: #d9a834;
-  --slides-anim-exit: #e8663f;
-  --slides-anim-path: #5aa0e8;
-  --slides-anim-media: #a58cf0;
   --slides-choice-check: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M2.5 6.5l2.5 2.5 4.5-5' fill='none' stroke='%231e1e1e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
 }
 
@@ -301,11 +291,6 @@
     --slides-scroll-thumb: rgb(255 255 255 / 28%);
     --slides-swatch-ring: rgb(255 255 255 / 25%);
     --slides-swatch-ring-strong: rgb(255 255 255 / 35%);
-    --slides-anim-entr: #58b380;
-    --slides-anim-emph: #d9a834;
-    --slides-anim-exit: #e8663f;
-    --slides-anim-path: #5aa0e8;
-    --slides-anim-media: #a58cf0;
     --slides-choice-check: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M2.5 6.5l2.5 2.5 4.5-5' fill='none' stroke='%231e1e1e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   }
 }
@@ -5579,53 +5564,206 @@ body.vib .slide-list {
   flex-basis: 100%;
 }
 
-.rb-trans-glyph {
-  font-size: 18px;
-  line-height: 22px;
+/* ── Transitions and Animations tabs ──────────────────────────────────────── */
+
+/* a transition's picture is a mask, so it takes the ink of the button it is on */
+.rb-trans-picture {
+  display: block;
+  background: currentcolor;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
 }
 
-/* ── Animations tab ──────────────────────────────────────────────────────── */
+/* the card of what is in use, on the ribbon and in the lists that open from it */
+.rb-card.active,
+.rb-card.active .rb-big-icon {
+  color: var(--accent);
+}
 
-.rb-anim-glyph {
-  font-size: 18px;
-  line-height: 22px;
-  display: inline-flex;
+.rb-card.active .rb-big-icon {
+  background: var(--accent-soft);
+}
+
+.rb-card .rb-big-icon {
+  min-width: 40px;
+  border-radius: 4px;
+}
+
+/* a gallery's cards on the ribbon; the ones a narrow window has no room for are left out */
+.rb-strip {
+  display: flex;
+  /* cards of one height, so the names line up under pictures and icons alike */
+  align-items: stretch;
+  gap: 2px;
+}
+
+.ribbon-compact .rb-strip {
+  align-items: center;
+}
+
+.rb-strip > [data-fit-hidden] {
+  display: none;
+}
+
+/* the narrow button at the end of a gallery or beside a button: opens the rest of it */
+.rb-split-more {
+  align-self: center;
+  display: flex;
   align-items: center;
   justify-content: center;
+  width: 16px;
+  height: 48px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
 }
 
-/* PowerPoint colors: entrance=green / emphasis=yellow / exit=red / motion path=blue */
-.rb-anim-entr {
-  color: var(--slides-anim-entr);
+.rb-split-more:hover:not(:disabled) {
+  background: var(--hover);
 }
 
-.rb-anim-emph {
-  color: var(--slides-anim-emph);
+.rb-split-more.active {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
-.rb-anim-exit {
-  color: var(--slides-anim-exit);
+.rb-split-more:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
-.rb-anim-path {
-  color: var(--slides-anim-path);
+.ribbon-compact .rb-split-more {
+  height: 28px;
 }
 
-.rb-anim-media {
-  color: var(--slides-anim-media);
+.rb-gallery {
+  width: 616px;
+  max-width: calc(100vw - 48px);
+  max-height: min(500px, calc(100vh - 180px));
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
 }
 
-.rb-anim-menu {
-  max-height: 320px;
-  overflow-y: auto;
-  min-width: 150px;
+.rb-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  margin-bottom: 8px;
 }
 
-.rb-anim-menu .rb-anim-glyph {
-  display: inline-flex;
-  width: 20px;
+/* names here may take two lines; on the ribbon they may not */
+.rb-gallery-grid .rb-big {
+  white-space: normal;
+  /* Korean breaks at its spaces, and any other word only when it does not fit */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.25;
+  padding: 4px 2px 6px;
+}
+
+.rb-gallery-grid .rb-big-icon {
+  flex: none;
+  align-self: center;
+}
+
+/* the two transitions with an icon for a picture stand as tall as the pictures: names line up */
+.rb-gallery-grid [data-transition] svg {
+  margin-block: -3px;
+}
+
+/* the lists of a compact ribbon keep their names: only the band itself is icons alone */
+.ribbon-compact .rb-gallery-grid .rb-big {
+  gap: 4px;
+  padding: 4px 2px 6px;
+}
+
+.ribbon-compact .rb-gallery-grid .rb-big > span:not(.rb-big-icon) {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
+
+/* Animations: effects by name, a tab per class; hovering one plays it on the slide */
+.rb-fx-gallery {
+  width: 520px;
+}
+
+.rb-seg {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  padding-bottom: 6px;
+  background: var(--surface);
+}
+
+.rb-seg button {
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
   font-size: 13px;
-  vertical-align: -3px;
+  cursor: pointer;
+}
+
+.rb-fx-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.rb-fx-grid button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rb-fx-grid button svg {
+  flex-shrink: 0;
+}
+
+.rb-seg button:hover,
+.rb-fx-grid button:hover {
+  background: var(--hover);
+}
+
+.rb-seg button.active,
+.rb-fx-grid button.active,
+.rb-menu button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.rb-menu-long {
+  max-height: min(480px, calc(100vh - 180px));
+  overflow-y: auto;
+}
+
+.rb-menu-long .rb-drop-title {
+  padding: 4px 12px;
 }
 
 .rb-anim-timing {
@@ -5659,6 +5797,17 @@ body.vib .slide-list {
   width: 58px;
 }
 
+.rb-anim-timing .rb-check {
+  padding-block: 2px;
+}
+
+.rb-timing-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
 /* ── Animation pane (reuses the comments-pane skeleton) ───────────────── */
 
 .anim-pane .comments-list {
@@ -5670,9 +5819,8 @@ body.vib .slide-list {
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
-  border-radius: 5px;
+  border-radius: 4px;
   cursor: pointer;
-  border-left: 3px solid transparent;
   user-select: none;
 }
 
@@ -5684,24 +5832,37 @@ body.vib .slide-list {
   background: var(--accent-soft);
 }
 
-.anim-row.anim-entrance {
-  border-left-color: var(--slides-anim-entr);
+.anim-row.selected .anim-row-effect,
+.anim-row.selected .anim-row-kind {
+  color: var(--accent);
 }
 
-.anim-row.anim-emphasis {
-  border-left-color: var(--slides-anim-emph);
+/* folds and opens the paragraphs of an effect; keeps its place on the lines that have none */
+.anim-row-twisty {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
 }
 
-.anim-row.anim-exit {
-  border-left-color: var(--slides-anim-exit);
+button.anim-row-twisty {
+  cursor: pointer;
 }
 
-.anim-row.anim-path {
-  border-left-color: var(--slides-anim-path);
+button.anim-row-twisty.open svg {
+  transform: rotate(90deg);
 }
 
-.anim-row.anim-media {
-  border-left-color: var(--slides-anim-media);
+.anim-trigger-head {
+  padding: 8px 4px 2px;
+  font-size: 11px;
+  color: var(--text-dim);
 }
 
 .anim-row-no {
@@ -5712,11 +5873,11 @@ body.vib .slide-list {
   flex-shrink: 0;
 }
 
-.anim-row-trigger {
-  width: 16px;
-  text-align: center;
-  font-size: 11px;
+.anim-row-trigger,
+.anim-row-kind {
+  display: flex;
   flex-shrink: 0;
+  color: var(--text-secondary);
 }
 
 .anim-row-main {
@@ -5751,13 +5912,17 @@ body.vib .slide-list {
 }
 
 .anim-row-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: none;
   background: none;
   cursor: pointer;
-  font-size: 10px;
-  padding: 2px 4px;
-  border-radius: 3px;
-  color: var(--text-dim);
+  border-radius: 4px;
+  color: var(--text-secondary);
 }
 
 .anim-row-actions button:hover:not(:disabled) {
@@ -5857,9 +6022,15 @@ body.vib .slide-list {
   position: absolute;
   inset: 0;
   z-index: 30;
+  overflow: hidden;
   cursor: pointer;
   line-height: 0;
   background: var(--slides-paper);
+}
+
+/* an effect just applied plays over the slide without taking its clicks */
+.anim-preview-passive {
+  pointer-events: none;
 }
 
 /* ================= Context menu ================= */
@@ -6524,117 +6695,6 @@ body.vib .slide-list {
   line-height: 30px;
 }
 
-/* ── Transitions tab: one-shot canvas preview played when an effect is clicked.
-   push/cover enter from top/left only — down/right transforms extend the
-   scroll area and can flash scrollbars / retrigger the fit logic. ── */
-.stage-rel[class*=' tp-'] {
-  pointer-events: none;
-}
-
-.tp-morph {
-  animation: tp-morph 400ms ease-out;
-}
-@keyframes tp-morph {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-}
-
-.tp-fade {
-  animation: tp-fade 500ms ease-out;
-}
-@keyframes tp-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-.tp-push {
-  animation: tp-push 500ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-@keyframes tp-push {
-  from {
-    transform: translateY(-100%);
-  }
-}
-
-.tp-wipe {
-  animation: tp-wipe 500ms ease-out;
-}
-@keyframes tp-wipe {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-.tp-split {
-  animation: tp-split 500ms ease-out;
-}
-@keyframes tp-split {
-  from {
-    clip-path: inset(0 50%);
-  }
-  to {
-    clip-path: inset(0 0);
-  }
-}
-
-.tp-circle {
-  animation: tp-circle 550ms ease-out;
-}
-@keyframes tp-circle {
-  from {
-    clip-path: circle(0% at 50% 50%);
-  }
-  to {
-    clip-path: circle(75% at 50% 50%);
-  }
-}
-
-.tp-cover {
-  animation: tp-cover 500ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-@keyframes tp-cover {
-  from {
-    transform: translateX(-100%);
-  }
-}
-
-.tp-pull {
-  animation: tp-pull 500ms ease-out;
-}
-@keyframes tp-pull {
-  from {
-    clip-path: inset(0 0 0 100%);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-.tp-dissolve {
-  animation: tp-dissolve 600ms steps(9);
-}
-@keyframes tp-dissolve {
-  from {
-    opacity: 0;
-  }
-}
-
-.tp-zoom {
-  animation: tp-zoom 450ms cubic-bezier(0.34, 1.2, 0.64, 1);
-}
-@keyframes tp-zoom {
-  from {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-}
-
 /* Ruler: inside .stage-scale, scales with zoom and stays aligned with the slide */
 /* Stage rulers are fixed chrome OUTSIDE the zoomed canvas (PowerPoint-style):
  * constant type size at any zoom, 0 at the slide center, ticks across the
@@ -7288,70 +7348,13 @@ body.show-curtain::after {
   line-height: 0;
 }
 
-/* Page transition animations: CSS approximations of the Transitions-tab PowerPoint effects (applied to the entering page) */
-.slideshow .ss-anim-fade {
-  animation: ss-fade 0.5s ease both;
-}
-
-.slideshow .ss-anim-push {
-  animation: ss-push 0.5s ease-out both;
-}
-
-.slideshow .ss-anim-wipe {
-  animation: ss-wipe 0.6s ease-out both;
-}
-
-.slideshow .ss-anim-split {
-  animation: ss-split 0.55s ease-out both;
-}
-
-.slideshow .ss-anim-circle {
-  animation: ss-circle 0.6s ease-out both;
-}
-
-@keyframes ss-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes ss-push {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-
-@keyframes ss-wipe {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-@keyframes ss-split {
-  from {
-    clip-path: inset(50% 0 50% 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-@keyframes ss-circle {
-  from {
-    clip-path: circle(0% at 50% 50%);
-  }
-  to {
-    clip-path: circle(75% at 50% 50%);
-  }
+/* A page transition is composited on this canvas, laid over the stage of the page entered */
+.ss-transition {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  pointer-events: none;
 }
 
 .slideshow .ss-counter {
@@ -8274,6 +8277,14 @@ body.show-curtain::after {
   margin: 4px 0 0;
   font-size: 12px;
   color: var(--danger);
+}
+
+/* what a dialog's choice does, under its fields (Language) */
+.modal .dlg-help {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 /* Override .modal label / .modal input full-row styles: checkbox/radio rows lay out inline */
@@ -9315,46 +9326,6 @@ body.show-curtain::after {
   box-shadow: var(--slides-shadow-stage);
 }
 
-/* CSS approximations of the newly added transition effects */
-.slideshow .ss-anim-cover {
-  animation: ss-cover 0.5s ease both;
-}
-.slideshow .ss-anim-pull {
-  animation: ss-pull 0.5s ease both;
-}
-.slideshow .ss-anim-dissolve {
-  animation: ss-fade 0.6s steps(12) both;
-}
-.slideshow .ss-anim-zoom {
-  animation: ss-zoomin 0.5s ease both;
-}
-@keyframes ss-cover {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-@keyframes ss-pull {
-  from {
-    clip-path: inset(0 0 0 100%);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-@keyframes ss-zoomin {
-  from {
-    transform: scale(0.2);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
 /* Print dialog (PowerPoint-style: preview pane + options column) */
 .modal.print-dialog {
   width: min(880px, calc(100vw - 64px));
@@ -9499,11 +9470,6 @@ body.show-curtain::after {
   .ai-dock {
     transition: none;
   }
-
-  /* full-viewport slideshow transitions are the highest vestibular risk */
-  .slideshow [class*='ss-anim-'] {
-    animation-duration: 0.01ms !important;
-  }
 }
 
 /* ================= transient toast (save feedback) ================= */
@@ -9574,9 +9540,10 @@ body.show-curtain::after {
 .slide-text-editor > div[data-bullet-text]::before {
   content: attr(data-bullet-text);
   display: inline-block;
-  /* hangs into the left margin like the canvas bullet; the width past the hang pushes the text */
-  margin-left: calc(-1 * var(--bullet-hang));
-  width: var(--bullet-w);
+  /* hangs into the margin before the text like the canvas bullet; the width past the hang pushes
+     the text. By the direction of the text: the lines of eaVert run down */
+  margin-inline-start: calc(-1 * var(--bullet-hang));
+  inline-size: var(--bullet-w);
   /* zero line box: a glyph larger than the text keeps the baseline without growing the line */
   line-height: 0;
   font-family: var(--bullet-font, inherit);
@@ -9590,12 +9557,18 @@ body.show-curtain::after {
 .slide-text-editor > div[data-bullet-img] {
   position: relative;
 }
+/* A fragment is a box of its own (inline-block): the underline of its run does not reach into it,
+   and the first-line indent of its paragraph would */
+.slide-text-editor [data-layout-fragment] {
+  text-decoration: inherit;
+  text-indent: 0;
+}
 /* Picture bullet: the ::before (an invisible glyph) reserves the hanging indent, the ::after paints the image */
 .slide-text-editor > div[data-bullet-img]::after {
   content: '';
   position: absolute;
-  left: var(--bullet-x);
-  top: var(--bullet-y);
+  inset-inline-start: var(--bullet-x);
+  inset-block-start: var(--bullet-y);
   width: var(--bullet-img-w);
   height: var(--bullet-h);
   background: var(--bullet-img) center / contain no-repeat;

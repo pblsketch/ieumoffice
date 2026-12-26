@@ -21,15 +21,15 @@ Baris tab bermula pada Laman Utama dalam macOS, manakala Windows turut menambah 
 - **Sisip**: kotak teks, jadual dengan bilangan baris dan lajur yang boleh dipilih, imej, nombor slaid, butang lompatan yang clicked semasa persembahan untuk melompat ke slaid tertentu, dan lain-lain.
 - **Lukis**: **pen** untuk melukis tangan pada slaid dan disimpan sebagai dakwat pen, serta **penanda** dengan warna lutut dan garisan lebih tebal. Lebar pen boleh ditetapkan, dan klik semula pada alat itu untuk membatalkannya.
 - **Reka Bentuk**: tema, skema warna dan latar belakang, serta induk dan susun atur slaid.
-- **Peralihan**: pilih peralihan untuk slaid semasa, yang berkuat kuasa dalam pemapar PowerPoint, dengan pilihan untuk menerapkannya kepada semua slaid. Tiada mengeluarkannya.
+- **Peralihan**: pilih cara slaid semasa muncul. **Opsyen Kesan** menetapkan arahnya; di sebelahnya ada tempoh dan bunyi. Dengan **Selepas**, tayangan bergerak sendiri apabila masa itu tamat. **Gunakan pada Semua** memberi semua slaid peralihan yang sama; **Tiada** mengeluarkannya.
 
 ![Tab Peralihan](img/slides-transitions.png)
 
-- **Animasi**: kesan masuk dan penekanan untuk bentuk yang dipilih, serta **laluan pergerakan** yang menggerakkan objek sepanjang laluan. **Pratonton** memutar semula animasi slaid pada kanvas, manakala Tiada mengeluarkannya.
+- **Animasi**: kesan **Masuk**, **Penekanan** dan **Keluar** untuk objek yang dipilih, serta **Animasi Laluan** untuk menggerakkannya sepanjang laluan. **Opsyen Kesan** menetapkan arah dan sama ada teks muncul sekali gus atau satu perenggan demi satu; **Pencetus** memulakan kesan dengan klik pada objek lain. **Anak Tetingkap Animasi** menyenaraikan kesan mengikut urutan bersama masanya. **Pratonton** memainkannya pada kanvas; **Tiada** mengeluarkannya.
 
 ![Tab Animasi](img/slides-animations.png)
 
-- **Tayangan Slaid**: mulakan persembahan dari awal atau dari slaid semasa, bersama tetapan pertunjukan.
+- **Tayangan Slaid**: mulakan persembahan dari awal atau dari slaid semasa, bersama tetapan pertunjukan. Fail yang menyimpan masa slaid bergerak sendiri; untuk mengubahnya, buka **Sediakan Tayangan Slaid**.
 - **Semakan**: **komen baharu** pada slaid semasa. Ia ditulis ke dalam fail.pptx dan kelihatan dalam PowerPoint.
 - **PANDANGAN**: **Normal** dengan lakaran kenit dan kanvas, **PANDANGAN Rangka** untuk menyemak dan melompat mengikut teks, **Pengisih Slaid** untuk gambaran keseluruhan dalam grid, dan **PANDANGAN Baca** untuk paparan skrin penuh halaman demi halaman. Tekan Esc untuk keluar. Sertanya **Induk Slaid**, **PANDANGAN Penyampai**, **Tayangan Slaid Tersuai** dan **Sembunyikan Slaid**, serta suis untuk **Pembaris**, **Garis Grid**, **Panduan**, **Nota** dan **Anak Tetingkap Imej Kecil**. Zum masuk/keluar/100 % dan **Muat ke Tetingkap** juga berada di sini.
   - Suis tersebut bersifat setiap sesi — ia kembali kepada nilai lalaiannya apabila anda membuka semula aplikasi. Pengekualiannya ialah yang anda tidak mahu kehilangan: kedudukan **panduan** disimpan bersama dek, dan anak tetingkap imej kecil menyimpan lebarnya.

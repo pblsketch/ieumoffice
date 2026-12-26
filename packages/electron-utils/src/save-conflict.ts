@@ -24,29 +24,38 @@ import { readFile, stat } from 'node:fs/promises'
 import type { BrowserWindow } from 'electron'
 import { saveConflictLabels } from './save-conflict-labels'
 
+/** Tells the content of a file from any other */
+export type HashFile = (path: string) => Promise<string>
+
 /** Disk snapshot recorded when a copy last read or wrote a document path. */
 export interface SaveDiskState {
   mtimeMs: number
   size: number
   hash: string
+  /** How `hash` was taken, when it is not the sha256 of the content */
+  hashFile?: HashFile
 }
 
 const sha256Hex = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+const hashContent: HashFile = async (path) => sha256Hex(await readFile(path))
 
 /**
  * stat + content hash of the file, or null when it is not a readable file. A
  * caller that has just read the file hands over what it read as `read`, so the
- * file is not read a second time for the hash: the content, or its sha256 hex
- * digest when the content went by in pieces.
+ * file is not read a second time for the hash: the content, or its hash when
+ * the content went by in pieces. An editor whose files are too large to be
+ * read for this has a hash of its own.
  */
 export async function recordDiskState(
   path: string,
   read?: Uint8Array | string,
+  hashFile?: HashFile,
 ): Promise<SaveDiskState | null> {
   try {
     const info = await stat(path)
-    const hash = typeof read === 'string' ? read : sha256Hex(read ?? (await readFile(path)))
-    return { mtimeMs: info.mtimeMs, size: info.size, hash }
+    const known = typeof read === 'string' ? read : read && sha256Hex(read)
+    const hash = known ?? (await (hashFile ?? hashContent)(path))
+    return { mtimeMs: info.mtimeMs, size: info.size, hash, ...(hashFile ? { hashFile } : {}) }
   } catch {
     return null
   }
@@ -71,7 +80,7 @@ export async function isModifiedSince(
   }
   if (current.mtimeMs === recorded.mtimeMs && current.size === recorded.size) return false
   try {
-    return sha256Hex(await readFile(path)) !== recorded.hash
+    return (await (recorded.hashFile ?? hashContent)(path)) !== recorded.hash
   } catch {
     return false
   }

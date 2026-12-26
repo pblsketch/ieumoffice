@@ -77,7 +77,7 @@ export const de = {
   appStatusRecordingUnavailable:
     'Bildschirmaufzeichnung nicht verfügbar (Berechtigung verweigert oder Auswahl abgebrochen)',
   appStatusTransitionAll: 'Übergang auf alle Folien angewendet',
-  appStatusTransitionSet: 'Übergang festgelegt (wirksam in PowerPoint-Bildschirmpräsentationen)',
+  appStatusTransitionSet: 'Übergang festgelegt',
   appStatusAnimRemoved: 'Animationen von den ausgewählten Formen entfernt',
   appStatusAnimSet:
     'Animation festgelegt (wird in der Bildschirmpräsentation schrittweise abgespielt; funktioniert auch in PowerPoint)',
@@ -215,6 +215,14 @@ export const de = {
   appCtxSetDefaultShape: 'Als Standardform festlegen',
   appCtxChangeShape: 'Form ändern…',
   appCtxEditPoints: 'Punkte bearbeiten',
+  appCtxPathAddPoint: 'Punkt hinzufügen',
+  appCtxPathDeletePoint: 'Punkt löschen',
+  appCtxPathOpen: 'Pfad öffnen',
+  appCtxPathClose: 'Pfad schließen',
+  appCtxPathSmoothPoint: 'Punkt glätten',
+  appCtxPathStraightPoint: 'Gerader Punkt',
+  appCtxPathCornerPoint: 'Eckpunkt',
+  appCtxPathExitEditPoint: 'Punktbearbeitung beenden',
   appCtxGroup: 'Gruppieren',
   appCtxSaveAsPicture: 'Als Grafik speichern…',
   appStatusPictureSaved: 'Grafik gespeichert unter {path}',
@@ -287,4 +295,11 @@ export const de = {
     'Diese Formen können nicht zusammengeführt werden (Linien, Bilder, Tabellen, Diagramme und einige Formen sind ausgenommen)',
   appStatusMergeEmpty:
     'Nach dem Zusammenführen bleibt nichts übrig (die Formen überlappen sich nicht)',
+  appLangTitle: 'Sprache',
+  appLangScopeDocument: 'Dokument',
+  appLangScopeSlide: 'Folie',
+  appLangScopeSelected: 'Ausgewählte Objekte',
+  appLangNote:
+    'PowerPoint umbricht Zeilen nach der Sprache des Textes. Werden koreanische Wörter am Zeilenende getrennt, stellen Sie die Sprache auf Koreanisch.',
+  appLangNoText: 'Kein Text vorhanden, dessen Sprache festgelegt werden kann',
 } satisfies Record<keyof typeof zh, string>

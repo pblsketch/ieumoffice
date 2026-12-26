@@ -72,7 +72,7 @@ export const ja = {
   appStatusRecording: '画面録画中…もう一度「画面録画」をクリックすると停止して挿入',
   appStatusRecordingUnavailable: '画面録画を利用できません（未許可または選択のキャンセル）',
   appStatusTransitionAll: '画面切り替えをすべてのスライドに適用しました',
-  appStatusTransitionSet: '画面切り替えを設定しました（PowerPoint のスライドショーで有効）',
+  appStatusTransitionSet: '画面切り替えを設定しました',
   appStatusAnimRemoved: '選択した図形のアニメーションを削除しました',
   appStatusAnimSet:
     'アニメーションを設定しました（スライドショーで段階的に再生。PowerPoint でも有効）',
@@ -202,6 +202,14 @@ export const ja = {
   appCtxSetDefaultShape: '既定の図形に設定',
   appCtxChangeShape: '図形の変更…',
   appCtxEditPoints: '頂点の編集',
+  appCtxPathAddPoint: '頂点の追加',
+  appCtxPathDeletePoint: '頂点の削除',
+  appCtxPathOpen: 'パスを開く',
+  appCtxPathClose: 'パスを閉じる',
+  appCtxPathSmoothPoint: '頂点を中心にスムージングする',
+  appCtxPathStraightPoint: '頂点で線分を伸ばす',
+  appCtxPathCornerPoint: '頂点を基準にする',
+  appCtxPathExitEditPoint: '頂点の編集の終了',
   appCtxGroup: 'グループ化',
   appCtxSaveAsPicture: '図として保存…',
   appStatusPictureSaved: '画像を {path} に保存しました',
@@ -271,4 +279,11 @@ export const ja = {
   appStatusMergeUnsupported:
     'これらの図形は結合できません（線、図、表、グラフと一部の図形は対象外です）',
   appStatusMergeEmpty: '結合した結果、何も残りませんでした（図形が重なっていません）',
+  appLangTitle: '言語',
+  appLangScopeDocument: 'ドキュメント',
+  appLangScopeSlide: 'スライド',
+  appLangScopeSelected: '選択したオブジェクト',
+  appLangNote:
+    'PowerPoint は文字の言語に合わせて改行します。韓国語の単語が行末で分かれる場合は、言語を韓国語にしてください。',
+  appLangNoText: '言語を設定する文字がありません',
 } satisfies Record<keyof typeof zh, string>

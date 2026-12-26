@@ -410,8 +410,8 @@ Tab means two different things: the next cell inside a table, and demote the lis
 | ---------------------------- | ----------------- | ------------------------------------ |
 | Start from the beginning     | F5                | F5                                   |
 | Start from the current slide | ⇧F5 or ⌘⏎         | ⇧F5                                  |
-| Next slide                   | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
-| Previous slide               | ← ↑ Page Up       | Left, Up, Page Up                    |
+| Next step or slide           | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
+| Previous step or slide       | ← ↑ Page Up       | Left, Up, Page Up                    |
 | First slide                  | Home              | Home                                 |
 | Last slide                   | End               | End                                  |
 | Go to slide N                | type N, then ⏎    | type N, then Enter                   |

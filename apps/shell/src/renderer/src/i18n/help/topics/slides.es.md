@@ -21,17 +21,17 @@ La barra de pestañas (en macOS empieza por Inicio; en Windows se añade una pes
 - **Insertar**: cuadro de texto, tabla (filas y columnas a elegir), imágenes, número de página, un botón de salto (púlselo durante la presentación para ir a una diapositiva) y más.
 - **Dibujar**: el **lápiz** (dibujar a mano en la diapositiva, guardado como tinta en la página) y el **marcador de resaltado** (trazos translúcidos y más gruesos), con grosor de trazo; pulsar otra vez la herramienta la cancela.
 - **Diseño**: temas, esquema de color y fondo; patrones y diseños.
-- **Transiciones**: elija una transición para la diapositiva actual (surte efecto en el modo Presentador de PowerPoint), con aplicación a todas; «Ninguna» la quita.
+- **Transiciones**: elija cómo aparece la diapositiva actual. **Opciones de efectos** fija la dirección; al lado están la duración y el sonido. Con **Después de**, la presentación avanza sola cuando pasa ese tiempo. **Aplicar a todo** da la misma transición a todas las diapositivas; **Ninguna** la quita.
 
 ![La pestaña Transiciones](img/slides-transitions.png)
 
-- **Animaciones**: efectos de entrada y énfasis para la forma seleccionada, **Trayectorias de la animación** (moverse a lo largo de una ruta); **Vista previa** reproduce las animaciones de la diapositiva en el lienzo; «Ninguna» las quita.
+- **Animaciones**: efectos de **Entrada**, **Énfasis** y **Salida** para los objetos seleccionados, y **Animación de trayectoria** para moverlos a lo largo de una ruta. **Opciones de efectos** fija la dirección y si el texto entra de una vez o párrafo a párrafo; **Desencadenador** inicia un efecto al hacer clic en otro objeto. El **Panel de animación** muestra los efectos en orden con sus tiempos. **Vista previa** los reproduce en el lienzo; **Ninguna** los quita.
 
 ![La pestaña Animaciones](img/slides-animations.png)
 
 Pruébelo: seleccione el cuadro de texto del título ▸ pestaña Animaciones ▸ elija un efecto de entrada ▸ **Vista previa** lo reproduce en el lienzo.
 
-- **Presentación con diapositivas**: presentar desde el principio o desde la diapositiva actual, más los ajustes de presentación.
+- **Presentación con diapositivas**: presentar desde el principio o desde la diapositiva actual, más los ajustes de presentación. Un archivo guardado con intervalos avanza solo; para cambiarlo, abra **Configurar presentación con diapositivas**.
 - **Revisar**: **nuevo comentario** en la diapositiva actual (se escribe en el pptx y es visible en PowerPoint).
 - **Vista**: **Normal** (miniaturas y lienzo), **Vista Esquema** (recorrer y saltar por el texto), **Clasificador de diapositivas** (vista general en cuadrícula, doble clic para editar), **Vista de lectura** (pantalla completa, diapositiva a diapositiva; Esc para salir); además **Patrón de diapositivas**, **Vista Moderador**, **Presentación personalizada** y **Ocultar diapositiva**, y conmutadores para **Regla**, **Líneas de cuadrícula**, **Guías**, **Notas** y el **Panel de miniaturas**. Acercar/alejar/100 % y **Ajustar a la ventana** también están aquí.
   - Esos conmutadores son por sesión — vuelven a su valor predeterminado al reabrir la aplicación. Las excepciones son las que no querrías perder: las posiciones de las **guías** se guardan con la presentación, y el panel de miniaturas recuerda su ancho.

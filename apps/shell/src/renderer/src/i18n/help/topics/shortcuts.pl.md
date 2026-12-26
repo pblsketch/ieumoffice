@@ -410,8 +410,8 @@ Tab znaczy dwie różne rzeczy: następną komórkę w tabeli oraz obniżenie po
 | ------------------------------ | ----------------- | ------------------------------------ |
 | Rozpocznij od początku         | F5                | F5                                   |
 | Rozpocznij od bieżącego slajdu | ⇧F5 lub ⌘⏎        | ⇧F5                                  |
-| Następny slajd                 | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
-| Poprzedni slajd                | ← ↑ Page Up       | Left, Up, Page Up                    |
+| Następny efekt lub slajd       | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
+| Poprzedni efekt lub slajd      | ← ↑ Page Up       | Left, Up, Page Up                    |
 | Pierwszy slajd                 | Home              | Home                                 |
 | Ostatni slajd                  | End               | End                                  |
 | Przejdź do slajdu N            | wpisz N, potem ⏎  | wpisz N, potem Enter                 |

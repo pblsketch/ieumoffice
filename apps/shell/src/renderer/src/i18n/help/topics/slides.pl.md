@@ -21,17 +21,17 @@ Pasek kart (w systemie macOS zaczyna się od Narzędzia główne; w Windows doch
 - **Wstawianie**: ramka tekstowa, tabela (z wyborem liczby wierszy i kolumn), obrazy, numer slajdu, przycisk przeskoku (naciśnij go podczas pokazu, aby przejść do wskazanego slajdu) i inne.
 - **Rysowanie**: **pisak** (rysowanie odręczne na slajdzie, zapisywane jako ślad pisma na stronie) oraz **zaznacznik** (półprzezroczyste, grubsze pociągnięcia), z grubością pisaka; ponowne naciśnięcie narzędzia je anuluje.
 - **Projektowanie**: motywy, schemat kolorów i tło; wzorce slajdów i układy.
-- **Przejścia**: wybierz przejście dla bieżącego slajdu (działa w pokazie PowerPointa), z zastosowaniem do wszystkich; Brak usuwa je.
+- **Przejścia**: wybierz, jak pojawia się bieżący slajd. **Opcje efektu** ustala kierunek, a obok są czas trwania i dźwięk. Gdy włączysz **Po**, pokaz po tym czasie sam przechodzi dalej. **Zastosuj do wszystkich** nadaje wszystkim slajdom to samo przejście; **Brak** je usuwa.
 
 ![Karta Przejścia](img/slides-transitions.png)
 
-- **Animacje**: efekty wejścia i wyróżnienia dla zaznaczonego kształtu, **ścieżki ruchu** (ruch wzdłuż ścieżki); **podgląd** odtwarza animacje slajdu na obszarze roboczym; Brak je usuwa.
+- **Animacje**: efekty **Wejście**, **Wyróżnienie** i **Wyjście** dla zaznaczonych obiektów oraz **Animacja ścieżki**, która prowadzi je wzdłuż ścieżki. **Opcje efektu** ustala kierunek i to, czy tekst pojawia się od razu, czy akapit po akapicie; **Wyzwalacz** uruchamia efekt kliknięciem innego obiektu. **Okienko animacji** pokazuje efekty po kolei wraz z czasami. **Podgląd** odtwarza je na obszarze roboczym; **Brak** je usuwa.
 
 ![Karta Animacje](img/slides-animations.png)
 
 Spróbuj: zaznacz ramkę tekstową tytułu ▸ karta Animacje ▸ wybierz efekt wejścia ▸ **Podgląd** odtworzy go na obszarze roboczym.
 
-- **Pokaz slajdów**: rozpocznij od początku lub od bieżącego slajdu, a także ustawienia pokazu.
+- **Pokaz slajdów**: rozpocznij od początku lub od bieżącego slajdu, a także ustawienia pokazu. Plik z zapisanymi czasami slajdów przechodzi dalej sam; aby to zmienić, otwórz **Przygotuj pokaz slajdów**.
 - **Recenzja**: **nowy komentarz** do bieżącego slajdu (zapisywany w pliku.pptx, widoczny w PowerPoincie).
 - **Widok**: **Normalny** (miniatury i obszar roboczy), **Widok konspektu** (przeglądanie i przechodzenie według tekstu), **Sortowanie slajdów** (przegląd w siatce, kliknięcie dwukrotnie przechodzi do edycji), **Widok do czytania** (pełny ekran, strona po stronie; Esc wychodzi); ponadto **Wzorzec slajdów**, **Widok prezentera**, **Pokaz niestandardowy** i **Ukryj slajd** oraz przełączniki **Linijka**, **Linie siatki**, **Prowadnice**, **Notatki** i **Okienko miniatur**. Powiększ/pomniejsz/100 % i **Dopasuj do okna** również znajdują się tutaj.
   - Te przełączniki są sesyjne — powracają do wartości domyślnej po ponownym otwarciu aplikacji. Wyjątkami są te, których nie chciałbyś stracić: położenia **prowadnic** są zapisywane wraz z prezentacją, a okienko miniatur pamięta swoją szerokość.
