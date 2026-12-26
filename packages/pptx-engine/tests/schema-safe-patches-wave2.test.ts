@@ -77,7 +77,7 @@ describe.skipIf(!available && !process.env.CI)('schema-safe patches, wave 2', ()
     const cells = [...xml.matchAll(/<a:tc>[\s\S]*?<\/a:tc>/g)].map((m) => m[0])
     expect(cells.length).toBe(3)
     const c0 = cells[0]!.replace(
-      '<a:p/>',
+      /<a:p>[\s\S]*?<\/a:p>/,
       '<a:p><a:r><a:rPr lang="en-US"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:rPr><a:t>hi</a:t></a:r></a:p>',
     )
     const c1 = cells[1]!.replace(
