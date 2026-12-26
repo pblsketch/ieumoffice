@@ -54,6 +54,7 @@ import {
   buildTranslatedTree,
   ASSETS_DIR,
   copyKeepingSeats,
+  type ChosenPages,
   deriveBilingualTree,
   deriveTranslatedTree,
   extractDocumentTree,
@@ -257,6 +258,31 @@ function pagesOf(m: PdfiumModule, bytes: Uint8Array, source: JobSource): number[
     throw new PageRangeError(count, bad.length > 0 ? `page ${bad.join(', ')}` : 'empty range')
   }
   return [...new Set(source.pages)]
+}
+
+/**
+ * The chosen 0-based pages of `bytes`, which `unlocked` holds without its
+ * password (the same bytes when it has none).
+ */
+async function copyOfPages(
+  m: PdfiumModule,
+  source: JobSource,
+  bytes: Uint8Array,
+  unlocked: Uint8Array,
+  indices: readonly number[],
+): Promise<ChosenPages> {
+  const count = (pdf: Uint8Array, password?: string) =>
+    withPdfDocument(m, pdf, (doc) => m._FPDF_GetPageCount(doc), password)
+  // qpdf leaves the seats of lost pages out of the copy it unlocks
+  if (unlocked !== bytes && count(unlocked) !== count(bytes, source.password)) {
+    return copyKeepingSeats(m, bytes, indices, source.password)
+  }
+  try {
+    return { bytes: await extractPagesBytes(unlocked, [...indices]), lostPages: [] }
+  } catch (err) {
+    if (!(err instanceof MissingPageError)) throw err
+    return copyKeepingSeats(m, unlocked, indices)
+  }
 }
 
 /** write `data` only when nothing is at `path`; false when something is */
@@ -603,14 +629,7 @@ export async function runStructureJob(
           )
         }
         const indices = checkedPages.map((p) => p - 1)
-        const whole = working
-        const chosen = await extractPagesBytes(whole, indices).then(
-          (copy) => ({ bytes: copy, lostPages: [] }),
-          (err: unknown) => {
-            if (!(err instanceof MissingPageError)) throw err
-            return copyKeepingSeats(m, whole, indices)
-          },
-        )
+        const chosen = await copyOfPages(m, job.source, bytes, working, indices)
         working = chosen.bytes
         lostPages = chosen.lostPages
         effectivePassword = undefined

@@ -457,6 +457,35 @@ describe('converting a PDF that has lost a page', () => {
     expect(some.told).toEqual([[3, 'ok']])
   })
 
+  it('takes the chosen page of a PDF with a password, too', async () => {
+    const texts = ['Page one', 'Page two', 'Page three', 'Page four']
+    const open = write('open.pdf', await lostPagePdf({ pages: texts, lost: [] }))
+    const locked = await runTool('encrypt', open, { password: 'abcd' })
+    // page 2 is lost after the file was locked: its line in the table of objects says "free"
+    const text = Buffer.from(locked).toString('latin1')
+    const second = Number(/\/Kids \[ *\d+ 0 R (\d+) 0 R/.exec(text)![1])
+    const line = text.indexOf('\n', text.lastIndexOf('\nxref\n') + 6) + 1 + second * 20
+    const broken = `${text.slice(0, line)}0000000000 65535 f${text.slice(line + 18)}`
+    const pdfPath = write('locked.pdf', new Uint8Array(Buffer.from(broken, 'latin1')))
+    const outPath = join(dir, 'locked.docx')
+    const wordsOf = async (pages: number[]) => {
+      const source = { pdfPath, password: 'abcd', pages }
+      const { pageResults } = (await runStructureJob(
+        { op: 'convertDoc', source, format: 'docx', outPath },
+        deps,
+        noProgress,
+      )) as ConvertDocJobValue
+      const zip = await JSZip.loadAsync(readFileSync(outPath))
+      const xml = await zip.file('word/document.xml')!.async('string')
+      return [
+        ...pageResults.map((r) => `${r.page} ${r.status}`),
+        ...[...xml.matchAll(/Page (one|two|three|four)/g)].map((m) => m[1]),
+      ]
+    }
+    expect(await wordsOf([3])).toEqual(['3 ok', 'three'])
+    expect(await wordsOf([1, 2, 4])).toEqual(['1 ok', '2 lost', '4 ok', 'one', 'four'])
+  })
+
   it('fails when nothing but lost pages is chosen', async () => {
     await expect(convert([2])).rejects.toThrow('corrupt')
   })

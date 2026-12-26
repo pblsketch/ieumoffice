@@ -39,7 +39,7 @@ export function withLostPages(
 ): PageNotice | null {
   const lost = numbersOf(results, 'lost')
   if (lost.length === 0) return notice
-  const detail = text('pdfPagesLostDetail', { pages: lost.join(', ') })
+  const detail = text('pdfPagesLostDetail', { pages: ranges(lost) })
   return notice
     ? { message: notice.message, detail: `${notice.detail}\n\n${detail}` }
     : { message: text('pdfPagesLostMsg'), detail }

@@ -3,6 +3,7 @@
  * left out, it is told, and the pages after it keep their numbers.
  */
 import JSZip from 'jszip'
+import { PDFDocument } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { convertPdfToDocx, convertPdfToPptx, convertPdfToXlsx, PdfLoadError } from '../src'
 import { extractOrLost } from '../src/extract/lost-page'
@@ -83,6 +84,48 @@ describe('a PDF that has lost one page', () => {
     const sheet = (n: number) => zip.file(`xl/worksheets/sheet${n}.xml`)!.async('string')
     expect(await sheet(2)).toContain('Page 2: missing from the PDF file')
     expect(await sheet(3)).toContain('Third page')
+  })
+
+  it('has no page number in the Word footer that the pages there would not have', async () => {
+    const pdfium = await loadPdfium()
+    const book = async (change: (doc: PDFDocument) => void) => {
+      const doc = await PDFDocument.create()
+      for (let n = 1; n <= 6; n++) {
+        const page = doc.addPage([612, 792])
+        page.drawText(`Page ${'one two three four five six'.split(' ')[n - 1]} of the book`, {
+          x: 72,
+          y: 600,
+        })
+        page.drawText(`- ${n} -`, { x: 290, y: 30, size: 9 })
+      }
+      await doc.flush()
+      change(doc)
+      const { docx } = await convertPdfToDocx(await doc.save({ addDefaultPage: false }), { pdfium })
+      const parts = await partsOf(docx)
+      const names = Object.keys(parts.files)
+        .filter((name) => /footer\d*\.xml$/.test(name))
+        .sort()
+      const footers = await Promise.all(names.map((name) => parts.file(name)!.async('string')))
+      return { footers, body: await documentXml(docx) }
+    }
+    const lose =
+      (...at: number[]) =>
+      (doc: PDFDocument) => {
+        for (const ref of at.map((i) => doc.getPage(i).ref)) doc.context.delete(ref)
+      }
+    const cut =
+      (...at: number[]) =>
+      (doc: PDFDocument) => {
+        for (const i of at) doc.removePage(i)
+      }
+    expect((await book(() => {})).footers.join()).toContain('PAGE')
+    for (const at of [2, 0]) {
+      const lost = await book(lose(at))
+      expect(lost.footers.join()).not.toContain('PAGE')
+      expect(lost).toEqual(await book(cut(at)))
+    }
+    // nothing after the last page to be wrong about
+    expect((await book(lose(5))).footers.join()).toContain('PAGE')
   })
 
   it('makes a slide of every page that is there', async () => {

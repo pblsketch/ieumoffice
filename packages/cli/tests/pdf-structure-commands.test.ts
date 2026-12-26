@@ -114,14 +114,14 @@ describe('convert a pdf that has lost a page', () => {
   it('writes the other pages and warns, in the shape every answer has', async () => {
     const dir = tempDir()
     const pdf = join(dir, 'lost.pdf')
-    writeFileSync(pdf, await lostPagePdf({ pages: ['One', 'Two', 'Three'], lost: [2] }))
+    writeFileSync(pdf, await lostPagePdf({ pages: ['One', 'Two', 'Three', 'Four'], lost: [2, 3] }))
     for (const to of ['md', 'epub']) {
       const r = await run(['convert', pdf, '--to', to, '--json'], { env: env(dir) })
       expect(r.code).toBe(0)
       expect(r.json().warnings).toEqual([expect.objectContaining({ code: 'pages_missing' })])
-      expect(r.json().warnings[0].message).toContain('page(s) 2')
+      expect(r.json().warnings[0].message).toContain('page(s) 2-3,')
     }
-    expect(readFileSync(join(dir, 'lost.md'), 'utf8')).toMatch(/One\s+Three/)
+    expect(readFileSync(join(dir, 'lost.md'), 'utf8')).toMatch(/One\s+Four/)
     const docx = await run(['convert', pdf, '--to', 'docx', '--json'], { env: env(dir) })
     expect(docx.json().detail.warnings).toContain('page 2: missing from the file, left out')
   })

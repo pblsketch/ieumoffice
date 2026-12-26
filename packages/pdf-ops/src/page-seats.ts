@@ -6,7 +6,18 @@
  * numbers. pdf-lib passes over such a seat, so its own page 2 is the page a
  * reader calls 3, and an edit meant for one page lands on the next.
  */
-import { PDFDocument, PDFNumber, PDFPageLeaf, PDFPageTree, PDFName } from 'pdf-lib'
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFNumber,
+  PDFPageLeaf,
+  PDFPageTree,
+} from 'pdf-lib'
+
+/** PDFium believes a page list that says it has fewer pages than this, and counts them itself otherwise */
+const COUNT_LIMIT = 0xfffff
 
 /** pdf-lib has nothing to give for this page */
 export class MissingPageError extends Error {
@@ -28,16 +39,36 @@ export function pageSeats(doc: PDFDocument): (number | null)[] {
     for (let i = 0; i < kids.size(); i++) {
       const kid = kids.lookup(i)
       if (kid instanceof PDFPageTree) walk(kid)
-      else seats.push(kid instanceof PDFPageLeaf ? at++ : null)
+      else if (kid instanceof PDFPageLeaf) seats.push(at++)
+      else for (let n = pagesUnder(kid); n > 0; n--) seats.push(null)
     }
   }
   const root = doc.catalog.Pages()
   walk(root)
-  // a whole branch that is gone took more than the one seat of its entry; a
-  // page list that does not say how many pages it has is taken as it stands
-  const count = root.lookup(PDFName.of('Count'))
-  if (count instanceof PDFNumber) while (seats.length < count.asNumber()) seats.push(null)
+  // a whole branch that is gone took more than the one seat of its entry, so
+  // the count of the page list tells the rest; where nothing is gone, or no
+  // file could have that many pages, the count itself is wrong
+  if (seats.includes(null)) {
+    const count = root.lookup(PDFName.of('Count'))
+    const said = count instanceof PDFNumber ? count.asNumber() : 0
+    if (Number.isInteger(said) && said < COUNT_LIMIT) while (seats.length < said) seats.push(null)
+  }
   return seats
+}
+
+/**
+ * The pages under a list that does not say it is one: readers go by its kids
+ * and show them, pdf-lib does not reach them. A list is gone through once;
+ * whatever is no list has the seat of one page.
+ */
+function pagesUnder(list: unknown, seen = new Set<unknown>()): number {
+  const kids = list instanceof PDFDict ? list.lookup(PDFName.of('Kids')) : undefined
+  if (!(kids instanceof PDFArray)) return 1
+  if (seen.has(list)) return 0
+  seen.add(list)
+  let pages = 0
+  for (let i = 0; i < kids.size(); i++) pages += pagesUnder(kids.lookup(i), seen)
+  return pages
 }
 
 /** pdf-lib's indexes of the 0-based pages; throws at one that it does not have */

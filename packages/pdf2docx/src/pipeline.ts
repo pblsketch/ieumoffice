@@ -18,7 +18,13 @@ import {
   withPdfDocument,
 } from './extract'
 import type { ExtractedPage, PdfiumModule } from './extract'
-import { extractOrLost, lostIrPage, PAGE_MISSING, settleLostPages } from './extract/lost-page'
+import {
+  extractOrLost,
+  lostIrPage,
+  numbersWithoutLost,
+  PAGE_MISSING,
+  settleLostPages,
+} from './extract/lost-page'
 import type { IrPage, PageBlock, PageRender, TextBlock } from './ir'
 import { coverageRatio, type Rect } from './geometry'
 import { tryOcrScannedPage, type OcrEngine } from './ocr'
@@ -353,7 +359,11 @@ export function extractIrDocument(pdf: Uint8Array, opts: ConvertOptions): IrDocu
             })),
             // cell-data: repeated lines with no header/footer seat keep every
             // occurrence — deleting data breaks the xlsx promise
-            { keepUnemitted: opts.cellData === true },
+            {
+              keepUnemitted: opts.cellData === true,
+              // Word's page field counts the pages that are in the file
+              ...(opts.wordMarks ? { numbers: numbersWithoutLost(extractedPages) } : {}),
+            },
           )
       if (furniture.droppedLines > 0) {
         warnings.push(

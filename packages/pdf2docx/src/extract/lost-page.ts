@@ -69,6 +69,12 @@ export function settleLostPages(pages: ExtractedPage[]): void {
   }
 }
 
+/** per page its number once the seats of the lost ones have closed up, as Word counts them; 0 for a lost one */
+export function numbersWithoutLost(pages: readonly ExtractedPage[]): number[] {
+  let n = 0
+  return pages.map((page) => (page.lost ? 0 : ++n))
+}
+
 /** what stands in the analyzed document at the seat of a lost page */
 export function lostIrPage(seat: ExtractedPage): IrPage {
   return {

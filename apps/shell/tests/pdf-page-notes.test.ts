@@ -27,6 +27,13 @@ describe('the notice after an export of the open PDF', () => {
   })
 })
 
+describe('many lost pages', () => {
+  it('are told by their first and last, as at the end of a file cut short', () => {
+    const cut = pages('ok', 'lost', 'ok', ...Array<PageResult['status']>(40).fill('lost'))
+    expect(withLostPages(null, cut, text)?.detail).toBe('pdfPagesLostDetail(2, 4-43)')
+  })
+})
+
 describe('the notes on a line of the PDF tools window', () => {
   const doc = (...status: PageResult['status'][]) => ({
     pageResults: pages(...status),

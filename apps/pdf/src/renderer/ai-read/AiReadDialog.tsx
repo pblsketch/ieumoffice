@@ -41,6 +41,7 @@ import {
 import type { PdfStoreApi, PdfStructureApi, PdfStructureProgress } from '../../shared/ipc'
 import type { TFunc } from '../i18n/locale'
 import { useModalDialog } from '../modal-dialog'
+import { lostPageList } from '../convert/messages'
 import { parsePageRange } from '../convert/page-range'
 import { useSubscriptionConnection } from '../ai/useSubscriptionConnection'
 import { createIpcJobStore } from '../doc-jobs/ipc-store'
@@ -205,7 +206,7 @@ export function AiReadDialog(props: AiReadDialogProps): ReactElement {
     }
     const there = parsed.pages.filter((page) => analysis?.fingerprints.has(page))
     const missing = parsed.pages.filter((page) => !there.includes(page))
-    setAddError(missing.length > 0 ? t('cvWarnPageLost', { pages: missing.join(', ') }) : null)
+    setAddError(missing.length > 0 ? t('cvWarnPageLost', { pages: lostPageList(missing) }) : null)
     setAddText('')
     setAdded((prev) => new Set([...prev, ...there]))
     setSelected((prev) => new Set([...prev, ...there]))

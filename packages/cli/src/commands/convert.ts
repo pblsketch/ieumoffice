@@ -6,6 +6,7 @@ import { assertOptionValues, flagBool, flagString, type ParsedArgs } from '../ar
 import { csvToXlsx, sheetNameFromStem } from '../formats/csv'
 import { convertLegacyDoc } from '../formats/legacy-doc'
 import { convertLegacyPpt } from '../formats/legacy-ppt'
+import { formatPartPages } from '../../../pdf-ops/src/split-plan'
 import { convertPdf, type PdfTarget } from '../formats/pdf'
 import { convertLegacyWorkbook, convertToOds, sheetToCsv } from '../formats/xlsx'
 import { exportViaApp, type AppExportTarget } from '../formats/app-export'
@@ -515,7 +516,7 @@ async function pdfReflow(
   if (lost.length > 0) {
     ctx.warn({
       code: 'pages_missing',
-      message: `the PDF file does not hold page(s) ${lost.join(', ')}, so they were left out`,
+      message: `the PDF file does not hold page(s) ${formatPartPages(lost).replaceAll(',', ', ')}, so they were left out`,
     })
   }
   const source = {

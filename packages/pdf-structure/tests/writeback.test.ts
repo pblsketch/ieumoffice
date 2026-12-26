@@ -28,6 +28,8 @@ import {
   type WritebackFontLocator,
   type WritebackOptions,
 } from '../src/writeback'
+import { writeBilingualPdf } from '../src/writeback/bilingual'
+import { asWritebackPdfium } from '../src/writeback/pdfium'
 import {
   buildPdf,
   buildScannedPdf,
@@ -938,6 +940,16 @@ describe('bilingual PDF', () => {
       [1224, 0],
       [1224, 2],
     ])
+  })
+
+  it('fails when only the translated file is without a page', async () => {
+    const m = await loadPdfium()
+    const pages = ['The first page here', 'The second page here']
+    const whole = await lostPagePdf({ pages, lost: [] })
+    const short = await lostPagePdf({ pages, lost: [2] })
+    expect(() => writeBilingualPdf(asWritebackPdfium(m), whole, short)).toThrow(
+      'could not load page 2',
+    )
   })
 
   it('shows a turned page as a reader sees it', async () => {

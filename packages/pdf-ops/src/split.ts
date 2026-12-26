@@ -205,11 +205,12 @@ export async function readPdfBookmarks(bytes: Uint8Array): Promise<SplitBookmark
 
 async function copyPagesToBytes(
   src: PDFDocument,
+  seats: readonly (number | null)[],
   oneBasedPages: readonly number[],
 ): Promise<Uint8Array> {
   const part = await PDFDocument.create()
   const indices = pagesThere(
-    pageSeats(src),
+    seats,
     oneBasedPages.map((p) => p - 1),
   )
   const copied = await part.copyPages(src, indices)
@@ -224,10 +225,10 @@ async function copyPagesToBytes(
  */
 async function splitByMaxSize(
   src: PDFDocument,
+  seats: readonly (number | null)[],
   maxBytes: number,
   options: SplitExecuteOptions,
 ): Promise<{ parts: { bytes: Uint8Array; pages: number[] }[]; oversizedPages: number[] }> {
-  const seats = pageSeats(src)
   const total = seats.length
   const parts: { bytes: Uint8Array; pages: number[] }[] = []
   const oversizedPages: number[] = []
@@ -236,7 +237,7 @@ async function splitByMaxSize(
 
   const build = async (start: number, end: number): Promise<Uint8Array> => {
     if (options.signal?.aborted) throw abortError()
-    const bytes = await copyPagesToBytes(src, rangePages(start, end))
+    const bytes = await copyPagesToBytes(src, seats, rangePages(start, end))
     if (options.signal?.aborted) throw abortError()
     return bytes
   }
@@ -330,7 +331,12 @@ export async function executeSplitPlan(
   if (plan.mode === 'maxSize') {
     const checked = planSplitParts(plan, pageCount)
     if (!checked.ok) throw new Error(`split: ${checked.error}`)
-    const { parts: rawParts, oversizedPages } = await splitByMaxSize(src, plan.maxBytes, options)
+    const { parts: rawParts, oversizedPages } = await splitByMaxSize(
+      src,
+      seats,
+      plan.maxBytes,
+      options,
+    )
     const plans: SplitPartPlan[] = rawParts.map((p) => ({ pages: p.pages }))
     const names = formatSplitOutputNames(plans, sourceName, options.output)
     return {
@@ -358,7 +364,7 @@ export async function executeSplitPlan(
   for (let i = 0; i < totalParts; i++) {
     if (options.signal?.aborted) throw abortError()
     const partPlan = plans[i]!
-    const partBytes = await copyPagesToBytes(src, partPlan.pages)
+    const partBytes = await copyPagesToBytes(src, seats, partPlan.pages)
     if (options.signal?.aborted) throw abortError()
     parts.push({
       bytes: partBytes,

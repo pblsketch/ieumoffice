@@ -145,6 +145,23 @@ describe('page seats', () => {
     ])
   })
 
+  it('are kept for the pages under a list that does not say it is one', async () => {
+    const pdfium = await loadPdfium()
+    const doc = await PDFDocument.load(await lostPagePdf({ pages: PAGES, lost: [] }))
+    // pages 1-2 move into a list within a list
+    const root = doc.catalog.Pages()
+    const kids = root.Kids().asArray()
+    const inner = doc.context.obj({ Count: 2, Kids: kids.slice(0, 2) })
+    const branch = doc.context.obj({ Count: 2, Kids: [doc.context.register(inner)] })
+    root.set(PDFName.of('Kids'), doc.context.obj([doc.context.register(branch), ...kids.slice(2)]))
+    const pdf = await doc.save({ useObjectStreams: false })
+    expect(pageSeats(await PDFDocument.load(pdf))).toEqual([null, null, 0, 1])
+    for (const page of [1, 2, 3, 4]) {
+      const { tree } = await extractDocumentTree(pdf, { pdfium, pages: [page] })
+      expect(wordsOn(tree)).toEqual([[page, PAGES[page - 1]]])
+    }
+  })
+
   it('are put back empty at the places given', async () => {
     const pdf = await lostPagePdf({ pages: PAGES.slice(0, 2), lost: [] })
     const out = await PDFDocument.load(await withEmptySeats(pdf, [3, 0]))

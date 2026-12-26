@@ -501,6 +501,7 @@ describe('conversion dialog: results', () => {
         { kind: 'pageAsImage', page: 4, reason: 'degraded', message: 'x' },
         { kind: 'pageLost', page: 2, message: 'x' },
         { kind: 'pageLost', page: 3, message: 'x' },
+        { kind: 'pageLost', page: 6, message: 'x' },
       ]),
     )
     const { el } = await render({ api: fake.api, format: 'epub', docInfo: { title: 'T' } })
@@ -508,7 +509,7 @@ describe('conversion dialog: results', () => {
     const lines = [...el.querySelectorAll('.pdf-convert-warnings li')].map((li) => li.textContent)
     expect(lines).toEqual([
       t('cvWarnPageAsImage', { pages: '4' }),
-      t('cvWarnPageLost', { pages: '2, 3' }),
+      t('cvWarnPageLost', { pages: '2-3, 6' }),
     ])
   })
 

@@ -72,7 +72,8 @@ function shownSize(m: WritebackPdfium, doc: number, index: number): Placed | nul
  * The bilingual document: sheet i holds page i of `source` and page i of
  * `translated` (the same document with the translation written in). A page
  * the source has lost is an empty sheet, so the sheets after it keep the
- * numbers of their pages.
+ * numbers of their pages; one that only the translation is without is an
+ * error, for that file is ours.
  */
 export function writeBilingualPdf(
   pdfium: WritebackPdfium,
@@ -89,8 +90,9 @@ export function writeBilingualPdf(
         let size: Placed = { width: LOST_WIDTH, height: LOST_HEIGHT }
         for (let i = 0; i < count; i++) {
           const source = shownSize(m, src, i)
-          const target = shownSize(m, tr, i)
-          const left = source ?? target ?? size
+          const target = source && shownSize(m, tr, i)
+          if (source && !target) throw new Error(`could not load page ${i + 1}`)
+          const left = source ?? size
           const right = target ?? left
           size = left
           const height = Math.max(left.height, right.height)
