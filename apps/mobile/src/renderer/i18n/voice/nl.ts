@@ -146,7 +146,8 @@ export const nl = {
   voiceStaysWhileFetchingAndroid: 'Het downloaden gaat door als je de app verlaat.',
   voiceStaysWhileFetchingIos:
     'Het downloaden wacht als je de app verlaat en gaat verder als je terugkomt.',
-  voiceStaysWhileHearingAndroid: 'Dit gaat door als je de app verlaat.',
+  voiceStaysWhileHearingAndroid:
+    'Dit gaat door als je de app verlaat. Met de app open is het sneller klaar.',
   voiceStaysWhileHearingIos:
     'Het scherm blijft aan tijdens het uitschrijven. Het wacht als je de app verlaat en gaat verder als je terugkomt.',
   voiceSendToPc: 'Naar computer sturen',

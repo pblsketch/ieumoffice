@@ -44,13 +44,38 @@ describe('voice notes in the Android project', () => {
     expect(manifest).toContain('android.permission.FOREGROUND_SERVICE_DATA_SYNC')
   })
 
+  it('is a foreground service for writing down only while the app is not on the screen', () => {
+    const at = 'src/main/java/com/ieumoffice/mobile/plugin/voice'
+    const service = read(ANDROID, at, 'VoiceHearService.kt')
+    const link = read(ANDROID, at, 'HearLink.kt')
+    const plugin = read(ANDROID, at, 'IeumHearingPlugin.kt')
+    // Samsung keeps a process that was once left as one on its slowest cores.
+    expect(link).toContain(
+      'if (inFront) context.startService(intent) else context.startForegroundService(intent)',
+    )
+    expect(service).toContain(
+      'if (intent?.getBooleanExtra(IN_FRONT, false) == true) null else goForeground(notices)',
+    )
+    expect(service).toMatch(
+      /private fun front\(now: Boolean\) \{[\s\S]*?if \(now\) \{\s*stopForeground\(/,
+    )
+    expect(plugin).toMatch(/fun onResume\([\s\S]*?link\.front\(true\)/)
+    expect(plugin).toMatch(/fun onPause\([\s\S]*?link\.front\(false\)/)
+    // The app may be left, or end, before the service is attached to or has begun.
+    expect(link).toMatch(/onServiceConnected[\s\S]*?connected\.front\(inFront\)/)
+    expect(link).toMatch(/message: Message ->[\s\S]*?it\.front\(inFront\)[\s\S]*?done\(/)
+    // True, or it is not called again once the app was opened anew.
+    expect(service).toMatch(/fun onUnbind\([\s\S]*?front\(false\) \}\s*return true/)
+  })
+
   it('puts up the notification of writing down and fetching only at its pace', () => {
     const at = 'src/main/java/com/ieumoffice/mobile/plugin/voice'
     const service = read(ANDROID, at, 'VoiceHearService.kt')
     // Android drops more than about five a second, and the bar stood still on a fast Wi‑Fi.
     expect(service.match(/\.show\(/g)).toHaveLength(1)
+    // None while the app is on the screen, where the service has no notification of its own.
     expect(service).toMatch(
-      /show = \{ notices\?\.let \{ it\.show\(it\.ongoing\(JSONObject\(shown\)\)\) \} \}/,
+      /show = \{ if \(!inFront\) notices\?\.let \{ it\.show\(it\.ongoing\(JSONObject\(shown\)\)\) \} \}/,
     )
     expect(service).toMatch(/shown = now\s+pace\.changed\(\)/)
     // How it ended is told apart from it, at once.

@@ -145,7 +145,8 @@ export const ms = {
   voiceStaysWhileFetchingAndroid: 'Muat turun diteruskan apabila anda keluar daripada aplikasi.',
   voiceStaysWhileFetchingIos:
     'Muat turun menunggu apabila anda keluar daripada aplikasi dan diteruskan apabila anda kembali.',
-  voiceStaysWhileHearingAndroid: 'Ini diteruskan apabila anda keluar daripada aplikasi.',
+  voiceStaysWhileHearingAndroid:
+    'Ini diteruskan apabila anda keluar daripada aplikasi. Ia siap lebih cepat jika aplikasi dibiarkan terbuka.',
   voiceStaysWhileHearingIos:
     'Skrin kekal hidup semasa transkripsi. Ia menunggu apabila anda keluar daripada aplikasi dan diteruskan apabila anda kembali.',
   voiceSendToPc: 'Hantar ke komputer',

@@ -143,7 +143,8 @@ export const en = {
   voiceStaysWhileFetchingAndroid: 'The download goes on when you leave the app.',
   voiceStaysWhileFetchingIos:
     'The download rests when you leave the app and goes on when you come back.',
-  voiceStaysWhileHearingAndroid: 'This goes on when you leave the app.',
+  voiceStaysWhileHearingAndroid:
+    'This goes on when you leave the app. It is done sooner while the app stays open.',
   voiceStaysWhileHearingIos:
     'The screen stays on while this is written down. It rests when you leave the app and goes on when you come back.',
   voiceSendToPc: 'Send to computer',

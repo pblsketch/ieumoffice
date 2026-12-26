@@ -147,7 +147,8 @@ export const pt = {
   voiceStaysWhileFetchingAndroid: 'O download continua quando você sai do app.',
   voiceStaysWhileFetchingIos:
     'O download espera quando você sai do app e continua quando você volta.',
-  voiceStaysWhileHearingAndroid: 'A transcrição continua quando você sai do app.',
+  voiceStaysWhileHearingAndroid:
+    'A transcrição continua quando você sai do app. Com o app aberto, ela termina mais rápido.',
   voiceStaysWhileHearingIos:
     'A tela fica acesa durante a transcrição. Ela espera quando você sai do app e continua quando você volta.',
   voiceSendToPc: 'Enviar ao computador',

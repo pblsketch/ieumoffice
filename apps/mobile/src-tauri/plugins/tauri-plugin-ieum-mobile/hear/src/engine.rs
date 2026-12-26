@@ -36,9 +36,20 @@ pub struct Speech {
     stop: CancelToken,
 }
 
+/// Half of the cores, so that the rest of the phone does not wait. But all of three or fewer: that
+/// is what Samsung leaves to an app that is not on the screen (measured on a Galaxy S21), and on
+/// those one thread took four times as long as three.
+fn threads_on(cores: usize) -> usize {
+    if cores <= 3 {
+        cores.max(1)
+    } else {
+        (cores / 2).min(4)
+    }
+}
+
 fn threads() -> i32 {
     let cores = available_parallelism().map_or(1, usize::from);
-    i32::try_from((cores / 2).clamp(1, 4)).unwrap_or(1)
+    i32::try_from(threads_on(cores)).unwrap_or(1)
 }
 
 fn trouble(e: Error) -> Trouble {
@@ -178,5 +189,16 @@ impl Ear for Words {
             .iter()
             .map(|s| (s.start_sample, s.end_sample));
         Ok(detect::spans(segments, pcm.len()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::threads_on;
+
+    #[test]
+    fn a_phone_that_gives_few_cores_gets_a_thread_on_each() {
+        let threads: Vec<_> = (0..=10).map(threads_on).collect();
+        assert_eq!(threads, [1, 1, 2, 3, 2, 2, 3, 3, 4, 4, 4]);
     }
 }

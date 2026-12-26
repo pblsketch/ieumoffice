@@ -132,7 +132,8 @@ export const he = {
   voiceNoSpeech: 'לא נמצא דיבור.',
   voiceStaysWhileFetchingAndroid: 'ההורדה נמשכת גם כשיוצאים מהאפליקציה.',
   voiceStaysWhileFetchingIos: 'ההורדה ממתינה כשיוצאים מהאפליקציה ונמשכת כשחוזרים.',
-  voiceStaysWhileHearingAndroid: 'התמלול נמשך גם כשיוצאים מהאפליקציה.',
+  voiceStaysWhileHearingAndroid:
+    'התמלול נמשך גם כשיוצאים מהאפליקציה. הוא מסתיים מהר יותר כשהאפליקציה נשארת פתוחה.',
   voiceStaysWhileHearingIos:
     'המסך נשאר דולק בזמן התמלול. הוא ממתין כשיוצאים מהאפליקציה ונמשך כשחוזרים.',
   voiceSendToPc: 'שליחה למחשב',

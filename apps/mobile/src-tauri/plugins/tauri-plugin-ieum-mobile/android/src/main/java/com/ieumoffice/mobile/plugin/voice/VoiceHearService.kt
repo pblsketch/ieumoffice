@@ -28,9 +28,15 @@ import kotlin.concurrent.thread
  *
  * It is not the app's process, because the engine ends its process when something in it is wrong, and
  * not the recorder's, which must have nothing beside it. The line of notes and the engine are in Rust
- * ([HearCore]); this class keeps the process alive with a notification while there is something to do,
- * and looks whether a recording runs, the phone is hot or memory is short. It ends by itself when the
- * line is empty. All of its state belongs to one thread ([hands]).
+ * ([HearCore]); this class keeps the process alive while there is something to do, and looks whether
+ * a recording runs, the phone is hot or memory is short. It ends by itself when the line is empty.
+ * All of its state belongs to one thread ([hands]).
+ *
+ * It is a foreground service, with a notification, only while the app is not on the screen. On it the
+ * app holds this process up by being bound to it, and that is better: Samsung puts a process that was
+ * once left as a foreground service on the phone's three slowest cores and keeps it there after the
+ * app is back, which made the work four times as long. Nor does that time count for the six hours a
+ * day Android gives this kind of service, which this process never gets back by the app being opened.
  */
 class VoiceHearService : Service() {
     private lateinit var thread: HandlerThread
@@ -42,6 +48,9 @@ class VoiceHearService : Service() {
 
     @Volatile private var notices: HearNotices? = null
     @Volatile private var ending = false
+
+    /** Whether the app is on the screen. */
+    private var inFront = false
 
     /** The last start that has been dealt with. Stopping for it does not end a newer one. */
     private var lastStart = 0
@@ -59,7 +68,7 @@ class VoiceHearService : Service() {
     private val pace: NoticePace = NoticePace(
         now = SystemClock::elapsedRealtime,
         later = { ms -> hands.postDelayed({ pace.due() }, ms) },
-        show = { notices?.let { it.show(it.ongoing(JSONObject(shown))) } },
+        show = { if (!inFront) notices?.let { it.show(it.ongoing(JSONObject(shown))) } },
     )
 
     /** The service has said itself how the last note ended. */
@@ -97,7 +106,8 @@ class VoiceHearService : Service() {
         }
         val language = intent?.getStringExtra(LANGUAGE)
         val notices = HearNotices(this, language).also { this.notices = it }
-        val refusal = goForeground(notices)
+        // Asked for from the screen, it may be left before this runs; [HearLink] tells of that next.
+        val refusal = if (intent?.getBooleanExtra(IN_FRONT, false) == true) null else goForeground(notices)
         if (intent == null || refusal != null) {
             intent?.let { answer(it, refusal) }
             hands.post {
@@ -107,13 +117,36 @@ class VoiceHearService : Service() {
             return START_NOT_STICKY
         }
         notices.clear()
+        val fromScreen = intent.getBooleanExtra(IN_FRONT, false)
         hands.post {
+            if (fromScreen) front(true)
             lastStart = startId
             answer(intent, begin(intent))
             changed()
         }
         // After the process was killed the app asks again; what was heard is in the note's folder.
         return START_NOT_STICKY
+    }
+
+    /**
+     * The app came to the screen or left it. Leaving is just the moment in which the system still
+     * lets an app begin a foreground service.
+     */
+    private fun front(now: Boolean) {
+        if (now == inFront) return
+        inFront = now
+        if (now) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            // One that was only updated is not the service's.
+            notices?.over()
+            return
+        }
+        val notices = notices ?: return
+        if (!busy()) return
+        // Without it the system would end the work in a minute, or hold it still. It is refused when
+        // the day's hours are over, and when the app's process died on the screen. Either way the note
+        // goes on from there once it is open again.
+        goForeground(notices)?.let { stop("", "time") }
     }
 
     /** Null, or why the system does not allow it. */
@@ -127,7 +160,7 @@ class VoiceHearService : Service() {
         null
     } catch (e: RuntimeException) {
         // ForegroundServiceStartNotAllowedException, for either reason.
-        Log.w(LOG_TAG, "no foreground service: ${e.javaClass.simpleName}")
+        Log.w(LOG_TAG, "no foreground service: ${e.javaClass.simpleName} ${e.message}")
         if (seen()) "time" else "not-in-front"
     }
 
@@ -256,11 +289,14 @@ class VoiceHearService : Service() {
         endWhenIdle()
     }
 
-    private fun endWhenIdle() {
+    private fun busy(): Boolean {
         val report = report()
-        val busy = fetch != null || pending.isNotEmpty() || !report.isNull("current") ||
+        return fetch != null || pending.isNotEmpty() || !report.isNull("current") ||
             report.getJSONArray("waiting").length() > 0
-        if (!busy) stopSelf(lastStart)
+    }
+
+    private fun endWhenIdle() {
+        if (!busy()) stopSelf(lastStart)
     }
 
     /** Nothing tells of these, so they are looked at. */
@@ -326,9 +362,21 @@ class VoiceHearService : Service() {
             this@VoiceHearService.stop("", "no-model")
             HearCore.removeModels()
         } ?: false
+        override fun front(inFront: Boolean) {
+            hands.post { this@VoiceHearService.front(inFront) }
+        }
         override fun watch(watcher: IVoiceWatcher) {
             watchers.register(watcher)
         }
+    }
+
+    /**
+     * Nobody is bound any more: the app's process is gone, perhaps while it was on the screen. True,
+     * or the system would not tell of it a second time, after the app was opened anew.
+     */
+    override fun onUnbind(intent: Intent?): Boolean {
+        hands.post { front(false) }
+        return true
     }
 
     /** Does it on [hands] and waits for the answer. */
@@ -372,6 +420,7 @@ class VoiceHearService : Service() {
 
         /** There only when missing models may be fetched. */
         private const val WIFI_ONLY = "wifiOnly"
+        private const val IN_FRONT = "inFront"
         private const val ANSWER = "answer"
 
         /** In the answer: why nothing began, or null. */
@@ -383,10 +432,12 @@ class VoiceHearService : Service() {
             job: String?,
             wifiOnly: Boolean?,
             language: String?,
+            inFront: Boolean,
             answer: Messenger,
         ): Intent = Intent(context, VoiceHearService::class.java)
             .putExtra(JOB, job)
             .putExtra(LANGUAGE, language)
+            .putExtra(IN_FRONT, inFront)
             .putExtra(ANSWER, answer)
             .apply { if (wifiOnly != null) putExtra(WIFI_ONLY, wifiOnly) }
     }

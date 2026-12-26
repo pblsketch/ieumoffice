@@ -8,6 +8,8 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.WebView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import app.tauri.PermissionState
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -43,7 +45,7 @@ class StopHearingArgs {
         Permission(strings = ["android.permission.POST_NOTIFICATIONS"], alias = "notifications"),
     ],
 )
-class IeumHearingPlugin(activity: Activity) : Plugin(activity) {
+class IeumHearingPlugin(private val activity: Activity) : Plugin(activity) {
     private val app = activity.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val files = Executors.newSingleThreadExecutor()
@@ -70,7 +72,26 @@ class IeumHearingPlugin(activity: Activity) : Plugin(activity) {
     override fun load(webView: WebView) {
         super.load(webView)
         this.webView = webView
-        if (available) link.connect()
+        if (!available) return
+        link.connect()
+        // A cold start brings the activity to the front before the plugins are there to hear it.
+        val visible = (activity as? LifecycleOwner)?.lifecycle?.currentState
+            ?.isAtLeast(Lifecycle.State.STARTED) == true
+        if (visible) link.front(true)
+    }
+
+    override fun onResume(activity: AppCompatActivity) {
+        super.onResume(activity)
+        if (available) link.front(true)
+    }
+
+    /**
+     * Not in [onStop]: that comes most of a second later, and the app may be swiped away before. With
+     * no foreground service by then, the system ends the work together with the app.
+     */
+    override fun onPause(activity: AppCompatActivity) {
+        super.onPause(activity)
+        if (available) link.front(false)
     }
 
     override fun onDestroy(activity: AppCompatActivity) {

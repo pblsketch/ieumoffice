@@ -143,7 +143,8 @@ export const hi = {
   voiceNoSpeech: 'कोई बोली नहीं मिली।',
   voiceStaysWhileFetchingAndroid: 'ऐप छोड़ने पर भी डाउनलोड चलता रहता है।',
   voiceStaysWhileFetchingIos: 'ऐप छोड़ने पर डाउनलोड रुकता है और लौटने पर आगे बढ़ता है।',
-  voiceStaysWhileHearingAndroid: 'ऐप छोड़ने पर भी यह चलता रहता है।',
+  voiceStaysWhileHearingAndroid:
+    'ऐप छोड़ने पर भी यह चलता रहता है। ऐप खुला रखने पर यह जल्दी पूरा होता है।',
   voiceStaysWhileHearingIos:
     'लिखते समय स्क्रीन चालू रहती है। ऐप छोड़ने पर यह रुकता है और लौटने पर आगे बढ़ता है।',
   voiceSendToPc: 'कंप्यूटर पर भेजें',

@@ -9,6 +9,8 @@ interface IVoiceHearing {
     /** Ends one note, or everything when the session is empty. */
     void stop(String session);
     boolean removeModels();
+    /** Whether the app is on the screen. */
+    void front(boolean inFront);
     /** Is told whenever the report has changed, with an empty line. */
     void watch(IVoiceWatcher watcher);
 }

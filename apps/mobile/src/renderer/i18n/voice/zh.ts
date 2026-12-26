@@ -129,7 +129,7 @@ export const zh = {
   voiceNoSpeech: '没有找到讲话声。',
   voiceStaysWhileFetchingAndroid: '离开应用后仍会继续下载。',
   voiceStaysWhileFetchingIos: '离开应用时暂停下载，回来后继续。',
-  voiceStaysWhileHearingAndroid: '离开应用后仍会继续。',
+  voiceStaysWhileHearingAndroid: '离开应用后仍会继续。保持应用打开会更快完成。',
   voiceStaysWhileHearingIos: '转文字期间屏幕保持常亮。离开应用时暂停，回来后继续。',
   voiceSendToPc: '发送到电脑',
   voiceText: '文字',
