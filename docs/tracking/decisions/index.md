@@ -266,4 +266,5 @@
 | [0272](0272-pdf-import-keeps-hangul-tables.md)                | PDF를 한글 문서로 바꿀 때 표 안의 글을 칸에 담는다                                                                | 2026-12-25 |
 | [0275](0275-mobile-pdf-editor-reads-scans-when-asked.md)      | 모바일 PDF 편집기는 스캔한 쪽의 글자를 물어본 뒤에 읽고, 읽기만으로는 문서를 바꾸지 않는다                        | 2026-12-25 |
 | [0276](0276-translated-pdf-keeps-protection.md)               | 암호나 제한이 걸린 PDF의 번역 PDF에는 원본의 암호와 제한을 다시 건다                                              | 2026-12-25 |
+| [0278](0278-pdf-engine-fixes.md)                              | PDF 변환 엔진의 결함을 더 고치고, 저장된 번역은 원문을 잘못 읽던 곳 말고는 지킨다                                 | 2026-12-26 |
 | [0281](0281-printer-features-in-driver-window.md)             | 스테이플 같은 프린터 고유 기능은 드라이버의 설정 창에서 고른다                                                    | 2026-12-26 |

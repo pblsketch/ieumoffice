@@ -152,6 +152,8 @@ export interface MarkdownJobValue {
 export interface EpubJobValue {
   docHash: string
   outPath: string
+  /** pages kept as pictures, or missing from the PDF */
+  warnings: MarkdownWarning[]
   /** as MarkdownJobValue.translation */
   translation?: TranslationReport
 }

@@ -63,6 +63,11 @@ export function BatchSummary({
                 {item.name}
               </span>
               {detail && <span className="pt-batch-reason">{detail}</span>}
+              {item.pageNotes?.map((note) => (
+                <span key={note} className="pt-batch-note">
+                  {note}
+                </span>
+              ))}
             </li>
           )
         })}
