@@ -72,6 +72,9 @@ export interface PdfChar {
   /** small raised or lowered text (analyze/raised.ts, Word output only): what
    * it is, and the size of the characters beside it */
   vertAlign?: RaisedText
+  /** in a line with letters of both directions: whether it reads from the right
+   * (analyze/rtlBase.ts) */
+  readsRtl?: boolean
 }
 
 /** A super- or subscript; Word scales it down from `basePt` by itself */
@@ -128,6 +131,8 @@ export interface Line {
   hardBreakBefore?: boolean
   /** begins within a Korean word of the PREVIOUS line: join the two without a space */
   continuesWord?: true
+  /** has right-to-left letters and reads from the right as a whole (analyze/rtlBase.ts) */
+  readsRtl?: true
 }
 
 /** list-item annotation (P4): the paragraph is one item of a detected list */

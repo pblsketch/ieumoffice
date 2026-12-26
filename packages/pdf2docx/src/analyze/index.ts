@@ -67,6 +67,7 @@ import { clusterUnitRows, splitIntoUnits, type LineUnit } from './units'
 import { splitTurnedRuns, turnedBlock } from './turned'
 import { detectRuleSeparatedZones } from './zones'
 import { markRaisedText } from './raised'
+import { markReadingSides } from './rtlBase'
 
 export { analyzeChars, dedupeDoubleDrawnChars, normalizeRegionalFontArtifacts } from './chars'
 export { clusterCombiningMarks, groupIntoLines, type RawLine } from './lines'
@@ -524,6 +525,7 @@ export function analyzePage(extracted: ExtractedPage, opts: AnalyzeOptions = {})
   // substitution artifacts — rewrite before spans capture the family
   normalizeRegionalFontArtifacts(extracted.chars)
   normalizeCjkDashes(extracted.chars)
+  markReadingSides(extracted.chars)
 
   const shapes = normalizeShapes(extracted.paths, {
     roundedRectEdges: extracted.cellData === true,
