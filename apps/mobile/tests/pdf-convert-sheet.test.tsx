@@ -438,7 +438,7 @@ describe('change to another format', () => {
         word([
           { page: 1, status: 'ok' },
           { page: 2, status: 'degraded', reason: 'vertical-text' },
-          { page: 3, status: 'degraded', reason: 'unreadable' },
+          { page: 3, status: 'lost', reason: 'page-missing' },
           { page: 4, status: 'scanned' },
         ]),
       ),

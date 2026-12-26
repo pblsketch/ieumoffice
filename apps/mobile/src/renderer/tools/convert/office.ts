@@ -9,11 +9,8 @@
  * the PDF's own font names in the file and lines of Latin letters as wide as
  * the PDF has them; tests/pdf-convert-parity.test.ts holds the result to what
  * the PC code makes on a machine without fonts.
- *
- * One page comes out unlike the PC's: a page written from top to bottom goes
- * into a Word file as a picture and is left out of an Excel file. As text it
- * is a paragraph or a cell for every letter.
  */
+import { withoutLostPages } from '../../../../../../packages/pdf2docx/src/extract/lost-page'
 import type { PdfiumModule } from '../../../../../../packages/pdf2docx/src/extract/pdfium'
 import {
   extractIrDocument,
@@ -21,7 +18,6 @@ import {
   type ConvertOptions as Pdf2docxOptions,
   type PageResult,
 } from '../../../../../../packages/pdf2docx/src/pipeline'
-import { pageIsWrittenDown } from '../../editors/pdf/flow/engine/writtenDown'
 import type { ConvertedPage } from '../engine/types'
 
 export interface OfficeFile {
@@ -56,49 +52,6 @@ function onlyPages(
   return view
 }
 
-/** half a right angle: off every direction that pdf2docx reads letters in */
-const ASLANT = Math.PI / 4
-
-interface Columns {
-  /** `m` as if the letters of those pages lay aslant */
-  view: PdfiumModule
-  /** the pages (1-based, of the PDF) found so far */
-  pages: Set<number>
-}
-
-/**
- * Finds the pages written from top to bottom while pdf2docx reads them. It
- * makes a picture of a page whose letters lie aslant ('vertical-text') and
- * leaves them out of cells, but does not know the pages whose letters stand
- * upright.
- */
-function findColumns(m: PdfiumModule): Columns {
-  const view = Object.create(m) as PdfiumModule
-  const pages = new Set<number>()
-  const numbers = new Map<number, number>()
-  const down = new Set<number>()
-  view._FPDF_LoadPage = (doc, at) => {
-    const page = m._FPDF_LoadPage(doc, at)
-    if (page) numbers.set(page, at + 1)
-    return page
-  }
-  view._FPDFText_LoadPage = (page) => {
-    const textPage = m._FPDFText_LoadPage(page)
-    if (textPage && pageIsWrittenDown(m, page, textPage)) {
-      down.add(textPage)
-      pages.add(numbers.get(page)!)
-    }
-    return textPage
-  }
-  view._FPDFText_ClosePage = (textPage) => {
-    down.delete(textPage)
-    m._FPDFText_ClosePage(textPage)
-  }
-  view._FPDFText_GetCharAngle = (textPage, at) =>
-    down.has(textPage) ? ASLANT : m._FPDFText_GetCharAngle(textPage, at)
-  return { view, pages }
-}
-
 interface Made {
   bytes: Uint8Array
   pageResults: PageResult[]
@@ -111,19 +64,16 @@ const CONVERT = {
   // pdf2docx's convertPdfToDocx; the module that has it brings the PowerPoint writer along
   async docx(pdf: Uint8Array, options: Pdf2docxOptions): Promise<Made> {
     const { rebuildDocx } = await import('../../../../../../packages/pdf2docx/src/rebuild')
-    const { irPages, warnings, pageResults, furnitureHf } = extractIrDocument(pdf, options)
-    const bytes = await rebuildDocx(irPages, { furnitureHf })
+    const { irPages, warnings, pageResults, furnitureHf } = extractIrDocument(pdf, {
+      ...options,
+      wordMarks: true,
+    })
+    const bytes = await rebuildDocx(withoutLostPages(irPages), { furnitureHf })
     const scannedDocument = isScannedDocument(pageResults, irPages.length)
     return { bytes, pageResults, scannedDocument, warnings }
   },
-  // pdf2docx's convertPdfToXlsx, without the pages in `leftOut`, which is full once all are read;
-  // the sheets are named after the pages of the PDF
-  async xlsx(
-    pdf: Uint8Array,
-    options: Pdf2docxOptions,
-    pages: readonly number[],
-    leftOut: ReadonlySet<number>,
-  ): Promise<Made> {
+  // pdf2docx's convertPdfToXlsx; the sheets are named after the pages of the PDF
+  async xlsx(pdf: Uint8Array, options: Pdf2docxOptions, pages: readonly number[]): Promise<Made> {
     const [{ planPageGroups, rebuildXlsx }, { applyOutputFontSubstitutions }, { nameSheets }] =
       await Promise.all([
         import('../../../../../../packages/pdf2docx/src/rebuild-xlsx/rebuild'),
@@ -131,27 +81,20 @@ const CONVERT = {
         import('../engine/sheetNames'),
       ])
     const read = extractIrDocument(pdf, { ...options, cellData: true })
-    const irPages = read.irPages
-      .map((page, at) => ({ ...page, index: pages[at]! - 1 }))
-      .filter(({ index }) => !leftOut.has(index + 1))
-    const pageResults = read.pageResults.map((result, at) =>
-      leftOut.has(pages[at]!)
-        ? { page: result.page, status: 'degraded' as const, reason: 'vertical-text' }
-        : result,
-    )
+    const irPages = read.irPages.map((page, at) => ({ ...page, index: pages[at]! - 1 }))
     applyOutputFontSubstitutions(irPages, [])
     const { xlsx, warnings } = await rebuildXlsx(irPages, read.furnitureHf)
     const sheets = planPageGroups(irPages).map((sheet) => sheet.map((at) => irPages[at]!.index + 1))
     return {
       bytes: await nameSheets(xlsx, sheets),
-      pageResults,
-      scannedDocument: isScannedDocument(pageResults, pageResults.length),
+      pageResults: read.pageResults,
+      scannedDocument: isScannedDocument(read.pageResults, irPages.length),
       warnings: [...read.warnings, ...warnings],
     }
   },
 }
 
-/** `pages`: 1-based, at least one, all in the document and none of them lost */
+/** `pages`: 1-based, all in the document, and at least one of them not lost */
 export async function pdfToOffice(
   m: PdfiumModule,
   pdf: Uint8Array,
@@ -164,9 +107,8 @@ export async function pdfToOffice(
   let read = 0
   let laidOut = 0
   const tell = () => onProgress?.(Math.floor((read + laidOut) / 2), pages.length)
-  const columns = findColumns(m)
   const options: Pdf2docxOptions = {
-    pdfium: onlyPages(columns.view, pages, (at) => {
+    pdfium: onlyPages(m, pages, (at) => {
       read = at
       tell()
     }),
@@ -177,7 +119,7 @@ export async function pdfToOffice(
       tell()
     },
   }
-  const made = await CONVERT[format](pdf, options, pages, columns.pages)
+  const made = await CONVERT[format](pdf, options, pages)
   return {
     bytes: made.bytes,
     pages: made.pageResults.map(({ page, status, reason }) => ({

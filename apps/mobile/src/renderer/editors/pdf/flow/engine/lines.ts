@@ -2,7 +2,7 @@
  * pdf2docx lines → a text with the place of every line and letter in it.
  *
  * The lines are joined by pdf-structure's own `linesToRuns` (hyphens, Korean
- * particles, spaces between scripts), so the flow reads like every other
+ * words, spaces between scripts), so the flow reads like every other
  * output of the document tree. The analysis keeps no place for a letter, only
  * for whole runs of one style; the letters are found again among the page's
  * characters inside the line's box.
@@ -11,13 +11,11 @@ import type { Rect } from '../../../../../../../../packages/pdf2docx/src/geometr
 import type { Line, PdfChar } from '../../../../../../../../packages/pdf2docx/src/ir'
 import { isCombiningMark } from '../../../../../../../../packages/pdf2docx/src/script'
 import {
-  lineText,
   linesToRuns,
   runsText,
 } from '../../../../../../../../packages/pdf-structure/src/tree/inline'
 import type { PageFrame } from '../../../../../../../../packages/pdf-structure/src/writeback/pdfium'
 import type { FlowBox, FlowLine, FlowMark, FlowText } from '../types'
-import { wordsGoOn, type LineBreak } from './koreanWrap'
 
 /** a line's band around its baseline, in font sizes; drawn letters reaching past it widen it */
 const ASCENT = 0.8
@@ -210,26 +208,6 @@ export interface LinePlaces {
   letters: PageLetters
   /** printed number of the footnote with this id */
   noteMarker: (id: string) => string | undefined
-  /** lines whose last word goes on in the next one (`cutWordsOf`) */
-  cutWords: ReadonlySet<Line>
-}
-
-/** The lines of a page that end within a Korean word. `texts`: the lines of each text on it. */
-export function cutWordsOf(texts: readonly (readonly Line[])[]): ReadonlySet<Line> {
-  const ends: (LineBreak & { line: Line })[] = []
-  for (const lines of texts) {
-    lines.slice(1).forEach((next, i) => {
-      const line = lines[i]!
-      // a space that is in the file ends the word
-      if (next.hardBreakBefore || /\s$/u.test(lineText(line))) return
-      ends.push({ line, before: lineText(line), after: lineText(next).trimStart() })
-    })
-  }
-  const goOn = wordsGoOn(
-    texts.flatMap((lines) => lines.map(lineText)),
-    ends,
-  )
-  return new Set(ends.flatMap(({ line }, i) => (goOn[i] ? [line] : [])))
 }
 
 const NO_TARGETS = { pageNumberOf: () => undefined }
@@ -247,17 +225,17 @@ export function flowText(lines: Line[], page: LinePlaces): FlowText {
   // a footnote number taken off the end leaves its space
   const text = textOf(lines).trimEnd()
   const out: FlowText = { text, lines: [] }
-  /** the spaces that stand within a word */
-  const within: number[] = []
+  /** after the space between two lines → before it, where the first one ends with a note's number */
+  const lineEnds = new Map<number, number>()
   let from = 0
   lines.forEach((line, i) => {
-    if (i > 0 && text[from] === ' ' && page.cutWords.has(lines[i - 1]!)) within.push(from)
     // up to here the lines read alone; joining the next one only takes back a hyphen
     const to =
       i + 1 === lines.length ? text.length : commonLength(textOf(lines.slice(0, i + 1)), text)
     while (from < to && /\s/u.test(text[from]!)) from++
     if (to > from) out.lines.push(placeLine(line, text.slice(from, to), from, page))
     from = Math.max(from, to)
+    if (line.spans.at(-1)?.noteRef !== undefined && text[to] === ' ') lineEnds.set(to + 1, to)
   })
 
   const marks: FlowMark[] = []
@@ -266,7 +244,7 @@ export function flowText(lines: Line[], page: LinePlaces): FlowText {
   for (const run of linesToRuns(lines, NO_TARGETS)) {
     if (run.kind === 'footnoteRef') {
       const marker = page.noteMarker(run.id)
-      if (marker) notes.push({ at, marker })
+      if (marker) notes.push({ at: lineEnds.get(at) ?? at, marker })
     } else if (run.kind === 'text') {
       const end = Math.min(at + run.text.length, text.length)
       if ((run.bold || run.italic) && run.text.trim() !== '') {
@@ -287,25 +265,7 @@ export function flowText(lines: Line[], page: LinePlaces): FlowText {
   }
   if (marks.length > 0) out.marks = marks
   if (notes.length > 0) out.notes = notes
-  return within.length > 0 ? without(out, within) : out
-}
-
-/** The text without the characters at these places, which lie between its lines */
-function without(from: FlowText, places: readonly number[]): FlowText {
-  const gone = new Set(places)
-  const moved = (at: number): number => at - places.filter((place) => place < at).length
-  const range = <T extends { start: number; end: number }>(r: T): T => ({
-    ...r,
-    start: moved(r.start),
-    end: moved(r.end),
-  })
-  return {
-    ...from,
-    text: Array.from(from.text.split(''), (unit, i) => (gone.has(i) ? '' : unit)).join(''),
-    lines: from.lines.map(range),
-    ...(from.marks ? { marks: from.marks.map(range) } : {}),
-    ...(from.notes ? { notes: from.notes.map((n) => ({ ...n, at: moved(n.at) })) } : {}),
-  }
+  return out
 }
 
 /** Paragraphs of one table cell as one text, a line break between them */

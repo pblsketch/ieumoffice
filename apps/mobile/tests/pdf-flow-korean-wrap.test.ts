@@ -3,11 +3,10 @@
  * texts are set to a measure here and broken in both ways, so what is right is known.
  */
 import { describe, expect, it } from 'vitest'
-import type { Line } from '../../../packages/pdf2docx/src/ir'
+import { markCutWords, wordsGoOn } from '../../../packages/pdf2docx/src/analyze/wordwrap'
+import type { IrPage, Line, TextBlock } from '../../../packages/pdf2docx/src/ir'
 import type { PageFrame } from '../../../packages/pdf-structure/src/writeback/pdfium'
-import { wordsGoOn } from '../src/renderer/editors/pdf/flow/engine/koreanWrap'
 import {
-  cutWordsOf,
   flowText,
   PageLetters,
   type LinePlaces,
@@ -148,12 +147,11 @@ describe('the text of a paragraph', () => {
     toUser: (x: number, y: number) => [x, y],
     rectToUser: (r: unknown) => r,
   } as unknown as PageFrame
-  const places = (texts: Line[][]): LinePlaces => ({
-    frame,
-    letters: new PageLetters([]),
-    noteMarker: () => '1',
-    cutWords: cutWordsOf(texts),
-  })
+  /** The places on a page of these texts, whose cut words are marked */
+  const places = (texts: Line[][]): LinePlaces => {
+    markCutWords({ blocks: texts.map((lines) => ({ kind: 'text', lines }) as TextBlock) } as IrPage)
+    return { frame, letters: new PageLetters([]), noteMarker: () => '1' }
+  }
 
   it('has no space within a word, and every line, mark and note where it was', () => {
     const lines = [

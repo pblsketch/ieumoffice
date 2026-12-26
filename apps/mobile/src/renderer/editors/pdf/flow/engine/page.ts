@@ -4,6 +4,7 @@
  * (drawings, captions, headings); this only lays the result out as blocks
  * with their places.
  */
+import { markCutWords } from '../../../../../../../../packages/pdf2docx/src/analyze/wordwrap'
 import type { ExtractedPage } from '../../../../../../../../packages/pdf2docx/src/extract'
 import { overlapRatio, type Rect } from '../../../../../../../../packages/pdf2docx/src/geometry'
 import type {
@@ -30,8 +31,7 @@ import { tableFromIr } from '../../../../../../../../packages/pdf-structure/src/
 import type { InlineRun } from '../../../../../../../../packages/pdf-structure/src/tree/types'
 import type { PageFrame } from '../../../../../../../../packages/pdf-structure/src/writeback/pdfium'
 import type { FlowBlock, FlowCell, FlowPage, FlowTable, FlowText } from '../types'
-import { cutWordsOf, flowText, joinTexts, PageLetters, toUserBox, type LinePlaces } from './lines'
-import { drawnBullets } from './drawnBullets'
+import { flowText, joinTexts, PageLetters, toUserBox, type LinePlaces } from './lines'
 import { raisedNotes } from './raisedNotes'
 import { captionAndRest, wholeParagraphs } from './wholeParagraphs'
 
@@ -239,17 +239,6 @@ function flowTable(ir: TableBlock, frame: PageFrame, places: LinePlaces): FlowTa
   return { kind: 'table', box: toUserBox(frame, ir.box), colCount: table.colCount, rows }
 }
 
-/** the lines of every text on the page, those in cells and notes too */
-const textsOn = (page: IrPage): Line[][] => {
-  const inside = (block: PageBlock): Line[][] =>
-    block.kind === 'text'
-      ? [block.lines]
-      : block.kind === 'table'
-        ? block.rows.flat().flatMap((cell) => cell.blocks.flatMap(inside))
-        : []
-  return [...page.blocks, ...(page.footnotes ?? []).flatMap((note) => note.blocks)].flatMap(inside)
-}
-
 /** every text of the page's blocks, for the language guess */
 function* textsOf(blocks: readonly FlowBlock[]): Generator<string> {
   for (const b of blocks) {
@@ -261,15 +250,15 @@ function* textsOf(blocks: readonly FlowBlock[]): Generator<string> {
 
 export function flowPageOf(given: PageFlowInput): FlowPage {
   const inFigure = (block: PageBlock) => given.figures.some((f) => f.blocks.has(block))
-  const listed = drawnBullets(given.page.blocks, given.extracted.paths, inFigure)
-  const noted = raisedNotes(wholeParagraphs(listed, inFigure), inFigure)
+  const noted = raisedNotes(wholeParagraphs(given.page.blocks, inFigure), inFigure)
   const input: PageFlowInput = { ...given, page: { ...given.page, blocks: noted.blocks } }
   const { page, frame, pageIndex } = input
+  // of the paragraphs as they are read, which the analysis had in pieces
+  markCutWords(page)
   const places: LinePlaces = {
     frame,
     letters: new PageLetters(input.extracted.chars),
     noteMarker: (id) => noted.markers.get(id) ?? page.footnotes?.find((f) => f.id === id)?.marker,
-    cutWords: cutWordsOf(textsOn(page)),
   }
   const read = (block: TextBlock): FlowText => {
     const text = flowText(block.lines, places)

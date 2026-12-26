@@ -327,7 +327,7 @@ describe('pictures', () => {
     const bytes = await doc.save()
     const made = await convert(bytes, { format: 'png' })
     expect(made.files.map((f) => f.name)).toEqual(['book-01.png', 'book-03.png'])
-    expect(made.pages.map((p) => p.reason ?? p.status)).toEqual(['ok', 'unreadable', 'ok'])
+    expect(made.pages.map((p) => p.reason ?? p.status)).toEqual(['ok', 'page-missing', 'ok'])
     // nor is it a blank page to the text
     const text = await convert(bytes, { format: 'txt' })
     expect(text.pages).toEqual(made.pages)

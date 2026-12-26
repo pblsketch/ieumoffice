@@ -13,10 +13,11 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import JSZip from 'jszip'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, StandardFonts, type PDFFont } from 'pdf-lib'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { isFamilyInstalled } from '../../../packages/font-metrics/src/index'
 import * as samples from '../../../packages/pdf2docx/tests/helpers/fixtures'
+import { lostPagePdf } from '../../../packages/pdf2docx/tests/helpers/lost-page'
 import { decodePngRgba } from '../../../packages/pdf2docx/tests/helpers/png-decode'
 import { buildPdf, para, wordLines } from '../../../packages/pdf-structure/tests/helpers/fixtures'
 import { deflateSync } from '../src/renderer/editors/pdf/engine/node-shims/zlib'
@@ -46,9 +47,7 @@ let pc: { fonts: string[]; results: Record<string, PcResult> }
 const phone = new Map<string, { docx: Made; xlsx: Made | null }>()
 let packed = 0
 
-/** Korean and Latin text in an embedded font: headings, a wrapped paragraph, a list */
-async function koreanPdf(): Promise<Uint8Array> {
-  const doc = await PDFDocument.create()
+async function koreanFont(doc: PDFDocument): Promise<PDFFont> {
   doc.registerFontkit(pdfLibFontkit as unknown as Parameters<PDFDocument['registerFontkit']>[0])
   const file = resolve(
     __dirname,
@@ -58,7 +57,13 @@ async function koreanPdf(): Promise<Uint8Array> {
     { id: 'korean', families: ['korean'], bold: false, url: '' },
     new Uint8Array(readFileSync(file)),
   )
-  const font = await doc.embedFont(face.bytes, { subset: true })
+  return doc.embedFont(face.bytes, { subset: true })
+}
+
+/** Korean and Latin text in an embedded font: headings, a wrapped paragraph, a list */
+async function koreanPdf(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create()
+  const font = await koreanFont(doc)
   for (const title of ['물의 순환', '구름과 비']) {
     const page = doc.addPage([595, 842])
     page.drawText(title, { x: 60, y: 760, size: 22, font })
@@ -72,6 +77,39 @@ async function koreanPdf(): Promise<Uint8Array> {
       page.drawText(text, { x: 60, y: 620 - i * 20, size: 12, font }),
     )
   }
+  return doc.save()
+}
+
+/** A page from left to right and one written from top to bottom */
+async function downPdf(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create()
+  const font = await koreanFont(doc)
+  const words = ['물은바다에서하늘로올라간다', '구름은비가되어땅으로내린다']
+  const across = doc.addPage([400, 400])
+  words.forEach((text, i) => across.drawText(text, { x: 40, y: 340 - i * 20, size: 12, font }))
+  const down = doc.addPage([400, 400])
+  words.forEach((text, c) =>
+    [...text].forEach((letter, k) =>
+      down.drawText(letter, { x: 300 - c * 24, y: 340 - k * 14, size: 12, font }),
+    ),
+  )
+  return doc.save()
+}
+
+/** What only a Word file is told of: a list with drawn bullets, and a raised number */
+async function marksPdf(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create()
+  const font = await doc.embedFont(StandardFonts.Helvetica)
+  const page = doc.addPage([595, 842])
+  page.drawText('The river is long.', { x: 60, y: 760, size: 12, font })
+  const end = 60 + font.widthOfTextAtSize('The river is long.', 12)
+  page.drawText('1)', { x: end, y: 765, size: 7.5, font })
+  ;['Rain sinks into the ground.', 'Some of it stays there.', 'The rest runs on.'].forEach(
+    (text, i) => {
+      page.drawCircle({ x: 84, y: 703.5 - i * 18, size: 2 })
+      page.drawText(text, { x: 94, y: 700 - i * 18, size: 12, font })
+    },
+  )
   return doc.save()
 }
 
@@ -89,6 +127,18 @@ const SAMPLES: Record<string, () => Promise<Uint8Array>> = {
   scan: samples.buildScannedPdf,
   slide: samples.buildSlideDecorPdf,
   korean: koreanPdf,
+  marks: marksPdf,
+  down: downPdf,
+  // page 2 is counted and not in the file; links lead to it and past it
+  lost: () =>
+    lostPagePdf({
+      pages: ['The first page', 'The second page', 'The third page'],
+      lost: [2],
+      links: [
+        { from: 1, to: 2, text: 'to the second' },
+        { from: 1, to: 3, text: 'to the third' },
+      ],
+    }),
   // running heads, and Latin lines the PC would measure if it had the font
   pages: () =>
     buildPdf(
@@ -198,6 +248,13 @@ describe('a file made on the phone', () => {
       expect(Buffer.from(docx.files[0]!.bytes).equals(made(name, 'docx')), name).toBe(true)
       expect(Buffer.from(xlsx!.files[0]!.bytes).equals(made(name, 'xlsx')), name).toBe(true)
     }
+  })
+
+  it('has the lists and raised numbers that a Word file is told of', async () => {
+    const parts = await partsOf(phone.get('marks')!.docx.files[0]!.bytes)
+    const xml = parts['word/document.xml'] as string
+    expect(xml.match(/<w:numPr>/g)).toHaveLength(3)
+    expect(xml).toMatch(/<w:vertAlign w:val="superscript"\/>/)
   })
 
   it('was made with the stand-ins, and neither run saw a font', () => {

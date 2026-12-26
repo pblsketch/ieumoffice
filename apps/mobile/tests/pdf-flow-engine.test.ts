@@ -15,6 +15,7 @@ import {
   PDFOperatorNames,
   StandardFonts,
   type PDFFont,
+  type PDFPage,
 } from 'pdf-lib'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { PdfiumModule } from '../../../packages/pdf2docx/src/extract'
@@ -479,27 +480,11 @@ describe('what a page is', () => {
 
   it('does not read letters that run in several directions, or down the page', async () => {
     const doc = await PDFDocument.create()
-    doc.registerFontkit(pdfLibFontkit as unknown as Parameters<PDFDocument['registerFontkit']>[0])
     const around = doc.addPage([400, 400])
     for (const turn of [0, 90, 180, 270]) {
       around.drawText('Words run this way', { x: 200, y: 200, size: 12, rotate: degrees(turn) })
     }
-    const face = loadFace(
-      { id: 'korean', families: ['korean'], bold: false, url: '' },
-      new Uint8Array(
-        readFileSync(
-          resolve(__dirname, '../src/renderer/assets/fonts/GenOfficeSansKR-Regular-subset.woff2'),
-        ),
-      ),
-    )
-    const font = await doc.embedFont(face.bytes, { subset: true })
-    const down = doc.addPage([400, 400])
-    const columns = ['물은바다에서하늘로올라간다', '구름은비가되어땅으로내린다']
-    columns.forEach((text, c) =>
-      [...text].forEach((letter, k) =>
-        down.drawText(letter, { x: 300 - c * 24, y: 340 - k * 14, size: 12, font }),
-      ),
-    )
+    writeDown(doc.addPage([400, 400]), await koreanFont(doc))
     expect(statusOf(await doc.save())).toEqual(['degraded vertical-text', 'degraded vertical-text'])
   }, 60_000)
 
@@ -550,6 +535,29 @@ describe('what a page is', () => {
 
 // ── recognized text over a scan ──
 
+async function koreanFont(doc: PDFDocument): Promise<PDFFont> {
+  doc.registerFontkit(pdfLibFontkit as unknown as Parameters<PDFDocument['registerFontkit']>[0])
+  const face = loadFace(
+    { id: 'korean', families: ['korean'], bold: false, url: '' },
+    new Uint8Array(
+      readFileSync(
+        resolve(__dirname, '../src/renderer/assets/fonts/GenOfficeSansKR-Regular-subset.woff2'),
+      ),
+    ),
+  )
+  return doc.embedFont(face.bytes, { subset: true })
+}
+
+/** two columns of letters, each below the last */
+function writeDown(page: PDFPage, font: PDFFont): void {
+  const columns = ['물은바다에서하늘로올라간다', '구름은비가되어땅으로내린다']
+  columns.forEach((text, c) =>
+    [...text].forEach((letter, k) =>
+      page.drawText(letter, { x: 300 - c * 24, y: 340 - k * 14, size: 12, font }),
+    ),
+  )
+}
+
 /** `tiles` pictures of the whole page with invisible text over them, as scanning programs save it */
 async function searchableScan(tiles: number): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
@@ -573,6 +581,23 @@ describe('recognized text over a scan', () => {
       expect(page!.status).toBe('text')
       expect(textsOf(page!)).toEqual([`paragraph:${LINES.join(' ')}`])
       expect(page!.blocks.some((b) => b.kind === 'image')).toBe(false)
+    },
+    60_000,
+  )
+
+  it.each([
+    ['one picture', 1],
+    ['a stack of pictures', 4],
+  ])(
+    'is not read in scraps when it runs down the page (%s)',
+    async (_name, tiles) => {
+      const doc = await PDFDocument.create()
+      const page = doc.addPage([400, 400])
+      const png = await doc.embedPng(tinyPng())
+      for (let i = 0; i < tiles; i++) page.drawImage(png, { x: 0, y: 0, width: 400, height: 400 })
+      page.pushOperators(PDFOperator.of(PDFOperatorNames.SetTextRenderingMode, [PDFNumber.of(3)]))
+      writeDown(page, await koreanFont(doc))
+      expect(flowOf(await doc.save()).map((p) => p.reason)).toEqual(['vertical-text'])
     },
     60_000,
   )

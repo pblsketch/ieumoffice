@@ -39,7 +39,7 @@ export async function runConvert(
   if (!outcome.ok) return outcome
   const lacking = outcome.pages.filter(({ status }) => status !== 'ok')
   // of a page that is lost there is no picture either
-  const isPicture = ({ reason }: ConvertedPage) => format === 'docx' && reason !== 'unreadable'
+  const isPicture = ({ status }: ConvertedPage) => format === 'docx' && status !== 'lost'
   const asPictures = lacking.filter(isPicture).map(({ page }) => page)
   const leftOut = lacking.filter((page) => !isPicture(page)).map(({ page }) => page)
   const { files } = outcome

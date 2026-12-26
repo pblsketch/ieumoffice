@@ -9,6 +9,7 @@ import { resolve } from 'node:path'
 import { degrees, PDFDocument, StandardFonts, type PDFPage } from 'pdf-lib'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { PdfiumModule } from '../../../packages/pdf2docx/src/extract'
+import { inReadingOrder } from '../../../packages/pdf2docx/src/extract/upside-down'
 import type { PdfChar } from '../../../packages/pdf2docx/src/ir'
 import {
   buildPdf,
@@ -19,7 +20,7 @@ import {
 } from '../../../packages/pdf-structure/tests/helpers/fixtures'
 import { splitSentences, type FlowParagraph } from '../src/renderer/editors/pdf/flow'
 import { FlowDocument } from '../src/renderer/editors/pdf/flow/engine/document'
-import { inReadingOrder, turnToUpright } from '../src/renderer/editors/pdf/flow/engine/turnedPages'
+import { turnToUpright } from '../src/renderer/editors/pdf/flow/engine/turnedPages'
 import { loadFace, pdfLibFontkit } from '../src/renderer/editors/sheets/pdf/fonts'
 
 let m: PdfiumModule
@@ -90,19 +91,25 @@ describe('a first line that counts with the pages', () => {
 
 describe('numbers of footnotes in the text', () => {
   /** "word" and a small raised number after it, then more words */
-  async function noted(before: string, marker: string, after: string, note = '1) A note.') {
+  async function noted(
+    before: string,
+    marker: string,
+    after: string,
+    { size = 7, up = 5, next = '' } = {},
+  ) {
     const doc = await PDFDocument.create()
     const font = await doc.embedFont(StandardFonts.Helvetica)
     const page = doc.addPage([500, 700])
     let x = 60
-    const put = (text: string, size: number, up = 0) => {
-      page.drawText(text, { x, y: 500 + up, size, font })
-      x += font.widthOfTextAtSize(text, size)
+    const put = (text: string, em: number, above = 0) => {
+      page.drawText(text, { x, y: 500 + above, size: em, font })
+      x += font.widthOfTextAtSize(text, em)
     }
     put(before, 12)
-    put(marker, 7, 5)
+    put(marker, size, up)
     put(after, 12)
-    page.drawText(note, { x: 60, y: 120, size: 8, font })
+    if (next) page.drawText(next, { x: 60, y: 486, size: 12, font })
+    page.drawText('1) A note.', { x: 60, y: 120, size: 8, font })
     const flow = FlowDocument.open(m, await doc.save(), undefined)
     const [block] = flow.page(0).blocks
     flow.close()
@@ -129,6 +136,19 @@ describe('numbers of footnotes in the text', () => {
       expect((await noted(before, marker, after)).notes, before).toBeUndefined()
     }
     expect((await noted('The river', '2', ' is long.')).notes).toEqual([{ at: 9, marker: '2' }])
+  }, 60_000)
+
+  it('are found in the size browsers give them', async () => {
+    const { text, notes } = await noted('The river', '2)', ' is long.', { size: 10, up: 4.8 })
+    expect(text).toBe('The river is long.')
+    expect(notes).toEqual([{ at: 9, marker: '2)' }])
+  }, 60_000)
+
+  it('stand right after the last word of a line', async () => {
+    const before = 'All of the water that falls on these mountains ends in one river'
+    const { text, notes } = await noted(before, '3', '', { next: 'and with it in the sea.' })
+    expect(text).toBe(`${before} and with it in the sea.`)
+    expect(notes).toEqual([{ at: before.length, marker: '3' }])
   }, 60_000)
 })
 
@@ -277,7 +297,13 @@ describe('a page that lies on its head', () => {
     expect(read(letters('물이'))).toBe('물이')
     // a space PDFium put in stays only where there is room for one
     const [far, near, last] = letters('가나다', { from: 70, step: -10 })
-    const wide = { ...last!, box: { ...last!.box, x0: 40, x1: 49 }, originX: 40 }
+    const place = { x0: 40, x1: 49 }
+    const wide = {
+      ...last!,
+      box: { ...last!.box, ...place },
+      looseBox: { ...last!.looseBox, ...place },
+      originX: 40,
+    }
     const space = { ...near!, text: ' ', code: 32, isGenerated: true, fontSize: 1 }
     expect(read([far!, space, near!, space, wide])).toBe('다 나가')
     // Hebrew runs to the left as it should

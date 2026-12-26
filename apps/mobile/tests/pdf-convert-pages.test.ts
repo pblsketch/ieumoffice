@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import JSZip from 'jszip'
-import { degrees, PDFDocument } from 'pdf-lib'
+import { degrees, PDFDocument, type PDFFont } from 'pdf-lib'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadFace, pdfLibFontkit } from '../src/renderer/editors/sheets/pdf/fonts'
 import { createEngineCore, initPdfium, type EnginePdfium } from '../src/renderer/tools/engine/core'
@@ -68,9 +68,7 @@ async function withoutPages(lost: readonly number[]): Promise<Uint8Array> {
 }
 
 const COLUMNS = ['물은바다에서하늘로올라간다', '구름은비가되어땅으로내린다']
-/** The same words from left to right, from top to bottom, and so on a page that is stored turned. */
-async function writtenDown(): Promise<Uint8Array> {
-  const doc = await PDFDocument.create()
+async function koreanFont(doc: PDFDocument): Promise<PDFFont> {
   doc.registerFontkit(pdfLibFontkit as unknown as Parameters<PDFDocument['registerFontkit']>[0])
   const file = resolve(
     __dirname,
@@ -80,7 +78,13 @@ async function writtenDown(): Promise<Uint8Array> {
     { id: 'korean', families: ['korean'], bold: false, url: '' },
     new Uint8Array(readFileSync(file)),
   )
-  const font = await doc.embedFont(face.bytes, { subset: true })
+  return doc.embedFont(face.bytes, { subset: true })
+}
+
+/** The same words from left to right, from top to bottom, and so on a page that is stored turned. */
+async function writtenDown(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create()
+  const font = await koreanFont(doc)
   const across = doc.addPage([400, 400])
   COLUMNS.forEach((text, i) => across.drawText(text, { x: 40, y: 340 - i * 20, size: 12, font }))
   const down = doc.addPage([400, 400])
@@ -104,13 +108,23 @@ describe('a page the file has lost', () => {
       const { pages, text } = await made(await withoutPages([1]), { format })
       expect(pages).toEqual([
         { page: 1, status: 'ok' },
-        { page: 2, status: 'degraded', reason: 'unreadable' },
+        { page: 2, status: 'lost', reason: 'page-missing' },
         { page: 3, status: 'ok' },
       ])
       expect(WORDS.filter((word) => text.includes(word))).toEqual(['apricot', 'cherry'])
+      expect(text.includes('Page 2: missing from the PDF file')).toBe(format === 'xlsx')
     },
     60_000,
   )
+
+  it('has the number it has in the PDF, whichever pages are chosen', async () => {
+    const { pages, text } = await made(await withoutPages([1]), { format: 'xlsx', pages: '2-3' })
+    expect(pages).toEqual([
+      { page: 2, status: 'lost', reason: 'page-missing' },
+      { page: 3, status: 'ok' },
+    ])
+    expect(text).toContain('Page 2: missing from the PDF file')
+  }, 60_000)
 
   it('is no matter when it is not asked for', async () => {
     const { pages } = await made(await withoutPages([1]), { format: 'docx', pages: '1, 3' })
@@ -143,7 +157,7 @@ describe('the sheets of an Excel file', () => {
     const chosen = await made(whole, { format: 'xlsx', pages: '2-3' })
     expect(chosen.sheets).toEqual(['Page 2', 'Page 3'])
     const lacking = await made(await withoutPages([1]), { format: 'xlsx' })
-    expect(lacking.sheets).toEqual(['Page 1', 'Page 3'])
+    expect(lacking.sheets).toEqual(['Page 1', 'Page 2', 'Page 3'])
   }, 60_000)
 
   it('say of a scan which page of the PDF it is', async () => {
@@ -165,7 +179,7 @@ describe('the sheets of an Excel file', () => {
     expect(chosen.text.match(/wide merged cell/g)).toHaveLength(3)
     doc.context.delete(doc.getPage(2).ref)
     const lacking = await made(await doc.save(), { format: 'xlsx' })
-    expect(lacking.sheets).toEqual(['Pages 1-2, 4'])
+    expect(lacking.sheets).toEqual(['Pages 1-2', 'Page 3', 'Page 4'])
   }, 60_000)
 
   it('have names that Excel takes', () => {
@@ -221,15 +235,28 @@ describe('a page written from top to bottom', () => {
     expect(text.match(/[가-힣]/g)).toHaveLength(COLUMNS.join('').length)
   }, 60_000)
 
-  it('is left out of an Excel file, which says so; the others keep their sheets', async () => {
+  it('is a line on its sheet in an Excel file, and not a letter to a cell', async () => {
     const { pages, text, sheets } = await made(await writtenDown(), { format: 'xlsx' })
     expect(pages).toEqual([
       { page: 1, status: 'ok' },
       { page: 2, status: 'degraded', reason: 'vertical-text' },
       { page: 3, status: 'degraded', reason: 'vertical-text' },
     ])
-    expect(sheets).toEqual(['Page 1'])
+    expect(sheets).toEqual(['Page 1', 'Page 2', 'Page 3'])
+    expect(text).toContain('Page 3: degraded page (vertical-text)')
     expect(text.match(/[가-힣]/g)).toHaveLength(COLUMNS.join('').length)
+  }, 60_000)
+
+  it('is not a wide page that is stored on its side: Excel has its words', async () => {
+    const doc = await PDFDocument.create()
+    const font = await koreanFont(doc)
+    const page = doc.addPage([400, 400])
+    COLUMNS.forEach((text, i) =>
+      page.drawText(text, { x: 100 + i * 24, y: 60, size: 12, font, rotate: degrees(90) }),
+    )
+    const { pages, text } = await made(await doc.save(), { format: 'xlsx' })
+    expect(pages).toEqual([{ page: 1, status: 'ok' }])
+    for (const words of COLUMNS) expect(text).toContain(words)
   }, 60_000)
 
   it('is a failure for Excel when there is no other, and not taken for a scan', async () => {

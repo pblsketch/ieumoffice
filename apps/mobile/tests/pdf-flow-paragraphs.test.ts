@@ -126,7 +126,8 @@ describe('paragraphs in pieces', () => {
 
   it('leaves what belongs to a drawing as it is, which knows it by itself', () => {
     const note = block(700, ['The river.'])
-    const raised = { ...note.lines[0]!.spans[0]!, text: '1', fontSize: 6 }
+    const vertAlign = { kind: 'superscript', basePt: 10 } as const
+    const raised = { ...note.lines[0]!.spans[0]!, text: '1', fontSize: 6, vertAlign }
     note.lines[0]!.spans.push({ ...raised, box: { ...raised.box, y0: 704, y1: 710 } })
     const cell = { colSpan: 1, rowSpan: 1, blocks: [block(500, ['A cell'])] }
     const table = { kind: 'table', box: note.box, rows: [[cell]] } as unknown as PageBlock

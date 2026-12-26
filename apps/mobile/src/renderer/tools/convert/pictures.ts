@@ -2,6 +2,7 @@
  * PDF pages → one PNG or JPEG each, in the tools worker, drawn as text
  * recognition draws them: with everything written or drawn on the page.
  */
+import { PAGE_MISSING } from '../../../../../../packages/pdf2docx/src/extract/lost-page'
 import { encodeRgbaPng } from '../../../../../../packages/pdf2docx/src/extract/png'
 import type { EnginePdfium } from '../engine/core'
 import { computeOcrRenderSize, renderPageRgb } from '../engine/ocr'
@@ -28,7 +29,7 @@ export interface PagePicture {
 
 /**
  * `pages`: 1-based. A page that cannot be drawn has no picture and is
- * 'degraded'. `withDocument` opens the document for a while.
+ * 'degraded', one the file does not have is 'lost'. `withDocument` opens the document for a while.
  */
 export async function pagesToPictures(
   m: EnginePdfium,
@@ -71,7 +72,8 @@ export async function pagesToPictures(
             pictures.push({ page: number, bytes: await encode(drawn) })
             const lower = drawn.dpi < dpi ? { dpi: drawn.dpi } : {}
             results.push({ page: number, status: 'ok', ...lower })
-          } else results.push({ page: number, status: 'degraded', reason: 'unreadable' })
+          } else if (page) results.push({ page: number, status: 'degraded', reason: 'unreadable' })
+          else results.push({ page: number, status: 'lost', reason: PAGE_MISSING })
           onProgress?.(results.length, pages.length)
         }
       }),

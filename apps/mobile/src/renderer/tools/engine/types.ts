@@ -137,11 +137,14 @@ export interface ConvertedPage {
   /**
    * ok: carried over. scanned: a picture of a page, with no text to carry over.
    * degraded: something on it could not be carried over in its place (`reason`).
-   * Of the last two, Word holds a picture of the page, Excel a line saying so,
+   * Of these two, Word holds a picture of the page, Excel a line saying so,
    * and plain text nothing. A page that could not be drawn has no picture file.
+   * lost: counted in the PDF, but not in the file. Excel has the line, the
+   * others nothing.
    */
-  status: 'ok' | 'scanned' | 'degraded'
-  /** degraded: pdf2docx's name for it ('low-confidence', 'graphics-lost', …) or 'unreadable' */
+  status: 'ok' | 'scanned' | 'degraded' | 'lost'
+  /** degraded: pdf2docx's name for it ('low-confidence', 'graphics-lost', …), 'unreadable' when it
+   * could not be drawn; lost: 'page-missing' */
   reason?: string
   /** png, jpg: what a page too large for the dots per inch asked for was drawn at */
   dpi?: number

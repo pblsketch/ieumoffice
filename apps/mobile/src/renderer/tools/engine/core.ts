@@ -450,7 +450,8 @@ export function createEngineCore(deps: CoreDeps): EngineCore {
         pages.map((page): ConvertedPage => {
           if (!bare.has(page)) return { page, status: 'ok' }
           const objects = onPage(doc, page, (handle) => m._FPDFPage_CountObjects(handle))
-          if (objects === undefined) return { page, status: 'degraded', reason: 'unreadable' }
+          // pdf2docx's name for it, as in the Word and Excel files
+          if (objects === undefined) return { page, status: 'lost', reason: 'page-missing' }
           return { page, status: objects > 0 ? 'scanned' : 'ok' }
         }),
       )
@@ -496,15 +497,16 @@ export function createEngineCore(deps: CoreDeps): EngineCore {
       m as unknown as Parameters<typeof pdfToOffice>[0],
       bytes,
       format,
-      // one page that cannot be opened would end the conversion of them all
-      pages.filter((page) => !lost.has(page)),
+      pages,
       password ?? undefined,
       onProgress,
     )
     // cells take no picture of a page: a workbook of nothing but excuses is no result
     if (format === 'xlsx' && file.pages.every((p) => p.status !== 'ok')) {
-      // recognizing the text helps a scan, not a page written from top to bottom
-      const reason = file.pages.every((p) => p.reason === 'vertical-text') ? 'failed' : 'no-text'
+      // recognizing the text helps a scan, not a page that is lost or written from top to bottom
+      const beyondHelp = ({ status, reason }: ConvertedPage) =>
+        status === 'lost' || reason === 'vertical-text'
+      const reason = file.pages.every(beyondHelp) ? 'failed' : 'no-text'
       return { ok: false, reason }
     }
     return made(
@@ -514,10 +516,7 @@ export function createEngineCore(deps: CoreDeps): EngineCore {
           bytes: file.bytes,
         },
       ],
-      [
-        ...file.pages,
-        ...[...lost].map((page) => ({ page, status: 'degraded', reason: 'unreadable' }) as const),
-      ].sort((a, b) => a.page - b.page),
+      file.pages,
       file.scannedDocument,
       file.warnings,
     )

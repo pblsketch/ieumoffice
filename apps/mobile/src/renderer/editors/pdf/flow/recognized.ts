@@ -4,7 +4,10 @@
  */
 import type { OcrPageData } from '../../../../../../pdf/src/renderer/ocr-layer'
 import { guessLanguageFromText } from '../../../../../../../packages/pdf-structure/src/epub/language'
-import { wordsGoOn, type LineBreak } from './engine/koreanWrap'
+import {
+  wordsGoOn,
+  type LineBreak,
+} from '../../../../../../../packages/pdf2docx/src/analyze/wordwrap'
 import type { FlowBox, FlowLine, FlowPage, FlowParagraph } from './types'
 
 interface ReadLine {

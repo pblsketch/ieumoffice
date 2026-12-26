@@ -25,6 +25,8 @@ import {
   type ExtractedPage,
   type PdfiumModule,
 } from '../../../../../../../../packages/pdf2docx/src/extract'
+import { inReadingOrder } from '../../../../../../../../packages/pdf2docx/src/extract/upside-down'
+import { isWrittenDown } from '../../../../../../../../packages/pdf2docx/src/extract/written-down'
 import { intersectArea } from '../../../../../../../../packages/pdf2docx/src/geometry'
 import type { PdfChar } from '../../../../../../../../packages/pdf2docx/src/ir'
 import { scriptOf } from '../../../../../../../../packages/pdf2docx/src/script'
@@ -42,8 +44,7 @@ import type { FlowPage } from '../types'
 import { lightPdfium, NO_PICTURE_SCALE } from './lightPdfium'
 import { numberedText } from './numberedLines'
 import { flowPageOf, type SizeCounts } from './page'
-import { inReadingOrder, OFF_DIRECTION, turnToUpright } from './turnedPages'
-import { isWrittenDown } from './writtenDown'
+import { OFF_DIRECTION, turnToUpright } from './turnedPages'
 
 /** pages looked at for running heads: this one and its neighbours, so left and right pages both repeat */
 const WINDOW_PAGES = 9
@@ -139,10 +140,12 @@ export class FlowDocument {
     keepRecognizedText(extracted)
     if (extracted.scanned) return none('scanned')
     if (extracted.degraded) return none('degraded', extracted.degradedReason)
-    if (isWrittenDown(extracted.chars)) return none('degraded', 'vertical-text')
+    // the extraction has asked this of printed letters, not of those recognized in a scan
+    const seen = extracted.chars.map((c) => ({ ...c, invisible: false }))
+    if (isWrittenDown(seen)) return none('degraded', 'vertical-text')
 
     this.dropFurniture(extracted)
-    const page = analyzePage(extracted)
+    const page = analyzePage(extracted, { wordMarks: true })
     const { frame, figures } = this.onPage(pageIndex, (handle) => ({
       frame: new PageFrame(light, handle),
       figures:

@@ -2,14 +2,10 @@
  * Footnote numbers in the text that the analysis left there as digits, because
  * the notes they belong to are not numbered the way Word numbers them ("1)"),
  * or stand on another page. Read on, the number would end up in the middle of
- * two sentences and be spoken with them.
+ * two sentences and be spoken with them. That a number is raised the analysis
+ * knows (`Span.vertAlign`); which raised ones are notes is told here.
  */
 import type { Line, PageBlock, Span } from '../../../../../../../../packages/pdf2docx/src/ir'
-
-/** against the letters before it: a number this small… */
-const SMALL = 0.8
-/** …whose foot stands this much higher (in their size) is raised */
-const RAISED = 0.15
 
 const MARKER = /^(?:[([]?\d{1,3}[)\]]?(?:\s*[,\-–]\s*\d{1,3}[)\]]?)*|[*†‡§]{1,3}|[①-⑳])$/u
 /**
@@ -41,9 +37,10 @@ export function raisedNotes(
       const isNote =
         span.noteRef === undefined &&
         before !== undefined &&
+        // the 5 of a power like "d to the -0.5", which is raised as a whole
+        before.vertAlign === undefined &&
         MARKER.test(marker) &&
-        span.fontSize <= SMALL * before.fontSize &&
-        span.box.y0 >= line.baseline + RAISED * before.fontSize &&
+        span.vertAlign?.kind === 'superscript' &&
         AFTER.test(before.text.trimEnd()) &&
         // a word that goes on after it is no word with a note
         (/\s$/.test(span.text) || !/^[\p{Script=Latin}\d]/u.test(next))
