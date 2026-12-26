@@ -8,9 +8,9 @@ import {
   packageKind,
   readPackageThumbnail,
   savePptx,
-  saveTemplateToFile,
   setPackageKind,
 } from '../src/index'
+import { saveTemplateToFile } from '../src/package-file'
 
 const TEMPLATE = 'application/vnd.openxmlformats-officedocument.presentationml.template.main+xml'
 const PRESENTATION =

@@ -225,7 +225,7 @@ const partNum = (p: string) => Number(/(\d+)\.xml$/.exec(p)?.[1] ?? 0)
 function addThemeCopy(archive: PackageArchive, masterPath: string): void {
   const themes = [...archive.entries.keys()].filter((p) => /^ppt\/theme\/theme\d+\.xml$/.test(p))
   let source: string | undefined
-  for (const [path] of archive.entries) {
+  for (const path of archive.entries.keys()) {
     if (!/^ppt\/slideMasters\/slideMaster\d+\.xml$/.test(path)) continue
     const rel = [...archive.readRels(path).values()].find((r) => r.type.endsWith('/theme'))
     if (rel) source = resolveTarget(path, rel.target)

@@ -29,6 +29,7 @@ import {
   syncDiagramFrames,
   type ConnectorGlue,
   type OpenedPptx,
+  type Part,
   type Slide,
 } from '@genoffice/pptx-engine'
 import { opUsage } from '../op-docs'
@@ -105,14 +106,14 @@ export interface TxnResult {
 
 interface Snapshot {
   slides: OpenedPptx['deck']['slides']
-  entries: Map<string, unknown>
+  entries: Map<string, Part>
   size: OpenedPptx['deck']['size']
 }
 
 function takeSnapshot(opened: OpenedPptx): Snapshot {
   return {
     slides: structuredClone(opened.deck.slides),
-    entries: new Map(opened.archive.entries as Map<string, unknown>),
+    entries: new Map(opened.archive.entries.parts()),
     size: { ...opened.deck.size },
   }
 }
@@ -120,9 +121,7 @@ function takeSnapshot(opened: OpenedPptx): Snapshot {
 function restoreSnapshot(opened: OpenedPptx, snap: Snapshot): void {
   opened.deck.slides = snap.slides
   opened.deck.size = snap.size
-  const entries = opened.archive.entries as Map<string, unknown>
-  entries.clear()
-  for (const [k, v] of snap.entries) entries.set(k, v)
+  opened.archive.entries.restore(snap.entries)
 }
 
 const STRUCTURAL_OR_DECK_OPS = new Set([
@@ -163,7 +162,7 @@ interface Checkpoint {
   fullSnap?: Snapshot
   touched: Set<string>
   parts: Map<string, Slide>
-  entries: Map<string, unknown>
+  entries: Map<string, Part>
   size: OpenedPptx['deck']['size']
 }
 
@@ -185,7 +184,7 @@ function takeCheckpoint(
   }
 
   const touched = new Set(ctx.touchedParts)
-  const entries = new Map(opened.archive.entries as Map<string, unknown>)
+  const entries = new Map(opened.archive.entries.parts())
   const size = { ...opened.deck.size }
 
   if (STRUCTURAL_OR_DECK_OPS.has(op.op)) {
@@ -223,9 +222,7 @@ function restoreCheckpoint(
       opened.deck.slides[cp.targetSlide.index] = cp.targetSlide.slide
     }
     opened.deck.size = cp.size
-    const entries = opened.archive.entries as Map<string, unknown>
-    entries.clear()
-    for (const [k, v] of cp.entries) entries.set(k, v)
+    opened.archive.entries.restore(cp.entries)
   }
 
   for (const part of ctx.touchedParts) {
@@ -281,7 +278,7 @@ function withUsage(op: Op, msg: string): string {
     in the discarded parse cache). */
 function flushTouchedParts(opened: OpenedPptx, ctx: OpContext): void {
   if (ctx.touchedParts.size === 0) return
-  const entries = opened.archive.entries as Map<string, unknown>
+  const { entries } = opened.archive
   for (const part of ctx.touchedParts) {
     const slide = ctx.parts.get(part)
     if (slide) entries.set(part, Buffer.from(patchSlideXml(slide), 'utf8'))

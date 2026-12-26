@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import JSZip from 'jszip'
 import PptxGenJS from 'pptxgenjs'
-import { openPptx, savePptx, saveTemplateToFile } from '../src/index'
+import { openPptx, savePptx } from '../src/index'
+import { saveTemplateToFile } from '../src/package-file'
 
 async function buildZipBytes(parts: Record<string, string | Uint8Array>): Promise<Uint8Array> {
   const zip = new JSZip()

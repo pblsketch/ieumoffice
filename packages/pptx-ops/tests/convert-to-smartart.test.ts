@@ -7,6 +7,7 @@ import {
   createBlankPptx,
   DGM_REL_TYPES,
   openPptx,
+  partBytes,
   pasteElements,
   savePptx,
   syncDiagramFrames,
@@ -561,7 +562,7 @@ describe('a real diagram follows its frame', () => {
     const slide = opened.deck.slides[0]!
     const clip = copyElementData(opened, slide, frame(opened))
     const bundled = Object.entries(clip.parts ?? {}).find(([p]) => p.includes('drawing'))![1]
-    expect(stepWidth(Buffer.from(bundled, 'base64').toString('utf8'))).toBe(
+    expect(stepWidth(Buffer.from(partBytes(bundled)).toString('utf8'))).toBe(
       Math.round((3 * M) / 3.8),
     )
     // after a save, resized again and saved again: the archive holds what the file holds
@@ -647,7 +648,7 @@ describe('a real diagram follows its frame', () => {
       expect(drawingOf(opened, 1)).toBe(expected(opened, 1))
       const clip = copyElementData(opened, opened.deck.slides[0]!, frame(opened))
       const bundled = Object.entries(clip.parts ?? {}).find(([p]) => p.includes('drawing'))![1]
-      expect(Buffer.from(bundled, 'base64').toString('utf8')).toBe(expected(opened))
+      expect(Buffer.from(partBytes(bundled)).toString('utf8')).toBe(expected(opened))
       const other = await deck()
       pasteElements(other, 0, [clip], { dx: 0, dy: 0 })
       expect(drawingOf(other)).toBe(expected(opened))

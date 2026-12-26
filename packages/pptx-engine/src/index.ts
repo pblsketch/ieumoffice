@@ -9,8 +9,8 @@ import { readShowSetup, setShowSetup } from './show-setup'
 import { isLockedXml, patchAspectLockXml, patchLockXml } from './object-lock'
 import { stripRedactExt, syncRedactExt } from './redaction-xml'
 import JSZip from 'jszip'
-import { PackageArchive, relsPathFor, resolveTarget, type Relationship } from './zip'
-import { withThumbnailParts } from './thumbnail'
+import { partBytes, type Part } from './parts'
+import { isXmlPart, PackageArchive, relsPathFor, resolveTarget, type Relationship } from './zip'
 import { eaScriptOfLang, parseClrMap, parseTheme, themeWithOverride, type Theme } from './theme'
 import { tagWrittenRuns, textScriptChanged } from './text-lang'
 import {
@@ -319,6 +319,17 @@ export {
 export { animOptionSections, animVariantOf } from './anim-presets'
 export { PackageArchive, PPTX_ZIP_LIMITS, assertZipWithinLimits } from './zip'
 export {
+  loadPart,
+  partBytes,
+  partHead,
+  PartMap,
+  partPieces,
+  partSize,
+  sameParts,
+  type FilePart,
+  type Part,
+} from './parts'
+export {
   connectionSiteForSide,
   connectionSitePoints,
   connectionSites,
@@ -424,7 +435,6 @@ export {
 } from './identity'
 export { promoteSlideBackground, isBackgroundLikeElement } from './background-promote'
 export { listReplaceableFonts, replaceFontInArchive, replaceFontInXml } from './font-replace'
-import { contentTypesAs } from './package-kind'
 export { packageKind, setPackageKind, type PackageKind } from './package-kind'
 export {
   ARTISTIC_EFFECTS,
@@ -1211,17 +1221,18 @@ function buildDecorations(
 }
 
 export async function openPptx(bytes: Uint8Array): Promise<OpenedPptx> {
-  const archive = await PackageArchive.open(bytes)
-  const { size, slidePaths } = archive.readPresentation()
+  return readDeck(await PackageArchive.open(bytes))
+}
 
+/** The deck model of a package */
+export function readDeck(archive: PackageArchive): OpenedPptx {
+  const { size, slidePaths } = archive.readPresentation()
   const slides: Slide[] = []
   for (const slidePath of slidePaths) {
     const slide = parseSlideFromArchive(archive, slidePath)
     if (slide) slides.push(slide)
   }
-
-  const deck: SlideDeck = { slides, size, originalHash: archive.originalHash }
-  return { deck, archive }
+  return { deck: { slides, size, originalHash: archive.originalHash }, archive }
 }
 
 /**
@@ -1231,14 +1242,7 @@ export async function openPptx(bytes: Uint8Array): Promise<OpenedPptx> {
  * into the entries (commitSaved).
  */
 export function reparseDeck(opened: OpenedPptx): OpenedPptx {
-  const { archive } = opened
-  const { size, slidePaths } = archive.readPresentation()
-  const slides: Slide[] = []
-  for (const slidePath of slidePaths) {
-    const slide = parseSlideFromArchive(archive, slidePath)
-    if (slide) slides.push(slide)
-  }
-  return { deck: { slides, size, originalHash: archive.originalHash }, archive }
+  return readDeck(opened.archive)
 }
 
 /**
@@ -1260,93 +1264,27 @@ export async function savePptx(opened: OpenedPptx): Promise<Uint8Array> {
       compressionOptions: { level: 6 },
     })
   } catch (err) {
-    // A save that never landed cannot vouch for any edit: drop the snapshot so
-    // a later commitSaved bakes the deck instead of clearing it.
-    saveSnapshot.delete(opened)
+    forgetSave(opened)
     throw err
   }
-}
-
-/**
- * Same output as savePptx, written straight to `filePath`.
- *
- * Prefer this for anything that lands on disk: savePptx has to assemble the whole
- * package into one contiguous buffer, which on a large deck fails outright with
- * "Array buffer allocation failed". Streaming entry-by-entry avoids allocating
- * one contiguous buffer for the entire package. JSZip throws stream errors from
- * inside its own scheduled callbacks, so the stream's 'error' event — not just
- * the returned promise — has to be handled or the throw escapes as an uncaught
- * exception and takes the process down.
- *
- * The stream truncates `filePath` before its first chunk lands, so a caller that
- * replaces an existing deck hands this a sibling temp path and renames it over the
- * deck once the promise resolves (Slides does so through atomicWriteVia); given the
- * deck's own path, a save that dies mid-stream leaves it cut off.
- */
-export async function savePptxToFile(opened: OpenedPptx, filePath: string): Promise<void> {
-  const { createWriteStream } = await import('node:fs')
-  const { pipeline } = await import('node:stream/promises')
-  // streamFiles: false still streams entry-by-entry to disk without building a
-  // single contiguous package buffer, while writing CRC32/sizes in every local
-  // file header instead of bit 3 data descriptors. PowerPoint 2007/2010 reject
-  // bit 3 data descriptors, and STORE + data descriptor is invalid for LibreOffice.
-  const source = buildZip(opened).generateNodeStream({
-    type: 'nodebuffer',
-    compression: 'DEFLATE',
-    compressionOptions: { level: 6 },
-    streamFiles: false,
-  })
-  try {
-    await pipeline(source, createWriteStream(filePath))
-  } catch (err) {
-    saveSnapshot.delete(opened)
-    throw err
-  }
-}
-
-/**
- * Writes a .potx; the template content type exists in the written bytes only, never in `opened`.
- * `thumbnailJpeg` becomes the template's preview picture when the deck carries none.
- */
-export async function saveTemplateToFile(
-  opened: OpenedPptx,
-  filePath: string,
-  thumbnailJpeg?: Uint8Array,
-): Promise<void> {
-  // the copy below replaces the archive's content types, so it has to start from the pruned ones
-  pruneDanglingContentTypeOverrides(opened.archive)
-  const types = contentTypesAs(opened.archive.readText('[Content_Types].xml') ?? '', 'template')
-  if (types === null) throw new Error('not a presentation')
-  const { createWriteStream } = await import('node:fs')
-  const { pipeline } = await import('node:stream/promises')
-  const copy = new Map([['[Content_Types].xml', types]])
-  const thumb = thumbnailJpeg?.length
-    ? withThumbnailParts(types, opened.archive.readText('_rels/.rels') ?? '')
-    : null
-  if (thumb) {
-    copy.set('[Content_Types].xml', thumb.contentTypes)
-    copy.set('_rels/.rels', thumb.rootRels)
-  }
-  const zip = buildZip(opened, copy)
-  if (thumb && thumbnailJpeg) zip.file(thumb.path, thumbnailJpeg, { compression: 'STORE' })
-  // streamFiles: false avoids bit 3 data descriptors so PowerPoint 2007/2010 and LibreOffice accept the package.
-  const source = zip.generateNodeStream({
-    type: 'nodebuffer',
-    compression: 'DEFLATE',
-    compressionOptions: { level: 6 },
-    streamFiles: false,
-  })
-  await pipeline(source, createWriteStream(filePath))
 }
 
 /**
  * The slide XML each in-flight save pulled into its package, keyed by the
- * opened deck. buildZip records it before the stream starts, and commitSaved
+ * opened deck. partsToSave records it before the stream starts, and commitSaved
  * clears dirty state only for the slides it matches — a slide that was clean
  * at snapshot time, or whose XML moved afterwards, holds edits the finished
  * write never contained.
  */
 const saveSnapshot = new WeakMap<OpenedPptx, Map<string, string>>()
+
+/**
+ * A save that never landed cannot vouch for any edit: drop the snapshot so a later commitSaved
+ * bakes the deck instead of clearing it.
+ */
+export function forgetSave(opened: OpenedPptx): void {
+  saveSnapshot.delete(opened)
+}
 
 /**
  * Sync the in-memory model with what savePptx/savePptxToFile just wrote, without
@@ -1356,7 +1294,7 @@ const saveSnapshot = new WeakMap<OpenedPptx, Map<string, string>>()
  * For every dirty slide this bakes the patched XML back into archive.entries and
  * anchor.originalXml, then clears the dirty flags — exactly the state a reopen
  * would produce, minus new element ids. Uses the same patchSlideXml /
- * patchedElementXml pair as buildZip, so memory and disk are byte-identical and
+ * patchedElementXml pair as partsToSave, so memory and disk are byte-identical and
  * the next save's byte slices are safe to reuse.
  *
  * Only slides the finished save actually carried are cleared, so an edit
@@ -1387,13 +1325,6 @@ export function commitSaved(opened: OpenedPptx): void {
   saveSnapshot.delete(opened)
 }
 
-/**
- * Only XML text parts benefit from deflate. Everything else (media, fonts, OLE
- * blobs) is already compressed or opaque binary: deflating it burns seconds of
- * CPU on large decks for no size win, so it is stored verbatim.
- */
-const COMPRESSED_EXTENSIONS = new Set(['xml', 'rels'])
-
 function slideIsDirty(s: Slide): boolean {
   return (
     !!s.structureDirty ||
@@ -1404,7 +1335,14 @@ function slideIsDirty(s: Slide): boolean {
   )
 }
 
-function buildZip(opened: OpenedPptx, copy?: ReadonlyMap<string, string>): JSZip {
+/**
+ * What a save writes: the parts of the package as they are at this moment, those of changed slides
+ * as their new XML. `copy` has the XML of parts that are to be others in a copy of the deck.
+ */
+export function partsToSave(
+  opened: OpenedPptx,
+  copy?: ReadonlyMap<string, string>,
+): Array<[string, Part | string]> {
   const { deck, archive } = opened
   syncDiagramFrames(opened)
   stripStaleEmbeddedFonts(deck, archive)
@@ -1415,16 +1353,19 @@ function buildZip(opened: OpenedPptx, copy?: ReadonlyMap<string, string>): JSZip
   }
   // a copy is not a save of the deck: commitSaved must not take it for one
   if (!copy) saveSnapshot.set(opened, patched)
+  return Array.from(archive.entries.parts(), ([path, part]) => [path, patched.get(path) ?? part])
+}
 
+/**
+ * Only XML text parts benefit from deflate. Everything else (media, fonts, OLE
+ * blobs) is already compressed or opaque binary: deflating it burns seconds of
+ * CPU on large decks for no size win, so it is stored verbatim.
+ */
+function buildZip(opened: OpenedPptx): JSZip {
   const zip = new JSZip()
-  for (const [path, data] of archive.entries) {
-    const xml = patched.get(path)
-    if (xml !== undefined) {
-      zip.file(path, xml)
-      continue
-    }
-    const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
-    zip.file(path, data, COMPRESSED_EXTENSIONS.has(ext) ? {} : { compression: 'STORE' })
+  for (const [path, part] of partsToSave(opened)) {
+    const data = typeof part === 'string' ? part : partBytes(part)
+    zip.file(path, data, isXmlPart(path) ? {} : { compression: 'STORE' })
   }
   return zip
 }
@@ -3579,7 +3520,7 @@ export interface MergeSlideOptions {
 /**
  * A single-slide pptx reduced to the plain data the merge needs: slide XML, its
  * relationships, referenced media bytes, and the source layout chain for the
- * empty-deck fallback. Fully serializable, so ops and journals can carry it.
+ * empty-deck fallback. Plain data, so ops and journals can carry it.
  */
 export interface MergeSlideSource {
   srcSlidePath: string
@@ -3591,10 +3532,10 @@ export interface MergeSlideSource {
   layoutChain: Array<{ path: string; bytes: Uint8Array; rels?: Uint8Array }>
   /** Speaker notes of the source slide, written onto the target's own notes page */
   notes?: string
-  /** What the slide references besides media and its layout (charts with their workbooks, links), parts base64 */
+  /** What the slide references besides media and its layout (charts with their workbooks, links) */
   linked?: {
     rels: SlideBundleRel[]
-    parts: Record<string, string>
+    parts: Record<string, Part>
     contentTypes: Record<string, string>
   }
 }
@@ -6357,8 +6298,8 @@ export interface ElementClipboardItem {
   xml: string
   /** rId referenced by the xml → absolute part path (External relationships keep the target verbatim) */
   rels: Array<{ rid: string; type: string; target: string; external?: boolean }>
-  /** Dependency part bytes (base64, keyed by absolute path), so the paste target can be a different deck */
-  parts?: Readonly<Record<string, string>>
+  /** Dependency parts by their absolute paths, so the paste target can be a different deck */
+  parts?: Readonly<Record<string, Part>>
   /** ContentType per dependency: keyed by lower-case extension or by part path */
   contentTypes?: Readonly<Record<string, string>>
   /**
@@ -6386,7 +6327,7 @@ export function copyElementData(
 function clipboardItemFor(opened: OpenedPptx, slide: Slide, xml: string): ElementClipboardItem {
   const slideRels = opened.archive.readRels(slide.path)
   const rels: ElementClipboardItem['rels'] = []
-  const parts: Record<string, string> = {}
+  const parts: Record<string, Part> = {}
   const contentTypes: Record<string, string> = {}
   const seen = new Set<string>()
   for (const m of xml.matchAll(RID_ATTR_RE)) {
@@ -6460,7 +6401,7 @@ export function pasteElements(
   }
 
   // Land dependency parts the target deck is missing (all items at once, so shared media imports once)
-  const bundledParts: Record<string, string> = {}
+  const bundledParts: Record<string, Part> = {}
   const bundledCT: Record<string, string> = {}
   for (const item of items) {
     Object.assign(bundledParts, item.parts ?? {})

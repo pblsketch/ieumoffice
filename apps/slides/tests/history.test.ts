@@ -3,6 +3,7 @@ import {
   addPicture,
   createBlankPptx,
   openPptx,
+  PartMap,
   replacePictureBytes,
   type PictureElement,
 } from '@genoffice/pptx-engine'
@@ -37,7 +38,7 @@ function sessionWith(value: string): Session {
         slides: [{ value }],
         size: { cx: 1, cy: 1 },
       },
-      archive: { entries: new Map([['deck', new Uint8Array([value.length])]]) },
+      archive: { entries: new PartMap([['deck', new Uint8Array([value.length])]]) },
     },
   } as unknown as Session
 }

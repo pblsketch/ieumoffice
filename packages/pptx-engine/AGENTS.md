@@ -2,7 +2,7 @@
 
 ## 맡은 범위
 
-pptx 한 파일의 모델과 저장을 맡는다. `openPptx`가 zip 전체를 메모리에 올리고, 레이아웃·마스터·테마의 상속을 풀어 슬라이드마다 요소 트리를 만든다. 요소에는 원본 XML 조각(`ByteAnchor`)이 붙어 있고, 편집 함수가 모델과 변경 표시를 바꾸면 `savePptx`/`savePptxToFile`이 바뀐 요소만 다시 써서 zip을 묶는다. 슬라이드 추가·복제·덱 간 병합, 표·차트·그림·미디어 삽입, 애니메이션, 노트와 메모, 구역, 마스터 편집, 내장 글꼴 풀기, 쓰이지 않게 된 자원 정리, 빈 덱 템플릿이 여기 있다.
+pptx 한 파일의 모델과 저장을 맡는다. `openPptx`는 zip 전체를 메모리에 올리고, `openPptxFile`(`package-file.ts`)은 큰 덱의 그림·영상·글꼴을 파일에 둔 채 XML만 읽는다. 어느 쪽이든 레이아웃·마스터·테마의 상속을 풀어 슬라이드마다 요소 트리를 만든다. 요소에는 원본 XML 조각(`ByteAnchor`)이 붙어 있고, 편집 함수가 모델과 변경 표시를 바꾸면 `savePptx`/`savePptxToFile`이 바뀐 요소만 다시 써서 zip을 묶는다. 슬라이드 추가·복제·덱 간 병합, 표·차트·그림·미디어 삽입, 애니메이션, 노트와 메모, 구역, 마스터 편집, 내장 글꼴 풀기, 쓰이지 않게 된 자원 정리, 빈 덱 템플릿이 여기 있다.
 
 ## 맡지 않는 것 (경계)
 
@@ -15,18 +15,19 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`가 zip 전체를 �
 ## 항상 지켜야 하는 것
 
 - 변경 표시가 없는 요소는 `anchor.originalXml`을 그대로 내보낸다. 변경된 슬라이드도 `bodyPrefix` + 요소들(요소 사이의 `gapAfter` 포함) + `bodySuffix`를 이어 붙일 뿐이다. 슬라이드 XML을 파싱했다가 다시 직렬화하지 않는다.
-- 변경 없이 저장하면 모든 파트의 내용이 원본과 바이트 동일해야 한다. 예외는 `[Content_Types].xml`의 잘못된 항목 정리 하나다(아래 "원본과 다른 점"). zip 자체는 매번 새로 묶으므로(XML과 rels는 DEFLATE 6단계, 나머지는 무압축 저장) 파일 전체가 아니라 파트 단위로 비교한다.
+- 변경 없이 저장하면 모든 파트의 내용이 원본과 바이트 동일해야 한다. 예외는 `[Content_Types].xml`의 잘못된 항목(없는 부품, 겹친 확장자) 정리 하나다(아래 "원본과 다른 점"). zip 자체는 매번 새로 묶으므로(XML과 rels는 DEFLATE 6단계, 나머지는 무압축 저장, 파일에 남아 있던 부품은 압축된 그대로) 파일 전체가 아니라 파트 단위로 비교한다.
 - 변경은 종류별 표시로 알린다: `dirty`(텍스트), `dirtyTransform`, `dirtyFill`, `dirtyStroke`, `dirtySrcRect`, `dirtyPPr`, 그리고 슬라이드의 `structureDirty`. 모델 필드만 바꾸고 표시를 세우지 않으면 저장에 반영되지 않는다. 반대로 표시가 선 요소에는 저장할 때 `a16:creationId`가 새겨지므로, 바뀌지 않은 요소에 표시를 세우지 않는다.
 - `archive.entries`의 버퍼는 제자리에서 고치지 않고 통째로 갈아 끼운다. 되돌리기 스냅샷이 이 맵을 얕게 복사한다.
+- **부품 전부를 도는 코드는 바이트를 읽지 않는다(`parts.ts`, 결정 0278).** `archive.entries`는 `PartMap`이다. `get`·`readBytes`와 보통의 반복(`for … of entries`, `values()`)은 부품의 바이트를 읽는다. 큰 덱에서는 그것이 수 GB다. 스냅샷, 복사, 비교, 정리, 저장은 `part()`·`parts()`·`unread()`로 부품을 그대로 받고, 같은지는 `sameParts`로, 무엇인지는 `partHead`로 본다. 부품을 복사해 들고 다니는 자료(클립보드, 병합 원본)도 바이트가 아니라 `Part`를 담는다. 시험: `packages/pptx-ops/tests/parts-not-read.test.ts`.
 - 저장할 때 슬라이드 파트 이름을 바꾸지 않는다. 슬라이드 영속 id(`s_<n>`)가 파트 경로에서 나온다.
 - `mc:AlternateContent`에 걸린 요소는 모델을 만든 가지에 패치한다. 위치·채움·선·자르기 패치는 같은 태그의 형제 가지에도 똑같이 적용하고, 텍스트 패치는 형제 가지에 적용하지 않는다. Choice 쪽 본문이 수식 같은 다른 어휘일 수 있다.
 - "모델에 숨김" 표시는 실제 글자를 지우지 않는다. 표시는 런의 `a:rPr`(그림은 `nvPr`) 안 `a:extLst` 확장으로 저장하고, 파싱할 때 모델로 읽어 저장할 때 다시 쓴다. 제자리 패치에서는 원래 `a:rPr`가 없던 런에도 같은 확장을 넣는다. 시험 `tests/redaction-roundtrip.test.ts`에서 재열기와 다른 파일로 읽기를 함께 확인한다.
 - 문서 안에 남는 식별자는 바꾸지 않는다: 가리기 확장의 `uri`(`REDACT_EXT_URI`), 가리기 기능의 이름공간 주소(`REDACT_NS`, `@genoffice/agent-core/redact-range`에서 가져온다), 이 앱이 만든 차트를 알아보는 `descr="aislides-chart"`, 3D 모델 참조 표지 `aislides-3d:`.
-- 열 때 거부하는 한도는 파트 10,000개, 파트당 512 MiB, 합계 1.5 GiB(`PPTX_ZIP_LIMITS`)다. 파트를 실제로 풀어 보는 검사가 JSZip 로드보다 먼저다.
+- 열 때 거부하는 한도는 파트 10,000개, 파트당 512 MiB, 합계 1.5 GiB(`PPTX_ZIP_LIMITS`)다. 파트를 실제로 풀어 보는 검사가 JSZip 로드보다 먼저다. `openPptxFile`은 크기 한도를 메모리에 올리는 것에만 건다. 파일에 두는 부품은 읽는 순간 선언한 크기와 견주고, 크기가 다르거나 512 MiB를 넘으면 거절한다.
 - 예산을 넘는 입력은 버리지 않고 원본 바이트를 지닌 `passthrough`로 남긴다: 그룹 중첩 64단계, 한 슬라이드의 도형 10,000개. 그 밖의 상한은 차트 점 1,048,576개·계열 256개, chartEx 점 10,000개, 글자 크기 1pt 이상 4000pt 이하, 표 삽입 75×75다. 슬라이드 id는 256 이상 2147483647 이하에서만 낸다.
 - 관계 대상은 `resolveTarget`으로만 푼다. 스킴이 붙은 대상과 디코딩할 수 없는 대상은 빈 경로가 된다.
 - 자원 정리는 관계를 따라간다. 도형 하나가 그림을 안 쓰게 됐다고 파트를 지우지 않는다. 복제된 슬라이드가 같은 대상을 가리킬 수 있다. 먼저 쓰이지 않는 관계만 끊고, 그 결과 아무 데서도 닿지 않는 파트만 지운다.
-- 기본 진입점은 Node 전용이다(`node:crypto`, `Buffer`). 렌더러가 가져가는 것은 `package.json`의 `exports`에 적힌 하위 경로(`./custgeom`, `./table-grid`, `./identity`, `./anim-presets`, `./transition-kinds`, `./chart-subkind` 등)뿐이다. 이 파일들과 그 import 사슬에 Node 의존을 들이면 브라우저 빌드가 깨진다. 하위 경로를 더하면 이 패키지를 소스로 묶는 설정(`apps/slides`의 `electron.vite.config.ts`·`vitest.config.ts`·`tsconfig.json`, `packages/pptx-ops`·`pptx-render`·`pipelines`의 `vitest.config.ts`)에도 별칭을 더한다.
+- 기본 진입점은 Node 전용이다(`node:crypto`, `Buffer`). 렌더러가 가져가는 것은 `package.json`의 `exports`에 적힌 하위 경로(`./custgeom`, `./table-grid`, `./identity`, `./anim-presets`, `./transition-kinds`, `./chart-subkind` 등)뿐이다. 이 파일들과 그 import 사슬에 Node 의존을 들이면 브라우저 빌드가 깨진다. 모바일은 기본 진입점을 묶으므로 `node:fs`를 쓰는 `./package-file`과 `./zip-file`을 `src/index.ts`에서 가져오지 않는다. 하위 경로를 더하면 이 패키지를 소스로 묶는 설정(`apps/slides`의 `electron.vite.config.ts`·`vitest.config.ts`·`tsconfig.json`, `packages/pptx-ops`·`pptx-render`·`pipelines`의 `vitest.config.ts`)에도 별칭을 더한다.
 - `@genoffice/agent-core`에서는 `redact-range` 하위 경로만 import한다. 그 패키지의 기본 진입점은 Electron에 닿는다.
 - `src/vendor/`는 가져온 원본과 바이트가 같아야 한다.
 - 엔진 동작은 원본(GenOffice)의 수정이 병합될 때만 바뀐다. 파일 이동, 재포맷, 이름 변경을 하지 않는다. 예외는 아래 "원본과 다른 점"에 적은 것뿐이고, 더할 때는 사람이 정한다.
@@ -38,8 +39,9 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`가 zip 전체를 �
 - **고친 글은 온 자리의 바이트에서 다시 쓴다(`text-source.ts`).** 편집하기 전에 `traceElementText`(표의 칸은 `traceTableCellText`)가 문단과 런마다 원본 XML의 자리를 적어 두고, 저장할 때 거기서 시작한다. 손대지 않은 문단은 바이트 그대로 나가고, 바뀐 런은 원래 `a:rPr`에서 바뀐 속성만 고친다. 그래서 모델이 싣지 않는 글자 효과, 색 변형, 확장이 남는다. 출처가 없는 글만 모델에서 만든다. **글을 바꾸는 길을 새로 내면 먼저 이 함수를 부른다.** 부르지 않으면 런 수가 달라졌을 때 `rebuildTxBody`가 상자 전체를 모델에서 새로 만들고, 모델에 없는 것은 사라진다. 런에 새 속성을 더할 때 파싱·모델·생성 세 곳을 함께 고치는 것은 그대로다.
 - **런이 그려지는 글꼴은 읽을 때 정한다.** 런 하나는 라틴 글꼴과 동아시아 글꼴을 따로 가리키고, 무엇이 `fontFamily`이고 무엇이 `latinFamily`·`eaFamily`·`symFamily`인지는 글자의 종류가 정한다. 라틴 글에 한글을 넣으면 런이 다른 글꼴로 옮겨 간다. `run-faces.ts`의 `settleRunFaces`가 저장될 모양을 다시 읽어 그 글꼴을 고른다. 저장하고 다시 열었을 때와 화면이 같아야 하기 때문이다.
 - **테마 글꼴은 언어가 먼저 고른다(`resolveFontRef`).** 글의 언어(`altLang`이 `lang`보다 먼저, 둘은 따로 물려받는다)에 맞는 `<a:font script="Hang">` 같은 항목이 있으면 `<a:ea>`보다 앞선다. 글꼴이 어디에도 없으면 칸마다 테마의 본문 글꼴이다.
-- 저장은 세 함수가 한 묶음이다. `savePptx`는 결과 전체를 한 버퍼에 만들기 때문에 큰 덱에서 메모리 할당 실패로 죽는다. 디스크에 쓸 때는 스트리밍하는 `savePptxToFile`을 쓴다. 저장이 성공한 뒤에만 `commitSaved`를 불러 변경 표시를 비운다. 저장 도중에 들어온 편집은 스냅샷과 달라서 표시가 남고 다음 저장에 실린다.
-- JSZip의 스트림 오류는 반환된 promise가 아니라 스트림의 `error` 이벤트로 나온다. 처리하지 않으면 잡히지 않은 예외로 프로세스가 죽는다.
+- 디스크에 쓰는 저장은 `savePptxToFile` → `moveToSaved` → 파일 바꿔 놓기 → `commitSaved` 순서다. `savePptx`는 결과 전체를 한 버퍼에 만들기 때문에 큰 덱에서 메모리 할당 실패로 죽는다. `moveToSaved`는 다 쓴 임시 파일에서 부품을 읽게 하고, 덮어쓸 파일을 놓는다. Windows는 열려 있는 파일의 자리에 다른 파일을 놓지 못한다(EPERM). 저장이 성공한 뒤에만 `commitSaved`를 불러 변경 표시를 비운다. 저장 도중에 들어온 편집은 스냅샷과 달라서 표시가 남고 다음 저장에 실린다.
+- 큰 덱의 파일은 덱을 닫을 때 `closeFilesOf`로 닫는다. 다른 덱이나 클립보드가 아직 쓰는 부품을 `kept`로 넘긴다. 빼먹으면 그 부품을 더 읽지 못한다.
+- `StoredPart`를 읽는 길은 둘이다. 화면이 기다리는 큰 읽기는 `loadPart`·`partPieces`로 다른 스레드에서 하고, 편집 함수 안의 작은 읽기만 `partBytes`로 바로 한다. 클라우드에만 있는 파일이면 바로 읽기는 내려받는 동안 앱을 멈춘다.
 - `listEmbeddedFonts`는 내장 글꼴을 풀지 않고 부품만 돌려준다. 푸는 일(`eotToSfnt`)은 쓰는 쪽이 필요할 때 한다. 큰 한글 글꼴은 하나에 1초가 걸린다. 압축 묶음이 16MB를 넘는 글꼴은 PowerPoint도 읽지 못하므로 거절한다(`vendor/mtx/README.md`).
 - 저장할 때마다 `stripStaleEmbeddedFonts`가 돈다. 내장 글꼴 서브셋은 늘릴 수 없어서, 편집으로 서브셋에 없는 글자가 들어간 face는 떼어 낸다. 그대로 두면 서브셋을 엄격히 따르는 뷰어에서 글자가 보이지 않는다. 다만 라틴 전용 글꼴(`sfntServesEastAsian`이 거짓)은 동아시아 글자를 넣어도 떼지 않는다. 그 글자는 어차피 다른 글꼴이 그린다. 손대지 않은 덱은 영향이 없다.
 - 요소 영속 id는 요소 자신의 `p:cNvPr` 안에서만 찾는다. `a16:creationId`가 있으면 `e_<GUID 앞 8자>`, 없으면 `e_<cNvPr id>`다. 그룹 조각에는 자식의 바이트가 들어 있어서 범위를 좁히지 않으면 그룹이 자식의 GUID를 물려받는다. GUID를 새긴 뒤에도 예전 `e_<cNvPr id>` 형태는 별칭으로 계속 통한다.
@@ -50,6 +52,7 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`가 zip 전체를 �
 
 2026-12-25에 원본 `61b91fd`(2026-12-24 스냅숏)와 맞췄다(결정 0274). 그때까지의 우리 수정 가운데 원본이 같은 일을 하게 된 것은 원본 것으로 바꿨고, 남은 것이 아래다. 원본을 받아올 때 아래 시험이 통과하는지 본다. 충돌이 나면 이 동작을 남긴다.
 
+- **큰 덱은 그림과 영상을 파일에 둔 채 열고 저장한다(`parts.ts`, `zip-file.ts`, `package-file.ts`, 결정 0278).** 원본은 전부 메모리에 올린다. zip64 읽기와 쓰기, 부품을 뺀 복구 사본도 여기 있다. 시험: `tests/package-file.test.ts`, `tests/package-file-drive.test.ts`, `tests/zip-file.test.ts`.
 - **쓰는 글에 언어 표시(`text-lang.ts`, 결정 0274).** PowerPoint는 글자가 아니라 런의 `lang`/`altLang`으로 줄을 나눈다. 그래서 이 앱이 새로 쓰는 글(새 도형·표, 편집, 찾아 바꾸기, 바닥글, 노트, 스마트아트)에는 PowerPoint에서 입력했을 때와 같은 표시를 넣는다. 한글이 있으면 `ko-KR`/`en-US`, 가나가 있으면 `ja-JP`/`en-US`, 로마자와 한자만 있으면 그 문단이나 덱의 언어(`deckTextLang`, `presentation.xml`의 `defPPr`)를 따른다. **파일에서 읽은 글에는 넣지 않는다.** 언어 표시가 없는 옛 덱의 한글이 글자 단위로 끊기는 것은 PowerPoint와 같은 결과다. 필드(날짜·쪽 번호)는 언어가 표시 형식까지 정하므로 건드리지 않는다. `createBlankPptx({ lang })`은 새 덱의 언어를 적는다. 시험: `tests/text-lang.test.ts`.
 - **고친 글의 출처 추적, 글꼴 고르기, 라틴 전용 내장 글꼴 지키기(결정 0277).** 위 "이 모듈의 방식"에 적은 것이 우리 것이다. 원본은 런 수가 달라지면 상자를 새로 쓴다. 시험: `tests/default-text-faces.test.ts`, `tests/embedded-fonts.test.ts`, `packages/pptx-ops/tests/settext-keeps-source.test.ts`·`typed-faces.test.ts`.
 - **규격 도형의 글 영역(`preset-text-rects.ts`, `text-rect.ts`).** 둥근 사각형, 원, 말풍선 안에서 글이 놓이는 자리를 규격(ECMA-376)의 도형 정의에서 옮긴 표로 셈한다. 조절점을 옮기면 따라간다. 시험: `tests/text-rect.test.ts`.

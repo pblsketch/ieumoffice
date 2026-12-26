@@ -16,6 +16,7 @@ import {
   hasContentTypeOverride,
   maxRelationshipIdNumber,
 } from './xml-utils'
+import type { Part } from './parts'
 import { relsPathFor, resolveTarget, type PackageArchive } from './zip'
 import { appendRawElements, type OpenedPptx } from './index'
 import { nextCNvPrId } from './insert'
@@ -1217,7 +1218,7 @@ export function isChartRelType(relType: string): boolean {
  */
 export function cloneChartPart(archive: PackageArchive, chartPath: string): string | null {
   if (!archive.entries.has(chartPath)) return null
-  const parts: Record<string, string> = {}
+  const parts: Record<string, Part> = {}
   const contentTypes: Record<string, string> = {}
   collectPart(archive, chartPath, parts, contentTypes)
   const pathMap = importSlideParts(archive, parts, contentTypes)

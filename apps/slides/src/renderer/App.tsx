@@ -145,6 +145,7 @@ import {
 } from '@genoffice/ui'
 import '@genoffice/ui/tweaks-panel.css'
 import {
+  MAX_SINGLE_SNAPSHOT_BYTES,
   VERSION_TIMELINE_BRIDGE_KEY,
   type VersionTimelineBridge,
 } from '@genoffice/electron-utils/version-timeline-channels'
@@ -1040,7 +1041,7 @@ export function App() {
       beforeRestoreLabel: () => versionTimelineText(lang, 'sourceRestore'),
       captureSnapshot: async () => {
         const cur = ctxRef.current?.slides ?? []
-        const res = await window.slidesApi.templateBytes?.()
+        const res = await window.slidesApi.templateBytes?.(MAX_SINGLE_SNAPSHOT_BYTES)
         return {
           bytes: res?.bytes ?? new Uint8Array(),
           slideCount: cur.length,

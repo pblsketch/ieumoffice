@@ -6,6 +6,7 @@
  * removes only relationships no longer used by the owning XML, then collects the
  * now-unreachable resource subgraph.
  */
+import { partSize } from './parts'
 import type { Slide } from './types'
 import { PackageArchive, relsPathFor, resolveTarget } from './zip'
 import { decodeNumericCharRefs, dropRepeatedDefaults } from './xml-utils'
@@ -190,8 +191,9 @@ function removeUnreferencedOwnedParts(
 
   // GenOffice's simplified 3D placeholder records the model path in cNvPr@descr
   // rather than an OOXML relationship, so include those direct references.
-  for (const [path, bytes] of archive.entries) {
+  for (const path of archive.entries.keys()) {
     if (closure.has(path) || !mayCarryModel3dRef(path)) continue
+    const bytes = archive.entries.get(path)!
     const override = xmlOverrides.get(path)
     if (override === undefined && !hasModel3dMarker(bytes)) continue
     const xml = override ?? Buffer.from(bytes).toString('utf8')
@@ -215,9 +217,9 @@ function removeUnreferencedOwnedParts(
   let bytesRemoved = 0
   for (const path of closure) {
     if (retained.has(path)) continue
-    const bytes = archive.entries.get(path)
-    if (!bytes) continue
-    bytesRemoved += bytes.byteLength
+    const part = archive.entries.part(path)
+    if (!part) continue
+    bytesRemoved += partSize(part)
     removed.add(path)
     archive.entries.delete(path)
     archive.entries.delete(relsPathFor(path))
@@ -376,7 +378,8 @@ export function removePartWithOwnedResources(
     for (const target of model3dRefs(xml)) candidates.add(target)
   }
 
-  let bytesRemoved = archive.entries.get(partPath)?.byteLength ?? 0
+  const part = archive.entries.part(partPath)
+  let bytesRemoved = part ? partSize(part) : 0
   archive.entries.delete(partPath)
   archive.entries.delete(relsPathFor(partPath))
   removeContentTypeOverrides(archive, new Set([partPath]))

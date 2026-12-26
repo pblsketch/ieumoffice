@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-/** every whole-file read the main process makes, by path */
+/** every time the main process goes to a file for its contents, by path */
 const fileReads = vi.fn()
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -21,6 +21,14 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     return actual.readFile(...args)
   }) as typeof actual.readFile
   return { ...actual, default: { ...actual, readFile }, readFile }
+})
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  const open = ((...args: Parameters<typeof actual.open>) => {
+    fileReads(args[0])
+    return actual.open(...args)
+  }) as typeof actual.open
+  return { ...actual, default: { ...actual, open }, open }
 })
 
 const hoisted = vi.hoisted(() => ({

@@ -4,14 +4,8 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import JSZip from 'jszip'
-import {
-  openPptx,
-  savePptx,
-  savePptxToFile,
-  saveTemplateToFile,
-  commitSaved,
-  addElement,
-} from '../src/index'
+import { openPptx, savePptx, commitSaved, addElement } from '../src/index'
+import { savePptxToFile, saveTemplateToFile } from '../src/package-file'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const fx = (name: string) => readFileSync(join(here, 'fixtures', name))

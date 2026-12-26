@@ -30,7 +30,7 @@ import {
 import { basename, dirname, join } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
-import { eotToSfnt, type EmbeddedFontFace } from '@genoffice/pptx-engine'
+import { eotToSfnt, partBytes, type EmbeddedFontFace, type Part } from '@genoffice/pptx-engine'
 import { TEMPLATE_FONTS } from '@genoffice/ui/template-fonts'
 import {
   OpentypeMetrics,
@@ -177,11 +177,18 @@ export function deckFontsFrom(faces: EmbeddedFontFace[]): DeckFonts {
 const UNPACKING = '1'
 
 /** The font file of an embedded part, from an earlier time if there is one. */
-function unpackedFont(part: Uint8Array): string | null {
-  const hash = createHash('sha256').update(UNPACKING).update(part).digest('hex').slice(0, 32)
+function unpackedFont(part: Part): string | null {
+  let bytes: Uint8Array
+  try {
+    bytes = partBytes(part)
+  } catch {
+    // The file of the deck cannot be read just now; the slides are drawn without the font
+    return null
+  }
+  const hash = createHash('sha256').update(UNPACKING).update(bytes).digest('hex').slice(0, 32)
   const path = join(EMBEDDED_FONT_DIR, `${hash}.ttf`)
   if (existsSync(path)) return path
-  const sfnt = eotToSfnt(part)
+  const sfnt = eotToSfnt(bytes)
   if (!sfnt) return null
   try {
     mkdirSync(EMBEDDED_FONT_DIR, { recursive: true })

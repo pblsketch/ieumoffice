@@ -3,6 +3,7 @@ import JSZip from 'jszip'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { partBytes } from '../src/parts'
 import { PackageArchive } from '../src/zip'
 import {
   eotToSfnt,
@@ -102,7 +103,7 @@ describe('listEmbeddedFonts', () => {
       ['League Spartan', 'regular'],
       ['League Spartan', 'bold'],
     ])
-    expect(faces.map((f) => eotToSfnt(f.part))).toEqual([reg, bold])
+    expect(faces.map((f) => eotToSfnt(partBytes(f.part)))).toEqual([reg, bold])
   })
 
   it('returns [] when no embedded fonts are declared', async () => {

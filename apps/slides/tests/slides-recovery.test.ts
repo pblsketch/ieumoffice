@@ -120,11 +120,15 @@ vi.mock('@genoffice/pptx-engine', async (importOriginal) => {
   return {
     ...actual,
     savePptx: vi.fn(actual.savePptx),
-    savePptxToFile: vi.fn(actual.savePptxToFile),
   }
 })
+vi.mock('@genoffice/pptx-engine/package-file', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@genoffice/pptx-engine/package-file')>()
+  return { ...actual, writeRecoveryCopy: vi.fn(actual.writeRecoveryCopy) }
+})
 
-import { createBlankPptx, openPptx, savePptx, savePptxToFile } from '@genoffice/pptx-engine'
+import { createBlankPptx, openPptx, savePptx } from '@genoffice/pptx-engine'
+import { writeRecoveryCopy } from '@genoffice/pptx-engine/package-file'
 import {
   createRecoveryStore,
   markAppShuttingDown,
@@ -389,12 +393,12 @@ describe('writing copies', () => {
     await call<Promise<unknown>>(tab, 'slides:open-path', path, FIT)
     call(tab, 'slides:add-blank-slide', { sourceIndex: 0, before: false, fitWidthPx: FIT })
     vi.mocked(savePptx).mockClear()
-    vi.mocked(savePptxToFile).mockClear()
+    vi.mocked(writeRecoveryCopy).mockClear()
     await runSlidesRecoveryPass()
 
     expect(savePptx).not.toHaveBeenCalled()
-    expect(savePptxToFile).toHaveBeenCalledTimes(1)
-    const target = vi.mocked(savePptxToFile).mock.calls[0]![1]
+    expect(writeRecoveryCopy).toHaveBeenCalledTimes(1)
+    const target = vi.mocked(writeRecoveryCopy).mock.calls[0]![1]
     const copy = legacyCopyPath(path)
     expect(dirname(target)).toBe(dirname(copy))
     expect(basename(target)).toMatch(/^\.[0-9a-f]{16}\.pptx\.[0-9a-f]{12}\.tmp$/)
@@ -474,10 +478,10 @@ describe('writing copies', () => {
     await call(tab, 'slides:request-password', 'secret')
     expect(await call(tab, 'slides:save')).toMatchObject({ ok: true })
     call(tab, 'slides:add-blank-slide', { sourceIndex: 0, before: false, fitWidthPx: FIT })
-    vi.mocked(savePptxToFile).mockClear()
+    vi.mocked(writeRecoveryCopy).mockClear()
     await runSlidesRecoveryPass()
     // its plaintext never touches the disk: assembled in memory and encrypted
-    expect(savePptxToFile).not.toHaveBeenCalled()
+    expect(writeRecoveryCopy).not.toHaveBeenCalled()
     const bytes = readFileSync(legacyCopyPath(path))
     expect(isEncryptedOoxml(bytes)).toBe(true)
     const plain = await decryptOfficeFile(bytes, 'secret')
@@ -756,7 +760,7 @@ describe('deleting copies', () => {
     }
     const release = holdNextDeckWrite()
     const pass = runSlidesRecoveryPass()
-    await vi.waitFor(() => expect(savePptxToFile).toHaveBeenCalled())
+    await vi.waitFor(() => expect(writeRecoveryCopy).toHaveBeenCalled())
     // the heavy deck is still being written: the later one is closed, Don't Save
     showMessageBox.mockResolvedValue({ response: 1 })
     expect(await requestSlidesClose(later as never)).toBe(true)
@@ -780,7 +784,7 @@ describe('deleting copies', () => {
     markMetaDirty(sessions.get(later.id)!)
     const release = holdNextDeckWrite()
     const pass = runSlidesRecoveryPass()
-    await vi.waitFor(() => expect(savePptxToFile).toHaveBeenCalled())
+    await vi.waitFor(() => expect(writeRecoveryCopy).toHaveBeenCalled())
     discardSlidesRecovery(later as never)
     releaseSlidesRecovery(later.id)
     sessions.delete(later.id)
@@ -800,9 +804,9 @@ describe('deleting copies', () => {
     showMessageBox.mockResolvedValue({ response: 1 })
     expect(await requestSlidesClose(tab as never)).toBe(true)
     // the window close still asks the other tabs: this deck is not serialized again
-    vi.mocked(savePptxToFile).mockClear()
+    vi.mocked(writeRecoveryCopy).mockClear()
     await runSlidesRecoveryPass()
-    expect(savePptxToFile).not.toHaveBeenCalled()
+    expect(writeRecoveryCopy).not.toHaveBeenCalled()
     expect(existsSync(legacyCopyPath(path))).toBe(false)
     // another tab cancelled the close: the tab stays open and the safety net is back
     resumeDiscardedCopies()
@@ -863,7 +867,7 @@ describe('deleting copies', () => {
  * until the returned function is called.
  */
 function holdNextDeckWrite(): () => void {
-  const write = vi.mocked(savePptxToFile)
+  const write = vi.mocked(writeRecoveryCopy)
   const real = write.getMockImplementation()!
   write.mockClear()
   let release!: () => void

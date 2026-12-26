@@ -11,12 +11,15 @@ import { randomUUID } from 'node:crypto'
 import type { RecoveryIdentity, SaveDiskState } from '@genoffice/electron-utils'
 import { DocumentPassword } from '@genoffice/electron-utils/document-password'
 import {
+  loadPart,
   materializeSlide,
   parseClrMap,
   parseTheme,
+  partHead,
   resolveSchemeColor,
   type EmbeddedFontFace,
   type OpenedPptx,
+  type Part,
   type Slide,
   type SlideElement,
   type TextElement,
@@ -175,10 +178,10 @@ export function journalOps(
 // The document's source of truth lives in the main process (deck.slides mutated in place +
 // archive.entries surgery), so history lives here too: snapshot both before every edit.
 // slides needs a deep copy (elements are mutated in place); entries only needs a shallow Map
-// copy (byte Buffers are never mutated in place, only replaced wholesale).
+// copy (parts are never changed in place, only replaced wholesale).
 export interface HistorySnapshot {
   slides: Slide[]
-  entries: Map<string, Uint8Array>
+  entries: Map<string, Part>
   size: { cx: number; cy: number }
   /** archive-only edits (notes, theme) flag the session, so undo must restore that too */
   metaDirty: boolean
@@ -192,7 +195,7 @@ function trimHistory(stack: HistorySnapshot[]): void {
 export function takeSnapshot(session: Session): HistorySnapshot {
   return {
     slides: structuredClone(session.opened.deck.slides),
-    entries: new Map(session.opened.archive.entries),
+    entries: new Map(session.opened.archive.entries.parts()),
     size: { ...session.opened.deck.size },
     metaDirty: !!session.metaDirty,
   }
@@ -372,9 +375,7 @@ export function restoreSnapshot(session: Session, snap: HistorySnapshot): void {
   session.opened.deck.slides = fresh.slides
   session.opened.deck.size = fresh.size
   session.metaDirty = fresh.metaDirty
-  const entries = session.opened.archive.entries
-  entries.clear()
-  for (const [k, v] of fresh.entries) entries.set(k, v)
+  session.opened.archive.entries.restore(fresh.entries)
   // The journal cannot express a snapshot jump as ops; mark the divergence so a
   // future consumer knows to full-resync rather than replay across it.
   if (session.opLog?.length) {
@@ -582,28 +583,28 @@ export function retintThemedSvg(svg: string, opened: OpenedPptx, slidePath?: str
 
 type MediaSource = {
   opened: WeakRef<OpenedPptx>
-  bytes: WeakRef<Uint8Array>
+  part: WeakRef<Part>
   mediaRef: string
   slidePath?: string
+  /** Of a film or a sound */
+  mime?: string
 }
 const mediaSources = new Map<string, MediaSource>()
 const mediaUrls = new WeakMap<OpenedPptx, Map<string, string>>()
 const mediaCleanup = new FinalizationRegistry<Map<string, string>>((urls) => {
   for (const url of urls.values()) mediaSources.delete(url)
 })
-const byteVersions = new WeakMap<Uint8Array, number>()
-let nextByteVersion = 0
-function byteVersion(bytes: Uint8Array | null): number {
-  if (!bytes) return 0
-  let version = byteVersions.get(bytes)
-  if (version === undefined) byteVersions.set(bytes, (version = ++nextByteVersion))
+const partVersions = new WeakMap<Part, number>()
+let nextPartVersion = 0
+function partVersion(part: Part | undefined): number {
+  if (!part) return 0
+  let version = partVersions.get(part)
+  if (version === undefined) partVersions.set(part, (version = ++nextPartVersion))
   return version
 }
 
-/** Keep archive and rollback bytes, including media used by masters, layouts and notes. */
-export function pruneMediaSources(session: Session): void {
-  const urls = mediaUrls.get(session.opened)
-  if (!urls) return
+/** Every part of a deck, and of what its history can bring back */
+export function sessionParts(session: Session): Set<Part> {
   const snapshots = [
     ...session.undoStack,
     ...session.redoStack,
@@ -611,16 +612,47 @@ export function pruneMediaSources(session: Session): void {
     ...(session.historyBatch ? [session.historyBatch.before] : []),
     ...(session.aiSnapshots?.values() ?? []),
   ]
-  const retained = new Set(session.opened.archive.entries.values())
-  for (const snapshot of snapshots)
-    for (const bytes of snapshot.entries.values()) retained.add(bytes)
+  const parts = new Set(session.opened.archive.entries.unread())
+  for (const snapshot of snapshots) for (const part of snapshot.entries.values()) parts.add(part)
+  return parts
+}
+
+/** Keep archive and rollback media, including media used by masters, layouts and notes. */
+export function pruneMediaSources(session: Session): void {
+  const urls = mediaUrls.get(session.opened)
+  if (!urls) return
+  const retained = sessionParts(session)
   for (const [key, url] of urls) {
-    const bytes = mediaSources.get(url)?.bytes.deref()
-    if (!bytes || !retained.has(bytes)) {
+    const part = mediaSources.get(url)?.part.deref()
+    if (!part || !retained.has(part)) {
       urls.delete(key)
       mediaSources.delete(url)
     }
   }
+}
+
+/** The opaque URL a part is served under, always the same for one part (and mime and context). */
+function mediaUrl(
+  opened: OpenedPptx,
+  part: Part,
+  mime: string,
+  source: Pick<MediaSource, 'mediaRef' | 'slidePath' | 'mime'>,
+  context = '',
+): string {
+  let urls = mediaUrls.get(opened)
+  if (!urls) {
+    urls = new Map()
+    mediaUrls.set(opened, urls)
+    mediaCleanup.register(opened, urls)
+  }
+  const key = `${partVersion(part)}:${mime}:${context}`
+  let url = urls.get(key)
+  if (!url) {
+    url = `genoffice-slide-media://archive/${randomUUID()}?mime=${encodeURIComponent(mime)}`
+    urls.set(key, url)
+    mediaSources.set(url, { opened: new WeakRef(opened), part: new WeakRef(part), ...source })
+  }
+  return url
 }
 
 /** Resolve opaque media URLs without cloning image bytes across the IPC boundary.
@@ -628,9 +660,15 @@ export function pruneMediaSources(session: Session): void {
  * A replacement gets a new URL; undo reuses the original URL and decoded image. */
 export function makeMediaResolver(opened: OpenedPptx, slidePath?: string) {
   return (mediaRef: string): string | undefined => {
-    const bytes = opened.archive.readBytes(mediaRef)
-    if (!bytes) return undefined
-    const mime = displayMime(mediaRef, bytes)
+    const part = opened.archive.entries.part(mediaRef)
+    if (!part) return undefined
+    let mime: string
+    try {
+      mime = displayMime(mediaRef, partHead(part))
+    } catch {
+      // its file cannot be read: the slide is shown without the picture
+      return undefined
+    }
     let context = ''
     // SVG theme classes depend on the live theme and clrMap, including per-slide overrides.
     if (mime === 'image/svg+xml') {
@@ -638,38 +676,61 @@ export function makeMediaResolver(opened: OpenedPptx, slidePath?: string) {
       if (path) {
         const chain = opened.archive.resolveSlideChain(path)
         context = [path, chain.layoutPath, chain.masterPath, chain.themePath]
-          .map((p) => `${p}:${byteVersion(p ? opened.archive.readBytes(p) : null)}`)
+          .map((p) => `${p}:${partVersion(p ? opened.archive.entries.part(p) : undefined)}`)
           .join('|')
       }
     }
-    let urls = mediaUrls.get(opened)
-    if (!urls) {
-      urls = new Map()
-      mediaUrls.set(opened, urls)
-      mediaCleanup.register(opened, urls)
-    }
-    const key = `${byteVersion(bytes)}:${mime}:${context}`
-    let url = urls.get(key)
-    if (!url) {
-      url = `genoffice-slide-media://archive/${randomUUID()}?mime=${encodeURIComponent(mime)}`
-      urls.set(key, url)
-      mediaSources.set(url, {
-        opened: new WeakRef(opened),
-        bytes: new WeakRef(bytes),
-        mediaRef,
-        ...(slidePath ? { slidePath } : {}),
-      })
-    }
-    return url
+    return mediaUrl(opened, part, mime, { mediaRef, ...(slidePath ? { slidePath } : {}) }, context)
   }
 }
 
+/** Where a player gets a film or a sound of the deck; null when the deck has no such part. */
+export function playedMediaUrl(opened: OpenedPptx, mediaRef: string, mime: string): string | null {
+  const part = opened.archive.entries.part(mediaRef)
+  return part ? mediaUrl(opened, part, mime, { mediaRef, mime }) : null
+}
+
+export function playedMedia(url: string): { part: Part; mime: string } | null {
+  const source = mediaSources.get(url)
+  const part = source?.part.deref()
+  return part && source?.mime ? { part, mime: source.mime } : null
+}
+
+/** Lets so many run at a time; the others wait for their turn. */
+function inTurn(most: number): <T>(work: () => Promise<T>) => Promise<T> {
+  let running = 0
+  const waiting: Array<() => void> = []
+  return async (work) => {
+    if (running < most) running++
+    else await new Promise<void>((resolve) => waiting.push(resolve))
+    try {
+      return await work()
+    } finally {
+      const next = waiting.shift()
+      if (next) next()
+      else running--
+    }
+  }
+}
+
+/** A view asks for all the pictures of its deck at once, and they may be longer than memory */
+const pictureRead = inTurn(4)
+
 /** Display-only conversion; the original archive bytes are untouched for PPTX save. */
-export function readSlideMedia(url: string): { body: Uint8Array; mime: string } | null {
+export async function readSlideMedia(
+  url: string,
+): Promise<{ body: Uint8Array; mime: string } | null> {
   const source = mediaSources.get(url)
   const opened = source?.opened.deref()
-  const bytes = source?.bytes.deref()
-  if (!source || !opened || !bytes) return null
+  const part = source?.part.deref()
+  if (!source || !opened || !part) return null
+  let bytes: Uint8Array
+  try {
+    bytes = await pictureRead(() => loadPart(part))
+  } catch (error) {
+    console.warn('[slides] a picture cannot be read:', error)
+    return null
+  }
   let mime = displayMime(source.mediaRef, bytes)
   let body = bytes
   if (mime === 'image/tiff') {

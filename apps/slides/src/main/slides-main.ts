@@ -20,7 +20,7 @@ import {
 } from 'electron'
 import type { WebContents } from 'electron'
 import { execFile } from 'node:child_process'
-import { readFile, writeFile, mkdir, open } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, open, stat } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
@@ -99,6 +99,7 @@ import { matchesElementRef } from '@genoffice/pptx-engine/identity'
 import { buildPagePptx, parsePageSpec } from '@genoffice/pipelines/slides'
 import { fillMissingRunFonts, parseFontRoles } from './ai-default-fonts'
 import { sniffImageMime } from './media-mime'
+import { streamPart } from './media-stream'
 import {
   newPasteCascade,
   pageKey,
@@ -150,7 +151,6 @@ import {
   parseTheme,
   reparseDeck,
   savePptx,
-  savePptxToFile,
   commitSaved,
   builtinLayoutInfos,
   ensureBuiltinLayout,
@@ -162,8 +162,20 @@ import {
   type ElementClipboardItem,
   type OpenedPptx,
   type Paragraph,
+  type Part,
   type Slide,
 } from '@genoffice/pptx-engine'
+import {
+  closeFilesOf,
+  deckFileHash,
+  keepInMemory,
+  moveToSaved,
+  openPptxFile,
+  openRecoveryCopy,
+  savePptxToFile,
+  writeRecoveryCopy,
+  type SavedDeck,
+} from '@genoffice/pptx-engine/package-file'
 import {
   buildRenderSlide,
   EMU_PER_PX_96,
@@ -313,6 +325,8 @@ import {
   journalOps,
   makeMediaResolver,
   markMetaDirty,
+  playedMedia,
+  playedMediaUrl,
   pushHistory,
   rebuildSlide,
   readSlideMedia,
@@ -324,6 +338,7 @@ import {
   runtime,
   scheduleDeckBroadcast,
   scheduleHistoryNotify,
+  sessionParts,
   setActiveSlidesWebContents,
   sessions,
   openPasswordOf,
@@ -477,7 +492,7 @@ function trackSlidesWebContents(wc: WebContents): void {
   })
   wc.once('destroyed', () => {
     releaseSlidesRecovery(wc.id)
-    sessions.delete(wc.id)
+    showDeck(wc.id, undefined)
     pendingByWc.delete(wc.id)
     lastSlidePaste.delete(wc.id)
     closeSaveWaiters.get(wc.id)?.(false)
@@ -498,6 +513,40 @@ let elementClipboard: {
   token: string
   senderId: number
 } | null = null
+
+/** Every part of what was copied */
+function copiedParts(): Set<Part> {
+  const bundles = slideClipboard?.bundles ?? []
+  const chains = bundles.flatMap(({ chain }) => (chain ? [chain] : []))
+  const copied = [...bundles, ...chains, ...(elementClipboard?.items ?? [])]
+  return new Set(copied.flatMap(({ parts }) => Object.values(parts ?? {})))
+}
+
+/** Every part that an open deck or what was copied still needs */
+function keptParts(): Set<Part> {
+  const kept = copiedParts()
+  for (const session of new Set(sessions.values()))
+    for (const part of sessionParts(session)) kept.add(part)
+  return kept
+}
+
+/** The view shows this deck from now on, or none. The file of a large one is open all the time. */
+function showDeck(wcId: number, session: Session | undefined): void {
+  const before = sessions.get(wcId)
+  if (session) sessions.set(wcId, session)
+  else sessions.delete(wcId)
+  if (before && before !== session) closeFilesOf(sessionParts(before), keptParts())
+}
+
+/** What was copied before may have been the last to need the file of a deck. */
+function copy(change: () => void): void {
+  const before = copiedParts()
+  change()
+  closeFilesOf(before, keptParts())
+}
+
+/** What the disk has of a deck. A deck is told by the directory of its package, not read for it. */
+const deckDiskState = (path: string, hash?: string) => recordDiskState(path, hash, deckFileHash)
 
 /** Shell hook: a view opened a file (including ⌘O inside a tab) — used to update tab titles and de-duplicate paths */
 let slidesOpenedHook: ((wc: WebContents, path: string) => void) | null = null
@@ -560,7 +609,7 @@ export async function saveSessionDeckTo(session: Session, filePath: string): Pro
   await writeDeckFile(session, filePath)
   followTemplateSelection(session, session.path, filePath)
   session.path = filePath
-  session.diskState = (await recordDiskState(filePath)) ?? undefined
+  session.diskState = (await deckDiskState(filePath)) ?? undefined
   await pushRecent(filePath)
   syncAttachedPaths(session, filePath)
   commitSaved(session.opened)
@@ -779,13 +828,15 @@ async function writeSessionCopy(session: Session, ignoreBackoff: boolean): Promi
   }
   try {
     // a plain deck streams to a temp file in the copy folder, as a save does,
-    // instead of assembling the whole package in memory every 30s; a password
-    // deck has to be encrypted as one buffer (its plaintext never hits the disk)
+    // instead of assembling the whole package in memory every 30s, and leaves
+    // out the pictures and films that a large deck still has in its own file;
+    // a password deck has to be encrypted as one buffer (its plaintext never
+    // hits the disk)
     const result =
       password === null
         ? await recoveryStore.writeCopyStreamed(
             identity,
-            (tempPath) => savePptxToFile(session.opened, tempPath),
+            (tempPath) => writeRecoveryCopy(session.opened, tempPath, session.path || undefined),
             options,
           )
         : await recoveryStore.writeCopy(
@@ -976,7 +1027,7 @@ const openDecisionByWc = new Map<number, RecoveryOpenFileRequest>()
 const pendingUntitledCopyByWc = new Map<number, Promise<void>>()
 
 /**
- * The bytes to open for `path`: the original, or its recovery copy. A copy
+ * The recovery copy to open instead of `path`, or null for the original. A copy
  * whose question is open is asked about first (the shared per-file prompt:
  * the deck's name, Esc restores, a line when the file is newer); "restore"
  * chosen in the launch list, or the shell's decision for a restored tab,
@@ -984,21 +1035,19 @@ const pendingUntitledCopyByWc = new Map<number, Promise<void>>()
  * opens unsaved; only a save writes the original. A headless export never
  * asks and opens the file.
  */
-async function recoveredOpenBytes(
+async function chosenRecoveryCopy(
   wcId: number,
   path: string,
-  original: Uint8Array,
   password?: string,
-): Promise<{ bytes: Uint8Array; recovered: boolean }> {
-  const keep = { bytes: original, recovered: false }
-  if (isHeadlessMode()) return keep
+): Promise<Buffer | null> {
+  if (isHeadlessMode()) return null
   const identity = fileRecoveryId(path)
   const forced = openDecisionByWc.get(wcId)
   const decided = forced !== undefined && resolve(forced.filePath) === resolve(path)
   if (decided) openDecisionByWc.delete(wcId)
   let copy: Buffer | null = null
   if (decided) {
-    if (forced.decision === 'original') return keep
+    if (forced.decision === 'original') return null
     copy = await recoveryStore.readCopy(identity)
     if (copy) recoveryStore.markCopyLoaded(identity)
   } else {
@@ -1011,18 +1060,33 @@ async function recoveredOpenBytes(
     })
     if (answer.action === 'restore') copy = answer.bytes
   }
-  if (!copy) return keep
   // an encrypted deck's copy is encrypted with the same password (a copy the
   // current password cannot open is left alone, not opened)
-  if (isEncryptedOoxml(copy)) {
-    if (password === undefined) return copyNotOpened(identity, keep)
+  if (copy && isEncryptedOoxml(copy)) {
+    if (password === undefined) return copyNotOpened(identity, null)
     try {
-      return { bytes: new Uint8Array(await decryptOfficeFile(copy, password)), recovered: true }
+      return await decryptOfficeFile(copy, password)
     } catch {
-      return copyNotOpened(identity, keep)
+      return copyNotOpened(identity, null)
     }
   }
-  return { bytes: new Uint8Array(copy), recovered: true }
+  return copy
+}
+
+/** Opens a recovery copy. The pictures and films of a large deck are not in it but in the deck. */
+async function openDeckCopy(copy: Buffer, deck?: string): Promise<OpenedPptx> {
+  const { opened, missing } = await openRecoveryCopy(copy, deck)
+  if (missing) {
+    const parent = dialogParent()
+    const options = {
+      type: 'warning' as const,
+      buttons: [tm('legacyPptOk')],
+      message: tm('copyPartsMissingTitle'),
+      detail: tm('copyPartsMissingBody', { n: missing }),
+    }
+    void (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options))
+  }
+  return opened
 }
 
 /**
@@ -1088,6 +1152,7 @@ async function queueUntitledCopy(
     askPathOnFirstSave: true,
     suggestedName: request.saveAsDefaultPath ?? `${title || tm('untitledDeck')}.pptx`,
     recoveryId,
+    recoveredFrom: request.saveAsDefaultPath,
     password,
   })
 }
@@ -1234,21 +1299,21 @@ async function writeDeckFile(
     if (snapshot.change !== null) {
       protectionWrites.add(session)
       try {
-        const targetState = sourcePath === filePath ? null : await recordDiskState(filePath)
+        const targetState = sourcePath === filePath ? null : await deckDiskState(filePath)
         const data = deckFileBytes(await savePptx(session.opened), snapshot.password)
         await atomicWriteVia(filePath, (tmp) => writeFile(tmp, data, { mode: 0o600 }), {
           requireRename: true,
           beforeReplace: async () => {
             if (
               sourcePath &&
-              (!sourceHash || (await recordDiskState(sourcePath))?.hash !== sourceHash)
+              (!sourceHash || (await deckDiskState(sourcePath))?.hash !== sourceHash)
             ) {
               throw new Error(
                 'The presentation changed on disk. Reopen it before changing its password.',
               )
             }
             if (sourcePath !== filePath) {
-              const current = await recordDiskState(filePath)
+              const current = await deckDiskState(filePath)
               if ((current?.hash ?? null) !== (targetState?.hash ?? null)) {
                 throw new Error('The save destination changed on disk')
               }
@@ -1267,6 +1332,7 @@ async function writeDeckFile(
               }
             }
             copyMarks.delete(session)
+            keepInMemory(filePath, keptParts())
           },
         })
         state.commit(snapshot)
@@ -1285,13 +1351,21 @@ async function writeDeckFile(
       // savePptxToFile truncates the path it streams into, so the deck goes out
       // through a sibling temp renamed over `filePath` once the stream finished:
       // a save that dies mid-way leaves the previous deck on disk (genoffice#2123)
-      await atomicWriteVia(filePath, (tmp) => savePptxToFile(session.opened, tmp))
+      let saved: SavedDeck
+      let written: string
+      await atomicWriteVia(
+        filePath,
+        async (tmp) => {
+          written = tmp
+          saved = await savePptxToFile(session.opened, tmp)
+        },
+        { beforeReplace: () => moveToSaved(saved, written, filePath, keptParts()) },
+      )
       return
     }
-    await atomicWriteFile(
-      filePath,
-      deckFileBytes(await savePptx(session.opened), snapshot.password),
-    )
+    const bytes = deckFileBytes(await savePptx(session.opened), snapshot.password)
+    keepInMemory(filePath, keptParts())
+    await atomicWriteFile(filePath, bytes)
   })
 }
 
@@ -1346,7 +1420,7 @@ async function openAndBuild(
     if (id === wc.id || !existing.path || resolve(existing.path) !== wanted) continue
     // the deck is already open: its live content wins over any recovery decision
     openDecisionByWc.delete(wc.id)
-    sessions.set(wc.id, existing)
+    showDeck(wc.id, existing)
     scheduleHistoryNotify(existing)
     await pushRecent(path)
     slidesOpenedHook?.(wc, path)
@@ -1358,30 +1432,28 @@ async function openAndBuild(
       ...(existing.openPassword?.status.protected ? { encrypted: true } : {}),
     }
   }
-  const raw = unlocked?.bytes ?? (await readFile(path))
-  // the split-view save guard's baseline: the file's disk state as this copy
-  // read it (hashed in parallel; the parse below takes far longer)
-  const diskStatePromise = recordDiskState(path, unlocked ? undefined : raw)
-  // a 0-byte .pptx is an empty deck, not a corrupt one: open the blank template
-  // under the file's own path so Save writes back to it
-  const { bytes, recovered } = await recoveredOpenBytes(
-    wc.id,
-    path,
-    raw.length === 0 ? await createBlankPptx({ lang: uiLangTag() }) : new Uint8Array(raw),
-    unlocked?.password,
-  )
+  const { size: length } = await stat(path)
+  const copy = await chosenRecoveryCopy(wc.id, path, unlocked?.password)
+  const recovered = copy !== null
   await shapedMetricsReady() // Lay out only after complex-script shaped metrics are ready, avoiding an init race falling back to estimation
   let opened: OpenedPptx
   try {
-    opened = await openPptx(bytes)
+    if (copy) opened = await openDeckCopy(copy, path)
+    else if (unlocked) opened = await openPptx(unlocked.bytes)
+    // a 0-byte .pptx is an empty deck, not a corrupt one: open the blank template
+    // under the file's own path so Save writes back to it
+    else if (length === 0) opened = await openPptx(await createBlankPptx({ lang: uiLangTag() }))
+    else opened = await openPptxFile(path)
   } catch (error) {
     // an unreadable copy: the open fails as before, and the copy is no tab's
     if (recovered) copyNotOpened(fileRecoveryId(path), undefined)
     throw error
   }
   adoptEmbeddedFonts(opened)
-  const diskState = await diskStatePromise
-  sessions.set(wc.id, {
+  // the split-view save guard's baseline: the file's disk state as this copy read it
+  const fromFile = !copy && !unlocked && length > 0
+  const diskState = await deckDiskState(path, fromFile ? opened.deck.originalHash : undefined)
+  showDeck(wc.id, {
     path,
     opened,
     fitWidthPx,
@@ -1706,8 +1778,10 @@ export function registerSlidesIpc(): void {
   // Screen recording: source dispatch for the renderer's navigator.mediaDevices.getDisplayMedia.
   // macOS prefers the system picker (with its permission flow), falling back to the first screen.
   void app.whenReady().then(() => {
-    electronSession.defaultSession.protocol.handle('genoffice-slide-media', (request) => {
-      const media = readSlideMedia(request.url)
+    electronSession.defaultSession.protocol.handle('genoffice-slide-media', async (request) => {
+      const played = playedMedia(request.url)
+      if (played) return streamPart(played.part, played.mime, request.headers.get('Range'))
+      const media = await readSlideMedia(request.url)
       if (!media) return new Response(null, { status: 404 })
       return new Response(media.body as BodyInit, {
         headers: {
@@ -1872,7 +1946,7 @@ export function registerSlidesIpc(): void {
       return result
     }
     // A new tab that starts with a given deck (a conversion's result, T17): taken once, unsaved
-    const seeded = await openSlidesSeed(e.sender, fitWidthPx, deckDefaultFont)
+    const seeded = await openSlidesSeed(e.sender, fitWidthPx, deckDefaultFont, openDeckCopy)
     if (seeded) {
       // a restored recovery copy: its content now lives in this tab
       const restored = sessions.get(e.sender.id)
@@ -2515,9 +2589,9 @@ export function registerSlidesIpc(): void {
         inheritTemplateSelection(old, replaceSession)
         // the same tab's document: an untitled deck keeps its recovery slot
         if (old && !old.path && old.recoveryId) replaceSession.recoveryId = old.recoveryId
-        sessions.set(e.sender.id, replaceSession)
         // Re-point windows that shared the old session, or they diverge onto a dead deck
-        if (old) for (const id of attachedIds(old)) sessions.set(id, replaceSession)
+        for (const id of [e.sender.id, ...(old ? attachedIds(old) : [])])
+          showDeck(id, replaceSession)
         nameGeneratedDeck(replaceSession, deckName)
         scheduleDeckBroadcast(replaceSession)
         return {
@@ -2541,7 +2615,7 @@ export function registerSlidesIpc(): void {
       sessionShares.delete(e.sender.id)
       const shared = from === undefined ? undefined : sessions.get(from)
       if (shared) {
-        sessions.set(e.sender.id, shared)
+        showDeck(e.sender.id, shared)
         scheduleHistoryNotify(shared)
         return {
           path: shared.path,
@@ -2556,7 +2630,7 @@ export function registerSlidesIpc(): void {
         typeof v === 'number' && Number.isInteger(v) && v >= 914400 && v <= 51206400
       const s = size as { cx?: unknown; cy?: unknown } | undefined
       if (s && side(s.cx) && side(s.cy)) setSlideSize(opened, s.cx, s.cy)
-      sessions.set(e.sender.id, { path: '', opened, fitWidthPx, undoStack: [], redoStack: [] })
+      showDeck(e.sender.id, { path: '', opened, fitWidthPx, undoStack: [], redoStack: [] })
       scheduleHistoryNotify(sessions.get(e.sender.id)!)
       return {
         path: '',
@@ -3040,7 +3114,7 @@ export function registerSlidesIpc(): void {
       bundles.push(bundle)
     }
     const pngs = op.pngs?.length === bundles.length ? op.pngs : undefined
-    slideClipboard = { bundles, ...(pngs ? { pngs } : {}) }
+    copy(() => (slideClipboard = { bundles, ...(pngs ? { pngs } : {}) }))
     // Marker so plain ⌘V knows the latest copy was a slide (element copies / external copies overwrite it)
     clipboard.writeBuffer('io.genoffice.slides.slide', Buffer.from('1'))
     return true
@@ -4031,12 +4105,8 @@ export function registerSlidesIpc(): void {
       .map((el) => copyElementData(session.opened, slide, el))
     if (items.length) {
       const token = isElementClipboardToken(op.clipboardToken) ? op.clipboardToken : randomUUID()
-      elementClipboard = {
-        items,
-        cascade: newPasteCascade(op.cut ? null : pageKey(e.sender.id, op.slideIndex)),
-        token,
-        senderId: e.sender.id,
-      }
+      const cascade = newPasteCascade(op.cut ? null : pageKey(e.sender.id, op.slideIndex))
+      copy(() => (elementClipboard = { items, cascade, token, senderId: e.sender.id }))
       // Write our marker to the OS clipboard: an external copy overwrites it, so at paste time it tells whether internal or external is newer
       clipboard.writeBuffer(ELEMENT_CLIPBOARD_FORMAT, Buffer.from(token))
     }
@@ -4404,7 +4474,7 @@ export function registerSlidesIpc(): void {
     },
   )
 
-  // Double-click playback: read the media bytes of an audio/video element (embedded converts to dataUrl, external links return as-is)
+  // Double-click playback: where the player finds an audio/video element (external links return as-is)
   const AV_MIME: Record<string, string> = {
     mp4: 'video/mp4',
     m4v: 'video/mp4',
@@ -4430,14 +4500,10 @@ export function registerSlidesIpc(): void {
     ).media
     if (!media?.target) return null
     if (media.external) return { kind: media.kind, dataUrl: media.target }
-    const bytes = session.opened.archive.readBytes(media.target)
-    if (!bytes) return null
     const ext = media.target.split('.').pop()?.toLowerCase() ?? ''
     const mime = AV_MIME[ext] ?? (media.kind === 'video' ? 'video/mp4' : 'audio/mpeg')
-    return {
-      kind: media.kind,
-      dataUrl: `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`,
-    }
+    const url = playedMediaUrl(session.opened, media.target, mime)
+    return url && { kind: media.kind, dataUrl: url }
   })
 
   // Media recorded by the renderer (screen-recording webm) or dropped on the canvas: placed like an inserted file
@@ -4947,7 +5013,7 @@ export function registerSlidesIpc(): void {
       session.redoStack.length = 0
       restoreSnapshot(session, {
         slides: opened.deck.slides,
-        entries: new Map(opened.archive.entries),
+        entries: new Map(opened.archive.entries.parts()),
         size: { ...opened.deck.size },
         metaDirty: true,
       })
@@ -5076,7 +5142,7 @@ export function registerSlidesIpc(): void {
         slidesOpenedHook?.(e.sender, target)
       }
       // the saved bytes are the new baseline for the split-view guard
-      session.diskState = (await recordDiskState(session.path)) ?? undefined
+      session.diskState = (await deckDiskState(session.path)) ?? undefined
       recoveryCopiesSaved(session, previousPath)
       // Bake the saved patches back into the in-memory model (clears dirty, syncs
       // anchor.originalXml with disk) — a full reopen would re-read and unzip the
@@ -5124,7 +5190,7 @@ export function registerSlidesIpc(): void {
       followTemplateSelection(session, '', written)
       await pushRecent(written)
       slidesOpenedHook?.(e.sender, written)
-      session.diskState = (await recordDiskState(written)) ?? undefined
+      session.diskState = (await deckDiskState(written)) ?? undefined
       recoveryCopiesSaved(session, '')
       commitSaved(session.opened)
       if ((session.metaRev ?? 0) === metaRevAtSave) session.metaDirty = false
@@ -5169,7 +5235,7 @@ export function registerSlidesIpc(): void {
       await writeDeckFile(session, target, true)
       followTemplateSelection(session, session.path, target)
       session.path = target
-      session.diskState = (await recordDiskState(target)) ?? undefined
+      session.diskState = (await deckDiskState(target)) ?? undefined
       await pushRecent(target)
       syncAttachedPaths(session, target)
       commitSaved(session.opened)

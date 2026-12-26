@@ -18,6 +18,7 @@ import {
   wrapMathAnchor,
 } from './generate'
 import { creationIdXml, escapeXmlAttr, hasDefaultFor, maxRelationshipIdNumber } from './xml-utils'
+import { sameParts } from './parts'
 import { relsPathFor } from './zip'
 import type { OpenedPptx } from './index'
 import { cleanupDeletedElementResources } from './resource-cleanup'
@@ -581,12 +582,6 @@ export interface NewPictureOptions {
  * Returns the new relationship id and media path (shared by picture insertion /
  * shape picture fill).
  */
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.byteLength !== b.byteLength) return false
-  for (let i = 0; i < a.byteLength; i++) if (a[i] !== b[i]) return false
-  return true
-}
-
 export function addImageMediaAndRel(
   opened: OpenedPptx,
   slide: Slide,
@@ -603,11 +598,11 @@ export function addImageMediaAndRel(
   // number = current max + 1
   let maxNum = 0
   let mediaPath: string | undefined
-  for (const [path, existing] of archive.entries) {
+  for (const [path, existing] of archive.entries.parts()) {
     const m = /^ppt\/media\/image(\d+)\./.exec(path)
     if (!m) continue
     maxNum = Math.max(maxNum, Number(m[1]))
-    if (mediaPath === undefined && path.endsWith(`.${ext}`) && sameBytes(existing, bytes)) {
+    if (mediaPath === undefined && path.endsWith(`.${ext}`) && sameParts(existing, bytes)) {
       mediaPath = path
     }
   }

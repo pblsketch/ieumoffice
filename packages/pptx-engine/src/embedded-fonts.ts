@@ -8,6 +8,7 @@
  */
 import { XMLParser } from 'fast-xml-parser'
 import { mtxToSfnt } from './vendor/mtx'
+import { partBytes, type Part } from './parts'
 import { PackageArchive, resolveTarget } from './zip'
 import { asXmlNode, xmlArray } from './xml-utils'
 import type { GroupElement, Slide, SlideElement, TableElement, TextElement, TextRun } from './types'
@@ -17,8 +18,8 @@ export type EmbeddedFontStyle = 'regular' | 'bold' | 'italic' | 'boldItalic'
 export interface EmbeddedFontFace {
   typeface: string
   style: EmbeddedFontStyle
-  /** The part it is in; eotToSfnt takes the font out of it */
-  part: Uint8Array
+  /** The part it is in; eotToSfnt takes the font out of its bytes */
+  part: Part
 }
 
 const EOT_FLAG_COMPRESSED = 0x00000004 // TTEMBED_TTCOMPRESSED (MicroType Express)
@@ -229,14 +230,14 @@ export function sfntCmapLookup(sfnt: Uint8Array): ((cp: number) => boolean) | nu
 type Coverage = ((cp: number) => boolean) | null
 
 /** What the font in a part has glyphs for, by the part: a deck is saved many times */
-const coverages = new WeakMap<Uint8Array, { covers: Coverage }>()
+const coverages = new WeakMap<Part, { covers: Coverage }>()
 
 /** Whether an embedded font covers a character, one that was never asked of it included (see
  *  staleEmbeddedTypefaces); null when that cannot be told. */
-function coverageOf(part: Uint8Array): Coverage {
+function coverageOf(part: Part): Coverage {
   let known = coverages.get(part)
   if (!known) {
-    const sfnt = eotToSfnt(part)
+    const sfnt = eotToSfnt(partBytes(part))
     const has = sfnt && sfntCmapLookup(sfnt)
     const latinOnly = !!sfnt && !sfntServesEastAsian(sfnt)
     known = {
@@ -284,7 +285,7 @@ export function staleEmbeddedTypefaces(archive: PackageArchive, demand: GlyphDem
   const rels = archive.readRels('ppt/presentation.xml')
   const lookupFor = (relId: string): Coverage => {
     const rel = rels.get(relId)
-    const part = rel && archive.readBytes(resolveTarget('ppt/presentation.xml', rel.target))
+    const part = rel && archive.entries.part(resolveTarget('ppt/presentation.xml', rel.target))
     return part ? coverageOf(part) : null
   }
   const stale: string[] = []
@@ -417,7 +418,7 @@ export function listEmbeddedFonts(archive: PackageArchive): EmbeddedFontFace[] {
       if (relId == null) continue
       const rel = rels.get(String(relId))
       if (!rel) continue
-      const part = archive.readBytes(resolveTarget('ppt/presentation.xml', rel.target))
+      const part = archive.entries.part(resolveTarget('ppt/presentation.xml', rel.target))
       if (part) out.push({ typeface, style, part })
     }
   }
