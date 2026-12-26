@@ -12,6 +12,8 @@ import JSZip from 'jszip'
 import { rhwpWasmPath } from '@genoffice/file-parse'
 import { PseudonymVault } from '@genoffice/agent-core/pseudonym-vault'
 import { loadPdfium } from '../../../packages/pdf-structure/tests/helpers/fixtures'
+import { lostPagePdf } from '../../../packages/pdf2docx/tests/helpers/lost-page'
+import type { ConvertDocJobValue } from '../src/main/pdf-structure/protocol'
 import { finishPiiMask, type PiiEraseResult, type PiiFindResult } from '../../pdf/src/main/pii-mask'
 import { qpdfWasmPath } from '../../pdf/src/main/wasm-path'
 import { runStructureJob, type JobDeps } from '../src/main/pdf-structure/jobs'
@@ -383,6 +385,109 @@ describe('PDF tools v2 structure jobs', () => {
     )
     expect(encConvertRes).toMatchObject({ outPath: encDocxPath, pages: 1 })
     expect(existsSync(encDocxPath)).toBe(true)
+  })
+})
+
+describe('converting a PDF that has lost a page', () => {
+  const convert = async (pages?: number[]) => {
+    const outPath = join(dir, 'lost.docx')
+    const src = write(
+      'lost.pdf',
+      await lostPagePdf({ pages: ['Page one', 'Page two', 'Page three', 'Page four'], lost: [2] }),
+    )
+    const value = (await runStructureJob(
+      {
+        op: 'convertDoc',
+        source: { pdfPath: src, ...(pages ? { pages } : {}) },
+        format: 'docx',
+        outPath,
+      },
+      deps,
+      noProgress,
+    )) as ConvertDocJobValue
+    const zip = await JSZip.loadAsync(readFileSync(outPath))
+    const xml = await zip.file('word/document.xml')!.async('string')
+    return {
+      told: value.pageResults.map((r) => [r.page, r.status]),
+      warnings: value.warnings,
+      words: [...xml.matchAll(/Page (one|two|three|four)/g)].map((m) => m[1]),
+    }
+  }
+
+  it('leaves out that page and names it, for all pages and for chosen ones', async () => {
+    const whole = await convert()
+    expect(whole.words).toEqual(['one', 'three', 'four'])
+    expect(whole.told).toEqual([
+      [1, 'ok'],
+      [2, 'lost'],
+      [3, 'ok'],
+      [4, 'ok'],
+    ])
+    const some = await convert([2, 3])
+    expect(some.words).toEqual(['three'])
+    expect(some.told).toEqual([
+      [2, 'lost'],
+      [3, 'ok'],
+    ])
+    expect(some.warnings).toContain('page 2: missing from the file, left out')
+  })
+
+  it('names it in the results of Markdown and EPUB too', async () => {
+    const src = write('lost.pdf', await lostPagePdf({ pages: ['One', 'Two', 'Three'], lost: [2] }))
+    const source = { pdfPath: src }
+    const md = await runStructureJob(
+      { op: 'markdown', source, outPath: join(dir, 'lost.md') },
+      deps,
+      noProgress,
+    )
+    const epub = await runStructureJob(
+      { op: 'epub', source, outPath: join(dir, 'lost.epub'), epub: { title: 'Lost' } },
+      deps,
+      noProgress,
+    )
+    const told = { warnings: [expect.objectContaining({ kind: 'pageLost', page: 2 })] }
+    expect(md).toMatchObject(told)
+    expect(epub).toMatchObject(told)
+    expect(readFileSync(join(dir, 'lost.md'), 'utf8')).toMatch(/One\s+Three/)
+  })
+
+  it('takes the chosen page, not the one after it', async () => {
+    const some = await convert([3])
+    expect(some.words).toEqual(['three'])
+    expect(some.told).toEqual([[3, 'ok']])
+  })
+
+  it('takes the chosen page of a PDF with a password, too', async () => {
+    const texts = ['Page one', 'Page two', 'Page three', 'Page four']
+    const open = write('open.pdf', await lostPagePdf({ pages: texts, lost: [] }))
+    const locked = await runTool('encrypt', open, { password: 'abcd' })
+    // page 2 is lost after the file was locked: its line in the table of objects says "free"
+    const text = Buffer.from(locked).toString('latin1')
+    const second = Number(/\/Kids \[ *\d+ 0 R (\d+) 0 R/.exec(text)![1])
+    const line = text.indexOf('\n', text.lastIndexOf('\nxref\n') + 6) + 1 + second * 20
+    const broken = `${text.slice(0, line)}0000000000 65535 f${text.slice(line + 18)}`
+    const pdfPath = write('locked.pdf', new Uint8Array(Buffer.from(broken, 'latin1')))
+    const outPath = join(dir, 'locked.docx')
+    const wordsOf = async (pages: number[]) => {
+      const source = { pdfPath, password: 'abcd', pages }
+      const { pageResults } = (await runStructureJob(
+        { op: 'convertDoc', source, format: 'docx', outPath },
+        deps,
+        noProgress,
+      )) as ConvertDocJobValue
+      const zip = await JSZip.loadAsync(readFileSync(outPath))
+      const xml = await zip.file('word/document.xml')!.async('string')
+      return [
+        ...pageResults.map((r) => `${r.page} ${r.status}`),
+        ...[...xml.matchAll(/Page (one|two|three|four)/g)].map((m) => m[1]),
+      ]
+    }
+    expect(await wordsOf([3])).toEqual(['3 ok', 'three'])
+    expect(await wordsOf([1, 2, 4])).toEqual(['1 ok', '2 lost', '4 ok', 'one', 'four'])
+  })
+
+  it('fails when nothing but lost pages is chosen', async () => {
+    await expect(convert([2])).rejects.toThrow('corrupt')
   })
 })
 

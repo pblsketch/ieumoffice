@@ -371,6 +371,7 @@ type Outcome =
       batch?: PdfBatchItemOutcome[]
       oversizedPages?: number[]
       lockedKept?: number
+      pageNotes?: string[]
     }
   | { kind: 'canceled'; savedCount: number }
   | { kind: 'error'; message: string }
@@ -733,6 +734,7 @@ export function PdfToolsWindow({ lang }: { lang: Lang }) {
           ...(result.batch ? { batch: result.batch } : {}),
           ...(result.oversizedPages?.length ? { oversizedPages: result.oversizedPages } : {}),
           ...(result.lockedKept ? { lockedKept: result.lockedKept } : {}),
+          ...(result.pageNotes ? { pageNotes: result.pageNotes } : {}),
         })
         // a password the file now has, or had, is not kept on screen once it is used
         setOptions((prev) => ({
@@ -1696,6 +1698,11 @@ function ToolPanel(p: ToolPanelProps) {
                 : ''}
               {done.lockedKept ? ` ${t('annotsLockedKept', { n: done.lockedKept })}` : ''}
             </span>
+            {done.pageNotes?.map((note) => (
+              <span key={note} className="pt-done-sub">
+                {note}
+              </span>
+            ))}
             {done.notice === 'unlocked-unencrypted' && (
               <span className="pt-done-sub">{t('noticeUnlockedUnencrypted')}</span>
             )}

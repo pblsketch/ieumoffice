@@ -13,6 +13,7 @@ import {
   popGraphicsState,
   pushGraphicsState,
 } from 'pdf-lib'
+import { pageSeats, pagesThere, seatedPages } from './page-seats'
 
 export interface OverlayOptions {
   /** draw under the page's own content (true) or over it */
@@ -65,13 +66,15 @@ export async function overlayPdfBytes(
 ): Promise<Uint8Array> {
   const out = await PDFDocument.load(doc, { updateMetadata: false })
   const bg = await PDFDocument.load(background, { updateMetadata: false })
-  const source = bg.getPage(options.backgroundPage)
+  const [backgroundPage] = seatedPages(pageSeats(bg), [options.backgroundPage])
+  const source = bg.getPage(backgroundPage!)
   // a page with no content draws nothing (and pdf-lib cannot embed it)
   if (!source.node.Contents()) return out.save({ useObjectStreams: false })
-  const [form] = await out.embedPdf(bg, [options.backgroundPage])
+  const [form] = await out.embedPdf(bg, [backgroundPage!])
   if (!form) throw new Error('no such background page')
   const count = out.getPageCount()
-  const targets = (options.pages ?? out.getPageIndices()).filter((i) => i >= 0 && i < count)
+  const chosen = options.pages ? pagesThere(pageSeats(out), options.pages) : out.getPageIndices()
+  const targets = chosen.filter((i) => i >= 0 && i < count)
   for (const index of new Set(targets)) {
     const page = out.getPage(index)
     const name = page.node.newXObject('Background', form.ref)

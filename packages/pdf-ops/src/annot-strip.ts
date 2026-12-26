@@ -10,6 +10,7 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRef, PDFStream } from 'pdf-lib'
 import type { PDFContext, PDFObject } from 'pdf-lib'
 import { isLockedAnnot } from './locked-annot'
+import { pageSeats, pagesThere } from './page-seats'
 
 export const ANNOT_KINDS = [
   'comments',
@@ -114,7 +115,9 @@ export async function stripAnnotsBytes(
   const { context } = doc
   const kinds = new Set(options.kinds)
   const pages = doc.getPages()
-  const wanted = new Set(options.pages ?? pages.map((_, i) => i))
+  const wanted = new Set(
+    options.pages ? pagesThere(pageSeats(doc), options.pages) : pages.map((_, i) => i),
+  )
 
   interface Entry {
     page: number

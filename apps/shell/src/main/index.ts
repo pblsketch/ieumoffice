@@ -756,6 +756,7 @@ import {
   configurePdfToolsWindow,
   openPdfToolsWithFile,
 } from './pdf-tools/pdf-tools-window'
+import { pageNotes, withLostPages, type PageNotice } from './pdf-page-notes'
 import {
   closeFilePanelQuickLook,
   configureQuickLookWindow,
@@ -1653,6 +1654,8 @@ const tMain = createI18n({
     pdfDocxLocalScannedDetail: '本地转换已按图片保真导出各页，未能识别出可编辑的文本。',
     pdfDocxLocalDegradedMsg: '部分页面已按图片导出',
     pdfDocxLocalDegradedDetail: '第 {pages} 页版面无法可靠重建，已按整页图片保真导出。',
+    pdfPagesLostMsg: '部分页面未包含在结果中',
+    pdfPagesLostDetail: '第 {pages} 页在 PDF 文件中缺失，因此未包含在结果中。',
     pdfDocxLocalOcrMsg: '扫描页已转换为可编辑文本',
     pdfDocxLocalOcrDetail:
       '第 {pages} 页为扫描件，已通过本地 OCR 识别为可编辑文字，建议校对识别结果。',
@@ -1838,6 +1841,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Some pages were exported as images',
     pdfDocxLocalDegradedDetail:
       'Page(s) {pages} could not be reliably reconstructed and were exported as full-page images.',
+    pdfPagesLostMsg: 'Some pages were left out',
+    pdfPagesLostDetail: 'Page(s) {pages} are missing from the PDF file itself and were left out.',
     pdfDocxLocalOcrMsg: 'Scanned pages converted to editable text',
     pdfDocxLocalOcrDetail:
       'Page(s) {pages} were scans; their text was recovered with on-device OCR. Please proofread the result.',
@@ -2027,6 +2032,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Một số trang được xuất dưới dạng hình ảnh',
     pdfDocxLocalDegradedDetail:
       '(Các) trang {pages} không thể tái cấu trúc đáng tin cậy và đã được xuất dưới dạng hình ảnh toàn trang.',
+    pdfPagesLostMsg: 'Một số trang đã bị bỏ qua',
+    pdfPagesLostDetail: '(Các) trang {pages} không có trong chính tệp PDF nên đã bị bỏ qua.',
     pdfDocxLocalOcrMsg: 'Các trang quét đã được chuyển đổi thành văn bản có thể chỉnh sửa',
     pdfDocxLocalOcrDetail:
       '(Các) trang {pages} là bản quét; văn bản của chúng đã được phục hồi bằng OCR trên thiết bị. Vui lòng kiểm tra lại kết quả.',
@@ -2216,6 +2223,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Bazı sayfalar görüntü olarak dışa aktarıldı',
     pdfDocxLocalDegradedDetail:
       '{pages} sayfası güvenilir şekilde yeniden oluşturulamadı ve tam sayfa görüntü olarak dışa aktarıldı.',
+    pdfPagesLostMsg: 'Bazı sayfalar sonuçta yer almıyor',
+    pdfPagesLostDetail: '{pages} sayfası PDF dosyasının içinde bulunmadığı için sonuca eklenmedi.',
     pdfDocxLocalOcrMsg: 'Taranmış sayfalar düzenlenebilir metne dönüştürüldü',
     pdfDocxLocalOcrDetail:
       '{pages} sayfası tarama idi; metinleri cihaz üzerinde OCR ile geri kazanıldı. Lütfen sonucu gözden geçirin.',
@@ -2405,6 +2414,9 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: '一部のページを画像として書き出しました',
     pdfDocxLocalDegradedDetail:
       'ページ {pages} はレイアウトを正確に再構築できなかったため、ページ全体を画像として書き出しました。',
+    pdfPagesLostMsg: '一部のページが含まれていません',
+    pdfPagesLostDetail:
+      'ページ {pages} は PDF ファイル内に存在しないため、結果に含まれていません。',
     pdfDocxLocalOcrMsg: 'スキャンページを編集可能なテキストに変換しました',
     pdfDocxLocalOcrDetail:
       'ページ {pages} はスキャン画像のため、ローカル OCR でテキストを復元しました。内容の確認をおすすめします。',
@@ -2595,6 +2607,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: '일부 페이지가 이미지로 내보내졌습니다',
     pdfDocxLocalDegradedDetail:
       '{pages}쪽은 레이아웃을 안정적으로 재구성할 수 없어 전체 페이지 이미지로 내보냈습니다.',
+    pdfPagesLostMsg: '빠진 쪽이 있습니다',
+    pdfPagesLostDetail: '{pages}쪽은 PDF 파일 안에 없어서 결과에서 빠졌습니다.',
     pdfDocxLocalOcrMsg: '스캔 페이지를 편집 가능한 텍스트로 변환했습니다',
     pdfDocxLocalOcrDetail:
       '{pages}페이지는 스캔 이미지로, 로컬 OCR로 텍스트를 복원했습니다. 결과를 검토해 주세요.',
@@ -2783,6 +2797,9 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Certaines pages ont été exportées en images',
     pdfDocxLocalDegradedDetail:
       "Les pages {pages} n'ont pas pu être reconstruites de manière fiable et ont été exportées en images pleine page.",
+    pdfPagesLostMsg: 'Certaines pages ont été omises',
+    pdfPagesLostDetail:
+      'Les pages {pages} sont absentes du fichier PDF lui-même et ont été omises.',
     pdfDocxLocalOcrMsg: 'Pages numérisées converties en texte modifiable',
     pdfDocxLocalOcrDetail:
       'Les pages {pages} étaient des numérisations ; leur texte a été restitué par OCR local. Veuillez relire le résultat.',
@@ -2976,6 +2993,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Einige Seiten wurden als Bilder exportiert',
     pdfDocxLocalDegradedDetail:
       'Seite(n) {pages} konnten nicht zuverlässig rekonstruiert werden und wurden als ganzseitige Bilder exportiert.',
+    pdfPagesLostMsg: 'Einige Seiten wurden ausgelassen',
+    pdfPagesLostDetail: 'Seite(n) {pages} fehlen in der PDF-Datei selbst und wurden ausgelassen.',
     pdfDocxLocalOcrMsg: 'Gescannte Seiten in bearbeitbaren Text umgewandelt',
     pdfDocxLocalOcrDetail:
       'Seite(n) {pages} waren Scans; der Text wurde per lokaler OCR wiederhergestellt. Bitte prüfen Sie das Ergebnis.',
@@ -3167,6 +3186,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Algunas páginas se exportaron como imágenes',
     pdfDocxLocalDegradedDetail:
       'Las páginas {pages} no se pudieron reconstruir de forma fiable y se exportaron como imágenes de página completa.',
+    pdfPagesLostMsg: 'Se han omitido algunas páginas',
+    pdfPagesLostDetail: 'Las páginas {pages} faltan en el propio archivo PDF y se han omitido.',
     pdfDocxLocalOcrMsg: 'Páginas escaneadas convertidas en texto editable',
     pdfDocxLocalOcrDetail:
       'Las páginas {pages} eran escaneos; su texto se recuperó con OCR local. Revise el resultado.',
@@ -3356,6 +3377,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'บางหน้าถูกส่งออกเป็นรูปภาพ',
     pdfDocxLocalDegradedDetail:
       'หน้า {pages} ไม่สามารถสร้างเลย์เอาต์ใหม่ได้อย่างน่าเชื่อถือ จึงส่งออกเป็นรูปภาพทั้งหน้า',
+    pdfPagesLostMsg: 'บางหน้าไม่อยู่ในผลลัพธ์',
+    pdfPagesLostDetail: 'หน้า {pages} ไม่มีอยู่ในไฟล์ PDF จึงไม่รวมอยู่ในผลลัพธ์',
     pdfDocxLocalOcrMsg: 'แปลงหน้าสแกนเป็นข้อความที่แก้ไขได้แล้ว',
     pdfDocxLocalOcrDetail:
       'หน้า {pages} เป็นภาพสแกน ระบบกู้คืนข้อความด้วย OCR ในเครื่องแล้ว โปรดตรวจทานผลลัพธ์',
@@ -3544,6 +3567,9 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Beberapa halaman diekspor sebagai gambar',
     pdfDocxLocalDegradedDetail:
       'Halaman {pages} tidak dapat direkonstruksi dengan andal dan diekspor sebagai gambar satu halaman penuh.',
+    pdfPagesLostMsg: 'Beberapa halaman tidak disertakan',
+    pdfPagesLostDetail:
+      'Halaman {pages} tidak ada di dalam file PDF itu sendiri sehingga tidak disertakan.',
     pdfDocxLocalOcrMsg: 'Halaman pindaian diubah menjadi teks yang dapat diedit',
     pdfDocxLocalOcrDetail:
       'Halaman {pages} adalah hasil pindaian; teksnya dipulihkan dengan OCR lokal. Harap periksa hasilnya.',
@@ -3735,6 +3761,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Некоторые страницы экспортированы как изображения',
     pdfDocxLocalDegradedDetail:
       'Страницы {pages} не удалось надёжно реконструировать; они экспортированы как полностраничные изображения.',
+    pdfPagesLostMsg: 'Некоторые страницы пропущены',
+    pdfPagesLostDetail: 'Страницы {pages} отсутствуют в самом PDF-файле и поэтому пропущены.',
     pdfDocxLocalOcrMsg: 'Отсканированные страницы преобразованы в редактируемый текст',
     pdfDocxLocalOcrDetail:
       'Страницы {pages} были сканами; текст восстановлен локальным OCR. Проверьте результат.',
@@ -3923,6 +3951,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'تم تصدير بعض الصفحات كصور',
     pdfDocxLocalDegradedDetail:
       'تعذّرت إعادة بناء الصفحات {pages} بشكل موثوق، وتم تصديرها كصور لكامل الصفحة.',
+    pdfPagesLostMsg: 'لم تُضمَّن بعض الصفحات',
+    pdfPagesLostDetail: 'الصفحات {pages} غير موجودة في ملف PDF نفسه، ولذلك لم تُضمَّن في النتيجة.',
     pdfDocxLocalOcrMsg: 'تم تحويل الصفحات الممسوحة ضوئيًا إلى نص قابل للتحرير',
     pdfDocxLocalOcrDetail:
       'الصفحات {pages} كانت صورًا ممسوحة؛ تم استرداد النص عبر OCR المحلي. يُرجى مراجعة النتيجة.',
@@ -4111,6 +4141,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Algumas páginas foram exportadas como imagens',
     pdfDocxLocalDegradedDetail:
       'As páginas {pages} não puderam ser reconstruídas de forma confiável e foram exportadas como imagens de página inteira.',
+    pdfPagesLostMsg: 'Algumas páginas foram omitidas',
+    pdfPagesLostDetail: 'As páginas {pages} não existem no próprio arquivo PDF e foram omitidas.',
     pdfDocxLocalOcrMsg: 'Páginas digitalizadas convertidas em texto editável',
     pdfDocxLocalOcrDetail:
       'As páginas {pages} eram digitalizações; o texto foi recuperado com OCR local. Revise o resultado.',
@@ -4302,6 +4334,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Alcune pagine sono state esportate come immagini',
     pdfDocxLocalDegradedDetail:
       'Non è stato possibile ricostruire in modo affidabile le pagine {pages}; sono state esportate come immagini a pagina intera.',
+    pdfPagesLostMsg: 'Alcune pagine sono state omesse',
+    pdfPagesLostDetail: 'Le pagine {pages} mancano nel file PDF stesso e sono state omesse.',
     pdfDocxLocalOcrMsg: 'Pagine scansionate convertite in testo modificabile',
     pdfDocxLocalOcrDetail:
       'Le pagine {pages} erano scansioni; il testo è stato recuperato con OCR locale. Si consiglia di rileggere il risultato.',
@@ -4492,6 +4526,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Niektóre strony wyeksportowano jako obrazy',
     pdfDocxLocalDegradedDetail:
       'Stron {pages} nie udało się wiarygodnie odtworzyć; wyeksportowano je jako obrazy całych stron.',
+    pdfPagesLostMsg: 'Niektóre strony zostały pominięte',
+    pdfPagesLostDetail: 'Stron {pages} nie ma w samym pliku PDF, dlatego zostały pominięte.',
     pdfDocxLocalOcrMsg: 'Zeskanowane strony przekonwertowano na edytowalny tekst',
     pdfDocxLocalOcrDetail:
       'Strony {pages} były skanami; tekst odzyskano lokalnym OCR. Sprawdź wynik.',
@@ -4682,6 +4718,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Některé stránky byly exportovány jako obrázky',
     pdfDocxLocalDegradedDetail:
       'Stránky {pages} nebylo možné spolehlivě rekonstruovat a byly exportovány jako celostránkové obrázky.',
+    pdfPagesLostMsg: 'Některé stránky byly vynechány',
+    pdfPagesLostDetail: 'Stránky {pages} v samotném souboru PDF chybí, a proto byly vynechány.',
     pdfDocxLocalOcrMsg: 'Naskenované stránky převedeny na upravitelný text',
     pdfDocxLocalOcrDetail:
       'Stránky {pages} byly skeny; jejich text byl obnoven pomocí OCR v zařízení. Výsledek si prosím zkontrolujte.',
@@ -4871,6 +4909,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: "Sommige pagina's zijn als afbeeldingen geëxporteerd",
     pdfDocxLocalDegradedDetail:
       "Pagina's {pages} konden niet betrouwbaar worden gereconstrueerd en zijn als paginagrote afbeeldingen geëxporteerd.",
+    pdfPagesLostMsg: "Sommige pagina's zijn weggelaten",
+    pdfPagesLostDetail: "Pagina's {pages} ontbreken in het PDF-bestand zelf en zijn weggelaten.",
     pdfDocxLocalOcrMsg: 'Gescande pagina’s omgezet naar bewerkbare tekst',
     pdfDocxLocalOcrDetail:
       'Pagina(’s) {pages} waren scans; de tekst is hersteld met lokale OCR. Controleer het resultaat.',
@@ -5062,6 +5102,9 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'Sesetengah halaman dieksport sebagai imej',
     pdfDocxLocalDegradedDetail:
       'Halaman {pages} tidak dapat dibina semula dengan pasti dan telah dieksport sebagai imej halaman penuh.',
+    pdfPagesLostMsg: 'Sesetengah halaman tidak disertakan',
+    pdfPagesLostDetail:
+      'Halaman {pages} tiada dalam fail PDF itu sendiri, jadi ia tidak disertakan.',
     pdfDocxLocalOcrMsg: 'Halaman imbasan ditukar kepada teks boleh edit',
     pdfDocxLocalOcrDetail:
       'Halaman {pages} ialah imbasan; teksnya dipulihkan dengan OCR setempat. Sila semak hasilnya.',
@@ -5249,6 +5292,8 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'חלק מהעמודים יוצאו כתמונות',
     pdfDocxLocalDegradedDetail:
       'לא ניתן היה לשחזר באופן אמין את עמודים {pages}, והם יוצאו כתמונות של עמוד מלא.',
+    pdfPagesLostMsg: 'חלק מהעמודים הושמטו',
+    pdfPagesLostDetail: 'עמודים {pages} חסרים בקובץ ה-PDF עצמו ולכן הושמטו.',
     pdfDocxLocalOcrMsg: 'עמודים סרוקים הומרו לטקסט הניתן לעריכה',
     pdfDocxLocalOcrDetail:
       'עמודים {pages} היו סריקות; הטקסט שוחזר באמצעות OCR מקומי. מומלץ להגיה את התוצאה.',
@@ -5437,6 +5482,9 @@ const tMain = createI18n({
     pdfDocxLocalDegradedMsg: 'कुछ पृष्ठ छवियों के रूप में निर्यात किए गए',
     pdfDocxLocalDegradedDetail:
       'पृष्ठ {pages} का लेआउट विश्वसनीय रूप से पुनर्निर्मित नहीं हो सका, इसलिए उन्हें पूर्ण-पृष्ठ छवियों के रूप में निर्यात किया गया।',
+    pdfPagesLostMsg: 'कुछ पृष्ठ शामिल नहीं किए गए',
+    pdfPagesLostDetail:
+      'पृष्ठ {pages} स्वयं PDF फ़ाइल में मौजूद नहीं हैं, इसलिए उन्हें शामिल नहीं किया गया।',
     pdfDocxLocalOcrMsg: 'स्कैन किए गए पृष्ठ संपादन योग्य टेक्स्ट में बदले गए',
     pdfDocxLocalOcrDetail:
       'पृष्ठ {pages} स्कैन थे; स्थानीय OCR से टेक्स्ट पुनर्प्राप्त किया गया। कृपया परिणाम जाँचें।',
@@ -5621,6 +5669,8 @@ const tMain = createI18n({
     pdfDocxLocalScannedDetail: '本機轉換已將各頁以圖片方式保真匯出，未能辨識出可編輯的文字。',
     pdfDocxLocalDegradedMsg: '部分頁面已以圖片匯出',
     pdfDocxLocalDegradedDetail: '第 {pages} 頁的版面無法可靠重建，已以整頁圖片保真匯出。',
+    pdfPagesLostMsg: '部分頁面未包含在結果中',
+    pdfPagesLostDetail: '第 {pages} 頁在 PDF 檔案中遺失，因此未包含在結果中。',
     pdfDocxLocalOcrMsg: '掃描頁已轉換為可編輯文字',
     pdfDocxLocalOcrDetail:
       '第 {pages} 頁為掃描件，已透過本機 OCR 辨識為可編輯文字，建議校對辨識結果。',
@@ -11346,38 +11396,37 @@ async function exportPdfAsDocxLocal(preset?: PdfExportPreset): Promise<void> {
     // user should proofread machine-read text), never the image-export notice
     const ocrPages = result.pageResults.filter((r) => r.status === 'ocr').map((r) => r.page)
     const imagePages = result.pageResults
-      .filter((r) => r.status !== 'ok' && r.status !== 'ocr')
+      .filter((r) => r.status !== 'ok' && r.status !== 'ocr' && r.status !== 'lost')
       .map((r) => r.page)
+    let notice: PageNotice | null = null
     if (result.scannedDocument) {
-      await dialog.showMessageBox(host, {
-        type: 'info',
+      notice = {
         message: tm('pdfDocxLocalScannedMsg'),
         detail: tm('pdfDocxLocalScannedDetail'),
-      })
+      }
     } else if (imagePages.length > 0 && ocrPages.length > 0) {
       // mixed documents surface BOTH facts in one dialog: which pages shipped
       // as images and which carry machine-read text the user should proofread
-      await dialog.showMessageBox(host, {
-        type: 'info',
+      notice = {
         message: tm('pdfDocxLocalDegradedMsg'),
         detail:
           tm('pdfDocxLocalDegradedDetail', { pages: imagePages.join(', ') }) +
           '\n\n' +
           tm('pdfDocxLocalOcrDetail', { pages: ocrPages.join(', ') }),
-      })
+      }
     } else if (imagePages.length > 0) {
-      await dialog.showMessageBox(host, {
-        type: 'info',
+      notice = {
         message: tm('pdfDocxLocalDegradedMsg'),
         detail: tm('pdfDocxLocalDegradedDetail', { pages: imagePages.join(', ') }),
-      })
+      }
     } else if (ocrPages.length > 0) {
-      await dialog.showMessageBox(host, {
-        type: 'info',
+      notice = {
         message: tm('pdfDocxLocalOcrMsg'),
         detail: tm('pdfDocxLocalOcrDetail', { pages: ocrPages.join(', ') }),
-      })
+      }
     }
+    notice = withLostPages(notice, result.pageResults, tm)
+    if (notice) await dialog.showMessageBox(host, { type: 'info', ...notice })
     openMadeDocument(picked.filePath)
   } catch (err) {
     if (host && !host.isDestroyed()) {
@@ -11490,20 +11539,23 @@ async function exportPdfAsPptxLocal(preset?: PdfExportPreset): Promise<void> {
 
     // degrade transparency (same split as the Word export): whole scan vs
     // individual image-fallback pages
-    const imagePages = result.pageResults.filter((r) => r.status !== 'ok').map((r) => r.page)
+    const imagePages = result.pageResults
+      .filter((r) => r.status !== 'ok' && r.status !== 'lost')
+      .map((r) => r.page)
+    let notice: PageNotice | null = null
     if (result.scannedDocument) {
-      await dialog.showMessageBox(host, {
-        type: 'info',
+      notice = {
         message: tm('pdfDocxLocalScannedMsg'),
         detail: tm('pdfPptxLocalScannedDetail'),
-      })
+      }
     } else if (imagePages.length > 0) {
-      await dialog.showMessageBox(host, {
-        type: 'info',
+      notice = {
         message: tm('pdfDocxLocalDegradedMsg'),
         detail: tm('pdfDocxLocalDegradedDetail', { pages: imagePages.join(', ') }),
-      })
+      }
     }
+    notice = withLostPages(notice, result.pageResults, tm)
+    if (notice) await dialog.showMessageBox(host, { type: 'info', ...notice })
     openMadeDocument(picked.filePath)
   } catch (err) {
     if (host && !host.isDestroyed()) {
@@ -11610,20 +11662,23 @@ async function exportPdfAsXlsxLocal(preset?: PdfExportPreset): Promise<void> {
 
     // degrade transparency: pages that could not become cells got a notice
     // row on their worksheet instead of an image (a spreadsheet has none)
-    const noticePages = result.pageResults.filter((r) => r.status !== 'ok').map((r) => r.page)
+    const noticePages = result.pageResults
+      .filter((r) => r.status !== 'ok' && r.status !== 'lost')
+      .map((r) => r.page)
+    let notice: PageNotice | null = null
     if (result.scannedDocument) {
-      await dialog.showMessageBox(host, {
-        type: 'info',
+      notice = {
         message: tm('pdfDocxLocalScannedMsg'),
         detail: tm('pdfXlsxLocalScannedDetail'),
-      })
+      }
     } else if (noticePages.length > 0) {
-      await dialog.showMessageBox(host, {
-        type: 'info',
+      notice = {
         message: tm('pdfXlsxLocalSkippedMsg'),
         detail: tm('pdfXlsxLocalSkippedDetail', { pages: noticePages.join(', ') }),
-      })
+      }
     }
+    notice = withLostPages(notice, result.pageResults, tm)
+    if (notice) await dialog.showMessageBox(host, { type: 'info', ...notice })
     openMadeDocument(picked.filePath)
   } catch (err) {
     if (host && !host.isDestroyed()) {
@@ -12493,6 +12548,7 @@ app.whenReady().then(async () => {
   configurePdfToolsWindow({
     parentWindow: () => shellWindow,
     lang: () => currentLang(),
+    pageNotes: (format, value) => pageNotes(format, value, tm),
     theme: () => currentTheme(),
     openResult: (path) => {
       revealShellWindow()

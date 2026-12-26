@@ -21,6 +21,7 @@ import {
   type FlattenPdfium,
 } from './annot-flatten'
 import { readPdfTextWith, type PdfTextPdfium } from './mirror-text'
+import { pageSeats, seatedPages } from './page-seats'
 import type { PageEngine } from './tools'
 
 /**
@@ -50,10 +51,11 @@ export async function mergePdfInOrder(
 /** Extract the given pages (original indices) into bytes of a new PDF, as extractPagesBytes does */
 export async function extractPdfPages(bytes: Uint8Array, pages: number[]): Promise<Uint8Array> {
   const src = await PDFDocument.load(bytes, { updateMetadata: false })
+  const seats = pageSeats(src)
   const out = await PDFDocument.create()
   // a repeated index is one page, as in extractPagesBytes
-  const valid = [...new Set(pages.filter((p) => p >= 0 && p < src.getPageCount()))]
-  const copied = await out.copyPages(src, valid)
+  const valid = [...new Set(pages.filter((p) => p >= 0 && p < seats.length))]
+  const copied = await out.copyPages(src, seatedPages(seats, valid))
   for (const p of copied) out.addPage(p)
   return out.save({ useObjectStreams: false })
 }

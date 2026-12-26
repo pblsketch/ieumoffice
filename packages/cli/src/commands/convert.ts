@@ -6,6 +6,7 @@ import { assertOptionValues, flagBool, flagString, type ParsedArgs } from '../ar
 import { csvToXlsx, sheetNameFromStem } from '../formats/csv'
 import { convertLegacyDoc } from '../formats/legacy-doc'
 import { convertLegacyPpt } from '../formats/legacy-ppt'
+import { formatPartPages } from '../../../pdf-ops/src/split-plan'
 import { convertPdf, type PdfTarget } from '../formats/pdf'
 import { convertLegacyWorkbook, convertToOds, sheetToCsv } from '../formats/xlsx'
 import { exportViaApp, type AppExportTarget } from '../formats/app-export'
@@ -509,6 +510,13 @@ async function pdfReflow(
       message:
         'every page is a picture without readable text, so the result holds page images only',
       suggestion: `read the pages with \`ieumoffice pdf ai-read ${basename(input)} --pages <list>\` first, then convert again`,
+    })
+  }
+  const lost = tree.pages.filter((p) => p.status === 'lost').map((p) => p.page)
+  if (lost.length > 0) {
+    ctx.warn({
+      code: 'pages_missing',
+      message: `the PDF file does not hold page(s) ${formatPartPages(lost).replaceAll(',', ', ')}, so they were left out`,
     })
   }
   const source = {
