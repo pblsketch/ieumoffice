@@ -56,6 +56,7 @@ import type {
   AgentTitleBox,
   AgentWhere,
 } from '../../../studio-plugin/agent-plugin.mjs'
+import type { FindCaption } from '../../../studio-plugin/find.mjs'
 import type { AgentBridge } from './agent-bridge'
 import type { OutlineStyleMap } from '../../../studio-plugin/outline.mjs'
 import type {
@@ -664,7 +665,7 @@ const TOOLS: HwpToolDef[] = [
     name: 'read_document',
     edits: false,
     description:
-      'Read the text of the open document in reading order, table cells included. Returns up to ' +
+      'Read the text of the open document in reading order, table cells and captions included. Returns up to ' +
       `${READ_PAGE_CHARS} characters from offset; call again with the next offset for a longer document.`,
     inputSchema: {
       type: 'object',
@@ -744,7 +745,7 @@ const TOOLS: HwpToolDef[] = [
     name: 'list_pictures',
     edits: false,
     description:
-      'List pictures in the body and table cells. Each entry gives the number to use with picture tools, its image type, page, table, nearby text and placement when available. List again after a picture is moved or deleted because the numbers may change.',
+      'List pictures in the body and table cells. Each entry gives the number to use with picture tools, its image type, page, table, caption, nearby text and placement when available. List again after a picture is moved or deleted because the numbers may change.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -1469,7 +1470,7 @@ const TOOLS: HwpToolDef[] = [
     name: 'list_tables',
     edits: false,
     description:
-      'List the tables of the document in reading order: number, rows and columns, the line of text above it, and its first cells. A table inside a cell of another table is listed too, with the number of that table.',
+      'List the tables in reading order: number, rows and columns, its caption, the line of text above it, and its first cells. A table inside a cell of another table is listed too, with the number of that table.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -2298,7 +2299,7 @@ const TOOLS: HwpToolDef[] = [
     name: 'find_in_document',
     edits: false,
     description:
-      'Search across body, tables (nested included), text boxes, footnotes and endnotes with optional regex, whole_word, case_sensitive, paragraph style or character format filters.',
+      'Search across body, tables (nested included), text boxes, footnotes and endnotes with optional regex, whole_word, case_sensitive, paragraph style or character format filters. Captions that match are named apart.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -3169,6 +3170,8 @@ function unusedNote(tool: HwpToolDef, { undeclared, facts }: PreparedInput): str
 
 const MAX_CUT_CELLS_NAMED = 10
 
+const MAX_CAPTIONS_NAMED = 20
+
 const pastFootNote = ({ table, page, row, taller }: AgentTablePastFoot): string =>
   `Table ${table} is drawn below the foot of page ${page} from row ${row} on, and that part is cut off in print${taller ? ': it is taller than a page and does not break across pages, so make it into two tables' : ''}.`
 
@@ -3384,9 +3387,10 @@ const SELECTION_CHANGED_HELP =
 /** A table in the list of tables, as the model reads it. */
 function tableLine(table: AgentTableSummary): string {
   const where = table.inTable ? `, inside a cell of table ${table.inTable}` : ''
+  const caption = table.caption ? `, caption “${table.caption}”` : ''
   const near = table.near ? `, after the line “${table.near}”` : ''
   const cells = table.preview.length > 0 ? `. Starts: ${table.preview.join(' | ')}` : '. No text.'
-  return `Table ${table.table}: ${table.rows} row(s) × ${table.cols} column(s)${where}${near}${cells}`
+  return `Table ${table.table}: ${table.rows} row(s) × ${table.cols} column(s)${where}${caption}${near}${cells}`
 }
 
 /** A cell as the model reads it: its place, the places a merged cell spans, and its text. */
@@ -3860,6 +3864,17 @@ function matchLine(match: AgentMatch): string {
   if (match.replaceable === false) return `#${match.occurrence}${place}: inside an equation`
   const before = match.before ? ` (after "${match.before}")` : ''
   return `#${match.occurrence}${place}: …${match.context ?? ''}…${before}`
+}
+
+/** The captions a search found, told apart from its matches: no tool can change a caption. */
+function captionLines(captions: readonly FindCaption[] | undefined): string {
+  if (!captions || captions.length === 0) return ''
+  const shown = captions.slice(0, MAX_CAPTIONS_NAMED).map((caption) => {
+    const number = caption.number === undefined ? '' : ` ${caption.number}`
+    return `${caption.kind}${number}: "${caption.text}"`
+  })
+  const more = captions.length > shown.length ? '; …' : ''
+  return `\nAlso in ${captions.length} caption(s), which these tools can read but not change: ${shown.join('; ')}${more}`
 }
 
 function matchLines(matches: AgentMatch[], count: number): string {
@@ -4813,7 +4828,7 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
   const run = async (call: AgentToolCall, signal?: AbortSignal): Promise<ToolExecution> => {
     switch (call.name) {
       case 'read_document': {
-        const text = await bridge.readText()
+        const text = await bridge.readText({ captions: true })
         const badOffset = wholeNumberRefusal('offset', call.input.offset, 0)
         if (badOffset) return bad(call, badOffset)
         const raw = call.input.offset
@@ -4915,9 +4930,12 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         const found = await bridge.findText(text)
         return {
           output:
-            found.count === 0
-              ? 'No occurrence.'
-              : `${found.count} occurrence(s).\n${matchLines(found.matches, found.count)}`,
+            (found.count === 0
+              ? found.captions
+                ? 'No occurrence in the text.'
+                : 'No occurrence.'
+              : `${found.count} occurrence(s).\n${matchLines(found.matches, found.count)}`) +
+            captionLines(found.captions),
           summary: label('aiToolFind', { text: quote(text), count: found.count }),
         }
       }
@@ -5094,7 +5112,8 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
           ]
             .filter(Boolean)
             .join(', ')
-          return `${picture.picture}. ${where}${picture.near ? ` — near "${picture.near}"` : ''}`
+          const caption = picture.caption ? ` — caption "${picture.caption}"` : ''
+          return `${picture.picture}. ${where}${caption}${picture.near ? ` — near "${picture.near}"` : ''}`
         })
         return {
           output:
@@ -6027,7 +6046,7 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
           : ''
         return {
           output:
-            `Table ${read.table}: ${read.rows} row(s) × ${read.cols} column(s). Cells as row.col:\n` +
+            `Table ${read.table}: ${read.rows} row(s) × ${read.cols} column(s).${read.caption ? ` Caption: ${read.caption}` : ''} Cells as row.col:\n` +
             read.cells.map(cellLine).join('\n') +
             more,
           summary: label('aiToolReadTable', { table }),
@@ -8330,6 +8349,7 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
           ...(call.input.regex === true ? { regex: true } : {}),
           ...(style ? { style } : {}),
           ...(hasCharFormat ? { charFormat } : {}),
+          captions: true,
         })
         if (!found.ok) {
           return bad(call, `Invalid regular expression: ${found.error}`)
@@ -8364,8 +8384,15 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         return {
           output:
             (found.total === 0
-              ? 'No matches found.'
-              : `${found.total} match(es).\n${JSON.stringify(shown)}${tail}`) + unsupportedNote,
+              ? found.captions
+                ? 'No matches found in the text.'
+                : 'No matches found.'
+              : `${found.total} match(es).\n${JSON.stringify(shown)}${tail}`) +
+            captionLines(found.captions) +
+            unsupportedNote +
+            (found.captionsSkipped
+              ? '\nNote: style/character format filters do not reach captions, so those were not searched.'
+              : ''),
           summary: label('aiToolFind', {
             text: quote(query || style || font || 'format'),
             count: found.total,
@@ -9947,7 +9974,7 @@ What the edit reported: ${done.output}`,
       try {
         const [text, fields, tables, notes, styles, memos, pictures, fonts, shape] =
           await Promise.all([
-            bridge.readText(),
+            bridge.readText({ captions: true }),
             bridge.listFields(),
             bridge.listTables(),
             // the notes are a line of the context; the document is still worth sending without it
