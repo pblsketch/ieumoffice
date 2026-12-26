@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
@@ -18,6 +18,8 @@ import {
   pushGraphicsState,
   rgb,
 } from 'pdf-lib'
+import JSZip from 'jszip'
+import { lostPagePdf } from '../packages/pdf2docx/tests/helpers/lost-page'
 import { closeAndSaveVideo, launchShell, screenshotPath, waitForPageWithUrl } from './helpers'
 
 /**
@@ -745,6 +747,63 @@ test.describe('PDF tools window', () => {
       await editor.screenshot({ path: shot('pdf-tools-repair-result') })
     } finally {
       await closeAndSaveVideo(launched, 'pdf-tools-security')
+    }
+  })
+
+  test('a PDF that has lost a page: to Word and split, with the lost page told', async () => {
+    test.setTimeout(180_000)
+    const dir = await mkdtemp(join(tmpdir(), 'genoffice-pdf-tools-e2e-'))
+    const lost = join(dir, 'lost.pdf')
+    const word = join(dir, 'lost.docx')
+    const parts = join(dir, 'parts')
+    const texts = ['The first page', 'The second page', 'The third page', 'The fourth page']
+    await writeFile(lost, await lostPagePdf({ pages: texts, lost: [2] }))
+    await mkdir(parts)
+    if (EVIDENCE_DIR) await mkdir(EVIDENCE_DIR, { recursive: true })
+    const told = 'Page(s) 2 are missing from the PDF file itself and were left out.'
+
+    const launched = await launchShell({ onboardingSeen: true, videoDir: 'pdf-tools-lost-page' })
+    const { app, page } = launched
+    try {
+      const tools = await openToolsWindow(app, page, /PDF tools/)
+
+      await tools.getByRole('button', { name: /PDF Converter/ }).click()
+      await queueDialogs(app, { open: [[lost]], save: [word] })
+      await tools.getByRole('button', { name: 'Choose PDF', exact: true }).click()
+      await expect(tools.getByText('4 pages', { exact: false })).toBeVisible()
+      await tools.getByRole('button', { name: 'Save as new file' }).click()
+      await expect(tools.getByText('Made a new file: lost.docx')).toBeVisible({ timeout: 60_000 })
+      await expect(tools.getByText(told)).toBeVisible()
+      const zip = await JSZip.loadAsync(await readFile(word))
+      const body = (await zip.file('word/document.xml')!.async('string')).replace(/<[^>]+>/g, '')
+      expect(texts.map((text) => body.includes(text))).toEqual([true, false, true, true])
+      await tools.screenshot({ path: shot('pdf-tools-lost-page-word') })
+
+      await tools.getByRole('button', { name: 'All tools' }).click()
+      await tools.getByRole('button', { name: /Split PDF/ }).click()
+      await queueDialogs(app, { open: [[lost], [parts]] })
+      await tools.getByRole('button', { name: 'Choose PDF', exact: true }).click()
+      await expect(tools.getByText('4 pages', { exact: false })).toBeVisible()
+      await tools.getByRole('tab', { name: 'By pages' }).click()
+      await tools.getByRole('checkbox', { name: /Save into a new subfolder/ }).uncheck()
+      await tools.getByRole('button', { name: 'Save as new file' }).click()
+      await expect(tools.getByText('Made 3 files.')).toBeVisible()
+      await expect(tools.getByText(told)).toBeVisible()
+      await tools.screenshot({ path: shot('pdf-tools-lost-page-split') })
+      const names = (await readdir(parts)).sort()
+      expect(names).toHaveLength(3)
+
+      // the third file is page 4: the tools window reads its words
+      const words = join(dir, 'third.txt')
+      await tools.getByRole('button', { name: 'All tools' }).click()
+      await tools.getByRole('button', { name: /Save as text/ }).click()
+      await queueDialogs(app, { open: [[join(parts, names[2]!)]], save: [words] })
+      await tools.getByRole('button', { name: 'Choose PDF', exact: true }).click()
+      await tools.getByRole('button', { name: 'Save as new file' }).click()
+      await expect(tools.getByText('Made a new file: third.txt')).toBeVisible()
+      expect((await readFile(words, 'utf8')).trim()).toBe(texts[3])
+    } finally {
+      await closeAndSaveVideo(launched, 'pdf-tools-lost-page')
     }
   })
 

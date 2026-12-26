@@ -151,7 +151,7 @@ export const de = {
   homeHelpNew010Mobile:
     'Dateien teilen und empfangen, Leseansicht für HWP, Einführung, Speicherverwaltung und Bildschirm bleibt beim Lesen an.',
   homeHelpNew108Voice:
-    'Neu: Sprachnotizen. Nehmen Sie eine Besprechung oder ein Gespräch auf und lesen Sie nach, wer was gesagt hat. Das Verschriftlichen geschieht auf dem Gerät; die Sprachmodelle (etwa 500 MB) werden nur einmal geladen.',
+    'Neu: Sprachnotizen. Nehmen Sie eine Besprechung oder ein Gespräch auf und lesen Sie nach, wer was gesagt hat. Das Verschriftlichen geschieht auf dem Gerät; die Sprachmodelle (etwa 640 MB) werden nur einmal geladen.',
   homeHelpNew108PdfInk:
     'PDF: Füller, Kugelschreiber, Textmarker, Radierer und Lasso liegen jetzt in einer Leiste. Sie können vergrößert schreiben, einen Rand hinzufügen und Notizseiten einfügen.',
   homeHelpNew108Scan:

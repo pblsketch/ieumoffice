@@ -19,7 +19,7 @@ use crate::alike::{self, Comparison, Plan};
 use crate::engine::{Engine, Voices};
 use crate::heard::{self, HeardFile, Stretch};
 use crate::level::Leveller;
-use crate::models;
+use crate::models::{self, Models};
 use crate::pieces::{Note, next_piece};
 use crate::sound::{PER_MS, Sound, Sounds};
 
@@ -117,7 +117,7 @@ pub fn run(
         return find_alike(&mut file, stretches, &mut sounds, engine, control);
     }
     if !file.progress.begun {
-        file.start(&job.run, job.from_ms)?;
+        file.start(&job.run, job.from_ms, &Models::new(voice).names())?;
     }
     if !file.progress.voices {
         control.reached(Step::Voices, 0);

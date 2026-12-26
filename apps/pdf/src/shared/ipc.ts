@@ -1893,7 +1893,7 @@ export interface PdfStructureConvertRequest extends PdfStructureSource, PdfStruc
 export interface PdfStructureConvertResult {
   docHash: string
   outPath: string
-  /** Markdown only: conversion notes (degraded pages, footnotes, …) */
+  /** conversion notes: degraded and missing pages; for Markdown footnotes and others too */
   warnings: MarkdownWarning[]
   /** Markdown only: pictures written to `assets/` and pictures already there */
   assetsWritten: number

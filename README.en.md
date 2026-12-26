@@ -519,6 +519,7 @@ IeumOffice is built with help from many people. See
 - [@kimisjun](https://github.com/kimisjun) — mind map on the command line and in MCP
 - [@Neosiki](https://github.com/Neosiki) — CLI, HWP and ODT fixes
 - [@ryu982](https://github.com/ryu982) — 5% wheel zoom steps
+- [@seunggabi](https://github.com/seunggabi) — faster CI checks
 - [@thecodinglog](https://github.com/thecodinglog) — spreadsheet formula bar and cell menu
 - [@wlsgur11](https://github.com/wlsgur11) — Markdown export
 - [@wonby1n](https://github.com/wonby1n) — EPUB MCP reads

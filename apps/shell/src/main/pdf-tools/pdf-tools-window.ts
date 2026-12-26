@@ -89,6 +89,7 @@ import type {
   StructureJob,
 } from '../pdf-structure/protocol'
 import { pdfToolsText } from '../../renderer/src/i18n/strings-pdf-tools'
+import { lostPagesOnly, type ConvertedPages } from '../pdf-page-notes'
 import { runBatchItems, type BatchItemStepResult } from './batch-orchestrator'
 import { killAllHeadlessChildren, runHeadlessPdfExport } from './headless-runner'
 import {
@@ -132,6 +133,8 @@ export interface PdfToolsWindowDeps {
   /** the window the tools window sits above */
   parentWindow(): BrowserWindow | null
   lang(): Lang
+  /** what to say of a conversion's pages that did not become text (pdf-page-notes.ts) */
+  pageNotes(format: string, value: ConvertedPages): string[]
   theme(): PdfToolsTheme
   /**
    * Open a file this window just wrote. An open PDF tab on that path is
@@ -972,7 +975,7 @@ async function runConvertFromPdfOne(
   outPath: string,
   onProgress: (done: number, total: number) => void,
 ): Promise<
-  | { ok: true; output: { id: string; name: string; size: number } }
+  | { ok: true; output: { id: string; name: string; size: number }; pageNotes: string[] }
   | { ok: false; canceled: true }
   | { ok: false; error: PdfToolError }
 > {
@@ -1023,7 +1026,11 @@ async function runConvertFromPdfOne(
   const st = await stat(outPath).catch(() => ({ size: 0 }))
   const id = randomUUID()
   results.set(id, outPath)
-  return { ok: true, output: { id, name: basename(outPath), size: st.size } }
+  return {
+    ok: true,
+    output: { id, name: basename(outPath), size: st.size },
+    pageNotes: deps.pageNotes(format, outcome.value as ConvertedPages),
+  }
 }
 
 /** Pick one folder once for multi-file batch outputs or folder-mode exports. */
@@ -1232,7 +1239,7 @@ async function run(raw: unknown): Promise<PdfToolRunResult> {
               if ('canceled' in res) return { status: 'canceled' }
               return { status: 'failed', reason: res.error }
             }
-            return { status: 'ok', outputs: [res.output] }
+            return { status: 'ok', outputs: [res.output], pageNotes: res.pageNotes }
           }
 
           if (tool === 'compress') {
@@ -1483,6 +1490,7 @@ async function run(raw: unknown): Promise<PdfToolRunResult> {
       return {
         ok: true,
         outputs: [res.output],
+        ...(res.pageNotes.length > 0 ? { pageNotes: res.pageNotes } : {}),
         ...(anyUnlocked ? { notice: 'unlocked-unencrypted' as const } : {}),
       }
     }
@@ -1663,6 +1671,7 @@ async function run(raw: unknown): Promise<PdfToolRunResult> {
     let customNames: string[] | null = null
     let oversizedPages: number[] = []
     let lockedKept = 0
+    let lostPages: number[] = []
     if (toolRunsAsJob(tool) && (tool === 'encrypt' || tool === 'decrypt' || tool === 'repair')) {
       const unlockedPw = unlockedSecrets.get(sources[0]!.id)?.password
       const job = await runToolJob(owner, tool, sources[0]!.path, checked.options, unlockedPw)
@@ -1676,6 +1685,7 @@ async function run(raw: unknown): Promise<PdfToolRunResult> {
           onProgress: (done: number, totalCount: number) =>
             sendProgress(contents, { done, total: totalCount }),
           onLockedKept: (n: number) => (lockedKept = n),
+          onLostPages: (pages: number[]) => (lostPages = pages),
           inputIds: sources.map((s) => s.id),
           sourceNames: sources.map((s) => s.name),
         }
@@ -1734,6 +1744,9 @@ async function run(raw: unknown): Promise<PdfToolRunResult> {
       ...(anyUnlocked ? { notice: 'unlocked-unencrypted' as const } : {}),
       ...(oversizedPages.length > 0 ? { oversizedPages } : {}),
       ...(lockedKept > 0 ? { lockedKept } : {}),
+      ...(lostPages.length > 0
+        ? { pageNotes: deps!.pageNotes('pdf', lostPagesOnly(lostPages)) }
+        : {}),
     }
   } catch {
     return { ok: false, error: 'failed' }

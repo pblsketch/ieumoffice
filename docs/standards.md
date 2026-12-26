@@ -101,6 +101,7 @@ npm run lint
 npm run format:check
 npm test
 npm run licenses
+npm run check:workspaces
 npm run check:theme-colors
 npm run check:english-comments
 npm run check:help-langs

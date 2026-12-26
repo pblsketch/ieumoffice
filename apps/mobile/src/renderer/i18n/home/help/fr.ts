@@ -150,7 +150,7 @@ export const fr = {
   homeHelpNew010Mobile:
     'Partage et réception de fichiers, mode lecture pour les HWP, guide de bienvenue, gestion du stockage et écran maintenu allumé pendant la lecture.',
   homeHelpNew108Voice:
-    'Nouveau : les notes vocales. Enregistrez une réunion ou une conversation, puis lisez qui a dit quoi. La transcription se fait sur l’appareil ; les modèles de reconnaissance vocale (environ 500 Mo) ne se téléchargent qu’une fois.',
+    'Nouveau : les notes vocales. Enregistrez une réunion ou une conversation, puis lisez qui a dit quoi. La transcription se fait sur l’appareil ; les modèles de reconnaissance vocale (environ 640 Mo) ne se téléchargent qu’une fois.',
   homeHelpNew108PdfInk:
     'PDF : stylo plume, stylo bille, surligneurs, gomme et lasso sont réunis dans une seule barre. Vous pouvez écrire en zoom, ajouter une marge et insérer des pages de notes.',
   homeHelpNew108Scan:

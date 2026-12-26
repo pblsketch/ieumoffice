@@ -4,11 +4,12 @@
  * extracts a selected subset of pages into a new PDF without mutating sources.
  */
 import { PDFDocument, degrees } from 'pdf-lib'
+import { pageSeats, seatedPages } from './page-seats'
 
 export interface OrganizePageSpec {
   /** picked/inserted PDF input id, or 'blank' for an inserted blank page */
   sourceId: string | 'blank'
-  /** 0-based page index in sourceId (ignored when sourceId === 'blank') */
+  /** 0-based page index in sourceId, as readers count (ignored when sourceId === 'blank') */
   sourcePageIndex: number
   /** clockwise extra rotation added on top of the source page's /Rotate */
   extraRotation: 0 | 90 | 180 | 270
@@ -27,15 +28,17 @@ export async function organizePdfBytes(
   if (plan.length === 0) throw new Error('empty-organize')
 
   const loaded = new Map<string, PDFDocument>()
+  const seatsOf = new Map<string, (number | null)[]>()
   for (const item of plan) {
     if (item.sourceId === 'blank') continue
     if (!loaded.has(item.sourceId)) {
       const bytes = sources.get(item.sourceId)
       if (!bytes) throw new Error(`missing organize source: ${item.sourceId}`)
-      loaded.set(item.sourceId, await PDFDocument.load(bytes, { updateMetadata: false }))
+      const srcDoc = await PDFDocument.load(bytes, { updateMetadata: false })
+      loaded.set(item.sourceId, srcDoc)
+      seatsOf.set(item.sourceId, pageSeats(srcDoc))
     }
-    const srcDoc = loaded.get(item.sourceId)!
-    const count = srcDoc.getPageCount()
+    const count = seatsOf.get(item.sourceId)!.length
     if (
       !Number.isInteger(item.sourcePageIndex) ||
       item.sourcePageIndex < 0 ||
@@ -55,7 +58,8 @@ export async function organizePdfBytes(
       continue
     }
     const srcDoc = loaded.get(item.sourceId)!
-    const [copied] = await out.copyPages(srcDoc, [item.sourcePageIndex])
+    const at = seatedPages(seatsOf.get(item.sourceId)!, [item.sourcePageIndex])
+    const [copied] = await out.copyPages(srcDoc, at)
     const page = out.addPage(copied!)
     if (item.extraRotation) {
       const orig = page.getRotation().angle

@@ -150,7 +150,7 @@ export const tr = {
   homeHelpNew010Mobile:
     'Dosya paylaşma ve alma, HWP için okuma görünümü, karşılama rehberi, depolama yönetimi ve okurken ekranı açık tutma.',
   homeHelpNew108Voice:
-    'Yeni: sesli notlar. Bir toplantıyı veya konuşmayı kaydedin, kimin ne dediğini okuyun. Metne dönüştürme cihazınızda yapılır; konuşma modelleri (yaklaşık 500 MB) yalnızca bir kez indirilir.',
+    'Yeni: sesli notlar. Bir toplantıyı veya konuşmayı kaydedin, kimin ne dediğini okuyun. Metne dönüştürme cihazınızda yapılır; konuşma modelleri (yaklaşık 640 MB) yalnızca bir kez indirilir.',
   homeHelpNew108PdfInk:
     'PDF: Dolma kalem, tükenmez kalem, vurgulayıcılar, silgi ve kement artık tek bir çubukta. Büyüterek yazabilir, kenar boşluğu ekleyebilir ve not sayfaları ekleyebilirsiniz.',
   homeHelpNew108Scan:

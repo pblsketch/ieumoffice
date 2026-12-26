@@ -485,6 +485,7 @@ Parallel과 DuckDuckGo로, 업데이트 확인은 GitHub로 갑니다. 편집기
 - [@kimisjun](https://github.com/kimisjun) — 마인드맵 명령줄·MCP
 - [@Neosiki](https://github.com/Neosiki) — CLI·HWP·ODT 수정
 - [@ryu982](https://github.com/ryu982) — 휠 확대·축소 5%씩
+- [@seunggabi](https://github.com/seunggabi) — CI 검사 시간 줄이기
 - [@thecodinglog](https://github.com/thecodinglog) — 엑셀 수식 입력줄·셀 메뉴
 - [@wlsgur11](https://github.com/wlsgur11) — 마크다운 내보내기
 - [@wonby1n](https://github.com/wonby1n) — EPUB MCP 읽기

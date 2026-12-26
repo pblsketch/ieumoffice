@@ -148,7 +148,7 @@ export const id = {
   homeHelpNew010Mobile:
     'Berbagi dan menerima file, tampilan baca untuk HWP, panduan awal, pengelolaan penyimpanan, dan layar tetap menyala saat membaca.',
   homeHelpNew108Voice:
-    'Baru: catatan suara. Rekam rapat atau percakapan, lalu baca siapa mengatakan apa. Pengubahan ke teks dilakukan di perangkat; model ucapan (sekitar 500 MB) hanya diunduh sekali.',
+    'Baru: catatan suara. Rekam rapat atau percakapan, lalu baca siapa mengatakan apa. Pengubahan ke teks dilakukan di perangkat; model ucapan (sekitar 640 MB) hanya diunduh sekali.',
   homeHelpNew108PdfInk:
     'PDF: pena tinta, pulpen, stabilo, penghapus, dan laso kini ada dalam satu bilah. Anda bisa menulis diperbesar, menambah margin, dan menyisipkan halaman catatan.',
   homeHelpNew108Scan:
