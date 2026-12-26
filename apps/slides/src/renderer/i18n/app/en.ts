@@ -227,6 +227,16 @@ export const en = {
   appMasterInsertTextBox: 'Text Box',
   appMasterInsertShape: 'Shapes',
   appStartOpening: 'Opening…',
+  appOpenFailedTitle: '“{name}” could not be opened',
+  appOpenFailedTooLarge:
+    'The file is too large ({size}). A deck with one picture or video over 512 MB, or more than 1.5 GB in all, cannot be opened. Save it with smaller media and open it again.',
+  appOpenFailedDamaged: 'The file is damaged or is not a .pptx file. It has not been changed.',
+  appOpenFailedMissing:
+    'The file could not be found. Check whether it was moved or deleted and whether its drive is connected.',
+  appOpenFailedBlocked:
+    'The file could not be read. Another program may be using it, or you may not have permission to read it.',
+  appOpenFailedDeclined: 'The file needs a password, or its format is not one this app can read.',
+  appOpenFailedRetry: 'Open again',
   appReadingSlideTitle: 'Click to go to the next slide (Esc to exit Reading View)',
   appReadingPrev: '‹ Previous',
   appReadingNext: 'Next ›',

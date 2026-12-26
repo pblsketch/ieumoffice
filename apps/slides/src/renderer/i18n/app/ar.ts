@@ -226,6 +226,15 @@ export const ar = {
   appMasterInsertTextBox: 'مربع نص',
   appMasterInsertShape: 'أشكال',
   appStartOpening: 'جارٍ الفتح…',
+  appOpenFailedTitle: 'تعذّر فتح «{name}»',
+  appOpenFailedTooLarge:
+    'الملف كبير جدًا ({size}). لا يمكن فتحه إذا تجاوز حجم صورة واحدة أو فيديو واحد 512 ميغابايت، أو تجاوز المجموع 1.5 غيغابايت. احفظه بوسائط أصغر ثم افتحه مجددًا.',
+  appOpenFailedDamaged: 'الملف تالف أو ليس ملف ‎.pptx. لم يُجرَ عليه أي تغيير.',
+  appOpenFailedMissing:
+    'تعذّر العثور على الملف. تحقّق مما إذا كان قد نُقل أو حُذف، ومن أن محرك الأقراص متصل.',
+  appOpenFailedBlocked: 'تعذّرت قراءة الملف. قد يكون برنامج آخر يستخدمه، أو ليس لديك إذن بقراءته.',
+  appOpenFailedDeclined: 'يحتاج الملف إلى كلمة مرور، أو أن تنسيقه لا يستطيع هذا التطبيق قراءته.',
+  appOpenFailedRetry: 'فتح مجددًا',
   appReadingSlideTitle: 'انقر للانتقال إلى الشريحة التالية (اضغط على Esc للخروج من عرض القراءة)',
   appReadingPrev: '‹ السابق',
   appReadingNext: 'التالي ›',

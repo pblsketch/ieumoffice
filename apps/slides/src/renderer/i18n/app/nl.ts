@@ -240,6 +240,18 @@ export const nl = {
   appMasterInsertTextBox: 'Tekstvak',
   appMasterInsertShape: 'Vormen',
   appStartOpening: 'Openen…',
+  appOpenFailedTitle: '“{name}” kan niet worden geopend',
+  appOpenFailedTooLarge:
+    'Het bestand is te groot ({size}). Een bestand met één afbeelding of video van meer dan 512 MB, of met meer dan 1,5 GB in totaal, kan niet worden geopend. Sla het op met kleinere media en open het opnieuw.',
+  appOpenFailedDamaged:
+    'Het bestand is beschadigd of is geen .pptx-bestand. Het is niet gewijzigd.',
+  appOpenFailedMissing:
+    'Het bestand is niet gevonden. Controleer of het is verplaatst of verwijderd en of het station is aangesloten.',
+  appOpenFailedBlocked:
+    'Het bestand kan niet worden gelezen. Mogelijk is het in gebruik door een ander programma of hebt u geen leesrechten.',
+  appOpenFailedDeclined:
+    'Voor het bestand is een wachtwoord nodig, of deze app kan de indeling niet lezen.',
+  appOpenFailedRetry: 'Opnieuw openen',
   appReadingSlideTitle:
     'Klik om naar de volgende dia te gaan (Esc om de leesweergave af te sluiten)',
   appReadingPrev: '‹ Vorige',

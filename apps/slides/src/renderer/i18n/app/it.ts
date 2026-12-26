@@ -239,6 +239,17 @@ export const it = {
   appMasterInsertTextBox: 'Casella di Testo',
   appMasterInsertShape: 'Forme',
   appStartOpening: 'Apertura…',
+  appOpenFailedTitle: 'Impossibile aprire “{name}”',
+  appOpenFailedTooLarge:
+    'Il file è troppo grande ({size}). Non si può aprire se una singola immagine o un video supera 512 MB o se il totale supera 1,5 GB. Salvalo con contenuti multimediali più piccoli e riaprilo.',
+  appOpenFailedDamaged: 'Il file è danneggiato o non è un file .pptx. Non è stato modificato.',
+  appOpenFailedMissing:
+    'File non trovato. Controlla se è stato spostato o eliminato e se l’unità è collegata.',
+  appOpenFailedBlocked:
+    'Impossibile leggere il file. Potrebbe essere in uso da un altro programma o non hai l’autorizzazione per leggerlo.',
+  appOpenFailedDeclined:
+    'Il file richiede una password oppure il suo formato non può essere letto da questa app.',
+  appOpenFailedRetry: 'Riapri',
   appReadingSlideTitle:
     'Fai clic per passare alla diapositiva successiva (Esc per uscire dalla visualizzazione di lettura)',
   appReadingPrev: '‹ Precedente',

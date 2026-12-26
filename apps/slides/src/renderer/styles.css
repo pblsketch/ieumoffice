@@ -8388,6 +8388,25 @@ body.show-curtain::after {
   font-size: 13px;
 }
 
+/* The file did not open: one title, why, one action (DESIGN.md, empty states) */
+.open-failed-title {
+  margin: 0 auto 8px;
+  max-width: 560px;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.open-failed-why {
+  margin: 0 auto 20px;
+  max-width: 480px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
 /* ================= Generation progress card (deck-progress-card) ================= */
 
 /* Interactive card framing: white card, quiet border, soft shadow */

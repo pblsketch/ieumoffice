@@ -225,6 +225,16 @@ export const ko = {
   appMasterInsertTextBox: '텍스트 상자',
   appMasterInsertShape: '도형',
   appStartOpening: '여는 중…',
+  appOpenFailedTitle: '‘{name}’을(를) 열지 못했습니다',
+  appOpenFailedTooLarge:
+    '파일이 너무 큽니다({size}). 그림이나 동영상 하나가 512MB를 넘거나 모두 더해 1.5GB를 넘으면 열 수 없습니다. 미디어를 줄여 저장한 뒤 다시 여세요.',
+  appOpenFailedDamaged: '파일이 손상됐거나 .pptx 파일이 아닙니다. 파일은 바뀌지 않았습니다.',
+  appOpenFailedMissing:
+    '파일을 찾을 수 없습니다. 옮기거나 지웠는지, 드라이브가 연결돼 있는지 확인하세요.',
+  appOpenFailedBlocked:
+    '파일을 읽을 수 없습니다. 다른 프로그램이 쓰고 있거나 읽을 권한이 없습니다.',
+  appOpenFailedDeclined: '암호를 넣어야 열 수 있거나, 이 앱이 읽지 못하는 형식입니다.',
+  appOpenFailedRetry: '다시 열기',
   appReadingSlideTitle: '클릭하면 다음 페이지로 이동(Esc 키로 읽기용 보기 종료)',
   appReadingPrev: '‹ 이전 페이지',
   appReadingNext: '다음 페이지 ›',

@@ -336,6 +336,7 @@ import { registerAiIpc, registerSlidesOnlyAiIpc } from './ai-ipc'
 import { followTemplateSelection, inheritTemplateSelection } from './template-selection-ipc'
 import { listPrivateFontFaces, getPrivateFontData, registerEmbeddedFonts } from './fonts'
 import { listMetafileFonts } from './metafile-fonts'
+import { openFailure, openFailureReason } from './open-failure'
 import { initFontStore, installLocalFontFiles } from './font-store'
 import { initTemplateFonts, registerTemplateFontsIpc } from './template-fonts'
 import { registerTemplateCoverIpc } from './template-cover'
@@ -1929,28 +1930,29 @@ export function registerSlidesIpc(): void {
     // a recovery copy the shell asked this view to open may still be loading
     await pendingUntitledCopyByWc.get(e.sender.id)
     const queued = pendingByWc.get(e.sender.id) ?? pendingOpenPath
-    if (queued && existsSync(queued)) {
-      const dropQueued = () => {
+    if (queued) {
+      // Clear the queue only after a successful open: a file that did not open stays queued for
+      // this view (retry button, mid-flight renderer reload), and no other view picks it up
+      pendingByWc.set(e.sender.id, queued)
+      if (pendingOpenPath === queued) pendingOpenPath = null
+      if (!existsSync(queued)) return openFailure(queued, 'missing')
+      try {
+        // A legacy .ppt (possibly misnamed .pptx) can never parse, and an encrypted
+        // deck whose prompt was cancelled will not open: the user was told, or chose it
+        const prepared = await preparePptxOpen(queued)
+        if (prepared === 'rejected') return openFailure(queued, 'declined')
+        const result = await openAndBuild(
+          e.sender,
+          queued,
+          fitWidthPx,
+          prepared === 'plain' ? undefined : prepared,
+        )
         if (pendingByWc.get(e.sender.id) === queued) pendingByWc.delete(e.sender.id)
-        if (pendingOpenPath === queued) pendingOpenPath = null
+        return result
+      } catch (error) {
+        console.warn('[slides] deck did not open:', error)
+        return openFailure(queued, openFailureReason(error))
       }
-      // A legacy .ppt (possibly misnamed .pptx) can never parse, and an encrypted
-      // deck whose prompt was cancelled will not open: tell the user and drop it,
-      // or every relaunch restores a blank tab
-      const prepared = await preparePptxOpen(queued)
-      if (prepared === 'rejected') {
-        dropQueued()
-        return null
-      }
-      // Clear the queue only after a successful open: keep it on parse failure or a mid-flight renderer reload, so a remount can retry
-      const result = await openAndBuild(
-        e.sender,
-        queued,
-        fitWidthPx,
-        prepared === 'plain' ? undefined : prepared,
-      )
-      dropQueued()
-      return result
     }
     // A new tab that starts with a given deck (a conversion's result, T17): taken once, unsaved
     const seeded = await openSlidesSeed(e.sender, fitWidthPx, deckDefaultFont)
@@ -5777,7 +5779,7 @@ export function createSlidesView(openPath?: string | null): WebContentsView {
   trackSlidesWebContents(view.webContents)
   armVibrancy(view)
   // The renderer calls consumePendingOpen on mount; use that to avoid a did-finish-load timing race
-  if (openPath && existsSync(openPath)) pendingByWc.set(view.webContents.id, openPath)
+  if (openPath) pendingByWc.set(view.webContents.id, openPath)
   // mode=tab: the shell's tab strip owns the traffic lights / caption buttons,
   // so the ribbon must not reserve space for them
   void view.webContents.loadURL(rendererUrl(runtime.rendererDevUrl, 'slides', { mode: 'tab' }))

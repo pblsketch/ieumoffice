@@ -236,6 +236,17 @@ export const es = {
   appMasterInsertTextBox: 'Cuadro de texto',
   appMasterInsertShape: 'Formas',
   appStartOpening: 'Abriendo…',
+  appOpenFailedTitle: 'No se pudo abrir «{name}»',
+  appOpenFailedTooLarge:
+    'El archivo es demasiado grande ({size}). No se puede abrir si una imagen o un vídeo supera los 512 MB o si el total supera los 1,5 GB. Guárdelo con archivos multimedia más pequeños y vuelva a abrirlo.',
+  appOpenFailedDamaged: 'El archivo está dañado o no es un archivo .pptx. No se ha modificado.',
+  appOpenFailedMissing:
+    'No se encontró el archivo. Compruebe si se ha movido o eliminado y si la unidad está conectada.',
+  appOpenFailedBlocked:
+    'No se puede leer el archivo. Es posible que otro programa lo esté usando o que no tenga permiso para leerlo.',
+  appOpenFailedDeclined:
+    'El archivo necesita una contraseña o su formato no se puede leer con esta aplicación.',
+  appOpenFailedRetry: 'Volver a abrir',
   appReadingSlideTitle:
     'Haga clic para ir a la diapositiva siguiente (Esc para salir de la vista de lectura)',
   appReadingPrev: '‹ Anterior',

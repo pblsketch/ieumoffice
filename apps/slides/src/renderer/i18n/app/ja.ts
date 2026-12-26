@@ -228,6 +228,17 @@ export const ja = {
   appMasterInsertTextBox: 'テキストボックス',
   appMasterInsertShape: '図形',
   appStartOpening: '開いています…',
+  appOpenFailedTitle: '「{name}」を開けませんでした',
+  appOpenFailedTooLarge:
+    'ファイルが大きすぎます（{size}）。画像や動画が 1 つで 512 MB を超えるか、合計が 1.5 GB を超えると開けません。メディアを小さくして保存し、もう一度開いてください。',
+  appOpenFailedDamaged:
+    'ファイルが破損しているか、.pptx ファイルではありません。ファイルは変更されていません。',
+  appOpenFailedMissing:
+    'ファイルが見つかりません。移動や削除をしていないか、ドライブが接続されているか確認してください。',
+  appOpenFailedBlocked:
+    'ファイルを読み取れません。ほかのプログラムが使用中か、読み取る権限がありません。',
+  appOpenFailedDeclined: 'パスワードが必要なファイルか、このアプリで読み取れない形式です。',
+  appOpenFailedRetry: 'もう一度開く',
   appReadingSlideTitle: 'クリックで次のページへ（Esc で閲覧表示を終了）',
   appReadingPrev: '‹ 前のページ',
   appReadingNext: '次のページ ›',

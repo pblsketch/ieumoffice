@@ -235,6 +235,17 @@ export const hi = {
   appMasterInsertTextBox: 'पाठ बॉक्स',
   appMasterInsertShape: 'आकृतियाँ',
   appStartOpening: 'खोला जा रहा है…',
+  appOpenFailedTitle: '“{name}” नहीं खुल सकी',
+  appOpenFailedTooLarge:
+    'फ़ाइल बहुत बड़ी है ({size})। अगर एक चित्र या वीडियो 512 MB से बड़ा हो या कुल आकार 1.5 GB से ज़्यादा हो, तो फ़ाइल नहीं खुलती। मीडिया छोटा करके सहेजें और फिर से खोलें।',
+  appOpenFailedDamaged:
+    'फ़ाइल क्षतिग्रस्त है या .pptx फ़ाइल नहीं है। फ़ाइल में कोई बदलाव नहीं हुआ है।',
+  appOpenFailedMissing:
+    'फ़ाइल नहीं मिली। देखें कि उसे कहीं और ले जाया या हटाया तो नहीं गया और ड्राइव जुड़ी है या नहीं।',
+  appOpenFailedBlocked:
+    'फ़ाइल पढ़ी नहीं जा सकी। हो सकता है कोई दूसरा प्रोग्राम उसका उपयोग कर रहा हो या आपके पास पढ़ने की अनुमति न हो।',
+  appOpenFailedDeclined: 'फ़ाइल के लिए पासवर्ड चाहिए या उसका फ़ॉर्मेट यह ऐप नहीं पढ़ सकता।',
+  appOpenFailedRetry: 'फिर से खोलें',
   appReadingSlideTitle:
     'अगली स्लाइड पर जाने के लिए क्लिक करें (पठन दृश्य से बाहर निकलने के लिए Esc)',
   appReadingPrev: '‹ पिछली',

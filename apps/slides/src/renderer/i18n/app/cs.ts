@@ -229,6 +229,16 @@ export const cs = {
   appMasterInsertTextBox: 'Textové pole',
   appMasterInsertShape: 'Obrazce',
   appStartOpening: 'Otevírá se…',
+  appOpenFailedTitle: 'Soubor „{name}“ se nepodařilo otevřít',
+  appOpenFailedTooLarge:
+    'Soubor je příliš velký ({size}). Nelze jej otevřít, pokud má jeden obrázek nebo video více než 512 MB nebo pokud celek přesahuje 1,5 GB. Uložte jej s menšími médii a otevřete znovu.',
+  appOpenFailedDamaged: 'Soubor je poškozený nebo to není soubor .pptx. Nebyl změněn.',
+  appOpenFailedMissing:
+    'Soubor nebyl nalezen. Zkontrolujte, zda nebyl přesunut nebo odstraněn a zda je jednotka připojená.',
+  appOpenFailedBlocked:
+    'Soubor nelze přečíst. Možná jej používá jiný program nebo nemáte oprávnění ke čtení.',
+  appOpenFailedDeclined: 'Soubor vyžaduje heslo nebo má formát, který tato aplikace neumí přečíst.',
+  appOpenFailedRetry: 'Otevřít znovu',
   appReadingSlideTitle:
     'Kliknutím přejdete na další snímek (zobrazení pro čtení ukončíte klávesou Esc)',
   appReadingPrev: '‹ Předchozí',

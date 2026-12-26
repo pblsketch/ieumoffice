@@ -106,6 +106,25 @@ export interface OpenResult {
   encrypted?: boolean
 }
 
+export type OpenFailureReason =
+  /** over the package limits, or more than one buffer can hold */
+  | 'too-large'
+  /** not a readable .pptx package */
+  | 'damaged'
+  | 'missing'
+  /** in use by another program, or no permission to read it */
+  | 'blocked'
+  /** the password was not entered, or the format is not one we read (a dialog said so) */
+  | 'declined'
+
+/** The queued file did not open: the tab says why instead of showing a blank deck under its name. */
+export interface OpenFailure {
+  failed: true
+  name: string
+  sizeBytes: number | null
+  reason: OpenFailureReason
+}
+
 // ---- Chat attachments (local files fed to the agent via tools; structure copied from apps/docs) ----
 
 /** Image attachment extensions: no text extraction; read as base64 on send and passed to the model as multimodal images with the user message */
@@ -1405,7 +1424,8 @@ export interface SlidesApi {
   ) => Promise<RenderSlide | null>
   /** The user font store changed (local install): re-sync private FontFaces */
   onFontsChanged: (handler: () => void) => () => void
-  consumePendingOpen: (fitWidthPx: number) => Promise<OpenResult | null>
+  /** null: nothing is queued. After an OpenFailure the file stays queued, so calling again retries it. */
+  consumePendingOpen: (fitWidthPx: number) => Promise<OpenResult | OpenFailure | null>
   /** Headless export mode: the PDF path this hidden renderer must export to, null in normal use */
   consumeHeadlessExport: () => Promise<string | null>
   /** Headless export mode: report the export outcome so the main process can quit */
