@@ -12,6 +12,7 @@ import {
   aiReadPreselectPages,
   extractDocumentTree,
   lostPagesOf,
+  treeToStructuredText,
   withEmptySeats,
   type DocumentTree,
 } from '../src'
@@ -43,6 +44,17 @@ describe('the tree of a PDF that has lost a page', () => {
     expect(tree.blocks.filter((b) => b.page === 2).map((b) => b.kind)).toEqual(['pageBreak'])
     expect(tree.warnings).toContain('page 2: missing from the file, left out')
     expect(new Set(fingerprints.map((f) => f.fingerprint)).size).toBe(4)
+  })
+
+  it('tells the AI that the page is not in the file', async () => {
+    const pdfium = await loadPdfium()
+    const { tree } = await extractDocumentTree(await lostPagePdf({ pages: PAGES, lost: [2] }), {
+      pdfium,
+    })
+    const texts = treeToStructuredText(tree)
+    expect(texts.map((p) => p.page)).toEqual([1, 2, 3, 4])
+    expect(texts[1]!.text).toBe('[page 2 is missing from the PDF file; it has no content]')
+    expect(texts[2]!.text).toBe('Third page')
   })
 
   it('does not offer the lost page to the AI', async () => {

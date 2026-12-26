@@ -96,7 +96,7 @@ const newJobId = (): string => `ai-read-tree-${Date.now().toString(36)}-${(++job
 
 interface Analysis {
   docHash: string
-  /** page → fingerprint */
+  /** page → fingerprint; a page missing from the file has none, so it is never sent */
   fingerprints: Map<number, string>
   preselect: Map<number, AiReadPreselectReason[]>
   /** fingerprints already in the store */
@@ -150,7 +150,10 @@ export function AiReadDialog(props: AiReadDialogProps): ReactElement {
         if (!alive) return
         const read = new Set(stored.ok ? stored.pages.map((p) => p.pageFingerprint) : [])
         const preselect = new Map(aiReadPreselectPages(out.tree).map((p) => [p.page, p.reasons]))
-        const fingerprints = new Map(out.fingerprints.map((f) => [f.page, f.fingerprint]))
+        const lost = new Set(out.tree.pages.filter((p) => p.status === 'lost').map((p) => p.page))
+        const fingerprints = new Map(
+          out.fingerprints.filter((f) => !lost.has(f.page)).map((f) => [f.page, f.fingerprint]),
+        )
         const asked = propsRef.current.initialPages?.filter((p) => fingerprints.has(p)) ?? null
         setSelected(new Set(asked ?? preselect.keys()))
         setAdded(new Set((asked ?? []).filter((p) => !preselect.has(p))))
@@ -200,10 +203,12 @@ export function AiReadDialog(props: AiReadDialogProps): ReactElement {
       )
       return
     }
-    setAddError(null)
+    const there = parsed.pages.filter((page) => analysis?.fingerprints.has(page))
+    const missing = parsed.pages.filter((page) => !there.includes(page))
+    setAddError(missing.length > 0 ? t('cvWarnPageLost', { pages: missing.join(', ') }) : null)
     setAddText('')
-    setAdded((prev) => new Set([...prev, ...parsed.pages]))
-    setSelected((prev) => new Set([...prev, ...parsed.pages]))
+    setAdded((prev) => new Set([...prev, ...there]))
+    setSelected((prev) => new Set([...prev, ...there]))
   }
 
   const toggle = (page: number) =>
