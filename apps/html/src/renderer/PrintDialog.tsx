@@ -325,6 +325,7 @@ export function HtmlPrintDialog(props: HtmlPrintDialogProps): ReactElement {
       initialPreviewFace={initialPage !== null ? initialPage - 1 : undefined}
       onPreviewFaceChange={handlePreviewFaceChange}
       listPrinters={api.printLayout.listPrinters}
+      onOpenPrinterPreferences={api.printLayout.openPrinterPreferences}
       onRangeChange={(next) => {
         setRange(next)
         setRangeEmpty(false)

@@ -99,12 +99,20 @@ export const it = {
   printer: 'Stampante',
   defaultPrinter: 'Stampante predefinita',
   systemDialog: 'Finestra di stampa di sistema…',
+  printerPreferences: 'Impostazioni stampante…',
+  printerPreferencesHint:
+    'Scegli qui la pinzatura, i vassoi e le altre funzioni di questa stampante. Le modifiche vengono salvate e valgono anche quando stampi da altri programmi.',
+  printerPreferencesOnce: 'Solo per questa stampa, usa la finestra di stampa di sistema',
+  printerPreferencesSystemHint:
+    'La pinzatura, i vassoi e le altre funzioni si scelgono nelle impostazioni della stampante, nella finestra che si apre quando stampi.',
+  printerPreferencesFailed: 'Impossibile aprire le impostazioni della stampante.',
   copies: 'Copie',
   collate: 'Fascicola',
   duplex: 'Fronte-retro',
   duplexOff: 'Disattivato',
   duplexLong: 'Capovolgi sul lato lungo',
   duplexShort: 'Capovolgi sul lato corto',
+  duplexPrinter: 'Come da stampante',
   duplexHintPortraitLong: 'Le pagine si girano di lato, come un libro.',
   duplexHintPortraitShort: "Le pagine si girano verso l'alto, come un calendario da muro.",
   duplexHintLandscapeLong:

@@ -525,6 +525,7 @@ export function PrintDialog({
               faceSizes={faceSizes}
               grayscale={effectiveOptions.grayscale}
               disabled={!pngs || selected.length === 0 || printing || layoutRunning}
+              onOpenPrinterPreferences={window.slidesApi.printLayout.openPrinterPreferences}
             />
             <fieldset>
               <legend>{t('appPrintRange')}</legend>

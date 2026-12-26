@@ -45,6 +45,7 @@
     "./print-layout-channels": "./src/print-layout-channels.ts",
     "./print-upright": "./src/print-upright.ts",
     "./print-window": "./src/print-window.ts",
+    "./printer-preferences": "./src/printer-preferences.ts",
     "./proxy-dispatcher": "./src/proxy-dispatcher.ts",
     "./remote-image": "./src/remote-image.ts",
     "./fetch-image-bytes": "./src/fetch-image-bytes.ts",

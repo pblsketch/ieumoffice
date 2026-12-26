@@ -99,12 +99,20 @@ export const de = {
   printer: 'Drucker',
   defaultPrinter: 'Standarddrucker',
   systemDialog: 'Systemdruckdialog…',
+  printerPreferences: 'Druckereinstellungen…',
+  printerPreferencesHint:
+    'Heften, Papierfächer und andere Funktionen dieses Druckers wählen Sie hier. Änderungen werden gespeichert und gelten auch beim Drucken aus anderen Programmen.',
+  printerPreferencesOnce: 'Nur für diesen Druck: Systemdruckdialog verwenden',
+  printerPreferencesSystemHint:
+    'Heften, Papierfächer und andere Druckerfunktionen wählen Sie in den Druckereinstellungen des Dialogs, der beim Drucken geöffnet wird.',
+  printerPreferencesFailed: 'Die Druckereinstellungen konnten nicht geöffnet werden.',
   copies: 'Exemplare',
   collate: 'Sortieren',
   duplex: 'Beidseitig',
   duplexOff: 'Aus',
   duplexLong: 'An langer Kante spiegeln',
   duplexShort: 'An kurzer Kante spiegeln',
+  duplexPrinter: 'Druckereinstellung verwenden',
   duplexHintPortraitLong: 'Die Seiten werden seitlich umgeblättert, wie bei einem Buch.',
   duplexHintPortraitShort: 'Die Seiten werden nach oben umgeblättert, wie bei einem Wandkalender.',
   duplexHintLandscapeLong:

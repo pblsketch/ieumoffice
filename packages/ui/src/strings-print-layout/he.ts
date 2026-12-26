@@ -97,12 +97,20 @@ export const he = {
   printer: 'מדפסת',
   defaultPrinter: 'מדפסת ברירת מחדל',
   systemDialog: 'תיבת הדפסה של המערכת…',
+  printerPreferences: 'הגדרות המדפסת…',
+  printerPreferencesHint:
+    'כאן בוחרים הידוק בסיכות, מגשים ותכונות אחרות של המדפסת. השינויים נשמרים וחלים גם בהדפסה מתוכנות אחרות.',
+  printerPreferencesOnce: 'להדפסה הזו בלבד, להשתמש בתיבת ההדפסה של המערכת',
+  printerPreferencesSystemHint:
+    'הידוק בסיכות, מגשים ותכונות אחרות בוחרים בהגדרות המדפסת, בתיבת הדו-שיח שנפתחת בעת ההדפסה.',
+  printerPreferencesFailed: 'לא ניתן לפתוח את הגדרות המדפסת.',
   copies: 'עותקים',
   collate: 'איסוף עותקים',
   duplex: 'הדפסה דו-צדדית',
   duplexOff: 'כבוי',
   duplexLong: 'הפיכה בצד הארוך',
   duplexShort: 'הפיכה בצד הקצר',
+  duplexPrinter: 'לפי הגדרות המדפסת',
   duplexHintPortraitLong: 'הדפים מתהפכים הצידה, כמו בספר.',
   duplexHintPortraitShort: 'הדפים מתהפכים למעלה, כמו בלוח שנה קיר.',
   duplexHintLandscapeLong:

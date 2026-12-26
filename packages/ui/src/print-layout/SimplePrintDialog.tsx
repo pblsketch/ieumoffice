@@ -28,6 +28,7 @@ import {
 } from './model'
 import { buildOverlayBundle, type OverlayBundle } from './overlay-render'
 import { PrintJobFields } from './PrintJobFields'
+import type { OpenPrinterPreferences } from './PrinterPreferences'
 import { PrintLayoutPanel, type PrintLabelSpecStore, type PrintLayoutJob } from './PrintLayoutPanel'
 import './print-layout.css'
 
@@ -62,6 +63,8 @@ export interface SimplePrintDialogProps {
   initialDestination?: string | undefined
   /** installed OS printers for the in-app destination selector */
   listPrinters?: (() => Promise<readonly PrintPrinterInfo[]>) | undefined
+  /** the bridge's `openPrinterPreferences`; absent where the system has no such window */
+  onOpenPrinterPreferences?: OpenPrinterPreferences | undefined
   /** told when the range changes so the editor can count the pages again */
   onRangeChange?: ((range: SimplePrintRange) => void) | undefined
   /** system dialog and nothing changed in the panel: print exactly as before */
@@ -137,6 +140,7 @@ export function SimplePrintDialog(props: SimplePrintDialogProps): ReactElement {
     documentTitle,
     initialDestination,
     listPrinters,
+    onOpenPrinterPreferences,
     onRangeChange,
     onPlainPrint,
     onPrint,
@@ -301,6 +305,7 @@ export function SimplePrintDialog(props: SimplePrintDialogProps): ReactElement {
               faceSizes={faceSizes}
               grayscale={effectiveOptions.grayscale}
               disabled={running}
+              onOpenPrinterPreferences={onOpenPrinterPreferences}
             />
             {kinds.length > 0 && (
               <fieldset className="gs-pl-group">

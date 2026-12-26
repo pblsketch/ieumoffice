@@ -97,12 +97,20 @@ export const ar = {
   printer: 'الطابعة',
   defaultPrinter: 'الطابعة الافتراضية',
   systemDialog: 'مربع حوار الطباعة في النظام…',
+  printerPreferences: 'إعدادات الطابعة…',
+  printerPreferencesHint:
+    'اختر هنا التدبيس والأدراج وغيرها من ميزات هذه الطابعة. تُحفظ التغييرات وتسري أيضًا عند الطباعة من البرامج الأخرى.',
+  printerPreferencesOnce: 'لهذه الطباعة فقط، استخدم مربع حوار الطباعة في النظام',
+  printerPreferencesSystemHint:
+    'اختر التدبيس والأدراج وغيرها من ميزات الطابعة من إعدادات الطابعة في مربع الحوار الذي يظهر عند الطباعة.',
+  printerPreferencesFailed: 'تعذّر فتح إعدادات الطابعة.',
   copies: 'النسخ',
   collate: 'ترتيب النسخ',
   duplex: 'طباعة على الوجهين',
   duplexOff: 'إيقاف',
   duplexLong: 'قلب على الحافة الطويلة',
   duplexShort: 'قلب على الحافة القصيرة',
+  duplexPrinter: 'حسب إعدادات الطابعة',
   duplexHintPortraitLong: 'تُقلب الصفحات جانبيًا مثل الكتاب.',
   duplexHintPortraitShort: 'تُقلب الصفحات إلى الأعلى مثل تقويم الحائط.',
   duplexHintLandscapeLong:

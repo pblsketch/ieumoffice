@@ -98,12 +98,20 @@ export const ja = {
   printer: 'プリンター',
   defaultPrinter: '既定のプリンター',
   systemDialog: 'システムの印刷ダイアログ…',
+  printerPreferences: 'プリンターの設定…',
+  printerPreferencesHint:
+    'ステープルや給紙トレイなど、プリンター固有の機能はここで選びます。変更は保存され、ほかのプログラムから印刷するときにも使われます。',
+  printerPreferencesOnce: '今回の印刷だけに使う場合は、システムの印刷ダイアログで選ぶ',
+  printerPreferencesSystemHint:
+    'ステープルや給紙トレイなどの機能は、印刷を押すと開くダイアログのプリンター設定で選びます。',
+  printerPreferencesFailed: 'プリンターの設定を開けませんでした。',
   copies: '部数',
   collate: '部単位で印刷',
   duplex: '両面印刷',
   duplexOff: '片面',
   duplexLong: '両面（長辺とじ）',
   duplexShort: '両面（短辺とじ）',
+  duplexPrinter: 'プリンターの設定に従う',
   duplexHintPortraitLong: '本のように横にめくります。',
   duplexHintPortraitShort: 'カレンダーのように上にめくります。',
   duplexHintLandscapeLong:

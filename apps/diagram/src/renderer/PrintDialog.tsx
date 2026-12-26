@@ -245,6 +245,7 @@ export function DiagramPrintDialog(props: DiagramPrintDialogProps) {
       documentTitle={title}
       initialDestination={initialDestination}
       listPrinters={printLayout.listPrinters}
+      onOpenPrinterPreferences={printLayout.openPrinterPreferences}
       onRangeChange={(range) => countPages(scopeOf(range))}
       onPlainPrint={onPlainPrint}
       onPrint={(range, options, printJob, overlays) =>

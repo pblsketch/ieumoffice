@@ -55,6 +55,7 @@ File ▸ Print (⌘P/ctrl+P) opens a print window with live preview in every edi
 - **Watermark, headers/footers, grayscale and resolution**: add a print-only text or image watermark and 6-slot headers and footers (title, date, page number or custom text) onto the final output faces without editing the document. Grayscale and DPI (Auto, 150, 300 or 600 dpi) control rasterized output quality.
 - **Page ranges and selection**: Docs and Markdown print selected text repaginated from page 1; Slides prints selected slides; PDF prints selected pages; Hangul supports All, Current page or Custom ranges; Sheets prints active sheets, workbook or selection.
 - **System print window**: for a booklet, choose two-sided printing flipped on the short edge. Leave page range and pages per sheet in the system window untouched.
+- **Stapling, trays and other printer features (Windows)**: **Printer settings** in the print window opens the settings of the chosen printer. What you change there is saved and also applies when you print from other programs. For one print only, choose it in the system print window. With double-sided set to **Use printer settings**, the printer's own two-sided setting applies.
 
 PDFs print with the current page order and rotations.
 

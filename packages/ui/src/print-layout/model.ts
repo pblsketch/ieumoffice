@@ -33,8 +33,19 @@ export interface PrintLayoutCapabilities {
   layoutBlockedReason?: string | undefined
 }
 
-/** Same values as the word editor's duplex field. */
-export type PrintLayoutDuplex = 'simplex' | 'longEdge' | 'shortEdge'
+/** A duplex value a print job can carry; same values as the word editor's field. */
+export type PrintJobDuplex = 'simplex' | 'longEdge' | 'shortEdge'
+
+/** What the duplex field holds: 'printer' leaves it to the printer's own settings. */
+export type PrintLayoutDuplex = PrintJobDuplex | 'printer'
+
+/**
+ * The job's duplex field. A job that says nothing about duplex prints the way
+ * the printer is set up; any value, "off" included, overrides that.
+ */
+export function jobDuplex(duplex: PrintLayoutDuplex): { duplex?: PrintJobDuplex } {
+  return duplex === 'printer' ? {} : { duplex }
+}
 
 /** Progress of a running preview, print or save, counted in pages. */
 export interface PrintLayoutProgress {
@@ -99,7 +110,7 @@ export function duplexHintKey(
   duplex: PrintLayoutDuplex,
   faces: readonly PageSize[] | undefined,
 ): PrintLayoutStringKey | null {
-  if (duplex === 'simplex' || !faces || faces.length === 0) return null
+  if (duplex === 'simplex' || duplex === 'printer' || !faces || faces.length === 0) return null
   const landscape = faces.filter((f) => f.widthPt > f.heightPt).length
   if (landscape > 0 && landscape < faces.length) return 'duplexHintMixed'
   if (landscape > 0) {

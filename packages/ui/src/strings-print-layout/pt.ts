@@ -98,12 +98,20 @@ export const pt = {
   printer: 'Impressora',
   defaultPrinter: 'Impressora padrão',
   systemDialog: 'Caixa de diálogo de impressão do sistema…',
+  printerPreferences: 'Configurações da impressora…',
+  printerPreferencesHint:
+    'Escolha aqui o grampeamento, as bandejas e outros recursos desta impressora. As alterações são salvas e também valem ao imprimir de outros programas.',
+  printerPreferencesOnce: 'Só para esta impressão, usar a caixa de diálogo do sistema',
+  printerPreferencesSystemHint:
+    'O grampeamento, as bandejas e outros recursos são escolhidos nas configurações da impressora, na caixa de diálogo que se abre ao imprimir.',
+  printerPreferencesFailed: 'Não foi possível abrir as configurações da impressora.',
   copies: 'Cópias',
   collate: 'Agrupar',
   duplex: 'Frente e verso',
   duplexOff: 'Desativado',
   duplexLong: 'Virar na borda longa',
   duplexShort: 'Virar na borda curta',
+  duplexPrinter: 'Conforme a impressora',
   duplexHintPortraitLong: 'As páginas viram para o lado, como um livro.',
   duplexHintPortraitShort: 'As páginas viram para cima, como um calendário de parede.',
   duplexHintLandscapeLong:

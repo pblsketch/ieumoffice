@@ -97,12 +97,20 @@ export const cs = {
   printer: 'Tiskárna',
   defaultPrinter: 'Výchozí tiskárna',
   systemDialog: 'Systémový dialog tisku…',
+  printerPreferences: 'Nastavení tiskárny…',
+  printerPreferencesHint:
+    'Zde vyberete sešívání, zásobníky a další funkce této tiskárny. Změny se uloží a platí i při tisku z jiných programů.',
+  printerPreferencesOnce: 'Jen pro tento tisk použít systémový dialog',
+  printerPreferencesSystemHint:
+    'Sešívání, zásobníky a další funkce vyberete v nastavení tiskárny v dialogu, který se otevře při tisku.',
+  printerPreferencesFailed: 'Nastavení tiskárny se nepodařilo otevřít.',
   copies: 'Kopie',
   collate: 'Kompletovat',
   duplex: 'Oboustranný tisk',
   duplexOff: 'Vypnuto',
   duplexLong: 'Překlopit po delší straně',
   duplexShort: 'Překlopit po kratší straně',
+  duplexPrinter: 'Podle nastavení tiskárny',
   duplexHintPortraitLong: 'Stránky se otáčejí do strany, jako kniha.',
   duplexHintPortraitShort: 'Stránky se otáčejí nahoru, jako nástěnný kalendář.',
   duplexHintLandscapeLong:
