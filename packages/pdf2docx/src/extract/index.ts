@@ -45,6 +45,7 @@ import {
 import { familyFromPsName, italicFromPsName, SUBSET_PREFIX, weightFromPsName } from './fontname'
 import type { PsNameWeight } from './fontname'
 import { encodeRgbaPng } from './png'
+import { liesOnItsHead, setUpright } from './upside-down'
 
 export { withPdfDocument, withAlloc, PdfLoadError } from './pdfium'
 export type { PdfiumModule, PdfLoadErrorCode } from './pdfium'
@@ -2997,6 +2998,12 @@ export function extractPage(
       ).length
       if (textChars.length >= BAD_UNICODE_MIN_CHARS && upsideDown / textChars.length > 0.5) {
         for (const c of chars) c.angle = normalizeAngle(c.angle - Math.PI)
+        // …unless the page really lies on its head: then its content turns too
+        if (liesOnItsHead(chars, upsideDown, textChars.length)) {
+          const boxes = images.map((img) => img.box)
+          if (contentBox) boxes.push(contentBox)
+          chars = setUpright({ chars, boxes, paths }, rotateToDisplay(2, widthPt, heightPt))
+        }
       }
     }
 
