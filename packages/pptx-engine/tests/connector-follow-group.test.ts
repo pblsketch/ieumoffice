@@ -1,7 +1,13 @@
 /** Slide-level connectors attached to shapes inside groups follow the group and the child. */
 import { describe, it, expect } from 'vitest'
 import { parseSlide } from '../src/parse'
-import { editGroupChildTransform, flipGroupChild, updateConnectorsForMoved } from '../src/index'
+import {
+  connectorGlue,
+  editGroupChildTransform,
+  flipGroupChild,
+  followConnectors,
+  updateConnectorsForMoved,
+} from '../src/index'
 import type { GroupElement, Slide } from '../src/types'
 
 const box = (x: number, y: number, cx: number, cy: number) =>
@@ -90,24 +96,28 @@ describe('connectors attached inside a group', () => {
     const s = load(GRP(5, CH_SAME, SP(3, 2000, 0)))
     const g = groupOf(s)
     const child = g.children[0]!
+    const glue = connectorGlue(s)
     editGroupChildTransform(s, g.id, child.id, { x: 2500, y: 900, cx: 1000, cy: 600 }, 0)
-    expect(updateConnectorsForMoved(s, [child.id])).toBe(1)
+    expect(followConnectors(s, glue)).toBe(1)
     expect(endPoint(s)).toEqual({ x: 2500, y: 1200 })
   })
 
   it('a sibling of the attached child does not re-lay the connector', () => {
     const s = load(GRP(5, CH_SAME, SP(3, 2000, 0) + SP(4, 2000, 0)))
-    expect(updateConnectorsForMoved(s, [groupOf(s).children[1]!.id])).toBe(0)
+    const g = groupOf(s)
+    const glue = connectorGlue(s)
+    editGroupChildTransform(s, g.id, g.children[1]!.id, { x: 2100, y: 100, cx: 800, cy: 400 }, 0)
+    expect(followConnectors(s, glue)).toBe(0)
     expect(cxnOf(s).dirtyTransform).toBeFalsy()
   })
 
-  it('an in-group end keeps its place when only the other end moves', () => {
-    // Triangle site 5 is outside the approximated edge sites
+  it('both ends stand on their sites when only one of the shapes moves', () => {
+    // Triangle site 5 is the middle of its right side
     const s = load(GRP(5, CH_SAME, SP(3, 2000, 0, 'triangle')), CXN(3, 5))
     const s2 = s.elements.find((e) => e.name === 'S2')!
     s2.transform.offset = { x: 0, y: 1000, cx: 1000, cy: 600 }
     expect(updateConnectorsForMoved(s, [s2.id])).toBe(1)
-    expect(endPoint(s)).toEqual({ x: 2000, y: 300 })
+    expect(endPoint(s)).toEqual({ x: 2750, y: 300 })
   })
 })
 
@@ -188,18 +198,17 @@ describe('what a connector resolves to', () => {
     expect(endPoint(s)).toEqual({ x: 6000, y: 1300 })
   })
 
-  it('a connector inside the group stays put when the sibling it is attached to moves', () => {
+  it('a connector inside the group follows the sibling it is attached to', () => {
     const s = load(GRP(5, CH_SAME, SP(3, 2000, 0) + CXN(3).replace('id="9"', 'id="8"')))
     const g = groupOf(s)
-    const inner = g.children.find((e) => e.connection)!
-    const before = structuredClone(inner)
-    const bytes = CXN(3).replace('id="9"', 'id="8"')
+    const glue = connectorGlue(s)
     editGroupChildTransform(s, g.id, g.children[0]!.id, { x: 2500, y: 900, cx: 1000, cy: 600 }, 0)
-    // Only the slide-level connector on the same shape follows
-    expect(updateConnectorsForMoved(s, [g.children[0]!.id])).toBe(1)
+    // The slide-level connector and the one in the group both reach the shape's left side
+    expect(followConnectors(s, glue)).toBe(2)
     expect(endPoint(s)).toEqual({ x: 2500, y: 1200 })
-    expect(inner).toEqual(before)
-    expect(g.anchor.originalXml).toContain(bytes)
+    const o = g.children.find((e) => e.connection)!.transform.offset
+    expect([o.x + o.cx, o.y + o.cy]).toEqual([2500, 1200])
+    expect(g.anchor.originalXml).toContain(`<a:off x="${o.x}" y="${o.y}"/>`)
   })
 })
 

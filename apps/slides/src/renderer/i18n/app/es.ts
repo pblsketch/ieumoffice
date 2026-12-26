@@ -281,4 +281,11 @@ export const es = {
   appStatusMergeUnsupported:
     'Estas formas no se pueden combinar (se excluyen líneas, imágenes, tablas, gráficos y algunas formas)',
   appStatusMergeEmpty: 'No queda nada después de combinar (las formas no se superponen)',
+  appLangTitle: 'Idioma',
+  appLangScopeDocument: 'Documento',
+  appLangScopeSlide: 'Diapositiva',
+  appLangScopeSelected: 'Objetos seleccionados',
+  appLangNote:
+    'PowerPoint divide las líneas según el idioma del texto. Si las palabras coreanas se parten al final de la línea, elija coreano.',
+  appLangNoText: 'No hay texto cuyo idioma se pueda definir',
 } satisfies Record<keyof typeof zh, string>

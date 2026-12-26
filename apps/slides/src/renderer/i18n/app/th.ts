@@ -265,4 +265,11 @@ export const th = {
   appStatusMergeUnsupported:
     'ไม่สามารถผสานรูปร่างเหล่านี้ได้ (ไม่รวมเส้น รูปภาพ ตาราง แผนภูมิ และรูปร่างบางชนิด)',
   appStatusMergeEmpty: 'ไม่มีอะไรเหลือหลังจากผสาน (รูปร่างไม่ได้ซ้อนทับกัน)',
+  appLangTitle: 'ภาษา',
+  appLangScopeDocument: 'เอกสาร',
+  appLangScopeSlide: 'สไลด์',
+  appLangScopeSelected: 'วัตถุที่เลือก',
+  appLangNote:
+    'PowerPoint ตัดบรรทัดตามภาษาของข้อความ หากคำภาษาเกาหลีถูกตัดท้ายบรรทัด ให้ตั้งภาษาเป็นภาษาเกาหลี',
+  appLangNoText: 'ไม่มีข้อความให้ตั้งภาษา',
 } satisfies Record<keyof typeof zh, string>

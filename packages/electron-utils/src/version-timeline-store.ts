@@ -17,6 +17,7 @@ import {
 } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join, normalize } from 'node:path'
+import { MAX_SINGLE_SNAPSHOT_BYTES } from './version-timeline-channels'
 import type {
   RecordVersionInput,
   RecordVersionResult,
@@ -27,7 +28,7 @@ import type {
 
 export const MAX_VERSIONS_PER_DOC = 30
 export const MAX_TIMELINE_TOTAL_BYTES = 250 * 1024 * 1024
-export const MAX_SINGLE_SNAPSHOT_BYTES = 20 * 1024 * 1024
+export { MAX_SINGLE_SNAPSHOT_BYTES }
 export const MAX_PROMPT_SUMMARY_CHARS = 300
 
 const SAFE_DOC_KEY = /^[a-zA-Z0-9_-]{4,64}$/

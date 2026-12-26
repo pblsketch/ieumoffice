@@ -100,6 +100,7 @@ import type {
   EditConnectorEndpointsOp,
   SetShapeGeometryOp,
   SetElementFontOp,
+  SetTextLanguageOp,
   SetElementParagraphFormatOp,
   FindReplaceOp,
   SetSlideLayoutOp,
@@ -226,6 +227,7 @@ const api: SlidesApi = {
   setShowFullScreen: (on) => ipcRenderer.invoke('slides:show-fullscreen', on),
   privateFontFaces: () => ipcRenderer.invoke('slides:private-font-faces'),
   privateFontData: (id) => ipcRenderer.invoke('slides:private-font-data', id),
+  privateFontRejected: (srcs) => ipcRenderer.invoke('slides:private-font-rejected', srcs),
   fontInstallLocal: () => ipcRenderer.invoke('slides:font-install-local'),
   openTemplateFontsFolder: () => ipcRenderer.invoke('slides:open-template-fonts-folder'),
   renderTemplateCover: (id, lang) => ipcRenderer.invoke('slides:template-cover-render', id, lang),
@@ -262,6 +264,7 @@ const api: SlidesApi = {
     ipcRenderer.invoke('slides:local-page-generate', op),
   editText: (op: EditTextOp) => ipcRenderer.invoke('slides:edit-text', op),
   setElementFont: (op: SetElementFontOp) => ipcRenderer.invoke('slides:set-element-font', op),
+  setTextLanguage: (op: SetTextLanguageOp) => ipcRenderer.invoke('slides:set-text-language', op),
   setElementParagraphFormat: (op: SetElementParagraphFormatOp) =>
     ipcRenderer.invoke('slides:set-element-paragraph-format', op),
   findReplace: (op: FindReplaceOp) => ipcRenderer.invoke('slides:find-replace', op),
@@ -583,7 +586,7 @@ const api: SlidesApi = {
   reportGenerateRunStarted: (attachedPaths: string[]) =>
     ipcRenderer.invoke('slides:handoff-run-started', attachedPaths),
   // the open deck as edited, for a skill's template (spec 5.6)
-  templateBytes: () => ipcRenderer.invoke('slides:template-bytes'),
+  templateBytes: (most) => ipcRenderer.invoke('slides:template-bytes', most),
   restoreTimelineBytes: (bytes: Uint8Array) =>
     ipcRenderer.invoke('slides:timeline-restore-bytes', bytes),
 }

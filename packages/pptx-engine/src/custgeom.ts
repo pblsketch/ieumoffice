@@ -202,6 +202,7 @@ export function parseCustGeom(
   let inGuides = false
   let cur: RawPath | null = null
   let pending: { c: RawCmd['c']; need: number; pts: Array<[string, string]> } | null = null
+  let rect: Record<string, string> | null = null
 
   TAG_RE.lastIndex = 0
   let m: RegExpExecArray | null
@@ -231,6 +232,9 @@ export function parseCustGeom(
         if (a.name && a.fmla) gds.push({ name: a.name, fmla: a.fmla })
         break
       }
+      case 'a:rect':
+        rect = tagAttrs(tag)
+        break
       case 'a:path': {
         const a = tagAttrs(tag)
         cur = {
@@ -316,6 +320,15 @@ export function parseCustGeom(
   if (buckets.path.length) out.path = buckets.path.join(' ')
   if (buckets.fillPath.length) out.fillPath = buckets.fillPath.join(' ')
   if (buckets.strokePath.length) out.strokePath = buckets.strokePath.join(' ')
+  if (rect && shapeW > 0 && shapeH > 0) {
+    const l = resolve(rect.l ?? 'l') / shapeW
+    const t = resolve(rect.t ?? 't') / shapeH
+    const r = 1 - resolve(rect.r ?? 'r') / shapeW
+    const b = 1 - resolve(rect.b ?? 'b') / shapeH
+    // inside out (0 0 0 0 is common) or as wide as the box: nothing to keep off
+    if (l + r < 1 && t + b < 1 && [l, t, r, b].some((v) => Math.abs(v) > 1e-4))
+      out.textRect = { l, t, r, b }
+  }
   return out.path || out.fillPath || out.strokePath ? out : undefined
 }
 

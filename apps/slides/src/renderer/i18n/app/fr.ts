@@ -284,4 +284,11 @@ export const fr = {
   appStatusMergeUnsupported:
     'Impossible de fusionner ces formes (les traits, images, tableaux, graphiques et certaines formes sont exclus)',
   appStatusMergeEmpty: 'Il ne reste rien après la fusion (les formes ne se chevauchent pas)',
+  appLangTitle: 'Langue',
+  appLangScopeDocument: 'Document',
+  appLangScopeSlide: 'Diapositive',
+  appLangScopeSelected: 'Objets sélectionnés',
+  appLangNote:
+    'PowerPoint coupe les lignes selon la langue du texte. Si des mots coréens sont coupés en fin de ligne, choisissez le coréen.',
+  appLangNoText: 'Aucun texte dont définir la langue',
 } satisfies Record<keyof typeof zh, string>

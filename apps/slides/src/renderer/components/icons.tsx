@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import type { AnimEffectKind } from '../../shared/ipc'
+import { animStandIn } from '../animation-play'
 
 interface IconProps {
   size?: number
@@ -813,6 +814,16 @@ export function IconWand(props: IconProps) {
         fill="currentColor"
         stroke="none"
       />
+    </Svg>
+  )
+}
+
+export function IconLanguage(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="8" />
+      <ellipse cx="12" cy="12" rx="3.6" ry="8" />
+      <path d="M4.5 9.25h15M4.5 14.75h15" />
     </Svg>
   )
 }
@@ -1696,7 +1707,7 @@ export function IconChangeChartType(props: IconProps) {
 
 // ── Animation effect icons (Animations tab; color comes from .rb-anim-* via currentColor) ──
 
-const ANIM_EFFECT_BODIES: Record<AnimEffectKind, ReactNode> = {
+const ANIM_EFFECT_BODIES: Record<ReturnType<typeof animStandIn>, ReactNode> = {
   // entrance
   appear: (
     <>
@@ -1887,7 +1898,7 @@ const ANIM_EFFECT_BODIES: Record<AnimEffectKind, ReactNode> = {
 }
 
 export function AnimEffectIcon({ kind, size }: { kind: AnimEffectKind; size?: number }) {
-  return <Svg size={size}>{ANIM_EFFECT_BODIES[kind]}</Svg>
+  return <Svg size={size}>{ANIM_EFFECT_BODIES[animStandIn(kind)]}</Svg>
 }
 
 /* ---------- transition gallery (drawn to the shared icon standard, replacing

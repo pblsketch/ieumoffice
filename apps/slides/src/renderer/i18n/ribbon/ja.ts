@@ -371,6 +371,7 @@ export const ja = {
   ribbonAnimPaneTip: 'アニメーション ウィンドウの表示/非表示（順序の確認・並べ替え・削除）',
   ribbonAnimStart: '開始：',
   ribbonAnimTriggerTip: '開始のタイミング（クリック時 / 直前の動作と同時 / 直前の動作の後）',
+  ribbonAnimTriggerOf: '開始のタイミング: {name}',
   ribbonAnimOnClick: 'クリック時',
   ribbonAnimWithPrev: '直前の動作と同時',
   ribbonAnimAfterPrev: '直前の動作の後',

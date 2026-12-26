@@ -357,6 +357,7 @@ export const en = {
   ribbonAnimPaneTip: 'Show or hide the Animation pane (view order, reorder, delete)',
   ribbonAnimStart: 'Start:',
   ribbonAnimTriggerTip: 'Trigger (on click / with previous / after previous)',
+  ribbonAnimTriggerOf: 'Trigger: {name}',
   ribbonAnimOnClick: 'On Click',
   ribbonAnimWithPrev: 'With Previous',
   ribbonAnimAfterPrev: 'After Previous',

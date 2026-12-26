@@ -36,13 +36,16 @@ export async function openSlidesSeed(
   wc: WebContents,
   fitWidthPx: number,
   defaultFontOf: (opened: OpenedPptx) => string | undefined,
+  openCopy: (copy: Buffer, deck?: string) => Promise<OpenedPptx>,
 ): Promise<OpenResult | null> {
   const entry = takeSlidesSeedEntry(wc.id)
   if (!entry) return null
   const bytes = entry.deck
   // lay out only after the complex-script metrics are ready, like any open
   await shapedMetricsReady()
-  const opened = await openPptx(bytes)
+  const opened = entry.options.recoveryId
+    ? await openCopy(Buffer.from(bytes), entry.options.recoveredFrom)
+    : await openPptx(bytes)
   const session: Session = {
     path: '',
     opened,

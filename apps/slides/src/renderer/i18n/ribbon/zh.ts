@@ -355,6 +355,7 @@ export const zh = {
   ribbonAnimPaneTip: '打开/关闭动画窗格（查看顺序、重排、删除）',
   ribbonAnimStart: '开始：',
   ribbonAnimTriggerTip: '触发方式（单击时 / 与上一动画同时 / 上一动画之后）',
+  ribbonAnimTriggerOf: '触发器: {name}',
   ribbonAnimOnClick: '单击时',
   ribbonAnimWithPrev: '与上一动画同时',
   ribbonAnimAfterPrev: '上一动画之后',
