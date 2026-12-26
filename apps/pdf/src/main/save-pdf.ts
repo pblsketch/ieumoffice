@@ -63,7 +63,7 @@ import { addInkAnnot, inkDrawingWritable } from './ink-annot'
 import { drawNotePaper } from './note-paper'
 import { applyPageMargin } from './page-margin'
 import { markSignature } from './signature-mark'
-import { pageSeats, seatedPages } from '../../../../packages/pdf-structure/src/tree/page-seats'
+import { pageSeats, pagesThere, seatedPages } from '@genoffice/pdf-ops'
 
 const num = (v: number) => Math.round(v * 100) / 100
 const STATIC_FORM_FILLS_KEY = PDFName.of('GenOfficeStaticFormFills')
@@ -1341,9 +1341,7 @@ export async function replacePagesBytes(
 ): Promise<{ merged: Uint8Array; removed: number; inserted: number }> {
   const dst = await PDFDocument.load(bytes, { updateMetadata: false })
   const src = await PDFDocument.load(otherBytes, { updateMetadata: false })
-  const valid = [...new Set(pages.filter((p) => p >= 0 && p < dst.getPageCount()))].sort(
-    (a, b) => a - b,
-  )
+  const valid = [...new Set(pagesThere(pageSeats(dst), pages))].sort((a, b) => a - b)
   if (valid.length === 0) throw new Error('replacePages: no valid pages to replace')
   const at = valid[0]!
   for (const p of [...valid].reverse()) dst.removePage(p)
@@ -1472,8 +1470,7 @@ export async function cropPagesBytes(
   const r = Math.min(Math.max(frac.r, l), 1)
   const b = Math.min(Math.max(frac.b, t), 1)
   if (r - l <= 0 || b - t <= 0) throw new Error('cropPages: empty crop rect')
-  for (const idx of pages) {
-    if (idx < 0 || idx >= doc.getPageCount()) continue
+  for (const idx of pagesThere(pageSeats(doc), pages)) {
     const page = doc.getPage(idx)
     const rot = ((page.getRotation().angle % 360) + 360) % 360
     const rect = displayFracToUserRect(rot, page.getCropBox(), l, t, r, b)

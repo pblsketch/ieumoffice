@@ -30,8 +30,8 @@ import {
 } from '../../../../../packages/pdf2docx/src'
 import { withPdfDocument } from '../../../../../packages/pdf2docx/src/extract/pdfium'
 import { renderPageByIndexPng } from '../../../../../packages/pdf2docx/src/extract'
-import { PageOpenError } from '../../../../../packages/pdf2docx/src/extract/lost-page'
 import { HwpEngine, docxToHwp } from '@genoffice/docx2hwp'
+import { MissingPageError } from '@genoffice/pdf-ops'
 import { findBlankPages, type BlankPagesPdfium } from '../../../../pdf/src/main/blank-pages'
 import { stripDocumentMetadata } from '../../../../pdf/src/main/compress'
 import { ocrPdfBytes } from '../../../../pdf/src/main/ocr-pdf'
@@ -607,7 +607,7 @@ export async function runStructureJob(
         const chosen = await extractPagesBytes(whole, indices).then(
           (copy) => ({ bytes: copy, lostPages: [] }),
           (err: unknown) => {
-            if (!(err instanceof PageOpenError)) throw err
+            if (!(err instanceof MissingPageError)) throw err
             return copyKeepingSeats(m, whole, indices)
           },
         )

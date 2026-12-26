@@ -11,9 +11,10 @@ import { PdfLoadError, withPdfDocument } from '../../../pdf2docx/src/extract'
 import type { PdfiumModule } from '../../../pdf2docx/src/extract/pdfium'
 import type { OcrEngine } from '../../../pdf2docx/src/ocr'
 import { extractIrDocument } from '../../../pdf2docx/src/pipeline'
+import { pageSeats } from '../../../pdf-ops/src/page-seats'
 import { buildDocumentTree } from './build'
 import { planFigures, type FigurePlan } from './figures'
-import { copyKeepingSeats, pageSeats } from './page-seats'
+import { copyKeepingSeats } from './page-seats'
 import {
   LOST_PAGE_FINGERPRINT,
   pageFingerprint,

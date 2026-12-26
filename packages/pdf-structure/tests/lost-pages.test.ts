@@ -7,11 +7,11 @@ import { describe, expect, it } from 'vitest'
 import { PdfLoadError, withPdfDocument } from '../../pdf2docx/src/extract'
 import { lostPagePdf } from '../../pdf2docx/tests/helpers/lost-page'
 import { loadPdfium } from '../../pdf2docx/tests/helpers/wasm'
+import { pageSeats } from '../../pdf-ops/src/page-seats'
 import {
   aiReadPreselectPages,
   extractDocumentTree,
   lostPagesOf,
-  pageSeats,
   withEmptySeats,
   type DocumentTree,
 } from '../src'

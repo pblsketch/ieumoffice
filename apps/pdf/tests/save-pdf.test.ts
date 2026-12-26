@@ -121,6 +121,44 @@ describe('extractPagesBytes', () => {
     await expect(extractPagesBytes(bytes, [1])).rejects.toThrow('could not load page 2')
     await expect(extractPagesBytes(bytes, [0, 1])).rejects.toThrow('could not load page 2')
   })
+
+  it('needs no count in the page list', async () => {
+    const doc = await PDFDocument.load(await makePdf([[100, 100]]))
+    doc.catalog.Pages().delete(PDFName.of('Count'))
+    const bytes = await doc.save()
+    const out = await PDFDocument.load(await extractPagesBytes(bytes, [0]))
+    expect(out.getPageCount()).toBe(1)
+  })
+})
+
+describe('page work on a PDF that has lost page 2 of 4', () => {
+  const lostPage = async () => {
+    const doc = await PDFDocument.load(
+      await makePdf([
+        [100, 100],
+        [200, 200],
+        [300, 300],
+        [400, 400],
+      ]),
+    )
+    doc.context.delete(doc.getPage(1).ref)
+    return doc.save()
+  }
+
+  it('crops the chosen pages and no others', async () => {
+    const half = { l: 0, t: 0, r: 0.5, b: 1 }
+    const out = await PDFDocument.load(await cropPagesBytes(await lostPage(), [1, 2], half))
+    expect(out.getPages().map((p) => p.getCropBox().width)).toEqual([100, 150, 400])
+  })
+
+  it('puts the other pages where the chosen one was', async () => {
+    const other = await makePdf([[50, 50]])
+    const { merged, removed } = await replacePagesBytes(await lostPage(), other, [2])
+    const out = await PDFDocument.load(merged)
+    expect(removed).toBe(1)
+    expect(out.getPages().map((p) => p.getWidth())).toEqual([100, 50, 400])
+    await expect(replacePagesBytes(await lostPage(), other, [1])).rejects.toThrow('no valid pages')
+  })
 })
 
 describe('insertPdfBytes', () => {

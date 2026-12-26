@@ -20,11 +20,4 @@ export {
   type Translations,
 } from './derive'
 export { sha256Hex } from './hash'
-export {
-  copyKeepingSeats,
-  lostPagesOf,
-  pageSeats,
-  seatedPages,
-  withEmptySeats,
-  type ChosenPages,
-} from './page-seats'
+export { copyKeepingSeats, lostPagesOf, withEmptySeats, type ChosenPages } from './page-seats'

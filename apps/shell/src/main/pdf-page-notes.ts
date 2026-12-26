@@ -50,6 +50,11 @@ export type ConvertedPages =
   | Pick<ConvertDocJobValue, 'pageResults' | 'scannedDocument'>
   | { warnings?: readonly MarkdownWarning[] }
 
+/** for a tool that writes a PDF without the pages its source has lost */
+export const lostPagesOnly = (pages: readonly number[]): ConvertedPages => ({
+  warnings: pages.map((page) => ({ kind: 'pageLost', page, message: '' })),
+})
+
 /** The same for one line of results: a sentence for each kind of page, none when all became text. */
 export function pageNotes(format: string, value: ConvertedPages, text: PageNoteText): string[] {
   let images: number[]

@@ -89,7 +89,7 @@ import type {
   StructureJob,
 } from '../pdf-structure/protocol'
 import { pdfToolsText } from '../../renderer/src/i18n/strings-pdf-tools'
-import type { ConvertedPages } from '../pdf-page-notes'
+import { lostPagesOnly, type ConvertedPages } from '../pdf-page-notes'
 import { runBatchItems, type BatchItemStepResult } from './batch-orchestrator'
 import { killAllHeadlessChildren, runHeadlessPdfExport } from './headless-runner'
 import {
@@ -1671,6 +1671,7 @@ async function run(raw: unknown): Promise<PdfToolRunResult> {
     let customNames: string[] | null = null
     let oversizedPages: number[] = []
     let lockedKept = 0
+    let lostPages: number[] = []
     if (toolRunsAsJob(tool) && (tool === 'encrypt' || tool === 'decrypt' || tool === 'repair')) {
       const unlockedPw = unlockedSecrets.get(sources[0]!.id)?.password
       const job = await runToolJob(owner, tool, sources[0]!.path, checked.options, unlockedPw)
@@ -1684,6 +1685,7 @@ async function run(raw: unknown): Promise<PdfToolRunResult> {
           onProgress: (done: number, totalCount: number) =>
             sendProgress(contents, { done, total: totalCount }),
           onLockedKept: (n: number) => (lockedKept = n),
+          onLostPages: (pages: number[]) => (lostPages = pages),
           inputIds: sources.map((s) => s.id),
           sourceNames: sources.map((s) => s.name),
         }
@@ -1742,6 +1744,9 @@ async function run(raw: unknown): Promise<PdfToolRunResult> {
       ...(anyUnlocked ? { notice: 'unlocked-unencrypted' as const } : {}),
       ...(oversizedPages.length > 0 ? { oversizedPages } : {}),
       ...(lockedKept > 0 ? { lockedKept } : {}),
+      ...(lostPages.length > 0
+        ? { pageNotes: deps!.pageNotes('pdf', lostPagesOnly(lostPages)) }
+        : {}),
     }
   } catch {
     return { ok: false, error: 'failed' }
