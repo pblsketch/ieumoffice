@@ -252,6 +252,11 @@ export const de = {
   aiTplPreviewAlt: 'Titelfolien-Vorschau: {name}',
   aiTplAppliesToNew:
     'Deine vorhandenen Folien bleiben unverändert. Diese Vorlage gilt für Folien, die die KI ab jetzt erstellt.',
+  aiTplAppliesOnGenerate:
+    'Vorlage ausgewählt. Gib unten ein Thema ein, und die KI erstellt Folien in diesem Stil.',
+  aiTplApplyToExisting: 'Auf aktuelle Folien anwenden',
+  aiTplApplyExistingPrompt:
+    'Wende die ausgewählte Vorlage auf alle vorhandenen Folien an und behalte dabei alle vorhandenen Texte und Daten bei.',
   aiTplFontsNotice:
     'Die Schriftarten der Vorlage sind in dieser App enthalten. Andere Programme wie PowerPoint zeigen möglicherweise eine andere Schriftart an.',
   aiTplOpenFonts: 'Schriftartenordner öffnen',

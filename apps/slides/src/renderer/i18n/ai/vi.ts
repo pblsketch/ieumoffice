@@ -248,6 +248,11 @@ export const vi = {
   aiTplPreviewAlt: 'Xem trước trang bìa {name}',
   aiTplAppliesToNew:
     'Các trang chiếu hiện có vẫn giữ nguyên. Mẫu này được áp dụng cho các trang chiếu AI tạo từ bây giờ.',
+  aiTplAppliesOnGenerate:
+    'Đã chọn mẫu. Nhập chủ đề bên dưới để AI tạo các trang chiếu theo kiểu này.',
+  aiTplApplyToExisting: 'Áp dụng cho trang chiếu hiện tại',
+  aiTplApplyExistingPrompt:
+    'Áp dụng mẫu đã chọn cho tất cả các trang chiếu hiện có nhưng vẫn giữ nguyên toàn bộ văn bản và dữ liệu hiện có.',
   aiTplFontsNotice:
     'Phông chữ của mẫu có sẵn trong ứng dụng này. Các chương trình khác như PowerPoint có thể hiển thị phông chữ khác.',
   aiTplOpenFonts: 'Mở thư mục phông chữ',

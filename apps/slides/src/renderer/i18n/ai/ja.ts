@@ -247,6 +247,11 @@ export const ja = {
   aiTplPreviewAlt: '{name} の表紙プレビュー',
   aiTplAppliesToNew:
     '今あるスライドはそのままです。これから AI が作るスライドにこのテンプレートが適用されます。',
+  aiTplAppliesOnGenerate:
+    'テンプレートを選択しました。下にテーマを入力すると、このスタイルでスライドを作成します。',
+  aiTplApplyToExisting: '現在のスライドに適用',
+  aiTplApplyExistingPrompt:
+    '選択したテンプレートを現在のすべてのスライドに適用してください。既存のテキストとデータはそのまま維持してください。',
   aiTplFontsNotice:
     'テンプレートのフォントはこのアプリに含まれています。PowerPoint などほかのアプリで開くと、別のフォントで表示されることがあります。',
   aiTplOpenFonts: 'フォント フォルダーを開く',

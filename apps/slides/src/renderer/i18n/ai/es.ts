@@ -251,6 +251,11 @@ export const es = {
   aiTplPreviewAlt: 'Vista previa de la portada: {name}',
   aiTplAppliesToNew:
     'Tus diapositivas actuales se quedan como están. Esta plantilla se aplica a las diapositivas que la IA cree a partir de ahora.',
+  aiTplAppliesOnGenerate:
+    'Plantilla seleccionada. Escribe un tema abajo y la IA creará diapositivas con este estilo.',
+  aiTplApplyToExisting: 'Aplicar a las diapositivas actuales',
+  aiTplApplyExistingPrompt:
+    'Aplica la plantilla seleccionada a todas las diapositivas existentes manteniendo todo el texto y los datos actuales.',
   aiTplFontsNotice:
     'Las fuentes de la plantilla vienen incluidas en esta aplicación. Otros programas, como PowerPoint, pueden mostrar una fuente distinta.',
   aiTplOpenFonts: 'Abrir carpeta de fuentes',
