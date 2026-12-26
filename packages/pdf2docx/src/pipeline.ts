@@ -8,6 +8,7 @@ import { analyzePage, PAGE_CONFIDENCE_MIN } from './analyze'
 import { classifyPages } from './analyze/canvas'
 import { detectFurniture, type FurnitureHf, type FurnitureResult } from './analyze/furniture'
 import type { ListSeq } from './analyze/lists'
+import { markCutWords, wordGoesOn } from './analyze/wordwrap'
 import {
   extractPage,
   PdfLoadError,
@@ -274,6 +275,7 @@ export function stitchCrossPageParagraphs(pages: IrPage[]): void {
     // the continuation starts flush with the tail paragraph's left edge
     if (Math.abs(tail.box.x0 - head.box.x0) > STITCH_LEFT_TOL_EMS * fontSize) continue
     if (head.firstLineIndentPt > STITCH_LEFT_TOL_EMS * fontSize) continue
+    if (wordGoesOn(prev, tailLine, headLine)) headLine.continuesWord = true
     tail.stitchedFromLine = tail.lines.length
     tail.lines.push(...head.lines)
     cur.blocks.shift()
@@ -525,6 +527,7 @@ export function extractIrDocument(pdf: Uint8Array, opts: ConvertOptions): IrDocu
               ? { confidence: page.confidence }
               : {}),
         })
+        markCutWords(page)
         irPages.push(page)
         opts.onProgress?.(i + 1, total)
       }

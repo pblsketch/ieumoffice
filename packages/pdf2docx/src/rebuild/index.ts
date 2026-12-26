@@ -366,6 +366,7 @@ function paragraphRuns(block: TextBlock): Run[] {
         last &&
         lastSpan &&
         nextSpan &&
+        !line.continuesWord &&
         !isNoSpaceScript(lastSpan.script) &&
         !isNoSpaceScript(nextSpan.script)
       ) {

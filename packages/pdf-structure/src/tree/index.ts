@@ -11,6 +11,7 @@ export { buildDocumentTree, type BuildTreeInput } from './build'
 export { tableFromSpans, type SpanCellInput } from './tables'
 export { isCaptionText } from './captions'
 export { runsText } from './inline'
+export { fromStoredEnds, storedText, toStoredEnds } from './word-wraps'
 export {
   deriveBilingualTree,
   deriveTranslatedTree,

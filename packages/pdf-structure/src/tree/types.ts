@@ -21,6 +21,11 @@ export interface TextRun {
   italic?: true
   /** URI, or `#page=N` (1-based original page) for an in-document link */
   href?: string
+  /**
+   * where source lines cut a Korean word: ascending offsets into `text`. Stored results are found
+   * by the text with a space there (word-wraps.ts); whoever cuts or changes `text` moves or drops them.
+   */
+  wordWraps?: number[]
 }
 
 /** body marker of a footnote; `id` matches a FootnoteDef.id in the tree */

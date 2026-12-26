@@ -115,6 +115,8 @@ export interface Line {
    * intentional line break, rebuilt as <w:br/> instead of a soft join
    */
   hardBreakBefore?: boolean
+  /** begins within a Korean word of the PREVIOUS line: join the two without a space */
+  continuesWord?: true
 }
 
 /** list-item annotation (P4): the paragraph is one item of a detected list */
@@ -463,6 +465,8 @@ export interface IrPage {
    * keep it — everything is absolute there).
    */
   cards?: CardRegion[]
+  /** its lines break after any Korean syllable, also within a word (analyze/wordwrap) */
+  cutsWords?: true
   /** normalized vector shapes (absent on fallback pages) */
   shapes?: PageShapes
   /**
