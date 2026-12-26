@@ -36,5 +36,6 @@ describe('hasDefaultFor', () => {
       true,
     )
     expect(hasDefaultFor('<Types><Override PartName="/a"/></Types>', 'jpg')).toBe(false)
+    expect(hasDefaultFor('<Types><Default Extension="JPG"/></Types>', 'jpg')).toBe(true)
   })
 })

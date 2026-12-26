@@ -152,10 +152,24 @@ const EXTENSION_ATTR = /\bExtension\s*=\s*(["'])(.*?)\1/
 export function hasDefaultFor(ct: string, ext: string): boolean {
   // The extension is typed data, not a regex: interpolating `a+b` into a RegExp
   // made a real `a+b` default invisible and matched `ab` by accident.
-  for (const tag of ct.matchAll(DEFAULT_TAG)) {
-    if (EXTENSION_ATTR.exec(tag[0])?.[2] === ext) return true
-  }
+  for (const [tag] of ct.matchAll(DEFAULT_TAG))
+    if (extensionOf(tag) === ext.toLowerCase()) return true
   return false
+}
+
+/** JPG and jpg are one extension: PowerPoint does not open a package that declares both. */
+const extensionOf = (tag: string): string | undefined =>
+  EXTENSION_ATTR.exec(tag)?.[2]?.toLowerCase()
+
+/** Leaves the first <Default> of every extension. */
+export function dropRepeatedDefaults(ct: string): string {
+  const seen = new Set<string | undefined>()
+  return ct.replace(DEFAULT_TAG, (tag) => {
+    const ext = extensionOf(tag)
+    const repeated = ext !== undefined && seen.has(ext)
+    seen.add(ext)
+    return repeated ? '' : tag
+  })
 }
 
 /**
