@@ -124,7 +124,7 @@ export const ms = {
   homeHelpNew010Mobile:
     'Berkongsi dan menerima fail, paparan bacaan untuk HWP, panduan selamat datang, pengurusan storan, dan memastikan skrin kekal hidup semasa membaca.',
   homeHelpNew108Voice:
-    'Baharu: nota suara. Rakam mesyuarat atau perbualan dan baca siapa berkata apa. Penukaran kepada teks dilakukan pada peranti; model pertuturan (kira-kira 500 MB) dimuat turun sekali sahaja.',
+    'Baharu: nota suara. Rakam mesyuarat atau perbualan dan baca siapa berkata apa. Penukaran kepada teks dilakukan pada peranti; model pertuturan (kira-kira 640 MB) dimuat turun sekali sahaja.',
   homeHelpNew108PdfInk:
     'PDF: pen dakwat, pen mata bulat, penyerlah, pemadam dan laso kini berada dalam satu bar. Anda boleh menulis dengan zum, menambah jidar dan menyisipkan halaman nota.',
   homeHelpNew108Scan:
