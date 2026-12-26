@@ -97,12 +97,20 @@ export const id = {
   printer: 'Printer',
   defaultPrinter: 'Printer default',
   systemDialog: 'Dialog cetak sistem…',
+  printerPreferences: 'Pengaturan printer…',
+  printerPreferencesHint:
+    'Pilih staples, baki, dan fitur lain printer ini di sini. Perubahan disimpan dan juga berlaku saat mencetak dari program lain.',
+  printerPreferencesOnce: 'Hanya untuk cetakan ini, gunakan dialog cetak sistem',
+  printerPreferencesSystemHint:
+    'Staples, baki, dan fitur lain dipilih di pengaturan printer pada dialog yang terbuka saat mencetak.',
+  printerPreferencesFailed: 'Pengaturan printer tidak dapat dibuka.',
   copies: 'Salinan',
   collate: 'Susun',
   duplex: 'Dua sisi',
   duplexOff: 'Nonaktif',
   duplexLong: 'Balik pada tepi panjang',
   duplexShort: 'Balik pada tepi pendek',
+  duplexPrinter: 'Ikuti pengaturan printer',
   duplexHintPortraitLong: 'Halaman dibalik ke samping, seperti buku.',
   duplexHintPortraitShort: 'Halaman dibalik ke atas, seperti kalender dinding.',
   duplexHintLandscapeLong:

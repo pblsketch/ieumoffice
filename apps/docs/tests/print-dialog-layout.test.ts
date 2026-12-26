@@ -163,6 +163,40 @@ describe('print dialog: default options keep the current print', () => {
     expect(m.onClose).toHaveBeenCalled()
   })
 
+  it('leaves duplex out when the printer’s own setting decides, on both routes', async () => {
+    const m = await mount(2)
+    await m.setValue(m.duplex(), 'printer')
+    await m.click(m.printButton())
+    expect(m.desktop.print.mock.calls[0]![1]).toStrictEqual({
+      deviceName: '',
+      copies: 1,
+      collate: true,
+    })
+    await m.click(m.q('[data-pl="reverse"]'))
+    await m.click(m.printButton())
+    await m.settle()
+    const request = m.desktop.printLayout.print.mock.calls[0]![0] as { job: unknown }
+    expect(request.job).toStrictEqual({
+      deviceName: '',
+      copies: 1,
+      collate: true,
+    })
+  })
+
+  it('opens the chosen printer’s settings, or hands over to the system dialog', async () => {
+    const m = await mount(1)
+    expect(m.q('[data-print="printer-preferences"]')).toBeNull()
+    const openPrinterPreferences = vi.fn(async () => ({ ok: true as const }))
+    Object.assign(m.desktop.printLayout, { openPrinterPreferences })
+    await m.click(m.collate())
+    await m.setValue(m.q('.print-copies'), '2')
+    await m.click(m.q('[data-print="printer-preferences"]'))
+    expect(openPrinterPreferences).toHaveBeenCalledWith('')
+    await m.click(m.q('[data-print="use-system-dialog"]'))
+    await m.click(m.printButton())
+    expect(m.desktop.print.mock.calls[0]![1]).toEqual({ deviceName: null })
+  })
+
   it('prints the user’s own printer choices and range unchanged', async () => {
     const m = await mount(3)
     let skipped: boolean[] = []

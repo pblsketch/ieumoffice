@@ -17,10 +17,18 @@ import {
   type PrintJobState,
 } from './hooks'
 import { duplexHintKey, type PrintLayoutDuplex } from './model'
+import { PrinterPreferences, type OpenPrinterPreferences } from './PrinterPreferences'
 import type { PageSize } from '@genoffice/print-layout/plan'
 import './print-layout.css'
 
-const DUPLEX_MODES: readonly PrintLayoutDuplex[] = ['simplex', 'longEdge', 'shortEdge']
+const DUPLEX_MODES: readonly PrintLayoutDuplex[] = ['simplex', 'longEdge', 'shortEdge', 'printer']
+
+const DUPLEX_KEY: Record<PrintLayoutDuplex, PrintLayoutStringKey> = {
+  simplex: 'duplexOff',
+  longEdge: 'duplexLong',
+  shortEdge: 'duplexShort',
+  printer: 'duplexPrinter',
+}
 
 const QUALITY_KEY: Record<JpgQuality, PrintLayoutStringKey> = {
   90: 'imageQualityHigh',
@@ -38,6 +46,8 @@ export interface PrintJobFieldsProps {
   disabled?: boolean | undefined
   /** the printed sheets after any layout; says which way two-sided pages turn */
   faceSizes?: readonly PageSize[] | undefined
+  /** the bridge's `openPrinterPreferences`; absent where the system has no such window */
+  onOpenPrinterPreferences?: OpenPrinterPreferences | undefined
 }
 
 /**
@@ -89,6 +99,13 @@ export function PrintJobFields(props: PrintJobFieldsProps): ReactElement {
 
       {!state.isSave && (
         <>
+          <PrinterPreferences
+            lang={lang}
+            onOpen={props.onOpenPrinterPreferences}
+            deviceName={state.systemDialog ? null : state.deviceName}
+            onUseSystemDialog={() => state.setDeviceName(SYSTEM_DIALOG)}
+            disabled={disabled}
+          />
           <div className="gs-pl-printer-row">
             <label className="gs-pl-field">
               <span className="gs-pl-field-label">{t('copies')}</span>
@@ -125,9 +142,7 @@ export function PrintJobFields(props: PrintJobFieldsProps): ReactElement {
             >
               {DUPLEX_MODES.map((m) => (
                 <option key={m} value={m}>
-                  {t(
-                    m === 'simplex' ? 'duplexOff' : m === 'longEdge' ? 'duplexLong' : 'duplexShort',
-                  )}
+                  {t(DUPLEX_KEY[m])}
                 </option>
               ))}
             </select>

@@ -55,6 +55,7 @@ Arquivo ▸ Imprimir (⌘P/ctrl+P) abre uma janela de impressão com pré-visual
 - **Marca d’água, cabeçalhos/rodapés, tons de cinza e resolução**: adicione marca d’água de texto ou imagem e 6 posições de cabeçalho/rodapé (título, data, número da página ou texto livre) apenas na saída, sem modificar o documento. Escolha também tons de cinza e resolução (Automática, 150, 300 ou 600 dpi).
 - **Intervalos de páginas e seleção**: Docs e Markdown paginam o texto selecionado a partir da página 1; Slides imprime slides selecionados; PDF imprime páginas selecionadas; Hangul aceita Tudo, Página atual ou Intervalo personalizado; Sheets imprime planilhas ativas, pasta inteira ou seleção.
 - **Diálogo do sistema**: para livretos, ative frente e verso pela borda curta e mantenha intervalo e páginas por folha inalterados no diálogo do sistema.
+- **Grampeamento, bandejas e outros recursos da impressora (Windows)**: **Configurações da impressora**, na janela de impressão, abre os ajustes da impressora escolhida. As alterações são salvas e também valem ao imprimir de outros programas. Para uma única impressão, escolha no diálogo do sistema. Com frente e verso em **Conforme a impressora**, vale o ajuste da própria impressora.
 
 Os PDFs são impressos na ordem e rotação atuais das páginas.
 

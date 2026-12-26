@@ -55,6 +55,7 @@ File ▸ Stampa (⌘P/ctrl+P) apre una finestra di stampa con anteprima in tempo
 - **Filigrana, intestazioni/piè di pagina, grigi e risoluzione**: applica filigrane di testo o immagine e 6 campi di intestazione/piè di pagina (titolo, data, numero di pagina o testo libero) solo in stampa, senza modificare il documento. Regola inoltre scala di grigi e DPI (Automatico, 150, 300 o 600 dpi).
 - **Intervalli di pagine e selezione**: Docs e Markdown impaginano il testo selezionato da pagina 1; Slides stampa le diapositive selezionate; PDF le pagine selezionate; Hangul offre Tutte, Pagina corrente o Intervallo personalizzato; Sheets stampa fogli attivi, cartella o selezione.
 - **Finestra di sistema**: per gli opuscoli scegli fronte/retro sul lato corto e lascia invariati intervallo e pagine per foglio nella finestra di sistema.
+- **Pinzatura, vassoi e altre funzioni della stampante (Windows)**: **Impostazioni stampante**, nella finestra di stampa, apre le impostazioni della stampante scelta. Le modifiche vengono salvate e valgono anche quando stampi da altri programmi. Per una sola stampa, scegli nella finestra di sistema. Con il fronte-retro su **Come da stampante** vale l’impostazione della stampante.
 
 I PDF vengono stampati con l’ordine e la rotazione correnti.
 

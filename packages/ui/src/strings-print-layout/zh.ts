@@ -94,12 +94,20 @@ export const zh = {
   printer: '打印机',
   defaultPrinter: '默认打印机',
   systemDialog: '系统打印对话框…',
+  printerPreferences: '打印机设置…',
+  printerPreferencesHint:
+    '装订、纸盒等打印机自带的功能在这里选择。更改会被保存，从其他程序打印时也会生效。',
+  printerPreferencesOnce: '仅用于本次打印时，请使用系统打印对话框',
+  printerPreferencesSystemHint:
+    '装订、纸盒等打印机功能，请在点击打印后打开的对话框中通过打印机设置选择。',
+  printerPreferencesFailed: '无法打开打印机设置。',
   copies: '份数',
   collate: '逐份打印',
   duplex: '双面打印',
   duplexOff: '单面',
   duplexLong: '双面（长边翻转）',
   duplexShort: '双面（短边翻转）',
+  duplexPrinter: '按打印机设置',
   duplexHintPortraitLong: '像书一样向侧面翻页。',
   duplexHintPortraitShort: '像挂历一样向上翻页。',
   duplexHintLandscapeLong:

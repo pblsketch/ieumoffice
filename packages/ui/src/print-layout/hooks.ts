@@ -10,8 +10,10 @@ import {
   createDuplexCoupling,
   effectiveCollate,
   isCollateLocked,
+  jobDuplex,
   setDuplexByUser,
   type DuplexCoupling,
+  type PrintJobDuplex,
   type PrintLayoutDuplex,
   type PrintLayoutProgress,
 } from './model'
@@ -35,7 +37,8 @@ export interface PrintJobSelection {
   readonly deviceName: string | null
   readonly copies?: number | undefined
   readonly collate?: boolean | undefined
-  readonly duplex?: PrintLayoutDuplex | undefined
+  /** absent: the printer's own setting */
+  readonly duplex?: PrintJobDuplex | undefined
 }
 
 export interface UsePrintJobConfig {
@@ -178,7 +181,7 @@ export function usePrintJob(
   const collate = effectiveCollate(options, collateRaw)
 
   const job = useMemo<PrintJobSelection>(
-    () => (isSilent ? { deviceName, copies, collate, duplex } : { deviceName: null }),
+    () => (isSilent ? { deviceName, copies, collate, ...jobDuplex(duplex) } : { deviceName: null }),
     [isSilent, deviceName, copies, collate, duplex],
   )
 

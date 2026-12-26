@@ -11,11 +11,13 @@ import {
   effectiveCollate,
   isCollateLocked,
   LivePrintPreview,
+  PrinterPreferences,
   PrintLayoutPanel,
   PrintLayoutSchematic,
   printLayoutIssueText,
   printLayoutProblem,
   duplexHintKey,
+  jobDuplex,
   printLayoutText,
   SAVE_IMAGES_DEST,
   SAVE_PDF_DEST,
@@ -422,7 +424,7 @@ export function PrintDialog({
       deviceName: systemDialog ? null : deviceName,
       copies,
       collate,
-      ...(systemDialog ? {} : { duplex }),
+      ...(systemDialog ? {} : jobDuplex(duplex)),
       pages,
     }
     void (arranged
@@ -499,6 +501,15 @@ export function PrintDialog({
               </label>
               {!isSave && (
                 <>
+                  <div className="dialog-span">
+                    <PrinterPreferences
+                      lang={lang}
+                      onOpen={window.desktopApi?.printLayout?.openPrinterPreferences}
+                      deviceName={deviceName === SYSTEM_DIALOG ? null : deviceName}
+                      onUseSystemDialog={() => setDeviceName(SYSTEM_DIALOG)}
+                      disabled={busy}
+                    />
+                  </div>
                   <label>
                     {t('dlgPrintCopies')}
                     <input
@@ -532,6 +543,7 @@ export function PrintDialog({
                       <option value="simplex">{printLayoutText(lang, 'duplexOff')}</option>
                       <option value="longEdge">{printLayoutText(lang, 'duplexLong')}</option>
                       <option value="shortEdge">{printLayoutText(lang, 'duplexShort')}</option>
+                      <option value="printer">{printLayoutText(lang, 'duplexPrinter')}</option>
                     </select>
                   </label>
                   {duplexHint && (

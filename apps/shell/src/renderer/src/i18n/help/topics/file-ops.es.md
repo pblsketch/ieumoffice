@@ -55,6 +55,7 @@ Archivo ▸ Imprimir (⌘P/ctrl+P) abre una ventana de impresión con vista prev
 - **Marca de agua, encabezados/pies, escala de grises y resolución**: añade marcas de agua de texto o imagen y 6 espacios de encabezado y pie (título, fecha, número de página o texto propio) solo para la salida, sin alterar el documento. Ajusta también escala de grises y DPI (Automático, 150, 300 o 600 dpi).
 - **Rangos de páginas y selección**: Docs y Markdown remaquetan el texto seleccionado desde la página 1; Slides imprime diapositivas elegidas; PDF páginas elegidas; Hangul admite Todo, Página actual o Rango personalizado; Sheets imprime hojas activas, libro o selección.
 - **Diálogo del sistema**: en folletos, activa doble cara volteando por el borde corto y deja intactos el rango y las páginas por hoja del diálogo del sistema.
+- **Grapado, bandejas y otras funciones de la impresora (Windows)**: **Configuración de la impresora**, en la ventana de impresión, abre los ajustes de la impresora elegida. Los cambios se guardan y también se aplican al imprimir desde otros programas. Para una sola impresión, elíjalos en el diálogo del sistema. Con la doble cara en **Según la impresora**, se aplica el ajuste de la propia impresora.
 
 Los PDF se imprimen respetando el orden y la rotación actuales.
 

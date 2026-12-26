@@ -136,6 +136,7 @@ export function PrintDialog({
       documentTitle={job.title}
       initialDestination={destination}
       listPrinters={layout.listPrinters}
+      onOpenPrinterPreferences={layout.openPrinterPreferences}
       onPlainPrint={() => {
         onClose()
         plain(job).then(
