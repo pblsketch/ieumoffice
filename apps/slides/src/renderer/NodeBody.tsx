@@ -22,7 +22,7 @@ import type {
   ArrowEndRender,
   RenderReflection,
 } from '@genoffice/pptx-render'
-import { extrusionFrontFace } from '@genoffice/pptx-render'
+import { extrusionFrontFace, isMirrored } from '@genoffice/pptx-render'
 import {
   featheredImage,
   featheredShapeCanvas,
@@ -381,6 +381,7 @@ export const NodeBody = React.memo(function NodeBody({
                   textDecoration={g.textDecoration}
                   rotation={g.rotation ?? 0}
                   letterSpacing={g.letterSpacing ?? 0}
+                  unkerned={g.unkerned}
                   fill={g.fill}
                   direction={g.direction ?? 'ltr'}
                   {...(g.stroke
@@ -733,6 +734,7 @@ export const NodeBody = React.memo(function NodeBody({
     }
   }
 
+  const textMirrored = isMirrored(box, !!flipHInherited !== !!flipVInherited)
   return (
     <>
       {/* Text is drawn as individual glyph runs, so line spacing and insets otherwise
@@ -744,14 +746,8 @@ export const NodeBody = React.memo(function NodeBody({
       {geom}
       {overlayGeom}
       {shapeShadowOver}
-      {/* PowerPoint flips geometry only: text in a flipped shape stays readable. The
-          container Group mirrors everything, so counter-flip the text layer. */}
-      <Group
-        scaleX={!!box.flipH !== !!flipHInherited ? -1 : 1}
-        scaleY={!!box.flipV !== !!flipVInherited ? -1 : 1}
-        x={!!box.flipH !== !!flipHInherited ? box.w : 0}
-        y={!!box.flipV !== !!flipVInherited ? box.h : 0}
-      >
+      {/* The container Group mirrors everything; text is mirrored back (see isMirrored) */}
+      <Group scaleX={textMirrored ? -1 : 1} x={textMirrored ? box.w : 0}>
         {/* Text highlight backgrounds: all rects first so a run's highlight never covers a neighbor's glyphs */}
         {glyphs.map(
           (g, i) =>
@@ -786,6 +782,7 @@ export const NodeBody = React.memo(function NodeBody({
                 offsetX={g.offsetX ?? 0}
                 offsetY={g.offsetY ?? 0}
                 letterSpacing={g.letterSpacing ?? 0}
+                unkerned={g.unkerned}
                 fill={normalizeColor(shadeHex(shape.text!.extrusion!.color, 0.7))}
                 listening={false}
               />
@@ -823,6 +820,7 @@ export const NodeBody = React.memo(function NodeBody({
               offsetX={g.offsetX ?? 0}
               offsetY={g.offsetY ?? 0}
               letterSpacing={g.letterSpacing ?? 0}
+              unkerned={g.unkerned}
               fill={
                 shape.text?.extrusion
                   ? normalizeColor(shadeHex(shape.text.extrusion.color, 0.35))
@@ -865,6 +863,7 @@ export const NodeBody = React.memo(function NodeBody({
                 fontFamily={g.fontFamily}
                 fontStyle={g.fontStyle}
                 letterSpacing={g.letterSpacing ?? 0}
+                unkerned={g.unkerned}
                 fill={g.fill}
                 opacity={0.15}
                 listening={false}

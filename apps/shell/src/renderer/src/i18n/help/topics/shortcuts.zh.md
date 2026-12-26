@@ -343,6 +343,7 @@ F4 在文本框内也能使用，会将上一次的格式应用到选中的文�
 | 加粗                       | ⌘B    | Ctrl+B          |
 | 倾斜                       | ⌘I    | Ctrl+I          |
 | 下划线                     | ⌘U    | Ctrl+U          |
+| 打开字体对话框             | ⌘T    | Ctrl+T          |
 | 左对齐                     | ⌘L    | Ctrl+L          |
 | 居中对齐                   | ⌘E    | Ctrl+E          |
 | 右对齐                     | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ F4 在文本框内也能使用，会将上一次的格式应用到选中的文�
 | 剪切                               | ⌘X          | Ctrl+X             |
 | 粘贴                               | ⌘V          | Ctrl+V             |
 | 仅粘贴格式                         | ⇧⌘V         | Ctrl+Shift+V       |
+| 选择性粘贴                         | ⌃⌘V         | Ctrl+Alt+V         |
 | 仅复制格式（需先选中形状）         | ⇧⌘C         | Ctrl+Shift+C       |
 | 原位复制（需先选中形状）           | ⌘D          | Ctrl+D             |
 | 组合选区（需先选中形状）           | ⌘G          | Ctrl+G             |
@@ -410,8 +412,8 @@ Tab 有两个不同的含义：在表格内部是下一个单元格，在文本�
 | -------------------- | ----------------- | ------------------------------------ |
 | 从头开始放映         | F5                | F5                                   |
 | 从当前幻灯片开始放映 | ⇧F5 或 ⌘⏎         | ⇧F5                                  |
-| 下一张幻灯片         | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
-| 上一张幻灯片         | ← ↑ Page Up       | Left, Up, Page Up                    |
+| 下一个效果或下一页   | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
+| 上一个效果或上一页   | ← ↑ Page Up       | Left, Up, Page Up                    |
 | 第一张幻灯片         | Home              | Home                                 |
 | 最后一张幻灯片       | End               | End                                  |
 | 转到第 N 张幻灯片    | 输入 N，然后按 ⏎  | 输入 N，然后按 Enter                 |

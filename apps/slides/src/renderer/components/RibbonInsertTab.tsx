@@ -20,6 +20,7 @@ import {
   IconComment,
   IconDateTime,
   IconEquation,
+  IconSymbol,
   IconFooter,
   IconIconLib,
   IconLink,
@@ -42,6 +43,7 @@ import {
   LayoutList,
   RbCaret,
   closeSiblingPanels,
+  folding,
   type RibbonTabCtx,
 } from './ribbon-shared'
 
@@ -77,7 +79,6 @@ export function RibbonInsertTab({ rb }: { rb: RibbonTabCtx }) {
     onOpenZoom,
     hasSections,
     onNewComment,
-    onOpenEquation,
     onOpenHeaderFooter,
     onOpenLink,
     onToggleScreenRecord,
@@ -95,6 +96,7 @@ export function RibbonInsertTab({ rb }: { rb: RibbonTabCtx }) {
     tableDialogOpen,
     tableHover,
     tableOpen,
+    text,
   } = rb
   return (
     <>
@@ -207,7 +209,11 @@ export function RibbonInsertTab({ rb }: { rb: RibbonTabCtx }) {
         </div>
       </Group>
       <div className="ribbon-sep" />
-      <Group label={t('ribbonGroupImages')}>
+      <Group
+        label={t('ribbonGroupImages')}
+        groupId="images"
+        collapse={folding(rb, 'images', <IconPicture size={BIG} />, true)}
+      >
         <button
           className="rb-big"
           disabled={!hasDoc}
@@ -278,7 +284,11 @@ export function RibbonInsertTab({ rb }: { rb: RibbonTabCtx }) {
         </button>
       </Group>
       <div className="ribbon-sep" />
-      <Group label={t('ribbonGroupIllustrations')}>
+      <Group
+        label={t('ribbonGroupIllustrations')}
+        groupId="illustrations"
+        collapse={folding(rb, 'illustrations', <IconShapes size={BIG} />, true)}
+      >
         {dropBig(
           'shapes',
           <IconShapes size={BIG} />,
@@ -354,7 +364,11 @@ export function RibbonInsertTab({ rb }: { rb: RibbonTabCtx }) {
         )}
       </Group>
       <div className="ribbon-sep" />
-      <Group label={t('ribbonGroupLinks')}>
+      <Group
+        label={t('ribbonGroupLinks')}
+        groupId="links"
+        collapse={folding(rb, 'links', <IconLink size={BIG} />, true)}
+      >
         <button
           className="rb-big"
           data-keep-edit=""
@@ -410,7 +424,11 @@ export function RibbonInsertTab({ rb }: { rb: RibbonTabCtx }) {
         </button>
       </Group>
       <div className="ribbon-sep" />
-      <Group label={t('ribbonShapeGroupText')}>
+      <Group
+        label={t('ribbonShapeGroupText')}
+        groupId="text"
+        collapse={folding(rb, 'text', <IconTextBox size={BIG} />, true)}
+      >
         <button
           className="rb-big"
           disabled={!hasDoc}
@@ -486,11 +504,17 @@ export function RibbonInsertTab({ rb }: { rb: RibbonTabCtx }) {
         </button>
       </Group>
       <div className="ribbon-sep" />
-      <Group label={t('ribbonGroupSymbols')}>
+      <Group
+        label={t('ribbonGroupSymbols')}
+        groupId="symbols"
+        collapse={folding(rb, 'symbols', <IconSymbol size={BIG} />, true)}
+      >
         <button
           className="rb-big"
           disabled={!hasDoc}
-          onClick={onOpenEquation}
+          // the caret stays in the text the equation goes into
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={text.openEquation}
           data-tip={t('ribbonEquationTip')}
         >
           <span className="rb-big-icon">
@@ -498,9 +522,25 @@ export function RibbonInsertTab({ rb }: { rb: RibbonTabCtx }) {
           </span>
           <span>{t('ribbonEquation')}</span>
         </button>
+        <button
+          className="rb-big"
+          disabled={!editing}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={text.openSymbol}
+          data-tip={editing ? t('ribbonSymbol') : t('ribbonSymbolHint')}
+        >
+          <span className="rb-big-icon">
+            <IconSymbol size={BIG} />
+          </span>
+          <span>{t('ribbonSymbol')}</span>
+        </button>
       </Group>
       <div className="ribbon-sep" />
-      <Group label={t('ribbonGroupMedia')}>
+      <Group
+        label={t('ribbonGroupMedia')}
+        groupId="media"
+        collapse={folding(rb, 'media', <IconVideo size={BIG} />, true)}
+      >
         <button
           className="rb-big"
           disabled={!hasDoc}

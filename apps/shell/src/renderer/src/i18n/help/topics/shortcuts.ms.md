@@ -343,6 +343,7 @@ Ini bertindak ke atas teks bentuk yang dipilih, atau ke atas perenggan caret apa
 | Tebal                                           | ⌘B    | Ctrl+B          |
 | Condong                                         | ⌘I    | Ctrl+I          |
 | Garis bawah                                     | ⌘U    | Ctrl+U          |
+| Buka dialog Fon                                 | ⌘T    | Ctrl+T          |
 | Sejajar kiri                                    | ⌘L    | Ctrl+L          |
 | Sejajar tengah                                  | ⌘E    | Ctrl+E          |
 | Sejajar kanan                                   | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ Kekunci tangga fon itu juga menerima kekunci . dan , dengan Shift ditahan, untuk
 | Potong                                        | ⌘X          | Ctrl+X             |
 | Tampal                                        | ⌘V          | Ctrl+V             |
 | Tampal format sahaja                          | ⇧⌘V         | Ctrl+Shift+V       |
+| Tampal Khas                                   | ⌃⌘V         | Ctrl+Alt+V         |
 | Salin format sahaja (dengan bentuk dipilih)   | ⇧⌘C         | Ctrl+Shift+C       |
 | Pendua di tempat (dengan bentuk dipilih)      | ⌘D          | Ctrl+D             |
 | Kumpulkan pilihan (dengan bentuk dipilih)     | ⌘G          | Ctrl+G             |
@@ -410,8 +412,8 @@ Tab bermakna dua perkara yang berbeza: sel seterusnya di dalam jadual, dan menur
 | ---------------------------- | ------------------ | ------------------------------------ |
 | Mula dari awal               | F5                 | F5                                   |
 | Mula dari slaid semasa       | ⇧F5 atau ⌘⏎        | ⇧F5                                  |
-| Slaid seterusnya             | → ↓ ␣ ⏎ Page Down  | Right, Down, Space, Enter, Page Down |
-| Slaid sebelumnya             | ← ↑ Page Up        | Left, Up, Page Up                    |
+| Kesan atau slaid seterusnya  | → ↓ ␣ ⏎ Page Down  | Right, Down, Space, Enter, Page Down |
+| Kesan atau slaid sebelumnya  | ← ↑ Page Up        | Left, Up, Page Up                    |
 | Slaid pertama                | Home               | Home                                 |
 | Slaid terakhir               | End                | End                                  |
 | Pergi ke slaid N             | taip N, kemudian ⏎ | taip N, kemudian Enter               |

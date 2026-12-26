@@ -22,6 +22,7 @@ export const ko = {
   aiFactCheckPrompt:
     '이 슬라이드의 내용을 팩트체크해 주세요: 수치, 날짜, 이름, 주장을 확인하고 오류를 지적하여 수정해 주세요',
   aiImageBtn: 'AI 이미지',
+  aiTools: 'AI 도구',
   aiImagePrompt:
     '이 슬라이드의 내용에 어울리는 이미지를 생성해 슬라이드의 적절한 위치에 삽입해 주세요',
   aiBeautifyBtn: 'AI 꾸미기',

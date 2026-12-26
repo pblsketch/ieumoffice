@@ -22,6 +22,7 @@ export const ms = {
   aiFactCheckPrompt:
     'Semak fakta dek ini: sahkan angka, tarikh, nama dan dakwaan, kemudian nyatakan dan betulkan kesilapan',
   aiImageBtn: 'Imej AI',
+  aiTools: 'Alat AI',
   aiImagePrompt:
     'Jana imej yang sepadan dengan kandungan slaid ini dan sisipkannya di kedudukan yang sesuai pada slaid',
   aiBeautifyBtn: 'Percantik AI',

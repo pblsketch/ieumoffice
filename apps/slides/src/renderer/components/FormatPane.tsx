@@ -515,9 +515,9 @@ interface Props {
     } | null,
   ) => void
   onCollapse: () => void
-  /** Bumped by "Size and Position…": jump to the Size & Properties tab, then report back so the request is one-shot */
-  sizeRequest?: number
-  onSizeRequestDone?: () => void
+  /** "Size and Position…" and the text options of the ribbon: show that part, then report back so the request is one-shot */
+  request?: 'size' | 'textbox' | null
+  onRequestDone?: () => void
   /** Picture: enter crop mode */
   onPictureCrop?: () => void
   /** Picture: enter cutout (background removal) mode */
@@ -803,8 +803,8 @@ export function FormatPane({
   onEffects,
   onStroke,
   onCollapse,
-  sizeRequest,
-  onSizeRequestDone,
+  request,
+  onRequestDone,
   onPictureCrop,
   onPictureCutout,
   pictureCanCutout,
@@ -834,12 +834,13 @@ export function FormatPane({
   const [shapeSub, setShapeSub] = useState<'fill' | 'effects' | 'size'>('fill')
   const [textSub, setTextSub] = useState<'fill' | 'effects' | 'textbox'>('textbox')
   useEffect(() => {
-    if (!sizeRequest) return
-    setPaneTab('shape')
-    setShapeSub('size')
-    onSizeRequestDone?.()
+    if (!request) return
+    setPaneTab(request === 'size' ? 'shape' : 'text')
+    if (request === 'size') setShapeSub('size')
+    else setTextSub('textbox')
+    onRequestDone?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sizeRequest])
+  }, [request])
   // PPT-style collapsible fill / line sections
   const [fillOpen, setFillOpen] = useState(true)
   const [lineOpen, setLineOpen] = useState(true)
@@ -2395,7 +2396,7 @@ export function FormatPane({
                   ).map(([side, key]) =>
                     spinRow(
                       t(key),
-                      fmtCm(shape.text!.insets[side]),
+                      fmtCm((shape.text!.bodyInsets ?? shape.text!.insets)[side]),
                       (raw) => {
                         const v = parseFloat(raw)
                         if (!Number.isNaN(v) && v >= 0)
@@ -2404,7 +2405,7 @@ export function FormatPane({
                           })
                       },
                       (dir) => {
-                        const curCm = shape.text!.insets[side] / pxPerCm
+                        const curCm = (shape.text!.bodyInsets ?? shape.text!.insets)[side] / pxPerCm
                         const next = Math.max(0, Math.round((curCm + dir * 0.1) * 100) / 100)
                         onTextBodyProps(node.sourceId, {
                           insets: { [side]: Math.round(next * 360000) },

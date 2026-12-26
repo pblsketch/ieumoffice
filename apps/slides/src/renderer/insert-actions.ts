@@ -19,13 +19,7 @@ import {
 } from './insert-presets'
 import { t } from './i18n/locale'
 import { isLineDrawKind, type DrawRect } from './draw-shape'
-import {
-  EQUATION_BODY_PR,
-  EQUATION_FONT_FAMILY,
-  EQUATION_FONT_PT,
-  equationInsertFrame,
-  graphicFrameInsertFrame,
-} from './insert-defaults'
+import { graphicFrameInsertFrame } from './insert-defaults'
 import { defaultShapeStyle } from './default-shape'
 import { tableInsertSpec } from './table-insert'
 import { textBoxInsertSpec } from './textbox-insert'
@@ -366,36 +360,6 @@ export async function applyHf(
  * Equations: approximated as Cambria Math italic text (Unicode math symbols) for pptx compatibility.
  * PowerPoint drops a 1 in square centered on the slide that auto-fits the math and opens it for editing.
  */
-export async function insertEquation(ctx: ActionCtx, text: string): Promise<void> {
-  ctx.setEqDialogOpen(false)
-  const { slide, current } = ctx
-  if (!slide) return
-  const frame = equationInsertFrame(slide)
-  const r = await window.slidesApi.addElement({
-    slideIndex: current,
-    kind: 'textbox',
-    xPx: frame.x,
-    yPx: frame.y,
-    wPx: frame.w,
-    hPx: frame.h,
-    fitWidthPx: FIT_WIDTH,
-    bodyPr: EQUATION_BODY_PR,
-    paragraphs: [
-      {
-        runs: [
-          { text, fontSize: EQUATION_FONT_PT, italic: true, fontFamily: EQUATION_FONT_FAMILY },
-        ],
-      },
-    ],
-  })
-  if (r) {
-    ctx.applySlide(current, r.slide)
-    ctx.setSelectedIds([r.sourceId])
-    ctx.setEditing({ sourceId: r.sourceId })
-    ctx.setStatus(t('appStatusEquationInserted'))
-  }
-}
-
 export async function insertMediaFile(ctx: ActionCtx, kind: 'video' | 'audio'): Promise<void> {
   if (!ctx.slide) return
   const r = await window.slidesApi.insertMedia(ctx.current, kind, FIT_WIDTH)

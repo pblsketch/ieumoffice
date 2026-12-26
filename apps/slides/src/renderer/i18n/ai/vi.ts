@@ -22,6 +22,7 @@ export const vi = {
   aiFactCheckPrompt:
     'Kiểm chứng thông tin bài thuyết trình này: xác minh số liệu, ngày tháng, tên gọi và các nhận định, sau đó chỉ ra và sửa các lỗi sai',
   aiImageBtn: 'Ảnh AI',
+  aiTools: 'Công cụ AI',
   aiImagePrompt:
     'Tạo hình ảnh phù hợp với nội dung của trang này và chèn vào vị trí thích hợp trên trang chiếu',
   aiBeautifyBtn: 'Làm đẹp bằng AI',

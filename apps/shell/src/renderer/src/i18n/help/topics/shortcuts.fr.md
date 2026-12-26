@@ -343,6 +343,7 @@ Ces commandes agissent sur le texte d’une forme sélectionnée, ou sur le para
 | Gras                                                        | ⌘B    | Ctrl+B          |
 | Italique                                                    | ⌘I    | Ctrl+I          |
 | Souligné                                                    | ⌘U    | Ctrl+U          |
+| Ouvrir la boîte de dialogue Police                          | ⌘T    | Ctrl+T          |
 | Aligner à gauche                                            | ⌘L    | Ctrl+L          |
 | Centrer                                                     | ⌘E    | Ctrl+E          |
 | Aligner à droite                                            | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ Les touches de l’échelle de police acceptent aussi les touches . et , avec Ma
 | Couper                                                         | ⌘X          | Ctrl+X             |
 | Coller                                                         | ⌘V          | Ctrl+V             |
 | Coller la mise en forme seule                                  | ⇧⌘V         | Ctrl+Shift+V       |
+| Collage spécial                                                | ⌃⌘V         | Ctrl+Alt+V         |
 | Copier la mise en forme seule (avec des formes sélectionnées)  | ⇧⌘C         | Ctrl+Shift+C       |
 | Dupliquer sur place (avec des formes sélectionnées)            | ⌘D          | Ctrl+D             |
 | Grouper la sélection (avec des formes sélectionnées)           | ⌘G          | Ctrl+G             |
@@ -406,19 +408,19 @@ Tab signifie deux choses : la cellule suivante dans un tableau, et le fait de ra
 
 ### Diaporama
 
-| Action                                  | macOS                   | Windows / Linux                      |
-| --------------------------------------- | ----------------------- | ------------------------------------ |
-| Démarrer depuis le début                | F5                      | F5                                   |
-| Démarrer depuis la diapositive en cours | ⇧F5 ou ⌘⏎               | ⇧F5                                  |
-| Diapositive suivante                    | → ↓ ␣ ⏎ Page Down       | Right, Down, Space, Enter, Page Down |
-| Diapositive précédente                  | ← ↑ Page Up             | Left, Up, Page Up                    |
-| Première diapositive                    | Home                    | Home                                 |
-| Dernière diapositive                    | End                     | End                                  |
-| Aller à la diapositive N                | tapez N, puis ⏎         | tapez N, puis Enter                  |
-| Écran noir                              | B ou .                  | B ou .                               |
-| Écran blanc                             | W ou ,                  | W ou ,                               |
-| Rétablir après un écran noir            | n’importe quelle touche | n’importe quelle touche              |
-| Terminer le diaporama                   | Esc                     | Esc                                  |
+| Action                                    | macOS                   | Windows / Linux                      |
+| ----------------------------------------- | ----------------------- | ------------------------------------ |
+| Démarrer depuis le début                  | F5                      | F5                                   |
+| Démarrer depuis la diapositive en cours   | ⇧F5 ou ⌘⏎               | ⇧F5                                  |
+| Effet suivant ou diapositive suivante     | → ↓ ␣ ⏎ Page Down       | Right, Down, Space, Enter, Page Down |
+| Effet précédent ou diapositive précédente | ← ↑ Page Up             | Left, Up, Page Up                    |
+| Première diapositive                      | Home                    | Home                                 |
+| Dernière diapositive                      | End                     | End                                  |
+| Aller à la diapositive N                  | tapez N, puis ⏎         | tapez N, puis Enter                  |
+| Écran noir                                | B ou .                  | B ou .                               |
+| Écran blanc                               | W ou ,                  | W ou ,                               |
+| Rétablir après un écran noir              | n’importe quelle touche | n’importe quelle touche              |
+| Terminer le diaporama                     | Esc                     | Esc                                  |
 
 Démarrer depuis la diapositive en cours accepte `⌘⏎` autant que `⇧F5` sur macOS. Sous Windows, cette même touche reste réservée au passage d’un placeholder à l’autre.
 

@@ -17,32 +17,38 @@ O Slides é o editor de apresentações: abre e guarda ficheiros .pptx.
 
 A faixa de separadores (no macOS começa em Página Inicial; o Windows acrescenta o separador Arquivo):
 
-- **Página Inicial**: inserção e formatação — caixa de texto, formas, imagens, tabelas, gráficos; fonte e parágrafo; alinhar e dispor (ordem z/alinhamento/distribuir); layout.
-- **Inserir**: caixa de texto, tabela (pode escolher linhas e colunas), imagens, número de página, um botão de salto (clique durante a apresentação para saltar para um slide) e mais.
+- **Página Inicial**: área de transferência, slides e layouts, fonte e parágrafo, alinhar e dispor, localizar. O botão pequeno no fim dos grupos de fonte e de parágrafo abre a caixa completa **Fonte** ou **Parágrafo**; na de fonte, a fonte latina e a do leste asiático são escolhidas em separado. Em **Colar** ▾ está **Colar especial**, e em **Localizar/Substituir** ▾ está **Substituir Fonte**, que troca uma fonte em toda a apresentação.
+- **Inserir**: caixa de texto, tabela (pode escolher linhas e colunas), imagens, número de página, um botão de salto (clique durante a apresentação para saltar para um slide) e mais. **Equação** e **Símbolo** entram no ponto em que você está digitando.
 - **Desenhar**: a **caneta** (desenhe à mão no slide, guardado como tinta na página) e o **marca-texto** (translúcido, com traços mais grossos), com espessura da caneta; clicar outra vez na ferramenta cancela-a.
 - **Design**: temas, esquema de cores e plano de fundo; mestres e layouts.
-- **Transições**: escolha uma transição para o slide atual (surge na apresentação do PowerPoint), com Aplicar a Todos; Nenhuma remove-a.
+- **Transições**: escolha como o slide atual aparece. **Opções de Efeito** define a direção; ao lado estão a duração e o som. Com **Após**, a apresentação avança sozinha quando esse tempo passa. **Aplicar a Todos** dá a mesma transição a todos os slides; **Nenhuma** remove-a.
 
 ![O separador Transições](img/slides-transitions.png)
 
-- **Animações**: efeitos de entrada e de ênfase para a forma selecionada, **caminhos de movimento** (mover ao longo de um caminho); **Visualizar** reproduz as animações do slide na tela; Nenhuma remove-as.
+- **Animações**: efeitos de **Entrada**, **Ênfase** e **Saída** para os objetos selecionados, e **Animação de trajetória** para os mover ao longo de um caminho. **Opções de Efeito** define a direção e se o texto entra de uma vez ou parágrafo a parágrafo; **Disparador** inicia um efeito com um clique noutro objeto. O **Painel de Animação** lista os efeitos por ordem, com os seus tempos. **Visualizar** reproduz os efeitos na tela; **Nenhuma** remove-os.
 
 ![O separador Animações](img/slides-animations.png)
 
 Experimente: selecione a caixa de texto do título ▸ separador Animações ▸ escolha um efeito de entrada ▸ **Visualizar** reproduz-o na tela.
 
-- **Apresentação de Slides**: apresentar do início ou do slide atual, além das definições da apresentação.
-- **Revisão**: **novo comentário** no slide atual (gravado no pptx e visível no PowerPoint).
+- **Apresentação de Slides**: apresentar do início ou do slide atual, além das definições da apresentação. Um arquivo guardado com intervalos avança sozinho; para mudar isso, abra **Configurar Apresentação de Slides**.
+- **Revisão**: **novo comentário** no slide atual (gravado no pptx e visível no PowerPoint). Em **Correção Automática** você define o que é corrigido durante a digitação.
 - **Exibir**: **Normal** (miniaturas + tela), **Estrutura** (navegar e saltar pelo texto), **Classificação de Slides** (visão em grelha, clique duplo para editar), **Modo de Exibição de Leitura** (ecrã inteiro, página a página; Esc sai); além disso **Slide Mestre**, **Modo de Exibição do Apresentador**, **Apresentação Personalizada** e **Ocultar Slide**, e interruptores para **Régua**, **Linhas de Grade**, **Guias**, **Anotações** e o **Painel de Miniaturas**. Reduzir/ampliar/100 % e **Ajustar à Janela** também ficam aqui.
   - Esses interruptores são por sessão — voltam ao valor predefinido quando reabre a aplicação. As exceções são as que não quereria perder: as posições das **guias** são guardadas com a apresentação, e o painel de miniaturas recorda a sua largura.
   - **Apresentação Personalizada** escolhe que slides uma sessão de quiosque reproduz, e é guardada com a apresentação.
+
+## Digitar texto
+
+- Comece uma linha com `- `, `* ` ou `1. `, escreva algo e pressione Enter: ela vira uma lista. Backspace no início de um item remove o marcador, e Tab o recua um nível.
+- Durante a digitação, `1/2` vira ½, o st de `1st` fica sobrescrito, `--` vira um travessão e as aspas retas ficam curvas. Pressione Ctrl+Z (⌘Z) logo em seguida para voltar ao que você digitou. Em **Revisão → Correção Automática** é possível desativar cada correção.
+- Em um texto misto, uma fonte latina muda só as letras latinas e os números; o texto em coreano, chinês ou japonês mantém a própria fonte. Uma fonte coreana muda os dois.
 
 ## Menus de contexto
 
 O menu depende de onde clicou com o botão direito:
 
 - **Sobre a tela vazia**: novo slide (pode escolher o layout), recortar/copiar/colar o slide (também **colar como imagem** e **colar mantendo a formatação de origem**), duplicar/excluir/ocultar o slide, **adicionar seção** (antes), renomear/mover para cima/mover para baixo/remover/recolher tudo/expandir tudo da seção, **formatar plano de fundo** / **substituir imagem de fundo**, repor o layout do slide.
-- **Sobre um elemento selecionado**: editar o texto, a hiperligação, o tamanho e a posição, **alinhar** (à esquerda/centrar horizontalmente/à direita/ao topo/centrar verticalmente/na base) e distribuir na horizontal e na vertical, trazer para a frente / enviar para trás, agrupar/desagrupar/reagrupar, inverter horizontalmente/verticalmente, cortar imagem / substituir imagem / salvar como imagem, alterar a forma, **definir como forma predefinida**, editar pontos; os elementos de texto recebem também negrito/itálico/sublinhado/marcadores/numeração.
+- **Sobre um elemento selecionado**: editar o texto, a hiperligação, o tamanho e a posição, **alinhar** (à esquerda/centrar horizontalmente/à direita/ao topo/centrar verticalmente/na base) e distribuir na horizontal e na vertical, trazer para a frente / enviar para trás, agrupar/desagrupar/reagrupar, inverter horizontalmente/verticalmente, cortar imagem / substituir imagem / salvar como imagem, alterar a forma, **definir como forma predefinida**, editar pontos; os elementos de texto recebem também negrito/itálico/sublinhado/marcadores/numeração. Durante a edição de texto, as caixas **Fonte…** e **Parágrafo…** também são abertas por aqui.
 - **Sobre uma tabela selecionada**: inserir linhas/colunas (acima/abaixo/esquerda/direita), eliminar linhas/colunas, mesclar / mesclar à direita / mesclar para baixo, dividir célula, **sombreamento da célula**, ancoragem do conteúdo na célula (topo/centro/base).
 
 ## Conteúdo

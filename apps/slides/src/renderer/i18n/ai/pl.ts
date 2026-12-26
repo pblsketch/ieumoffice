@@ -22,6 +22,7 @@ export const pl = {
   aiFactCheckPrompt:
     'Zweryfikuj fakty w tej prezentacji: sprawdź liczby, daty, nazwy i twierdzenia, wskaż i popraw błędy',
   aiImageBtn: 'Obraz AI',
+  aiTools: 'Narzędzia AI',
   aiImagePrompt: 'Wygeneruj obraz pasujący do treści tego slajdu i wstaw go w odpowiednim miejscu',
   aiBeautifyBtn: 'Upiększanie AI',
   aiBeautifyPrompt:

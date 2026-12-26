@@ -22,6 +22,7 @@ export const en = {
   aiFactCheckPrompt:
     'Fact-check this deck: verify the figures, dates, names, and claims, then point out and correct any errors',
   aiImageBtn: 'AI Image',
+  aiTools: 'AI tools',
   aiImagePrompt:
     "Generate an image that matches this slide's content and insert it in a suitable spot on the slide",
   aiBeautifyBtn: 'AI Beautify',

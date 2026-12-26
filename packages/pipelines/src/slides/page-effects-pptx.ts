@@ -44,11 +44,16 @@ export function gradientTextRun(run: TextRun, fill: SpecLinearGradient): TextRun
     -FILL_END.length,
   )
   const paragraph = generateParagraphXml({ runs: [{ ...run, color: undefined }] })
-  const rawXml = (paragraph.match(/<a:r>[\s\S]*?<\/a:r>|<a:br\/>/g) ?? [])
+  // a break has properties of its own, and nothing in it to fill
+  const rawXml = (paragraph.match(/<a:r>[\s\S]*?<\/a:r>|<a:br\/>|<a:br>[\s\S]*?<\/a:br>/g) ?? [])
+    .map((piece) =>
+      piece.startsWith('<a:br')
+        ? piece
+        : piece.replace(/<a:rPr(\s[^>]*?)?(\/?)>/, (_match, attrs = '', selfClosing) => {
+            return `<a:rPr${attrs}>${fillXml}${selfClosing ? '</a:rPr>' : ''}`
+          }),
+    )
     .join('')
-    .replace(/<a:rPr(\s[^>]*?)?(\/?)>/g, (_match, attrs = '', selfClosing) => {
-      return `<a:rPr${attrs}>${fillXml}${selfClosing ? '</a:rPr>' : ''}`
-    })
   return { ...run, rawXml }
 }
 

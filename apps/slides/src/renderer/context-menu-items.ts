@@ -8,6 +8,7 @@ import type { PictureRenderNode } from '@genoffice/pptx-render'
 import type { ActionCtx } from './action-context'
 import type { CtxItem } from './components/ContextMenu'
 import { isEditableText } from './konva-adapter'
+import { pathPointMenuItems } from './path-point-menu'
 import { restoreEditSelection } from './TextEditOverlay'
 import * as clipboardActions from './clipboard-actions'
 import * as slideActions from './slide-actions'
@@ -198,6 +199,7 @@ export function buildCtxItems(ctx: ActionCtx): Array<CtxItem | null> {
       },
     ]
   }
+  if (ctxMenu.kind === 'pathPoint') return pathPointMenuItems(ctxMenu.rows, ctxMenu.exit)
   if (ctxMenu.kind === 'canvas') {
     // PowerPoint's blank-canvas menu order; cut/copy are placeholders (nothing is selected)
     return [
@@ -263,6 +265,8 @@ export function buildCtxItems(ctx: ActionCtx): Array<CtxItem | null> {
         onClick: onSel(() => styleActions.onFormat('underline')),
       },
       null,
+      { label: t('appCtxFontDlg'), hint: '⌘T', onClick: onSel(ctx.textDialogs.openFont) },
+      { label: t('appCtxParagraphDlg'), onClick: onSel(ctx.textDialogs.openParagraph) },
       {
         label: t('ribbonBullets'),
         onClick: onSel(() => styleActions.onParagraphFormat(ctx, { bullet: 'char' })),

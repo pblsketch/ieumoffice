@@ -17,32 +17,38 @@ Slides è l'editor di presentazioni: apre e salva file .pptx.
 
 La barra delle schede (su macOS parte da Home; su Windows c'è anche una scheda File):
 
-- **Home**: inserimento e formattazione — caselle di testo, forme, immagini, tabelle, grafici; carattere e paragrafo; allineamento e disposizione (livello/allineamento/distribuzione); layout.
-- **Inserisci**: casella di testo, tabella (con numero di righe/colonne selezionabile), immagini, numero di pagina, un pulsante di salto (premilo durante la presentazione per passare a una diapositiva) e altro.
+- **Home**: appunti, diapositive e layout, carattere e paragrafo, allineamento e disposizione, ricerca. Il pulsante piccolo alla fine dei gruppi carattere e paragrafo apre la finestra completa **Carattere** o **Paragrafo**; nella prima il carattere latino e quello dell’Asia orientale si scelgono separatamente. In **Incolla** ▾ c’è **Incolla speciale**, in **Trova/Sostituisci** ▾ c’è **Sostituisci tipo di carattere**, che cambia un carattere in tutta la presentazione.
+- **Inserisci**: casella di testo, tabella (con numero di righe/colonne selezionabile), immagini, numero di pagina, un pulsante di salto (premilo durante la presentazione per passare a una diapositiva) e altro. **Equazione** e **Simbolo** si inseriscono nel punto in cui stai scrivendo.
 - **Disegno**: la **penna** (disegna a mano sulla diapositiva, salvato come tratto di penna sulla pagina) e il **marcatore** (tratti più spessi e semitrasparenti), con spessore della penna; premi di nuovo lo strumento per annullare.
 - **Progettazione**: temi, combinazione di colori e sfondo; master e layout.
-- **Transizioni**: scegli una transizione per la diapositiva corrente (ha effetto nel visualizzatore di PowerPoint), con applicazione a tutte; Nessuna la rimuove.
+- **Transizioni**: scegli come compare la diapositiva corrente. **Opzioni effetto** imposta la direzione; accanto ci sono la durata e l'audio. Con **Dopo** la presentazione avanza da sola passato quel tempo. **Applica a Tutte** dà la stessa transizione a tutte le diapositive; **Nessuna** la rimuove.
 
 ![La scheda Transizioni](img/slides-transitions.png)
 
-- **Animazioni**: effetti di entrata/evidenza per la forma selezionata, **percorsi di movimento** (muoversi lungo un tracciato); l'**anteprima** riproduce le animazioni della diapositiva sul telaio; Nessuna le rimuove.
+- **Animazioni**: effetti di **Entrata**, **Enfasi** e **Uscita** per gli oggetti selezionati, e **Animazione percorso** per muoverli lungo un tracciato. **Opzioni effetto** imposta la direzione e se il testo entra tutto insieme o un paragrafo alla volta; **Trigger** avvia un effetto al clic su un altro oggetto. Il **Riquadro Animazione** elenca gli effetti in ordine con i loro tempi. **Anteprima** li riproduce sul telaio; **Nessuna** li rimuove.
 
 ![La scheda Animazioni](img/slides-animations.png)
 
 Prova: seleziona la casella di testo del titolo ▸ scheda Animazioni ▸ scegli un effetto di entrata ▸ l'**Anteprima** lo riproduce sul telaio.
 
-- **Presentazione**: presentare dall'inizio o dalla diapositiva corrente, più le impostazioni della presentazione.
-- **Revisione**: **nuovo commento** sulla diapositiva corrente (scritto nel file.pptx, visibile in PowerPoint).
+- **Presentazione**: presentare dall'inizio o dalla diapositiva corrente, più le impostazioni della presentazione. Un file salvato con gli intervalli avanza da solo; per cambiarlo apri **Imposta Presentazione**.
+- **Revisione**: **nuovo commento** sulla diapositiva corrente (scritto nel file.pptx, visibile in PowerPoint). In **Correzione automatica** si decide che cosa correggere durante la digitazione.
 - **Visualizza**: **Normale** (miniatura + telaio), **Visualizzazione Struttura** (sfoglia e salta in base al testo), **Sequenza Diapositive** (panoramica a griglia, doppio clic per modificare), **Visualizzazione di Lettura** (a schermo intero, pagina per pagina; Esc per uscire); in più **Schema Diapositiva**, **Visualizzazione Relatore**, **Presentazione Personalizzata** e **Nascondi Diapositiva**, e interruttori per **Righello**, **Griglia**, **Guide**, **Note** e il **Riquadro Miniature**. Riduci/ingrandisci/100 % e **Adatta alla Finestra** si trovano qui.
   - Questi interruttori valgono per la sessione: tornano al valore predefinito quando riapri l'app. Le eccezioni sono quelle che non vorresti perdere: le posizioni delle **guide** vengono salvate con la presentazione, e il riquadro Miniature ricorda la sua larghezza.
   - **Presentazione Personalizzata** sceglie quali diapositive riproduce una sessione chiosco, e viene salvata con la presentazione.
+
+## Scrivere il testo
+
+- Inizia una riga con `- `, `* ` o `1. `, scrivi del testo e premi Invio: diventa un elenco. Backspace all’inizio di una voce toglie il punto elenco e Tab la sposta di un livello.
+- Durante la digitazione `1/2` diventa ½, la st di `1st` va in apice, `--` diventa un trattino lungo e le virgolette dritte diventano tipografiche. Premi subito Ctrl+Z (⌘Z) per riavere ciò che hai scritto. In **Revisione → Correzione automatica** puoi disattivare ogni correzione.
+- In un testo misto un carattere latino cambia solo le lettere latine e i numeri; il testo coreano, cinese e giapponese mantiene il suo. Un carattere coreano cambia entrambi.
 
 ## Menu contestuali
 
 Il menu cambia in base al punto in cui fai clic destro:
 
 - **Sul telaio vuoto**: nuova diapositiva (layout selezionabile), taglia/copia/incolla della diapositiva (anche **incolla come immagine** e **incolla mantenendo la formattazione originale**), duplica/elimina/nascondi diapositiva, **aggiungi sezione** (prima), rinomina/sposta su/sposta giù/rimuovi/comprimi tutto/espandi tutto la sezione, **formatta sfondo** / **cambia immagine di sfondo**, reimposta il layout della diapositiva.
-- **Su un elemento selezionato**: modifica il testo, collegamento ipertestuale, dimensione e posizione, **allinea** (sinistra/centra orizzontalmente/destra/sopra/centra verticalmente/sotto) e distribuisci in orizzontale e in verticale, porta in primo piano / manda in secondo piano, raggruppa/scogruppa/raggruppa di nuovo, capovolgi in orizzontale/verticale, ritaglia immagine / sostituisci immagine / salva come immagine, cambia forma, **imposta come forma predefinita**, modifica punti; per gli elementi di testo si aggiungono anche grassetto/corsivo/sottolineato/elenchi puntati/numerazione.
+- **Su un elemento selezionato**: modifica il testo, collegamento ipertestuale, dimensione e posizione, **allinea** (sinistra/centra orizzontalmente/destra/sopra/centra verticalmente/sotto) e distribuisci in orizzontale e in verticale, porta in primo piano / manda in secondo piano, raggruppa/scogruppa/raggruppa di nuovo, capovolgi in orizzontale/verticale, ritaglia immagine / sostituisci immagine / salva come immagine, cambia forma, **imposta come forma predefinita**, modifica punti; per gli elementi di testo si aggiungono anche grassetto/corsivo/sottolineato/elenchi puntati/numerazione. Mentre modifichi il testo, da qui si aprono anche le finestre **Carattere…** e **Paragrafo…**.
 - **Su una tabella selezionata**: inserisci righe/colonne (sopra/sotto/a sinistra/a destra), elimina righe/colonne, unisci / unisci a destra / unisci verso il basso, dividi cella, **ombreggiatura cella**, ancoraggio del contenuto della cella (alto/centrato/basso).
 
 ## Contenuti

@@ -343,6 +343,7 @@ Ty působí na text vybraného tvaru, nebo na odstavec s kurzorem, když jste uv
 | Tučné                                 | ⌘B    | Ctrl+B          |
 | Kurzíva                               | ⌘I    | Ctrl+I          |
 | Podtržení                             | ⌘U    | Ctrl+U          |
+| Otevřít okno Písmo                    | ⌘T    | Ctrl+T          |
 | Zarovnat doleva                       | ⌘L    | Ctrl+L          |
 | Vycentrovat                           | ⌘E    | Ctrl+E          |
 | Zarovnat doprava                      | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ Klávesy žebříku písma berou také klávesy . a , s drženým Shift, pro roz
 | Vyjmout                                         | ⌘X          | Ctrl+X             |
 | Vložit                                          | ⌘V          | Ctrl+V             |
 | Vložit pouze formát                             | ⇧⌘V         | Ctrl+Shift+V       |
+| Vložit jinak                                    | ⌃⌘V         | Ctrl+Alt+V         |
 | Kopírovat pouze formát (s vybranými tvary)      | ⇧⌘C         | Ctrl+Shift+C       |
 | Duplikovat na místě (s vybranými tvary)         | ⌘D          | Ctrl+D             |
 | Skupovat výběr (s vybranými tvary)              | ⌘G          | Ctrl+G             |
@@ -410,8 +412,8 @@ Tab znamená dvě různé věci: další buňku v tabulce a přesunutí úrovně
 | ----------------------------- | ----------------- | ------------------------------------ |
 | Spustit od začátku            | F5                | F5                                   |
 | Spustit od aktuálního snímku  | ⇧F5 nebo ⌘⏎       | ⇧F5                                  |
-| Další snímek                  | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
-| Předchozí snímek              | ← ↑ Page Up       | Left, Up, Page Up                    |
+| Další efekt nebo snímek       | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
+| Předchozí efekt nebo snímek   | ← ↑ Page Up       | Left, Up, Page Up                    |
 | První snímek                  | Home              | Home                                 |
 | Poslední snímek               | End               | End                                  |
 | Přejít na snímek N            | napište N, pak ⏎  | napište N, pak Enter                 |

@@ -343,6 +343,7 @@ Diese Befehle wirken auf den Text einer ausgewählten Form oder auf den Absatz a
 | Fett                                                        | ⌘B    | Ctrl+B          |
 | Kursiv                                                      | ⌘I    | Ctrl+I          |
 | Unterstrichen                                               | ⌘U    | Ctrl+U          |
+| Dialog „Schriftart“ öffnen                                  | ⌘T    | Ctrl+T          |
 | Linksbündig                                                 | ⌘L    | Ctrl+L          |
 | Zentriert                                                   | ⌘E    | Ctrl+E          |
 | Rechtsbündig                                                | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ Die Tasten der Größenliste verstehen auch die Tasten . und , mit gedrückter U
 | Ausschneiden                                               | ⌘X          | Ctrl+X             |
 | Einfügen                                                   | ⌘V          | Ctrl+V             |
 | Nur Formatierung einfügen                                  | ⇧⌘V         | Ctrl+Shift+V       |
+| Inhalte einfügen                                           | ⌃⌘V         | Ctrl+Alt+V         |
 | Nur Formatierung kopieren (mit ausgewählten Formen)        | ⇧⌘C         | Ctrl+Shift+C       |
 | An Ort und Stelle duplizieren (mit ausgewählten Formen)    | ⌘D          | Ctrl+D             |
 | Auswahl gruppieren (mit ausgewählten Formen)               | ⌘G          | Ctrl+G             |
@@ -410,8 +412,8 @@ Tab bedeutet zwei Dinge: die nächste Zelle in einer Tabelle und das Zurückstuf
 | ---------------------------------------- | -------------------- | ------------------------------------ |
 | Von vorne beginnen                       | F5                   | F5                                   |
 | Von der aktuellen Folie beginnen         | ⇧F5 oder ⌘⏎          | ⇧F5                                  |
-| Nächste Folie                            | → ↓ ␣ ⏎ Page Down    | Right, Down, Space, Enter, Page Down |
-| Vorherige Folie                          | ← ↑ Page Up          | Left, Up, Page Up                    |
+| Nächster Effekt oder nächste Folie       | → ↓ ␣ ⏎ Page Down    | Right, Down, Space, Enter, Page Down |
+| Vorheriger Effekt oder vorherige Folie   | ← ↑ Page Up          | Left, Up, Page Up                    |
 | Erste Folie                              | Home                 | Home                                 |
 | Letzte Folie                             | End                  | End                                  |
 | Zu Folie N springen                      | N eingeben, dann ⏎   | N eingeben, dann Enter               |

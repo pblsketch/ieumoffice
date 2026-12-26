@@ -21,6 +21,7 @@ export const zhTW = {
   aiFactCheckBtn: 'AI 事實核查',
   aiFactCheckPrompt: '核查這份簡報的內容:檢查數據、日期、名稱和論斷是否屬實,指出並糾正錯誤',
   aiImageBtn: 'AI 配圖',
+  aiTools: 'AI 工具',
   aiImagePrompt: '根據這一頁的內容生成一張相關配圖,並插入到投影片的合適位置',
   aiBeautifyBtn: 'AI 美化',
   aiBeautifyPrompt: '美化這一頁投影片:優化排版、配色和字體層級,使頁面更專業美觀',

@@ -343,6 +343,7 @@ F4 在文字方塊內也能使用，會將上一次的格式套用到選取的�
 | 粗體                       | ⌘B    | Ctrl+B          |
 | 斜體                       | ⌘I    | Ctrl+I          |
 | 底線                       | ⌘U    | Ctrl+U          |
+| 開啟字型對話方塊           | ⌘T    | Ctrl+T          |
 | 靠左對齊                   | ⌘L    | Ctrl+L          |
 | 置中對齊                   | ⌘E    | Ctrl+E          |
 | 靠右對齊                   | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ F4 在文字方塊內也能使用，會將上一次的格式套用到選取的�
 | 剪下                               | ⌘X          | Ctrl+X             |
 | 貼上                               | ⌘V          | Ctrl+V             |
 | 僅貼上格式                         | ⇧⌘V         | Ctrl+Shift+V       |
+| 選擇性貼上                         | ⌃⌘V         | Ctrl+Alt+V         |
 | 僅複製格式（需先選取圖形）         | ⇧⌘C         | Ctrl+Shift+C       |
 | 就地複製（需先選取圖形）           | ⌘D          | Ctrl+D             |
 | 將選取範圍組成群組（需先選取圖形） | ⌘G          | Ctrl+G             |
@@ -410,8 +412,8 @@ Tab 有兩個不同的含義：在表格內部是下一個儲存格，在文字�
 | -------------------- | ----------------- | ------------------------------------ |
 | 從頭開始放映         | F5                | F5                                   |
 | 從目前投影片開始放映 | ⇧F5 或 ⌘⏎         | ⇧F5                                  |
-| 下一張投影片         | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
-| 上一張投影片         | ← ↑ Page Up       | Left, Up, Page Up                    |
+| 下一個效果或下一頁   | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
+| 上一個效果或上一頁   | ← ↑ Page Up       | Left, Up, Page Up                    |
 | 第一張投影片         | Home              | Home                                 |
 | 最後一張投影片       | End               | End                                  |
 | 跳至第 N 張投影片    | 輸入 N，然後按 ⏎  | 輸入 N，然後按 Enter                 |

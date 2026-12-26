@@ -25,6 +25,7 @@ vi.mock('../src/renderer/style-actions', () => ({
 
 const nativeClipboard = vi.fn()
 const openFormat = vi.fn()
+const textDialogs = { openFont: vi.fn(), openParagraph: vi.fn(), openPasteSpecial: vi.fn() }
 
 function makeTextCtx(collapsed: boolean, hasClipboard = true) {
   return {
@@ -40,6 +41,7 @@ function makeTextCtx(collapsed: boolean, hasClipboard = true) {
     editingCell: null,
     findNodeCtx: () => ({ node: { type: 'text' } }),
     openFormat,
+    textDialogs,
   } as unknown as ActionCtx
 }
 
@@ -64,6 +66,8 @@ describe('text edit context menu', () => {
       t('ribbonItalic'),
       t('ribbonUnderline'),
       '|',
+      t('appCtxFontDlg'),
+      t('appCtxParagraphDlg'),
       t('ribbonBullets'),
       t('ribbonNumbering'),
       '|',
@@ -101,6 +105,10 @@ describe('text edit context menu', () => {
     expect(styleActions.onFormat).toHaveBeenCalledWith('bold')
     find(ctx, 'ribbonNumbering')?.onClick?.()
     expect(styleActions.onParagraphFormat).toHaveBeenCalledWith(ctx, { bullet: 'number' })
+    find(ctx, 'appCtxFontDlg')?.onClick?.()
+    find(ctx, 'appCtxParagraphDlg')?.onClick?.()
+    expect(textDialogs.openFont).toHaveBeenCalled()
+    expect(textDialogs.openParagraph).toHaveBeenCalled()
     find(ctx, 'appCtxHyperlink')?.onClick?.()
     expect(insertActions.openLinkDialog).toHaveBeenCalledWith(ctx)
     find(ctx, 'appCtxSelectAll')?.onClick?.()

@@ -17,32 +17,38 @@ Slides sunum düzenleyicisidir: .pptx dosyalarını açar ve kaydeder.
 
 Sekme şeridi (macOS'ta Giriş ile başlar; Windows bir Dosya sekmesi ekler):
 
-- **Giriş**: ekleme ve biçimlendirme — metin kutusu, şekiller, resimler, tablolar, grafikler; yazı tipi ve paragraf; hizala ve düzenle (z sırası/hizalama/eşit dağıtma); düzen.
-- **Ekle**: metin kutusu, tablo (satır/sütun seçilebilir), resimler, sayfa numarası, bir atlama düğmesi (sunarken tıklayarak bir slayta atlayın) ve daha fazlası.
+- **Giriş**: pano, slaytlar ve düzenler, yazı tipi ve paragraf, hizala ve düzenle, bul. Yazı tipi ve paragraf gruplarının sonundaki küçük düğme, tüm ayarların bulunduğu **Yazı Tipi** veya **Paragraf** penceresini açar; yazı tipi penceresinde Latin ve Doğu Asya yazı tipleri ayrı ayrı seçilir. **Yapıştır** ▾ içinde **Özel Yapıştır**, **Bul/Değiştir** ▾ içinde ise tüm sunudaki bir yazı tipini değiştiren **Yazı Tipini Değiştir** bulunur.
+- **Ekle**: metin kutusu, tablo (satır/sütun seçilebilir), resimler, sayfa numarası, bir atlama düğmesi (sunarken tıklayarak bir slayta atlayın) ve daha fazlası. **Denklem** ve **Simge**, yazmakta olduğunuz yere eklenir.
 - **Çizim**: **kalem** (slaytın üzerine elle çizin, sayfada mürekkep olarak saklanır) ve **fosforlu kalem** (yarı saydam, daha kalın çizgiler), kalem kalınlığıyla; araçtan çıkmak için tekrar tıklayın.
 - **Tasarım**: temalar, renk düzeni ve arka plan; ana slaytlar ve düzenler.
-- **Geçişler**: geçerli slayt için bir geçiş seçin (PowerPoint'in sunucusunda etkili), tümüne uygula ile; Yok kaldırır.
+- **Geçişler**: geçerli slaytın nasıl geleceğini seçin. **Efekt Seçenekleri** yönü belirler; yanında süre ve ses vardır. **Sonra** açıksa bu süre dolunca gösteri kendiliğinden ilerler. **Tümüne Uygula** tüm slaytlara aynı geçişi verir; **Yok** geçişi kaldırır.
 
 ![Geçişler sekmesi](img/slides-transitions.png)
 
-- **Animasyonlar**: seçili şekil için giriş/vurgu efektleri, **hareket yolları** (bir yol boyunca hareket); **önizleme** slaytın animasyonlarını tuvalde oynatır; Yok kaldırır.
+- **Animasyonlar**: seçili nesneler için **Giriş**, **Vurgu** ve **Çıkış** efektleri ile onları bir yol boyunca taşıyan **Yol Animasyonu**. **Efekt Seçenekleri** yönü ve metnin bir kerede mi yoksa paragraf paragraf mı geleceğini belirler; **Tetikleyici** bir efekti başka bir nesneye tıklanınca başlatır. **Animasyon Bölmesi** efektleri sırayla ve süreleriyle gösterir. **Önizleme** bunları tuvalde oynatır; **Yok** kaldırır.
 
 ![Animasyonlar sekmesi](img/slides-animations.png)
 
 Deneyin: başlık metin kutusunu seçin ▸ Animasyonlar sekmesi ▸ bir giriş efekti seçin ▸ **Önizleme** onu tuvalde oynatır.
 
-- **Slayt Gösterisi**: baştan ya da geçerli slayttan sunun, ayrıca gösteri ayarları.
-- **Gözden Geçir**: geçerli slayta **yeni açıklama** (pptx içine yazılır, PowerPoint'te görünür).
+- **Slayt Gösterisi**: baştan ya da geçerli slayttan sunun, ayrıca gösteri ayarları. Slayt süreleri kaydedilmiş bir dosya kendiliğinden ilerler; değiştirmek için **Slayt Gösterisini Ayarla** penceresini açın.
+- **Gözden Geçir**: geçerli slayta **yeni açıklama** (pptx içine yazılır, PowerPoint'te görünür). **Otomatik Düzeltme** ile yazarken nelerin düzeltileceğini belirlersiniz.
 - **Görünüm**: **Normal** (küçük resimler + tuval), **Anahat** (metne göre göz atın ve atlayın), **Slayt Sıralayıcı** (ızgara görünümü, düzenlemek için çift tıklayın), **Okuma** (tam ekran, sayfa sayfa; Esc çıkar); ayrıca **Ana Slayt**, **Sunucu Görünümü**, **Özel Gösteri**, **Slaytı Gizle** ve **Cetvel**, **Kılavuz Çizgileri**, **Kılavuzlar**, **Notlar** ile **Küçük Resim Bölmesi** anahtarları. Yakınlaştır/uzaklaştır/%100 ve **Pencereye Sığdır** da buradadır.
   - Bu anahtarlar oturum başına geçerlidir — uygulamayı yeniden açtığınızda varsayılanlarına döner. Kaybetmek istemeyeceğiniz istisnalar: **kılavuz konumları** sunuyla birlikte kaydedilir ve küçük resim bölmesi genişliğini hatırlar.
   - **Özel Gösteri**, bir kiosk çalıştırmasının hangi slaytları oynatacağını seçer ve sunuyla birlikte kaydedilir.
+
+## Metin yazma
+
+- Satıra `- `, `* ` veya `1. ` ile başlayın, metni yazıp Enter'a basın: satır listeye dönüşür. Bir öğenin başında Geri tuşu madde işaretini kaldırır, Sekme tuşu öğeyi bir düzey içeri alır.
+- Yazarken `1/2` ½ olur, `1st` içindeki st üst simge olur, `--` tireye, düz tırnaklar kıvrık tırnaklara dönüşür. Yazdığınız hâline dönmek için hemen Ctrl+Z (⌘Z) tuşlarına basın. **Gözden Geçir → Otomatik Düzeltme** altında bunların her biri kapatılabilir.
+- Karışık metinde Latin yazı tipi yalnızca Latin harflerini ve sayıları değiştirir; Korece, Çince ve Japonca metin kendi yazı tipinde kalır. Korece yazı tipi ikisini de değiştirir.
 
 ## Sağ tık menüleri
 
 Menü sağ tıkladığınız yeri izler:
 
 - **Boş tuvalde**: yeni slayt (düzeni seçilebilir), slaytı kes/kopyala/yapıştır (ayrıca **resim olarak yapıştır** ve **kaynak biçimlendirmeyi koruyarak yapıştır**), slaytı çoğalt/sil/gizle, **bölüm ekle** (önce), bölümü yeniden adlandır/yukarı taşı/aşağı taşı/kaldır/tümünü daralt/tümünü genişlet, **arka planı biçimlendir** / **arka plan resmini değiştir**, slayt düzenini sıfırla.
-- **Seçili bir öğede**: metni düzenle, köprü, boyut ve konum, **hizala** (sol/orta-y/sağ/üst/orta-d/alt) ve yatay/dikey eşit dağıt, öne getir / arkaya gönder, grupla/grubu kaldır/yeniden grupla, yatay/dikey çevir, resmi kırp / resmi değiştir / resim olarak kaydet, şekli değiştir, **varsayılan şekil olarak ayarla**, noktaları düzenle; metin öğeleri ayrıca kalın/eğik/altı çizili/madde işaretleri/numaralandırma alır.
+- **Seçili bir öğede**: metni düzenle, köprü, boyut ve konum, **hizala** (sol/orta-y/sağ/üst/orta-d/alt) ve yatay/dikey eşit dağıt, öne getir / arkaya gönder, grupla/grubu kaldır/yeniden grupla, yatay/dikey çevir, resmi kırp / resmi değiştir / resim olarak kaydet, şekli değiştir, **varsayılan şekil olarak ayarla**, noktaları düzenle; metin öğeleri ayrıca kalın/eğik/altı çizili/madde işaretleri/numaralandırma alır. Metni düzenlerken **Yazı Tipi…** ve **Paragraf…** pencereleri de buradan açılır.
 - **Seçili bir tabloda**: satır/sütun ekle (üst/alt/sol/sağ), satır/sütun sil, birleştir / sağa birleştir / aşağı birleştir, hücreyi böl, **hücre gölgelendirmesi**, hücre içeriğini sabitleme (üst/orta/alt).
 
 ## İçerik

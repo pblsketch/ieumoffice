@@ -18,10 +18,18 @@
  * and testable in plain Node.
  */
 import {
+  connectorGlue,
   ensureCreationId,
+  followConnectors,
+  holdLockedPaths,
+  lockedPathOrigins,
   materializeSlide,
   patchSlideXml,
+  settleRunFaces,
+  syncDiagramFrames,
+  type ConnectorGlue,
   type OpenedPptx,
+  type Part,
   type Slide,
 } from '@genoffice/pptx-engine'
 import { opUsage } from '../op-docs'
@@ -44,14 +52,23 @@ import { normalizeLengthUnits } from './units'
     op shifts pages. Best-effort: part-targeted / deck-level ops carry no stamp. */
 function applyStamped(op: Op, ctx: OpContext): OpRecord {
   let slideId: string | undefined
+  let glued: { path: string; glue: ConnectorGlue } | undefined
   if (!op.target?.part && op.target?.slide != null) {
     try {
-      slideId = slideDurableId(resolveSlide(ctx, op).slide)
+      const { slide } = resolveSlide(ctx, op)
+      slideId = slideDurableId(slide)
+      const glue = connectorGlue(slide)
+      if (glue) glued = { path: slide.path, glue }
     } catch {
       // Non-standard slide addressing (op-specific semantics): leave unstamped.
     }
   }
   const rec = lookup(op.op).apply(op, ctx)
+  // whatever the op moved, resized, turned, flipped or removed, glued connectors follow within it
+  if (glued) {
+    const slide = ctx.opened.deck.slides.find((s) => s.path === glued.path)
+    if (slide) followConnectors(slide, glued.glue)
+  }
   return slideId ? { ...rec, slideId } : rec
 }
 
@@ -89,14 +106,14 @@ export interface TxnResult {
 
 interface Snapshot {
   slides: OpenedPptx['deck']['slides']
-  entries: Map<string, unknown>
+  entries: Map<string, Part>
   size: OpenedPptx['deck']['size']
 }
 
 function takeSnapshot(opened: OpenedPptx): Snapshot {
   return {
     slides: structuredClone(opened.deck.slides),
-    entries: new Map(opened.archive.entries as Map<string, unknown>),
+    entries: new Map(opened.archive.entries.parts()),
     size: { ...opened.deck.size },
   }
 }
@@ -104,9 +121,7 @@ function takeSnapshot(opened: OpenedPptx): Snapshot {
 function restoreSnapshot(opened: OpenedPptx, snap: Snapshot): void {
   opened.deck.slides = snap.slides
   opened.deck.size = snap.size
-  const entries = opened.archive.entries as Map<string, unknown>
-  entries.clear()
-  for (const [k, v] of snap.entries) entries.set(k, v)
+  opened.archive.entries.restore(snap.entries)
 }
 
 const STRUCTURAL_OR_DECK_OPS = new Set([
@@ -123,6 +138,18 @@ const STRUCTURAL_OR_DECK_OPS = new Set([
   'findReplace',
   'applyHeaderFooter',
   'applyTheme',
+  'replaceFont',
+  'setThemeColors',
+  'setShowSetup',
+  'setCustomShows',
+  'setMasterPlaceholder',
+  'applyPageHeaderFooter',
+  'setHandoutSetup',
+  'setViewSettings',
+  'setPartGuides',
+  'setProperties',
+  'setReadOnlyRecommended',
+  'setTransitionSound',
   'setSections',
   'addSection',
   'renameSection',
@@ -135,7 +162,7 @@ interface Checkpoint {
   fullSnap?: Snapshot
   touched: Set<string>
   parts: Map<string, Slide>
-  entries: Map<string, unknown>
+  entries: Map<string, Part>
   size: OpenedPptx['deck']['size']
 }
 
@@ -157,7 +184,7 @@ function takeCheckpoint(
   }
 
   const touched = new Set(ctx.touchedParts)
-  const entries = new Map(opened.archive.entries as Map<string, unknown>)
+  const entries = new Map(opened.archive.entries.parts())
   const size = { ...opened.deck.size }
 
   if (STRUCTURAL_OR_DECK_OPS.has(op.op)) {
@@ -195,9 +222,7 @@ function restoreCheckpoint(
       opened.deck.slides[cp.targetSlide.index] = cp.targetSlide.slide
     }
     opened.deck.size = cp.size
-    const entries = opened.archive.entries as Map<string, unknown>
-    entries.clear()
-    for (const [k, v] of cp.entries) entries.set(k, v)
+    opened.archive.entries.restore(cp.entries)
   }
 
   for (const part of ctx.touchedParts) {
@@ -253,12 +278,25 @@ function withUsage(op: Op, msg: string): string {
     in the discarded parse cache). */
 function flushTouchedParts(opened: OpenedPptx, ctx: OpContext): void {
   if (ctx.touchedParts.size === 0) return
-  const entries = opened.archive.entries as Map<string, unknown>
+  const { entries } = opened.archive
   for (const part of ctx.touchedParts) {
     const slide = ctx.parts.get(part)
     if (slide) entries.set(part, Buffer.from(patchSlideXml(slide), 'utf8'))
   }
   for (let i = 0; i < opened.deck.slides.length; i++) materializeSlide(opened, i)
+}
+
+/** Picks the faces of the text whose letters changed kind; an element reparsed since has them. */
+function settleRetypedText(opened: OpenedPptx, ctx: OpContext): void {
+  for (const [path, ids] of ctx.retyped) {
+    const slide = ctx.parts.get(path) ?? opened.deck.slides.find((s) => s.path === path)
+    if (slide)
+      settleRunFaces(
+        opened,
+        slide,
+        slide.elements.filter((el) => ids.has(el.id)),
+      )
+  }
 }
 
 export function runTxn(opened: OpenedPptx, req: TxnRequest): TxnResult {
@@ -268,7 +306,12 @@ export function runTxn(opened: OpenedPptx, req: TxnRequest): TxnResult {
       failures: [{ index: 0, op: { op: '(none)' }, error: 'ops must be a non-empty array.' }],
     }
   }
-  const ctx: OpContext = { opened, parts: new Map(req.parts ?? []), touchedParts: new Set() }
+  const ctx: OpContext = {
+    opened,
+    parts: new Map(req.parts ?? []),
+    touchedParts: new Set(),
+    retyped: new Map(),
+  }
   const isolation = req.isolation ?? 'atomic'
 
   // ── plan: validate everything up front (against the pre-transaction state) ──
@@ -310,6 +353,7 @@ export function runTxn(opened: OpenedPptx, req: TxnRequest): TxnResult {
   // Parts resolved during validation were not mutated; only apply-phase
   // resolutions may dirty them, so the flush set starts clean here.
   ctx.touchedParts.clear()
+  const origins = lockedPathOrigins(opened.deck.slides)
   if (isolation === 'atomic') {
     const snap = takeSnapshot(opened)
     const records: OpRecord[] = []
@@ -334,7 +378,10 @@ export function runTxn(opened: OpenedPptx, req: TxnRequest): TxnResult {
         }
       }
     }
+    settleRetypedText(opened, ctx)
     flushTouchedParts(opened, ctx)
+    syncDiagramFrames(opened)
+    holdLockedPaths(opened.deck.slides, origins, opened.deck.size)
     return { applied: true, records }
   }
 
@@ -353,7 +400,13 @@ export function runTxn(opened: OpenedPptx, req: TxnRequest): TxnResult {
       failures.push({ index: i, op, error: withUsage(op, message(e)) })
     }
   }
-  if (records.length > 0) flushTouchedParts(opened, ctx)
+  if (records.length > 0) {
+    settleRetypedText(opened, ctx)
+    flushTouchedParts(opened, ctx)
+    // whatever op changed a diagram's frame, the diagram is laid out for it before the edit is over
+    syncDiagramFrames(opened)
+    holdLockedPaths(opened.deck.slides, origins, opened.deck.size)
+  }
   failures.sort((a, b) => a.index - b.index)
   return {
     applied: records.length > 0,

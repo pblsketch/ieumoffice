@@ -343,6 +343,7 @@ Agiscono sul testo di una forma selezionata, oppure sul paragrafo del cursore qu
 | Grassetto                                            | ⌘B    | Ctrl+B          |
 | Corsivo                                              | ⌘I    | Ctrl+I          |
 | Sottolineato                                         | ⌘U    | Ctrl+U          |
+| Apri la finestra Carattere                           | ⌘T    | Ctrl+T          |
 | Allinea a sinistra                                   | ⌘L    | Ctrl+L          |
 | Centra                                               | ⌘E    | Ctrl+E          |
 | Allinea a destra                                     | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ I tasti della scala dei caratteri accettano anche i tasti . e , con Shift premut
 | Taglia                                                            | ⌘X          | Ctrl+X             |
 | Incolla                                                           | ⌘V          | Ctrl+V             |
 | Incolla solo la formattazione                                     | ⇧⌘V         | Ctrl+Shift+V       |
+| Incolla speciale                                                  | ⌃⌘V         | Ctrl+Alt+V         |
 | Copia solo la formattazione (con forme selezionate)               | ⇧⌘C         | Ctrl+Shift+C       |
 | Duplica sul posto (con forme selezionate)                         | ⌘D          | Ctrl+D             |
 | Raggruppa la selezione (con forme selezionate)                    | ⌘G          | Ctrl+G             |
@@ -410,8 +412,8 @@ Tab significa due cose: la cella successiva dentro una tabella e la declassazion
 | --------------------------------- | ------------------ | ------------------------------------ |
 | Inizia dall’inizio                | F5                 | F5                                   |
 | Inizia dalla diapositiva corrente | ⇧F5 o ⌘⏎           | ⇧F5                                  |
-| Diapositiva successiva            | → ↓ ␣ ⏎ Page Down  | Right, Down, Space, Enter, Page Down |
-| Diapositiva precedente            | ← ↑ Page Up        | Left, Up, Page Up                    |
+| Effetto o diapositiva successiva  | → ↓ ␣ ⏎ Page Down  | Right, Down, Space, Enter, Page Down |
+| Effetto o diapositiva precedente  | ← ↑ Page Up        | Left, Up, Page Up                    |
 | Prima diapositiva                 | Home               | Home                                 |
 | Ultima diapositiva                | End                | End                                  |
 | Vai alla diapositiva N            | digita N, poi ⏎    | digita N, poi Enter                  |

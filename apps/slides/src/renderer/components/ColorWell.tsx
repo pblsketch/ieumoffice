@@ -18,11 +18,16 @@ export function ColorWell({
   value,
   label,
   onPick,
+  auto,
+  disabled,
 }: {
   /** current color (#rrggbb), painted on the trigger */
   readonly value: string
   readonly label: string
   readonly onPick: (hex: string) => void
+  /** an entry over the colors that stands for no color of its own */
+  readonly auto?: { readonly label: string; readonly onPick: () => void }
+  readonly disabled?: boolean
 }): React.JSX.Element {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
@@ -52,6 +57,7 @@ export function ColorWell({
         aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={open}
+        disabled={disabled}
         onClick={() => setOpen((v) => !v)}
       >
         <span className="fp-color-well-swatch" style={{ background: value }} />
@@ -72,6 +78,7 @@ export function ColorWell({
           className="fp-color-pop"
           value={value}
           strings={{
+            ...(auto ? { auto: auto.label } : {}),
             themeColors: t('ribbonThemeColorsSection'),
             standardColors: t('ribbonStandardColors'),
             moreColors: t('ribbonMoreColors'),
@@ -79,6 +86,7 @@ export function ColorWell({
           }}
           onPick={(hex) => {
             if (hex) onPick(hex)
+            else auto?.onPick()
             setOpen(false)
           }}
           moreInputProps={{

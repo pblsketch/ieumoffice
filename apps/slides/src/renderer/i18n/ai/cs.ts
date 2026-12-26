@@ -23,6 +23,7 @@ export const cs = {
   aiFactCheckPrompt:
     'Ověř fakta v této prezentaci: zkontroluj čísla, data, jména a tvrzení, poté upozorni na chyby a oprav je',
   aiImageBtn: 'Obrázek AI',
+  aiTools: 'Nástroje AI',
   aiImagePrompt:
     'Vygeneruj obrázek odpovídající obsahu tohoto snímku a vlož ho na vhodné místo na snímku',
   aiBeautifyBtn: 'Zkrášlit pomocí AI',

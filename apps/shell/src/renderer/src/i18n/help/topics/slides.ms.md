@@ -17,30 +17,36 @@ Slides ialah editor persembahan. Ia membuka dan menyimpan fail .pptx.
 
 Baris tab bermula pada Laman Utama dalam macOS, manakala Windows turut menambah tab Fail:
 
-- **Laman Utama**: sisip dan pemformatan, iaitu kotak teks, bentuk, imej, jadual, dan carta; fon dan perenggan; penjajaran dan susunan (lapisan, penjajaran, agihan); serta tataletak.
-- **Sisip**: kotak teks, jadual dengan bilangan baris dan lajur yang boleh dipilih, imej, nombor slaid, butang lompatan yang clicked semasa persembahan untuk melompat ke slaid tertentu, dan lain-lain.
+- **Laman Utama**: papan klip, slaid dan tataletak, fon dan perenggan, penjajaran dan susunan, carian. Butang kecil di hujung kumpulan fon dan perenggan membuka dialog penuh **Fon** atau **Perenggan**; dalam dialog fon, fon Latin dan fon Asia Timur dipilih secara berasingan. **Tampal** ▾ mengandungi **Tampal Khas**, manakala **Cari/Ganti** ▾ mengandungi **Ganti Fon** yang menukar satu fon dalam seluruh persembahan.
+- **Sisip**: kotak teks, jadual dengan bilangan baris dan lajur yang boleh dipilih, imej, nombor slaid, butang lompatan yang clicked semasa persembahan untuk melompat ke slaid tertentu, dan lain-lain. **Persamaan** dan **Simbol** dimasukkan di tempat anda sedang menaip.
 - **Lukis**: **pen** untuk melukis tangan pada slaid dan disimpan sebagai dakwat pen, serta **penanda** dengan warna lutut dan garisan lebih tebal. Lebar pen boleh ditetapkan, dan klik semula pada alat itu untuk membatalkannya.
 - **Reka Bentuk**: tema, skema warna dan latar belakang, serta induk dan susun atur slaid.
-- **Peralihan**: pilih peralihan untuk slaid semasa, yang berkuat kuasa dalam pemapar PowerPoint, dengan pilihan untuk menerapkannya kepada semua slaid. Tiada mengeluarkannya.
+- **Peralihan**: pilih cara slaid semasa muncul. **Opsyen Kesan** menetapkan arahnya; di sebelahnya ada tempoh dan bunyi. Dengan **Selepas**, tayangan bergerak sendiri apabila masa itu tamat. **Gunakan pada Semua** memberi semua slaid peralihan yang sama; **Tiada** mengeluarkannya.
 
 ![Tab Peralihan](img/slides-transitions.png)
 
-- **Animasi**: kesan masuk dan penekanan untuk bentuk yang dipilih, serta **laluan pergerakan** yang menggerakkan objek sepanjang laluan. **Pratonton** memutar semula animasi slaid pada kanvas, manakala Tiada mengeluarkannya.
+- **Animasi**: kesan **Masuk**, **Penekanan** dan **Keluar** untuk objek yang dipilih, serta **Animasi Laluan** untuk menggerakkannya sepanjang laluan. **Opsyen Kesan** menetapkan arah dan sama ada teks muncul sekali gus atau satu perenggan demi satu; **Pencetus** memulakan kesan dengan klik pada objek lain. **Anak Tetingkap Animasi** menyenaraikan kesan mengikut urutan bersama masanya. **Pratonton** memainkannya pada kanvas; **Tiada** mengeluarkannya.
 
 ![Tab Animasi](img/slides-animations.png)
 
-- **Tayangan Slaid**: mulakan persembahan dari awal atau dari slaid semasa, bersama tetapan pertunjukan.
-- **Semakan**: **komen baharu** pada slaid semasa. Ia ditulis ke dalam fail.pptx dan kelihatan dalam PowerPoint.
+- **Tayangan Slaid**: mulakan persembahan dari awal atau dari slaid semasa, bersama tetapan pertunjukan. Fail yang menyimpan masa slaid bergerak sendiri; untuk mengubahnya, buka **Sediakan Tayangan Slaid**.
+- **Semakan**: **komen baharu** pada slaid semasa. Ia ditulis ke dalam fail.pptx dan kelihatan dalam PowerPoint. **AutoBetul** menetapkan perkara yang dibetulkan semasa anda menaip.
 - **PANDANGAN**: **Normal** dengan lakaran kenit dan kanvas, **PANDANGAN Rangka** untuk menyemak dan melompat mengikut teks, **Pengisih Slaid** untuk gambaran keseluruhan dalam grid, dan **PANDANGAN Baca** untuk paparan skrin penuh halaman demi halaman. Tekan Esc untuk keluar. Sertanya **Induk Slaid**, **PANDANGAN Penyampai**, **Tayangan Slaid Tersuai** dan **Sembunyikan Slaid**, serta suis untuk **Pembaris**, **Garis Grid**, **Panduan**, **Nota** dan **Anak Tetingkap Imej Kecil**. Zum masuk/keluar/100 % dan **Muat ke Tetingkap** juga berada di sini.
   - Suis tersebut bersifat setiap sesi — ia kembali kepada nilai lalaiannya apabila anda membuka semula aplikasi. Pengekualiannya ialah yang anda tidak mahu kehilangan: kedudukan **panduan** disimpan bersama dek, dan anak tetingkap imej kecil menyimpan lebarnya.
   - **Tayangan Slaid Tersuai** memilih slaid yang dimainkan oleh larian kiosk, dan ia disimpan bersama dek.
+
+## Menaip teks
+
+- Mulakan baris dengan `- `, `* ` atau `1. `, taip teks dan tekan Enter: baris itu menjadi senarai. Backspace di permulaan item membuang bulet, dan Tab mengengsotnya satu aras.
+- Semasa menaip, `1/2` menjadi ½, st pada `1st` menjadi superskrip, `--` menjadi sengkang, dan petikan lurus menjadi petikan melengkung. Tekan Ctrl+Z (⌘Z) serta-merta untuk mendapatkan semula apa yang anda taip. Setiap satu boleh dimatikan di **Semakan → AutoBetul**.
+- Dalam teks bercampur, fon Latin hanya mengubah huruf Latin dan nombor; teks Korea, Cina dan Jepun mengekalkan fonnya sendiri. Fon Korea mengubah kedua-duanya.
 
 ## Menu konteks
 
 Menu berubah mengikut tempat anda klik kanan:
 
 - **Pada kanvas kosong**: slaid baharu dengan susun atur yang boleh dipilih, potong / salin / tampal slaid, dan juga **tampal sebagai imej** serta **tampal dengan mengekalkan format sumber**. Anda juga boleh menduplikasi, memadam, atau menyembunyikan slaid, menambah **seksyen** sebelum slaid, menukar nama seksyen, memindahkannya ke atas atau ke bawah, membuangnya, mengepakkan semua, serta **format latar belakang**, **tukar imej latar belakang**, dan menetapkan semula susun atur slaid.
-- **Pada elemen yang dipilih**: edit teks, hiperpautan, saiz dan kedudukan, **jajarkan** ke kiri, tengah secara mendatar, kanan, atas, tengah secara menegak, atau bawah, serta agihkan secara mendatar dan menegak. Anda juga boleh membawa ke hadapan atau menghantar ke belakang, mengelompokkan, membuka kumpulan, atau mengelompokkan semula, membalikkan secara mendatar atau menegak, memotong, menggantikan, atau menyimpan imej, menukar bentuk, **menetapkan sebagai bentuk lalai**, atau menyunting titik. Elemen teks turut menerima tebal, condong, garis bawah, dan penomboran.
+- **Pada elemen yang dipilih**: edit teks, hiperpautan, saiz dan kedudukan, **jajarkan** ke kiri, tengah secara mendatar, kanan, atas, tengah secara menegak, atau bawah, serta agihkan secara mendatar dan menegak. Anda juga boleh membawa ke hadapan atau menghantar ke belakang, mengelompokkan, membuka kumpulan, atau mengelompokkan semula, membalikkan secara mendatar atau menegak, memotong, menggantikan, atau menyimpan imej, menukar bentuk, **menetapkan sebagai bentuk lalai**, atau menyunting titik. Elemen teks turut menerima tebal, condong, garis bawah, dan penomboran. Semasa menyunting teks, dialog **Fon…** dan **Perenggan…** juga boleh dibuka dari sini.
 - **Pada jadual yang dipilih**: sisip baris dan lajur di atas, bawah, kiri, atau kanan, padam baris dan lajur, gabung ke kanan atau ke bawah, pisah sel, **warna latar sel**, dan orientasikan kandungan sel ke atas, tengah, atau bawah.
 
 ## Kandungan

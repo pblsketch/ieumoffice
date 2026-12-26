@@ -13,15 +13,16 @@
  *
  * This module has no side effects; clipboard-actions.ts calls it.
  */
-import type {
-  ShapeRenderNode,
-  PictureRenderNode,
-  RenderNode,
-  RenderFill,
-  RenderStroke,
-  RenderShadow,
-  RenderGlow,
-  RenderReflection,
+import {
+  statedPt,
+  type ShapeRenderNode,
+  type PictureRenderNode,
+  type RenderNode,
+  type RenderFill,
+  type RenderStroke,
+  type RenderShadow,
+  type RenderGlow,
+  type RenderReflection,
 } from '@genoffice/pptx-render'
 import type { EditStrokeOp, GradientFillSpec, SetEffectsPatch } from '../shared/ipc'
 
@@ -49,11 +50,6 @@ export interface BrushFormat {
   }
   /** Paragraph alignment (first paragraph) */
   align?: 'left' | 'center' | 'right' | 'justify'
-}
-
-/** px→pt conversion (96dpi) at render scale 1 */
-function pxToPt(px: number): number {
-  return Math.round(((px * 72) / 96) * 100) / 100
 }
 
 /** Canvas px (scaled by the slide's render scale) → EMU */
@@ -169,11 +165,9 @@ export function extractBrushFormat(node: RenderNode, scale = 1): BrushFormat | n
         .flatMap((l) => l.runs)
         .find((r) => !r.isBullet && r.text.trim())
       if (firstRun) {
-        // Glyph sizes carry the render scale and any autofit shrink; the file size has neither
-        const fontScale = shape.text.fontScale || 1
         fmt.run = {
           ...(firstRun.srcFontFamily ? { fontFamily: firstRun.srcFontFamily } : {}),
-          fontSize: pxToPt(firstRun.fontSizePx / (scale || 1) / fontScale),
+          fontSize: statedPt(firstRun, scale),
           bold: firstRun.bold,
           italic: firstRun.italic,
           underline: firstRun.underline,

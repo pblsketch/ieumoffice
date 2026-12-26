@@ -22,6 +22,7 @@ export const id = {
   aiFactCheckPrompt:
     'Periksa fakta dek ini: verifikasi angka, tanggal, nama, dan klaim, lalu tunjukkan dan perbaiki kesalahannya',
   aiImageBtn: 'Gambar AI',
+  aiTools: 'Alat AI',
   aiImagePrompt:
     'Buat gambar yang sesuai dengan isi slide ini dan sisipkan di posisi yang tepat pada slide',
   aiBeautifyBtn: 'Percantik AI',

@@ -30,7 +30,7 @@ import {
 } from './table-selection'
 
 /** Whether focus is in a text input (input/textarea/contentEditable) — these cases use native undo/delete */
-function inTextField(): boolean {
+export function inTextField(): boolean {
   const el = document.activeElement as HTMLElement | null
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
 }
@@ -190,8 +190,22 @@ export function handleGlobalKeydown(
     ctx.setPrintDlgOpen(true)
     return
   }
-  // PowerPoint text formatting: ⌘L/E/R/J align, ⌘]/⌘[ ±1 pt, ⇧⌘>/⇧⌘< grow/shrink
-  // font, ⌘B/I/U. Inside the edit overlay they hit the selection (B/I/U stay
+  // Paste Special: Ctrl+Alt+V, ⌃⌘V on a Mac
+  if (
+    letter === 'v' &&
+    !e.shiftKey &&
+    (mac ? e.metaKey && e.ctrlKey && !e.altKey : e.ctrlKey && e.altKey) &&
+    (!inField || inEditorOverlay()) &&
+    !ctx.masterItems &&
+    ctx.viewMode !== 'reading' &&
+    !ctx.cropTarget
+  ) {
+    e.preventDefault()
+    ctx.textDialogs.openPasteSpecial()
+    return
+  }
+  // PowerPoint text formatting: ⌘L/E/R/J align, ⌘T font dialog, ⌘]/⌘[ ±1 pt, ⇧⌘>/⇧⌘<
+  // grow/shrink font, ⌘B/I/U. Inside the edit overlay they hit the selection (B/I/U stay
   // native there); with shapes selected they change the whole shapes; any other
   // field keeps its native keys.
   if (
@@ -208,6 +222,11 @@ export function handleGlobalKeydown(
       if (align) {
         e.preventDefault()
         styleActions.onAlign(ctx, align)
+        return
+      }
+      if (!e.shiftKey && letter === 't') {
+        e.preventDefault()
+        ctx.textDialogs.openFont()
         return
       }
       const step = fontSizeStepFor(e)

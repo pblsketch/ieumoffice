@@ -343,6 +343,7 @@ Deze werken op de tekst van een geselecteerde vorm, of op de alinea van de caret
 | Vet                                              | ⌘B    | Ctrl+B          |
 | Cursief                                          | ⌘I    | Ctrl+I          |
 | Onderstrepen                                     | ⌘U    | Ctrl+U          |
+| Venster Lettertype openen                        | ⌘T    | Ctrl+T          |
 | Links uitlijnen                                  | ⌘L    | Ctrl+L          |
 | Centreren                                        | ⌘E    | Ctrl+E          |
 | Rechts uitlijnen                                 | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ De toetsen van de lettertype-ladder nemen ook de toetsen . en , met Shift vast, 
 | Knippen                                                   | ⌘X          | Ctrl+X             |
 | Plakken                                                   | ⌘V          | Ctrl+V             |
 | Alleen opmaak plakken                                     | ⇧⌘V         | Ctrl+Shift+V       |
+| Plakken speciaal                                          | ⌃⌘V         | Ctrl+Alt+V         |
 | Alleen opmaak kopiëren (met vormen geselecteerd)          | ⇧⌘C         | Ctrl+Shift+C       |
 | Ter plaatse dupliceren (met vormen geselecteerd)          | ⌘D          | Ctrl+D             |
 | Selectie groeperen (met vormen geselecteerd)              | ⌘G          | Ctrl+G             |
@@ -410,8 +412,8 @@ Tab betekent twee verschillende dingen: de volgende cel in een tabel, en het lij
 | ------------------------------ | ---------------------- | ------------------------------------ |
 | Vanaf het begin starten        | F5                     | F5                                   |
 | Vanaf de huidige dia starten   | ⇧F5 of ⌘⏎              | ⇧F5                                  |
-| Volgende dia                   | → ↓ ␣ ⏎ Page Down      | Right, Down, Space, Enter, Page Down |
-| Vorige dia                     | ← ↑ Page Up            | Left, Up, Page Up                    |
+| Volgend effect of volgende dia | → ↓ ␣ ⏎ Page Down      | Right, Down, Space, Enter, Page Down |
+| Vorig effect of vorige dia     | ← ↑ Page Up            | Left, Up, Page Up                    |
 | Eerste dia                     | Home                   | Home                                 |
 | Laatste dia                    | End                    | End                                  |
 | Naar dia N gaan                | typ N en daarna ⏎      | typ N en daarna Enter                |

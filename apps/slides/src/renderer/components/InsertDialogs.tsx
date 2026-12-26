@@ -2,7 +2,9 @@
  * The Insert tab's three dialogs: hyperlink / header & footer / equation.
  * Reuses SettingsModal's .modal-backdrop/.modal styles.
  */
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
+import { latexToOmml, ommlToMathML } from '@genoffice/docx-engine/math'
+import { DialogCard } from './dialog-parts'
 import { useModalDialog } from './modal-dialog'
 import { Dropdown } from '@genoffice/ui'
 import type { LinkTargetOp } from '../../shared/ipc'
@@ -202,51 +204,78 @@ export function HeaderFooterDialog({ initial, onApply, onClose }: HeaderFooterDi
 
 // ── Equation ───────────────────────────────────────────────────────
 
-interface EquationDialogProps {
-  onInsert: (text: string) => void
-  onClose: () => void
+/** The formula as MathML, or why it cannot be written. */
+function drawnMath(latex: string): { mathml: string } | { error: string } | null {
+  if (!latex.trim()) return null
+  try {
+    return { mathml: ommlToMathML(`<m:oMath>${latexToOmml(latex)}</m:oMath>`) }
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) }
+  }
 }
 
-export function EquationDialog({ onInsert, onClose }: EquationDialogProps) {
-  const { titleId, dialogProps } = useModalDialog(onClose)
-  const { t } = useI18n()
-  const [text, setText] = useState('')
+const Formula = ({ latex }: { latex: string }) => {
+  const drawn = drawnMath(latex)
+  // MathML this app makes itself, out of text that is escaped on the way
+  return drawn && 'mathml' in drawn ? (
+    <span className="eq-preview" dangerouslySetInnerHTML={{ __html: drawn.mathml }} />
+  ) : null
+}
 
+export function EquationDialog({
+  initial = '',
+  onInsert,
+  onClose,
+}: {
+  /** the formula of the equation being changed; left out for a new one */
+  initial?: string
+  onInsert: (latex: string) => void
+  onClose: () => void
+}) {
+  const { t } = useI18n()
+  const [latex, setLatex] = useState(initial)
+  const drawn = useMemo(() => drawnMath(latex), [latex])
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal modal-wide" {...dialogProps} onClick={(e) => e.stopPropagation()}>
-        <h2 id={titleId}>{t('ribbonDlgInsertEquation')}</h2>
-        <div className="eq-gallery">
-          {EQUATION_GALLERY.map((eq) => (
-            <button
-              key={eq.text}
-              className="eq-item"
-              data-tip={eq.label}
-              onClick={() => setText(eq.text)}
-            >
-              <span className="eq-preview">{eq.text}</span>
-              <span className="eq-label">{eq.label}</span>
-            </button>
-          ))}
-        </div>
-        <label>
-          {t('ribbonDlgEquationLabel')}
-          <input
-            type="text"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && text.trim() && onInsert(text.trim())}
-            placeholder={t('ribbonDlgEquationPlaceholder')}
-          />
-        </label>
-        <div className="modal-actions">
-          <button onClick={onClose}>{t('ribbonCancel')}</button>
-          <button className="primary" disabled={!text.trim()} onClick={() => onInsert(text.trim())}>
-            {t('ribbonInsert')}
+    <DialogCard
+      className="modal-wide"
+      title={t(initial ? 'ribbonDlgEditEquation' : 'ribbonDlgInsertEquation')}
+      onClose={onClose}
+      onOk={() => onInsert(latex.trim())}
+      ok={initial ? undefined : t('ribbonInsert')}
+      okDisabled={!drawn || !('mathml' in drawn)}
+    >
+      <div className="eq-gallery">
+        {EQUATION_GALLERY.map((eq) => (
+          <button
+            key={eq.latex}
+            type="button"
+            className="eq-item"
+            onClick={() => setLatex(eq.latex)}
+          >
+            <Formula latex={eq.latex} />
+            <span className="eq-label">{eq.label}</span>
           </button>
-        </div>
+        ))}
       </div>
-    </div>
+      <label>
+        {t('ribbonDlgEquationLabel')}
+        <input
+          type="text"
+          autoFocus
+          spellCheck={false}
+          value={latex}
+          onChange={(e) => setLatex(e.target.value)}
+          placeholder={t('ribbonDlgEquationPlaceholder')}
+        />
+      </label>
+      <div className="eq-live" aria-live="polite">
+        {drawn && 'error' in drawn ? (
+          <span className="dlg-note">{drawn.error}</span>
+        ) : (
+          <Formula latex={latex} />
+        )}
+      </div>
+    </DialogCard>
   )
 }
 

@@ -1,8 +1,8 @@
 // Build rule of track T5 readers: the PPTX engine's Node-only imports get mobile stand-ins,
 // scoped to the engine's own src folder, and opening a deck gives the same result as Node.
 import { createHash as nodeCreateHash } from 'node:crypto'
-import { realpathSync, readFileSync, readdirSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { existsSync, realpathSync, readFileSync, readdirSync } from 'node:fs'
+import { builtinModules, createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import JSZip from 'jszip'
 import type { Plugin } from 'vite'
@@ -17,6 +17,7 @@ import {
   PPTX_ENGINE_SRC,
   inPptxShimScope,
   pptxNodeShims,
+  shimFileFor,
 } from '../src/renderer/editors/readers/build/pptxNodeShims'
 
 // Counts the stand-in hash calls, so the deck test proves the engine really reached the stand-in.
@@ -102,6 +103,9 @@ describe('write-only stand-ins', () => {
     expect(() => zlibShim.deflateSync(new Uint8Array(1))).toThrow(
       /not available in the mobile reader/,
     )
+    expect(() => zlibShim.inflateRawSync(new Uint8Array(1))).toThrow(
+      /not available in the mobile reader/,
+    )
     expect(() => fsShim.createWriteStream('x.pptx')).toThrow(/not available in the mobile reader/)
     expect(() => streamShim.pipeline()).toThrow(/not available in the mobile reader/)
   })
@@ -110,6 +114,57 @@ describe('write-only stand-ins', () => {
     const text = '한글 ☃ 🎉'
     expect(ShimBuffer.from(new Uint8Array(Buffer.from(text, 'utf8'))).toString('utf8')).toBe(text)
     expect([...ShimBuffer.from(text, 'utf8')]).toEqual([...Buffer.from(text, 'utf8')])
+  })
+})
+
+/** What the engine's modules, from its entry on, take from Node: type-only imports are not in the bundle. */
+function nodeNames(): Array<{ file: string; specifier: string; names: string[] }> {
+  const found: Array<{ file: string; specifier: string; names: string[] }> = []
+  const seen = new Set<string>()
+  const visit = (file: string): void => {
+    if (seen.has(file)) return
+    seen.add(file)
+    const code = readFileSync(join(PPTX_ENGINE_SRC, file), 'utf8')
+    for (const m of code.matchAll(/^(?:import|export)\s+(?!type\b)([^'";]*?)from\s+'([^']+)'/gm)) {
+      const [, clause, specifier] = m as unknown as [string, string, string]
+      if (specifier.startsWith('.')) {
+        const base = join(dirname(file), specifier)
+        visit(
+          existsSync(join(PPTX_ENGINE_SRC, `${base}.ts`)) ? `${base}.ts` : join(base, 'index.ts'),
+        )
+        continue
+      }
+      if (!builtinModules.includes(specifier.replace(/^node:/, ''))) continue
+      const space = /\*\s+as\s+(\w+)/.exec(clause)?.[1]
+      const names = space
+        ? [...code.matchAll(new RegExp(`\\b${space}\\.(\\w+)`, 'g'))].map((n) => n[1]!)
+        : (/\{([^}]*)\}/.exec(clause)?.[1] ?? '')
+            .split(',')
+            .map((n) => n.trim())
+            .filter((n) => n && !n.startsWith('type '))
+            .map((n) => n.split(/\s+as\s+/)[0]!)
+      found.push({ file, specifier, names })
+    }
+    for (const m of code.matchAll(/\{([^}]*)\}\s*=\s*await import\('(node:[^']+)'\)/g)) {
+      const names = m[1]!.split(',').map((n) => n.trim().split(/\s*:\s*/)[0]!)
+      found.push({ file, specifier: m[2]!, names: names.filter(Boolean) })
+    }
+  }
+  visit('index.ts')
+  return found
+}
+
+describe('what the engine takes from Node', () => {
+  it('has a stand-in for every name, without which the phone bundle does not build', async () => {
+    const wanted = nodeNames()
+    expect(wanted.map((w) => w.specifier)).toContain('node:zlib')
+    const missing: string[] = []
+    for (const { file, specifier, names } of wanted) {
+      const shim = shimFileFor(specifier)
+      const has: Record<string, unknown> = shim ? await import(/* @vite-ignore */ shim) : {}
+      for (const name of names) if (!(name in has)) missing.push(`${file}: ${name} of ${specifier}`)
+    }
+    expect(missing).toEqual([])
   })
 })
 

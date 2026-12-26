@@ -22,6 +22,7 @@ export const ja = {
   aiFactCheckPrompt:
     'このスライドの内容をファクトチェックしてください:数値・日付・名称・主張を確認し、誤りを指摘して修正してください',
   aiImageBtn: 'AI 画像',
+  aiTools: 'AI ツール',
   aiImagePrompt: 'このスライドの内容に合った画像を生成し、スライドの適切な位置に挿入してください',
   aiBeautifyBtn: 'AI デザイン',
   aiBeautifyPrompt:

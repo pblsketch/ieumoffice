@@ -128,7 +128,10 @@ describe('native page effects', () => {
     ])
     expect(xml).toContain('<a:t>A &lt; B &amp; C</a:t>')
     expect(xml).toContain('<a:t>Second line</a:t>')
-    expect(xml).toContain('<a:br/>')
+    // the break is as high as the text it ends, and between the two lines
+    expect(xml).toMatch(
+      /A &lt; B &amp; C<\/a:t><\/a:r><a:br><a:rPr [^>]*sz="2400"[\s\S]*<\/a:br><a:r>[\s\S]*Second line/,
+    )
     expect(xml.match(/<a:rPr[^>]*><a:gradFill/g)).toHaveLength(2)
     expect(slide.elements[0]).toMatchObject({
       type: 'text',

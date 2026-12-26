@@ -23,6 +23,7 @@ export const de = {
   aiFactCheckPrompt:
     'Überprüfe die Fakten in dieser Präsentation: Kontrolliere Zahlen, Daten, Namen und Aussagen, weise auf Fehler hin und korrigiere sie',
   aiImageBtn: 'KI-Bild',
+  aiTools: 'KI-Werkzeuge',
   aiImagePrompt:
     'Erzeuge ein zum Inhalt dieser Folie passendes Bild und füge es an einer passenden Stelle der Folie ein',
   aiBeautifyBtn: 'KI-Design',

@@ -191,6 +191,33 @@ describe('setFont with a theme-linked colour', () => {
     }
   })
 
+  it('applies a colorScheme to a table cell through the op', async () => {
+    const t = addTable(opened, 0, {
+      rows: 1,
+      cols: 2,
+      offset: { x: 0, y: 2000000, cx: 4000000, cy: 600000 },
+    })!
+    const slide = opened.deck.slides[0]!
+    expect(editTableCellText(slide, t.elementId, 0, 0, [{ runs: [{ text: 'one' }] }])).toBe(true)
+    expect(editTableCellText(slide, t.elementId, 0, 1, [{ runs: [{ text: 'two' }] }])).toBe(true)
+    const r = runTxn(opened, {
+      ops: [
+        {
+          op: 'setFont',
+          target: { slide: 0, el: t.elementId },
+          cells: [{ row: 0, col: 0 }],
+          font: { colorScheme: { scheme: 'accent2', lumMod: 75000 } },
+        },
+      ],
+    })
+    expect(r.applied).toBe(true)
+    const cells = (await slideXml()).match(/<a:tc>[\s\S]*?<\/a:tc>/g)!
+    expect(cells[0]).toContain(
+      '<a:solidFill><a:schemeClr val="accent2"><a:lumMod val="75000"/></a:schemeClr></a:solidFill>',
+    )
+    expect(cells[1]).not.toContain('schemeClr')
+  })
+
   it('applies a colorScheme to a text member of a group through the op', async () => {
     const slide = opened.deck.slides[0]!
     const mk = (x: number) =>

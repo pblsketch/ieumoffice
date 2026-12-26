@@ -17,32 +17,38 @@ Slides je editor prezentací: otevírá a ukládá soubory .pptx.
 
 Pruh karet (na macOS začíná na Domů; Windows přidává kartu Soubor):
 
-- **Domů**: vkládání a formátování — textová pole, tvary, obrázky, tabulky, grafy; písmo a odstavec; zarovnání a uspořádání (vrstvy/zarovnání/rozložení); rozvržení.
-- **Vložení**: textové pole, tabulka (s volitelným počtem řádků a sloupců), obrázky, číslo snímku, tlačítko pro přesun (stiskněte během přehrávání, chcete-li přejít na konkrétní snímek) a další.
+- **Domů**: schránka, snímky a rozvržení, písmo a odstavec, zarovnání a uspořádání, hledání. Malé tlačítko na konci skupin písma a odstavce otevře úplné okno **Písmo** nebo **Odstavec**; v prvním se latinské a východoasijské písmo volí zvlášť. V nabídce **Vložit** ▾ je **Vložit jinak**, v nabídce **Najít/nahradit** ▾ je **Nahradit písmo**, které vymění písmo v celé prezentaci.
+- **Vložení**: textové pole, tabulka (s volitelným počtem řádků a sloupců), obrázky, číslo snímku, tlačítko pro přesun (stiskněte během přehrávání, chcete-li přejít na konkrétní snímek) a další. **Rovnice** a **Symbol** se vloží na místo, kde právě píšete.
 - **Kreslení**: **pero** (kreslení od ruky na snímek, ukládá se jako stopa pera na stránce) a **zvýrazňovač** (průsvitné, silnější tahy), s tloušťkou pera; opětovné stisknutí nástroje jej zruší.
 - **Návrh**: motivy, barevná schéma a pozadí; předlohy a rozvržení.
-- **Přechody**: vyberte přechod pro aktuální snímek (účinkuje v prezentátoru PowerPointu), s použitím na všechny; Žádný jej odstraní.
+- **Přechody**: vyberte, jak se aktuální snímek objeví. **Možnosti efektu** určuje směr, vedle jsou doba trvání a zvuk. Když zapnete **Po**, prezentace po uplynutí této doby sama přejde dál. **Použít u všech** dá všem snímkům stejný přechod; **Žádný** jej odstraní.
 
 ![Karta Přechody](img/slides-transitions.png)
 
-- **Animace**: efekty vstupu a zvýraznění pro vybraný tvar, **pohybové cesty** (pohyb podél cesty); **náhled** přehraje animace snímku na plátně; Žádný je odstraní.
+- **Animace**: efekty **Úvod**, **Zdůraznění** a **Konec** pro vybrané objekty a **Animace dráhy** pro pohyb podél cesty. **Možnosti efektu** určuje směr a to, zda se text objeví najednou, nebo po odstavcích; **Aktivační událost** spustí efekt kliknutím na jiný objekt. **Podokno animací** ukazuje efekty v pořadí i s časy. **Náhled** je přehraje na plátně; **Žádný** je odstraní.
 
 ![Karta Animace](img/slides-animations.png)
 
 Vyzkoušejte: vyberte textové pole názvu ▸ karta Animace ▸ zvolte vstupní efekt ▸ **Náhled** jej přehraje na plátně.
 
-- **Prezentace**: spuštění od začátku nebo od aktuálního snímku a nastavení prezentace.
-- **Revize**: **nový komentář** k aktuálnímu snímku (zapíše se do souboru.pptx a uvidíte jej v PowerPointu).
+- **Prezentace**: spuštění od začátku nebo od aktuálního snímku a nastavení prezentace. Soubor s uloženým časováním snímků přechází dál sám; změníte to v okně **Nastavit prezentaci**.
+- **Revize**: **nový komentář** k aktuálnímu snímku (zapíše se do souboru.pptx a uvidíte jej v PowerPointu). V části **Automatické opravy** určíte, co se při psaní opravuje.
 - **Zobrazení**: **Normální** (miniatury a plátno), **Zobrazení osnovy** (prohlížení a přeskakování podle textu), **Řazení snímků** (mřížkový přehled, dvojklik otevře úpravy), **Zobrazení pro čtení** (celá obrazovka, stránka po stránce; Esc ukončí); navíc **Předloha snímků**, **Zobrazení prezentujícího**, **Vlastní prezentace** a **Skrýt snímek** a přepínače **Pravítko**, **Mřížka**, **Vodítka**, **Poznámky** a **Podokno miniatur**. Oddálit/přiblížit/100 % a **Přizpůsobit oknu** jsou tady také.
   - Tyto přepínače platí pro jednu relaci — po opětovném otevření aplikace se vrátí na výchozí hodnotu. Výjimkou jsou ty, o které byste nechtěli přijít: pozice **vodicích čar** se ukládají s prezentací a podokno miniatur si pamatuje svou šířku.
   - **Vlastní prezentace** určuje, které snímky přehraje běh v režimu kiosku, a ukládá se s prezentací.
+
+## Psaní textu
+
+- Začněte řádek znaky `- `, `* ` nebo `1. `, napište text a stiskněte Enter: vznikne seznam. Backspace na začátku položky odstraní odrážku a Tab ji posune o úroveň níž.
+- Při psaní se `1/2` změní na ½, st v `1st` se posune do horního indexu, z `--` bude pomlčka a rovné uvozovky se změní na typografické. Když hned stisknete Ctrl+Z (⌘Z), vrátí se, co jste napsali. V části **Revize → Automatické opravy** lze každou opravu vypnout.
+- Latinské písmo změní ve smíšeném textu jen latinská písmena a číslice; korejský, čínský a japonský text si své písmo ponechá. Korejské písmo změní obojí.
 
 ## Kontextové nabídky
 
 Nabídka závisí na místě, kde jste klikli pravým tlačítkem:
 
 - **Na prázdném plátně**: nový snímek (s volbou rozvržení), vystřihnout/kopírovat/vložit snímek (také **vložit jako obrázek** a **vložit zachovávající formátování zdroje**), duplikovat/odstranit/skrýt snímek, **přidat oddíl** (před), přejmenovat oddíl/posunout nahoru a dolů/odstranit/sbalit vše/rozbalit vše, **formátovat pozadí** / **změnit obrázek pozadí**, obnovit rozvržení snímku.
-- **Na vybraném prvku**: úprava textu, hypertextový odkaz, velikost a poloha, **zarovnat** (doleva/vodorovně na střed/doprava/nahoru/svisle na střed/dolů) a rozložit vodorovně i svisle, přenést dopředu / odeslat dozadu, seskupit/rozsksupit/znovu seskupit, převrátit vodorovně/svisle, oříznout obrázek / nahradit obrázek / uložit jako obrázek, změnit tvar, **nastavit jako výchozí tvar**, upravit body; textové prvky dostanou navíc tučné/kurzíva/podtržené/odrážky/číslování.
+- **Na vybraném prvku**: úprava textu, hypertextový odkaz, velikost a poloha, **zarovnat** (doleva/vodorovně na střed/doprava/nahoru/svisle na střed/dolů) a rozložit vodorovně i svisle, přenést dopředu / odeslat dozadu, seskupit/rozsksupit/znovu seskupit, převrátit vodorovně/svisle, oříznout obrázek / nahradit obrázek / uložit jako obrázek, změnit tvar, **nastavit jako výchozí tvar**, upravit body; textové prvky dostanou navíc tučné/kurzíva/podtržené/odrážky/číslování. Při úpravě textu odtud otevřete také okna **Písmo…** a **Odstavec…**.
 - **Na vybrané tabulce**: vložit řádky/sloupce (nad/pod/vlevo/vpravo), odstranit řádky/sloupce, sloučit / sloučit doprava / sloučit dolů, rozdělit buňku, **stínování buňky**, ukotvení obsahu buňky (nahoru/uprostřed/dolů).
 
 ## Obsah

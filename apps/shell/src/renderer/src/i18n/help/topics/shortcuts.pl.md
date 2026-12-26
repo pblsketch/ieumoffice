@@ -343,6 +343,7 @@ Działają na tekst zaznaczonego kształtu albo na akapit kursora, gdy jesteś w
 | Pogrubienie                         | ⌘B    | Ctrl+B          |
 | Pochylenie                          | ⌘I    | Ctrl+I          |
 | Podkreślenie                        | ⌘U    | Ctrl+U          |
+| Otwórz okno Czcionka                | ⌘T    | Ctrl+T          |
 | Wyrównaj do lewej                   | ⌘L    | Ctrl+L          |
 | Wyśrodkuj                           | ⌘E    | Ctrl+E          |
 | Wyrównaj do prawej                  | ⌘R    | Ctrl+R          |
@@ -362,6 +363,7 @@ Klawisze skali czcionki przyjmują też klawisze . i , z wciśniętym Shift, w u
 | Wytnij                                               | ⌘X          | Ctrl+X             |
 | Wklej                                                | ⌘V          | Ctrl+V             |
 | Wklej tylko format                                   | ⇧⌘V         | Ctrl+Shift+V       |
+| Wklej specjalnie                                     | ⌃⌘V         | Ctrl+Alt+V         |
 | Kopiuj tylko format (z zaznaczonymi kształtami)      | ⇧⌘C         | Ctrl+Shift+C       |
 | Duplikuj w miejscu (z zaznaczonymi kształtami)       | ⌘D          | Ctrl+D             |
 | Grupuj zaznaczenie (z zaznaczonymi kształtami)       | ⌘G          | Ctrl+G             |
@@ -410,8 +412,8 @@ Tab znaczy dwie różne rzeczy: następną komórkę w tabeli oraz obniżenie po
 | ------------------------------ | ----------------- | ------------------------------------ |
 | Rozpocznij od początku         | F5                | F5                                   |
 | Rozpocznij od bieżącego slajdu | ⇧F5 lub ⌘⏎        | ⇧F5                                  |
-| Następny slajd                 | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
-| Poprzedni slajd                | ← ↑ Page Up       | Left, Up, Page Up                    |
+| Następny efekt lub slajd       | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
+| Poprzedni efekt lub slajd      | ← ↑ Page Up       | Left, Up, Page Up                    |
 | Pierwszy slajd                 | Home              | Home                                 |
 | Ostatni slajd                  | End               | End                                  |
 | Przejdź do slajdu N            | wpisz N, potem ⏎  | wpisz N, potem Enter                 |

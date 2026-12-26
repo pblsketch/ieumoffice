@@ -362,6 +362,14 @@ export async function applyPatchToTableCells(
   if (last) ctx.applySlide(slideIndex, last)
 }
 
+/** The cells a text pick is for: those picked in the selected table; null when it is the whole of it. */
+export function targetCellRefs(
+  ctx: Pick<ActionCtx, 'tableSelection'>,
+): Array<{ row: number; col: number }> | null {
+  const cells = ctx.tableSelection?.cells
+  return cells?.length ? cells.map(({ row, col }) => ({ row, col })) : null
+}
+
 /** Clear text of all currently selected table cells without deleting the table. */
 export async function clearSelectedTableCells(ctx: ActionCtx): Promise<void> {
   const sel = ctx.tableSelection

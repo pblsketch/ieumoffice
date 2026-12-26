@@ -1,7 +1,7 @@
 /**
  * Pure table cell selection, navigation, formatting, clipboard TSV, and merge helpers.
  */
-import type { TableRenderNode, TextLine } from '@genoffice/pptx-render'
+import { sourcePieces, statedPt, type TableRenderNode, type TextLine } from '@genoffice/pptx-render'
 import {
   applyFontSizeStep,
   DEFAULT_FONT_SIZE_PT,
@@ -292,32 +292,16 @@ interface CellSeg {
   fontSizePt?: number
 }
 
-function cellParaSegs(lines: TextLine[], norm: number): CellSeg[] {
+function cellParaSegs(lines: TextLine[], scale: number): CellSeg[] {
   const segs: CellSeg[] = []
-  lines.forEach((line, li) => {
-    if (li > 0 && lines[li - 1]!.trailingSpace) {
-      const restored = lines[li - 1]!.trailingText ?? ' '
-      const prev = segs[segs.length - 1]
-      if (prev && !prev.br) prev.text += restored
+  for (const { text, srcRun, run, isBreak } of sourcePieces(lines)) {
+    const prev = segs[segs.length - 1]
+    if (isBreak || !run) segs.push({ srcRun, text, br: true })
+    else if (prev && !prev.br && srcRun != null && prev.srcRun === srcRun) prev.text += text
+    else {
+      segs.push({ srcRun, text, fontSizePt: statedPt(run, scale) })
     }
-    const logical = [...line.runs].sort(
-      (a, b) =>
-        (a.logicalOrder ?? Number.MAX_SAFE_INTEGER) - (b.logicalOrder ?? Number.MAX_SAFE_INTEGER),
-    )
-    for (const run of logical) {
-      if (run.isBullet || run.text === '') continue
-      const prev = segs[segs.length - 1]
-      const pt = Math.round((((run.fontSizePx / norm) * 72) / 96) * 2) / 2
-      if (prev && !prev.br && prev.srcRun != null && prev.srcRun === run.srcRunIdx) {
-        prev.text += run.text
-      } else {
-        segs.push({ srcRun: run.srcRunIdx, text: run.text, fontSizePt: pt })
-      }
-    }
-    if (line.softBreakAfter != null) {
-      segs.push({ srcRun: line.softBreakAfter, text: '\n', br: true })
-    }
-  })
+  }
   return segs
 }
 
@@ -360,7 +344,6 @@ export function buildPatchedCellParagraphs(
     return [{ runs: [{ text: '' }], srcPara: 0 }]
   }
   const lines = cell.text?.lines ?? []
-  const norm = scale * (cell.text?.fontScale ?? 1) || 1
   if (!lines.length) {
     // Empty cell: only paragraph-level or run-level formatting creates a styled empty paragraph
     if (patch.caseMode) return null
@@ -397,7 +380,7 @@ export function buildPatchedCellParagraphs(
 
   let caseChanged = false
   const paras = groupParagraphLines(lines).map((group, pi): EditParagraph => {
-    const segs = cellParaSegs(group, norm)
+    const segs = cellParaSegs(group, scale)
     let transformed: string | null = null
     if (patch.caseMode) {
       const joined = segs.map((s) => s.text).join('')
