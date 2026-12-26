@@ -26,6 +26,17 @@ export interface FindOptions {
   regex?: boolean
   style?: string | null
   charFormat?: FindCharFormat | null
+  /** also name the captions that match (the plugin's findMatches only) */
+  captions?: boolean
+}
+
+/** A caption that holds the searched text: no replace path reaches it. */
+export interface FindCaption {
+  /** what it belongs to: table, picture or shape */
+  kind: string
+  /** the number of that table or picture, as listTables and listPictures number them */
+  number?: number
+  text: string
 }
 
 export interface FindMatch {
@@ -57,6 +68,9 @@ export type FindResult =
       total: number
       matches: FindMatch[]
       unsupportedScopes?: FindUnsupportedScope[]
+      captions?: FindCaption[]
+      /** a style or format filter was asked for: the captions were not searched */
+      captionsSkipped?: true
     }
   | { ok: false; reason: 'invalid_regex'; error: string }
 
@@ -106,6 +120,11 @@ export declare function findMatches(
   options?: FindOptions,
   deferTableDetails?: boolean,
 ): FindResult
+
+export declare function captionsMatching<T extends { text: string; paragraphs: string[] }>(
+  captions: T[],
+  options?: FindOptions,
+): T[]
 
 export declare function findMatchDetails(
   doc: HwpDocument,
