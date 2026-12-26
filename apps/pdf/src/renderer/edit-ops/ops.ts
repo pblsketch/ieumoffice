@@ -12,8 +12,13 @@ import type {
   FreeTextFontId,
   InkTool,
   NotePaper,
+  NotePaperStyle,
+  OutlineEntryInput,
   PageBoxEdge,
   PageMarginInput,
+  PicturePlace,
+  RecordingInput,
+  SavedBookmarkRef,
   FormWidgetEditInput,
   FormValueInput,
   ImageEditInput,
@@ -24,6 +29,7 @@ import type {
   TextEditInput,
   TextInsertInput,
 } from '../../shared/ipc'
+import { isVaryingPen } from '../../shared/ipc'
 import { geomDispSize, pdfToView, viewToPdf, type PageGeom } from '../../shared/page-geom'
 import type { LocalMarkup } from '../annotations'
 import type { LocalDrawing } from '../DrawLayer'
@@ -32,9 +38,12 @@ import { imageRectKey } from '../ImageEditLayer'
 import type { LocalTextEdit, LocalTextInsert } from '../text-edit-preview'
 import type { SavedNoteAnnot } from '../note-threads'
 import type {
+  EditSnapshot,
   LocalAnnotMove,
   LocalBlankPage,
+  LocalBookmarkEdits,
   LocalFormField,
+  LocalRecordingEdits,
   SavedDrawnAnnot,
   SavedMarkupAnnot,
   SavedOtherAnnot,
@@ -107,6 +116,14 @@ const color = (v: unknown, field = 'color'): [number, number, number] => {
   )
     throw new GuidedError(`"${field}" must be [r,g,b] with each value between 0 and 1`)
   return v as [number, number, number]
+}
+
+/** A picture's box, with some width and height, and its turn */
+const picturePlace = (v: Record<string, unknown>, field: string): void => {
+  const [x1, y1, x2, y2] = rect(v.box, `${field}box`)
+  if (x1 === x2 || y1 === y2) throw new GuidedError(`"${field}box" must have a width and a height`)
+  if (typeof v.angle !== 'number' || !Number.isFinite(v.angle))
+    throw new GuidedError(`"${field}angle" must be a number of degrees`)
 }
 
 /** What an op may not touch: its maker locked it in the file (isLockedAnnot) */
@@ -187,7 +204,7 @@ register({
 
 register({
   name: 'deleteSavedAnnot',
-  touches: ['annotDeletes', 'noteEdits'],
+  touches: ['annotDeletes', 'noteEdits', 'pictureMoves'],
   additive: true,
   validate(op, ctx) {
     const a = obj<SavedAnnotToDelete>(op.annot, 'annot')
@@ -205,6 +222,7 @@ register({
     return {
       annotDeletes: [...s.annotDeletes, { id: id(op), annot }],
       noteEdits: s.noteEdits.filter((e) => e.annot.objNum !== annot.objNum),
+      ...withoutPlace(annot, s),
     }
   },
 })
@@ -240,6 +258,28 @@ const taking = (
   savedAnnotsInUse: new Map(ctx.savedAnnotsInUse ?? []).set(savedAnnotKey(a), by),
 })
 
+/** The pending places of saved pictures without that of `annot`, which is on its way out */
+const withoutPlace = (
+  annot: { objNum: number; type: string },
+  s: EditSnapshot,
+): Pick<EditSnapshot, 'pictureMoves'> => {
+  const key = savedAnnotKey(annot)
+  return s.pictureMoves?.some((m) => savedAnnotKey(m.annot) === key)
+    ? { pictureMoves: s.pictureMoves.filter((m) => savedAnnotKey(m.annot) !== key) }
+    : {}
+}
+
+/** A saved picture of this app: a Stamp, on a page that is still there and not locked */
+const savedPicture = (v: unknown, ctx: OpContext): SavedOtherAnnot => {
+  const a = obj<SavedOtherAnnot>(v, 'annot')
+  pageIndex(a.pageIndex, ctx, 'annot.pageIndex')
+  if (typeof a.objNum !== 'number') throw new GuidedError('annot.objNum must be a number')
+  if (a.type !== 'stamp') throw new GuidedError('annot.type must be stamp')
+  rect(a.rect, 'annot.rect')
+  notLocked(a)
+  return a
+}
+
 /** Drawing kinds a saved annotation may be rewritten as */
 const REWRITE_KINDS: readonly DrawingInput['kind'][] = [
   'ink',
@@ -250,6 +290,7 @@ const REWRITE_KINDS: readonly DrawingInput['kind'][] = [
   'measure',
   'polygon',
   'freetext',
+  'tape',
 ]
 
 register({
@@ -257,20 +298,23 @@ register({
    * Rewrite a saved annotation (partial erase, recolor, resize, rotate): one delete
    * plus the drawings that replace it, bound by one key, as one undo step. The save
    * writes the drawings only when the delete succeeded (spec S13). No drawings → a
-   * plain delete.
+   * plain delete. A picture of this app is rewritten as pictures (it was cropped).
    */
   name: 'rewriteSavedAnnot',
-  touches: ['annotDeletes', 'drawings'],
+  touches: ['annotDeletes', 'drawings', 'pictureMoves'],
   additive: true,
   validate(op, ctx) {
-    notInUse(savedDrawn(op.annot, ctx), ctx)
+    const isPicture = (op.annot as { type?: unknown } | undefined)?.type === 'stamp'
+    if (isPicture) savedPicture(op.annot, ctx)
+    else notInUse(savedDrawn(op.annot, ctx), ctx)
     if (!Array.isArray(op.drawings))
       throw new GuidedError('"drawings" must list the drawings that replace the annotation')
     const add = lookup('addDrawing')
+    const kinds = isPicture ? (['picture'] as const) : REWRITE_KINDS
     op.drawings.forEach((d: unknown, i) => {
       const drawing = obj<DrawingInput>(d, `drawings[${i}]`)
-      if (!REWRITE_KINDS.includes(drawing.kind))
-        throw new GuidedError(`drawings[${i}].kind must be ${REWRITE_KINDS.join(' | ')}`)
+      if (!(kinds as readonly string[]).includes(drawing.kind))
+        throw new GuidedError(`drawings[${i}].kind must be ${kinds.join(' | ')}`)
       add.validate({ op: 'addDrawing', drawing }, ctx)
     })
   },
@@ -279,10 +323,11 @@ register({
   },
   apply(op, s) {
     const key = id(op)
-    const annot = op.annot as SavedDrawnAnnot
+    const annot = op.annot as SavedDrawnAnnot | SavedOtherAnnot
     const drawings = op.drawings as DrawingInput[]
     const replacing = drawings.length > 0
     return {
+      ...withoutPlace(annot, s),
       annotDeletes: [
         ...s.annotDeletes,
         { id: key, annot, ...(replacing ? { replaceKey: key } : {}) },
@@ -346,6 +391,65 @@ register({
     return { annotMoves: moves.filter((m) => savedAnnotKey(m.annot) !== key) }
   },
 })
+
+// ── pictures ──────────────────────────────────────────────────────────
+
+register({
+  /** Place a saved picture anew: another box, turn or both; the last place given counts */
+  name: 'placeSavedPicture',
+  touches: ['pictureMoves'],
+  additive: true,
+  validate(op, ctx) {
+    savedPicture(op.annot, ctx)
+    picturePlace(op, '')
+  },
+  apply(op, s) {
+    const annot = op.annot as SavedOtherAnnot
+    const key = savedAnnotKey(annot)
+    const { box, angle } = op as unknown as PicturePlace
+    return {
+      pictureMoves: [
+        ...(s.pictureMoves ?? []).filter((m) => savedAnnotKey(m.annot) !== key),
+        { id: id(op), annot, box, angle },
+      ],
+    }
+  },
+})
+
+register({
+  /** Change a picture that is not saved yet: its place, or the picture itself (a crop) */
+  name: 'patchPicture',
+  touches: ['drawings'],
+  validate(op) {
+    id(op)
+    const patch = obj<Record<string, unknown>>(op.patch, 'patch')
+    const extra = Object.keys(patch).filter((k) => !PICTURE_FIELDS.includes(k))
+    if (extra.length > 0)
+      throw new GuidedError(
+        `patch may only set ${PICTURE_FIELDS.join(', ')} (not ${extra.join(', ')})`,
+      )
+    validatePicture({ box: [0, 0, 1, 1], angle: 0, image: '-', format: 'png', ...patch }, 'patch.')
+  },
+  apply(op, s) {
+    const patch = op.patch as Partial<Extract<DrawingInput, { kind: 'picture' }>>
+    return {
+      drawings: s.drawings.map((d) =>
+        d.id === op.id && d.input.kind === 'picture'
+          ? { ...d, input: { ...d.input, ...patch } }
+          : d,
+      ),
+    }
+  },
+})
+
+const PICTURE_FIELDS: readonly string[] = ['box', 'angle', 'image', 'format']
+
+function validatePicture(d: Record<string, unknown>, field: string): void {
+  picturePlace(d, field)
+  str(d.image, `${field}image`)
+  if (d.format !== 'png' && d.format !== 'jpeg')
+    throw new GuidedError(`"${field}format" must be png | jpeg`)
+}
 
 // ── page margins (spec S11, S13) ───────────────────────────────────────
 
@@ -422,7 +526,7 @@ register({
   },
 })
 
-const INK_TOOLS: readonly InkTool[] = ['fountain', 'ballpoint', 'highlighter']
+const INK_TOOLS: readonly InkTool[] = ['fountain', 'ballpoint', 'highlighter', 'brush', 'dashed']
 const FREETEXT_FONTS: readonly FreeTextFontId[] = ['arial', 'times', 'courier']
 
 const finiteList = (v: unknown): v is number[] =>
@@ -436,7 +540,8 @@ function validateInkExtras(d: Extract<DrawingInput, { kind: 'ink' }>): void {
   if (d.tool !== undefined && !INK_TOOLS.includes(d.tool))
     throw new GuidedError(`drawing.tool must be ${INK_TOOLS.join(' | ')}`)
   if (d.widths !== undefined) {
-    if (d.tool !== 'fountain') throw new GuidedError('drawing.widths is for the fountain pen only')
+    if (!isVaryingPen(d.tool))
+      throw new GuidedError('drawing.widths is for the fountain pen and the brush only')
     if (
       !Array.isArray(d.widths) ||
       d.widths.length !== d.paths.length ||
@@ -458,6 +563,18 @@ function validateInkExtras(d: Extract<DrawingInput, { kind: 'ink' }>): void {
   }
   if (d.signature !== undefined && d.signature !== true)
     throw new GuidedError('drawing.signature must be true when present')
+  if (d.recording !== undefined || d.times !== undefined) {
+    recordingId(d.recording, 'drawing.recording')
+    if (!finiteList(d.times) || d.times.length !== d.paths.length || d.times.some((ms) => ms < 0))
+      throw new GuidedError('drawing.times needs one non-negative time in ms per path')
+  }
+}
+
+/** What the file keeps a recording under (ipc.ts RecordingInfo.id) */
+const recordingId = (v: unknown, field: string): string => {
+  if (typeof v !== 'string' || !/^[\w-]{1,64}$/.test(v))
+    throw new GuidedError(`"${field}" must be 1 to 64 letters, digits, "-" or "_"`)
+  return v
 }
 
 function validateFreeText(d: Extract<DrawingInput, { kind: 'freetext' }>): void {
@@ -492,12 +609,20 @@ register({
         'caret',
         'polygon',
         'freetext',
+        'tape',
+        'picture',
       ].includes(d.kind)
     )
       throw new GuidedError(
-        'drawing.kind must be ink | rect | ellipse | line | arrow | image | note | link | measure | caret | polygon | freetext',
+        'drawing.kind must be ink | rect | ellipse | line | arrow | image | note | link | measure | caret | polygon | freetext | tape | picture',
       )
     if (d.kind === 'ink') validateInkExtras(d)
+    if (d.kind === 'tape') {
+      const [x1, y1, x2, y2] = rect(d.rect, 'drawing.rect')
+      if (x1 === x2 || y1 === y2) throw new GuidedError('a tape needs a width and a height')
+      color(d.color, 'drawing.color')
+    }
+    if (d.kind === 'picture') validatePicture(d as unknown as Record<string, unknown>, 'drawing.')
     if (d.kind === 'freetext') validateFreeText(d)
     if (d.kind === 'note' && typeof d.contents !== 'string')
       throw new GuidedError('a note drawing needs string contents')
@@ -557,6 +682,13 @@ register({
   },
 })
 
+const shiftedRect = ([x1, y1, x2, y2]: Rect, dx: number, dy: number): Rect => [
+  x1 + dx,
+  y1 + dy,
+  x2 + dx,
+  y2 + dy,
+]
+
 register({
   name: 'moveDrawing',
   touches: ['drawings'],
@@ -597,18 +729,10 @@ register({
           case 'ellipse':
           case 'image':
           case 'freetext':
-            return {
-              ...d,
-              input: {
-                ...input,
-                rect: [
-                  input.rect[0] + dx,
-                  input.rect[1] + dy,
-                  input.rect[2] + dx,
-                  input.rect[3] + dy,
-                ] as Rect,
-              },
-            }
+          case 'tape':
+            return { ...d, input: { ...input, rect: shiftedRect(input.rect, dx, dy) } }
+          case 'picture':
+            return { ...d, input: { ...input, box: shiftedRect(input.box, dx, dy) } }
           case 'line':
           case 'arrow':
           case 'measure':
@@ -655,7 +779,8 @@ register({
     const r = op.rect as Rect
     return {
       drawings: s.drawings.map((d) =>
-        d.id === op.id && (d.input.kind === 'image' || d.input.kind === 'freetext')
+        d.id === op.id &&
+        (d.input.kind === 'image' || d.input.kind === 'freetext' || d.input.kind === 'tape')
           ? { ...d, input: { ...d.input, rect: r } }
           : d,
       ),
@@ -1155,7 +1280,16 @@ register({
 
 // ── page ──────────────────────────────────────────────────────────────
 
-const NOTE_PAPERS: readonly NotePaper[] = ['blank', 'lined', 'grid']
+const NOTE_PAPERS: readonly NotePaper[] = [
+  'blank',
+  'lined',
+  'grid',
+  'dots',
+  'cornell',
+  'staff',
+  'checklist',
+  'week',
+]
 
 register({
   name: 'insertBlankPage',
@@ -1173,6 +1307,13 @@ register({
     }
     if (op.paper !== undefined && !NOTE_PAPERS.includes(op.paper as NotePaper))
       throw new GuidedError(`"paper" must be ${NOTE_PAPERS.join(' | ')}`)
+    if (op.paperStyle !== undefined) {
+      const { spacing, tone } = obj<NotePaperStyle>(op.paperStyle, 'paperStyle')
+      if (spacing !== undefined && spacing !== 'narrow' && spacing !== 'wide')
+        throw new GuidedError('paperStyle.spacing must be narrow | wide, or left out')
+      if (tone !== undefined && tone !== 'cream')
+        throw new GuidedError('paperStyle.tone must be cream, or left out')
+    }
   },
   advance(_op, ctx) {
     return { pageCount: ctx.pageCount + 1 }
@@ -1188,6 +1329,7 @@ register({
         height: op.height as number,
         // a note page (spec S11); absent keeps the plain blank page
         ...(op.paper !== undefined ? { paper: op.paper as NotePaper } : {}),
+        ...(op.paperStyle !== undefined ? { paperStyle: op.paperStyle as NotePaperStyle } : {}),
       },
     }
     const base = s.order ?? Array.from({ length: idx }, (_, i) => i)
@@ -1374,5 +1516,199 @@ register({
   },
   apply(op) {
     return { metadata: op.metadata as MetadataInput | null }
+  },
+})
+
+const title = (v: unknown, field: string): string => {
+  if (typeof v !== 'string' || v.trim() === '')
+    throw new GuidedError(`"${field}" must be a title, not blank`)
+  return v
+}
+
+const topOf = (v: unknown, field: string): void => {
+  if (v !== undefined && v !== null && (typeof v !== 'number' || !Number.isFinite(v)))
+    throw new GuidedError(`"${field}" must be a height on the page (PDF user space) or null`)
+}
+
+register({
+  /** Write the document's contents (its outline) anew; null goes back to the file's */
+  name: 'setOutline',
+  touches: ['outline'],
+  validate(op, ctx) {
+    if (op.outline === null) return
+    const check = (list: unknown, field: string): void => {
+      if (!Array.isArray(list)) throw new GuidedError(`"${field}" must be a list of entries`)
+      list.forEach((v: unknown, i) => {
+        const at = `${field}[${i}]`
+        const entry = obj<OutlineEntryInput>(v, at)
+        title(entry.title, `${at}.title`)
+        // a page the session deleted is left to the save, which drops its entries
+        if (entry.nowhere !== true)
+          pageIndex(entry.pageIndex, { ...ctx, deleted: new Set() }, `${at}.pageIndex`)
+        topOf(entry.top, `${at}.top`)
+        if (entry.children !== undefined) check(entry.children, `${at}.children`)
+      })
+    }
+    check(op.outline, 'outline')
+  },
+  apply(op) {
+    return { outline: op.outline as OutlineEntryInput[] | null }
+  },
+})
+
+const NO_BOOKMARK_EDITS: LocalBookmarkEdits = { added: [], removed: [], renamed: [] }
+
+/** `saved` of a bookmark op: which of the file's bookmarks is meant */
+const savedBookmark = (v: unknown): SavedBookmarkRef => {
+  const b = obj<SavedBookmarkRef>(v, 'saved')
+  if (!Number.isInteger(b.index) || b.index < 0 || typeof b.title !== 'string')
+    throw new GuidedError('"saved" must be a bookmark as read from the file: {index, title}')
+  return b
+}
+
+register({
+  name: 'addBookmark',
+  touches: ['bookmarks'],
+  additive: true,
+  validate(op, ctx) {
+    title(op.title, 'title')
+    pageIndex(op.pageIndex, ctx)
+    topOf(op.top, 'top')
+  },
+  apply(op, s) {
+    const edits = s.bookmarks ?? NO_BOOKMARK_EDITS
+    const added = {
+      id: id(op),
+      title: op.title as string,
+      pageIndex: op.pageIndex as number,
+      ...(op.top !== undefined ? { top: op.top as number | null } : {}),
+    }
+    return { bookmarks: { ...edits, added: [...edits.added, added] } }
+  },
+})
+
+register({
+  /** Take a bookmark away: a pending one by `id`, one in the file by `saved` */
+  name: 'removeBookmark',
+  touches: ['bookmarks'],
+  validate(op) {
+    if (op.saved === undefined) id(op)
+    else savedBookmark(op.saved)
+  },
+  apply(op, s) {
+    const edits = s.bookmarks ?? NO_BOOKMARK_EDITS
+    if (op.saved === undefined)
+      return { bookmarks: { ...edits, added: edits.added.filter((b) => b.id !== op.id) } }
+    const { index, title: was } = op.saved as SavedBookmarkRef
+    return {
+      bookmarks: {
+        ...edits,
+        removed: [...edits.removed.filter((b) => b.index !== index), { index, title: was }],
+        renamed: edits.renamed.filter((b) => b.index !== index),
+      },
+    }
+  },
+})
+
+register({
+  name: 'renameBookmark',
+  touches: ['bookmarks'],
+  validate(op) {
+    if (op.saved === undefined) id(op)
+    else savedBookmark(op.saved)
+    title(op.title, 'title')
+  },
+  apply(op, s) {
+    const edits = s.bookmarks ?? NO_BOOKMARK_EDITS
+    const to = op.title as string
+    if (op.saved === undefined)
+      return {
+        bookmarks: {
+          ...edits,
+          added: edits.added.map((b) => (b.id === op.id ? { ...b, title: to } : b)),
+        },
+      }
+    const { index, title: was } = op.saved as SavedBookmarkRef
+    const rest = edits.renamed.filter((b) => b.index !== index)
+    return {
+      bookmarks: {
+        ...edits,
+        renamed: to === was ? rest : [...rest, { index, title: was, to }],
+      },
+    }
+  },
+})
+
+const NO_RECORDING_EDITS: LocalRecordingEdits = { added: [], removed: [], renamed: [] }
+
+register({
+  /** Keep a recording made in this session in the document */
+  name: 'addRecording',
+  touches: ['recordings'],
+  validate(op) {
+    const r = obj<RecordingInput>(op.recording, 'recording')
+    recordingId(r.id, 'recording.id')
+    title(r.name, 'recording.name')
+    str(r.fileName, 'recording.fileName')
+    str(r.mime, 'recording.mime')
+    if (!(r.bytes instanceof Uint8Array) || r.bytes.length === 0)
+      throw new GuidedError('recording.bytes must hold the sound')
+    for (const k of ['createdMs', 'durationMs'] as const)
+      if (typeof r[k] !== 'number' || !Number.isFinite(r[k]) || r[k] < 0)
+        throw new GuidedError(`recording.${k} must be a non-negative number of ms`)
+  },
+  apply(op, s) {
+    const edits = s.recordings ?? NO_RECORDING_EDITS
+    const recording = op.recording as RecordingInput
+    const rest = edits.added.filter((r) => r.id !== recording.id)
+    return { recordings: { ...edits, added: [...rest, recording] } }
+  },
+})
+
+register({
+  /** Take a recording out by its id, one made in this session or one in the file */
+  name: 'removeRecording',
+  touches: ['recordings'],
+  validate(op) {
+    recordingId(op.id, 'id')
+  },
+  apply(op, s) {
+    const edits = s.recordings ?? NO_RECORDING_EDITS
+    const gone = op.id as string
+    if (edits.added.some((r) => r.id === gone))
+      return { recordings: { ...edits, added: edits.added.filter((r) => r.id !== gone) } }
+    return {
+      recordings: {
+        ...edits,
+        removed: [...edits.removed.filter((r) => r !== gone), gone],
+        renamed: edits.renamed.filter((r) => r.id !== gone),
+      },
+    }
+  },
+})
+
+register({
+  name: 'renameRecording',
+  touches: ['recordings'],
+  validate(op) {
+    recordingId(op.id, 'id')
+    title(op.name, 'name')
+  },
+  apply(op, s) {
+    const edits = s.recordings ?? NO_RECORDING_EDITS
+    const [which, name] = [op.id as string, op.name as string]
+    if (edits.added.some((r) => r.id === which))
+      return {
+        recordings: {
+          ...edits,
+          added: edits.added.map((r) => (r.id === which ? { ...r, name } : r)),
+        },
+      }
+    return {
+      recordings: {
+        ...edits,
+        renamed: [...edits.renamed.filter((r) => r.id !== which), { id: which, name }],
+      },
+    }
   },
 })

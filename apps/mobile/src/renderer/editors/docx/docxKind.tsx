@@ -108,6 +108,9 @@ export function createDocxEditorKind(
           bytes = null
           let original = mayEdit ? openedBytes : null
           let persisted = original
+          // Bytes from a conversion or a recovery copy: until they are saved nothing else holds
+          // them, so undoing every change does not make the document a saved one.
+          let inNoFile = recoveryBytesBase64 !== undefined
           let pageDocKey = session.docKey
           const parse = (options.parse ?? parseDocxOffThread)(
             saveApi ? openedBytes.slice() : openedBytes,
@@ -144,7 +147,7 @@ export function createDocxEditorKind(
                 handle = created
                 stopChange = created.onChange(() => {
                   revision++
-                  host.markDirty(created.isDirty())
+                  host.markDirty(inNoFile || created.isDirty())
                   host.contentChanged()
                 })
                 return created
@@ -360,6 +363,7 @@ export function createDocxEditorKind(
                         await client.saveFileBytes(doc.session.sessionId, bytesBase64)
                       }
                       persisted = saved
+                      inNoFile = false
                       pageDocKey = target.docKey
                       const changed = started !== revision
                       if (!changed) handle?.markSaved()

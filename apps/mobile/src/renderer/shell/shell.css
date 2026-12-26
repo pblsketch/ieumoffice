@@ -150,6 +150,11 @@ html[data-short] .mobile-editor-stage {
   background: var(--surface);
 }
 
+/* what it shows now has titles to read */
+.mobile-start-panel:has([data-wide-panel]) {
+  width: calc(var(--m-start-panel-wide-w) + var(--start-panel-safe));
+}
+
 html[dir='rtl'] .mobile-start-panel {
   --start-panel-safe: var(--m-safe-right);
 }

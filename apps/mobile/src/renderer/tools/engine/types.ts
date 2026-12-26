@@ -21,7 +21,14 @@ export interface ToolFile {
   readBytes(): Promise<Uint8Array>
 }
 
-export type ToolResultMime = 'application/pdf' | 'text/plain' | 'application/zip'
+export type ToolResultMime =
+  | 'application/pdf'
+  | 'text/plain'
+  | 'application/zip'
+  | 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  | 'image/png'
+  | 'image/jpeg'
 
 /** A file a tool made, kept in memory until the user opens, shares or saves it */
 export interface ToolResultFile {
@@ -102,6 +109,74 @@ export type OcrScanOutcome =
   | { ok: true; skippedPages: number }
   | { ok: false; reason: 'stopped' | 'failed' | 'too-large' | 'offline-ocr' }
 
+/** What a PDF can be changed into: Word, Excel, a picture of each page, plain text */
+export type ConvertFormat = 'docx' | 'xlsx' | 'png' | 'jpg' | 'txt'
+
+export interface ConvertOptions {
+  format: ConvertFormat
+  /** the pages as typed ("1-3, 7"); absent or blank for all of them */
+  pages?: string
+  /** the password that opens the file, if it takes one */
+  password?: string
+  /** png, jpg: dots per inch, 200 when absent */
+  dpi?: number
+  /** jpg: quality from 1 to 100, 80 when absent */
+  quality?: number
+  /**
+   * docx: go on with a document that has no text at all. The file then holds a
+   * picture of every page, and is slow and heavy to make; without this it is
+   * refused as 'no-text'.
+   */
+  scanAsPictures?: boolean
+}
+
+/** What became of one page */
+export interface ConvertedPage {
+  /** 1-based, of the PDF */
+  page: number
+  /**
+   * ok: carried over. scanned: a picture of a page, with no text to carry over.
+   * degraded: something on it could not be carried over in its place (`reason`).
+   * Of these two, Word holds a picture of the page, Excel a line saying so,
+   * and plain text nothing. A page that could not be drawn has no picture file.
+   * lost: counted in the PDF, but not in the file. Excel has the line, the
+   * others nothing.
+   */
+  status: 'ok' | 'scanned' | 'degraded' | 'lost'
+  /** degraded: pdf2docx's name for it ('low-confidence', 'graphics-lost', …), 'unreadable' when it
+   * could not be drawn; lost: 'page-missing' */
+  reason?: string
+  /** png, jpg: what a page too large for the dots per inch asked for was drawn at */
+  dpi?: number
+}
+
+export type ConvertFailure =
+  /** none was given and the file needs one, or it is not the right one */
+  | 'wrong-password'
+  /** `pages` is no list of pages this file has */
+  | 'bad-pages'
+  /** docx, xlsx, txt: these pages hold no text, as in a scan: it has to be recognized first */
+  | 'no-text'
+  | 'too-large'
+  | 'stopped'
+  | 'failed'
+
+export type ConvertOutcome =
+  | {
+      ok: true
+      /** one file; pictures: one for each page, in order */
+      files: ToolResultFile[]
+      /** pages of the PDF */
+      pageCount: number
+      /** the pages asked for, in order */
+      pages: ConvertedPage[]
+      /** most of these pages are scans: the result has to say that it holds pictures, not text */
+      scannedDocument: boolean
+      /** pdf2docx's own notes, in English: for a log, not for the screen */
+      warnings: string[]
+    }
+  | { ok: false; reason: ConvertFailure }
+
 export interface PdfToolsEngine {
   /** What a picked file is for `tool` (page count or problem), and its size */
   inspect(file: ToolFile, tool: PdfToolId): Promise<InspectResult & { sizeBytes: number }>
@@ -124,7 +199,16 @@ export interface PdfToolsEngine {
     onPage: (page: OcrPageRender) => Promise<OcrPageCallbackResult>,
     onProgress?: (done: number, total: number) => void,
   ): Promise<OcrScanOutcome>
-  /** One ZIP holding `files` (split parts), named `zipName` */
+  /**
+   * The pages of a PDF as another kind of file. Progress counts the pages
+   * asked for; Word and Excel take a moment more after the last one.
+   */
+  convert(
+    file: ToolFile,
+    options: ConvertOptions,
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<ConvertOutcome>
+  /** One ZIP holding `files` (split parts, pictures of pages), named `zipName` */
   zip(files: readonly ToolResultFile[], zipName: string): Promise<ToolResultFile>
   /** End the worker now: the pending and queued calls settle as stopped; the next call starts a fresh worker */
   stop(): void

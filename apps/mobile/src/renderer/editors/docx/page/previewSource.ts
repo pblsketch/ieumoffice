@@ -131,17 +131,23 @@ export function openPreviewSource(root: HTMLElement, parsed: DocxParsed, lang: L
     paper.style.width = `${box.width}px`
     paper.style.padding = `${preview.canvasTop}px ${overview.primary.marginRight / 15}px 0 ${overview.primary.marginLeft / 15}px`
     paper.style.minHeight = '0'
+    // pictures placed from the edge of the paper are moved back by these (PC: App.tsx)
+    const { marginLeft, marginRight, marginTop, marginBottom } = overview.primary
+    style.append(
+      `${scope} .doc-page { --doc-margin-left:${marginLeft / 15}px; --doc-margin-right:${marginRight / 15}px; --doc-margin-top:${marginTop / 15}px; --doc-margin-bottom:${marginBottom / 15}px }`,
+    )
     const specs = [...paper.children].flatMap((element, i) => {
       if (!(element instanceof HTMLElement)) return []
       const raw = element.dataset.idx
       const {
         box: owner,
         width,
-        marginLeft,
-        marginRight,
+        marginLeft: left,
+        marginRight: right,
+        marginTop: top,
       } = overview.geometryOf(raw === undefined || raw === '' ? i : Number(raw))
       if (width === box.contentWidth && owner.width === box.width && preview.colMode === 'none')
-        return []
+        return top === marginTop / 15 ? [] : [{ el: element, dx: 0, dy: 0, marginTopPx: top }]
       return [
         {
           el: element,
@@ -149,8 +155,9 @@ export function openPreviewSource(root: HTMLElement, parsed: DocxParsed, lang: L
           dy: 0,
           widthPx: element.matches('table') ? undefined : width,
           contentWPx: width,
-          marginLeftPx: marginLeft,
-          marginRightPx: marginRight,
+          marginLeftPx: left,
+          marginRightPx: right,
+          marginTopPx: top,
         },
       ]
     })

@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import type { Lang, Params } from '@genoffice/i18n'
 import type { MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
+import type { SavedBookmark } from '../../../../../../pdf/src/main/bookmarks'
 import type { EditSnapshot } from '../../../../../../pdf/src/renderer/edit-state'
 import type { Op, OpContext, PlanResult } from '../../../../../../pdf/src/renderer/edit-ops'
 import type { RedactionInput, StaticFormFillRecord } from '../../../../../../pdf/src/shared/ipc'
@@ -19,7 +20,7 @@ import type { PdfSelectionAction } from '../view/textSelectionModel'
 import type { PdfPageNote } from '../view/thumbs/pageMarks'
 import type { FormWidget } from '../features/form/formModel'
 import type { TextDraft } from '../features/text/textModel'
-import type { PdfInkState } from '../features/ink/types'
+import type { InkRecordButton, PdfInkState } from '../features/ink/types'
 
 export type { EditSnapshot, Op, OpContext, PlanResult, RedactionInput, StaticFormFillRecord }
 
@@ -30,11 +31,19 @@ export type PdfFeatureId = 'annot' | 'draw' | 'sign' | 'form' | 'text' | 'pages'
  * The tools of the handwriting bar (spec S3, the approved layout in docs/plans/mobile-pdf-ink.md):
  * [Pen] (the pen slots, and [Shapes]: the pen drawing a shape), [Hand highlighter],
  * [Text highlighter] (`highlighter`, the markup tool of decision 0229), [Eraser], [Lasso],
- * [Text box] and [Sign].
+ * [Text box], [Picture], [Tape] and [Sign].
  * Where each sits in the bar is features/ink/barLayout.ts.
  */
 export type PdfToolId =
-  'pen' | 'handHighlighter' | 'highlighter' | 'eraser' | 'lasso' | 'textbox' | 'sign'
+  | 'pen'
+  | 'handHighlighter'
+  | 'highlighter'
+  | 'eraser'
+  | 'lasso'
+  | 'textbox'
+  | 'picture'
+  | 'tape'
+  | 'sign'
 
 /**
  * Bar tool → the feature that answers it. The draw feature hosts the ink tool modules
@@ -47,6 +56,8 @@ export const PDF_TOOL_FEATURES: Readonly<Record<PdfToolId, PdfFeatureId>> = {
   eraser: 'draw',
   lasso: 'draw',
   textbox: 'text',
+  picture: 'draw',
+  tape: 'draw',
   sign: 'sign',
 }
 
@@ -58,6 +69,8 @@ export const PDF_TOOLS: readonly PdfToolId[] = [
   'eraser',
   'lasso',
   'textbox',
+  'picture',
+  'tape',
   'sign',
 ]
 
@@ -67,6 +80,8 @@ export const PDF_TOOLS_WITHOUT_TEXT_SELECTION: ReadonlySet<PdfToolId> = new Set<
   'handHighlighter',
   'eraser',
   'lasso',
+  'picture',
+  'tape',
   'sign',
 ])
 
@@ -102,6 +117,11 @@ export interface PdfRequestExtras {
    * which keeps the file's own set (the form feature sets this before adding marks).
    */
   readonly savedStaticFormFills?: readonly StaticFormFillRecord[]
+  /**
+   * The bookmarks the file holds. Whoever changes the contents (`setOutline`) sets this first:
+   * the whole outline is written anew then, bookmarks included.
+   */
+  readonly savedBookmarks?: readonly SavedBookmark[]
 }
 
 /** Op-context parts only a feature knows (the form catalog), merged into every plan. */
@@ -180,8 +200,12 @@ export interface PdfEditServices {
   getSession(): MobileDocSession
   /** Writes the pending edits to the file (Save As for an untitled document); true when saved or nothing to save. */
   saveNow(): Promise<boolean>
-  /** The file was already rewritten with `bytes`: reload this session from them, edits and undo cleared. */
-  reopenFromBytes(bytes: Uint8Array): Promise<void>
+  /**
+   * The file was already rewritten with `bytes`: reload this session from them, edits and undo
+   * cleared. `pages`: which page of the open document each page there is (-1: a new one), when
+   * they are not the same ones.
+   */
+  reopenFromBytes(bytes: Uint8Array, pages?: readonly number[]): Promise<void>
   /** Writes bytes over the open file in place (never Save As); false when the write failed (a toast already said why)
       or the person kept the signature of a signed file. */
   writeFileBytes(bytes: Uint8Array): Promise<boolean>
@@ -276,10 +300,16 @@ export interface PdfFeatureChrome {
   readonly toolPanel?: ReactNode
   /** A one-line hint by the handwriting bar while its tool is on (the lasso with nothing picked). */
   readonly toolHint?: string
+  /** The bar's [Record] (the draw feature, from its recording module). */
+  readonly record?: InkRecordButton
   /** Its More-sheet entry was pressed (pages: Organize pages, link: Insert link). */
   readonly onMorePress?: () => void
   /** Extra [⋯] rows, after the frame's own. */
   readonly moreItems?: readonly EditorQuickActionItem[]
+  /** Round buttons on the floating row while reading (tape: the eye). */
+  readonly viewTools?: readonly EditorQuickActionItem[]
+  /** Saved annotations it draws itself, by page: PDF.js ids left out of the page pictures. */
+  readonly hiddenAnnotIds?: ReadonlyMap<number, readonly string[]>
   /** Drawn in the document stage above the pages: sheets (`Sheet`), floating bars. */
   readonly stageExtras?: ReactNode
   /** Drawn inside each page box above the bitmap, links and search hits. */

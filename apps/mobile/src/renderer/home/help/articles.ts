@@ -3,7 +3,7 @@ import { hasVoiceNotes } from '../../editors/voice/released'
 import type { MobileStringKey } from '../../i18n'
 
 export type HelpArticleId =
-  'open' | 'edit' | 'recovery' | 'share' | 'flow' | 'ink' | 'scanText' | 'ai' | 'voice'
+  'open' | 'edit' | 'recovery' | 'share' | 'flow' | 'study' | 'ink' | 'scanText' | 'ai' | 'voice'
 
 export interface HelpArticle {
   readonly id: HelpArticleId
@@ -44,6 +44,24 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     bodyKeys: ['homeHelpFlowBody1', 'homeHelpFlowBody2', 'homeHelpFlowBody3'],
   },
   {
+    id: 'study',
+    titleKey: 'homeHelpStudyTitle',
+    bodyKeys: [
+      'homeHelpStudyBody1',
+      'homeHelpStudyBody2',
+      // beside the pages, on wide windows
+      'homeHelpStudyBody11',
+      'homeHelpStudyBody3',
+      'homeHelpStudyBody4',
+      'homeHelpStudyBody5',
+      'homeHelpStudyBody6',
+      // recording comes with the voice notes
+      ...(hasVoiceNotes ? (['homeHelpStudyBody7', 'homeHelpStudyBody8'] as const) : []),
+      'homeHelpStudyBody9',
+      'homeHelpStudyBody10',
+    ],
+  },
+  {
     id: 'ink',
     titleKey: 'homeHelpInkTitle',
     bodyKeys: [
@@ -54,6 +72,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       'homeHelpInkBody5',
       'homeHelpInkBody6',
       'homeHelpInkBody7',
+      'homeHelpInkBody15',
       'homeHelpInkBody8',
       'homeHelpInkBody9',
       'homeHelpInkBody10',

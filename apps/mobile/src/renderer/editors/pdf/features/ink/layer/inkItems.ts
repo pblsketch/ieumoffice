@@ -7,6 +7,7 @@
 //   (PDF.js leaves those out of the page bitmap, hidden-annots.ts).
 // - `svg`: the shape layer (features/draw/DrawPageLayer.tsx) — pending shapes.
 // - `page`: the PDF.js page bitmap — saved annotations nobody touched.
+// - `tape`: the tape layer, saved strips too: they lie over everything and can be lifted.
 // Saved annotations a pending delete or rewrite holds are not listed: they are gone, and what
 // replaces a rewritten one is a pending drawing.
 //
@@ -23,13 +24,14 @@ import {
 import type { DrawingInput, InkTool } from '../../../../../../../../pdf/src/shared/ipc'
 import {
   rewriteInkTool,
+  tapeOf,
   type SavedEditableAnnot,
   type SavedShapeRead,
 } from '../../../../../../../../pdf/src/shared/saved-annots'
 import type { Rgb } from '../../draw/drawGeometry'
 
 /** Who paints a stroke (see the file head). */
-export type InkStrokePainter = 'canvas' | 'svg' | 'page'
+export type InkStrokePainter = 'canvas' | 'svg' | 'page' | 'tape'
 
 /** One stroke of a page. Coordinates are PDF user space of the page as stored (y up). */
 export interface InkStrokeItem {
@@ -43,16 +45,19 @@ export interface InkStrokeItem {
   readonly saved?: SavedEditableAnnot
   /** Which path of the drawing or annotation (an Ink holds several). */
   readonly pathIndex: number
-  /** A pen or highlighter stroke, or a shape outline (rectangle, ellipse, line, polygon). */
-  readonly kind: 'ink' | 'shape'
+  /** A pen or highlighter stroke, a shape outline (rectangle, ellipse, line, polygon) or a strip
+      of tape (picked by its whole box). */
+  readonly kind: 'ink' | 'shape' | 'tape'
   /** The centre line [x, y, …], a pending move or an in-place move applied; closed shapes repeat the first point. */
   readonly points: readonly number[]
   /** Base width, PDF points. */
   readonly width: number
-  /** Fountain pen: the width at each point. */
+  /** Fountain pen and brush: the width at each point. */
   readonly widths?: readonly number[]
-  /** Fountain pen: the filled outline of the stroke as written. */
+  /** Fountain pen and brush: the filled outline of the stroke as written. */
   readonly outline?: readonly number[]
+  /** Written while the document was recorded: which recording, and when in it (ms). */
+  readonly recorded?: { readonly id: string; readonly ms: number }
   /** Arrow heads, each a line [x, y, …] through the tip. */
   readonly heads?: readonly (readonly number[])[]
   /** A measuring line's text, shown at its middle. */
@@ -99,6 +104,31 @@ function ellipsePoints(r: readonly number[]): number[] {
     out.push(cx + rx * Math.cos(a), cy + ry * Math.sin(a))
   }
   return out
+}
+
+/** The one item of a strip of tape: its box, filled. */
+const tapeLook = (rect: readonly number[], color: Rgb) =>
+  ({
+    pathIndex: 0,
+    kind: 'tape',
+    points: boxPoints(rect),
+    width: 0,
+    fill: color,
+    unstroked: true,
+    tool: 'ballpoint',
+    color,
+    ours: true,
+    protected: false,
+    painter: 'tape',
+  }) as const
+
+/** `recorded` of stroke `i` of an ink. */
+const recordedAt = (
+  d: { readonly recording?: string; readonly times?: readonly number[] },
+  i: number,
+): Pick<InkStrokeItem, 'recorded'> => {
+  const ms = d.times?.[i]
+  return d.recording !== undefined && ms !== undefined ? { recorded: { id: d.recording, ms } } : {}
 }
 
 const closedPoints = (flat: readonly number[]): number[] =>
@@ -158,6 +188,7 @@ function pendingItemsOf(d: LocalDrawing): readonly InkStrokeItem[] {
       ...(input.outlines?.[i] && input.outlines.length === input.paths.length
         ? { outline: input.outlines[i] }
         : {}),
+      ...recordedAt(input, i),
       tool,
       color: input.color,
       ...(tool === 'highlighter' ? { opacity: INK_HIGHLIGHTER_OPACITY } : {}),
@@ -165,6 +196,8 @@ function pendingItemsOf(d: LocalDrawing): readonly InkStrokeItem[] {
       painter: 'canvas',
     }))
   }
+  if (input.kind === 'tape')
+    return [{ ...base, key: `d:${d.id}/0`, ...tapeLook(input.rect, input.color) }]
   let points: number[]
   switch (input.kind) {
     case 'rect':
@@ -182,7 +215,7 @@ function pendingItemsOf(d: LocalDrawing): readonly InkStrokeItem[] {
       points = closedPoints(input.vertices.flat())
       break
     default:
-      // notes, links, images, text boxes and carets are not strokes
+      // notes, links, images, pictures, text boxes and carets are not strokes
       return []
   }
   return [
@@ -235,12 +268,15 @@ function savedItemsOf(a: SavedEditableAnnot, dx: number, dy: number): readonly I
       points: shifted(path, dx, dy),
       width: a.width,
       ...(a.widths?.[i] ? { widths: a.widths[i] } : {}),
+      ...recordedAt(a, i),
       tool,
       color: a.color,
       ...(opacity !== undefined ? { opacity } : {}),
       ours: a.ours,
     }))
   }
+  if (a.tape)
+    return [{ ...base, key: `s:${id}/0`, ...tapeLook(shifted(a.points, dx, dy), tapeOf(a).color) }]
   const points =
     a.type === 'square'
       ? boxPoints(a.points)
@@ -338,12 +374,16 @@ const pairs = (flat: readonly number[]): XY[] => {
 
 /** The ink engine's pick targets of the items (`hitTargets`, `lassoSelect`), index for index. */
 export function inkStrokeTargets(items: readonly InkStrokeItem[]): InkTarget[] {
-  return items.map((item) => ({
-    kind: 'path',
-    points: pairs(item.points),
-    width: item.width,
-    ...(item.widths && item.widths.length * 2 === item.points.length
-      ? { widths: [...item.widths] }
-      : {}),
-  }))
+  return items.map((item) =>
+    item.kind === 'tape'
+      ? { kind: 'polygon', points: pairs(item.points.slice(0, 8)) }
+      : {
+          kind: 'path',
+          points: pairs(item.points),
+          width: item.width,
+          ...(item.widths && item.widths.length * 2 === item.points.length
+            ? { widths: [...item.widths] }
+            : {}),
+        },
+  )
 }

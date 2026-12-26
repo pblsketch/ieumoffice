@@ -173,7 +173,8 @@ export function PagesSheet(props: PagesSheetProps) {
         </div>
 
         <ol className="m-pdf-pages-grid" data-testid="pdf-pages-grid">
-          {visible.map((page, pos) => {
+          {/* closed, the sheet shows none of this: a tile for each page would be made all the same */}
+          {(open ? visible : []).map((page, pos) => {
             const isBlank = page >= documentPages
             const size = pageDisplaySize(edits, documentPages, pageGeom, page)
             const wide = size.width / size.height >= 0.75

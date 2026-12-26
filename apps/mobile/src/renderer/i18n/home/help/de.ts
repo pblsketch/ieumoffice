@@ -45,7 +45,7 @@ export const de = {
   homeHelpShareBody2:
     'Wählen Sie in einer Liste auf dem Startbildschirm [⋯] > Teilen, um die Originaldatei zu senden. Mit langem Drücken wählen Sie mehrere Dateien aus und senden sie zusammen.',
   homeHelpShareBody3:
-    'Eine Datei, die aus einer anderen App kommt, öffnet sich schreibgeschützt. Zum Ändern tippen Sie auf [Kopie bearbeiten]. Das Original bleibt unverändert.',
+    'Auch eine Datei aus einer anderen App können Sie ändern: Tippen Sie auf [Bearbeiten]. Beim Speichern entsteht eine neue Datei, das Original bleibt unverändert.',
 
   homeHelpFlowTitle: 'Leseansicht für HWP',
   homeHelpFlowBody1:
@@ -65,9 +65,9 @@ export const de = {
 
   homeHelpInkTitle: 'Handschrift in PDFs',
   homeHelpInkBody1:
-    'Tippen Sie in einem PDF auf [Bearbeiten], dann erscheint die Schreibleiste. Auf einem Tablet oder in Fenstern ab 600 px Breite ist sie eine Zeile oben, auf einem Smartphone die untere Leiste. Was dort nicht hineinpasst, finden Sie unter [Weitere Werkzeuge].',
+    'Tippen Sie in einem PDF auf [Bearbeiten], dann erscheint die Schreibleiste. Auf einem breiten Bildschirm, etwa auf einem Tablet, ist sie eine Zeile oben, auf einem schmalen, etwa auf einem Smartphone, die untere Leiste. Was dort nicht hineinpasst, finden Sie unter [Weitere Werkzeuge].',
   homeHelpInkBody2:
-    'Es gibt zwei Stifte: [Füller] und [Kugelschreiber]. Der Füller schreibt dicker, je fester Sie drücken; der Kugelschreiber schreibt immer gleich breit. Die Leiste hat vier Stiftplätze mit je Stiftart, Farbe und Stärke. Tippen Sie den gewählten Platz noch einmal an, um sein Fenster zu öffnen; Änderungen dort bleiben in diesem Platz gespeichert.',
+    'Es gibt vier Stifte: [Füller], [Kugelschreiber], [Pinselstift] und [Strichlinienstift]. Füller und Pinselstift schreiben dicker, je fester Sie drücken; Kugelschreiber und Strichlinienstift schreiben immer gleich breit. Die Leiste hat vier Stiftplätze mit je Stiftart, Farbe und Stärke. Tippen Sie den gewählten Platz noch einmal an, um sein Fenster zu öffnen; Änderungen dort bleiben in diesem Platz gespeichert. Tippen Sie am Ende der Farben auf [+], um weitere Farben zu wählen.',
   homeHelpInkBody3:
     'Der [Freihand-Textmarker] zieht frei Hand einen durchscheinenden Strich, unabhängig vom Text. Tippen Sie ihn noch einmal an, um Farbe und Stärke zu wählen; die Wahl bleibt auf diesem Gerät. Der [Text-Textmarker] färbt den Text des Dokuments.',
   homeHelpInkBody4:
@@ -87,11 +87,37 @@ export const de = {
   homeHelpInkBody11:
     '[⋯] > [Seiten organisieren] > [Rand hinzufügen] schafft rechts oder unten auf einer Seite Platz zum Schreiben, in drei Stufen ([Schmal], [Mittel], [Breit]), für [Diese Seite] oder [Alle Seiten]. [Rand entfernen] fragt zuerst nach, wenn im Rand etwas steht.',
   homeHelpInkBody12:
-    '[Seiten organisieren] > [Notizseite danach einfügen] fügt nach der aktuellen Seite eine gleich große Seite ein, mit Papier [Leer], [Liniert] oder [Kariert]. Sie ist sofort zu sehen und lässt sich sofort beschreiben.',
+    '[Seiten organisieren] > [Notizseite danach einfügen] fügt nach der aktuellen Seite eine gleich große Seite ein. Als Papier gibt es [Leer], [Liniert], [Kariert], [Punkte], [Cornell-Notizen], [Notenlinien], [Aufgaben] und [Wochenplan]; Zeilenabstand und Papierfarbe lassen sich einstellen. Sie ist sofort zu sehen und lässt sich sofort beschreiben.',
   homeHelpInkBody13:
     'Handschrift wird in der Datei gespeichert, wenn Sie auf [Fertig] tippen. Handschrift aus anderen Apps lässt sich ebenfalls bearbeiten; nach einer Farb- oder Stärkeänderung oder teilweisem Radieren wird sie neu gezeichnet und kann leicht anders aussehen.',
   homeHelpInkBody14:
-    'Um anhand kleiner Bilder der Seiten zu blättern, tippen Sie auf [Seitenvorschau]. In einem Fenster ab 840 px Breite ist das eine Taste oben, und die Bilder bleiben neben dem Dokument offen, während Sie lesen und schreiben. Auf einem schmaleren Bildschirm steht sie unter [⋯]. Auch noch nicht gespeicherte Handschrift ist auf den Bildern zu sehen.',
+    'Um anhand kleiner Bilder der Seiten zu blättern, tippen Sie auf [Seitenvorschau]. Auf einem breiten Bildschirm, etwa auf einem Tablet, ist das eine Taste oben, und die Bilder bleiben neben dem Dokument offen, während Sie lesen und schreiben. Auf einem schmaleren Bildschirm steht sie unter [⋯]. Auch noch nicht gespeicherte Handschrift ist auf den Bildern zu sehen.',
+  homeHelpInkBody15:
+    'Tippen Sie auf [Bild], um ein Foto vom Gerät auf die Seite zu setzen. Ziehen Sie es an seinen Platz, ändern Sie an einer Ecke die Größe, drehen Sie es oder schneiden Sie es mit [Zuschneiden] zu. Auch nach dem Speichern können Sie [Bild] einschalten und das Foto antippen, um es zu ändern.',
+
+  homeHelpStudyTitle: 'PDFs lesen und damit lernen',
+  homeHelpStudyBody1:
+    'Tippen Sie beim Ansehen eines PDFs auf [⋯] > [Ansicht], um die Darstellung der Seiten zu wählen. [Zwei Seiten] zeigt zwei Seiten nebeneinander, [Deckblatt einzeln] ebenso, lässt aber die erste Seite allein stehen. Mit [Seitlich, einzeln] blättern Sie zur Seite. [Papierfarbe] ändert nur die Farbe, die Sie sehen, nicht die Datei. Bei [Dunkel] behalten Fotos ihre Farben; gescannte Seiten werden ganz dunkel.',
+  homeHelpStudyBody2:
+    'Wählen Sie unter [Ansicht] die Option [Nur Text], um den Text fortlaufend in Bildschirmbreite zu lesen. Mit [Schriftgröße] machen Sie die Buchstaben größer oder kleiner. Seiten, deren Text sich nicht lesen lässt, bieten [Seite im Original anzeigen] an. Mit [Bearbeiten] kommen die Seiten zurück, mit [Fertig] wieder der Text.',
+  homeHelpStudyBody3:
+    'Tippen Sie auf [⋯] > [Vorlesen], um den Text ab der angezeigten Stelle zu hören; der gelesene Satz wird markiert. In der Leiste unten können Sie anhalten, zum vorigen oder nächsten Satz gehen und Tempo und Stimme wählen. Tippen Sie auf einen Satz, um ab dort zu hören. Verwendet werden nur Stimmen, die auf dem Telefon installiert sind und kein Internet brauchen.',
+  homeHelpStudyBody4:
+    'Tippen Sie auf [Lesezeichen für diese Seite], um auf der aktuellen Seite ein Lesezeichen zu setzen, und noch einmal, um es zu entfernen. Unter [⋯] > [Inhalt und Lesezeichen] führt ein Tippen auf einen Eintrag zu seiner Seite. Mit [Inhalt bearbeiten] können Sie die Einträge des Inhaltsverzeichnisses verschieben, umbenennen, ergänzen und löschen. Lesezeichen werden am Ende des Inhaltsverzeichnisses im PDF gespeichert, daher zeigen auch andere Apps sie an.',
+  homeHelpStudyBody5:
+    'Um etwas zum Auswendiglernen abzudecken, tippen Sie auf [Bearbeiten], schalten in der Handschriftleiste [Klebeband] ein und streichen über den Text. Im Lesemodus zeigt ein Tippen auf ein Klebeband die Stelle darunter, ein weiteres Tippen deckt sie wieder ab. [Alles zeigen] und [Wieder abdecken] gelten für alle auf einmal. Auch bei [Nur Text] bleibt der Text abgedeckt, und [Vorlesen] überspringt ihn.',
+  homeHelpStudyBody6:
+    'Klebeband deckt den Text nur ab, es entfernt ihn nicht. Der Text bleibt in der Datei, und wer die Datei bekommt, kann ihn ebenfalls sehen. Was andere nicht sehen dürfen, entfernen Sie mit [Dauerhaft schwärzen].',
+  homeHelpStudyBody7:
+    'Tippen Sie in der Handschriftleiste auf [Aufnehmen], um beim Schreiben den Ton aufzunehmen. Mit [Beenden] kommt die Aufnahme in das PDF; speichern Sie, damit sie in der Datei bleibt. Wenn Sie das PDF weitergeben, geht die Aufnahme mit.',
+  homeHelpStudyBody8:
+    'Tippen Sie auf [⋯] > [Aufnahme anhören], um sie abzuspielen. Was Sie später geschrieben haben, erscheint blass, bis sein Zeitpunkt kommt. Tippen Sie auf einen Strich, um ab kurz vor diesem Moment zu hören. Beim Anhören können Sie unter [⋯] > [Aufnahmen] Aufnahmen umbenennen oder löschen.',
+  homeHelpStudyBody9:
+    'Wählen Sie Handschrift mit [Lasso] aus und tippen Sie auf [In Text], um sie in Text umzuwandeln. Berichtigen Sie Fehler und tippen Sie dann auf [In ein Textfeld umwandeln] oder [Nur den Text kopieren]. [Suchen] durchsucht den Text des Dokuments und Ihre Handschrift zusammen. Handschrift wird nur auf diesem Gerät gelesen. Android lädt beim ersten Mal einmalig Erkennungsdaten herunter.',
+  homeHelpStudyBody10:
+    'Tippen Sie auf [⋯] > [In Word, Excel oder Bilder umwandeln], um aus einem PDF eine Datei zu machen: [Word], [Excel], [Bild] oder [Text], mit allen Seiten oder nur mit den gewählten. Das geschieht auf diesem Gerät, das Original bleibt unverändert. Aufwendige Seiten können anders aussehen. Handschrift, Hervorhebungen, Textfelder, eingefügte Bilder und Ähnliches fehlen auf Seiten, die als Text übernommen werden. Mit Klebeband verdeckter Text ist dort lesbar. Um sie zu behalten, wählen Sie [Bild].',
+  homeHelpStudyBody11:
+    'Auf einem breiten Bildschirm, etwa auf einem Tablet, öffnet [⋯] > [Nebeneinander] eine andere Seite desselben Dokuments daneben. Im Bereich [Referenz] können Sie nur blättern, zoomen und Links öffnen, nicht schreiben oder ändern. Er lässt sich auch beim Bearbeiten öffnen, sodass Sie beim Schreiben nachsehen können. [Seiten tauschen] vertauscht die Seiten, die links und rechts zu sehen sind.',
 
   homeHelpScanTextTitle: 'Text in gescannten PDFs',
   homeHelpScanTextBody1:

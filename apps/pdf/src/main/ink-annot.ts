@@ -25,7 +25,14 @@ import {
   type PDFObject,
   type PDFPage,
 } from 'pdf-lib'
-import { GENOFFICE_INK_KEYS, INK_TOOL_NAMES, type DrawingInput, type InkTool } from '../shared/ipc'
+import {
+  DASHED_PEN,
+  GENOFFICE_INK_KEYS,
+  INK_TOOL_NAMES,
+  isVaryingPen,
+  type DrawingInput,
+  type InkTool,
+} from '../shared/ipc'
 import { inkFingerprint, roundInkCoord } from '../shared/ink-fingerprint'
 import {
   annotsOf,
@@ -68,6 +75,8 @@ interface PreparedPath {
   points: number[]
   widths?: number[]
   outline?: number[]
+  /** When it was begun, in milliseconds of the drawing's recording */
+  atMs?: number
 }
 
 const finiteNumbers = (values: unknown): values is number[] =>
@@ -98,7 +107,13 @@ function preparePaths(d: InkDrawingInput): PreparedPath[] {
       finiteNumbers(rawOutline) && rawOutline.length >= 6 && rawOutline.length % 2 === 0
         ? rawOutline
         : undefined
-    out.push({ points, widths, outline })
+    const atMs = d.recording === undefined ? undefined : d.times?.[index]
+    out.push({
+      points,
+      widths,
+      outline,
+      ...(Number.isFinite(atMs) ? { atMs: Math.max(0, Math.round(atMs!)) } : {}),
+    })
   })
   return out
 }
@@ -160,9 +175,9 @@ class Bounds {
 }
 
 /**
- * The appearance content: the fountain pen fills each path's outline (nonzero), the
- * ballpoint and highlighter stroke the centre lines with round caps and joins, and a
- * one-point path without an outline is a filled dot as wide as the stroke.
+ * The appearance content: the fountain pen and the brush fill each path's outline (nonzero),
+ * the ballpoint, highlighter and dashed pen stroke the centre lines with round caps and joins,
+ * and a one-point path without an outline is a filled dot as wide as the stroke.
  */
 function appearanceOps(
   tool: InkTool,
@@ -177,7 +192,7 @@ function appearanceOps(
   const dots: PreparedPath[] = []
   const fills: number[][] = []
   for (const path of paths) {
-    if (tool === 'fountain' && path.outline) fills.push(path.outline)
+    if (isVaryingPen(tool) && path.outline) fills.push(path.outline)
     else if (isDot(path.points)) dots.push(path)
     else lines.push(path)
   }
@@ -186,6 +201,7 @@ function appearanceOps(
   if (tool === 'highlighter') ops.push('/GS0 gs')
   if (lines.length > 0) {
     ops.push(`${fmt(width)} w 1 J 1 j ${r} ${g} ${b} RG`)
+    if (tool === 'dashed') ops.push(`[${dashArray(width).map(fmt).join(' ')}] 0 d`)
     // Each path is stroked on its own: a translucent stroke stays even where it crosses
     // itself and darkens where another stroke crosses it, as on screen
     for (const { points: p } of lines) {
@@ -215,12 +231,20 @@ function appearanceOps(
   return ops.join('\n')
 }
 
+/** Dash and gap of the dashed pen in points */
+const dashArray = (width: number): [number, number] => [
+  width * DASHED_PEN.on,
+  width * DASHED_PEN.off,
+]
+
 /**
  * Writes one new-format Ink annotation on the page: every path of `d` (one stroke
  * or a group) as one /InkList entry, rounded the way the fingerprint reads it.
  *
  * - /GenOfficeInk << /V 1 /Tool … /W [[…]…] /FP (…) >>; /W only for the fountain
- *   pen and only when every path has one width per point.
+ *   pen and the brush, and only when every path has one width per point.
+ * - Ink written while the document was recorded adds /Rec (recording id) /At [ms …], one
+ *   time a path; without a time for every path it adds neither.
  * - The hand highlighter adds /IT /InkHighlight, /CA and a multiply-blended GS0.
  * - Author and time: a new drawing gets /T `author` and no dates (save-pdf.ts's
  *   ink rule); a rewrite (`replaces`) copies `authorRaw` / `creationDateRaw` as
@@ -272,7 +296,10 @@ export function addInkAnnot(
     C: d.color,
     F: 4,
     P: page.ref,
-    BS: { W: roundInkCoord(d.width) },
+    BS:
+      tool === 'dashed'
+        ? { W: roundInkCoord(d.width), S: 'D', D: dashArray(d.width).map(roundInkCoord) }
+        : { W: roundInkCoord(d.width) },
     AP: { N: context.register(ap) },
     InkList: inkList,
   })
@@ -293,8 +320,12 @@ export function addInkAnnot(
   }
 
   const genInk = context.obj({ V: GENOFFICE_INK_VERSION, Tool: INK_TOOL_NAMES[tool] })
-  if (tool === 'fountain' && paths.every((p) => p.widths)) {
+  if (isVaryingPen(tool) && paths.every((p) => p.widths)) {
     genInk.set(PDFName.of('W'), context.obj(paths.map((p) => p.widths!)))
+  }
+  if (d.recording !== undefined && paths.every((p) => p.atMs !== undefined)) {
+    genInk.set(PDFName.of('Rec'), PDFHexString.fromText(d.recording))
+    genInk.set(PDFName.of('At'), context.obj(paths.map((p) => p.atMs!)))
   }
   genInk.set(PDFName.of('FP'), PDFString.of(inkFingerprint(inkList)))
   annot.set(PDFName.of(GENOFFICE_INK_KEYS.ink), genInk)
@@ -321,6 +352,9 @@ export interface SavedInkAnnot {
   tool: InkTool
   /** Per-point widths, only when the fingerprint matches and /W fits /InkList. */
   widths?: number[][]
+  /** The recording it was written during, and when each path was begun in it (ms). */
+  recording?: string
+  times?: number[]
   /** This app's handwriting: /GenOfficeInk with a matching fingerprint (spec S12). */
   ours: boolean
   /** /GenOfficeSignature true, or bound to a signature field (/GenOfficeFormField). */
@@ -439,7 +473,15 @@ export function readInkAnnots(pdfDoc: PDFDocument, pageIndex: number): SavedInkA
     const ours = fp !== undefined && fp === inkFingerprint(paths)
     let tool: InkTool = 'ballpoint'
     let widths: number[][] | undefined
+    let recording: string | undefined
+    let times: number[] | undefined
     if (ours && genInk) {
+      const id = textOf(pdfDoc, genInk.get(PDFName.of('Rec')))
+      const at = numbersOf(pdfDoc, genInk.get(PDFName.of('At')))
+      if (id && at?.length === paths.length) {
+        recording = id
+        times = at
+      }
       const toolName = genInk.get(PDFName.of('Tool'))
       if (toolName instanceof PDFName) tool = TOOL_BY_NAME[toolName.decodeText()] ?? 'ballpoint'
       const w = arrayOf(pdfDoc, genInk.get(PDFName.of('W')))
@@ -469,6 +511,7 @@ export function readInkAnnots(pdfDoc: PDFDocument, pageIndex: number): SavedInkA
       inkHighlight: dict.get(PDFName.of('IT')) === PDFName.of('InkHighlight'),
     }
     if (widths) read.widths = widths
+    if (recording !== undefined) Object.assign(read, { recording, times })
     const author = textOf(pdfDoc, dict.get(PDFName.of('T')))
     if (author !== undefined) read.authorRaw = author
     const created = textOf(pdfDoc, dict.get(PDFName.of('CreationDate')))

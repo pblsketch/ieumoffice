@@ -13,7 +13,7 @@
  * engine worker answers the same shape (`readSavedAnnots`). Both run
  * apps/pdf/src/main/read-editable-annots.ts.
  */
-import type { FreeTextFontId, InkTool } from './ipc'
+import type { DrawingInput, FreeTextFontId, InkTool } from './ipc'
 
 export { isLockedAnnot } from '@genoffice/pdf-ops/locked-annot'
 
@@ -55,8 +55,12 @@ export interface SavedInkRead extends SavedAnnotCommon {
   width: number
   /** /GenOfficeInk /Tool when `ours`; otherwise 'ballpoint' */
   tool: InkTool
-  /** Per-point widths, only when `ours` and they fit /InkList (fountain pen pressure) */
+  /** Per-point widths, only when `ours` and they fit /InkList (fountain pen, brush) */
   widths?: number[][]
+  /** The recording of the document it was written during, and when each stroke was begun in it
+      (milliseconds); a rewrite passes them on */
+  recording?: string
+  times?: number[]
   /** This app's handwriting: /GenOfficeInk with a matching fingerprint */
   ours: boolean
   /** /IT /InkHighlight (a hand highlighter stroke) */
@@ -96,7 +100,19 @@ export interface SavedShapeRead extends SavedAnnotCommon {
   contents?: string
   /** A measuring line of this app: its appearance draws `contents` as the label */
   measure?: true
+  /** A strip of tape of this app (a square): opaque, lifted on screen only, never cut in parts */
+  tape?: true
 }
+
+/** The drawing that lays a saved strip of tape anew (another color or size) */
+export const tapeOf = (a: SavedShapeRead): Extract<DrawingInput, { kind: 'tape' }> => ({
+  kind: 'tape',
+  pageIndex: a.pageIndex,
+  color: a.interiorColor ?? a.color ?? [1, 1, 1],
+  rect: [...a.rect],
+  ...(a.authorRaw !== undefined ? { authorRaw: a.authorRaw } : {}),
+  ...(a.creationDateRaw !== undefined ? { creationDateRaw: a.creationDateRaw } : {}),
+})
 
 /** Style this app's writer left in /GenOfficeText */
 export interface SavedFreeTextOwnStyle {
@@ -123,6 +139,14 @@ export interface SavedFreeTextRead extends SavedAnnotCommon {
 }
 
 export type SavedEditableAnnot = SavedInkRead | SavedShapeRead | SavedFreeTextRead
+
+/** A picture this app put on the page (a Stamp with /GenOfficePicture) */
+export interface SavedPictureRead extends SavedAnnotCommon {
+  type: 'stamp'
+  /** The box before turning, and the turn (ipc.ts PicturePlace) */
+  box: PdfRect
+  angle: number
+}
 
 /**
  * The pen a rewrite of a saved annotation writes with (spec S12), shared by the PC eraser and
@@ -164,6 +188,8 @@ export interface SavedPageAnnots {
   pageIndex: number
   /** In /Annots order */
   annots: SavedEditableAnnot[]
+  /** This app's pictures, in /Annots order; absent when the page has none */
+  pictures?: SavedPictureRead[]
   /** The margin record; null when the page was never grown */
   originalBox: SavedOriginalBox | null
   /**

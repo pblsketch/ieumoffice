@@ -242,6 +242,8 @@ export async function runPdfImport(input: {
     return { outcome: 'insertFailed', count: 0 }
   }
   if (!(await write(merged))) return { outcome: 'writeFailed', count: 0 }
-  await services.reopenFromBytes(merged)
+  const pages = saved.pages.map((_, i) => i)
+  pages.splice(afterIndex + 1, 0, ...Array.from({ length: count }, () => -1))
+  await services.reopenFromBytes(merged, pages)
   return { outcome: 'done', count }
 }

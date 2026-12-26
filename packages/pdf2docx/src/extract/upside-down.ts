@@ -64,7 +64,7 @@ export function setUpright(
 }
 
 /** PDFium hands the letters out as they lay: a line can come from its end to its beginning. */
-function inReadingOrder(chars: readonly PdfChar[]): PdfChar[] {
+export function inReadingOrder(chars: readonly PdfChar[]): PdfChar[] {
   const out: PdfChar[] = []
   let line: PdfChar[] = []
   const end = (): void => {

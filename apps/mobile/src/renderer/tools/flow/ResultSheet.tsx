@@ -21,6 +21,8 @@ export interface ResultSheetProps {
   readonly lockedKept?: number
   /** ocr: counts of newly recognized pages and skipped pages */
   readonly ocrSummary?: { readonly ocredPages: number; readonly skippedPages: number }
+  /** what the person should know of the file, under its name */
+  readonly notes?: readonly string[]
   /** a share, save or ZIP is on its way */
   readonly busy: boolean
   canOpen(file: ToolResultFile): boolean
@@ -38,6 +40,7 @@ export function ResultSheet({
   oversizedPages,
   lockedKept,
   ocrSummary,
+  notes = [],
   busy,
   canOpen,
   onOpen,
@@ -78,6 +81,11 @@ export function ResultSheet({
               : t('pdfToolsDoneOne', { name: files[0]!.name })
             : t('pdfToolsDoneMany', { n: files.length })}
         </p>
+        {notes.map((note) => (
+          <p key={note} className="mobile-muted" data-testid="pdf-tools-result-note">
+            {note}
+          </p>
+        ))}
         {oversizedPages && oversizedPages.length > 0 && (
           <p className="mobile-muted">
             {t('pdfToolsSplitOversizedWarn', { pages: oversizedPages.join(', ') })}

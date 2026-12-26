@@ -16,6 +16,8 @@ import { AnnotationMode } from '../../../view/pdfjs'
 import { latestRender } from '../../../view/latestRender'
 import { pageRenderDpr } from '../../../view/PdfPageCanvas'
 import { filePageOrigin } from '../../../view/pageGrowth'
+import { usePdfLook } from '../../../view/look/lookPrefs'
+import { pageShowsPhotos, startPhotos } from '../../../view/look/photos'
 
 /** How long the box must rest before its picture is drawn again (a drag draws once at the end). */
 export const ZOOM_PICTURE_DELAY_MS = 60
@@ -50,6 +52,7 @@ export function ZoomPicture(props: ZoomPictureProps) {
   const { doc, pageIndex, geom, x, y, zoom, width, height, hiddenAnnotIds } = props
   const holderRef = useRef<HTMLDivElement>(null)
   const hiddenKey = hiddenAnnotIdsKey(hiddenAnnotIds)
+  const dark = usePdfLook().paper === 'dark'
   const rotation = normRot(geom.rot)
   const { pw, ph, x0, y0, userUnit } = geom
   /** The list the picture should be drawn with; a change of it alone asks for one more render. */
@@ -66,6 +69,7 @@ export function ZoomPicture(props: ZoomPictureProps) {
     if (!holder || width <= 0 || height <= 0) return
     let cancelled = false
     let task: RenderTask | null = null
+    let photosTask: RenderTask | null = null
     const draw = async (key: string) => {
       let canvas: HTMLCanvasElement | null = null
       try {
@@ -105,8 +109,18 @@ export function ZoomPicture(props: ZoomPictureProps) {
         )
         await task.promise
         if (cancelled) return release(canvas)
+        const photos =
+          dark && holder.isConnected && pageShowsPhotos(pageIndex)
+            ? startPhotos({ doc, page, task, canvas, viewport, dpr, annots: plan }, true)
+            : null
+        photosTask = photos?.task ?? null
+        const over = (await photos?.done) ?? null
+        if (cancelled) {
+          if (over) release(over)
+          return release(canvas)
+        }
         clear(holder)
-        holder.replaceChildren(canvas)
+        holder.replaceChildren(canvas, ...(over ? [over] : []))
       } catch {
         if (canvas) release(canvas)
         // a page PDF.js cannot draw: plain paper, not what was drawn before it
@@ -126,8 +140,9 @@ export function ZoomPicture(props: ZoomPictureProps) {
       redrawRef.current = null
       clearTimeout(timer)
       task?.cancel()
+      photosTask?.cancel()
     }
-  }, [doc, pageIndex, rotation, pw, ph, x0, y0, userUnit, x, y, zoom, width, height])
+  }, [doc, pageIndex, rotation, pw, ph, x0, y0, userUnit, x, y, zoom, width, height, dark])
 
   // the picture (and its memory) goes with its page, and when the strip closes
   useEffect(() => {

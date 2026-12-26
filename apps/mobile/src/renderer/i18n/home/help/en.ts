@@ -41,7 +41,7 @@ export const en = {
   homeHelpShareBody2:
     'In a list on the home screen, choose [⋯] > Share to send the original file. Long-press to pick several files and send them together.',
   homeHelpShareBody3:
-    'A file sent from another app opens read-only. To change it, tap [Edit a copy]. The original stays as it was.',
+    'You can also change a file sent from another app: tap [Edit]. Saving creates a new file, and the original stays as it was.',
 
   homeHelpFlowTitle: 'Reading view for HWP',
   homeHelpFlowBody1:
@@ -59,9 +59,9 @@ export const en = {
 
   homeHelpInkTitle: 'Handwriting on PDFs',
   homeHelpInkBody1:
-    'Tap [Edit] on a PDF and the handwriting bar appears. On a tablet or any window 600px wide or wider it is one row at the top; on a phone it is the bottom bar. Tools that do not fit in the phone bar are behind [More tools].',
+    'Tap [Edit] on a PDF and the handwriting bar appears. On a wide screen, such as a tablet, it is one row at the top; on a narrow one, such as a phone, it is the bottom bar. Tools that do not fit in the phone bar are behind [More tools].',
   homeHelpInkBody2:
-    'There are two pens: [Fountain pen] and [Ballpoint]. The fountain pen gets thicker the harder you press; the ballpoint always writes at the same width. The bar has four pen slots, each holding a pen type, color and width. Tap the chosen slot again to open its window; what you change there stays in that slot.',
+    'There are four pens: [Fountain pen], [Ballpoint], [Brush pen] and [Dashed pen]. The fountain pen and the brush pen get thicker the harder you press; the ballpoint and the dashed pen always write at the same width. The bar has four pen slots, each holding a pen type, color and width. Tap the chosen slot again to open its window; what you change there stays in that slot. Tap [+] at the end of the colors for more of them.',
   homeHelpInkBody3:
     "[Hand highlighter] draws a see-through line by hand, wherever you like. Tap it again to choose its color and width; your choice stays on this device. [Text highlighter] colors the document's text.",
   homeHelpInkBody4:
@@ -81,11 +81,37 @@ export const en = {
   homeHelpInkBody11:
     '[⋯] > [Organize pages] > [Add margin] makes room to write on the right or at the bottom of a page, in three steps ([Narrow], [Medium], [Wide]), on [This page] or [All pages]. [Remove margin] asks first if something is written in the margin.',
   homeHelpInkBody12:
-    '[Organize pages] > [Insert note page after] adds a page of the same size after the current one, on [Blank], [Lined] or [Grid] paper. The new page shows up and takes writing right away.',
+    '[Organize pages] > [Insert note page after] adds a page of the same size after the current one. Choose [Blank], [Lined], [Grid], [Dots], [Cornell notes], [Music staff], [To-do list] or [Weekly plan] paper, and set the line spacing and the paper color. The new page shows up and takes writing right away.',
   homeHelpInkBody13:
     'Handwriting is saved to the file when you tap [Done]. Handwriting from other apps can be edited too, but after a color or width change or a partial erase it is redrawn and may look slightly different.',
   homeHelpInkBody14:
-    'To move around by small pictures of the pages, tap [Page thumbnails]. In a window 840px wide or wider it is a button at the top, and the pictures stay open beside the document while you read and write. On a narrower screen it is in [⋯]. Handwriting you have not saved yet shows in the pictures too.',
+    'To move around by small pictures of the pages, tap [Page thumbnails]. On a wide screen, such as a tablet, it is a button at the top, and the pictures stay open beside the document while you read and write. On a narrower screen it is in [⋯]. Handwriting you have not saved yet shows in the pictures too.',
+  homeHelpInkBody15:
+    'Tap [Picture] to choose a picture on your device and put it on the page. Drag it to move it, drag a corner to resize it, turn it, or cut it with [Crop]. After saving, turn on [Picture] and tap the picture to change it again.',
+
+  homeHelpStudyTitle: 'Reading and studying PDFs',
+  homeHelpStudyBody1:
+    'While viewing a PDF, tap [⋯] > [View options] to choose how pages are shown. [Two pages] puts two pages side by side, and [Separate cover] does the same but leaves the first page on its own. With [Sideways, one at a time] you turn pages sideways. [Paper color] changes only what you see, not the file. With [Dark], photos keep their own colors, while a scanned page turns dark as a whole.',
+  homeHelpStudyBody2:
+    'Choose [Text only] under [View options] to read the text in one column that fits the screen. [Font size] makes the letters bigger or smaller. A page whose text cannot be read offers [View this page as printed]. Tapping [Edit] brings the pages back, and [Done] returns you to the text.',
+  homeHelpStudyBody3:
+    'Tap [⋯] > [Read aloud] to hear the text from where you are, with the sentence being read marked. The bar at the bottom pauses, goes to the previous or next sentence, and sets the speed and the voice. Tap a sentence to read from there. Only voices installed on your phone that need no internet are used.',
+  homeHelpStudyBody4:
+    'Tap [Bookmark this page] to bookmark the current page, and tap it again to remove the bookmark. In [⋯] > [Contents and bookmarks], tap an entry to go to its page. With [Edit contents] you can reorder, rename, add and delete the entries of the contents. Bookmarks are saved at the end of the PDF’s contents, so other apps show them too.',
+  homeHelpStudyBody5:
+    'To cover what you want to memorize, tap [Edit], turn on [Tape] in the handwriting bar and draw over the text. In view mode, tap a tape to see what is under it, and tap again to cover it. [Show all] and [Cover again] do this for all tapes at once. The text stays covered in [Text only] too, and [Read aloud] skips it.',
+  homeHelpStudyBody6:
+    'Tape only covers the text; it does not remove it. The text stays in the file, so whoever gets the file can see it too. To remove something others must not see, use [Permanent redaction].',
+  homeHelpStudyBody7:
+    'Tap [Record] in the handwriting bar to record sound while you write. When you tap [Finish], the recording goes into the PDF; save to keep it in the file. If you send that PDF, the recording goes with it.',
+  homeHelpStudyBody8:
+    'Tap [⋯] > [Listen to the recording] to play it. What you wrote later is shown faintly until its moment comes. Tap a stroke to listen from just before you wrote it. While listening, open [⋯] > [Recordings] to rename or delete a recording.',
+  homeHelpStudyBody9:
+    'Pick handwriting with [Lasso] and tap [To text] to turn it into text. Correct any mistakes, then tap [Turn into a text box] or [Copy the text only]. [Search] looks through the text of the document and your handwriting together. Handwriting is read on this device only. Android downloads recognition data once, the first time.',
+  homeHelpStudyBody10:
+    'Tap [⋯] > [Convert to Word, Excel or pictures] to make a [Word], [Excel], [Picture] or [Text] file from a PDF, with all pages or only those you choose. It is done on this device, and the original stays as it is. Complex pages may look different. Handwriting, highlights, text boxes, added pictures and the like are left out of pages carried over as text. Text covered with tape can be read there. To keep them, choose [Picture].',
+  homeHelpStudyBody11:
+    'On a wide screen, such as a tablet, [⋯] > [Side by side] opens another page of the same document beside the one you are reading. In the [Reference] pane you can scroll, zoom and follow links, but not write or edit. It opens while you edit too, so you can look at one page and write on another. [Swap pages] exchanges the pages shown on the two sides.',
 
   homeHelpScanTextTitle: 'Text in scanned PDFs',
   homeHelpScanTextBody1:

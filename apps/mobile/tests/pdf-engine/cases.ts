@@ -33,6 +33,18 @@ export interface ParityManifest {
   cases: ParityCase[]
 }
 
+/** The manifest as text; the sound of a recording is the only part JSON has no form for */
+export const manifestText = (manifest: ParityManifest): string =>
+  JSON.stringify(manifest, (_, value: unknown) =>
+    value instanceof Uint8Array ? { bytesOf: [...value] } : value,
+  )
+
+export const parseManifest = (text: string): ParityManifest =>
+  JSON.parse(text, (_, value: unknown) => {
+    const held = (value as { bytesOf?: number[] } | null)?.bytesOf
+    return Array.isArray(held) ? Uint8Array.from(held) : value
+  }) as ParityManifest
+
 export const MANIFEST_FILE = 'manifest.json'
 export const PC_RESULTS_FILE = 'pc-results.json'
 

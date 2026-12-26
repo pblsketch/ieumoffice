@@ -43,7 +43,7 @@ export const fr = {
   homeHelpShareBody2:
     'Dans une liste de l’écran d’accueil, choisissez [⋯] > Partager pour envoyer le fichier d’origine. Appuyez longuement pour sélectionner plusieurs fichiers et les envoyer ensemble.',
   homeHelpShareBody3:
-    'Un fichier envoyé depuis une autre app s’ouvre en lecture seule. Pour le modifier, touchez [Modifier une copie]. L’original reste inchangé.',
+    'Un fichier envoyé depuis une autre app peut aussi être modifié : touchez [Modifier]. L’enregistrement crée un nouveau fichier et l’original reste inchangé.',
 
   homeHelpFlowTitle: 'Mode lecture pour les HWP',
   homeHelpFlowBody1:
@@ -63,9 +63,9 @@ export const fr = {
 
   homeHelpInkTitle: 'Écrire à la main sur les PDF',
   homeHelpInkBody1:
-    'Touchez [Modifier] sur un PDF pour afficher la barre d’écriture. Sur une tablette ou une fenêtre d’au moins 600 px de large, c’est une ligne en haut ; sur un téléphone, c’est la barre du bas. Les outils qui n’y tiennent pas sont sous [Plus d’outils].',
+    'Touchez [Modifier] sur un PDF pour afficher la barre d’écriture. Sur un écran large, comme celui d’une tablette, c’est une ligne en haut ; sur un écran étroit, comme celui d’un téléphone, c’est la barre du bas. Les outils qui n’y tiennent pas sont sous [Plus d’outils].',
   homeHelpInkBody2:
-    'Il y a deux stylos : [Stylo plume] et [Stylo bille]. Le stylo plume s’épaissit quand vous appuyez plus fort ; le stylo bille garde toujours la même épaisseur. La barre a quatre emplacements de stylo, chacun avec un type, une couleur et une épaisseur. Touchez à nouveau l’emplacement choisi pour ouvrir sa fenêtre ; vos changements y restent enregistrés.',
+    'Il y a quatre stylos : [Stylo plume], [Stylo bille], [Pinceau] et [Stylo pointillé]. Le stylo plume et le pinceau s’épaississent quand vous appuyez plus fort ; le stylo bille et le stylo pointillé gardent toujours la même épaisseur. La barre a quatre emplacements de stylo, chacun avec un type, une couleur et une épaisseur. Touchez à nouveau l’emplacement choisi pour ouvrir sa fenêtre ; vos changements y restent enregistrés. Touchez [+] au bout des couleurs pour en choisir d’autres.',
   homeHelpInkBody3:
     'Le [Surligneur à main levée] trace un trait transparent où vous voulez, sans suivre le texte. Touchez-le à nouveau pour choisir sa couleur et son épaisseur ; ce choix reste sur cet appareil. Le [Surligneur de texte] colore le texte du document.',
   homeHelpInkBody4:
@@ -85,11 +85,37 @@ export const fr = {
   homeHelpInkBody11:
     '[⋯] > [Organiser les pages] > [Ajouter une marge] fait de la place pour écrire à droite ou en bas d’une page, en trois tailles ([Étroite], [Moyenne], [Large]), sur [Cette page] ou [Toutes les pages]. [Supprimer la marge] demande d’abord si quelque chose est écrit dans la marge.',
   homeHelpInkBody12:
-    '[Organiser les pages] > [Insérer une page de notes après] ajoute après la page actuelle une page de même taille, sur papier [Vierge], [Lignée] ou [Quadrillée]. Elle apparaît tout de suite et on peut y écrire aussitôt.',
+    '[Organiser les pages] > [Insérer une page de notes après] ajoute après la page actuelle une page de même taille. Choisissez le papier [Vierge], [Lignée], [Quadrillée], [Points], [Notes Cornell], [Portées], [À faire] ou [Semaine], ainsi que l’interligne et la couleur du papier. Elle apparaît tout de suite et on peut y écrire aussitôt.',
   homeHelpInkBody13:
     'L’écriture est enregistrée dans le fichier quand vous touchez [Terminer]. L’écriture faite dans d’autres apps se modifie aussi, mais après un changement de couleur ou d’épaisseur ou un effacement partiel, elle est redessinée et peut paraître un peu différente.',
   homeHelpInkBody14:
-    'Pour vous déplacer à l’aide de petites images des pages, touchez [Vignettes de pages]. Dans une fenêtre d’au moins 840 px de large, c’est un bouton en haut, et les images restent ouvertes à côté du document pendant que vous lisez et écrivez. Sur un écran plus étroit, il se trouve dans [⋯]. L’écriture pas encore enregistrée apparaît aussi sur les images.',
+    'Pour vous déplacer à l’aide de petites images des pages, touchez [Vignettes de pages]. Sur un écran large, comme celui d’une tablette, c’est un bouton en haut, et les images restent ouvertes à côté du document pendant que vous lisez et écrivez. Sur un écran plus étroit, il se trouve dans [⋯]. L’écriture pas encore enregistrée apparaît aussi sur les images.',
+  homeHelpInkBody15:
+    'Touchez [Image] pour choisir une photo sur l’appareil et la poser sur la page. Faites-la glisser pour la déplacer, tirez un coin pour la redimensionner, tournez-la ou recoupez-la avec [Recadrer]. Même après l’enregistrement, activez [Image] et touchez la photo pour la modifier.',
+
+  homeHelpStudyTitle: 'Lire et étudier un PDF',
+  homeHelpStudyBody1:
+    'En lisant un PDF, touchez [⋯] > [Affichage] pour choisir l’affichage des pages. [Deux pages] place deux pages côte à côte ; [Couverture à part] aussi, mais en laissant la première page seule. Avec [Une par une, sur le côté], les pages se tournent sur le côté. [Couleur du papier] ne change que la couleur affichée, pas le fichier. Avec [Sombre], les photos gardent leurs couleurs, et une page numérisée s’assombrit en entier.',
+  homeHelpStudyBody2:
+    'Choisissez [Texte seul] dans [Affichage] pour lire le texte en continu, à la largeur de l’écran. [Taille du texte] agrandit ou réduit les lettres. Une page dont le texte est illisible propose [Voir la page telle quelle]. [Modifier] fait revenir les pages, et [Terminer] ramène au texte.',
+  homeHelpStudyBody3:
+    'Touchez [⋯] > [Lire à voix haute] pour écouter le texte depuis l’endroit affiché ; la phrase lue est surlignée. La barre du bas permet de faire une pause, de passer à la phrase précédente ou suivante, et de choisir la vitesse et la voix. Touchez une phrase pour lire à partir d’elle. Seules les voix installées sur le téléphone et qui n’ont pas besoin d’internet sont utilisées.',
+  homeHelpStudyBody4:
+    'Touchez [Signet sur cette page] pour ajouter un signet à la page actuelle, et touchez à nouveau pour le retirer. Dans [⋯] > [Sommaire et signets], touchez une entrée pour aller à sa page. Avec [Modifier le sommaire], vous pouvez déplacer, renommer, ajouter et supprimer les entrées du sommaire. Les signets sont enregistrés à la fin du sommaire du PDF : d’autres applications les montrent aussi.',
+  homeHelpStudyBody5:
+    'Pour cacher ce que vous voulez mémoriser, touchez [Modifier], activez [Ruban] dans la barre d’écriture, puis tracez sur le texte. En mode lecture, touchez un ruban pour voir ce qu’il cache, et touchez-le à nouveau pour le recouvrir. [Tout afficher] et [Masquer à nouveau] agissent sur tous les rubans à la fois. Le texte reste caché aussi avec [Texte seul], et [Lire à voix haute] le saute.',
+  homeHelpStudyBody6:
+    'Le ruban cache le texte, il ne le supprime pas. Le texte reste dans le fichier : la personne qui le reçoit peut aussi le voir. Pour ce que les autres ne doivent pas voir, utilisez [Biffure définitive].',
+  homeHelpStudyBody7:
+    'Touchez [Enregistrer le son] dans la barre d’écriture pour enregistrer le son pendant que vous écrivez. Quand vous touchez [Terminer], l’enregistrement entre dans le PDF ; enregistrez le document pour le garder dans le fichier. Si vous envoyez ce PDF, l’enregistrement part avec lui.',
+  homeHelpStudyBody8:
+    'Touchez [⋯] > [Écouter l’enregistrement] pour l’écouter. Ce que vous avez écrit plus tard reste pâle jusqu’à son moment. Touchez un trait pour écouter juste avant l’instant où vous l’avez écrit. Pendant l’écoute, ouvrez [⋯] > [Enregistrements] pour renommer ou supprimer un enregistrement.',
+  homeHelpStudyBody9:
+    'Sélectionnez votre écriture avec [Lasso], puis touchez [En texte] pour la convertir en texte. Corrigez les erreurs, puis touchez [Convertir en zone de texte] ou [Copier seulement le texte]. [Rechercher] cherche à la fois dans le texte du document et dans votre écriture. L’écriture n’est lue que sur cet appareil. Android télécharge une seule fois les données de reconnaissance, à la première utilisation.',
+  homeHelpStudyBody10:
+    'Touchez [⋯] > [Convertir en Word, Excel ou images] pour créer un fichier [Word], [Excel], [Image] ou [Texte] à partir d’un PDF, avec toutes les pages ou seulement celles que vous choisissez. Tout se fait sur cet appareil et l’original reste intact. Les pages complexes peuvent avoir un aspect différent. L’écriture, les surlignages, les zones de texte, les images ajoutées, etc. n’apparaissent pas dans les pages reprises sous forme de texte. Le texte caché sous un ruban y est lisible. Pour les garder, choisissez [Image].',
+  homeHelpStudyBody11:
+    'Sur un écran large, comme celui d’une tablette, [⋯] > [Côte à côte] ouvre une autre page du même document à côté. Dans le volet [Référence], on peut seulement faire défiler, zoomer et ouvrir les liens, pas écrire ni modifier. Il s’ouvre aussi pendant la modification : vous pouvez regarder une page et écrire sur l’autre. [Échanger les pages] échange les pages affichées des deux côtés.',
 
   homeHelpScanTextTitle: 'Texte des PDF numérisés',
   homeHelpScanTextBody1:

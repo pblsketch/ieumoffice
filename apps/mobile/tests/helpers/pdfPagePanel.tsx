@@ -29,6 +29,8 @@ export const ko = (key: MobileStringKey, params?: Record<string, string | number
 export const PANEL_W = 160
 const AI_W = 360
 export const VIEW_H = 700
+/** A bar under the pages that a test shows as `data-testid="test-bar"`. */
+export const BAR_H = 64
 export const ROW_H = 220
 
 // ── PDF.js renders ──────────────────────────────────────────────────────────
@@ -210,7 +212,7 @@ export async function resizeTo(width: number) {
 function sizeOf(el: Element): { width: number; height: number } {
   const beside = (panel() ? PANEL_W : 0) + (q('tablet-ai-dock') ? AI_W : 0)
   if (el.classList.contains('m-pdf-scroll')) {
-    return { width: window.innerWidth - beside, height: VIEW_H }
+    return { width: window.innerWidth - beside, height: VIEW_H - (q('test-bar') ? BAR_H : 0) }
   }
   // the handwriting row, with its edges and [⋯] beside the tools
   if (el.classList.contains('m-pdf-ink-dock')) {
@@ -244,7 +246,7 @@ function fakeLayout() {
   ) {
     // as a browser: no further than the pages reach
     const pages = this.querySelector<HTMLElement>(':scope > .m-pdf-pages')
-    const end = pages ? Math.max(0, parseFloat(pages.style.height) - VIEW_H) : Infinity
+    const end = pages ? Math.max(0, parseFloat(pages.style.height) - sizeOf(this).height) : Infinity
     tops.set(this, Math.max(0, Math.min(value, end)))
   })
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {

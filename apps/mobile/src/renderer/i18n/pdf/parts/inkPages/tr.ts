@@ -38,6 +38,4 @@ export const tr = {
   pdfInkPagesPaperBlank: 'Boş',
   pdfInkPagesPaperLined: 'Çizgili',
   pdfInkPagesPaperGrid: 'Kareli',
-  pdfInkPagesNoteWhere: '{n}. sayfanın arkasına aynı boyutta bir sayfa ekler.',
-  pdfInkPagesNoteInsert: 'Ekle',
 } as const satisfies Record<keyof typeof zh, string>

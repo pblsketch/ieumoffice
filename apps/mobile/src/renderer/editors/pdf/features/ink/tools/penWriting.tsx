@@ -3,6 +3,8 @@
 // width, tremor smoothing at the pen menu's strength, a tap leaves a dot, and a stroke held still
 // at its end snaps to a shape while "shape snap" is on. A shape picked with the bar's [Shapes] is
 // drawn once by the shape layer (features/draw/DrawPageLayer.tsx), then the pen writes again.
+import { useEffect, useState } from 'react'
+import { TOAST_MS } from '../../../../../components/Toast'
 import type { PdfFeatureContext } from '../../../edit/types'
 import { useInkWriting } from '../layer/useInkWriting'
 import type { InkToolChrome, InkToolModule } from '../types'
@@ -22,7 +24,29 @@ function takeFirstHint(): boolean {
   }
 }
 
+const FIRST_HINT_TOAST = 'pdfPenFirstHint'
+
+/** The notice waits while a window of the bar is open, which it would lie on. */
+function useFirstHint({ services, t, ink }: PdfFeatureContext): () => void {
+  const [due, setDue] = useState(false)
+  const shown = due && !ink.barWindow
+  const message = t('pdfDrawFirstHint')
+  useEffect(() => {
+    if (!shown) return
+    services.showToast({ message, id: FIRST_HINT_TOAST })
+    const read = setTimeout(() => setDue(false), TOAST_MS)
+    return () => {
+      clearTimeout(read)
+      services.dismissToast(FIRST_HINT_TOAST)
+    }
+  }, [shown, services, message])
+  return () => {
+    if (takeFirstHint()) setDue(true)
+  }
+}
+
 function usePenWriting(ctx: PdfFeatureContext): InkToolChrome {
+  const showFirstHint = useFirstHint(ctx)
   const on = ctx.editing && ctx.activeTool === 'pen'
   const { preset, shape, settings } = ctx.ink
   const writing = useInkWriting(ctx, {
@@ -36,7 +60,7 @@ function usePenWriting(ctx: PdfFeatureContext): InkToolChrome {
     legacyDraw:
       on && shape !== null ? { tool: shape, color: preset.color, width: preset.width } : undefined,
     onToolPress: (active) => {
-      if (active && takeFirstHint()) ctx.services.showToast(ctx.t('pdfDrawFirstHint'))
+      if (active) showFirstHint()
     },
   }
 }

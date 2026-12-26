@@ -57,30 +57,3 @@ export function IconScopeAll(props: IconProps) {
     </SvgIcon>
   )
 }
-
-/** Note paper samples: an empty sheet, a ruled sheet and a squared sheet (no text). */
-export function IconPaperBlank(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M6 3h12v18H6z" />
-    </SvgIcon>
-  )
-}
-
-export function IconPaperLined(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M6 3h12v18H6z" />
-      <path d="M8.5 8h7M8.5 12h7M8.5 16h7" />
-    </SvgIcon>
-  )
-}
-
-export function IconPaperGrid(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M6 3h12v18H6z" />
-      <path d="M6 9h12M6 15h12M10 3v18M14 3v18" />
-    </SvgIcon>
-  )
-}

@@ -96,8 +96,11 @@ export interface EditorQuickActionItem {
   readonly visible?: boolean
   /** A view tool or [⋯] row for windows from 840px ('wide') or below ('narrow') only. */
   readonly only?: 'wide' | 'narrow'
-  /** Section placement inside the [⋯] More sheet (defaults to 'document'). */
-  readonly section?: 'file' | 'document'
+  /**
+   * Section placement inside the [⋯] More sheet (defaults to 'document'). Once a row is in 'find'
+   * or 'read', the sheet goes "Go to / Reading / Document" before the file's own section.
+   */
+  readonly section?: 'find' | 'read' | 'file' | 'document'
 }
 
 /** One quick action inside a paired row in the [⋯] More sheet. */
@@ -217,6 +220,11 @@ export interface EditorShellProps {
   readonly morePairs?: readonly EditorMorePair[]
   /** View-mode tools of the document area (page/flow switch, text size, fit width). */
   readonly viewTools?: readonly EditorQuickActionItem[]
+  /**
+   * View mode: a bar under the document (an EditBar, or one with its bottom inset), in place of
+   * the floating tools.
+   */
+  readonly viewBar?: ReactNode
   /** Docked beside the document; it steps aside while the AI panel needs its room. */
   readonly startPanel?: EditorStartPanel
   /** Enables the edit-mode keyboard lock toggle; defaults to true for text-centric formats. */
@@ -366,6 +374,7 @@ export function EditorShell({
   moreItems = [],
   morePairs = [],
   viewTools = [],
+  viewBar,
   startPanel,
   keyboardLockable,
   aiPanelContent,
@@ -499,10 +508,10 @@ export function EditorShell({
     }
   }, [isEdit, keyboardLocked])
 
-  // Back order (design system 5.11): sheets close first (they register later),
-  // then edit mode ends, then the editor screen closes.
-  useBackLayer(true, onBack)
-  useBackLayer(isEdit, onExitEdit)
+  // Back order (design system 5.11): sheets close first, also one that was open before edit mode
+  // began or opened with it, then edit mode ends, then the editor screen closes.
+  const screenLayer = useBackLayer(true, onBack)
+  useBackLayer(isEdit, onExitEdit, screenLayer)
 
   // below 1200px the AI panel leaves no room for a second one beside the document
   const startAside = aiEnabled && aiOpen && windowClass !== 'large'
@@ -559,10 +568,24 @@ export function EditorShell({
 
   // Split [⋯] More sheet into Document tools and File actions.
   const shownMoreItems = moreItems.filter((item) => item.only !== otherWidth)
-  const docMoreItems = shownMoreItems.filter((item) => item.section !== 'file')
+  const docMoreItems = shownMoreItems.filter((item) => (item.section ?? 'document') === 'document')
   const fileMoreItems = shownMoreItems.filter((item) => item.section === 'file')
   const docMorePairs = morePairs.filter((pair) => pair.section !== 'file')
   const fileMorePairs = morePairs.filter((pair) => pair.section === 'file')
+  const waySections = (
+    [
+      ['find', t('pdfLookGroupFind')],
+      ['read', t('pdfLookGroupRead')],
+    ] as const
+  )
+    .map(([id, title]) => ({
+      id,
+      title,
+      items: shownMoreItems.filter((item) => item.section === id),
+    }))
+    .filter(({ items }) => items.length > 0)
+  const docSectionTitle =
+    waySections.length > 0 ? t('pdfLookGroupDocument') : t('moreSectionDocument')
   const hasDocSection = docMorePairs.length > 0 || docMoreItems.length > 0 || isHwpFamily
 
   const saveLabel =
@@ -747,6 +770,7 @@ export function EditorShell({
     shortLabel: item.shortLabel,
     icon: item.icon ?? actionIcon(item.id, 'l'),
     showLabel: item.showLabel,
+    pressed: item.pressed,
     onPress: item.onPress,
     testId: viewToolTestId(item),
   }))
@@ -845,6 +869,7 @@ export function EditorShell({
                   key={item.id}
                   label={item.label}
                   icon={item.icon ?? actionIcon(item.id)}
+                  pressed={item.pressed}
                   onClick={item.onPress}
                   data-testid={viewToolTestId(item)}
                 />
@@ -934,7 +959,7 @@ export function EditorShell({
             {(visibility) => (
               <FloatingRow wide={isTablet} visibility={visibility}>
                 {children}
-                {!isTablet && !isEdit && (
+                {!isTablet && !isEdit && !viewBar && (
                   <FloatingTools
                     label={t('viewToolsGroup')}
                     items={floatingTools.filter((item) => !away.has(item.id))}
@@ -944,6 +969,7 @@ export function EditorShell({
               </FloatingRow>
             )}
           </FloatingVisibilityProvider>
+          {!isEdit && viewBar}
         </section>
 
         {/* after the document in reading order, before it on screen (shell.css) */}
@@ -1062,18 +1088,29 @@ export function EditorShell({
         testId="editor-more-sheet"
       >
         <div className="mobile-menu-stack">
+          {waySections.map(({ id, title, items }) => (
+            <section
+              key={id}
+              className="mobile-menu-section"
+              aria-label={title}
+              data-testid={`more-section-${id}`}
+            >
+              <h3 className="mobile-menu-section-title">{title}</h3>
+              <ActionList items={items.map(moreRow)} />
+            </section>
+          ))}
           {hasDocSection && (
             <section
               className="mobile-menu-section"
-              aria-label={t('moreSectionDocument')}
+              aria-label={docSectionTitle}
               data-testid="more-section-document"
             >
-              <h3 className="mobile-menu-section-title">{t('moreSectionDocument')}</h3>
+              <h3 className="mobile-menu-section-title">{docSectionTitle}</h3>
               {docMorePairs.map(renderMorePair)}
               <ActionList items={docRows} />
             </section>
           )}
-          {hasDocSection && <hr className="mobile-menu-divider" />}
+          {(hasDocSection || waySections.length > 0) && <hr className="mobile-menu-divider" />}
           <section
             className="mobile-menu-section"
             aria-label={t('moreSectionFile')}

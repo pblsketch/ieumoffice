@@ -9,6 +9,7 @@ import { deflateSync } from 'node:zlib'
 import { PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib'
 import type { SavePdfRequest } from '../../../pdf/src/shared/ipc'
 import type { ParityCase } from './cases'
+import { STUDY_CASES, STUDY_VALUES, buildStudySamples } from './study-samples'
 
 const PC_FIXTURES = resolve(__dirname, '../../../pdf/tests/fixtures')
 /** Password of the qpdf-made fixtures (apps/pdf/tests/pdf-crypt-real.test.ts) */
@@ -204,6 +205,7 @@ export const NEW_FORMAT_CASES: readonly string[] = [
   'ink tools: margins and note pages',
   'ink tools: rewrite and move saved annotations',
   'has edits: margin only',
+  ...STUDY_CASES,
 ]
 
 export interface Samples {
@@ -626,7 +628,8 @@ export async function buildSamples(): Promise<Samples> {
       request: request({ pageMargins: [{ pageIndex: 0, side: 'right', amount: 10 }] }),
     },
   ]
-  return { files, cases }
+  const study = await buildStudySamples(base, png, request)
+  return { files: { ...files, ...study.files }, cases: [...cases, ...study.cases] }
 }
 
 /** Cases whose answer must be false/true regardless of the PC run (spec 2.3) */
@@ -657,4 +660,5 @@ export const EXPECTED_VALUES: Readonly<Record<string, unknown>> = {
   'can draw: Hanja': false,
   'can draw: circled digit': false,
   'edit fonts': ['arial', 'times', 'courier'],
+  ...STUDY_VALUES,
 }

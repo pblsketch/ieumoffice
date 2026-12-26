@@ -9,10 +9,16 @@
  * mapped to PDF user space through the page geometry, rotation included. The save
  * code runs without the engine and writes these values as they come.
  */
-import { simplifyStroke, smoothStroke, straightLine, strokeOutline } from '@genoffice/ink-engine'
+import {
+  outlineFromWidths,
+  simplifyStroke,
+  smoothStroke,
+  straightLine,
+  strokeOutline,
+} from '@genoffice/ink-engine'
 import { viewToPdf } from '../annotations'
 import type { PageGeom } from '../annotations'
-import type { DrawingInput, InkTool } from '../../shared/ipc'
+import { isVaryingPen, type DrawingInput, type InkTool } from '../../shared/ipc'
 
 export type InkDrawing = Extract<DrawingInput, { kind: 'ink' }>
 
@@ -73,7 +79,7 @@ export interface StrokeRequest {
   geom: PageGeom
   /** Current zoom (CSS pixels per view unit), for the smoother's pixel tuning */
   scale: number
-  /** The input reported pressure (fountain pen only uses it) */
+  /** The input reported pressure (only the pens whose width varies use it) */
   usePressure: boolean
   /** Make the stroke one straight line (a held highlighter stroke) */
   straight?: boolean
@@ -121,7 +127,7 @@ export function buildInkStroke(r: StrokeRequest): InkDrawing | null {
     paths: [path],
     tool: r.tool,
   }
-  if (r.tool === 'fountain') {
+  if (isVaryingPen(r.tool)) {
     // the outline is computed where the stroke was drawn (view space, the page's
     // user unit applied) and mapped point by point, so a rotated page keeps it
     const { polygon, widths } = strokeOutline(xyp, pen)
@@ -131,9 +137,33 @@ export function buildInkStroke(r: StrokeRequest): InkDrawing | null {
   return drawing
 }
 
+/** The engine's outline of a path whose width at each point is known */
+function polygonOf(
+  path: readonly number[],
+  widths: readonly number[],
+  width: number,
+  tool: InkTool,
+): ArrayLike<number> {
+  if (tool === 'brush') {
+    // a brush is wider than its own width when pressed and thin at its ends: no pressure of the
+    // curve below gives that, so the widths go in as they are
+    return outlineFromWidths(
+      path,
+      Array.from({ length: path.length >> 1 }, (_, j) => widths[j] ?? width),
+    )
+  }
+  const xyp: number[] = []
+  for (let i = 0, j = 0; i + 1 < path.length; i += 2, j++) {
+    const w = widths[j] ?? width
+    const pressure = Math.min(1, Math.max(0.05, (w / width - 0.4) / 0.6))
+    xyp.push(path[i]!, path[i + 1]!, pressure)
+  }
+  return strokeOutline(xyp, { width, tool: 'fountain', usePressure: true }).polygon
+}
+
 /**
- * The fountain outline of a saved path, rebuilt from its per-point widths (a rewrite
- * of this app's fountain group keeps the pressure look). Widths come back as the
+ * The outline of a saved fountain or brush path, rebuilt from its per-point widths (a rewrite
+ * of this app's ink keeps the pressure look). The fountain pen's widths come back as the
  * pressure that gives them on the engine's pressure curve; all in PDF space. The outline
  * runs the way a stroke just written does: a group of both can be filled as one path.
  */
@@ -141,15 +171,10 @@ export function inkOutlineFromWidths(
   path: readonly number[],
   widths: readonly number[],
   width: number,
+  tool: InkTool = 'fountain',
 ): number[] {
-  const xyp: number[] = []
-  for (let i = 0, j = 0; i + 1 < path.length; i += 2, j++) {
-    const w = widths[j] ?? width
-    const pressure = Math.min(1, Math.max(0.05, (w / width - 0.4) / 0.6))
-    xyp.push(path[i]!, path[i + 1]!, pressure)
-  }
-  if (xyp.length === 0) return []
-  const { polygon } = strokeOutline(xyp, { width, tool: 'fountain', usePressure: true })
+  if (path.length < 2) return []
+  const polygon = polygonOf(path, widths, width, tool)
   // `buildInkStroke` mirrors the engine's outline (view y down, PDF y up); this one is not
   const outline: number[] = []
   for (let i = polygon.length - 2; i >= 0; i -= 2) outline.push(polygon[i]!, polygon[i + 1]!)

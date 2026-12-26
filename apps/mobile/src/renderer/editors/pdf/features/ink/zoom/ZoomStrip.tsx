@@ -36,6 +36,10 @@ import { IconInkEraser } from '../icons'
 import { InkPageCanvas, InkWriteLayer, type InkStrokeItem, type WrittenStroke } from '../layer'
 import type { InkPenStyle } from '../layer'
 import { InkKindIcon, inkWidthSamplePx, presetLabel } from '../PresetWindow'
+import type { PictureItem } from '../picture/pictureModel'
+import { PictureViews, type PictureViewsProps } from '../picture/PictureViews'
+import type { LiftedTape } from '../tape/tapeModel'
+import { TapeStrips } from '../tape/TapeStrips'
 import type { InkPreset } from '../types'
 import { ZoomPicture } from './ZoomPicture'
 import type { ZoomBox, ZoomSize } from './zoomModel'
@@ -87,6 +91,10 @@ export interface ZoomStripView {
   readonly textBoxes: TextPageLayerProps['boxes']
   readonly signatures: readonly PlacedSignature[]
   readonly painted: readonly InkStrokeItem[]
+  readonly pictures: readonly PictureItem[]
+  readonly pictureOf: PictureViewsProps['sourceOf']
+  readonly tapes: readonly InkStrokeItem[]
+  readonly liftedTape: LiftedTape
   readonly drawings: readonly LocalDrawing[]
   readonly pen: InkPenStyle
   readonly smoothing: SmoothingStrength
@@ -94,6 +102,7 @@ export interface ZoomStripView {
   readonly fingerDraws: boolean
   readonly router: PenInputRouter
   readonly onStroke: (pageIndex: number, stroke: WrittenStroke) => void
+  readonly stamp?: () => WrittenStroke['recorded'] | null
   readonly onEngineFailed: () => void
   readonly eraser: InkEraser
   readonly eraserOptions: EraserOptions
@@ -262,6 +271,7 @@ export function ZoomStrip(props: ZoomStripProps) {
         {view.pendingPage ? (
           <PdfNotePaper
             paper={view.pendingPage.paper}
+            paperStyle={view.pendingPage.paperStyle}
             geom={page.geom}
             scale={page.scale}
             width={page.width}
@@ -280,6 +290,7 @@ export function ZoomStrip(props: ZoomStripProps) {
             hiddenAnnotIds={view.hiddenAnnotIds}
           />
         )}
+        <PictureViews page={page} items={view.pictures} sourceOf={view.pictureOf} />
         <PendingEdits t={t} view={view} />
         <span className="m-pdf-zoom-baseline" aria-hidden="true" />
         <span className="m-pdf-zoom-advance" aria-hidden="true" style={{ left: advanceAt }} />
@@ -305,6 +316,7 @@ export function ZoomStrip(props: ZoomStripProps) {
             onErase={nothing}
           />
         )}
+        <TapeStrips page={page} strips={view.tapes} lifted={view.liftedTape} t={t} />
         {tool === 'pen' ? (
           <InkWriteLayer
             page={page}
@@ -315,6 +327,7 @@ export function ZoomStrip(props: ZoomStripProps) {
             fingerDraws={view.fingerDraws}
             router={view.router}
             onStroke={view.onStroke}
+            stamp={view.stamp}
             onEngineFailed={view.onEngineFailed}
             eraser={view.eraser}
           />
