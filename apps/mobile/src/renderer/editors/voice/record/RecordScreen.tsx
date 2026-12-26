@@ -179,6 +179,7 @@ export function RecordScreen({
               stands ? <IconVoiceMic size={iconPx('m')} /> : <IconVoicePause size={iconPx('m')} />
             }
             disabled={busy}
+            onMouseDown={leaveCaret}
             onClick={() => void order({ type: stands ? 'resume' : 'pause' })}
             data-testid="voice-pause"
           >

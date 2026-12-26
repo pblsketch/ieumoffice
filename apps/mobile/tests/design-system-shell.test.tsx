@@ -99,6 +99,23 @@ describe('toast', () => {
     expect(onPress).toHaveBeenCalledTimes(1)
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
+
+  it('lets the next one go after a button of the last was pressed', () => {
+    vi.useFakeTimers()
+    const onDismiss = vi.fn()
+    const action = { label: '되돌리기', onPress: () => undefined }
+    const { el, rerender } = render(
+      <ToastHost toast={{ message: '지웠습니다.', key: 1, action }} onDismiss={onDismiss} />,
+    )
+    // a tap leaves the focus on the button, which goes away with it
+    act(() => el.querySelector<HTMLButtonElement>('.mobile-toast-action')!.focus())
+    act(() => vi.advanceTimersByTime(TOAST_ACTION_MS * 2))
+    expect(onDismiss).not.toHaveBeenCalled()
+    rerender(<ToastHost toast={null} onDismiss={onDismiss} />)
+    rerender(<ToastHost toast={{ message: '저장했습니다.', key: 2 }} onDismiss={onDismiss} />)
+    act(() => vi.advanceTimersByTime(TOAST_MS))
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
 })
 
 function shellProps(overrides: Partial<EditorShellProps>): EditorShellProps {

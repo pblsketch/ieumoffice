@@ -3,18 +3,18 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { IconChevronRight } from '../../../components/MobileIcons'
 import { Sheet } from '../../../components/Sheet'
 import { Button, iconPx, ListRow, SettingsGroup } from '../../../ds'
-import type { HomeHost } from '../../../home/homeHost'
 import { useMobileLocale } from '../../../i18n'
+import { formatBytes } from '../../../settings/sections/homeSettingsModel'
 import { SettingsConfirm } from '../../../settings/sections/SettingsConfirm'
 import { useAppInfo } from '../../../settings/sections/settingsHooks'
-import { sizeText } from '../format'
 import { voiceService } from '../host/service'
+import type { VoiceSettingsProps } from './SettingsVoiceNotes'
 import '../voice.css'
 
 /** The build puts it there (`config/tracks/voice.ts`). */
 const LICENSES = './licenses/voice-notes.txt'
 
-export default function VoiceSettings({ host }: { readonly host: HomeHost }) {
+export default function VoiceSettings({ host, onBytes }: VoiceSettingsProps) {
   const { lang, t } = useMobileLocale()
   const { board, bridge } = voiceService(host.client.transport)
   const engine = useSyncExternalStore(board.subscribe, board.getState, board.getState)
@@ -25,6 +25,7 @@ export default function VoiceSettings({ host }: { readonly host: HomeHost }) {
   useEffect(() => void board.look(), [board])
 
   const { have } = engine.models
+  useEffect(() => onBytes?.(have), [have, onBytes])
   const remove = async () => {
     setBusy(true)
     try {
@@ -52,7 +53,7 @@ export default function VoiceSettings({ host }: { readonly host: HomeHost }) {
         <ListRow
           variant="settings"
           title={t('voiceSetModels')}
-          subtitle={have > 0 ? sizeText(have, lang) : t('voiceSetModelsNone')}
+          subtitle={have > 0 ? formatBytes(have, lang) : t('voiceSetModelsNone')}
           trailing={
             have > 0 ? (
               <Button variant="ghost" onClick={() => setAsking(true)}>

@@ -125,8 +125,10 @@ export function SettingsContent({
 
   const [storageBytes, setStorageBytes] = useState<number | null>(null)
   const [aiResultBytes, setAiResultBytes] = useState<number | null>(null)
+  const [voiceModelBytes, setVoiceModelBytes] = useState(0)
   const [folderCount, setFolderCount] = useState<number | null>(null)
-  const usedBytes = storageBytes === null ? null : storageBytes + (aiResultBytes ?? 0)
+  const usedBytes =
+    storageBytes === null ? null : storageBytes + (aiResultBytes ?? 0) + voiceModelBytes
 
   // ── Where the reader stands after a page change ──
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -252,6 +254,7 @@ export function SettingsContent({
               usedBytes={usedBytes}
               onUsage={setStorageBytes}
               onAiResults={setAiResultBytes}
+              onVoiceModels={setVoiceModelBytes}
               onOpenBackups={() => open('backups')}
             />,
           )}
