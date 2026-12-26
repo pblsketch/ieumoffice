@@ -88,6 +88,7 @@
 - 동사마다 받는 옵션이 정해져 있다. 다른 동사의 옵션을 주면 종료 코드 1, `unknown_option`.
 - 변환·구조화 글·번역은 보관소에 있는 AI 읽기 결과를 그 페이지 대신 쓴다. 변환 결과의 `detail.ai_read_pages`가 그 페이지들이다.
 - 고른 페이지가 모두 글자를 읽을 수 없는 그림이면 변환은 페이지 그림으로 끝나고 경고 `pages_as_images`가 붙는다.
+- 쪽 목록에는 있는데 파일에 없는 쪽이 있으면 그 쪽을 빼고 바꾸고, 종료 코드는 0이다. md·epub에는 경고 `pages_missing`이 붙고, 글에 든 쪽 번호는 `2, 61-100`처럼 묶는다. md의 `detail.warnings`에는 쪽마다 `{ kind: "pageLost", page, message }`도 온다. docx·xlsx·pptx에는 경고 코드가 없고 `detail.warnings`에 `page 2: missing from the file, left out` 같은 글이 온다. xlsx는 그 쪽의 시트에 안내 줄을 남긴다. `pdf read --structured`는 그 쪽의 글을 `[page 2 is missing from the PDF file; it has no content]`로 준다. 남은 쪽이 하나도 없으면 전처럼 읽지 못하는 PDF로 끝난다(md·epub은 종료 코드 2, `unsupported`, docx·xlsx·pptx는 3).
 - **보관소**: 앱과 같은 데이터 폴더의 `pdf-store`다(`GENOFFICE_USER_DATA`로 바꿀 수 있다). 앱과 명령어가 같은 문서를 동시에 다뤄도 항목 단위로 원자적으로 쓴다.
 
 **성공 `detail`**

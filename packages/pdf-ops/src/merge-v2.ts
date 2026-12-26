@@ -13,6 +13,7 @@ import {
   PDFRef,
   PDFString,
 } from 'pdf-lib'
+import { pageSeats, pagesThere } from './page-seats'
 
 export interface MergeV2Input {
   bytes: Uint8Array
@@ -57,6 +58,7 @@ function resolveOutlinePageIndex(
   srcDoc: PDFDocument,
   item: PDFDict,
   pageRefToIndex: Map<string, number>,
+  seats: readonly (number | null)[],
 ): number {
   let dest: unknown = item.get(PDFName.of('Dest'))
   if (!dest) {
@@ -72,7 +74,7 @@ function resolveOutlinePageIndex(
   if (resolved instanceof PDFArray && resolved.size() > 0) {
     const first = resolved.get(0)
     if (first instanceof PDFRef) return pageRefToIndex.get(first.toString()) ?? -1
-    if (first instanceof PDFNumber) return first.asNumber()
+    if (first instanceof PDFNumber) return seats[first.asNumber()] ?? -1
   }
   return -1
 }
@@ -87,6 +89,7 @@ function extractMappedOutlines(
 
   const pageRefToIndex = new Map<string, number>()
   const pages = srcDoc.getPages()
+  const seats = pageSeats(srcDoc)
   for (let i = 0; i < pages.length; i++) {
     pageRefToIndex.set(pages[i]!.ref.toString(), i)
   }
@@ -102,7 +105,7 @@ function extractMappedOutlines(
       const dict = srcDoc.context.lookup(cur)
       if (!(dict instanceof PDFDict)) break
       const title = decodeOutlineTitle(dict.lookup(PDFName.of('Title'))).trim()
-      const srcIdx = resolveOutlinePageIndex(srcDoc, dict, pageRefToIndex)
+      const srcIdx = resolveOutlinePageIndex(srcDoc, dict, pageRefToIndex, seats)
       const mergedIdx = sourceIndexToMerged.get(srcIdx)
       const children = walkSiblings(dict.get(PDFName.of('First')))
       if (title && mergedIdx !== undefined) {
@@ -204,16 +207,18 @@ export async function mergePdfV2Bytes(
 
   for (const input of inputs) {
     const src = await PDFDocument.load(input.bytes, { updateMetadata: false })
-    const count = src.getPageCount()
-    const indices =
+    const seats = pageSeats(src)
+    const count = seats.length
+    const chosen =
       input.pages && input.pages.length > 0
         ? input.pages
         : Array.from({ length: count }, (_, i) => i)
-    for (const idx of indices) {
+    for (const idx of chosen) {
       if (!Number.isInteger(idx) || idx < 0 || idx >= count) {
         throw new Error(`page index out of range: ${idx}`)
       }
     }
+    const indices = pagesThere(seats, chosen)
     const startMerged = mergedCursor
     const sourceToMerged = new Map<number, number>()
     const copied = await out.copyPages(src, indices)
