@@ -555,6 +555,108 @@ function fragmentAround(node: Node | null | undefined, root: HTMLElement): HTMLE
   return null
 }
 
+/** What holds text in its line in the box it was laid out in, and is nothing of its own */
+const LAYOUT_STYLES = [
+  'line-height',
+  'margin-top',
+  'margin-block-start',
+  'position',
+  'left',
+  'top',
+] as const
+
+/**
+ * The numbers the runs and the paragraphs of `root` trace back by hold in it alone, as it is now:
+ * each is given the name of that, for when it is pasted elsewhere.
+ */
+export function nameTraces(root: HTMLElement, id: string): void {
+  let hash = 5381
+  for (const ch of id + root.innerHTML) hash = (hash * 33) ^ ch.codePointAt(0)!
+  root.dataset.traces = (hash >>> 0).toString(36)
+  for (const el of root.querySelectorAll<HTMLElement>('[data-src-para],[data-src-run]'))
+    el.dataset.traces = root.dataset.traces
+}
+
+/**
+ * What a selection is copied as. Chromium copies every size in the pixels it is drawn at here, and
+ * what holds the text in its lines along with it. So it is the editor's own elements without the
+ * latter and with their sizes in points: the content of one paragraph as it stands, several as
+ * paragraphs of their own.
+ */
+export function selectionMarkup(root: HTMLElement): { html: string; text: string } | null {
+  const sel = window.getSelection()
+  const range = sel?.rangeCount ? sel.getRangeAt(0) : null
+  if (!range || range.collapsed || !root.contains(range.commonAncestorContainer)) return null
+  const holder = document.createElement('div')
+  holder.appendChild(range.cloneContents())
+  // text from inside a run comes without it
+  const inside = range.commonAncestorContainer
+  let at = inside instanceof HTMLElement ? inside : inside.parentElement!
+  for (; at !== root && at.tagName !== 'DIV'; at = at.parentElement!) {
+    const around = at.cloneNode() as HTMLElement
+    around.append(...holder.childNodes)
+    holder.append(around)
+  }
+  // and text typed where there was none has the look of the box
+  for (const line of [holder, ...holder.querySelectorAll('div')])
+    for (const node of [...line.childNodes]) {
+      const own = '[data-src-run]'
+      if (node instanceof HTMLElement && (node.matches(`div,${own}`) || node.querySelector(own)))
+        continue
+      const span = document.createElement('span')
+      const { color, fontFamily, fontSize } = root.style
+      Object.assign(span.style, { color, fontFamily, fontSize })
+      node.replaceWith(span)
+      span.append(node)
+    }
+  const paragraphs = [...holder.querySelectorAll<HTMLElement>('div')]
+  if (paragraphs.length === 1) paragraphs[0]!.replaceWith(...paragraphs[0]!.childNodes)
+  const norm = parseFloat(root.dataset.norm ?? '') || 1
+  for (const el of holder.querySelectorAll<HTMLElement>('[style]')) {
+    releaseFragment(el)
+    LAYOUT_STYLES.forEach((name) => el.style.removeProperty(name))
+    const { fontSize, verticalAlign } = el.style
+    if (!fontSize) continue
+    // raised text is drawn at two thirds of the size it has
+    const raised = el.dataset.shownSize === fontSize && /^su[bp]/.test(verticalAlign)
+    el.style.fontSize = `${pxToPt(parseFloat(fontSize) * (raised ? 1.5 : 1), norm)}pt`
+    // runs of spaces, and the breaks in a paragraph
+    el.style.whiteSpace = 'pre-wrap'
+  }
+  const text =
+    paragraphs.length > 1
+      ? [...holder.childNodes].map((node) => node.textContent).join('\n')
+      : (holder.textContent ?? '')
+  return { html: holder.innerHTML, text }
+}
+
+function copyText(e: React.ClipboardEvent<HTMLElement>): boolean {
+  const picked = selectionMarkup(e.currentTarget)
+  if (!picked) return false
+  e.preventDefault()
+  e.clipboardData.setData('text/html', picked.html)
+  e.clipboardData.setData('text/plain', picked.text)
+  return true
+}
+
+/**
+ * Takes in what was pasted. Text of another box traces to nothing here: it is text of its own, of the
+ * size it has there. Sizes come in points (selectionMarkup, and other programs).
+ */
+export function adoptPasted(root: HTMLElement): void {
+  for (const el of root.querySelectorAll<HTMLElement>('[data-traces]')) {
+    if (el.dataset.traces === root.dataset.traces) {
+      if (el.style.fontSize.endsWith('pt')) el.style.fontSize = el.dataset.shownSize ?? ''
+    } else
+      for (const key of ['traces', 'srcRun', 'runPara', 'srcPara', 'shownSize'] as const)
+        delete el.dataset[key]
+  }
+  const norm = parseFloat(root.dataset.norm ?? '') || 1
+  for (const el of root.querySelectorAll<HTMLElement>('[style*="font-size"]'))
+    if (el.style.fontSize.endsWith('pt'))
+      el.style.fontSize = `${(parseFloat(el.style.fontSize) * 96 * norm) / 72}px`
+}
+
 /** Release only the fragments an edit touches (the given target ranges plus the current
  * selection; a collapsed caret also frees its neighbor fragments — Backspace/Delete at a
  * fragment edge mutates them). Untouched fragments keep their canvas-measured advances, so
@@ -722,6 +824,7 @@ export function TextEditOverlay({
     if (frameRef.current) {
       pinPieces(frameRef.current, pieces, flow, insets, levelLines, node.text?.lines)
     }
+    nameTraces(div, node.sourceId)
     initialRef.current = JSON.stringify(extractParagraphs(div, norm))
     div.focus()
     const sel = window.getSelection()
@@ -812,7 +915,10 @@ export function TextEditOverlay({
     if (!div) return
     const onBeforeInput = (ev: InputEvent) =>
       releaseFragmentsAtEdit(div, ev.getTargetRanges?.() ?? [])
-    const onInput = () => releaseFragmentsAtEdit(div)
+    const onInput = (ev: Event) => {
+      releaseFragmentsAtEdit(div)
+      if (/^insertFrom(?:Paste|Drop)$/.test((ev as InputEvent).inputType)) adoptPasted(div)
+    }
     div.addEventListener('beforeinput', onBeforeInput)
     div.addEventListener('input', onInput)
     return () => {
@@ -930,6 +1036,10 @@ export function TextEditOverlay({
           const to = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null
           if (to?.closest('[data-keep-edit]')) return
           commit()
+        }}
+        onCopy={(e) => copyText(e)}
+        onCut={(e) => {
+          if (copyText(e)) document.execCommand('delete')
         }}
         onPaste={(e) => {
           if (!onPasteTableGrid) return
