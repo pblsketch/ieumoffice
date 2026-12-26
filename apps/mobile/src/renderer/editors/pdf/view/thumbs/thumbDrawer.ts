@@ -6,7 +6,7 @@
 //
 // A page without unsaved work is one canvas. One with some keeps its bitmap apart, so a stroke
 // more or less is painted without PDF.js.
-import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
+import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
 import {
   hiddenAnnotIdsKey,
   planHiddenAnnotRender,
@@ -28,6 +28,7 @@ import {
 import { filePageOrigin } from '../pageGrowth'
 import { fingersOnPages, subscribePagePresses, writingOnPages } from '../pagePresses'
 import { pagesRendering, subscribePagesRendered } from '../pageRenders'
+import { forgetPage } from '../pageUse'
 import type { PdfPageMarks } from './pageMarks'
 
 /** How long the pages must rest after a press before a preview is drawn. */
@@ -263,8 +264,10 @@ export function createThumbDrawer(): ThumbDrawer {
       drawPaper(canvas, added?.paper, geom, scale * dpr, added?.style)
       return canvas
     }
+    let read: PDFPageProxy | null = null
     try {
       const page = await from.doc.getPage(pageIndex + 1)
+      read = page
       if (drawing !== job) return canvas
       // the file's page does not start at the corner when an unsaved margin is left of or above it
       const [left, top] = filePageOrigin(geom, page.view ?? [0, 0, geom.pw, geom.ph])
@@ -298,11 +301,12 @@ export function createThumbDrawer(): ThumbDrawer {
         }
       }
       await task.promise
-      // a long document would keep what PDF.js read of every page that was ever previewed
-      if (!from.onScreen(pageIndex)) page.cleanup?.()
     } catch {
       // cancelled, or a page PDF.js cannot draw: plain paper
       if (drawing === job) drawPaper(canvas, undefined, geom, scale * dpr)
+    } finally {
+      // a long document would keep what PDF.js read of every page that was ever previewed
+      if (read && !from.onScreen(pageIndex)) forgetPage(read)
     }
     return canvas
   }

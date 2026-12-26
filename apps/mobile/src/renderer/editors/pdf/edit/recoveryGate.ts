@@ -4,16 +4,25 @@
 // this gate decides per call whether a copy is due.
 //
 // PC rules kept: a copy only when the edits changed since the last copy; it waits
-// until input paused about 2 s and no save is writing; about every 30 s at most; a
-// failed write skips the next rounds (back-off) and then tries again — copies are
-// never turned off. When the app goes to the background (PC `flushNow`, the OS
-// ending the session) a due copy is written without waiting for the pause.
+// until input paused about 2 s and no save is writing; about every 30 s at most, and
+// more rarely when a copy takes long (`REST_PER_WRITE`, not a PC rule); a failed write
+// skips the next rounds (back-off) and then tries again — copies are never turned off.
+// When the app goes to the background (PC `flushNow`, the OS ending the session) a due
+// copy is written without waiting for the pause.
 import {
   RECOVERY_COPY_BACKOFF_TICKS,
   RECOVERY_COPY_IDLE_MS,
   RECOVERY_COPY_INTERVAL_MS,
   type RecoveryCopyWrite,
 } from '../../../../../../pdf/src/renderer/recovery/copy-scheduler'
+
+/**
+ * How long to leave between copies for the time one takes. The whole file is made anew for each, so
+ * at 30 s apart the largest would keep the device at it for much of the time somebody writes. What
+ * is written meanwhile is lost with an app that ends at once: a copy of nine seconds comes every
+ * three quarters of a minute.
+ */
+export const REST_PER_WRITE = 4
 
 export interface RecoveryGateOptions {
   readonly now?: () => number
@@ -43,6 +52,7 @@ export function createRecoveryGate(options: RecoveryGateOptions = {}): RecoveryG
   let copied: number | null = null
   let lastInputAt = Number.NEGATIVE_INFINITY
   let lastWriteAt = Number.NEGATIVE_INFINITY
+  let restMs = intervalMs
   let blockedUntil = Number.NEGATIVE_INFINITY
   let writing = false
 
@@ -60,10 +70,11 @@ export function createRecoveryGate(options: RecoveryGateOptions = {}): RecoveryG
       const at = now()
       if (at < blockedUntil) return false
       if (at - lastInputAt < idleMs) return false
-      return at - lastWriteAt >= intervalMs
+      return at - lastWriteAt >= restMs
     },
     async run(write) {
       const at = revision
+      const began = now()
       writing = true
       let result: RecoveryCopyWrite
       try {
@@ -74,6 +85,7 @@ export function createRecoveryGate(options: RecoveryGateOptions = {}): RecoveryG
         writing = false
       }
       lastWriteAt = now()
+      restMs = Math.max(intervalMs, (lastWriteAt - began) * REST_PER_WRITE)
       if (result === 'written') copied = at
       else if (result === 'failed') blockedUntil = lastWriteAt + backoffMs
       return result

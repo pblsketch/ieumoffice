@@ -16,6 +16,7 @@ import { AnnotationMode } from '../../../view/pdfjs'
 import { latestRender } from '../../../view/latestRender'
 import { pageRenderDpr } from '../../../view/PdfPageCanvas'
 import { filePageOrigin } from '../../../view/pageGrowth'
+import { usePageInUse } from '../../../view/pageUse'
 import { usePdfLook } from '../../../view/look/lookPrefs'
 import { pageShowsPhotos, startPhotos } from '../../../view/look/photos'
 
@@ -51,6 +52,7 @@ function clear(holder: HTMLElement): void {
 export function ZoomPicture(props: ZoomPictureProps) {
   const { doc, pageIndex, geom, x, y, zoom, width, height, hiddenAnnotIds } = props
   const holderRef = useRef<HTMLDivElement>(null)
+  const inUse = usePageInUse(doc, pageIndex)
   const hiddenKey = hiddenAnnotIdsKey(hiddenAnnotIds)
   const dark = usePdfLook().paper === 'dark'
   const rotation = normRot(geom.rot)
@@ -75,6 +77,7 @@ export function ZoomPicture(props: ZoomPictureProps) {
       try {
         const page = await doc.getPage(pageIndex + 1)
         if (cancelled) return
+        inUse(page)
         // the file's page does not start at the corner when an unsaved margin is left of or above it
         const [left, top] = filePageOrigin({ pw, ph, rot: rotation, x0, y0, userUnit }, page.view)
         // the page at the strip's zoom, moved so the box's corner is the canvas origin
@@ -142,7 +145,7 @@ export function ZoomPicture(props: ZoomPictureProps) {
       task?.cancel()
       photosTask?.cancel()
     }
-  }, [doc, pageIndex, rotation, pw, ph, x0, y0, userUnit, x, y, zoom, width, height, dark])
+  }, [doc, pageIndex, rotation, pw, ph, x0, y0, userUnit, x, y, zoom, width, height, dark, inUse])
 
   // the picture (and its memory) goes with its page, and when the strip closes
   useEffect(() => {

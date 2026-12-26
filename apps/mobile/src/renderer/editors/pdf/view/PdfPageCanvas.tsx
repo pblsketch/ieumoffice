@@ -2,10 +2,13 @@
 // page is in the render window, release the bitmap once it leaves, and keep the old
 // bitmap on screen until a re-render (zoom) has finished so the page never flashes.
 import { useEffect, useRef } from 'react'
-import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
+import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
 import { latestRender } from './latestRender'
+import { looksLost } from './lostPicture'
 import { removePhotos, startPhotos, PHOTOS_CLASS, type DrawnPicture } from './look/photos'
-import { beginPageRender } from './pageRenders'
+import { writingOnPages } from './pagePresses'
+import { beginInTurn, beginPageRender } from './pageRenders'
+import { usePageInUse } from './pageUse'
 import { AnnotationMode, TextLayer } from './pdfjs'
 import {
   hiddenAnnotIdsKey,
@@ -39,6 +42,8 @@ export interface PdfPageCanvasProps {
   readonly rotationDelta?: number
   /** In the render window: draw; out of it: release the bitmap. */
   readonly rendered: boolean
+  /** Shows now; a page beside those that do is drawn after them. */
+  readonly inView?: boolean
   /**
    * Which annotations PDF.js paints into the bitmap. Viewing paints form fields'
    * appearances (no form layer yet); a task that adds an HTML form layer switches to
@@ -53,6 +58,9 @@ export interface PdfPageCanvasProps {
   /** On dark paper: the photos lie over the turned picture in their own colors. */
   readonly keepPhotos?: boolean
 }
+
+/** A page that shows for this long is looked at, whether its picture came out. */
+const LOOK_AFTER_MS = 400
 
 /** Zero a canvas's backing store: iOS WebKit frees canvas memory only on GC otherwise. */
 function releaseCanvas(canvas: HTMLCanvasElement): void {
@@ -70,6 +78,7 @@ export function PdfPageCanvas({
   scale,
   rotationDelta = 0,
   rendered,
+  inView = true,
   annotationMode = AnnotationMode.ENABLE,
   hiddenAnnotIds,
   keepPhotos = false,
@@ -77,12 +86,18 @@ export function PdfPageCanvas({
   const holderRef = useRef<HTMLDivElement>(null)
   const keepPhotosRef = useRef(keepPhotos)
   keepPhotosRef.current = keepPhotos
+  const inViewRef = useRef(inView)
+  inViewRef.current = inView
+  /** Begins the drawing that waits for its turn. */
+  const beginRef = useRef<(() => void) | null>(null)
   /** The picture on screen, for when its photos are wanted later. */
   const shownRef = useRef<DrawnPicture | null>(null)
+  // not let go for a zoom: a scanned page would be decoded again before it is sharp
+  const inUse = usePageInUse(doc, pageNo, rendered)
   const hiddenKey = hiddenAnnotIdsKey(hiddenAnnotIds)
   /** The list the bitmap should be drawn with; a change of it alone asks for one more render. */
   const wantedKeyRef = useRef(hiddenKey)
-  const redrawRef = useRef<(() => void) | null>(null)
+  const redrawRef = useRef<((again?: boolean) => void) | null>(null)
   // before the render effect: a render that starts in the same commit takes the new list
   useEffect(() => {
     wantedKeyRef.current = hiddenKey
@@ -101,11 +116,24 @@ export function PdfPageCanvas({
     let renderTask: RenderTask | null = null
     let photosTask: RenderTask | null = null
     let endRender: (() => void) | null = null
+    let takeBack: (() => boolean) | null = null
+    let lookTimer: ReturnType<typeof setTimeout> | undefined
+    /** Once for a picture: a page can be plain, or beyond PDF.js. */
+    let retried = false
+
+    /** Draws once more, with nothing of what PDF.js read before: some of it is dead. */
+    const drawAfresh = (page: PDFPageProxy) => {
+      clearTimeout(lookTimer)
+      if (cancelled) return
+      if (page.cleanup?.() === false) lookTimer = setTimeout(drawAfresh, LOOK_AFTER_MS, page)
+      else redrawRef.current?.(true)
+    }
 
     /** Draws the page once without the annotations of `key`, and shows it. */
     const draw = async (key: string) => {
       const page = await doc.getPage(pageNo)
       if (cancelled) return
+      inUse(page)
       const viewport = page.getViewport({ scale, rotation: (page.rotate + rotationDelta) % 360 })
       const dpr = pageRenderDpr(
         viewport.width,
@@ -119,6 +147,10 @@ export function PdfPageCanvas({
       canvas.height = Math.floor(viewport.height * dpr)
       canvas.style.width = `${Math.floor(viewport.width)}px`
       canvas.style.height = `${Math.floor(viewport.height)}px`
+      // the graphics process went down, and the photos with it
+      canvas.addEventListener('contextrestored', () => {
+        if (canvas.isConnected) drawAfresh(page)
+      })
       const plan = await planHiddenAnnotRender(
         doc,
         page,
@@ -141,7 +173,11 @@ export function PdfPageCanvas({
         await renderTask.promise
       } catch {
         releaseCanvas(canvas)
-        return // cancelled
+        if (!cancelled && !retried) {
+          retried = true
+          drawAfresh(page)
+        }
+        return
       }
       if (cancelled) {
         releaseCanvas(canvas)
@@ -169,6 +205,18 @@ export function PdfPageCanvas({
         viewport,
       })
       void textLayer.render().catch(() => {})
+      const { task } = picture
+      const look = () => {
+        if (retried) return
+        // reading the canvas would hold up the stroke
+        if (writingOnPages()) lookTimer = setTimeout(look, LOOK_AFTER_MS)
+        else if (looksLost(task, canvas)) {
+          retried = true
+          drawAfresh(page)
+        }
+      }
+      clearTimeout(lookTimer)
+      lookTimer = setTimeout(look, LOOK_AFTER_MS)
       const late = wait ? null : ((await started?.done) ?? null)
       if (!late) return
       if (cancelled || !keepPhotosRef.current) releaseCanvas(late)
@@ -178,22 +226,45 @@ export function PdfPageCanvas({
     // a page PDF.js cannot draw stays blank; the probe already reported it
     const redraw = latestRender(
       () => wantedKeyRef.current,
-      (key) => {
-        endRender = beginPageRender()
-        return draw(key).finally(endRender)
-      },
+      (key) =>
+        new Promise((resolve, reject) => {
+          const begin = () => {
+            endRender = beginPageRender()
+            draw(key).finally(endRender).then(resolve, reject)
+          }
+          if (inViewRef.current) return begin()
+          const back = (takeBack = beginInTurn(begin))
+          beginRef.current = () => {
+            if (back()) begin()
+          }
+        }),
       () => cancelled,
     )
     redrawRef.current = redraw
     redraw()
     return () => {
       cancelled = true
+      clearTimeout(lookTimer)
       redrawRef.current = null
+      takeBack?.()
       renderTask?.cancel()
       photosTask?.cancel()
       endRender?.()
     }
-  }, [doc, pageNo, scale, rotationDelta, rendered, annotationMode])
+  }, [doc, pageNo, scale, rotationDelta, rendered, annotationMode, inUse])
+
+  useEffect(() => {
+    if (inView) beginRef.current?.()
+  }, [inView])
+
+  // a page flicked past goes from the document at once, without leaving the render window first
+  useEffect(() => {
+    const holder = holderRef.current
+    return () => {
+      shownRef.current = null
+      if (holder) releaseCanvases(holder)
+    }
+  }, [])
 
   // the paper changed under a page already drawn: only its photos come or go
   useEffect(() => {

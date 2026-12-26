@@ -5,13 +5,14 @@
 
 /**
  * Runs `draw` for the wanted key until the wanted key is the drawn one, one at a time. Call the
- * returned function whenever the key may have changed; `stopped` ends it for good.
+ * returned function whenever the key may have changed, or with true to draw once more in any case;
+ * `stopped` ends it for good.
  */
 export function latestRender(
   wanted: () => string,
   draw: (key: string) => Promise<void>,
   stopped: () => boolean,
-): () => void {
+): (again?: boolean) => void {
   let drawing = false
   let drawn: string | null = null
   const run = async () => {
@@ -23,5 +24,8 @@ export function latestRender(
     }
     drawing = false
   }
-  return () => void run()
+  return (again = false) => {
+    if (again) drawn = null
+    void run()
+  }
 }

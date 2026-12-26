@@ -225,8 +225,12 @@ export function useListening(
     let before = times.getMs()
     return times.subscribe(() => {
       const atMs = times.getMs()
-      // going back is the person's doing, as is going to another place: it follows from there
-      if (atMs < before) follows.current = true
+      // going back is the person's doing, as is going to another place: it follows from there, also
+      // to the page it led to last
+      if (atMs < before) {
+        follows.current = true
+        page = null
+      }
       before = atMs
       const written = pageWritten(listened.timed, id, atMs)
       if (written === null || written === page) return

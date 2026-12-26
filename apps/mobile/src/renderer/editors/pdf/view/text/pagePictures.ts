@@ -9,6 +9,7 @@ import {
 import type { FlowBox } from '../../flow'
 import { pdfPageGeom, type PdfOpenedDocument } from '../model'
 import { beginPageRender } from '../pageRenders'
+import { holdPage } from '../pageUse'
 import { MOBILE_MAX_PAGE_RENDER_PIXELS } from '../PdfPageCanvas'
 import { AnnotationMode } from '../pdfjs'
 
@@ -85,9 +86,11 @@ export function drawPagePictures(
     if (!(scale > 0)) return
     const end = beginPageRender()
     const whole = document.createElement('canvas')
+    let letGo: (() => void) | null = null
     try {
       const page = await model.proxy.getPage(pageIndex + 1)
       if (cancelled) return
+      letGo = holdPage(page)
       whole.width = Math.max(1, Math.ceil(width * scale))
       whole.height = Math.max(1, Math.ceil(height * scale))
       const plan = await planHiddenAnnotRender(model.proxy, page, without, AnnotationMode.ENABLE)
@@ -118,6 +121,7 @@ export function drawPagePictures(
     } finally {
       whole.width = 0
       whole.height = 0
+      letGo?.()
       end()
     }
   }

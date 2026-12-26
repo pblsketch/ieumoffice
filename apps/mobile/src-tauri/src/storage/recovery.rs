@@ -1,4 +1,5 @@
 use crate::error::{MobileError, MobileErrorCode, MobileResult};
+use crate::storage::parts::move_file;
 use crate::storage::recent::now_millis;
 use crate::storage::session::MobileDocFormat;
 use serde::{Deserialize, Serialize};
@@ -58,12 +59,38 @@ impl RecoveryStore {
         title: &str,
         bytes: &[u8],
     ) -> MobileResult<RecoveryEntry> {
+        self.put(doc_key, format, title, bytes.len(), |tmp| fs::write(tmp, bytes))
+    }
+
+    /// The copy lies in the file `src` already, which is moved.
+    pub fn write_from_path(
+        &self,
+        doc_key: &str,
+        format: MobileDocFormat,
+        title: &str,
+        src: &Path,
+    ) -> MobileResult<RecoveryEntry> {
+        let size = fs::metadata(src).map(|meta| meta.len() as usize).map_err(|e| {
+            MobileError::with_detail(MobileErrorCode::InternalError, "mobile.recovery.writeFailed", e.to_string())
+        })?;
+        self.put(doc_key, format, title, size, |tmp| move_file(src, tmp))
+    }
+
+    /// Fills a temporary file and gives it the copy's name: the copy before it stays until then.
+    fn put(
+        &self,
+        doc_key: &str,
+        format: MobileDocFormat,
+        title: &str,
+        size_bytes: usize,
+        fill: impl FnOnce(&Path) -> std::io::Result<()>,
+    ) -> MobileResult<RecoveryEntry> {
         Self::validate_key(doc_key)?;
         fs::create_dir_all(&self.dir).map_err(|e| {
             MobileError::with_detail(MobileErrorCode::InternalError, "mobile.recovery.dirFailed", e.to_string())
         })?;
         let data_tmp = self.dir.join(format!("{doc_key}.bin.tmp"));
-        fs::write(&data_tmp, bytes).map_err(|e| {
+        fill(&data_tmp).map_err(|e| {
             MobileError::with_detail(MobileErrorCode::InternalError, "mobile.recovery.writeFailed", e.to_string())
         })?;
         fs::rename(&data_tmp, self.data_path(doc_key)).map_err(|e| {
@@ -76,7 +103,7 @@ impl RecoveryStore {
             format,
             title: title.to_string(),
             updated_at: now_millis(),
-            size_bytes: bytes.len(),
+            size_bytes,
         };
         let meta_tmp = self.dir.join(format!("{doc_key}.meta.json.tmp"));
         let json = serde_json::to_string_pretty(&entry).map_err(|e| {
