@@ -38,6 +38,4 @@ export const ja = {
   pdfInkPagesPaperBlank: '白紙',
   pdfInkPagesPaperLined: '罫線',
   pdfInkPagesPaperGrid: '方眼',
-  pdfInkPagesNoteWhere: '{n} ページの後ろに同じサイズのページを 1 枚挿入します。',
-  pdfInkPagesNoteInsert: '挿入',
 } as const satisfies Record<keyof typeof zh, string>

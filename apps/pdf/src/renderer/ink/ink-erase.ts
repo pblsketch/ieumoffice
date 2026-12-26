@@ -31,7 +31,7 @@ import type { LocalMarkup } from '../annotations'
 import type { LocalDrawing } from '../DrawLayer'
 import type { Op } from '../edit-ops'
 import { savedAnnotKey, type SavedDrawnAnnot, type SavedMarkupAnnot } from '../edit-state'
-import type { DrawingInput } from '../../shared/ipc'
+import { isVaryingPen, type DrawingInput } from '../../shared/ipc'
 import {
   rewriteInkTool,
   type SavedEditableAnnot,
@@ -241,9 +241,13 @@ export function inkRewriteOf(a: SavedInkRead, keep: number[]): InkDrawing {
     ...(a.authorRaw !== undefined ? { authorRaw: a.authorRaw } : {}),
     ...(a.creationDateRaw !== undefined ? { creationDateRaw: a.creationDateRaw } : {}),
   }
-  if (tool === 'fountain' && a.widths && a.widths.length === a.paths.length) {
+  if (isVaryingPen(tool) && a.widths && a.widths.length === a.paths.length) {
     d.widths = keep.map((i) => a.widths![i]!)
-    d.outlines = keep.map((i) => inkOutlineFromWidths(a.paths[i]!, a.widths![i]!, a.width))
+    d.outlines = keep.map((i) => inkOutlineFromWidths(a.paths[i]!, a.widths![i]!, a.width, tool))
+  }
+  if (a.recording !== undefined && a.times?.length === a.paths.length) {
+    d.recording = a.recording
+    d.times = keep.map((i) => a.times![i]!)
   }
   return d
 }
@@ -255,6 +259,8 @@ export function restOf(d: InkDrawing, keep: number[]): InkDrawing {
   else delete rest.widths
   if (d.outlines?.length === d.paths.length) rest.outlines = keep.map((i) => d.outlines![i]!)
   else delete rest.outlines
+  if (d.times?.length === d.paths.length) rest.times = keep.map((i) => d.times![i]!)
+  else delete rest.times
   return rest
 }
 

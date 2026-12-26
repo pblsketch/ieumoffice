@@ -38,6 +38,4 @@ export const ru = {
   pdfInkPagesPaperBlank: 'Пустая',
   pdfInkPagesPaperLined: 'В линейку',
   pdfInkPagesPaperGrid: 'В клетку',
-  pdfInkPagesNoteWhere: 'Вставляет страницу того же размера после страницы {n}.',
-  pdfInkPagesNoteInsert: 'Вставить',
 } as const satisfies Record<keyof typeof zh, string>

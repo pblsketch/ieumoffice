@@ -170,6 +170,27 @@
   box-shadow: var(--m-elev-1);
 }
 
+/* more colors for the text, over the bar and the keyboard's edge; it scrolls when the page area
+   left over the keyboard is lower than it */
+.m-pdf-text-more-colors {
+  position: absolute;
+  bottom: calc(100% + var(--m-space-2));
+  inset-inline-start: calc(var(--m-space-2) + var(--m-safe-left));
+  inset-inline-end: calc(var(--m-space-2) + var(--m-safe-right));
+  box-sizing: border-box;
+  max-inline-size: calc(var(--m-measure) * 0.65);
+  max-block-size: calc(
+    100dvh - var(--m-kb, 0px) - var(--m-safe-top) - var(--m-appbar-h) - 100% - var(--m-space-4)
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--m-space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--m-radius-card);
+  background: var(--m-surface-raised);
+  box-shadow: var(--m-elev-2);
+}
+
 .m-pdf-text-bar-scroll {
   flex: 1;
   min-width: 0;

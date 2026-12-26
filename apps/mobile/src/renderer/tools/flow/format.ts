@@ -5,7 +5,8 @@
 import { htmlLang, type Lang } from '@genoffice/i18n'
 import type { MobileStringKey } from '../../i18n'
 import type { PdfInputProblem, PdfToolId } from '@genoffice/pdf-ops/tool-ids'
-import type { ToolFile, ToolRunFailure } from '../engine/types'
+import type { MobileDocFormat } from '@genoffice/mobile-bridge/transport'
+import type { ToolFile, ToolResultFile, ToolRunFailure } from '../engine/types'
 import type { ToolOptionsError } from '../options'
 
 /** A file size in the UI language: KB under 1 MB, MB above (the PC tools window's rule) */
@@ -47,6 +48,18 @@ export function mimeOf(file: { readonly name: string; readonly type: string }): 
   if (ext === 'pdf') return 'application/pdf'
   return IMAGE_MIMES[ext] ?? ''
 }
+
+const OFFICE = 'application/vnd.openxmlformats-officedocument.'
+const RESULT_FORMATS: Readonly<Record<string, MobileDocFormat>> = {
+  'application/pdf': 'pdf',
+  'text/plain': 'txt',
+  [`${OFFICE}wordprocessingml.document`]: 'docx',
+  [`${OFFICE}spreadsheetml.sheet`]: 'xlsx',
+}
+
+/** The kind of document a result is; null for a picture and a ZIP */
+export const formatOf = (file: Pick<ToolResultFile, 'mime'>): MobileDocFormat | null =>
+  RESULT_FORMATS[file.mime] ?? null
 
 /** A picked file as an engine input: every read gives a fresh array (the engine hands it over) */
 export function toolFileOf(file: File): ToolFile {

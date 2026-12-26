@@ -5,14 +5,13 @@
 //   already shown at its old size, view/pageGrowth.ts);
 // - `usePageToolSheets` (hosted by the pages feature) adds the organizer's two actions and
 //   their sheets: Add margin (side, scope, width; Remove margin with its question) and Insert
-//   a note page after (blank, lined or squared paper). The viewer shows a new note page in its
+//   a note page after (eight papers, their line spacing and color). The viewer shows a new note page in its
 //   place at once, with its paper, and scrolls to it; it is written on like any other page.
 // Both change the page structure, so pending redaction marks block them (pdfRedactStructureBlocked).
 import '../pageTools/pageTools.css'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { iconPx } from '../../../../../ds'
 import { pdfRectToCss } from '../../../../../../../../pdf/src/renderer/annotations'
-import type { NotePaper } from '../../../../../../../../pdf/src/shared/ipc'
 import type { PdfRect, SavedPageAnnots } from '../../../../../../../../pdf/src/shared/saved-annots'
 import type { MobileStringKey } from '../../../../../i18n/strings'
 import type { PdfFeatureContext, PdfFeaturePage } from '../../../edit/types'
@@ -23,7 +22,6 @@ import { takeRedrawNotice } from '../layer/savedInk'
 import { knownSavedMargins, loadMarginFacts, loadSavedMargins } from '../pageTools/marginFacts'
 import {
   countedKinds,
-  loadNotePaper,
   marginBaseGeom,
   marginRemovalKind,
   marginTargetPages,
@@ -31,7 +29,6 @@ import {
   pageBoxOf,
   planMarginGrow,
   planMarginRemoval,
-  saveNotePaper,
   type MarginItemKind,
   type MarginRemovalPlan,
   type MarginScope,
@@ -44,6 +41,12 @@ import {
   NotePageSheet,
   type MarginQuestion,
 } from '../pageTools/PageToolSheets'
+import {
+  loadPaperChoice,
+  paperStyleOf,
+  savePaperChoice,
+  type PaperChoice,
+} from '../pageTools/notePaper'
 import type { InkToolChrome, InkToolModule } from '../types'
 
 /** A margin change ready to run, with what it deletes. */
@@ -55,6 +58,8 @@ const COUNT_KEYS: Readonly<Record<MarginItemKind, MobileStringKey>> = {
   note: 'pdfInkPagesCountNote',
   textBox: 'pdfInkPagesCountTextBox',
   shape: 'pdfInkPagesCountShape',
+  picture: 'pdfPictureCount',
+  tape: 'pdfTapeCount',
   signature: 'pdfInkPagesCountSignature',
   link: 'pdfInkPagesCountLink',
   other: 'pdfInkPagesCountOther',
@@ -173,7 +178,7 @@ export function usePageToolSheets(
   const [side, setSide] = useState<MarginSide>('right')
   const [scope, setScope] = useState<MarginScope>('current')
   const [step, setStep] = useState<MarginStep>(0.5)
-  const [paper, setPaper] = useState<NotePaper>(() => loadNotePaper())
+  const [paper, setPaper] = useState<PaperChoice>(loadPaperChoice)
   const [saved, setSaved] = useState(() => knownSavedMargins(model))
   const [busy, setBusy] = useState(false)
   const [ask, setAsk] = useState<{ question: MarginQuestion; plan: MarginPlan } | null>(null)
@@ -308,8 +313,10 @@ export function usePageToolSheets(
   const insertNote = () => {
     if (!editingRef.current || anchor === null || blockedByRedactions()) return
     const { op, pageIndex } = blankPageOp(edits, documentPages, ctx.pageGeom, anchor, 'after')
-    if (!dispatchOrSay([{ ...op, paper }])) return
-    saveNotePaper(paper)
+    const paperStyle = paperStyleOf(paper)
+    if (!dispatchOrSay([{ ...op, paper: paper.paper, ...(paperStyle ? { paperStyle } : {}) }]))
+      return
+    savePaperChoice(paper)
     setNoteOpen(false)
     setScrollTo(pageIndex)
   }

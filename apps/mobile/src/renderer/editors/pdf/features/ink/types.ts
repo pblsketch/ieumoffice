@@ -10,8 +10,11 @@ import type { MarkupType } from '../../../../../../../pdf/src/shared/ipc'
 import type { DrawToolChoice, Rgb } from '../draw/drawGeometry'
 import type { HandHighlighterStyle } from './handHighlighterPrefs'
 
-/** The two pens (spec S5): the fountain pen follows pressure, the ballpoint keeps one width. */
-export type InkPenKind = 'fountain' | 'ballpoint'
+/**
+ * The pens of a slot (spec S5): the fountain pen follows pressure, the ballpoint keeps one width,
+ * the brush swells with pressure or a slow hand, the dashed pen leaves gaps.
+ */
+export type InkPenKind = 'fountain' | 'ballpoint' | 'brush' | 'dashed'
 
 /** One pen slot of the bar: a pen kind, a color and a width (PDF points). */
 export interface InkPreset {
@@ -70,16 +73,22 @@ export interface PdfInkState {
   readonly lastTool: InkToolId
   /** [Zoom writing] was turned on from the bar and is still open. */
   readonly zoomWriting: boolean
+  /** A window or a sheet of the bar is open. */
+  readonly barWindow: boolean
   /** The hand highlighter's color and width (remembered on this device). */
   readonly handHighlighter: HandHighlighterStyle
   /** The text highlighter's chosen slot, as the bar shows it (the annot feature keeps the slots). */
   readonly textHighlighter: InkTextHighlighterLook
+  /** The color [Tape] lays (remembered on this device). */
+  readonly tapeColor: Rgb
   /** One pen/finger state machine for every page layer of this document. */
   readonly router: PenInputRouter
   /** Turns a shape on (remembered as the last shape) or back to strokes (null). */
   setShape(shape: InkShape | null): void
   setZoomWriting(open: boolean): void
+  setBarWindow(open: boolean): void
   setHandHighlighter(style: HandHighlighterStyle): void
+  setTapeColor(color: Rgb): void
   /** The annot feature tells the bar which slot the text highlighter writes with now. */
   showTextHighlighter(look: InkTextHighlighterLook): void
 }
@@ -89,6 +98,27 @@ export interface InkLegacyDraw {
   readonly tool: DrawToolChoice
   readonly color: Rgb
   readonly width: number
+}
+
+/** The time of a running recording: read by the button alone, so the bar does not render with it. */
+export interface InkRecordTime {
+  subscribe(listener: () => void): () => void
+  /** "12:04" */
+  read(): string
+}
+
+/** The bar's [Record]. Not a tool: it can run while any tool is on. */
+export interface InkRecordButton {
+  /** Spoken name; the time is read after it while it runs. */
+  readonly label: string
+  /** 'off': the microphone alone. 'on': red, with the time. 'paused': with the time, not red. */
+  readonly state: 'off' | 'on' | 'paused'
+  /** Null while off. Keep the same object from render to render. */
+  readonly time: InkRecordTime | null
+  /** Off: begins. On or paused: the bar opens `panel` instead. */
+  onPress(): void
+  /** The window by the button while it runs. */
+  readonly panel: ReactNode | null
 }
 
 /** What one ink tool module adds. Every field is optional. */
@@ -101,8 +131,14 @@ export interface InkToolChrome {
   readonly toolPanel?: ReactNode
   /** A one-line hint the bar shows while its tool is on (the lasso with nothing picked). */
   readonly toolHint?: string
+  /** The bar's [Record]; the bar has no place for it while no module gives one. */
+  readonly record?: InkRecordButton
   /** Extra [⋯] rows. */
   readonly moreItems?: readonly EditorQuickActionItem[]
+  /** Round buttons on the floating row while reading. */
+  readonly viewTools?: readonly EditorQuickActionItem[]
+  /** Saved annotations this module draws itself: PDF.js ids left out of the page pictures. */
+  readonly hiddenAnnotIds?: ReadonlyMap<number, readonly string[]>
   readonly blocksTextSelection?: boolean
   /** Its own bar takes the bottom bar's place on a phone (the zoom writing strip). */
   readonly hideDefaultEditToolbar?: boolean
@@ -124,6 +160,9 @@ export type InkModuleId =
   | 'zoomWriting'
   | 'pageTools'
   | 'textBoxLink'
+  | 'picture'
+  | 'tape'
+  | 'recording'
 
 /** One tool module. `useTool` is a React hook called on every render, always in the same order. */
 export interface InkToolModule {

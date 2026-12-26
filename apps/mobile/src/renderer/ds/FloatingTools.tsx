@@ -12,6 +12,8 @@ export interface FloatingToolItem {
   readonly icon: ReactNode
   /** Text pill instead of a circle while the row has room. */
   readonly showLabel?: boolean
+  /** A tool that is on or off; leave out for a plain action. The icon shows which. */
+  readonly pressed?: boolean
   readonly onPress: () => void
   readonly testId?: string
   /** 'ai': the small AI circle, never with text. */
@@ -121,7 +123,8 @@ export function FloatingTools({
                   item.tone === 'ai' ? `${toolClass(text)} ds-floating-tool-ai` : toolClass(text)
                 }
                 onClick={item.onPress}
-                aria-label={item.label}
+                aria-label={item.pressed === undefined ? item.label : undefined}
+                aria-pressed={item.pressed}
                 title={item.label}
                 aria-busy={item.busy || undefined}
                 data-testid={item.testId}
@@ -134,6 +137,10 @@ export function FloatingTools({
                   item.icon && <span className="ds-floating-tool-icon">{item.icon}</span>
                 )}
                 {text !== null && <span className="ds-floating-tool-text">{text}</span>}
+                {/* a toggle is named by its text: see IconButton */}
+                {item.pressed !== undefined && text === null && (
+                  <span className="mobile-sr-only">{item.label}</span>
+                )}
               </button>
             )
           })}

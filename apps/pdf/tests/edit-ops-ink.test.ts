@@ -169,11 +169,13 @@ describe('new-format ink and text boxes', () => {
     expect(plan.failures[0]!.error).toContain('one non-negative width per point')
   })
 
-  it('keeps widths for the fountain pen only', () => {
+  it('keeps widths for the fountain pen and the brush only', () => {
     const { plan } = run(empty(), [
       { op: 'addDrawing', drawing: pen({ tool: 'ballpoint', widths: [[1, 2, 3]] }) },
     ])
-    expect(plan.failures[0]!.error).toContain('fountain pen only')
+    expect(plan.failures[0]!.error).toContain('fountain pen and the brush only')
+    const brush = pen({ tool: 'brush', widths: [[1, 2, 3]] })
+    expect(run(empty(), [{ op: 'addDrawing', drawing: brush }]).plan.failures).toEqual([])
   })
 
   it('moves outlines with the stroke', () => {
@@ -447,7 +449,7 @@ describe('page margins and note pages', () => {
 
   it('rejects an unknown paper', () => {
     const { plan } = run(empty(), [
-      { op: 'insertBlankPage', after: 1, pageIndex: 3, width: 1, height: 1, paper: 'dots' },
+      { op: 'insertBlankPage', after: 1, pageIndex: 3, width: 1, height: 1, paper: 'zebra' },
     ])
     expect(plan.failures[0]!.error).toContain('blank | lined | grid')
   })

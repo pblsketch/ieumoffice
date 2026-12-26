@@ -47,6 +47,8 @@ pub fn run() {
         .plugin(tauri_plugin_ieum_mobile::init_voice())
         .plugin(tauri_plugin_ieum_mobile::init_hearing())
         .plugin(tauri_plugin_ieum_mobile::init_sounds())
+        .plugin(tauri_plugin_ieum_mobile::init_speech())
+        .plugin(tauri_plugin_ieum_mobile::init_handwriting())
         .setup(|app| {
             let app_data_dir = app
                 .path()
@@ -193,6 +195,7 @@ pub fn run() {
             commands::voice_notes::mobile_voice_build_add,
             commands::voice_notes::mobile_voice_build_add_part,
             commands::voice_notes::mobile_voice_build_share,
+            commands::voice_notes::mobile_voice_build_drop,
             commands::voice_notes::mobile_voice_note_pick,
             commands::voice_notes::mobile_voice_note_write,
             commands::voice_notes::mobile_voice_note_finish,
@@ -380,6 +383,13 @@ pub fn run() {
             commands::search::mobile_doc_search_save_presets,
             commands::search::mobile_doc_search_index_stats,
             commands::search::mobile_doc_search_clear_index,
+            commands::speech::mobile_speech_voices,
+            commands::speech::mobile_speech_speak,
+            commands::speech::mobile_speech_stop,
+            commands::handwriting::mobile_handwriting_state,
+            commands::handwriting::mobile_handwriting_download,
+            commands::handwriting::mobile_handwriting_remove,
+            commands::handwriting::mobile_handwriting_recognize,
         ])
         .build(tauri::generate_context!())
         .expect("error while building IeumOffice mobile application")

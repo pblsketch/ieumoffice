@@ -82,6 +82,26 @@ export function bgraToRgb(
   return rgb
 }
 
+/** The page with its annotations drawn on white, as RGB; null when there is no memory for it */
+export function renderPageRgb(
+  m: BlankPagesPdfium,
+  page: number,
+  width: number,
+  height: number,
+): Uint8Array | null {
+  const bitmap = m._FPDFBitmap_Create(width, height, 0)
+  if (!bitmap) return null
+  try {
+    m._FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xffffffff)
+    m._FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, 0, RENDER_FLAGS)
+    const stride = m._FPDFBitmap_GetStride(bitmap)
+    const ptr = m._FPDFBitmap_GetBuffer(bitmap)
+    return bgraToRgb(m.HEAPU8.subarray(ptr, ptr + stride * height), width, height, stride)
+  } finally {
+    m._FPDFBitmap_Destroy(bitmap)
+  }
+}
+
 /**
  * Renders target pages of `bytes` one at a time via PDFium and hands each
  * encoded JPEG page to `onRenderedPage`. Pages that already contain visible
@@ -136,19 +156,8 @@ export async function scanPdfPagesForOcr(
           const widthPt = m._FPDF_GetPageWidthF(page)
           const heightPt = m._FPDF_GetPageHeightF(page)
           const { width, height } = computeOcrRenderSize(widthPt, heightPt)
-          const bitmap = m._FPDFBitmap_Create(width, height, 0)
-          if (!bitmap) continue
-          let rgb: Uint8Array
-          try {
-            m._FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xffffffff)
-            m._FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, 0, RENDER_FLAGS)
-            const stride = m._FPDFBitmap_GetStride(bitmap)
-            const ptr = m._FPDFBitmap_GetBuffer(bitmap)
-            const view = m.HEAPU8.subarray(ptr, ptr + stride * height)
-            rgb = bgraToRgb(view, width, height, stride)
-          } finally {
-            m._FPDFBitmap_Destroy(bitmap)
-          }
+          const rgb = renderPageRgb(m, page, width, height)
+          if (!rgb) continue
 
           const encoded = await pictures.recode(
             { kind: 'raw', samples: rgb, width, height, components: 3 },

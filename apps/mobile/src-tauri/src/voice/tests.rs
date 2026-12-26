@@ -411,6 +411,42 @@ fn documents_are_copied_to_and_from_the_places_that_phones_allow() {
 }
 
 #[test]
+fn a_build_that_is_not_needed_is_deleted_and_nothing_beside_it() {
+    let phone = Phone::new();
+    let (one, other) = (phone.built(b"one"), phone.built(b"other"));
+    phone.notes.drop_build(&one).unwrap();
+    assert!(!phone.path(&one).exists());
+    assert_eq!(fs::read(phone.path(&other)).unwrap(), b"other");
+    // Gone already.
+    phone.notes.drop_build(&one).unwrap();
+
+    let session = "voice/sessions/11111111-1111-4111-8111-111111111111/audio/0001.opus";
+    for file in ["voice/open/a.voicenote", "voice/places.json", session, "a.voicenote"] {
+        fs::create_dir_all(phone.path(file).parent().unwrap()).unwrap();
+        fs::write(phone.path(file), b"kept").unwrap();
+        assert!(phone.notes.drop_build(file).is_err(), "{file}");
+        assert_eq!(fs::read(phone.path(file)).unwrap(), b"kept", "{file}");
+    }
+    for file in [
+        "",
+        "voice/build",
+        "voice/build/",
+        "voice/build/.",
+        "voice/build/..",
+        "voice/build/../places.json",
+        "voice/build/../open/a.voicenote",
+        "voice/build/a/b.voicenote",
+        "voice/build/..\\places.json",
+        "voice/build/C:a.voicenote",
+        "/voice/build/a.voicenote",
+    ] {
+        assert!(phone.notes.drop_build(file).is_err(), "{file}");
+    }
+    assert_eq!(fs::read(phone.path("voice/places.json")).unwrap(), b"kept");
+    assert_eq!(fs::read(phone.path(&other)).unwrap(), b"other");
+}
+
+#[test]
 fn a_new_note_goes_where_the_person_wants_it() {
     let phone = Phone::new();
     let untitled = phone

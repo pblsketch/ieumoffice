@@ -699,10 +699,14 @@ describe('the view-mode pen hint', () => {
     expect(window.localStorage.getItem(PEN_DIRECT_HINT_KEY)).not.toBeNull()
   })
 
-  it('waits while another notice is on screen', async () => {
+  it.each([
+    ['another notice', 'mobile-toast'],
+    ['the bar of reading aloud', 'pdf-aloud-bar'],
+    ['the text without the pages', 'pdf-text-view'],
+  ])('waits while %s is on screen', async (_, testid) => {
     savePenPrefs({ penSeen: true, fingerDraws: false })
     const toast = document.createElement('div')
-    toast.dataset.testid = 'mobile-toast'
+    toast.dataset.testid = testid
     toast.dataset.testNotice = ''
     document.body.appendChild(toast)
     const { doc } = await startDoc(await pdf())

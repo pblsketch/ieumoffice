@@ -9,6 +9,11 @@ export interface PdfThumbPage {
   readonly scale: number
   readonly width: number
   readonly height: number
+  /**
+   * On dark paper, where the canvas is turned dark as a whole: pictures are painted on this one
+   * under it, in their own colors, and the canvas is left free where they lie.
+   */
+  readonly pictures?: () => CanvasRenderingContext2D
 }
 
 export interface PdfPageMarks {

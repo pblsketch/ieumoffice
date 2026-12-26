@@ -3,12 +3,14 @@
 // slots (each a markup type and a palette color, drawn so the type shows) and [Memo] on one row,
 // then the type and color of the chosen slot. The bar owns the window: a press outside it or
 // Back closes it, and nothing of it sits in the pages' flow (invariant I1).
+import { useState } from 'react'
 import { ChoiceGroup, EditBarButton, Swatch, iconPx } from '../../../../ds'
 import { MARKUP_PALETTE } from '../../../../../../../pdf/src/renderer/annotations'
 import { sameColor } from '../../../../../../../pdf/src/renderer/selection-colors'
 import type { MarkupType } from '../../../../../../../pdf/src/shared/ipc'
 import type { MobileStringKey } from '../../../../i18n/strings'
 import type { PdfFeatureContext } from '../../edit/types'
+import { MoreColors, MoreColorsButton } from '../ink/color/MoreColors'
 import { IconAnnotNote } from './icons'
 import type { PenSlot } from './penSlots'
 
@@ -67,6 +69,18 @@ export function HighlighterPanel(props: HighlighterPanelProps) {
   const { t, slots, selected, memoArmed } = props
   const sample = t('pdfAnnotSlotSample')
   const current = slots[selected]
+  const [more, setMore] = useState(false)
+  if (more && current) {
+    return (
+      <MoreColors
+        t={t}
+        color={current.color}
+        hint={t('pdfPensMoreColorsHint')}
+        onPick={(color) => props.onSlotChange(selected, { kind: current.kind, color })}
+        onBack={() => setMore(false)}
+      />
+    )
+  }
   return (
     <div
       className="m-pdf-annot-panel"
@@ -139,6 +153,13 @@ export function HighlighterPanel(props: HighlighterPanelProps) {
                 testId={`pdf-annot-color-${i}`}
               />
             ))}
+            <MoreColorsButton
+              t={t}
+              other={
+                MARKUP_PALETTE.some((p) => sameColor(current.color, p.color)) ? null : current.color
+              }
+              onOpen={() => setMore(true)}
+            />
           </div>
         </div>
       )}

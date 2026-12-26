@@ -208,6 +208,8 @@ describe('sheets opened from the More sheet', () => {
 
   it('keep the back stack and the history in step, and Back never leaves past the start', async () => {
     const startState: unknown = window.history.state
+    // a phone: [Go to page] is a row there while editing, where no page chip shows
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390)
     const doc = await startDoc()
     const { root, render } = mount(doc)
     await settle()

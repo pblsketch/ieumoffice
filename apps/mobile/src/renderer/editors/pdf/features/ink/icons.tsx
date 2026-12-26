@@ -25,6 +25,26 @@ export function IconInkBallpoint(props: IconProps) {
   )
 }
 
+/** Brush pen: a soft tip that bends. */
+export function IconInkBrush(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M9.5 3h5v8h-5z" />
+      <path d="M9.5 11h5c1 4-.8 6.5-3 9.5-.8-3-3-5.5-2-9.5z" />
+    </SvgIcon>
+  )
+}
+
+/** Dashed pen: a ballpoint over a broken line. */
+export function IconInkDashed(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M9.5 3h5v8L12 16l-2.5-5z" />
+      <path d="M4 20h3.5M10.25 20h3.5M16.5 20H20" />
+    </SvgIcon>
+  )
+}
+
 export function IconInkEraser(props: IconProps) {
   return (
     <SvgIcon {...props}>

@@ -26,6 +26,11 @@ const OTHER_NOTICES = [
   '[data-testid="mobile-toast"]',
   '[data-testid="home-run-tip"]',
   '[data-testid="editor-notice-banner"]',
+  // a pen taps strokes while a recording is listened to
+  '[data-testid="pdf-listen-bar"]',
+  // it would lie over this bar, and the text without the pages takes no pen
+  '[data-testid="pdf-aloud-bar"]',
+  '[data-testid="pdf-text-view"]',
   '[role="dialog"]',
   '[role="alertdialog"]',
   '[aria-modal="true"]',

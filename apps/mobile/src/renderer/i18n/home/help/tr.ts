@@ -44,7 +44,7 @@ export const tr = {
   homeHelpShareBody2:
     'Ana ekrandaki bir listede asıl dosyayı göndermek için [⋯] > Paylaş seçeneğini kullanın. Birkaç dosyayı seçip birlikte göndermek için basılı tutun.',
   homeHelpShareBody3:
-    'Başka bir uygulamadan gönderilen dosya salt okunur açılır. Değiştirmek için [Kopyayı düzenle] düğmesine dokunun. Asıl dosya olduğu gibi kalır.',
+    'Başka bir uygulamadan gönderilen dosyayı da değiştirebilirsiniz: [Düzenle] düğmesine dokunun. Kaydettiğinizde yeni bir dosya oluşturulur, asıl dosya olduğu gibi kalır.',
 
   homeHelpFlowTitle: 'HWP için okuma görünümü',
   homeHelpFlowBody1:
@@ -63,9 +63,9 @@ export const tr = {
 
   homeHelpInkTitle: 'PDF üzerine el yazısı',
   homeHelpInkBody1:
-    "Bir PDF'de [Düzenle] düğmesine dokunduğunuzda yazı çubuğu çıkar. Tablette veya en az 600px genişliğindeki pencerede üstte tek bir satırdır; telefonda alttaki çubuktur. Telefon çubuğuna sığmayan araçlar [Daha fazla araç] altındadır.",
+    "Bir PDF'de [Düzenle] düğmesine dokunduğunuzda yazı çubuğu çıkar. Tablet gibi geniş ekranlarda üstte tek bir satırdır; telefon gibi dar ekranlarda alttaki çubuktur. Telefon çubuğuna sığmayan araçlar [Daha fazla araç] altındadır.",
   homeHelpInkBody2:
-    'İki kalem vardır: [Dolma kalem] ve [Tükenmez kalem]. Dolma kalem ne kadar bastırırsanız o kadar kalın yazar; tükenmez kalem hep aynı kalınlıkta yazar. Çubukta, her biri tür, renk ve kalınlık tutan dört kalem yuvası vardır. Seçili yuvaya yeniden dokunarak penceresini açın; orada değiştirdikleriniz o yuvada kalır.',
+    'Dört kalem vardır: [Dolma kalem], [Tükenmez kalem], [Fırça kalem] ve [Kesik çizgili kalem]. Dolma kalem ve fırça kalem ne kadar bastırırsanız o kadar kalın yazar; tükenmez kalem ve kesik çizgili kalem hep aynı kalınlıkta yazar. Çubukta, her biri tür, renk ve kalınlık tutan dört kalem yuvası vardır. Seçili yuvaya yeniden dokunarak penceresini açın; orada değiştirdikleriniz o yuvada kalır. Başka renkler için renklerin sonundaki [+] düğmesine dokunun.',
   homeHelpInkBody3:
     '[El vurgulayıcısı] metne bağlı kalmadan istediğiniz yere yarı saydam bir çizgi çeker. Renk ve kalınlık seçmek için yeniden dokunun; seçiminiz bu cihazda kalır. [Metin vurgulayıcısı] belgenin metnini boyar.',
   homeHelpInkBody4:
@@ -85,11 +85,37 @@ export const tr = {
   homeHelpInkBody11:
     '[⋯] > [Sayfaları düzenle] > [Kenar boşluğu ekle] sayfanın sağında veya altında yazacak yer açar; üç genişlik vardır ([Dar], [Orta], [Geniş]) ve [Bu sayfa] ya da [Tüm sayfalar] için uygulanır. Kenar boşluğunda bir şey varsa [Kenar boşluğunu kaldır] önce sorar.',
   homeHelpInkBody12:
-    '[Sayfaları düzenle] > [Arkasına not sayfası ekle], geçerli sayfanın arkasına aynı boyutta bir sayfa ekler; kağıt [Boş], [Çizgili] veya [Kareli] olabilir. Yeni sayfa hemen görünür ve hemen üzerine yazılabilir.',
+    '[Sayfaları düzenle] > [Arkasına not sayfası ekle], geçerli sayfanın arkasına aynı boyutta bir sayfa ekler. Kağıt olarak [Boş], [Çizgili], [Kareli], [Noktalı], [Cornell notları], [Nota dizeği], [Yapılacaklar] veya [Haftalık plan] seçin; satır aralığını ve kağıt rengini de ayarlayabilirsiniz. Yeni sayfa hemen görünür ve hemen üzerine yazılabilir.',
   homeHelpInkBody13:
     'El yazısı, [Bitti] düğmesine dokunduğunuzda dosyaya kaydedilir. Başka uygulamalarda yazılmış el yazısı da düzenlenebilir; ancak renk veya kalınlık değişince ya da kısmen silinince yeniden çizilir ve biraz farklı görünebilir.',
   homeHelpInkBody14:
-    'Sayfaların küçük resimlerine bakarak gezinmek için [Sayfa küçük resimleri] öğesine dokunun. Genişliği 840 piksel ve üzeri olan pencerelerde bu, üstteki bir düğmedir; resimler siz okuyup yazarken belgenin yanında açık kalır. Daha dar ekranlarda [⋯] içindedir. Henüz kaydetmediğiniz el yazısı da resimlerde görünür.',
+    'Sayfaların küçük resimlerine bakarak gezinmek için [Sayfa küçük resimleri] öğesine dokunun. Tablet gibi geniş ekranlarda bu, üstteki bir düğmedir; resimler siz okuyup yazarken belgenin yanında açık kalır. Daha dar ekranlarda [⋯] içindedir. Henüz kaydetmediğiniz el yazısı da resimlerde görünür.',
+  homeHelpInkBody15:
+    'Cihazdan bir fotoğraf seçip sayfaya koymak için [Resim] düğmesine dokunun. Sürükleyerek taşıyın, köşesinden boyutlandırın, döndürün veya [Kırp] ile kırpın. Kaydettikten sonra da [Resim] aracını açıp fotoğrafa dokunarak yeniden değiştirebilirsiniz.',
+
+  homeHelpStudyTitle: 'PDF okuma ve çalışma',
+  homeHelpStudyBody1:
+    'Bir PDF’ye bakarken sayfaların nasıl görüneceğini seçmek için [⋯] > [Görünüm] seçeneğine dokunun. [İki sayfa] iki sayfayı yan yana koyar; [Kapak ayrı] da öyle yapar ama ilk sayfayı tek bırakır. [Yana, tek tek] seçilince sayfalar yana doğru çevrilir. [Kağıt rengi] yalnızca gördüğünüz rengi değiştirir, dosyayı değil. [Koyu] seçiliyken fotoğraflar kendi renklerinde kalır, taranmış sayfa ise tümüyle koyulaşır.',
+  homeHelpStudyBody2:
+    'Metni ekran genişliğinde kesintisiz okumak için [Görünüm] içinde [Yalnızca metin] seçeneğini seçin. [Yazı boyutu] harfleri büyütür veya küçültür. Metni okunamayan sayfalarda [Sayfayı aslı gibi göster] çıkar. [Düzenle] düğmesine dokununca sayfalar geri gelir, [Bitti] ile metne dönersiniz.',
+  homeHelpStudyBody3:
+    'Metni bulunduğunuz yerden dinlemek için [⋯] > [Sesli oku] seçeneğine dokunun; okunan cümle işaretlenir. Alttaki çubukta duraklatabilir, önceki veya sonraki cümleye geçebilir, hızı ve sesi seçebilirsiniz. Bir cümleye dokununca oradan okur. Yalnızca telefonda yüklü olan ve internet gerektirmeyen sesler kullanılır.',
+  homeHelpStudyBody4:
+    'Geçerli sayfaya yer imi koymak için [Bu sayfaya yer imi] düğmesine dokunun, kaldırmak için yeniden dokunun. [⋯] > [İçindekiler ve yer imleri] içinde bir satıra dokununca o sayfaya gidersiniz. [İçindekileri düzenle] ile içindekilerin sırasını ve adlarını değiştirebilir, satır ekleyip silebilirsiniz. Yer imleri PDF’nin içindekiler listesinin sonuna kaydedilir; bu yüzden başka uygulamalarda da görünür.',
+  homeHelpStudyBody5:
+    'Ezberlemek istediğiniz yeri kapatmak için [Düzenle] düğmesine dokunun, el yazısı çubuğunda [Bant] aracını açın ve metnin üzerinden geçin. Okuma modunda bir banda dokununca altı görünür, yeniden dokununca kapanır. [Tümünü göster] ve [Yeniden kapat] hepsini birden değiştirir. Metin [Yalnızca metin] görünümünde de kapalı kalır ve [Sesli oku] onu atlar.',
+  homeHelpStudyBody6:
+    'Bant metni yalnızca kapatır, silmez. Metin dosyada kalır; dosyayı alan kişi de görebilir. Başkalarının görmemesi gereken içeriği [Kalıcı karartma] ile silin.',
+  homeHelpStudyBody7:
+    'Yazarken sesi de kaydetmek için el yazısı çubuğunda [Ses kaydet] düğmesine dokunun. [Bitir] düğmesine dokununca kayıt PDF’nin içine girer; dosyada kalması için kaydedin. O PDF’yi gönderirseniz ses kaydı da birlikte gider.',
+  homeHelpStudyBody8:
+    'Dinlemek için [⋯] > [Ses kaydını dinle] seçeneğine dokunun. Daha sonra yazdıklarınız, zamanı gelene kadar soluk görünür. Bir çizgiye dokununca onu yazmanızdan hemen öncesinden dinlersiniz. Dinlerken [⋯] > [Ses kayıtları] içinde kaydın adını değiştirebilir veya kaydı silebilirsiniz.',
+  homeHelpStudyBody9:
+    'El yazısını [Kement] ile seçip [Metne] düğmesine dokununca metne dönüşür. Yanlışları düzeltip [Metin kutusuna dönüştür] veya [Yalnızca metni kopyala] düğmesine dokunun. [Ara] belgenin metninde ve el yazınızda birlikte arar. El yazısı yalnızca bu cihazda okunur. Android ilk kullanımda tanıma verilerini bir kez indirir.',
+  homeHelpStudyBody10:
+    'PDF’den [Word], [Excel], [Resim] veya [Metin] dosyası yapmak için [⋯] > [Word, Excel veya resme dönüştür] seçeneğine dokunun; tüm sayfaları ya da yalnızca seçtiklerinizi dönüştürebilirsiniz. İşlem bu cihazda yapılır ve asıl dosya değişmez. Karmaşık sayfalar farklı görünebilir. El yazısı, vurgular, metin kutuları, eklenen resimler ve benzerleri metin olarak aktarılan sayfalarda yer almaz. Bantla kapatılan metin orada okunabilir. Bunları korumak için [Resim] biçimini seçin.',
+  homeHelpStudyBody11:
+    'Tablet gibi geniş ekranlarda [⋯] > [Yan yana], aynı belgenin başka bir sayfasını yanda açar. [Başvuru] bölmesinde yalnızca kaydırabilir, yakınlaştırabilir ve bağlantıları açabilirsiniz; yazamaz veya değiştiremezsiniz. Düzenleme sırasında da açılır, böylece bakarak yazabilirsiniz. [Sayfaları değiştir], iki yanda görünen sayfaları birbiriyle değiştirir.',
 
   homeHelpScanTextTitle: 'Taranmış PDF’lerdeki metin',
   homeHelpScanTextBody1:

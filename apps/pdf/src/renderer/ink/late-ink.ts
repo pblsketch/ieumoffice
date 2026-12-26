@@ -25,7 +25,7 @@ import {
   type SavedMarkupAnnot,
 } from '../edit-state'
 import type { DrawingInput, MarkupInput } from '../../shared/ipc'
-import type { SavedEditableAnnot, SavedInkRead } from '../../shared/saved-annots'
+import { tapeOf, type SavedEditableAnnot, type SavedInkRead } from '../../shared/saved-annots'
 import { geomDispSize } from '../../shared/page-geom'
 import { inkRewriteOf, savedDrawnOf } from './ink-erase'
 import { freeTextViewBox, plainFreeText } from './ink-text'
@@ -268,6 +268,7 @@ export function withoutOldBoxes(
 const shapePoints = (d: DrawingInput): { type: SavedEditableAnnot['type']; points: number[] } => {
   switch (d.kind) {
     case 'rect':
+    case 'tape':
       return { type: 'square', points: d.rect }
     case 'ellipse':
       return { type: 'circle', points: d.rect }
@@ -336,6 +337,7 @@ function redrawn(a: SavedEditableAnnot, geom: PageGeom): DrawingInput {
     const rect = uprightRect({ ...item, pageIndex: a.pageIndex }, geom)
     return { ...origin, kind: 'freetext', rect, text: plainFreeText(a.text), ...style }
   }
+  if (a.tape) return tapeOf(a)
   const p = a.points
   const base = {
     ...origin,

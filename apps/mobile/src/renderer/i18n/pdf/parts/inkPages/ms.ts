@@ -38,6 +38,4 @@ export const ms = {
   pdfInkPagesPaperBlank: 'Kosong',
   pdfInkPagesPaperLined: 'Bergaris',
   pdfInkPagesPaperGrid: 'Petak',
-  pdfInkPagesNoteWhere: 'Menyisip satu halaman bersaiz sama selepas halaman {n}.',
-  pdfInkPagesNoteInsert: 'Sisip',
 } as const satisfies Record<keyof typeof zh, string>

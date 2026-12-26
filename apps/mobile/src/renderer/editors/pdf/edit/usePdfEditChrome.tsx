@@ -25,6 +25,8 @@ import { hiddenAnnotIdsByPage } from '../../../../../../pdf/src/renderer/hidden-
 import { MOBILE_WINDOW_MEDIUM_PX, useViewportLayout } from '../../../shell/useViewportLayout'
 import { INK_BAR_NAMES_MIN_PX, InkBar, isInkToolId, useInkState } from '../features/ink'
 import { savedInkStoreFor } from '../features/ink/layer'
+import { savedPictureStoreFor } from '../features/ink/picture/savedPictures'
+import { savedTapesOf } from '../features/ink/tape/savedTapes'
 import type { PdfEditSession } from './editSession'
 import {
   PDF_FEATURE_ORDER,
@@ -256,13 +258,16 @@ export function createPdfEditExtension(
     )
     // saved annotations a pending delete, rewrite or move holds leave the page bitmaps
     // (spec S12 "who draws"); the edit layers draw what replaces them
+    const ownDrawn = chromes.draw.hiddenAnnotIds
     const hiddenAnnotIds = useMemo(() => {
-      const byPage = hiddenAnnotIdsByPage({
+      const byPage: Map<number, readonly string[]> = hiddenAnnotIdsByPage({
         annotDeletes: edits.annotDeletes,
         annotMoves: edits.annotMoves,
       })
+      for (const [page, ids] of ownDrawn ?? [])
+        byPage.set(page, [...new Set([...(byPage.get(page) ?? []), ...ids])].sort())
       return byPage.size > 0 ? byPage : undefined
-    }, [edits.annotDeletes, edits.annotMoves])
+    }, [edits.annotDeletes, edits.annotMoves, ownDrawn])
 
     // the unsaved work for the page previews; the file's annotations are read for a moved one
     const savedInk = savedInkStoreFor(model, session.services.engine)
@@ -270,17 +275,32 @@ export function createPdfEditExtension(
     const { formWidgets } = chromes.form
     const { redactionMarks } = chromes.redact
     const { textDraft } = chromes.text
+    const pictures = savedPictureStoreFor(model, session.services.engine)
+    const picturesRead = useSyncExternalStore(pictures.subscribe, pictures.version)
+    const { byPage: savedTapes } = savedTapesOf(savedInk, model.pages.length)
     const pageMarks = useMemo(
       () =>
         createPageMarks({
           edits,
           saved: savedInk.get,
+          savedTapes,
+          savedPicture: picturesRead > 0 ? pictures.get : undefined,
           widgets: formWidgets,
           redactions: redactionMarks,
           draft: textDraft,
         }),
       // `savedRead` names the saved pages read so far
-      [edits, savedInk, savedRead, formWidgets, redactionMarks, textDraft],
+      [
+        edits,
+        savedInk,
+        savedRead,
+        savedTapes,
+        pictures,
+        picturesRead,
+        formWidgets,
+        redactionMarks,
+        textDraft,
+      ],
     )
 
     const hideDefaultEditToolbar = PDF_FEATURE_ORDER.some(
@@ -316,6 +336,7 @@ export function createPdfEditExtension(
 
     return {
       quickActions,
+      viewTools: chromes.draw.viewTools,
       // the shell's own edit toolbar never shows: the handwriting bar is the edit bar (the
       // tablet's is empty and hides itself, which keeps the page chip)
       showDefaultEditToolbar: hideDefaultEditToolbar || (editing && !isTablet) ? false : undefined,
@@ -333,6 +354,7 @@ export function createPdfEditExtension(
               actions={inkHandle.actions}
               toolPanel={toolPanel}
               toolHint={toolHint}
+              record={chromes.draw.record ?? null}
               moreItems={moreItems}
               onTool={selectTool}
             />

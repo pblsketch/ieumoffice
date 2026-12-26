@@ -32,6 +32,7 @@ import type {
   SavedInkRead,
   SavedShapeRead,
 } from '../../pdf/src/shared/saved-annots'
+import { dotOf } from '../src/renderer/editors/pdf/features/ink/lasso/LassoMenu'
 import type { EditorHost } from '../src/renderer/editors/editorKind'
 import { startPdfEditDocument, type PdfEditDocument } from '../src/renderer/editors/pdf/edit'
 import { setEngineAssetLoader } from '../src/renderer/editors/pdf/engine/assets'
@@ -1232,6 +1233,46 @@ describe('the lasso on the page', () => {
     // another tool: no lasso hint
     click('pdf-tool-eraser')
     expect(q('pdf-ink-hint')).toBeNull()
+  }, 60_000)
+
+  it('shows the colors of what is picked, and folds its row of colors on Back first', async () => {
+    const { doc, edit } = await startDoc(1)
+    mountWorkspace(doc)
+    add(edit, pen([[50, 400, 150, 400]], { color: [0, 0, 1] }))
+    click('pdf-tool-lasso')
+    await settle()
+    const dot = () => q('pdf-ink-lasso-dot')!.style.background
+    loopAll(q('pdf-ink-lasso-layer-0')!, 1)
+    expect(dot()).toBe('rgb(0, 0, 255)')
+    const back = async () => {
+      act(() => window.history.back())
+      await settle()
+    }
+    click('pdf-ink-lasso-color')
+    expect(q('pdf-ink-lasso-color-red')).not.toBeNull()
+    await settle()
+    await back()
+    expect(q('pdf-ink-lasso-color-red')).toBeNull()
+    expect(q('pdf-ink-lasso-frame-0')).not.toBeNull()
+    await back()
+    expect(q('pdf-ink-lasso-frame-0')).toBeNull()
+
+    add(edit, pen([[50, 300, 150, 300]], { color: [1, 0, 0] }))
+    loopAll(q('pdf-ink-lasso-layer-0')!, 2)
+    // two colors: none of them is the chosen one, and the dot is half and half (jsdom reads no
+    // gradient from a style)
+    click('pdf-ink-lasso-color')
+    const chosen = document.querySelectorAll(
+      '[data-testid^="pdf-ink-lasso-color-"][aria-checked="true"], [data-testid^="pdf-ink-lasso-color-"][aria-pressed="true"]',
+    )
+    expect(chosen).toHaveLength(0)
+    expect(
+      dotOf([
+        [0, 0, 1],
+        [1, 0, 0],
+        [0, 1, 0],
+      ]),
+    ).toBe('linear-gradient(to right, rgb(0, 0, 255) 50%, rgb(255, 0, 0) 50%)')
   }, 60_000)
 
   /** A pen loop around the whole page. */

@@ -268,8 +268,14 @@ describe('what the previews show', () => {
     run(edit, [{ op: 'setPageOrder', order: [2, 0, 3, 1] }])
     expect(cellPages()).toEqual([0, 3, 1, 2])
     expect(cell(3)!.textContent).toContain(ko('pdfPagesMovedLabel', { n: 1 }))
-    // the panel holds the cells and nothing that changes the document
-    expect(panel()!.querySelectorAll('button')).toHaveLength(cells().length)
+    // the panel holds the cells, the choice of what it shows, and nothing that changes the document
+    const choices = panel()!.querySelectorAll('button[role="radio"]')
+    expect([...choices].map((el) => (el as HTMLElement).dataset.testid)).toEqual([
+      'pdf-nav-pages',
+      'pdf-nav-contents',
+      'pdf-nav-bookmarks',
+    ])
+    expect(panel()!.querySelectorAll('button')).toHaveLength(cells().length + choices.length)
   }, 60_000)
 
   it('leaves out what is erased and shows a moved mark at its new place', async () => {

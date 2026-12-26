@@ -36,6 +36,9 @@ interface Layer {
   readonly onBack: () => void
 }
 
+/** Names the layer of a `useBackLayer` while it is there. */
+export type BackLayerRef = { readonly current: number | null }
+
 const HISTORY_KEY = 'ieumBackLayer'
 
 /** Window function for the native Back: runs the top layer, or answers false when there is none. */
@@ -165,8 +168,8 @@ export function CoveredBackLayers({
   const own = useMemo<BackStack>(() => {
     let ids: number[] = []
     return {
-      push(onBack) {
-        const id = stack.push(onBack, coveredRef.current ? ids : undefined)
+      push(onBack, above) {
+        const id = stack.push(onBack, above ?? (coveredRef.current ? ids : undefined))
         ids.push(id)
         return id
       },
@@ -180,15 +183,29 @@ export function CoveredBackLayers({
   return <BackStackContext.Provider value={own}>{children}</BackStackContext.Provider>
 }
 
-/** While `active`, Back (system or [‹]) runs `onBack`; layers opened later close first. */
-export function useBackLayer(active: boolean, onBack: () => void): void {
+/**
+ * While `active`, Back (system or [‹]) runs `onBack`; layers opened later close first. With
+ * `above`, what another call gave, it goes right over that layer: under all that is open on it.
+ */
+export function useBackLayer(
+  active: boolean,
+  onBack: () => void,
+  above?: BackLayerRef,
+): BackLayerRef {
   const stack = useContext(BackStackContext)
   const onBackRef = useRef(onBack)
   onBackRef.current = onBack
+  const idRef = useRef<number | null>(null)
 
   useEffect(() => {
     if (!active) return
-    const id = stack.push(() => onBackRef.current())
-    return () => stack.remove(id)
-  }, [active, stack])
+    const under = above?.current
+    const id = stack.push(() => onBackRef.current(), under ? [under] : undefined)
+    idRef.current = id
+    return () => {
+      idRef.current = null
+      stack.remove(id)
+    }
+  }, [active, stack, above])
+  return idRef
 }

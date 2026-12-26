@@ -1,12 +1,14 @@
 /**
  * Build rule (Vite, Vitest, and the Vite worker bundle) that lets the mobile
- * app import the PC PDF save code without editing it: Node built-in and
- * Electron imports are redirected to the stand-ins in ../node-shims, and the
- * `Buffer`/`process` globals those files use are injected as imports.
+ * app import the PC PDF save code and pdf2docx without editing them: Node
+ * built-in and Electron imports are redirected to the stand-ins in
+ * ../node-shims, and the `Buffer`/`process` globals those files use are
+ * injected as imports.
  *
  * The rule applies ONLY to modules under apps/pdf/src/main/,
- * packages/font-metrics/ and packages/electron-utils/. Every other module
- * (HWP, Markdown, other tracks, the app itself) resolves exactly as before.
+ * packages/font-metrics/, packages/electron-utils/ and packages/pdf2docx/.
+ * Every other module (HWP, Markdown, other tracks, the app itself) resolves
+ * exactly as before.
  */
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,6 +23,8 @@ export const NODE_SHIM_SCOPES: readonly string[] = [
   resolve(REPO_ROOT, 'apps/pdf/src/main'),
   resolve(REPO_ROOT, 'packages/font-metrics'),
   resolve(REPO_ROOT, 'packages/electron-utils'),
+  // the text flow (editors/pdf/flow) and the conversions (tools/convert)
+  resolve(REPO_ROOT, 'packages/pdf2docx'),
 ]
 
 const SHIM_FILES: Readonly<Record<string, string>> = {

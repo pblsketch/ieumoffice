@@ -5,7 +5,8 @@
 // - Mode "stroke" takes a touched stroke whole; mode "part" cuts out only where the trail went
 //   (the ink engine's `eraseParts`), so a stroke may become two. A text highlight always goes
 //   whole, in either mode.
-// - Filter "pen" is pen strokes and shapes, "highlighter" the two highlighters, "all" both.
+// - Filter "pen" is pen strokes and shapes, "highlighter" the two highlighters, "all" both and
+//   the strips of tape, which always go whole: a cut strip would show what it hides.
 // - Never touched: signatures (marked or bound to a signature field), text boxes, notes, links,
 //   form fields and page content (none of them is in the stroke list), and a text highlight
 //   carrying a memo: it is skipped and reported (`skippedMemo`), since only its strip deletes it.
@@ -43,7 +44,11 @@ import {
   markupKey,
   markupsWithMemo as sharedMarkupsWithMemo,
 } from '../../../../../../../../pdf/src/renderer/note-links'
-import type { DrawingInput, InkTool } from '../../../../../../../../pdf/src/shared/ipc'
+import {
+  isVaryingPen,
+  type DrawingInput,
+  type InkTool,
+} from '../../../../../../../../pdf/src/shared/ipc'
 import {
   rewriteInkTool,
   type SavedEditableAnnot,
@@ -126,6 +131,7 @@ const isHighlighterItem = (item: InkStrokeItem): boolean =>
 export function eraserTakes(filter: EraserFilter, item: InkStrokeItem): boolean {
   if (item.protected) return false
   if (filter === 'all') return true
+  if (item.kind === 'tape') return false
   return (filter === 'highlighter') === isHighlighterItem(item)
 }
 
@@ -135,44 +141,54 @@ const pairs = (flat: readonly number[]): XY[] => {
   return out
 }
 
-/** One path left of a stroke: its centre line and, for the fountain pen, its widths. */
+/** One path left of a stroke: its centre line and, where the pen's width varies, its widths. */
 interface Kept {
   readonly points: number[]
   readonly widths?: number[]
   /** The stroke's own outline, while it is untouched. */
   readonly outline?: readonly number[]
+  /** When the stroke was begun (InkStrokeItem.recorded); a piece keeps its stroke's. */
+  readonly recorded?: InkStrokeItem['recorded']
 }
 
 const keptWhole = (item: InkStrokeItem): Kept => ({
   points: [...item.points],
   ...(item.widths ? { widths: [...item.widths] } : {}),
   ...(item.outline ? { outline: item.outline } : {}),
+  ...(item.recorded ? { recorded: item.recorded } : {}),
 })
 
-const keptPiece = (piece: InkPath): Kept => ({
+const keptPiece = (piece: InkPath, of: InkStrokeItem): Kept => ({
   points: piece.points.flat(),
   ...(piece.widths && piece.widths.length === piece.points.length
     ? { widths: [...piece.widths] }
     : {}),
+  ...(of.recorded ? { recorded: of.recorded } : {}),
 })
 
-/** The paths, widths and outlines of an ink made of `kept` (widths only for a full set). */
+/** What an ink made of `kept` holds stroke by stroke (widths and times only for a full set). */
 function inkPathsOf(
   kept: readonly Kept[],
   tool: InkTool | undefined,
   width: number,
-): Pick<InkDrawing, 'paths' | 'widths' | 'outlines'> {
+): Pick<InkDrawing, 'paths' | 'widths' | 'outlines' | 'recording' | 'times'> {
   const paths = kept.map((k) => k.points)
+  const { recorded } = kept[0]!
+  const timed =
+    recorded && kept.every((k) => k.recorded?.id === recorded.id)
+      ? { recording: recorded.id, times: kept.map((k) => k.recorded!.ms) }
+      : {}
   if (
-    tool !== 'fountain' ||
+    !isVaryingPen(tool) ||
     !kept.every((k) => k.widths && k.widths.length * 2 === k.points.length)
   )
-    return { paths }
+    return { paths, ...timed }
   return {
     paths,
+    ...timed,
     widths: kept.map((k) => k.widths!),
     outlines: kept.map((k) =>
-      k.outline ? [...k.outline] : inkOutlineFromWidths(k.points, k.widths!, width),
+      k.outline ? [...k.outline] : inkOutlineFromWidths(k.points, k.widths!, width, tool),
     ),
   }
 }
@@ -187,10 +203,9 @@ function pendingRest(d: DrawingInput, kept: readonly Kept[]): InkDrawing {
     creationDateRaw?: string
   }
   if (d.kind === 'ink') {
-    // the old widths and outlines belong to the strokes as they were
+    // the old widths, outlines and times belong to the strokes as they were
     const rest: InkDrawing = { ...d }
-    delete rest.widths
-    delete rest.outlines
+    for (const k of ['widths', 'outlines', 'recording', 'times'] as const) delete rest[k]
     return { ...rest, ...inkPathsOf(kept, d.tool, d.width) }
   }
   // a cut shape is what is left of its outline, as ballpoint ink of its color and width
@@ -347,8 +362,11 @@ export function planInkErase(
       }
     }
   } else {
-    if (candidates.length > 0) {
-      const paths: InkPath[] = candidates.map((item) => ({
+    const strips = candidates.filter((item) => item.kind === 'tape')
+    for (const i of hitTargets(inkStrokeTargets(strips), [...trail])) touch(strips[i]!, [])
+    const cut = candidates.filter((item) => item.kind !== 'tape')
+    if (cut.length > 0) {
+      const paths: InkPath[] = cut.map((item) => ({
         points: pairs(item.points),
         width: item.width,
         ...(item.widths && item.widths.length * 2 === item.points.length
@@ -356,7 +374,12 @@ export function planInkErase(
           : {}),
       }))
       eraseParts(paths, [...trail]).forEach((pieces, i) => {
-        if (pieces !== null) touch(candidates[i]!, pieces.map(keptPiece))
+        const item = cut[i]!
+        if (pieces !== null)
+          touch(
+            item,
+            pieces.map((piece) => keptPiece(piece, item)),
+          )
       })
     }
     if (markupTargets.length > 0) {

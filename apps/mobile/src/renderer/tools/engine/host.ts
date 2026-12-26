@@ -49,6 +49,8 @@ function failureFor(message: ToWorker, outOfMemory: boolean): JobResult | null {
       return { kind: 'blank', result: { ok: false, reason } }
     case 'ocr-scan':
       return { kind: 'ocr-scan', result: { ok: false, reason } }
+    case 'convert':
+      return { kind: 'convert', result: { ok: false, reason } }
     case 'zip':
       return { kind: 'zip', result: { ok: false, outOfMemory } }
     default:
@@ -186,6 +188,18 @@ export function serveEngine(
             onRenderedPage,
             progressOf(message.job),
           ),
+        }
+      }
+      case 'convert': {
+        const result = await core.convert(
+          message.bytes,
+          message.name,
+          message.options,
+          progressOf(message.job),
+        )
+        return {
+          kind: 'convert',
+          result: result.ok ? { ...result, files: result.files.map(own) } : result,
         }
       }
       case 'zip':

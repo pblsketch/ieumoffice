@@ -43,7 +43,7 @@ export const id = {
   homeHelpShareBody2:
     'Di daftar pada layar beranda, pilih [⋯] > Bagikan untuk mengirim file asli. Tekan lama untuk memilih beberapa file dan mengirimnya sekaligus.',
   homeHelpShareBody3:
-    'File yang dikirim dari aplikasi lain dibuka sebagai hanya-baca. Untuk mengubahnya, ketuk [Edit salinan]. File aslinya tetap seperti semula.',
+    'File yang dikirim dari aplikasi lain juga bisa diubah: ketuk [Edit]. Menyimpannya akan membuat file baru, dan file aslinya tetap seperti semula.',
 
   homeHelpFlowTitle: 'Tampilan baca untuk HWP',
   homeHelpFlowBody1:
@@ -62,9 +62,9 @@ export const id = {
 
   homeHelpInkTitle: 'Tulisan tangan di PDF',
   homeHelpInkBody1:
-    'Ketuk [Edit] pada PDF dan bilah tulis muncul. Di tablet atau jendela selebar 600 px atau lebih, bilah ini berupa satu baris di atas; di ponsel, bilah ini ada di bawah. Alat yang tidak muat di bilah ponsel ada di [Alat lainnya].',
+    'Ketuk [Edit] pada PDF dan bilah tulis muncul. Di layar lebar seperti tablet, bilah ini berupa satu baris di atas; di layar sempit seperti ponsel, bilah ini ada di bawah. Alat yang tidak muat di bilah ponsel ada di [Alat lainnya].',
   homeHelpInkBody2:
-    'Ada dua pena: [Pena tinta] dan [Pulpen]. Pena tinta makin tebal makin kuat Anda menekan; pulpen selalu menulis dengan ketebalan yang sama. Bilah punya empat slot pena, masing-masing berisi jenis, warna, dan ketebalan. Ketuk lagi slot yang dipilih untuk membuka jendelanya; perubahan di sana tersimpan di slot itu.',
+    'Ada empat pena: [Pena tinta], [Pulpen], [Pena kuas], dan [Pena garis putus]. Pena tinta dan pena kuas makin tebal makin kuat Anda menekan; pulpen dan pena garis putus selalu menulis dengan ketebalan yang sama. Bilah punya empat slot pena, masing-masing berisi jenis, warna, dan ketebalan. Ketuk lagi slot yang dipilih untuk membuka jendelanya; perubahan di sana tersimpan di slot itu. Ketuk [+] di ujung deretan warna untuk warna lain.',
   homeHelpInkBody3:
     '[Stabilo tangan] menarik garis tembus pandang di mana saja, tanpa mengikuti teks. Ketuk lagi untuk memilih warna dan ketebalan; pilihan tersimpan di perangkat ini. [Stabilo teks] mewarnai teks dokumen.',
   homeHelpInkBody4:
@@ -84,11 +84,37 @@ export const id = {
   homeHelpInkBody11:
     '[⋯] > [Atur halaman] > [Tambah margin] memberi ruang tulis di kanan atau bawah halaman, dalam tiga ukuran ([Sempit], [Sedang], [Lebar]), untuk [Halaman ini] atau [Semua halaman]. [Hapus margin] bertanya dulu jika ada sesuatu di margin.',
   homeHelpInkBody12:
-    '[Atur halaman] > [Sisipkan halaman catatan sesudahnya] menambahkan halaman berukuran sama setelah halaman saat ini, dengan kertas [Kosong], [Bergaris], atau [Berpetak]. Halaman itu langsung terlihat dan langsung bisa ditulisi.',
+    '[Atur halaman] > [Sisipkan halaman catatan sesudahnya] menambahkan halaman berukuran sama setelah halaman saat ini. Pilih kertas [Kosong], [Bergaris], [Berpetak], [Titik], [Catatan Cornell], [Garis paranada], [Daftar tugas], atau [Rencana mingguan], serta atur jarak baris dan warna kertas. Halaman itu langsung terlihat dan langsung bisa ditulisi.',
   homeHelpInkBody13:
     'Tulisan tangan disimpan ke file saat Anda mengetuk [Selesai]. Tulisan dari aplikasi lain juga bisa diedit, tetapi setelah warna atau ketebalan diubah atau dihapus sebagian, tulisan digambar ulang dan bisa tampak sedikit berbeda.',
   homeHelpInkBody14:
-    'Untuk berpindah dengan melihat gambar kecil halaman, ketuk [Pratinjau halaman]. Di jendela selebar 840 px atau lebih, ini berupa tombol di bagian atas, dan gambarnya tetap terbuka di samping dokumen selagi Anda membaca dan menulis. Di layar yang lebih sempit, letaknya di [⋯]. Tulisan tangan yang belum disimpan juga tampak di gambar.',
+    'Untuk berpindah dengan melihat gambar kecil halaman, ketuk [Pratinjau halaman]. Di layar lebar seperti tablet, ini berupa tombol di bagian atas, dan gambarnya tetap terbuka di samping dokumen selagi Anda membaca dan menulis. Di layar yang lebih sempit, letaknya di [⋯]. Tulisan tangan yang belum disimpan juga tampak di gambar.',
+  homeHelpInkBody15:
+    'Ketuk [Gambar] untuk memilih foto di perangkat dan menaruhnya di halaman. Seret untuk memindahkan, seret sudutnya untuk mengubah ukuran, putar, atau potong dengan [Pangkas]. Setelah disimpan pun, aktifkan [Gambar] lalu ketuk foto untuk mengubahnya lagi.',
+
+  homeHelpStudyTitle: 'Membaca dan belajar dengan PDF',
+  homeHelpStudyBody1:
+    'Saat melihat PDF, ketuk [⋯] > [Tampilan] untuk memilih cara halaman ditampilkan. [Dua halaman] menampilkan dua halaman berdampingan, dan [Sampul terpisah] juga begitu, tetapi halaman pertama berdiri sendiri. Dengan [Ke samping satu per satu], halaman dibalik ke samping. [Warna kertas] hanya mengubah warna yang terlihat, bukan file. Dengan [Gelap], foto tetap berwarna asli, sedangkan halaman hasil pindai menjadi gelap seluruhnya.',
+  homeHelpStudyBody2:
+    'Pilih [Teks saja] di [Tampilan] untuk membaca teks yang mengalir selebar layar. [Ukuran teks] memperbesar atau memperkecil huruf. Halaman yang teksnya tidak bisa dibaca menampilkan [Lihat halaman aslinya]. Ketuk [Edit] untuk kembali ke bentuk halaman, dan [Selesai] untuk kembali ke teks.',
+  homeHelpStudyBody3:
+    'Ketuk [⋯] > [Bacakan] untuk mendengarkan teks dari tempat yang sedang Anda lihat; kalimat yang dibaca diberi warna. Di bilah bawah Anda bisa menjeda, pindah ke kalimat sebelumnya atau berikutnya, serta memilih kecepatan dan suara. Ketuk sebuah kalimat untuk membaca dari sana. Hanya suara yang terpasang di ponsel dan tidak memerlukan internet yang dipakai.',
+  homeHelpStudyBody4:
+    'Ketuk [Markah di halaman ini] untuk menandai halaman saat ini, dan ketuk lagi untuk menghapus markahnya. Di [⋯] > [Daftar isi dan markah], ketuk sebuah entri untuk membuka halamannya. Dengan [Edit daftar isi] Anda bisa mengubah urutan dan nama, serta menambah dan menghapus entri daftar isi. Markah disimpan di akhir daftar isi PDF, jadi aplikasi lain juga menampilkannya.',
+  homeHelpStudyBody5:
+    'Untuk menutupi hal yang ingin dihafal, ketuk [Edit], aktifkan [Selotip] di bilah tulisan tangan, lalu gores di atas teks. Dalam mode lihat, ketuk selotip untuk melihat bagian itu saja, dan ketuk lagi untuk menutupnya. [Tampilkan semua] dan [Tutup lagi] mengubah semuanya sekaligus. Teks juga tetap tertutup di [Teks saja], dan [Bacakan] melewatinya.',
+  homeHelpStudyBody6:
+    'Selotip hanya menutupi teks, tidak menghapusnya. Teks yang ditutupi tetap ada di file, jadi penerima file juga bisa melihatnya. Untuk isi yang tidak boleh dilihat orang lain, hapus dengan [Redaksi permanen].',
+  homeHelpStudyBody7:
+    'Ketuk [Rekam] di bilah tulisan tangan untuk merekam suara selagi Anda menulis. Saat Anda mengetuk [Selesai], rekaman masuk ke PDF; simpan agar tetap ada di file. Jika PDF itu dikirim, rekamannya ikut terkirim.',
+  homeHelpStudyBody8:
+    'Ketuk [⋯] > [Dengarkan rekaman] untuk memutarnya. Tulisan yang dibuat belakangan tampak samar sampai tiba saatnya. Ketuk sebuah goresan untuk mendengarkan dari sesaat sebelum Anda menulisnya. Selagi mendengarkan, buka [⋯] > [Daftar rekaman] untuk mengganti nama atau menghapus rekaman.',
+  homeHelpStudyBody9:
+    'Pilih tulisan tangan dengan [Laso], lalu ketuk [Jadi teks] untuk mengubahnya menjadi teks. Perbaiki yang salah, lalu ketuk [Ubah menjadi kotak teks] atau [Salin teksnya saja]. [Cari] mencari teks dokumen dan tulisan tangan sekaligus. Tulisan tangan hanya dibaca di perangkat ini. Android mengunduh data pengenalan satu kali saat pertama dipakai.',
+  homeHelpStudyBody10:
+    'Ketuk [⋯] > [Ubah ke Word, Excel, atau gambar] untuk membuat file [Word], [Excel], [Gambar], atau [Teks] dari PDF, dengan semua halaman atau hanya yang Anda pilih. Pengubahan dilakukan di perangkat ini dan file asli tetap utuh. Halaman yang rumit bisa tampak berbeda. Tulisan tangan, sorotan, kotak teks, gambar yang ditambahkan, dan sejenisnya tidak ikut pada halaman yang dipindahkan sebagai teks. Teks yang ditutup selotip dapat dibaca di sana. Agar tetap ada, pilih [Gambar].',
+  homeHelpStudyBody11:
+    'Di layar lebar seperti tablet, [⋯] > [Berdampingan] membuka halaman lain dari dokumen yang sama di sampingnya. Di panel [Referensi] Anda hanya bisa menggulir, memperbesar, dan membuka tautan, tidak bisa menulis atau mengubah. Panel ini juga bisa dibuka saat mengedit, jadi Anda bisa menulis sambil melihat. [Tukar halaman] menukar halaman yang tampil di kedua sisi.',
 
   homeHelpScanTextTitle: 'Teks dalam PDF hasil pindai',
   homeHelpScanTextBody1:

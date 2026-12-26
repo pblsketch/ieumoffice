@@ -32,6 +32,8 @@ export function wasm_hit_targets(targets_json: string, trail: Float64Array | num
 
 export function wasm_lasso_select(ring_xy: Float64Array | number[], targets_json: string, ratio: number): Uint32Array;
 
+export function wasm_outline_from_widths(points_xy: Float64Array | number[], widths: Float64Array | number[]): Float64Array;
+
 export function wasm_plan_groups(strokes_json: string, options_json: string): string;
 
 /**
@@ -50,7 +52,7 @@ export function wasm_smooth_stroke(samples: Float64Array | number[], strength_na
  */
 export function wasm_straight_line(points_xy: Float64Array | number[]): Float64Array;
 
-export function wasm_stroke_outline(points: Float64Array | number[], width: number, tool_name: string, use_pressure: boolean): WasmOutline;
+export function wasm_stroke_outline(points: Float64Array | number[], width: number, tool_name: string, use_pressure: boolean, finished: boolean): WasmOutline;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
@@ -61,13 +63,14 @@ export interface InitOutput {
     readonly wasm_erase_parts: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly wasm_hit_targets: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly wasm_lasso_select: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly wasm_outline_from_widths: (a: number, b: number, c: number, d: number) => [number, number];
     readonly wasm_plan_groups: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly wasm_recognize_shape: (a: number, b: number, c: number, d: number) => [number, number];
     readonly wasm_simplify_indices: (a: number, b: number, c: number, d: number) => [number, number];
     readonly wasm_simplify_stroke: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly wasm_smooth_stroke: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly wasm_straight_line: (a: number, b: number) => [number, number];
-    readonly wasm_stroke_outline: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly wasm_stroke_outline: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
     readonly wasmoutline_polygon: (a: number) => [number, number];
     readonly wasmoutline_widths: (a: number) => [number, number];
     readonly wasmsmoother_begin: (a: number, b: number, c: number, d: number, e: number) => [number, number];

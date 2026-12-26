@@ -44,7 +44,7 @@ export const pl = {
   homeHelpShareBody2:
     'Na liście na ekranie głównym wybierz [⋯] > Udostępnij, aby wysłać oryginalny plik. Przytrzymaj, aby zaznaczyć kilka plików i wysłać je razem.',
   homeHelpShareBody3:
-    'Plik wysłany z innej aplikacji otwiera się tylko do odczytu. Aby go zmienić, stuknij [Edytuj kopię]. Oryginał pozostaje bez zmian.',
+    'Plik wysłany z innej aplikacji też można zmienić: stuknij [Edytuj]. Przy zapisywaniu powstaje nowy plik, a oryginał pozostaje bez zmian.',
 
   homeHelpFlowTitle: 'Widok do czytania dla HWP',
   homeHelpFlowBody1:
@@ -64,9 +64,9 @@ export const pl = {
 
   homeHelpInkTitle: 'Pisanie odręczne w PDF',
   homeHelpInkBody1:
-    'Stuknij [Edytuj] w pliku PDF, a pojawi się pasek pisania. Na tablecie lub w oknie o szerokości co najmniej 600 px jest to wiersz u góry, a na telefonie dolny pasek. Narzędzia, które się w nim nie mieszczą, są pod [Więcej narzędzi].',
+    'Stuknij [Edytuj] w pliku PDF, a pojawi się pasek pisania. Na szerokim ekranie, na przykład na tablecie, jest to wiersz u góry, a na wąskim, na przykład na telefonie, dolny pasek. Narzędzia, które się w nim nie mieszczą, są pod [Więcej narzędzi].',
   homeHelpInkBody2:
-    'Są dwa rodzaje rysika: [Pióro wieczne] i [Długopis]. Pióro wieczne pisze grubiej, im mocniej naciskasz; długopis zawsze pisze tą samą grubością. Pasek ma cztery miejsca na rysiki, każde z rodzajem, kolorem i grubością. Stuknij wybrane miejsce jeszcze raz, aby otworzyć jego okno; zmiany zostają zapisane w tym miejscu.',
+    'Są cztery rodzaje rysika: [Pióro wieczne], [Długopis], [Pędzelek] i [Pióro przerywane]. Pióro wieczne i pędzelek piszą grubiej, im mocniej naciskasz; długopis i pióro przerywane zawsze piszą tą samą grubością. Pasek ma cztery miejsca na rysiki, każde z rodzajem, kolorem i grubością. Stuknij wybrane miejsce jeszcze raz, aby otworzyć jego okno; zmiany zostają zapisane w tym miejscu. Dotknij [+] na końcu kolorów, aby wybrać inne.',
   homeHelpInkBody3:
     '[Zakreślacz odręczny] rysuje półprzezroczystą linię w dowolnym miejscu, niezależnie od tekstu. Stuknij go ponownie, aby wybrać kolor i grubość; wybór zostaje na tym urządzeniu. [Zakreślacz tekstu] koloruje tekst dokumentu.',
   homeHelpInkBody4:
@@ -86,11 +86,37 @@ export const pl = {
   homeHelpInkBody11:
     '[⋯] > [Porządkuj strony] > [Dodaj margines] robi miejsce do pisania z prawej lub na dole strony, w trzech szerokościach ([Wąski], [Średni], [Szeroki]), do wyboru [Ta strona] lub [Wszystkie strony]. [Usuń margines] najpierw pyta, jeśli coś jest w marginesie.',
   homeHelpInkBody12:
-    '[Porządkuj strony] > [Wstaw stronę notatek za] dodaje za bieżącą stroną stronę tej samej wielkości na papierze [Pusty], [W linie] lub [W kratkę]. Widać ją od razu i od razu można na niej pisać.',
+    '[Porządkuj strony] > [Wstaw stronę notatek za] dodaje za bieżącą stroną stronę tej samej wielkości. Wybierz papier: [Pusty], [W linie], [W kratkę], [Kropki], [Notatki Cornella], [Pięciolinia], [Lista zadań] lub [Plan tygodnia]; można też ustawić odstęp linii i kolor papieru. Widać ją od razu i od razu można na niej pisać.',
   homeHelpInkBody13:
     'Pismo zapisuje się w pliku po stuknięciu [Gotowe]. Pismo z innych aplikacji też można edytować, ale po zmianie koloru lub grubości albo częściowym starciu jest rysowane od nowa i może wyglądać trochę inaczej.',
   homeHelpInkBody14:
-    'Aby przechodzić między stronami za pomocą ich małych obrazków, stuknij [Miniatury stron]. W oknie o szerokości co najmniej 840 px to przycisk u góry, a obrazki pozostają otwarte obok dokumentu, gdy czytasz i piszesz. Na węższym ekranie znajdziesz go w [⋯]. Na obrazkach widać też pismo, którego jeszcze nie zapisano.',
+    'Aby przechodzić między stronami za pomocą ich małych obrazków, stuknij [Miniatury stron]. Na szerokim ekranie, na przykład na tablecie, to przycisk u góry, a obrazki pozostają otwarte obok dokumentu, gdy czytasz i piszesz. Na węższym ekranie znajdziesz go w [⋯]. Na obrazkach widać też pismo, którego jeszcze nie zapisano.',
+  homeHelpInkBody15:
+    'Dotknij [Obraz], aby wybrać zdjęcie z urządzenia i umieścić je na stronie. Przeciągnij je, aby przesunąć, chwyć róg, aby zmienić rozmiar, obróć lub przytnij za pomocą [Przytnij]. Także po zapisaniu możesz włączyć [Obraz] i dotknąć zdjęcia, aby je zmienić.',
+
+  homeHelpStudyTitle: 'Czytanie i nauka z PDF',
+  homeHelpStudyBody1:
+    'Podczas przeglądania PDF dotknij [⋯] > [Sposób wyświetlania], aby wybrać sposób wyświetlania stron. [Dwie strony] pokazuje dwie strony obok siebie; [Okładka osobno] też, ale pierwszą stronę zostawia osobno. Przy [W bok, po jednej] strony przewraca się na bok. [Kolor papieru] zmienia tylko kolor, który widzisz, a nie plik. Przy [Ciemny] zdjęcia zachowują swoje kolory, a zeskanowana strona ciemnieje w całości.',
+  homeHelpStudyBody2:
+    'Wybierz [Tylko tekst] w [Sposób wyświetlania], aby czytać ciągły tekst na szerokość ekranu. [Rozmiar tekstu] powiększa lub zmniejsza litery. Na stronach, których tekstu nie da się odczytać, jest [Pokaż stronę w oryginale]. Dotknięcie [Edytuj] przywraca strony, a [Gotowe] wraca do tekstu.',
+  homeHelpStudyBody3:
+    'Dotknij [⋯] > [Czytaj na głos], aby słuchać tekstu od miejsca, w którym jesteś; czytane zdanie jest zaznaczone. Na dolnym pasku można wstrzymać czytanie, przejść do poprzedniego lub następnego zdania oraz wybrać tempo i głos. Dotknij zdania, aby czytać od niego. Używane są tylko głosy zainstalowane w telefonie, które nie potrzebują internetu.',
+  homeHelpStudyBody4:
+    'Dotknij [Zakładka na tej stronie], aby dodać zakładkę do bieżącej strony, i dotknij ponownie, aby ją usunąć. W [⋯] > [Spis treści i zakładki] dotknij pozycji, aby przejść do jej strony. Dzięki [Edytuj spis treści] można przestawiać, zmieniać nazwy, dodawać i usuwać pozycje spisu treści. Zakładki są zapisywane na końcu spisu treści PDF, więc widać je także w innych aplikacjach.',
+  homeHelpStudyBody5:
+    'Aby zakryć to, czego chcesz się nauczyć, dotknij [Edytuj], włącz [Taśma] na pasku pisma i przeciągnij po tekście. W trybie czytania dotknij taśmy, aby zobaczyć, co jest pod nią, i dotknij ponownie, aby zakryć. [Pokaż wszystko] i [Zakryj ponownie] działają na wszystkie naraz. Tekst pozostaje zakryty także w [Tylko tekst], a [Czytaj na głos] go pomija.',
+  homeHelpStudyBody6:
+    'Taśma tylko zakrywa tekst, nie usuwa go. Tekst zostaje w pliku, więc zobaczy go także osoba, która dostanie plik. To, czego inni nie mogą widzieć, usuń za pomocą [Trwała redakcja].',
+  homeHelpStudyBody7:
+    'Dotknij [Nagraj] na pasku pisma, aby nagrywać dźwięk podczas pisania. Po dotknięciu [Zakończ] nagranie trafia do PDF; zapisz dokument, aby zostało w pliku. Jeśli wyślesz ten PDF, nagranie pójdzie razem z nim.',
+  homeHelpStudyBody8:
+    'Dotknij [⋯] > [Posłuchaj nagrania], aby odtworzyć nagranie. To, co zostało napisane później, jest blade, dopóki nie nadejdzie jego chwila. Dotknij kreski, aby słuchać od momentu tuż przed jej napisaniem. Podczas słuchania otwórz [⋯] > [Nagrania], aby zmienić nazwę nagrania lub je usunąć.',
+  homeHelpStudyBody9:
+    'Zaznacz pismo narzędziem [Lasso] i dotknij [Na tekst], aby zamienić je w tekst. Popraw błędy, a potem dotknij [Zamień na pole tekstowe] lub [Kopiuj tylko tekst]. [Szukaj] przeszukuje jednocześnie tekst dokumentu i pismo odręczne. Pismo jest odczytywane tylko na tym urządzeniu. Android przy pierwszym użyciu jednorazowo pobiera dane do rozpoznawania.',
+  homeHelpStudyBody10:
+    'Dotknij [⋯] > [Zamień na Word, Excel lub obrazy], aby utworzyć z PDF plik [Word], [Excel], [Obraz] lub [Tekst], ze wszystkich stron albo tylko z wybranych. Odbywa się to na tym urządzeniu, a oryginał się nie zmienia. Złożone strony mogą wyglądać inaczej. Pismo odręczne, wyróżnienia, pola tekstowe, dodane obrazy itp. nie trafiają na strony przenoszone jako tekst. Tekst zakryty taśmą można tam przeczytać. Aby je zachować, wybierz [Obraz].',
+  homeHelpStudyBody11:
+    'Na szerokim ekranie, na przykład na tablecie, [⋯] > [Obok siebie] otwiera obok inną stronę tego samego dokumentu. W okienku [Podgląd pomocniczy] można tylko przewijać, powiększać i otwierać łącza, a nie pisać ani zmieniać. Otwiera się też podczas edycji, więc można patrzeć na jedną stronę i pisać na drugiej. [Zamień strony] zamienia strony widoczne po obu stronach.',
 
   homeHelpScanTextTitle: 'Tekst w zeskanowanych plikach PDF',
   homeHelpScanTextBody1:

@@ -17,6 +17,16 @@ import { zhTW as inkText } from './parts/inkText/zh-TW'
 import { zhTW as inkZoom } from './parts/inkZoom/zh-TW'
 import { zhTW as inkPages } from './parts/inkPages/zh-TW'
 import { zhTW as ocr } from './parts/ocr/zh-TW'
+import { zhTW as look } from './parts/look/zh-TW'
+import { zhTW as marks } from './parts/marks/zh-TW'
+import { zhTW as flow } from './parts/flow/zh-TW'
+import { zhTW as aloud } from './parts/aloud/zh-TW'
+import { zhTW as convert } from './parts/convert/zh-TW'
+import { zhTW as pens } from './parts/pens/zh-TW'
+import { zhTW as tape } from './parts/tape/zh-TW'
+import { zhTW as picture } from './parts/picture/zh-TW'
+import { zhTW as record } from './parts/record/zh-TW'
+import { zhTW as words } from './parts/words/zh-TW'
 
 // Each feature of track T2 fills its own part under ./parts; this file only joins them.
 export const zhTW = {
@@ -38,4 +48,14 @@ export const zhTW = {
   ...inkZoom,
   ...inkPages,
   ...ocr,
+  ...look,
+  ...marks,
+  ...flow,
+  ...aloud,
+  ...convert,
+  ...pens,
+  ...tape,
+  ...picture,
+  ...record,
+  ...words,
 } as const satisfies Record<keyof typeof zh, string>
