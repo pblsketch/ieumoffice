@@ -15,6 +15,7 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
 
@@ -189,10 +190,10 @@ class IeumScanPlugin(private val first: Activity) : Plugin(first) {
                         )
                     }
                     else -> {
-                        val count = result.data?.getIntExtra(
-                            BookCameraActivity.EXTRA_CAPTURED_COUNT,
-                            0,
-                        )?.coerceAtLeast(0) ?: 0
+                        val count = shotsAfterCamera(
+                            result.data?.getIntExtra(BookCameraActivity.EXTRA_CAPTURED_COUNT, 0),
+                            File(args.incomingDir),
+                        )
                         invoke.resolve(
                             JSObject().apply {
                                 put("capturedCount", count)
