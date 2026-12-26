@@ -52,6 +52,7 @@ import type { MobileStringKey } from '../../../i18n'
 import type { EditorDocument } from '../../editorKind'
 import { resolveTransferredRequest, takeSaveFailure } from '../desktop-api/save'
 import type { MobileWorkbookDocument } from '../desktop-api/sessions'
+import type { SheetView } from '../grid/lazyWorkbook'
 import type { MobileGrid } from '../grid/mobileGrid'
 import { sheetsSessions } from '../session'
 import type { SheetsDocumentContext } from '../workspace/slots'
@@ -73,7 +74,7 @@ interface PhoneSaveContext {
   lazyWorkbookRef: { readonly current: LazyWorkbookState | null }
   setMessage: (message: string) => void
   openLazyWorkbook: (opened: WorkbookFile) => void | Promise<boolean>
-  stashViewRestore: (view: unknown) => void
+  stashViewRestore: (view: SheetView | null) => void
 }
 
 export interface PcSaveOutcome {
@@ -289,13 +290,17 @@ export function createSheetsSaveActions(
     mode: 'save' | 'save-as' | 'recovery' | 'ods',
   ): Promise<{ readonly result: PcSaveOutcome; readonly messages: string[] }> {
     const messages: string[] = []
+    /** Where the person is: told before the saved file is opened in place of the workbook. */
+    let view: SheetView | null = null
     const result = await modules.handleSave(
       {
         univerRef: { current: grid.runtime },
         lazyWorkbookRef: grid.lazyWorkbookRef,
         setMessage: (message) => messages.push(message),
-        openLazyWorkbook: (file) => grid.load(file).then(() => true),
-        stashViewRestore: () => undefined,
+        openLazyWorkbook: (file) => grid.load(file, view).then(() => true),
+        stashViewRestore: (at) => {
+          view = at
+        },
       },
       mode,
       true,

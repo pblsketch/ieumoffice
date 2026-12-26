@@ -41,6 +41,8 @@ import { emptySaveRequest, valueEdit } from './helpers/sheetsSaveRequest'
 const DOC = 'doc-1'
 const PASSWORD = 'pw 1'
 const NO_EDITS = 'No edits to save'
+/** Where the desktop's save finds the person in the workbook. */
+const HERE = { sheetId: 'sheet-1', row: 41, column: 2, viewRow: 30, viewColumn: 0 }
 const decoder = new TextDecoder()
 
 function docSession(ext: string, over: Partial<MobileDocSession> = {}): MobileDocSession {
@@ -73,6 +75,8 @@ interface Harness {
   /** Holds the next desktop save until released (a save in flight). */
   hold: { promise: Promise<void>; release: () => void } | null
   readonly calls: string[]
+  /** Where the grid was told to show the saved file. */
+  shownAt: unknown
 }
 
 let answers: { format: SheetsOutputFormat | null; csv: 'csv' | 'xlsx' | 'cancel' }
@@ -156,7 +160,8 @@ async function harness(
     lazyWorkbookRef,
     edits: createEditHold(async () => true),
     takeNotice: () => null,
-    async load(next: WorkbookFile) {
+    async load(next: WorkbookFile, view: unknown) {
+      state.shownAt = view
       lazyWorkbookRef.current = { ...lazyWorkbookRef.current, file: next }
     },
   } as unknown as MobileGrid
@@ -211,6 +216,7 @@ async function harness(
     doc: () => ({ ...current }),
     hold: null,
     calls: [],
+    shownAt: undefined,
     actions: undefined as never,
   }
   const requestFor = () => {
@@ -231,6 +237,7 @@ async function harness(
       try {
         const result = await api.saveWorkbookEdits({ ...request, mode })
         if (result.canceled) return { ok: false }
+        ctx.stashViewRestore(HERE)
         await ctx.openLazyWorkbook(result.file)
         state.pending = false
         ctx.setMessage('Saved')
@@ -302,6 +309,7 @@ describe('where a save goes', HEAVY, () => {
     expect(decoder.decode(sheet)).toContain('World')
     expect(h.host.dirty).toEqual([false])
     expect(h.host.toasts).toEqual(['savedNotice'])
+    expect(h.shownAt).toEqual(HERE)
   })
 
   it('an unchanged workbook: nothing to save is a clean document, the original as it was', async () => {

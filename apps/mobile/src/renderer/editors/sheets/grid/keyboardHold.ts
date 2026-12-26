@@ -7,6 +7,8 @@
  *   cell is being edited, the input gets `inputmode="none"` (focus and
  *   hardware typing stay, the virtual keyboard does not come); a cell edit
  *   takes it off again and refocuses, so the keyboard comes for the edit.
+ *   After the edit the keyboard stays for the next cell until the person puts
+ *   it away; from then on a tap leaves it down as before.
  * - `holdKeyboardDuringLoad`: while a workbook (re)loads, that focus is taken
  *   back altogether.
  * Its own module so it loads without Univer.
@@ -64,18 +66,45 @@ export function holdKeyboardDuringLoad(
 export interface KeyboardWhileEditing {
   /**
    * A cell edit started: the keyboard may come. Not `refocus`: the edit began with typing, so a
-   * keyboard is there already and leaving the input would cut its syllable off.
+   * keyboard is there already, on the screen or a real one, and leaving the input would cut its
+   * syllable off.
    */
   editingStarted(refocus?: boolean): void
   dispose(): void
 }
 
+/** Lower by at least this much, a window has a keyboard in it. No toolbar is as high. */
+const KEYBOARD_LEAST_PX = 120
+
+/** Whether the virtual keyboard is up: on Android it makes the window lower, on iOS what is seen of it. */
+function watchKeyboard(): () => boolean {
+  let width = window.innerWidth
+  let height = window.innerHeight
+  return () => {
+    if (window.innerWidth !== width) height = 0
+    width = window.innerWidth
+    height = Math.max(height, window.innerHeight)
+    const seen = window.visualViewport
+    const free = Math.min(window.innerHeight, seen ? seen.height * seen.scale : Infinity)
+    return height - free >= KEYBOARD_LEAST_PX
+  }
+}
+
 export function installKeyboardOnlyWhileEditing(isEditing: () => boolean): KeyboardWhileEditing {
+  const keyboardIsUp = watchKeyboard()
   const onFocusIn = (event: FocusEvent) => {
     const target = event.target as Element | null
     if (isUniverEditorInput(target) && !isEditing()) target.setAttribute('inputmode', 'none')
   }
+  // The input keeps the focus after an edit, so no `focusin` comes when a cell is tapped then.
+  const onPointerDown = () => {
+    const input = document.activeElement
+    if (isUniverEditorInput(input) && !isEditing() && !keyboardIsUp()) {
+      input.setAttribute('inputmode', 'none')
+    }
+  }
   document.addEventListener('focusin', onFocusIn, true)
+  document.addEventListener('pointerdown', onPointerDown, true)
   return {
     editingStarted(refocus = true) {
       for (const input of document.querySelectorAll<HTMLElement>('[data-u-comp="editor"]')) {
@@ -90,6 +119,7 @@ export function installKeyboardOnlyWhileEditing(isEditing: () => boolean): Keybo
     },
     dispose() {
       document.removeEventListener('focusin', onFocusIn, true)
+      document.removeEventListener('pointerdown', onPointerDown, true)
     },
   }
 }

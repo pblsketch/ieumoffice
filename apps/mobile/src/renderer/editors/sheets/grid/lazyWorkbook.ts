@@ -105,14 +105,29 @@ export function createLazyWorkbookState(file: WorkbookFile): LazyWorkbookState {
 }
 
 /**
+ * Where the person was in a workbook: the sheet, the selected cell and the
+ * cell in the top left corner (what the desktop's save hands to
+ * `stashViewRestore`, apps/sheets/src/renderer/save-actions.ts).
+ */
+export interface SheetView {
+  readonly sheetId: string
+  readonly row: number
+  readonly column: number
+  readonly viewRow: number
+  readonly viewColumn: number
+}
+
+/**
  * Installs `file` into the runtime and streams its first window. Resolves
- * once that window is in (or failed, reported through `setMessage`).
+ * once that window is in (or failed, reported through `setMessage`). A save
+ * opens the saved file again: `view` is where the person was, and stays there.
  */
 export function openLazyWorkbookOnPhone(
   runtime: UniverRuntime,
   lazyWorkbookRef: { current: LazyWorkbookState | null },
   file: WorkbookFile,
   setMessage: (message: string) => void,
+  view: SheetView | null = null,
 ): Promise<void> {
   clearLazyState(lazyWorkbookRef.current)
   const state = createLazyWorkbookState(file)
@@ -123,17 +138,28 @@ export function openLazyWorkbookOnPhone(
   applyDefinedNames(runtime, file, state)
   return new Promise((resolve) => {
     requestAnimationFrame(() => {
-      const worksheet = runtime.univerAPI.getActiveWorkbook()?.getActiveSheet()
-      if (!worksheet) {
+      const workbook = runtime.univerAPI.getActiveWorkbook()
+      const first = workbook?.getActiveSheet()
+      if (!workbook || !first) {
         resolve()
         return
       }
+      const kept = view ? workbook.getSheetBySheetId(view.sheetId) : null
+      const worksheet = kept ?? first
       try {
-        worksheet.scrollToCell(0, 0)
+        if (view && kept) {
+          workbook.setActiveSheet(kept)
+          kept.getRange(view.row, view.column, 1, 1).activate()
+          kept.scrollToCell(view.viewRow, view.viewColumn)
+        } else {
+          first.scrollToCell(0, 0)
+        }
       } catch {
         // Before the scroll controller exists the view is at the origin anyway.
       }
-      void loadVisibleRange(runtime, lazyWorkbookRef, worksheet, setMessage).then(
+      // the visible range is a frame behind the jump
+      const from = view && kept ? { row: view.viewRow, column: view.viewColumn } : undefined
+      void loadVisibleRange(runtime, lazyWorkbookRef, worksheet, setMessage, from).then(
         () => resolve(),
         (error: unknown) => {
           setMessage(error instanceof Error ? error.message : String(error))
