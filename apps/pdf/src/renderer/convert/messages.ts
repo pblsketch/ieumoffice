@@ -61,6 +61,7 @@ export function conversionWarningLines(warnings: readonly ConvertWarning[], t: T
     }
   }
   const byKind = [
+    ['pageLost', 'cvWarnPageLost'],
     ['figureWithoutImage', 'cvWarnFigureWithoutImage'],
     ['formulaAsCode', 'cvWarnFormulaAsCode'],
     ['footnoteMissing', 'cvWarnFootnoteMissing'],

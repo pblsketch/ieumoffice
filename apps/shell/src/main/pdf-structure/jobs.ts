@@ -60,6 +60,7 @@ import {
   extractEmbeddedImages,
   mergeAssetManifest,
   PageRangeError,
+  pageWarnings,
   parseAssetManifest,
   translationReport,
   treeToMarkdown,
@@ -458,6 +459,7 @@ export async function runStructureJob(
       return {
         docHash,
         outPath: job.outPath,
+        warnings: pageWarnings(tree),
         ...(translated.report ? { translation: translated.report } : {}),
       } satisfies EpubJobValue
     }

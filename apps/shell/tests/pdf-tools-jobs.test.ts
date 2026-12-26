@@ -432,6 +432,25 @@ describe('converting a PDF that has lost a page', () => {
     expect(some.warnings).toContain('page 2: missing from the file, left out')
   })
 
+  it('names it in the results of Markdown and EPUB too', async () => {
+    const src = write('lost.pdf', await lostPagePdf({ pages: ['One', 'Two', 'Three'], lost: [2] }))
+    const source = { pdfPath: src }
+    const md = await runStructureJob(
+      { op: 'markdown', source, outPath: join(dir, 'lost.md') },
+      deps,
+      noProgress,
+    )
+    const epub = await runStructureJob(
+      { op: 'epub', source, outPath: join(dir, 'lost.epub'), epub: { title: 'Lost' } },
+      deps,
+      noProgress,
+    )
+    const told = { warnings: [expect.objectContaining({ kind: 'pageLost', page: 2 })] }
+    expect(md).toMatchObject(told)
+    expect(epub).toMatchObject(told)
+    expect(readFileSync(join(dir, 'lost.md'), 'utf8')).toMatch(/One\s+Three/)
+  })
+
   it('takes the chosen page, not the one after it', async () => {
     const some = await convert([3])
     expect(some.words).toEqual(['three'])

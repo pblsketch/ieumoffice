@@ -511,6 +511,13 @@ async function pdfReflow(
       suggestion: `read the pages with \`ieumoffice pdf ai-read ${basename(input)} --pages <list>\` first, then convert again`,
     })
   }
+  const lost = tree.pages.filter((p) => p.status === 'lost').map((p) => p.page)
+  if (lost.length > 0) {
+    ctx.warn({
+      code: 'pages_missing',
+      message: `the PDF file does not hold page(s) ${lost.join(', ')}, so they were left out`,
+    })
+  }
   const source = {
     pdfPath: input,
     ...(password !== undefined ? { password } : {}),
