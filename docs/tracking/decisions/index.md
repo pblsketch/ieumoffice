@@ -272,3 +272,4 @@
 | [0279](0279-slide-motion-as-powerpoint-windows.md)            | 슬라이드의 전환과 애니메이션은 Windows용 PowerPoint에서 잰 대로 재생한다                                          | 2026-12-26 |
 | [0281](0281-printer-features-in-driver-window.md)             | 스테이플 같은 프린터 고유 기능은 드라이버의 설정 창에서 고른다                                                    | 2026-12-26 |
 | [0282](0282-large-decks-stay-in-their-file.md)                | 큰 슬라이드 덱은 그림과 영상을 파일에 둔 채 연다                                                                  | 2026-12-26 |
+| [0284](0284-slide-text-tools-as-powerpoint.md)                | 슬라이드의 글 도구는 PowerPoint에서 잰 규칙대로 하고, 글을 고치는 동안의 되돌리기는 편집기가 맡는다               | 2026-12-26 |

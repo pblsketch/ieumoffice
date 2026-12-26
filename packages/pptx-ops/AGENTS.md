@@ -43,6 +43,8 @@
 
 - **편집이 쓴 글에 언어 표시(결정 0274).** `applyEditParagraphs(oldParas, edited, deckLang)`이 새로 들어온 글과 글자 종류가 바뀐 런에만 `tagWrittenRuns`를 부른다. 같은 글자 종류로 고친 런은 파일의 표시(없음 포함)를 지킨다. 새 글을 쓰는 op를 더하면 `deckTextLang(ctx.opened)`를 넘긴다. 시험: `tests/written-text-lang.test.ts`.
 - **고친 글이 온 자리의 바이트를 지킨다(결정 0277).** 위 "이 모듈의 방식"의 `trace…`와 `retypedText`가 우리 것이다. 시험: `tests/settext-keeps-source.test.ts`, `tests/typed-faces.test.ts`.
+- **글꼴은 문자별 칸으로 받는다(결정 0284).** `EditRun`의 `latinFont`·`eaFont`·`csFont`와 `setFont`의 `latinFontFamily` 따위다. `fontFamily`는 전처럼 모든 칸이라 AI와 스크립트의 쓰임은 그대로다. 시험: `tests/set-font-run-props.test.ts`.
+- **편집기가 돌려준 검정이 "정한 색 없음"이면 쓰지 않는다(결정 0284).** 덱 어디에도 색이 없으면 PowerPoint도 검정으로 그린다. 시험: `tests/new-text-inherits.test.ts`.
 - **강조 색(결정 0094).** `EditRun.highlight`(`null`은 없음)가 있고, `applyEditParagraphs`는 값이 실제로 바뀐 런에만 `highlightEdited`를 세운다. 문자 간격은 0.05pt 미만 차이를 같은 값으로 보고, `null`은 0과 같다. `setFont`가 `font.highlight`를 검증해 받는다. 시험: `tests/selection-pane-ops.test.ts`.
 - **`renameElement`(결정 0094).** 원본의 `setElementName`과 같은 일을 하는 우리 이름이다. 이 이름으로 쓴 스크립트가 있어 남겼다. `setElementHidden`과 함께 AI가 부를 수 있다(원본은 막아 두었다). 문서는 `prompts/ops/element.md`. 시험: 같은 파일.
 - **그룹 안쪽 도형의 뒤집기를 파일에 쓴다.** `flipElements`의 `group` 경로가 엔진의 `flipGroupChild`로 그룹 XML에 쓴다. 전에는 모델만 바뀌어 저장하면 사라졌다. 그룹 XML에 쓸 자리가 없는 자식이면 두 op 모두 안내 오류로 실패한다. 시험: `tests/connector-follow-group.test.ts`.

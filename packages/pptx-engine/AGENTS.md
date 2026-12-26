@@ -38,6 +38,9 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`는 zip 전체를 �
 - `passthrough`는 모델이 다루지 않는 요소다. 표시용 미리보기만 싣고 원본 바이트로 저장한다.
 - **고친 글은 온 자리의 바이트에서 다시 쓴다(`text-source.ts`).** 편집하기 전에 `traceElementText`(표의 칸은 `traceTableCellText`)가 문단과 런마다 원본 XML의 자리를 적어 두고, 저장할 때 거기서 시작한다. 손대지 않은 문단은 바이트 그대로 나가고, 바뀐 런은 원래 `a:rPr`에서 바뀐 속성만 고친다. 그래서 모델이 싣지 않는 글자 효과, 색 변형, 확장이 남는다. 출처가 없는 글만 모델에서 만든다. **글을 바꾸는 길을 새로 내면 먼저 이 함수를 부른다.** 부르지 않으면 런 수가 달라졌을 때 `rebuildTxBody`가 상자 전체를 모델에서 새로 만들고, 모델에 없는 것은 사라진다. 런에 새 속성을 더할 때 파싱·모델·생성 세 곳을 함께 고치는 것은 그대로다.
 - **런이 그려지는 글꼴은 읽을 때 정한다.** 런 하나는 라틴 글꼴과 동아시아 글꼴을 따로 가리키고, 무엇이 `fontFamily`이고 무엇이 `latinFamily`·`eaFamily`·`symFamily`인지는 글자의 종류가 정한다. 라틴 글에 한글을 넣으면 런이 다른 글꼴로 옮겨 간다. `run-faces.ts`의 `settleRunFaces`가 저장될 모양을 다시 읽어 그 글꼴을 고른다. 저장하고 다시 열었을 때와 화면이 같아야 하기 때문이다.
+- **글꼴 칸은 셋이고 따로 쓴다(`font-slots.ts`, 결정 0284).** `ElementFontPatch`의 `latinFontFamily`·`eaFontFamily`·`csFontFamily`가 한 칸씩 고치고, `fontFamily`는 세 칸을 모두 고친다. 손대지 않은 칸은 바이트 그대로다.
+- **새로 넣은 글은 물려받는 값을 바로 안다(`run-faces.ts`, 결정 0284).** 새 글상자의 런은 색·크기·굵기를 적지 않는데, 모델이 그것을 모르면 화면은 검정으로 그리고 첫 편집이 검정을 파일에 박는다. 새 글을 넣는 op는 `retypedText`를 불러 저장될 모양을 다시 읽게 한다.
+- **줄바꿈(`<a:br/>`)은 서식을 지닌 런이다.** 읽을 때 `a:rPr`를 싣고, 글 전체에 크기나 색을 주면 줄바꿈에도 쓴다(`patchBreak`). 문단 끝 표시의 크기는 `Paragraph.endMark`에 있다.
 - **테마 글꼴은 언어가 먼저 고른다(`resolveFontRef`).** 글의 언어(`altLang`이 `lang`보다 먼저, 둘은 따로 물려받는다)에 맞는 `<a:font script="Hang">` 같은 항목이 있으면 `<a:ea>`보다 앞선다. 글꼴이 어디에도 없으면 칸마다 테마의 본문 글꼴이다.
 - 디스크에 쓰는 저장은 `savePptxToFile` → `moveToSaved` → 파일 바꿔 놓기 → `commitSaved` 순서다. `savePptx`는 결과 전체를 한 버퍼에 만들기 때문에 큰 덱에서 메모리 할당 실패로 죽는다. `moveToSaved`는 다 쓴 임시 파일에서 부품을 읽게 하고, 덮어쓸 파일을 놓는다. Windows는 열려 있는 파일의 자리에 다른 파일을 놓지 못한다(EPERM). 저장이 성공한 뒤에만 `commitSaved`를 불러 변경 표시를 비운다. 저장 도중에 들어온 편집은 스냅샷과 달라서 표시가 남고 다음 저장에 실린다.
 - 큰 덱의 파일은 덱을 닫을 때 `closeFilesOf`로 닫는다. 다른 덱이나 클립보드가 아직 쓰는 부품을 `kept`로 넘긴다. 빼먹으면 그 부품을 더 읽지 못한다.
@@ -58,6 +61,8 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`는 zip 전체를 �
 - **규격 도형의 글 영역(`preset-text-rects.ts`, `text-rect.ts`).** 둥근 사각형, 원, 말풍선 안에서 글이 놓이는 자리를 규격(ECMA-376)의 도형 정의에서 옮긴 표로 셈한다. 조절점을 옮기면 따라간다. 시험: `tests/text-rect.test.ts`.
 - **본문 자리표시자의 글자 줄이기·단·글 방향·줄바꿈 여부를 배치와 마스터에서 물려받는다.** 오른쪽 여백(`marR`)도 왼쪽처럼 물려받는다. 시험: `tests/placeholder-text-flow.test.ts`, `tests/default-text-style.test.ts`.
 - **돌리거나 뒤집은 그룹을 풀어도 구성원이 제자리에 있다(`ungroupElement`).** 90도 단위가 아닌 각도와 배율이 걸린 그룹까지 PowerPoint와 같다.
+- **글꼴 칸 나누기, 새 글의 물려받기, 줄바꿈의 서식(결정 0284).** 위 "이 모듈의 방식"에 적은 것이 우리 것이다. 원본은 글꼴 하나를 모든 칸에 쓰고 줄바꿈의 서식을 버린다. `createBlankPptx({ lang })`도 PowerPoint처럼 기본 글 모양을 적는다(변환이 쓰는 `lang` 없는 호출은 그대로다). 시험: `tests/run-format-fidelity.test.ts`, `packages/pptx-ops/tests/new-text-inherits.test.ts`·`soft-breaks.test.ts`.
+- **균등 분할(`algn="dist"`)과 한글 입력 체계의 세 설정(`eaLnBrk`·`latinLnBrk`·`hangingPunct`)을 읽고 쓴다(결정 0284).**
 - **전환은 Windows용 PowerPoint가 쓰는 꼴로 쓴다(`transition-kinds.ts`, `transitionXml`, 결정 0279).** `p14`의 전환·넘기기·갤러리·관람차·컨베이어는 `dir`를 빼면 PowerPoint가 파일을 열지 못하므로 늘 적는다(`EXPLICIT`). 길이가 느림·보통·빠름과 같으면 속도 이름만, 아니면 `p14:dur`를 함께 적는다. 효과 옵션마다 기본 길이가 다르다(`transitionDefaultMs`). 시험: `tests/transition-windows-forms.test.ts`(PowerPoint가 쓴 145가지).
 - **애니메이션도 Windows용 PowerPoint가 쓰는 꼴로 쓴다(`animation.ts`, 결정 0279).** `p:bldLst`는 재생 순서가 아니라 개체가 겹친 순서(`inStack`), 같은 개체 안에서는 `grpId` 순서다. 글자 사이에 간격이 없는 효과에는 `p:iterate`를 쓰지 않는다. 원본은 Mac용 PowerPoint의 꼴이라 둘 다 다르다. 받아올 때 되돌아가지 않았는지 본다. 시험: `tests/animation-build-background.test.ts`, `tests/animation-effect-options.test.ts`.
 - **그림 보정은 `a:lum`만 읽고 쓴다.** 원본은 blip의 `imgProps` 확장에 든 밝기·대비를 읽어 그림에 건다. 그런데 그 확장이 있는 그림은 이미 보정된 채 저장돼 있고, PowerPoint는 열 때 그 값을 쓰지 않는다(값을 바꿔 넣어도 그림이 같다). 원본대로 하면 보정이 두 번 걸려 사진이 어두워진다. 시험: `tests/picture-format.test.ts`.
