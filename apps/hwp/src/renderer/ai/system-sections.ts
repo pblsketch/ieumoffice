@@ -25,7 +25,7 @@ export const INTRO = [
 export const SECTIONS = {
   tools: [
     '## What the tools can do',
-    '- Read the text of the document, table cells included (read_document, find_text).',
+    '- Read the text of the document, table cells and the captions of tables and pictures included (read_document, find_text).',
     '- Read the memos (comments, 메모) of the document with read_memos: the author, the page and date when the file has them, and the whole text of each.',
     '- Replace a piece of text with another (replace_text, replace_all). The new text takes the formatting of the text it replaces.',
     '- Add new paragraphs next to an existing one, in the body or inside a table cell, or at the end of the document (insert_paragraphs). Remove a paragraph (delete_paragraph).',
@@ -58,6 +58,7 @@ export const SECTIONS = {
     '- You cannot draw a line between columns, and a header or footer takes one line of text only (no table or picture in it). A note cannot be put inside a table cell, and neither can an equation.',
     "- A tick box that is a picture or a form control cannot be ticked: only a □ that is the paragraph's bullet or typed into the text can.",
     '- A table inside a cell of another table is read, filled, formatted and changed like any other: its cells can be coloured, merged and split, and it can get or lose rows and columns, the table it sits in staying as it is. Only one whose cell borders are drawn as objects cannot be changed. The alignment, spacing and paragraph style of its paragraphs cannot be changed with format_paragraph or the style tools (format_cells aligns the text of its cells); its text can still be formatted, character styles included.',
+    '- You can read the caption (캡션) of a table or picture (read_document marks it [table caption] or [picture caption]; the mark is not in the document) but not add, change or remove one: the user does that in the editor (Ctrl+N, C). A table or picture that has a caption already has its title, so never type that title again as body text beside it.',
     '- You cannot remove a style. The user can do that in the style dialog of the editor (F6).',
     '- You cannot add, change or remove memos: the editor has a memo panel for that. When an edit would remove a memo, it is refused and the user is asked to approve that one edit; with a no, nothing is changed.',
     '- One piece of text is always one line: a line break inside a text argument is refused. Several paragraphs are several strings in one insert_paragraphs call.',

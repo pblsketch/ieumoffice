@@ -18,7 +18,7 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`는 zip 전체를 �
 - 변경 없이 저장하면 모든 파트의 내용이 원본과 바이트 동일해야 한다. 예외는 `[Content_Types].xml`의 잘못된 항목(없는 부품, 겹친 확장자) 정리 하나다(아래 "원본과 다른 점"). zip 자체는 매번 새로 묶으므로(XML과 rels는 DEFLATE 6단계, 나머지는 무압축 저장, 파일에 남아 있던 부품은 압축된 그대로) 파일 전체가 아니라 파트 단위로 비교한다.
 - 변경은 종류별 표시로 알린다: `dirty`(텍스트), `dirtyTransform`, `dirtyFill`, `dirtyStroke`, `dirtySrcRect`, `dirtyPPr`, 그리고 슬라이드의 `structureDirty`. 모델 필드만 바꾸고 표시를 세우지 않으면 저장에 반영되지 않는다. 반대로 표시가 선 요소에는 저장할 때 `a16:creationId`가 새겨지므로, 바뀌지 않은 요소에 표시를 세우지 않는다.
 - `archive.entries`의 버퍼는 제자리에서 고치지 않고 통째로 갈아 끼운다. 되돌리기 스냅샷이 이 맵을 얕게 복사한다.
-- **부품 전부를 도는 코드는 바이트를 읽지 않는다(`parts.ts`, 결정 0278).** `archive.entries`는 `PartMap`이다. `get`·`readBytes`와 보통의 반복(`for … of entries`, `values()`)은 부품의 바이트를 읽는다. 큰 덱에서는 그것이 수 GB다. 스냅샷, 복사, 비교, 정리, 저장은 `part()`·`parts()`·`unread()`로 부품을 그대로 받고, 같은지는 `sameParts`로, 무엇인지는 `partHead`로 본다. 부품을 복사해 들고 다니는 자료(클립보드, 병합 원본)도 바이트가 아니라 `Part`를 담는다. 시험: `packages/pptx-ops/tests/parts-not-read.test.ts`.
+- **부품 전부를 도는 코드는 바이트를 읽지 않는다(`parts.ts`, 결정 0282).** `archive.entries`는 `PartMap`이다. `get`·`readBytes`와 보통의 반복(`for … of entries`, `values()`)은 부품의 바이트를 읽는다. 큰 덱에서는 그것이 수 GB다. 스냅샷, 복사, 비교, 정리, 저장은 `part()`·`parts()`·`unread()`로 부품을 그대로 받고, 같은지는 `sameParts`로, 무엇인지는 `partHead`로 본다. 부품을 복사해 들고 다니는 자료(클립보드, 병합 원본)도 바이트가 아니라 `Part`를 담는다. 시험: `packages/pptx-ops/tests/parts-not-read.test.ts`.
 - 저장할 때 슬라이드 파트 이름을 바꾸지 않는다. 슬라이드 영속 id(`s_<n>`)가 파트 경로에서 나온다.
 - `mc:AlternateContent`에 걸린 요소는 모델을 만든 가지에 패치한다. 위치·채움·선·자르기 패치는 같은 태그의 형제 가지에도 똑같이 적용하고, 텍스트 패치는 형제 가지에 적용하지 않는다. Choice 쪽 본문이 수식 같은 다른 어휘일 수 있다.
 - "모델에 숨김" 표시는 실제 글자를 지우지 않는다. 표시는 런의 `a:rPr`(그림은 `nvPr`) 안 `a:extLst` 확장으로 저장하고, 파싱할 때 모델로 읽어 저장할 때 다시 쓴다. 제자리 패치에서는 원래 `a:rPr`가 없던 런에도 같은 확장을 넣는다. 시험 `tests/redaction-roundtrip.test.ts`에서 재열기와 다른 파일로 읽기를 함께 확인한다.
@@ -52,7 +52,7 @@ pptx 한 파일의 모델과 저장을 맡는다. `openPptx`는 zip 전체를 �
 
 2026-12-25에 원본 `61b91fd`(2026-12-24 스냅숏)와 맞췄다(결정 0274). 그때까지의 우리 수정 가운데 원본이 같은 일을 하게 된 것은 원본 것으로 바꿨고, 남은 것이 아래다. 원본을 받아올 때 아래 시험이 통과하는지 본다. 충돌이 나면 이 동작을 남긴다.
 
-- **큰 덱은 그림과 영상을 파일에 둔 채 열고 저장한다(`parts.ts`, `zip-file.ts`, `package-file.ts`, 결정 0278).** 원본은 전부 메모리에 올린다. zip64 읽기와 쓰기, 부품을 뺀 복구 사본도 여기 있다. 시험: `tests/package-file.test.ts`, `tests/package-file-drive.test.ts`, `tests/zip-file.test.ts`.
+- **큰 덱은 그림과 영상을 파일에 둔 채 열고 저장한다(`parts.ts`, `zip-file.ts`, `package-file.ts`, 결정 0282).** 원본은 전부 메모리에 올린다. zip64 읽기와 쓰기, 부품을 뺀 복구 사본도 여기 있다. 시험: `tests/package-file.test.ts`, `tests/package-file-drive.test.ts`, `tests/zip-file.test.ts`.
 - **쓰는 글에 언어 표시(`text-lang.ts`, 결정 0274).** PowerPoint는 글자가 아니라 런의 `lang`/`altLang`으로 줄을 나눈다. 그래서 이 앱이 새로 쓰는 글(새 도형·표, 편집, 찾아 바꾸기, 바닥글, 노트, 스마트아트)에는 PowerPoint에서 입력했을 때와 같은 표시를 넣는다. 한글이 있으면 `ko-KR`/`en-US`, 가나가 있으면 `ja-JP`/`en-US`, 로마자와 한자만 있으면 그 문단이나 덱의 언어(`deckTextLang`, `presentation.xml`의 `defPPr`)를 따른다. **파일에서 읽은 글에는 넣지 않는다.** 언어 표시가 없는 옛 덱의 한글이 글자 단위로 끊기는 것은 PowerPoint와 같은 결과다. 필드(날짜·쪽 번호)는 언어가 표시 형식까지 정하므로 건드리지 않는다. `createBlankPptx({ lang })`은 새 덱의 언어를 적는다. 시험: `tests/text-lang.test.ts`.
 - **고친 글의 출처 추적, 글꼴 고르기, 라틴 전용 내장 글꼴 지키기(결정 0277).** 위 "이 모듈의 방식"에 적은 것이 우리 것이다. 원본은 런 수가 달라지면 상자를 새로 쓴다. 시험: `tests/default-text-faces.test.ts`, `tests/embedded-fonts.test.ts`, `packages/pptx-ops/tests/settext-keeps-source.test.ts`·`typed-faces.test.ts`.
 - **규격 도형의 글 영역(`preset-text-rects.ts`, `text-rect.ts`).** 둥근 사각형, 원, 말풍선 안에서 글이 놓이는 자리를 규격(ECMA-376)의 도형 정의에서 옮긴 표로 셈한다. 조절점을 옮기면 따라간다. 시험: `tests/text-rect.test.ts`.

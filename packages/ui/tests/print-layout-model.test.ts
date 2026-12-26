@@ -361,6 +361,7 @@ describe('duplexHintKey', () => {
 
   it('says nothing for one-sided printing or before the sheets are known', () => {
     expect(duplexHintKey('simplex', [A4])).toBeNull()
+    expect(duplexHintKey('printer', [A4])).toBeNull()
     expect(duplexHintKey('longEdge', undefined)).toBeNull()
     expect(duplexHintKey('longEdge', [])).toBeNull()
   })

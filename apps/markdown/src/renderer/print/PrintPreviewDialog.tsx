@@ -609,6 +609,7 @@ export function PrintPreviewDialog({
               faceSizes={faceSizes}
               grayscale={effectiveLayout.grayscale}
               disabled={printing}
+              onOpenPrinterPreferences={printLayout.openPrinterPreferences}
             />
             <fieldset className="md-print-fieldset">
               <legend>{t('appPrintPreviewRange')}</legend>

@@ -124,7 +124,7 @@ export const it = {
   homeHelpNew010Mobile:
     'Condivisione e ricezione di file, vista lettura per HWP, guida di benvenuto, gestione dell’archiviazione e schermo sempre acceso durante la lettura.',
   homeHelpNew108Voice:
-    'Novità: le note vocali. Registra una riunione o una conversazione e leggi chi ha detto cosa. La trascrizione avviene sul dispositivo; i modelli vocali (circa 500 MB) si scaricano una sola volta.',
+    'Novità: le note vocali. Registra una riunione o una conversazione e leggi chi ha detto cosa. La trascrizione avviene sul dispositivo; i modelli vocali (circa 640 MB) si scaricano una sola volta.',
   homeHelpNew108PdfInk:
     'PDF: stilografica, penna a sfera, evidenziatori, gomma e lazo sono ora in un’unica barra. Puoi scrivere ingrandito, aggiungere un margine e inserire pagine di note.',
   homeHelpNew108Scan:

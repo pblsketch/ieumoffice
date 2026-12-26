@@ -99,7 +99,13 @@ import {
   whenPcFontsSettled,
 } from './pc-fonts.mjs'
 import { printSvgForThisPc, screenFonts } from './print-fonts.mjs'
-import { findMatches, findMatchDetails, replaceFindMatches, revealFindMatch } from './find.mjs'
+import {
+  captionsMatching,
+  findMatches,
+  findMatchDetails,
+  replaceFindMatches,
+  revealFindMatch,
+} from './find.mjs'
 import {
   changeOutlineLevel,
   moveOutlineSection,
@@ -426,6 +432,8 @@ const MAX_TABLE_DEPTH = 3
 /** Cells and characters of a table shown in the list of tables. */
 const PREVIEW_CELLS = 5
 const PREVIEW_CHARS = 24
+/** Characters of a caption a list or a search answer carries; readText and readTable give it whole. */
+const MAX_CAPTION_CHARS = 200
 /** Lines one readText looks for inside other lines of the plain-text export before adding them. */
 const MAX_CONTAINMENT_CHECKS = 2000
 /** Font sizes a format request may ask for, in points. */
@@ -5005,8 +5013,12 @@ const squash = (text) => text.replace(/\s+/g, ' ').trim()
  *
  * A paragraph that holds a click-here field is not compared: the export writes the field's
  * guide into it, so the two never match and the line would come out twice.
+ *
+ * Neither the export nor the walk reaches the caption of a table or a picture. With
+ * `withCaptions` each one is put in as a line of its own where its object is, marked
+ * `[table caption]`: the mark keeps it apart from a title typed as body text.
  */
-function textOf(doc) {
+function textOf(doc, withCaptions = false) {
   const flat = decodeEntities(parse(doc.getTextFileText()))
   const lines = flat.split(/\r?\n/)
   // where each line of the export is: its places in order, one per occurrence
@@ -5065,6 +5077,18 @@ function textOf(doc) {
     add(text.trim())
   }
 
+  /** the captions of each body paragraph, by `sec/para` */
+  const captions = new Map()
+  for (const caption of withCaptions ? captionsOf(doc) : []) {
+    const key = `${caption.sec}/${caption.para}`
+    const list = captions.get(key)
+    if (list) list.push(caption)
+    else captions.set(key, [caption])
+  }
+  const addCaptions = (list) => {
+    for (const caption of list) add(`[${caption.kind} caption] ${caption.text}`)
+  }
+
   const sections = doc.getSectionCount()
   for (let sec = 0; sec < sections; sec++) {
     const paragraphs = doc.getParagraphCount(sec)
@@ -5072,13 +5096,19 @@ function textOf(doc) {
       const length = doc.getParagraphLength(sec, para)
       if (length > 0 && !fielded.has(`${sec}/${para}`)) see(doc.getTextRange(sec, para, 0, length))
       const controls = parse(doc.getControlTextPositions(sec, para)).length
+      const held = captions.get(`${sec}/${para}`) ?? []
       for (let ctrl = 0; ctrl < controls; ctrl++) {
+        // the captions of this object, and of the objects inside it
+        const own = held.filter((c) => (c.cellPath[0]?.controlIndex ?? c.controlIndex) === ctrl)
         let dims
         try {
           dims = parse(doc.getTableDimensions(sec, para, ctrl))
         } catch {
+          addCaptions(own)
           continue
         }
+        const above = own.filter((c) => c.cellPath.length === 0 && c.above)
+        addCaptions(above)
         const texts = []
         for (let cell = 0; cell < dims.cellCount; cell++) {
           const count = doc.getCellParagraphCount(sec, para, ctrl, cell)
@@ -5098,6 +5128,7 @@ function textOf(doc) {
           if (known) see(text)
           else if (squash(text)) add(text.trim())
         }
+        addCaptions(own.filter((c) => !above.includes(c)))
       }
     }
   }
@@ -5110,6 +5141,46 @@ function textOf(doc) {
   })
   return out.join('\n')
 }
+
+/**
+ * The captions of the document in reading order: what each belongs to (`table`, `picture`,
+ * `shape`), its text on one line and by paragraph, whether it stands above its object, and
+ * the address of the object. `key` is the object's address as `tableKey` writes it. Empty
+ * for an engine that cannot list them. The engine does not list the caption of an equation.
+ */
+function captionsOf(doc) {
+  if (typeof doc.listObjectCaptions !== 'function') return []
+  const listed = tryOr(() => parse(doc.listObjectCaptions()), [])
+  if (!Array.isArray(listed)) return []
+  return listed.flatMap((entry) => {
+    const text = squash(entry.text ?? '')
+    if (!text) return []
+    const cellPath = Array.isArray(entry.cellPath) ? entry.cellPath : []
+    return [
+      {
+        kind: entry.kind,
+        text,
+        paragraphs: Array.isArray(entry.paragraphs) ? entry.paragraphs : [text],
+        above: entry.direction === 'Top' || entry.direction === 'Left',
+        sec: entry.sec,
+        para: entry.para,
+        controlIndex: entry.controlIndex,
+        cellPath,
+        key: tableKey(entry.sec, entry.para, [...cellPath, { controlIndex: entry.controlIndex }]),
+      },
+    ]
+  })
+}
+
+/** The caption texts of the document by the address of their object (`tableKey`). */
+const captionTexts = (doc) => new Map(captionsOf(doc).map((c) => [c.key, c.text]))
+
+/** The address of a picture of `picturesOf`, as `captionsOf` keys it. */
+const pictureKey = (picture) =>
+  tableKey(picture.sec, picture.para, [
+    ...(picture.cellPath ?? []),
+    { controlIndex: picture.control },
+  ])
 
 /**
  * The pictures of the document in reading order, with the text beside each one: first the
@@ -8615,6 +8686,8 @@ export const agentPlugin = {
     })
     // the text is read for every request; it only changes when the document does
     let text = null
+    // the same with the captions put in, as the assistant reads it
+    let captionedText = null
     // the pictures of the document, in reading order, as the last listPictures read them
     let pictures = null
     // the places this plugin changed since the panel last cleared them, as they are now
@@ -9054,6 +9127,7 @@ export const agentPlugin = {
       findDetailCache = {}
       revision += 1
       text = null
+      captionedText = null
       pictures = null
       if (!own) {
         foreign += 1
@@ -9814,6 +9888,7 @@ export const agentPlugin = {
       // not left to the editor's event alone: a stale text would send the model after
       // words that are no longer there
       text = null
+      captionedText = null
       pictures = null
       try {
         let done
@@ -10098,6 +10173,29 @@ export const agentPlugin = {
         return pictures
       })
 
+    /** Captions as the assistant is told of them: the table or picture number, and the text. */
+    const describeCaptions = (doc, captions) => {
+      if (captions.length === 0) return []
+      const numbers = new Map()
+      if (captions.some((caption) => caption.kind === 'table')) {
+        tablesOf(doc).tables.forEach((table, index) =>
+          numbers.set(tableKey(table.sec, table.para, table.path), index + 1),
+        )
+      }
+      if (captions.some((caption) => caption.kind === 'picture')) {
+        pictures ??= picturesOf(doc)
+        pictures.forEach((picture, index) => numbers.set(pictureKey(picture), index + 1))
+      }
+      return captions.map((caption) => {
+        const number = numbers.get(caption.key)
+        return {
+          kind: caption.kind,
+          ...(number === undefined ? {} : { number }),
+          text: clip(caption.text, MAX_CAPTION_CHARS),
+        }
+      })
+    }
+
     const editPicture = (label, number, edit, options) => {
       if (!Number.isInteger(number) || number < 1) {
         throw fail('BAD_ARGUMENT', 'picture must be a positive integer from list_pictures')
@@ -10335,9 +10433,16 @@ export const agentPlugin = {
         return globalThis.rhwpStudio.notifySaved(fileName)
       }),
 
-      /** The whole document as plain text, table cells included, in reading order. */
-      readText: guarded(() => {
-        text ??= host.read(textOf)
+      /**
+       * The whole document as plain text, table cells included, in reading order. With
+       * `options.captions` the captions of tables and pictures are lines of it too.
+       */
+      readText: guarded((options) => {
+        if (options?.captions === true) {
+          captionedText ??= host.read((doc) => textOf(doc, true))
+          return captionedText
+        }
+        text ??= host.read((doc) => textOf(doc))
         return text
       }),
 
@@ -10347,8 +10452,10 @@ export const agentPlugin = {
         return {
           count: all.length,
           limited: all.length >= MAX_LISTED_PICTURES,
-          pictures: host.read((doc) =>
-            all.map((picture, index) => {
+          pictures: host.read((doc) => {
+            const captions = captionTexts(doc)
+            return all.map((picture, index) => {
+              const caption = captions.get(pictureKey(picture))
               let placement
               try {
                 const props = pictureProperties(doc, picture)
@@ -10365,10 +10472,11 @@ export const agentPlugin = {
                 page: picture.page,
                 near: picture.near,
                 table: picture.table,
+                ...(caption ? { caption: clip(caption, MAX_CAPTION_CHARS) } : {}),
                 ...(placement ? { placement } : {}),
               }
-            }),
-          ),
+            })
+          }),
         }
       }),
 
@@ -10400,11 +10508,22 @@ export const agentPlugin = {
        */
       documentProfile: guarded(() => host.read(profileOf)),
 
-      /** Where a piece of text occurs. Exact, case-sensitive. */
+      /**
+       * Where a piece of text occurs. Exact, case-sensitive. The captions that hold it are
+       * named apart from the matches: no replace path reaches a caption.
+       */
       findText: guarded((find) =>
         host.read((doc) => {
           const hits = searchAll(doc, find)
-          return { count: hits.length, matches: listMatches(doc, hits) }
+          const captions = describeCaptions(
+            doc,
+            captionsMatching(captionsOf(doc), { query: find, caseSensitive: true }),
+          )
+          return {
+            count: hits.length,
+            matches: listMatches(doc, hits),
+            ...(captions.length > 0 ? { captions } : {}),
+          }
         }),
       ),
 
@@ -11163,6 +11282,7 @@ export const agentPlugin = {
       listTables: guarded(() =>
         host.read((doc) => {
           const { tables, partial } = tablesOf(doc)
+          const captions = captionTexts(doc)
           const near = (table) => {
             if (table.parent !== null) return ''
             // the line the table follows usually says what it is
@@ -11188,14 +11308,18 @@ export const agentPlugin = {
           return {
             count: tables.length,
             partial,
-            tables: tables.slice(0, MAX_LISTED_TABLES).map((table, index) => ({
-              table: index + 1,
-              rows: table.rows,
-              cols: table.cols,
-              ...(table.parent === null ? {} : { inTable: table.parent + 1 }),
-              near: near(table),
-              preview: preview(table),
-            })),
+            tables: tables.slice(0, MAX_LISTED_TABLES).map((table, index) => {
+              const caption = captions.get(tableKey(table.sec, table.para, table.path))
+              return {
+                table: index + 1,
+                rows: table.rows,
+                cols: table.cols,
+                ...(table.parent === null ? {} : { inTable: table.parent + 1 }),
+                ...(caption ? { caption: clip(caption, MAX_CAPTION_CHARS) } : {}),
+                near: near(table),
+                preview: preview(table),
+              }
+            }),
           }
         }),
       ),
@@ -11251,6 +11375,7 @@ export const agentPlugin = {
           const covered = coveredCells(doc, table)
           const bullets = table.path.length > 1 ? new Map() : bulletChars(doc)
           const key = tableKey(table.sec, table.para, table.path)
+          const caption = captionTexts(doc).get(key)
           const cells = grid.slice(0, end).map((place) => {
             const held = fields.get(`${key}:${place.cell}`)
             const box = boxBulletsOf(doc, table, place.cell, bullets).find(
@@ -11274,6 +11399,7 @@ export const agentPlugin = {
             table: number,
             rows: table.rows,
             cols: table.cols,
+            ...(caption ? { caption } : {}),
             cells,
             ...(end < grid.length ? { nextRow: grid[end].row + 1 } : {}),
           }
@@ -15896,6 +16022,7 @@ export const agentPlugin = {
         }
         if (result.ok && result.changed) {
           text = null
+          captionedText = null
           pictures = null
           if (marks.length > 0) {
             setMarks([])
@@ -16520,10 +16647,25 @@ export const agentPlugin = {
         ),
       ),
 
-      /** Search across body, tables (including nested), text boxes, and footnotes/endnotes. */
+      /**
+       * Search across body, tables (including nested), text boxes, and footnotes/endnotes.
+       * With `options.captions` the captions that match are named beside the matches, never
+       * among them: a caption cannot be replaced or revealed. A style or format filter does
+       * not reach captions; `captionsSkipped` then says they were left out.
+       */
       findMatches: guarded((options, deferTableDetails) => {
         findDetailCache = {}
-        return host.read((doc) => findMatches(doc, options, deferTableDetails))
+        return host.read((doc) => {
+          const found = findMatches(doc, options, deferTableDetails)
+          if (!found.ok || options?.captions !== true) return found
+          const all = captionsOf(doc)
+          if (all.length === 0) return found
+          if (options.style || options.charFormat) {
+            return { ...found, captionsSkipped: true }
+          }
+          const captions = describeCaptions(doc, captionsMatching(all, options))
+          return captions.length > 0 ? { ...found, captions } : found
+        })
       }),
       findMatchDetails: guarded((matches, expectedRevision) =>
         expectedRevision === revision
@@ -16736,6 +16878,7 @@ export const agentPlugin = {
         let undone = 0
         own = true
         text = null
+        captionedText = null
         try {
           for (let i = 0; i < steps; i++) {
             const result = host.automation.execute('edit:undo')

@@ -167,7 +167,7 @@ fn models(voice: &Path, model: &Path) {
     for (name, bytes) in [
         ("silero-vad-v6.2-F32.gguf", 1_241_056),
         ("Nemotron-3-Diarization-Q8_0.gguf", 108_664_384),
-        ("cohere-transcribe-2.0-nano-Q5_K_M.gguf", 385_788_960),
+        ("cohere-transcribe-2.0-nano-Q8_0.gguf", 527_797_280),
     ] {
         let path = folder.join(name);
         fs::copy(model, &path).expect("copy the model");

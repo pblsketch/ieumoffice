@@ -218,8 +218,6 @@ export async function withStoredReadings(
 
 /** Every chosen page is a picture (scanned or unreadable text): the conversion holds no text. */
 export function onlyPageImages(tree: DocumentTree): boolean {
-  return (
-    tree.pages.length > 0 &&
-    tree.pages.every((p) => p.status === 'scanned' || p.status === 'degraded')
-  )
+  const there = tree.pages.filter((p) => p.status !== 'lost')
+  return there.length > 0 && there.every((p) => p.status === 'scanned' || p.status === 'degraded')
 }

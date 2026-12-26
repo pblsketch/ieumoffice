@@ -117,7 +117,7 @@ export const vi = {
   homeHelpNew010Mobile:
     'Chia sẻ và nhận tệp, chế độ đọc cho HWP, hướng dẫn chào mừng, quản lý bộ nhớ, và giữ màn hình sáng khi đọc.',
   homeHelpNew108Voice:
-    'Mới: ghi chú giọng nói. Ghi âm cuộc họp hoặc cuộc trò chuyện rồi đọc lại ai đã nói gì. Việc chuyển thành văn bản diễn ra trên thiết bị; các mô hình giọng nói (khoảng 500 MB) chỉ cần tải một lần.',
+    'Mới: ghi chú giọng nói. Ghi âm cuộc họp hoặc cuộc trò chuyện rồi đọc lại ai đã nói gì. Việc chuyển thành văn bản diễn ra trên thiết bị; các mô hình giọng nói (khoảng 640 MB) chỉ cần tải một lần.',
   homeHelpNew108PdfInk:
     'PDF: bút máy, bút bi, bút dạ quang, tẩy và dây thòng lọng nay nằm trên một thanh. Bạn có thể viết phóng to, thêm lề và chèn trang ghi chú.',
   homeHelpNew108Scan:

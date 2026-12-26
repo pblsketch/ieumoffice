@@ -14,6 +14,7 @@ export const PRINT_LAYOUT_SHARED_CHANNELS = {
   labelSpecGet: 'print-layout:label-spec-get',
   labelSpecSet: 'print-layout:label-spec-set',
   listPrinters: 'print-layout:printers',
+  printerPreferences: 'print-layout:printer-preferences',
   quickPrintPrefGet: 'print-layout:quick-print-pref-get',
   quickPrintPrefSet: 'print-layout:quick-print-pref-set',
   quickPrintPrefChanged: 'print-layout:quick-print-pref-changed',

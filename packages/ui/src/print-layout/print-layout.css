@@ -228,6 +228,35 @@
   opacity: 0.5;
 }
 
+.gs-pl-printer-prefs {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-block-end: 6px;
+  font-size: 13px;
+}
+
+.gs-pl-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.gs-pl-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.gs-pl-link:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
 /* ---- layout diagram ---- */
 
 .gs-pl-schematic {

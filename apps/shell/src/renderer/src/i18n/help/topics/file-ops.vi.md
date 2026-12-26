@@ -55,6 +55,7 @@ Tệp ▸ In (⌘P/ctrl+P) mở cửa sổ in có xem trước trực tiếp tro
 - **Hình mờ, đầu trang/chân trang, thang độ xám và độ phân giải**: thêm hình mờ chữ hoặc ảnh cùng 6 ô đầu/chân trang (tiêu đề, ngày, số trang hoặc văn bản tự nhập) chỉ áp dụng khi in mà không sửa tài liệu gốc. Thang độ xám và DPI (Tự động, 150, 300 hoặc 600 dpi) điều chỉnh chất lượng ảnh.
 - **Phạm vi trang và vùng chọn**: Docs và Markdown dàn lại đoạn văn đã chọn từ trang 1; Slides in các trang chiếu đã chọn; PDF in các trang đã chọn; Hangul hỗ trợ Tất cả, Trang hiện tại hoặc Phạm vi tùy chỉnh; Sheets in trang tính hiện hành, cả bảng tính hoặc vùng chọn.
 - **Hộp thoại in hệ thống**: khi in sách nhỏ, hãy bật in hai mặt lật theo cạnh ngắn và giữ nguyên phạm vi trang cùng số trang mỗi tờ trong cửa sổ hệ thống.
+- **Dập ghim, khay giấy và các tính năng khác của máy in (Windows)**: **Cài đặt máy in** trong cửa sổ in mở phần cài đặt của máy in đã chọn. Thay đổi ở đó được lưu lại và cũng áp dụng khi in từ chương trình khác. Chỉ cho một lần in, hãy chọn trong hộp thoại in hệ thống. Khi in hai mặt đặt là **Theo cài đặt máy in**, máy in dùng cài đặt hai mặt của chính nó.
 
 Tệp PDF được in theo đúng thứ tự và góc xoay trang hiện tại.
 

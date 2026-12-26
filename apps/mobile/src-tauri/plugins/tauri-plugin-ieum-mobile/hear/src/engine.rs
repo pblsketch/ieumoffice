@@ -108,7 +108,7 @@ impl Engine for Speech {
 
     fn words(&mut self, language: Option<&str>) -> Result<Box<dyn Ear>, Trouble> {
         let detector = self.load(&models::DETECT)?;
-        let model = self.load(&models::TRANSCRIBE)?;
+        let model = self.load(self.models.transcribe())?;
         let detector = detector
             .vad_session_with(&VadSessionOptions { n_threads: 1 })
             .map_err(trouble)?;

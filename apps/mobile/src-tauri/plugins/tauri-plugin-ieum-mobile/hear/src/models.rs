@@ -1,8 +1,8 @@
-//! The models, the same files as on a computer (`packages/speech/src/models.ts`),
-//! and the small speech detector that a computer gets with the installer. Each is
-//! pinned by the commit it is in and by its hash. The platform side fetches them
-//! into `<file>.part` and goes on there after a break; what does not hash to the
-//! pinned value is never used.
+//! The models of a computer (`packages/speech/src/models.ts`), the one for the words
+//! less packed, and the small speech detector that a computer gets with the
+//! installer. Each is pinned by the commit it is in and by its hash. The platform
+//! side fetches them into `<file>.part` and goes on there after a break; what does
+//! not hash to the pinned value is never used.
 
 use std::fs::{self, File};
 use std::io::{self, Read};
@@ -22,7 +22,19 @@ pub struct Model {
     pub sha256: &'static str,
 }
 
+/// What is said. The same model as [`TRANSCRIBE_PACKED`], and it writes the same words, but a phone's
+/// processor has less to unpack: it is 1.4 to 1.7 times as fast, for 142 MB more to fetch. What it
+/// takes of the memory beyond the other is only the file, which the system may drop at any time. A
+/// computer's processor is not faster with it.
 pub const TRANSCRIBE: Model = Model {
+    file: "cohere-transcribe-2.0-nano-Q8_0.gguf",
+    place: "cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11",
+    mirrored: true,
+    bytes: 527_797_280,
+    sha256: "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
+};
+/// What a computer has, and what phones fetched before (version 1.0.8). A phone keeps it.
+pub const TRANSCRIBE_PACKED: Model = Model {
     file: "cohere-transcribe-2.0-nano-Q5_K_M.gguf",
     place: "cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11",
     mirrored: true,
@@ -44,7 +56,8 @@ pub const DETECT: Model = Model {
     bytes: 1_241_056,
     sha256: "0d871a800c420fdd5d1b17a3aea4296d1c39608f0ff4a9295eb76457eb1c88e6",
 };
-const ALL: [&Model; 3] = [&DETECT, &DIARIZE, &TRANSCRIBE];
+/// Every file there can be. A phone needs those of [`Models::needed`].
+const ALL: [&Model; 4] = [&DETECT, &DIARIZE, &TRANSCRIBE, &TRANSCRIBE_PACKED];
 /// The copies, as on a computer.
 const MIRROR: &str =
     "https://github.com/pblsketch/ieumoffice-models/releases/download/voice-models-1";
@@ -59,12 +72,6 @@ const LANGUAGES: [&str; 14] = [
 pub fn language(code: &str) -> Option<&'static str> {
     let base = code.split(['-', '_']).next()?.to_lowercase();
     LANGUAGES.into_iter().find(|known| *known == base)
-}
-
-/// What a note says about the models it was written down with.
-pub fn names() -> Value {
-    let name = |m: &Model| json!({ "file": m.file, "sha256": m.sha256 });
-    json!({ "transcribe": name(&TRANSCRIBE), "diarize": name(&DIARIZE) })
 }
 
 fn size(path: &Path) -> Option<u64> {
@@ -123,13 +130,36 @@ impl Models {
         self.folder.join(format!("{}.part", model.file))
     }
 
+    /// The model for the words. A phone that has the packed one, or a part of it, stays with that:
+    /// nobody fetches the same words twice.
+    pub fn transcribe(&self) -> &'static Model {
+        let begun = size(&self.part(&TRANSCRIBE_PACKED)).is_some_and(|bytes| bytes > 0);
+        let packed = begun || self.find(&TRANSCRIBE_PACKED).is_some();
+        if packed && self.find(&TRANSCRIBE).is_none() {
+            &TRANSCRIBE_PACKED
+        } else {
+            &TRANSCRIBE
+        }
+    }
+
+    fn needed(&self) -> [&'static Model; 3] {
+        [&DETECT, &DIARIZE, self.transcribe()]
+    }
+
+    /// What a note says about the models it is written down with.
+    pub fn names(&self) -> Value {
+        let name = |m: &Model| json!({ "file": m.file, "sha256": m.sha256 });
+        json!({ "transcribe": name(self.transcribe()), "diarize": name(&DIARIZE) })
+    }
+
     /// `{ready, bytes, have, missing: [{url, mirror, part, file, bytes, have}]}`. `mirror` is asked
     /// only when `url` does not answer, and is empty where there is none. Makes the folder `part` lies in.
     pub fn state(&self) -> Value {
         let _ = fs::create_dir_all(&self.folder);
+        let needed = self.needed();
         let mut have = 0;
         let mut missing = Vec::new();
-        for model in ALL {
+        for model in needed {
             if self.find(model).is_some() {
                 have += model.bytes;
                 continue;
@@ -156,7 +186,7 @@ impl Models {
                 "have": begun,
             }));
         }
-        let bytes: u64 = ALL.iter().map(|m| m.bytes).sum();
+        let bytes: u64 = needed.iter().map(|m| m.bytes).sum();
         json!({ "ready": missing.is_empty(), "bytes": bytes, "have": have, "missing": missing })
     }
 
@@ -184,6 +214,10 @@ impl Models {
         if right {
             *tally = Tally::default();
             Accepted::Taken
+        } else if model.file == TRANSCRIBE_PACKED.file {
+            // It is gone, and what a phone needs from now on is the larger one. The person has not
+            // agreed to that much yet.
+            Accepted::Damaged
         } else if went_on && !tally.again {
             tally.again = true;
             Accepted::Again
@@ -252,7 +286,7 @@ mod tests {
     fn the_pins_are_those_of_the_computer() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../../..");
         let computer = fs::read_to_string(root.join("packages/speech/src/models.ts")).unwrap();
-        for model in [TRANSCRIBE, DIARIZE] {
+        for model in [TRANSCRIBE_PACKED, DIARIZE] {
             let url = format!("/{}/{}'", model.place, model.file);
             let bytes = format!("bytes: {},", model.bytes);
             let mirror = format!("'{MIRROR}/{}'", model.file);
@@ -265,6 +299,63 @@ mod tests {
         }
         let kit = fs::read_to_string(root.join("vendor/speech-kit/kit.json")).unwrap();
         assert!(kit.contains(&format!("/{}/{}\"", DETECT.place, DETECT.file)));
+        // The other size of the same model.
+        assert_eq!(TRANSCRIBE.place, TRANSCRIBE_PACKED.place);
+    }
+
+    /// The file by its size alone, which is all that is looked at once it was checked.
+    fn put(path: &Path, bytes: u64) {
+        File::create(path).unwrap().set_len(bytes).unwrap();
+    }
+
+    #[test]
+    fn a_phone_stays_with_the_model_it_has_or_began_to_fetch() {
+        let dir = tempfile::tempdir().unwrap();
+        let models = Models::new(dir.path());
+        let missing = || {
+            let state = models.state();
+            let files: Vec<String> = state["missing"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|m| m["file"].as_str().unwrap().to_owned())
+                .collect();
+            (files, state["bytes"].as_u64().unwrap())
+        };
+        let named = || models.names()["transcribe"]["file"].clone();
+        let small = DETECT.bytes + DIARIZE.bytes;
+
+        let (files, bytes) = missing();
+        assert_eq!(files, [DETECT.file, DIARIZE.file, TRANSCRIBE.file]);
+        assert_eq!(bytes, small + TRANSCRIBE.bytes);
+        assert_eq!(named(), TRANSCRIBE.file);
+
+        // Nothing of it came yet.
+        put(&models.part(&TRANSCRIBE_PACKED), 0);
+        assert_eq!(missing().0[2], TRANSCRIBE.file);
+        put(&models.part(&TRANSCRIBE_PACKED), 5);
+        let (files, bytes) = missing();
+        assert_eq!(files[2], TRANSCRIBE_PACKED.file);
+        assert_eq!(bytes, small + TRANSCRIBE_PACKED.bytes);
+
+        // What came of it is wrong: nothing of the larger one is fetched before the person agrees.
+        assert_eq!(
+            models.accept(TRANSCRIBE_PACKED.file, true),
+            Accepted::Damaged
+        );
+        assert_eq!(missing().0[2], TRANSCRIBE.file);
+
+        put(&models.folder.join(DETECT.file), DETECT.bytes);
+        put(&models.folder.join(DIARIZE.file), DIARIZE.bytes);
+        let packed = models.folder.join(TRANSCRIBE_PACKED.file);
+        put(&packed, TRANSCRIBE_PACKED.bytes);
+        assert_eq!(models.state()["ready"], true);
+        assert_eq!(named(), TRANSCRIBE_PACKED.file);
+        // Whoever deletes the models and fetches them again gets the faster one.
+        assert!(models.remove());
+        assert!(!packed.exists());
+        assert_eq!(missing().0.len(), 3);
+        assert_eq!(named(), TRANSCRIBE.file);
     }
 
     #[test]

@@ -122,7 +122,7 @@ export const cs = {
   homeHelpNew010Mobile:
     'Sdílení a přijímání souborů, zobrazení pro čtení u HWP, úvodní průvodce, správa úložiště a obrazovka, která při čtení nezhasne.',
   homeHelpNew108Voice:
-    'Novinka: hlasové poznámky. Nahrajte schůzku nebo rozhovor a přečtěte si, kdo co řekl. Přepis probíhá v zařízení, modely řeči (asi 500 MB) se stáhnou jen jednou.',
+    'Novinka: hlasové poznámky. Nahrajte schůzku nebo rozhovor a přečtěte si, kdo co řekl. Přepis probíhá v zařízení, modely řeči (asi 640 MB) se stáhnou jen jednou.',
   homeHelpNew108PdfInk:
     'PDF: plnicí pero, propiska, zvýrazňovače, guma a laso jsou teď v jedné liště. Můžete psát ve zvětšení, přidat okraj a vložit stránky na poznámky.',
   homeHelpNew108Scan:

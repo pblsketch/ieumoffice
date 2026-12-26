@@ -24,6 +24,7 @@ import {
   planSplitParts,
   formatSplitOutputNames,
 } from './split-plan'
+import { MissingPageError, pageSeats, pagesThere } from './page-seats'
 
 // Split execution and bookmark reading (pdf-lib)
 
@@ -158,10 +159,13 @@ export function readBookmarksFromDoc(doc: PDFDocument): SplitBookmarkEntry[] {
   if (!outlines) return []
 
   const pages = doc.getPages()
-  const pageCount = pages.length
-  if (pageCount === 0) return []
+  const seats = pageSeats(doc)
+  const pageCount = seats.length
+  if (pages.length === 0) return []
   const pageRefMap = new Map<string, number>()
-  pages.forEach((p, idx) => pageRefMap.set(p.ref.toString(), idx + 1))
+  seats.forEach((at, seat) => {
+    if (at !== null) pageRefMap.set(pages[at]!.ref.toString(), seat + 1)
+  })
   const namedDests = buildNamedDestLookup(doc)
 
   const out: SplitBookmarkEntry[] = []
@@ -201,10 +205,14 @@ export async function readPdfBookmarks(bytes: Uint8Array): Promise<SplitBookmark
 
 async function copyPagesToBytes(
   src: PDFDocument,
+  seats: readonly (number | null)[],
   oneBasedPages: readonly number[],
 ): Promise<Uint8Array> {
   const part = await PDFDocument.create()
-  const indices = oneBasedPages.map((p) => p - 1)
+  const indices = pagesThere(
+    seats,
+    oneBasedPages.map((p) => p - 1),
+  )
   const copied = await part.copyPages(src, indices)
   for (const page of copied) part.addPage(page)
   return part.save({ useObjectStreams: false })
@@ -217,10 +225,11 @@ async function copyPagesToBytes(
  */
 async function splitByMaxSize(
   src: PDFDocument,
+  seats: readonly (number | null)[],
   maxBytes: number,
   options: SplitExecuteOptions,
 ): Promise<{ parts: { bytes: Uint8Array; pages: number[] }[]; oversizedPages: number[] }> {
-  const total = src.getPageCount()
+  const total = seats.length
   const parts: { bytes: Uint8Array; pages: number[] }[] = []
   const oversizedPages: number[] = []
   const rangePages = (start: number, end: number) =>
@@ -228,13 +237,18 @@ async function splitByMaxSize(
 
   const build = async (start: number, end: number): Promise<Uint8Array> => {
     if (options.signal?.aborted) throw abortError()
-    const bytes = await copyPagesToBytes(src, rangePages(start, end))
+    const bytes = await copyPagesToBytes(src, seats, rangePages(start, end))
     if (options.signal?.aborted) throw abortError()
     return bytes
   }
 
   let start = 1
   while (start <= total) {
+    if (seats[start - 1] === null) {
+      // no file begins with a lost page, and none is made of lost pages alone
+      start += 1
+      continue
+    }
     const single = await build(start, start)
     if (single.length > maxBytes) {
       oversizedPages.push(start)
@@ -310,13 +324,19 @@ export async function executeSplitPlan(
 ): Promise<SplitExecutionResult> {
   if (options.signal?.aborted) throw abortError()
   const src = await PDFDocument.load(bytes, { updateMetadata: false })
-  const pageCount = src.getPageCount()
+  const seats = pageSeats(src)
+  const pageCount = seats.length
   const sourceName = options.sourceName || 'document.pdf'
 
   if (plan.mode === 'maxSize') {
     const checked = planSplitParts(plan, pageCount)
     if (!checked.ok) throw new Error(`split: ${checked.error}`)
-    const { parts: rawParts, oversizedPages } = await splitByMaxSize(src, plan.maxBytes, options)
+    const { parts: rawParts, oversizedPages } = await splitByMaxSize(
+      src,
+      seats,
+      plan.maxBytes,
+      options,
+    )
     const plans: SplitPartPlan[] = rawParts.map((p) => ({ pages: p.pages }))
     const names = formatSplitOutputNames(plans, sourceName, options.output)
     return {
@@ -332,14 +352,19 @@ export async function executeSplitPlan(
   const bookmarks = plan.mode === 'bookmarks' ? (plan.bookmarks ?? readBookmarksFromDoc(src)) : []
   const planned = planSplitParts(plan, pageCount, bookmarks)
   if (!planned.ok) throw new Error(`split: ${planned.error}`)
+  // a file of nothing but lost pages is not made
+  const plans = planned.parts.filter((part) => part.pages.some((page) => seats[page - 1] !== null))
+  if (plans.length === 0 && planned.parts.length > 0) {
+    throw new MissingPageError(planned.parts[0]!.pages[0]! - 1)
+  }
 
-  const names = formatSplitOutputNames(planned.parts, sourceName, options.output)
+  const names = formatSplitOutputNames(plans, sourceName, options.output)
   const parts: SplitOutputPart[] = []
-  const totalParts = planned.parts.length
+  const totalParts = plans.length
   for (let i = 0; i < totalParts; i++) {
     if (options.signal?.aborted) throw abortError()
-    const partPlan = planned.parts[i]!
-    const partBytes = await copyPagesToBytes(src, partPlan.pages)
+    const partPlan = plans[i]!
+    const partBytes = await copyPagesToBytes(src, seats, partPlan.pages)
     if (options.signal?.aborted) throw abortError()
     parts.push({
       bytes: partBytes,
