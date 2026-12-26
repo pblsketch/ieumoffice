@@ -13,7 +13,7 @@ import type { OcrEngine } from '../../../pdf2docx/src/ocr'
 import { extractIrDocument } from '../../../pdf2docx/src/pipeline'
 import { buildDocumentTree } from './build'
 import { planFigures, type FigurePlan } from './figures'
-import { lostPagesOf, pageSeats, withEmptySeats } from './page-seats'
+import { copyKeepingSeats, pageSeats } from './page-seats'
 import {
   LOST_PAGE_FINGERPRINT,
   pageFingerprint,
@@ -137,20 +137,12 @@ export async function extractDocumentTree(
     // pdf-lib first (spec); PDFium import for what pdf-lib cannot read
     let subset = await subsetWithPdfLib(pdf, indices).catch(() => null)
     subset ??= withPdfDocument(m, pdf, (doc) => subsetWithPdfium(m, doc, indices), opts.password)
-    if (!subset) {
-      // neither copies a page that is not in the file: take the others, keep its seat
-      const lost = withPdfDocument(m, pdf, (doc) => lostPagesOf(m, doc, indices), opts.password)
-      if (lost.length === indices.length) throw new PdfLoadError('corrupt', 0)
-      const there = indices.filter((i) => !lost.includes(i))
-      subset =
-        lost.length > 0
-          ? withPdfDocument(m, pdf, (doc) => subsetWithPdfium(m, doc, there), opts.password)
-          : null
-      if (!subset) throw new Error('could not copy the selected pages')
-      lostPages = lost.map((i) => indices.indexOf(i))
-      subset = await withEmptySeats(subset, lostPages)
+    if (subset) analyzed = subset
+    else {
+      const kept = await copyKeepingSeats(m, pdf, indices, opts.password)
+      analyzed = kept.bytes
+      lostPages = kept.lostPages
     }
-    analyzed = subset
     password = undefined
     checkAbort(signal)
   }

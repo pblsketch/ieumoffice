@@ -63,6 +63,7 @@ import { addInkAnnot, inkDrawingWritable } from './ink-annot'
 import { drawNotePaper } from './note-paper'
 import { applyPageMargin } from './page-margin'
 import { markSignature } from './signature-mark'
+import { pageSeats, seatedPages } from '../../../../packages/pdf-structure/src/tree/page-seats'
 
 const num = (v: number) => Math.round(v * 100) / 100
 const STATIC_FORM_FILLS_KEY = PDFName.of('GenOfficeStaticFormFills')
@@ -1126,14 +1127,15 @@ export function applyFormWidgetEdits(pdfDoc: PDFDocument, edits: FormWidgetEditI
   }
 }
 
-/** Extract the given pages (original indices) into bytes of a new PDF */
+/** Extract the given pages (original indices, as PDFium counts them) into bytes of a new PDF */
 export async function extractPagesBytes(bytes: Uint8Array, pages: number[]): Promise<Uint8Array> {
   const src = await PDFDocument.load(bytes, { updateMetadata: false })
+  const seats = pageSeats(src)
   const out = await PDFDocument.create()
   // A repeated index is one page, not two: replacePagesBytes already dedupes,
   // and copying the same source page twice would duplicate its content stream.
-  const valid = [...new Set(pages.filter((p) => p >= 0 && p < src.getPageCount()))]
-  const copied = await out.copyPages(src, valid)
+  const valid = [...new Set(pages.filter((p) => p >= 0 && p < seats.length))]
+  const copied = await out.copyPages(src, seatedPages(seats, valid))
   for (const p of copied) out.addPage(p)
   return out.save({ useObjectStreams: false })
 }

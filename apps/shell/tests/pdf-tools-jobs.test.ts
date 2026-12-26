@@ -12,6 +12,8 @@ import JSZip from 'jszip'
 import { rhwpWasmPath } from '@genoffice/file-parse'
 import { PseudonymVault } from '@genoffice/agent-core/pseudonym-vault'
 import { loadPdfium } from '../../../packages/pdf-structure/tests/helpers/fixtures'
+import { lostPagePdf } from '../../../packages/pdf2docx/tests/helpers/lost-page'
+import type { ConvertDocJobValue } from '../src/main/pdf-structure/protocol'
 import { finishPiiMask, type PiiEraseResult, type PiiFindResult } from '../../pdf/src/main/pii-mask'
 import { qpdfWasmPath } from '../../pdf/src/main/wasm-path'
 import { runStructureJob, type JobDeps } from '../src/main/pdf-structure/jobs'
@@ -383,6 +385,61 @@ describe('PDF tools v2 structure jobs', () => {
     )
     expect(encConvertRes).toMatchObject({ outPath: encDocxPath, pages: 1 })
     expect(existsSync(encDocxPath)).toBe(true)
+  })
+})
+
+describe('converting a PDF that has lost a page', () => {
+  const convert = async (pages?: number[]) => {
+    const outPath = join(dir, 'lost.docx')
+    const src = write(
+      'lost.pdf',
+      await lostPagePdf({ pages: ['Page one', 'Page two', 'Page three', 'Page four'], lost: [2] }),
+    )
+    const value = (await runStructureJob(
+      {
+        op: 'convertDoc',
+        source: { pdfPath: src, ...(pages ? { pages } : {}) },
+        format: 'docx',
+        outPath,
+      },
+      deps,
+      noProgress,
+    )) as ConvertDocJobValue
+    const zip = await JSZip.loadAsync(readFileSync(outPath))
+    const xml = await zip.file('word/document.xml')!.async('string')
+    return {
+      told: value.pageResults.map((r) => [r.page, r.status]),
+      warnings: value.warnings,
+      words: [...xml.matchAll(/Page (one|two|three|four)/g)].map((m) => m[1]),
+    }
+  }
+
+  it('leaves out that page and names it, for all pages and for chosen ones', async () => {
+    const whole = await convert()
+    expect(whole.words).toEqual(['one', 'three', 'four'])
+    expect(whole.told).toEqual([
+      [1, 'ok'],
+      [2, 'lost'],
+      [3, 'ok'],
+      [4, 'ok'],
+    ])
+    const some = await convert([2, 3])
+    expect(some.words).toEqual(['three'])
+    expect(some.told).toEqual([
+      [2, 'lost'],
+      [3, 'ok'],
+    ])
+    expect(some.warnings).toContain('page 2: missing from the file, left out')
+  })
+
+  it('takes the chosen page, not the one after it', async () => {
+    const some = await convert([3])
+    expect(some.words).toEqual(['three'])
+    expect(some.told).toEqual([[3, 'ok']])
+  })
+
+  it('fails when nothing but lost pages is chosen', async () => {
+    await expect(convert([2])).rejects.toThrow('corrupt')
   })
 })
 

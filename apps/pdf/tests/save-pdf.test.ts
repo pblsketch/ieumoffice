@@ -104,6 +104,23 @@ describe('extractPagesBytes', () => {
     const out = await PDFDocument.load(await extractPagesBytes(bytes, [-1, 0, 5]))
     expect(out.getPageCount()).toBe(1)
   })
+
+  it('counts the seat of a page that is missing from the file', async () => {
+    const doc = await PDFDocument.load(
+      await makePdf([
+        [100, 100],
+        [200, 200],
+        [300, 300],
+      ]),
+    )
+    doc.context.delete(doc.getPage(1).ref)
+    const bytes = await doc.save()
+    const out = await PDFDocument.load(await extractPagesBytes(bytes, [0, 2]))
+    expect(out.getPages().map((p) => p.getWidth())).toEqual([100, 300])
+    // never the next page in its place
+    await expect(extractPagesBytes(bytes, [1])).rejects.toThrow('could not load page 2')
+    await expect(extractPagesBytes(bytes, [0, 1])).rejects.toThrow('could not load page 2')
+  })
 })
 
 describe('insertPdfBytes', () => {
