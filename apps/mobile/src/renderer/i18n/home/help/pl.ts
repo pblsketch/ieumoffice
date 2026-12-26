@@ -125,7 +125,7 @@ export const pl = {
   homeHelpNew010Mobile:
     'Udostępnianie i odbieranie plików, widok do czytania dla HWP, przewodnik powitalny, zarządzanie pamięcią i ekran, który nie gaśnie podczas czytania.',
   homeHelpNew108Voice:
-    'Nowość: notatki głosowe. Nagraj spotkanie lub rozmowę i przeczytaj, kto co powiedział. Zapis na tekst odbywa się na urządzeniu, a modele mowy (około 500 MB) pobierają się tylko raz.',
+    'Nowość: notatki głosowe. Nagraj spotkanie lub rozmowę i przeczytaj, kto co powiedział. Zapis na tekst odbywa się na urządzeniu, a modele mowy (około 640 MB) pobierają się tylko raz.',
   homeHelpNew108PdfInk:
     'PDF: pióro wieczne, długopis, zakreślacze, gumka i lasso są teraz na jednym pasku. Można pisać w powiększeniu, dodać margines i wstawić strony notatek.',
   homeHelpNew108Scan:

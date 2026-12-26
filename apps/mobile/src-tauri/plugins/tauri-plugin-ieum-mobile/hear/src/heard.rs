@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::Trouble;
-use crate::models;
 use crate::pieces::Piece;
 
 /// One voice speaking. The number means nothing outside this one result.
@@ -161,9 +160,10 @@ impl HeardFile {
         Ok(())
     }
 
-    pub fn start(&mut self, run: &str, from_ms: u64) -> Result<(), Trouble> {
+    /// `models`: [`Models::names`](crate::models::Models::names).
+    pub fn start(&mut self, run: &str, from_ms: u64, models: &Value) -> Result<(), Trouble> {
         self.add(&json!({
-            "kind": "start", "version": 1, "run": run, "fromMs": from_ms, "models": models::names(),
+            "kind": "start", "version": 1, "run": run, "fromMs": from_ms, "models": models,
         }))
     }
 
@@ -202,7 +202,7 @@ mod tests {
         let path = dir.path().join("heard.json");
         let mut file = HeardFile::open(&path).unwrap();
         assert_eq!(file.progress, Progress::default());
-        file.start("a1", 2_000).unwrap();
+        file.start("a1", 2_000, &json!({})).unwrap();
         file.voices(&[Stretch {
             voice: 1,
             start_ms: 0,

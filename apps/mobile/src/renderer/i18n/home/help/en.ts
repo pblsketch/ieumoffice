@@ -118,7 +118,7 @@ export const en = {
   homeHelpNew010Mobile:
     'Sharing and receiving files, reading view for HWP, a welcome guide, storage management, and keeping the screen on while you read.',
   homeHelpNew108Voice:
-    'New: voice notes. Record a meeting or a conversation and read who said what. The writing down happens on your device; the speech models (about 500 MB) are downloaded once.',
+    'New: voice notes. Record a meeting or a conversation and read who said what. The writing down happens on your device; the speech models (about 640 MB) are downloaded once.',
   homeHelpNew108PdfInk:
     'PDF: fountain pen, ballpoint, highlighters, eraser and lasso are now in one bar. You can write zoomed in, add a margin and insert note pages.',
   homeHelpNew108Scan:
