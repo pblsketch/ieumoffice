@@ -64,12 +64,8 @@ describe('Cut has two choices', () => {
   it('None is the plain cut; Through Black sets thruBlk on the Choice and the Fallback', () => {
     expect(readSlideTransitionVariantXml(`</p:cSld>${written('cut')}</p:sld>`)).toBe('plain')
     const black = written('cut', 'throughBlack')
-    expect(black).toBe(
-      `<mc:AlternateContent ${MC}><mc:Choice ${P14} Requires="p14">` +
-        '<p:transition p14:dur="100"><p:cut thruBlk="1"/></p:transition></mc:Choice>' +
-        '<mc:Fallback><p:transition><p:cut thruBlk="1"/></p:transition></mc:Fallback>' +
-        '</mc:AlternateContent>',
-    )
+    // half a second, which is what a transition with no speed takes
+    expect(black).toBe('<p:transition><p:cut thruBlk="1"/></p:transition>')
     expect(readSlideTransitionVariantXml(`</p:cSld>${black}</p:sld>`)).toBe('throughBlack')
     // a file that spells the default out is still the plain cut
     expect(

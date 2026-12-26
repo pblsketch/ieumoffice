@@ -37,9 +37,9 @@ import { patchEffectLstInner, type EffectLstPatch } from './effects-xml'
 import {
   MORPH_OPTIONS,
   TRANSITION_DEFAULT_MS,
-  TRANSITION_RANDOM_MS,
-  TRANSITION_SPEED_ONLY,
+  TRANSITION_SPEED_MS,
   readTransitionElement,
+  transitionDefaultMs,
   transitionElement,
   transitionVariantsOf,
   type SlideTransitionKind,
@@ -1900,17 +1900,14 @@ function transitionXml(
   variant?: SlideTransitionVariant | null,
 ): string {
   const { ns, xml } = transitionElement(kind, variant)
-  const speedOnly = TRANSITION_SPEED_ONLY[kind]
-  if (ns === 'p' && speedOnly) return `<p:transition spd="${speedOnly}">${xml}</p:transition>`
-  const dur = speedOnly
-    ? null
-    : kind === 'random'
-      ? TRANSITION_RANDOM_MS
-      : TRANSITION_DEFAULT_MS[kind]
-  const speed = speedOnly ?? speedOf(dur!)
+  const dur = transitionDefaultMs(kind, variant)
+  const speed = speedOf(dur)
   // fast is the schema default, which PowerPoint leaves out
   const spd = speed === 'fast' ? '' : ` spd="${speed}"`
-  const p14dur = dur == null ? '' : ` p14:dur="${dur}"`
+  // a time one of the speeds stands for is told by the speed alone
+  const exact = dur !== TRANSITION_SPEED_MS[speed]
+  if (ns === 'p' && !exact) return `<p:transition${spd}>${xml}</p:transition>`
+  const p14dur = exact ? ` p14:dur="${dur}"` : ''
   const open =
     ns === 'p15'
       ? `<mc:Choice xmlns:p15="${P15_NS}" Requires="p15"><p:transition${spd} xmlns:p14="${P14_NS}"${p14dur}>`
@@ -2051,7 +2048,11 @@ export function readSlideTransitionVariantXml(bodySuffix: string): SlideTransiti
   return readEffect(bodySuffix)?.variant ?? null
 }
 
-/** Change only the choice of the transition already set, keeping how long it runs; other kinds are left as they are. */
+/**
+ * Change only the choice of the transition already set; other kinds are left as they are. A
+ * time the slide was given is kept; one that is just the time of the old choice becomes the
+ * new one's.
+ */
 export function patchSlideTransitionVariantXml(
   bodySuffix: string,
   variant: SlideTransitionVariant,
@@ -2060,7 +2061,11 @@ export function patchSlideTransitionVariantXml(
   if (!transitionVariantsOf(kind).includes(variant)) return bodySuffix
   const dur = readSlideTransitionDurationXml(bodySuffix)
   const next = patchSlideTransitionXml(bodySuffix, kind, variant)
-  return dur == null ? next : patchSlideTransitionDurationXml(next, dur)
+  const own =
+    dur != null &&
+    kind !== 'none' &&
+    dur !== transitionDefaultMs(kind, readSlideTransitionVariantXml(bodySuffix))
+  return own ? patchSlideTransitionDurationXml(next, dur) : next
 }
 
 /**
@@ -2083,20 +2088,24 @@ export function copySlideTransitionXml(fromSuffix: string, toSuffix: string): st
 
 // ── Transition duration (<p:transition spd p14:dur>) and click advance (advClick) ────
 
-const SPEED_MS = { fast: 500, med: 750, slow: 1000 } as const
+type Speed = keyof typeof TRANSITION_SPEED_MS
 
-function speedOf(ms: number): keyof typeof SPEED_MS {
-  return ms <= SPEED_MS.fast ? 'fast' : ms <= SPEED_MS.med ? 'med' : 'slow'
+function speedOf(ms: number): Speed {
+  const { fast, med } = TRANSITION_SPEED_MS
+  return ms <= fast ? 'fast' : ms <= med ? 'med' : 'slow'
 }
 
-/** Duration in ms: the exact p14:dur when the file has one, else what spd stands for; null when neither is set. */
+/**
+ * Duration in ms: the exact p14:dur when the file has one, else what spd stands for, which is
+ * fast when it is left out. Null for a slide with no effect.
+ */
 export function readSlideTransitionDurationXml(bodySuffix: string): number | null {
   const m = AC_TRANSITION_RE.exec(bodySuffix) ?? TRANSITION_RE.exec(bodySuffix)
-  if (!m) return null
+  if (!m || !readEffect(bodySuffix)) return null
   const dur = /\bp14:dur="(\d+)"/.exec(m[0])
   if (dur) return Number(dur[1])
-  const spd = /\bspd="(fast|med|slow)"/.exec(m[0])
-  return spd ? SPEED_MS[spd[1] as keyof typeof SPEED_MS] : null
+  const spd = /\bspd="(fast|med|slow)"/.exec(m[0])?.[1] as Speed | undefined
+  return TRANSITION_SPEED_MS[spd ?? 'fast']
 }
 
 /**

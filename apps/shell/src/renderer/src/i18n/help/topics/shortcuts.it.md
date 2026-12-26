@@ -410,8 +410,8 @@ Tab significa due cose: la cella successiva dentro una tabella e la declassazion
 | --------------------------------- | ------------------ | ------------------------------------ |
 | Inizia dall’inizio                | F5                 | F5                                   |
 | Inizia dalla diapositiva corrente | ⇧F5 o ⌘⏎           | ⇧F5                                  |
-| Diapositiva successiva            | → ↓ ␣ ⏎ Page Down  | Right, Down, Space, Enter, Page Down |
-| Diapositiva precedente            | ← ↑ Page Up        | Left, Up, Page Up                    |
+| Effetto o diapositiva successiva  | → ↓ ␣ ⏎ Page Down  | Right, Down, Space, Enter, Page Down |
+| Effetto o diapositiva precedente  | ← ↑ Page Up        | Left, Up, Page Up                    |
 | Prima diapositiva                 | Home               | Home                                 |
 | Ultima diapositiva                | End                | End                                  |
 | Vai alla diapositiva N            | digita N, poi ⏎    | digita N, poi Enter                  |

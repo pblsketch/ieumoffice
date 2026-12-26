@@ -291,6 +291,7 @@ export {
   buildTimingXml,
   DEFAULT_MOTION_PATH,
   elementSpid,
+  animationTimes,
   getSlideAnimations,
   patchSlideTimingIncrementalXml,
   patchSlideTimingXml,
@@ -306,6 +307,7 @@ export {
   type AnimClass,
   type AnimEffectKind,
   type AnimTrigger,
+  type AnimTime,
   type SlideAnimation,
   lockedPathOrigins,
   holdLockedPaths,
@@ -660,6 +662,7 @@ export { readSlideTransitionSoundXml, type SlideTransitionSound } from './genera
 export {
   defaultTransitionVariant,
   resolveTransitionKind,
+  transitionDefaultMs,
   TRANSITION_DEFAULT_MS,
   TRANSITION_GALLERY,
   type TransitionCategory,

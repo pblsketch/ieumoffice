@@ -7,7 +7,7 @@ import {
   motionPathFamilyOf,
   motionPathPresetByPath,
   motionPathPresetOf,
-  motionPathPresetPar,
+  motionPathPar,
   reverseMotionPath,
 } from '../src/anim-paths'
 import { animFrameAt, parProgram } from '../src/anim-behaviors'
@@ -42,7 +42,7 @@ describe("PowerPoint's preset motion paths", () => {
   it('writes Zigzag the way PowerPoint does', () => {
     expect(effectPar(sld([path(38)]))).toBe(
       '<p:par><p:cTn presetID="38" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="0" nodeType="clickEffect">' +
-        '<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:iterate type="lt"><p:tmPct val="0"/></p:iterate><p:childTnLst>' +
+        '<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>' +
         '<p:animMotion origin="layout" path="M 0 0 L 0.016 0.099 L 0.031 0 L 0.047 0.099 L 0.063 0 L 0.078 0.099 L 0.094 0 L 0.109 0.099 L 0.125 0 L 0.141 0.099 L 0.156 0 L 0.172 0.099 L 0.187 0 L 0.203 0.099 L 0.219 0 L 0.234 0.099 L 0.25 0 E" pathEditMode="relative" ptsTypes="">' +
         '<p:cBhvr><p:cTn dur="2000" fill="hold"/><p:tgtEl><p:spTgt spid="2"/></p:tgtEl>' +
         '<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>' +
@@ -89,7 +89,7 @@ describe("PowerPoint's preset motion paths", () => {
   })
 
   it('plays eased: slow at both ends, half way at half time', () => {
-    const program = parProgram(motionPathPresetPar(motionPathPresetOf(63)!))!
+    const program = parProgram(motionPathPar(motionPathPresetOf(63)!.path))!
     const box = { x: 0.5, y: 0.5, w: 0.2, h: 0.1 }
     const dx = (f: number) => animFrameAt(program, f * program.durMs, box).dx
     expect(dx(0.5)).toBeCloseTo(0.125, 3)

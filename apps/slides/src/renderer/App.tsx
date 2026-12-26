@@ -8,13 +8,9 @@ import type {
   PictureRenderNode,
   TableRenderNode,
 } from '@genoffice/pptx-render'
-import { animGalleryKind } from './animation-play'
 import { handleSlidesControl, type ControlRequest } from './control'
 import type {
   AiSettings,
-  AnimEffectKind,
-  AnimTrigger,
-  AnimationItem,
   AttachmentMeta,
   EditChartOp,
   EditParagraph,
@@ -29,7 +25,6 @@ import type {
   SectionInfo,
   SetEffectsPatch,
   SlideComment,
-  TransitionKind,
 } from '../shared/ipc'
 import { baseName } from '../shared/base-name'
 import { mergeBroadcastUpdate, mergeSlideUpdate, setDeckRefresh } from '../shared/slide-update'
@@ -79,7 +74,7 @@ import { IconNotes, IconPlayBoxed } from './components/icons'
 import { PresenterView } from './components/PresenterView'
 import { CustomShowDialog } from './components/CustomShowDialog'
 import { SetUpShowDialog } from './components/SetUpShowDialog'
-import { DEFAULT_SHOW_SETUP, isAutoAdvance, type ShowSetup } from './show-auto-advance'
+import { DEFAULT_SHOW_SETUP, isSetUp, showSetupOf, type ShowSetup } from './show-auto-advance'
 import { createDefaultOptions } from '@genoffice/print-layout/plan'
 import { renderSlidesToPngBase64 } from './export-render'
 import { PrintDialog } from './components/PrintDialog'
@@ -111,7 +106,6 @@ import { FormatPane } from './components/FormatPane'
 import { CommentsPane } from './components/CommentsPane'
 import { commentNavigationTarget, deckStructureKey, type CommentsMode } from './comments-view'
 import { AnimationPane } from './components/AnimationPane'
-import { AnimPreviewOverlay } from './components/AnimatedSlide'
 import { EquationDialog, HeaderFooterDialog, LinkDialog } from './components/InsertDialogs'
 import { RedactDialog } from './components/RedactDialog'
 import { ZoomDialog } from './components/ZoomDialog'
@@ -218,23 +212,10 @@ import {
   type NotesDraft,
 } from '../shared/notes-draft'
 import { useEscOverlay, useEscOverlayOpen } from './esc-overlay'
+import { useMotion } from './use-motion'
 import { buildCtxItems } from './context-menu-items'
 import { isMac, nextSelection } from './platform-modifiers'
 import * as placeholderNav from './placeholder-nav'
-
-/** Effects the canvas can play as a one-shot click preview; 'random' resolves to one of these */
-const PREVIEWABLE_TRANSITIONS: TransitionKind[] = [
-  'morph',
-  'fade',
-  'push',
-  'wipe',
-  'split',
-  'circle',
-  'cover',
-  'pull',
-  'dissolve',
-  'zoom',
-]
 
 /** Resizable thumbnail sidebar: drag the right edge; width persisted, clamped to a sane range */
 const THUMBS_W_KEY = 'ai-slides-thumbs-width'
@@ -573,17 +554,8 @@ export function App() {
     window.addEventListener('focus', probe)
     return () => window.removeEventListener('focus', probe)
   }, [])
-  const [transition, setTransition] = useState<TransitionKind>('none')
-  // ── Animations tab: current page's animation list + pane/preview ─────────────
-  const [animations, setAnimations] = useState<AnimationItem[]>([])
   const [showAnimPane, setShowAnimPane] = useState(false)
   const [showSelPane, setShowSelPane] = useState(false)
-  /** Animation pane selection (the timing controls bind to it first); -1 = none */
-  const [selAnim, setSelAnim] = useState(-1)
-  /** Canvas animation preview (plays when nonce>0; re-entering +1) */
-  const [animPreview, setAnimPreview] = useState(0)
-  /** Ribbon hover preview: the hovered effect played on the selection without applying */
-  const [hoverAnim, setHoverAnim] = useState<{ nonce: number; items: AnimationItem[] } | null>(null)
   const [inkTool, setInkTool] = useState<InkTool>('select')
   const [inkPen, setInkPen] = useState<InkPenSettings>({ color: 'C00000', width: 2 })
   const [inkHighlighter, setInkHighlighter] = useState<InkPenSettings>({
@@ -1960,46 +1932,6 @@ export function App() {
   const insertModel3dFile = useCallback(() => insertActions.insertModel3dFile(ctxRef.current), [])
   const toggleScreenRecord = useCallback(() => insertActions.toggleScreenRecord(ctxRef.current), [])
 
-  // Reflect the current page's transition effect on page/document changes
-  useEffect(() => {
-    if (!hasDoc) return
-    void window.slidesApi.getTransition(current).then(setTransition)
-  }, [hasDoc, current, path])
-
-  const applyTransition = useCallback(
-    (kind: TransitionKind, allSlides: boolean) =>
-      animationActions.applyTransition(ctxRef.current, kind, allSlides),
-    [],
-  )
-
-  // ── Transitions tab: one-shot canvas preview when an effect is clicked (PPT-style) ──
-  const [transPreviewKind, setTransPreviewKind] = useState<TransitionKind | null>(null)
-  const previewTransitionOnCanvas = useCallback((kind: TransitionKind) => {
-    const concrete =
-      kind === 'random'
-        ? PREVIEWABLE_TRANSITIONS[Math.floor(Math.random() * PREVIEWABLE_TRANSITIONS.length)]!
-        : kind
-    if (concrete === 'none') return
-    // drop the class for one frame so re-clicking the same effect restarts its animation
-    setTransPreviewKind(null)
-    requestAnimationFrame(() => setTransPreviewKind(concrete))
-  }, [])
-
-  // ── Animations tab: current page's animation list (refreshed after page switch/edit/undo; re-fetched whenever the slide identity changes) ──
-  useEffect(() => {
-    if (!hasDoc) {
-      setAnimations([])
-      return
-    }
-    let cancelled = false
-    void window.slidesApi.getAnimations(current).then((items) => {
-      if (!cancelled) setAnimations(items)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [hasDoc, current, path, slide, annotationsNonce])
-
   // Guides persisted per document (loaded on document switch, saved on change)
   useEffect(() => {
     if (!path) return
@@ -2029,68 +1961,6 @@ export function App() {
     }
   }, [path, guides])
 
-  // Clear pane selection and preview on page switch
-  useEffect(() => {
-    setSelAnim(-1)
-    setAnimPreview(0)
-    setHoverAnim(null)
-  }, [current, path])
-
-  // Animation actions live in animation-actions.ts
-  const hoverPreviewAnimation = useCallback(
-    (effect: AnimEffectKind, motionPath?: string) =>
-      animationActions.hoverPreviewAnimation(ctxRef.current, effect, motionPath),
-    [],
-  )
-
-  // "By paragraph" toggle: when applying entrance animations, split into one animation per target paragraph (one click reveals one)
-  const [animByParagraph, setAnimByParagraph] = useState(false)
-
-  const applyAnimation = useCallback(
-    (effect: AnimEffectKind | 'none') => animationActions.applyAnimation(ctxRef.current, effect),
-    [],
-  )
-  const addAnimation = useCallback(
-    (effect: AnimEffectKind) => animationActions.addAnimation(ctxRef.current, effect),
-    [],
-  )
-  const applyMotionPath = useCallback(
-    (path: string) => animationActions.applyMotionPath(ctxRef.current, path),
-    [],
-  )
-
-  /** Index of the animation bound to the timing controls: pane selection first, else the selected shape's last one. */
-  const timingIdx = useMemo(() => {
-    if (selAnim >= 0 && selAnim < animations.length) return selAnim
-    if (selectedIds.length > 0) {
-      for (let i = animations.length - 1; i >= 0; i--) {
-        if (animations[i]!.sourceId === selectedIds[0]) return i
-      }
-    }
-    return -1
-  }, [selAnim, animations, selectedIds])
-
-  const patchAnimTiming = useCallback(
-    (patch: { trigger?: AnimTrigger; durationMs?: number; delayMs?: number }) =>
-      animationActions.patchAnimTiming(ctxRef.current, patch),
-    [],
-  )
-  const moveAnimation = useCallback(
-    (idx: number, dir: -1 | 1) => animationActions.moveAnimation(ctxRef.current, idx, dir),
-    [],
-  )
-  const deleteAnimation = useCallback(
-    (idx: number) => animationActions.deleteAnimation(ctxRef.current, idx),
-    [],
-  )
-
-  /** Selected shape's current animation effect (gallery highlight: first match). */
-  const selectedAnimEffect = useMemo(() => {
-    if (selectedIds.length === 0) return null
-    const first = animations.find((a) => a.sourceId === selectedIds[0])
-    return first ? animGalleryKind(first) : null
-  }, [selectedIds, animations])
-
   const toggleAnimPane = useCallback(() => {
     setShowAnimPane((v) => {
       if (!v) {
@@ -2102,6 +1972,37 @@ export function App() {
       return !v
     })
   }, [])
+
+  const motion = useMotion({
+    ctxRef,
+    hasDoc,
+    path,
+    current,
+    slides,
+    slide,
+    images,
+    selectedIds,
+    setSelectedIds,
+    editing: !!editing || !!editingCell,
+    refreshNonce: annotationsNonce,
+    animPainter,
+    paneOpen: showAnimPane,
+    onTogglePane: toggleAnimPane,
+    setCtxMenu,
+  })
+  const { setAnimations } = motion.ctx
+
+  // the show starts out as the file says it plays; what is chosen after that is for this session
+  useEffect(() => {
+    if (!hasDoc) return
+    let stale = false
+    void window.slidesApi.getShowSetup().then((file) => {
+      if (!stale) setShowSetup(showSetupOf(file))
+    })
+    return () => {
+      stale = true
+    }
+  }, [hasDoc, path])
 
   const toggleSelectionPane = useCallback(() => {
     setShowSelPane((v) => {
@@ -3500,17 +3401,10 @@ export function App() {
     inkTool,
     setInkTool,
     viewMode,
-    animations,
-    setAnimations,
+    ...motion.ctx,
     animPainter,
     setAnimPainter,
     toggleSelectionPane,
-    selAnim,
-    setSelAnim,
-    setHoverAnim,
-    setTransition,
-    animByParagraph,
-    timingIdx,
     slideShow,
     setSlideShow,
     presenter,
@@ -3773,8 +3667,6 @@ export function App() {
         onTextToggle={onTextToggle}
         onElementTextColor={onElementTextColor}
         onFindReplace={() => setFindOpen(true)}
-        animByParagraph={animByParagraph}
-        onToggleAnimByParagraph={() => setAnimByParagraph((v) => !v)}
         onSetLayout={(layoutPath) =>
           void slideActions.setSlideLayoutAt(ctxRef.current, current, layoutPath)
         }
@@ -3797,42 +3689,20 @@ export function App() {
         onFontFamily={onFontFamily}
         onFontSize={onFontSize}
         onInsertTable={(rows, cols) => void insertTable(rows, cols)}
-        transition={transition}
-        onTransition={(kind, all) => {
-          void applyTransition(kind, all)
-          if (!all) previewTransitionOnCanvas(kind)
-        }}
-        selectedAnimEffect={selectedAnimEffect}
-        selectionIsMedia={
-          selectedNode?.type === 'picture' && !!(selectedNode as PictureRenderNode).media
-        }
-        timingAnim={timingIdx >= 0 ? animations[timingIdx]! : null}
-        onApplyAnimation={applyAnimation}
-        onAnimHoverPreview={hoverPreviewAnimation}
-        onAnimHoverEnd={() => setHoverAnim(null)}
-        onAddAnimation={addAnimation}
-        onApplyMotionPath={applyMotionPath}
-        onAnimTiming={patchAnimTiming}
-        animPaneOpen={showAnimPane}
-        onToggleAnimPane={toggleAnimPane}
-        animPainterMode={animPainter?.mode ?? null}
-        onAnimPainterClick={() => animationActions.armAnimPainter(ctxRef.current, 'once')}
-        onAnimPainterDoubleClick={() =>
-          animationActions.armAnimPainter(ctxRef.current, 'continuous')
-        }
+        transitions={motion.transitions}
+        animations={motion.animations}
+        onTab={motion.onRibbonTab}
         selectionPaneOpen={showSelPane}
         onToggleSelectionPane={toggleSelectionPane}
         onChangeCase={(mode) => styleActions.onChangeCase(ctxRef.current, mode)}
         onHighlight={(hex) => styleActions.onHighlight(ctxRef.current, hex)}
         onLetterSpacing={(pt) => styleActions.onLetterSpacing(ctxRef.current, pt)}
-        animCount={animations.length}
-        onAnimPreview={() => setAnimPreview((n) => n + 1)}
         onSlideShow={startSlideShow}
         onPresenterView={startPresenterView}
         onCustomShow={() => setCustomShowDlgOpen(true)}
         onRehearse={startRehearseShow}
         onSetUpShow={() => setSetUpShowDlgOpen(true)}
-        showSetupActive={isAutoAdvance(showSetup) || showSetup.loop}
+        showSetupActive={isSetUp(showSetup)}
         currentHidden={!!slide?.hidden}
         onToggleHidden={() => void toggleHidden()}
         inkTool={inkTool}
@@ -4483,10 +4353,7 @@ export function App() {
                         >
                           <div
                             ref={stageRelRef}
-                            className={`stage-rel${transPreviewKind ? ` tp-${transPreviewKind}` : ''}`}
-                            onAnimationEnd={(e) => {
-                              if (e.target === e.currentTarget) setTransPreviewKind(null)
-                            }}
+                            className="stage-rel"
                             style={{
                               position: 'relative',
                               width: slide.widthPx,
@@ -4554,6 +4421,7 @@ export function App() {
                               enteredGroupId={enteredGroupId}
                               onEnterGroup={handleEnterGroup}
                               onEditConnectorEndpoints={onEditConnectorEndpoints}
+                              {...motion.canvas}
                               drawMode={drawKind ? { kind: drawKind } : null}
                               onDrawCommit={commitDraw}
                               onDrawCancel={() => {
@@ -4807,24 +4675,7 @@ export function App() {
                                 </button>
                               </div>
                             )}
-                            {animPreview > 0 && (
-                              <AnimPreviewOverlay
-                                key={animPreview}
-                                slide={slide}
-                                images={images}
-                                items={animations}
-                                onDone={() => setAnimPreview(0)}
-                              />
-                            )}
-                            {hoverAnim && animPreview === 0 && (
-                              <AnimPreviewOverlay
-                                key={`hover-${hoverAnim.nonce}`}
-                                slide={slide}
-                                images={images}
-                                items={hoverAnim.items}
-                                onDone={() => setHoverAnim(null)}
-                              />
-                            )}
+                            {motion.overlay}
                             {cropTarget && (
                               <CropOverlay
                                 box={cropTarget.box}
@@ -4953,12 +4804,7 @@ export function App() {
                 ) : showAnimPane ? (
                   <AnimationPane
                     slideIndex={current}
-                    items={animations}
-                    selected={selAnim}
-                    onSelect={setSelAnim}
-                    onMove={moveAnimation}
-                    onDelete={deleteAnimation}
-                    onPreview={() => setAnimPreview((n) => n + 1)}
+                    {...motion.pane}
                     onCollapse={() => setShowAnimPane(false)}
                   />
                 ) : showComments ? (

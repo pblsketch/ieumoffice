@@ -21,6 +21,7 @@ export {
   type DeckProperties,
 } from './properties-ops'
 export { listSlideAnimations, type AnimationEntry } from './animation-ops'
+export { animationsOf } from './slide-ops'
 export { equationLatex, equationRun } from '../equation-run'
 export { runTxn, type TxnRequest, type TxnResult, type OpFailure } from './executor'
 export { normalizeLengthUnits, parseLength } from './units'

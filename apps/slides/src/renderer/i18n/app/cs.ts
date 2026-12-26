@@ -71,7 +71,7 @@ export const cs = {
   appStatusRecordingUnavailable:
     'Nahrávání obrazovky není k dispozici (oprávnění odepřeno nebo výběr zrušen)',
   appStatusTransitionAll: 'Přechod použit na všechny snímky',
-  appStatusTransitionSet: 'Přechod nastaven (projeví se při prezentaci v PowerPointu)',
+  appStatusTransitionSet: 'Přechod nastaven',
   appStatusAnimRemoved: 'Animace odebrány z vybraných obrazců',
   appStatusAnimSet:
     'Animace nastavena (během prezentace se přehrává krok za krokem; funguje i v PowerPointu)',
@@ -203,6 +203,14 @@ export const cs = {
   appCtxSetDefaultShape: 'Nastavit jako výchozí obrazec',
   appCtxChangeShape: 'Změnit obrazec…',
   appCtxEditPoints: 'Upravit body',
+  appCtxPathAddPoint: 'Přidat bod',
+  appCtxPathDeletePoint: 'Odstranit bod',
+  appCtxPathOpen: 'Otevřít cestu',
+  appCtxPathClose: 'Uzavřít cestu',
+  appCtxPathSmoothPoint: 'Hladký bod',
+  appCtxPathStraightPoint: 'Rovný bod',
+  appCtxPathCornerPoint: 'Rohový bod',
+  appCtxPathExitEditPoint: 'Ukončit úpravu bodů',
   appCtxGroup: 'Seskupit',
   appCtxSaveAsPicture: 'Uložit jako obrázek…',
   appStatusPictureSaved: 'Obrázek uložen do {path}',

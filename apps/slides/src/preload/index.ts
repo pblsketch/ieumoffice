@@ -74,6 +74,8 @@ import type {
   SetAnimationsOp,
   SetSlideHiddenOp,
   SetTransitionOp,
+  SetTransitionOptionsOp,
+  SetTransitionSoundOp,
   SectionInfo,
   AddSectionOp,
   RenameSectionOp,
@@ -399,10 +401,24 @@ const api: SlidesApi = {
     ipcRenderer.invoke('slides:get-header-footer', slideIndex),
   applyTheme: (op: ApplyThemeOp) => ipcRenderer.invoke('slides:apply-theme', op),
   setTransition: (op: SetTransitionOp) => ipcRenderer.invoke('slides:set-transition', op),
-  getTransition: (slideIndex: number) => ipcRenderer.invoke('slides:get-transition', slideIndex),
+  getTransitionInfo: (slideIndex: number) =>
+    ipcRenderer.invoke('slides:get-transition-info', slideIndex),
+  setTransitionOptions: (op: SetTransitionOptionsOp) =>
+    ipcRenderer.invoke('slides:set-transition-options', op),
+  setTransitionSound: (op: SetTransitionSoundOp) =>
+    ipcRenderer.invoke('slides:set-transition-sound', op),
+  pickSoundFile: (title: string) => ipcRenderer.invoke('slides:pick-sound-file', title),
+  applyTransitionToAll: (slideIndex: number) =>
+    ipcRenderer.invoke('slides:apply-transition-to-all', slideIndex),
+  getShowTimings: () => ipcRenderer.invoke('slides:get-show-timings'),
+  getShowSetup: () => ipcRenderer.invoke('slides:get-show-setup'),
+  getTransitionSoundUrl: (slideIndex: number) =>
+    ipcRenderer.invoke('slides:get-transition-sound-url', slideIndex),
+  getEffectSoundUrl: (slideIndex: number, rId: string) =>
+    ipcRenderer.invoke('slides:get-effect-sound-url', slideIndex, rId),
   setAdvanceTimes: (op: SetAdvanceTimesOp) => ipcRenderer.invoke('slides:set-advance-times', op),
-  getAdvanceTimes: () => ipcRenderer.invoke('slides:get-advance-times'),
   getAnimations: (slideIndex: number) => ipcRenderer.invoke('slides:get-animations', slideIndex),
+  previewAnimations: (op: SetAnimationsOp) => ipcRenderer.invoke('slides:preview-animations', op),
   getShapeKeys: (slideIndex: number) => ipcRenderer.invoke('slides:get-shape-keys', slideIndex),
   setAnimations: (op: SetAnimationsOp) => ipcRenderer.invoke('slides:set-animations', op),
   setSlideHidden: (op: SetSlideHiddenOp) => ipcRenderer.invoke('slides:set-hidden', op),

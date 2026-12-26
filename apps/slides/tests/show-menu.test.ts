@@ -21,6 +21,7 @@ const base: ShowMenuState = {
   count: 3,
   ended: false,
   pending: false,
+  stepped: false,
   hasLastViewed: true,
   screen: 'none',
 }
@@ -52,6 +53,10 @@ describe('slide show context menu items', () => {
 
   it('keeps Next enabled on the last slide while animation steps remain', () => {
     expect(find({ pos: 2, pending: true }, 'paneShowMenuNext')?.disabled).toBe(false)
+  })
+
+  it('keeps Previous enabled on the first slide once a step has been played', () => {
+    expect(find({ pos: 0, stepped: true }, 'paneShowMenuPrev')?.disabled).toBe(false)
   })
 
   it('on the end screen only Previous leads back', () => {

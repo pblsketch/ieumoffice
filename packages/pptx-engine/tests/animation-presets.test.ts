@@ -31,7 +31,7 @@ const box = { x: 0.5, y: 0.5, w: 0.2, h: 0.1 }
 
 describe("PowerPoint's own animation presets", () => {
   it('every preset is an effect of its class with its own length', () => {
-    expect(ANIM_PRESET_KINDS).toHaveLength(82)
+    expect(ANIM_PRESET_KINDS).toHaveLength(85)
     for (const kind of ANIM_PRESET_KINDS) {
       const def = animPresetOf(kind)!
       expect(ANIM_EFFECTS).toContain(kind)
@@ -57,12 +57,12 @@ describe("PowerPoint's own animation presets", () => {
 
   it('writes Blinds in and out the way PowerPoint does', () => {
     expect(effectPar(sld([anim('blinds')]))).toBe(
-      '<p:par><p:cTn id="3" presetID="3" presetClass="entr" presetSubtype="10" fill="hold" grpId="0" nodeType="clickEffect">' +
-        '<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:iterate type="lt"><p:tmPct val="0"/></p:iterate><p:childTnLst>' +
-        '<p:set><p:cBhvr><p:cTn id="4" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>' +
+      '<p:par><p:cTn id="5" presetID="3" presetClass="entr" presetSubtype="10" fill="hold" grpId="0" nodeType="clickEffect">' +
+        '<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>' +
+        '<p:set><p:cBhvr><p:cTn id="6" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>' +
         '<p:tgtEl><p:spTgt spid="2"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>' +
         '<p:to><p:strVal val="visible"/></p:to></p:set>' +
-        '<p:animEffect transition="in" filter="blinds(horizontal)"><p:cBhvr><p:cTn id="5" dur="500"/>' +
+        '<p:animEffect transition="in" filter="blinds(horizontal)"><p:cBhvr><p:cTn id="7" dur="500"/>' +
         '<p:tgtEl><p:spTgt spid="2"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par>',
     )
     const out = effectPar(sld([anim('blindsOut', { durationMs: 1000 })]))
@@ -173,7 +173,23 @@ describe('behaviours of an effect', () => {
       expect(program, kind).not.toBeNull()
       expect(program!.durMs, kind).toBe(animPresetOf(kind)!.dur)
     }
-    expect(presetProgram('fade')).toBeNull()
+    // a path has its own, and a video or a sound is only told something
+    expect(presetProgram('motionPath')).toBeNull()
+    expect(presetProgram('mediaPlay')).toBeNull()
+  })
+
+  it('the everyday effects run at one speed, as PowerPoint plays them', () => {
+    const half = (effect: string, direction?: string) =>
+      animFrameAt(presetProgram(effect, undefined, direction)!, 250, box)
+    expect(half('fade').opacity).toBeCloseTo(0.5)
+    expect(half('fadeOut').opacity).toBeCloseTo(0.5)
+    // from just under the slide to its place, and out of it over the corner
+    expect(half('flyIn').innerDy).toBeCloseTo((1 + box.h / 2 - box.y) / 2)
+    expect(half('flyOut', 'topLeft').innerDx).toBeCloseTo((-box.w / 2 - box.x) / 2)
+    expect(half('flyOut', 'topLeft').innerDy).toBeCloseTo((-box.h / 2 - box.y) / 2)
+    expect(half('wipe').masks).toEqual([{ filter: 'wipe(up)', t: 0.5, out: false }])
+    expect(half('wipeOut', 'left').masks).toEqual([{ filter: 'wipe(right)', t: 0.5, out: true }])
+    expect(presetProgram('wipeDown')).toEqual(presetProgram('wipe', undefined, 'top'))
   })
 
   it('Peek In slides the content up under a wipe that stays in place', () => {

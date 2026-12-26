@@ -77,7 +77,7 @@ export const nl = {
   appStatusRecordingUnavailable:
     'Schermopname niet beschikbaar (toestemming geweigerd of selectie geannuleerd)',
   appStatusTransitionAll: "Overgang toegepast op alle dia's",
-  appStatusTransitionSet: 'Overgang ingesteld (werkt in PowerPoint-diavoorstellingen)',
+  appStatusTransitionSet: 'Overgang ingesteld',
   appStatusAnimRemoved: 'Animaties verwijderd van de geselecteerde vormen',
   appStatusAnimSet:
     'Animatie ingesteld (wordt stap voor stap afgespeeld tijdens de voorstelling; werkt ook in PowerPoint)',
@@ -214,6 +214,14 @@ export const nl = {
   appCtxSetDefaultShape: 'Instellen als standaardvorm',
   appCtxChangeShape: 'Vorm wijzigen…',
   appCtxEditPoints: 'Punten bewerken',
+  appCtxPathAddPoint: 'Punt toevoegen',
+  appCtxPathDeletePoint: 'Punt verwijderen',
+  appCtxPathOpen: 'Pad openen',
+  appCtxPathClose: 'Pad sluiten',
+  appCtxPathSmoothPoint: 'Vloeiend punt',
+  appCtxPathStraightPoint: 'Recht punt',
+  appCtxPathCornerPoint: 'Hoekpunt',
+  appCtxPathExitEditPoint: 'Punten bewerken afsluiten',
   appCtxGroup: 'Groeperen',
   appCtxSaveAsPicture: 'Opslaan als afbeelding…',
   appStatusPictureSaved: 'Afbeelding opgeslagen in {path}',

@@ -77,7 +77,7 @@ export const hi = {
   appStatusRecordingUnavailable:
     'स्क्रीन रिकॉर्डिंग अनुपलब्ध (अनुमति अस्वीकृत या चयन रद्द किया गया)',
   appStatusTransitionAll: 'संक्रमण सभी स्लाइड पर लागू किया गया',
-  appStatusTransitionSet: 'संक्रमण सेट किया गया (PowerPoint स्लाइड शो में प्रभावी)',
+  appStatusTransitionSet: 'संक्रमण सेट किया गया',
   appStatusAnimRemoved: 'चयनित आकृतियों से एनिमेशन हटाए गए',
   appStatusAnimSet:
     'एनिमेशन सेट किया गया (स्लाइड शो के दौरान चरण दर चरण चलता है; PowerPoint में भी काम करता है)',
@@ -209,6 +209,14 @@ export const hi = {
   appCtxSetDefaultShape: 'डिफ़ॉल्ट आकृति के रूप में सेट करें',
   appCtxChangeShape: 'आकृति बदलें…',
   appCtxEditPoints: 'बिंदु संपादित करें',
+  appCtxPathAddPoint: 'बिंदु जोड़ें',
+  appCtxPathDeletePoint: 'बिंदु हटाएँ',
+  appCtxPathOpen: 'पथ खोलें',
+  appCtxPathClose: 'पथ बंद करें',
+  appCtxPathSmoothPoint: 'स्मूथ बिंदु',
+  appCtxPathStraightPoint: 'सीधा बिंदु',
+  appCtxPathCornerPoint: 'कोना बिंदु',
+  appCtxPathExitEditPoint: 'बिंदु संपादन से बाहर निकलें',
   appCtxGroup: 'समूहित करें',
   appCtxSaveAsPicture: 'चित्र के रूप में सहेजें…',
   appStatusPictureSaved: 'चित्र {path} में सहेजा गया',

@@ -4,7 +4,15 @@
  * evaluated at a moment of the effect. Every player (preview, show, Presenter View,
  * video export) draws from the frame computed here.
  */
-import { animPresetOf, expandPresetBody, motionPathTokenRe, presetStepMs } from './anim-presets'
+import {
+  DEFAULT_MOTION_PATH,
+  animClassOf,
+  animDefOf,
+  expandPresetBody,
+  motionPathPar,
+  motionPathTokenRe,
+  presetStepMs,
+} from './anim-presets'
 
 interface Timing {
   delay: number
@@ -81,6 +89,8 @@ export interface AnimEffectProgram {
   durMs: number
   accel: number
   decel: number
+  /** Auto-reverse: once run, it runs back again */
+  back?: true
   /**
    * The effect is played on each letter or word, `stepMs` after the one before. With no
    * wait they all start together, each on its own box.
@@ -316,7 +326,7 @@ export function parseAnimBehaviors(xml: string): AnimBehavior[] | null {
 
 function programOf(headAttrs: string, body: string): AnimEffectProgram | null {
   // a repeat count plays the same program over (see parRepeat); the rest change what one pass is
-  if (/\b(?:repeatDur|spd|autoRev)=/.test(headAttrs)) return null
+  if (/\b(?:repeatDur|spd)=/.test(headAttrs)) return null
   const behaviors = parseAnimBehaviors(body)
   if (!behaviors) return null
   const ends = behaviors
@@ -327,6 +337,7 @@ function programOf(headAttrs: string, body: string): AnimEffectProgram | null {
     durMs: Math.max(0, ...ends),
     accel: frac(/\baccel="(\d+)"/.exec(headAttrs)?.[1]),
     decel: frac(/\bdecel="(\d+)"/.exec(headAttrs)?.[1]),
+    ...(/\bautoRev="1"/.test(headAttrs) ? { back: true as const } : {}),
   }
 }
 
@@ -340,11 +351,15 @@ function cached(key: string, make: () => AnimEffectProgram | null): AnimEffectPr
   return programCache.get(key)!
 }
 
-/** What a PowerPoint preset kind plays; null for the effects animation.ts writes by hand. */
-export function presetProgram(effect: string, variant?: string): AnimEffectProgram | null {
-  const def = animPresetOf(effect, variant)
+/** What a kind of effect plays; null for a path, which has one of its own, and for a word to a video or a sound. */
+export function presetProgram(
+  effect: string,
+  variant?: string,
+  direction?: string,
+): AnimEffectProgram | null {
+  const def = animDefOf({ effect, variant, direction })
   if (!def) return null
-  return cached(`kind:${effect}:${variant ?? ''}`, () => {
+  return cached(`kind:${effect}:${variant ?? ''}:${direction ?? ''}`, () => {
     const program = programOf(def.head, expandPresetBody(def.body, ''))
     if (!program || !def.iter || def.iter === 'none') return program
     const stepMs = presetStepMs(def, program.durMs)
@@ -368,6 +383,26 @@ export function parProgram(par: string): AnimEffectProgram | null {
     const build = program && buildOf(par.slice(0, open), program)
     return program && build ? { ...program, build } : program
   })
+}
+
+/**
+ * The behaviours an effect plays from: the file's own where it kept them, else those of its kind.
+ * Null for a word to a video or a sound, and for kept XML of which not even the kind can be played.
+ */
+export function effectProgram(a: {
+  effect: string
+  variant?: string
+  direction?: string
+  motionPath?: string
+  presetXml?: string
+}): AnimEffectProgram | null {
+  const cls = animClassOf(a.effect)
+  if (cls === 'media') return null
+  const kept = a.presetXml ? parProgram(a.presetXml) : null
+  if (kept) return kept
+  return cls === 'path'
+    ? parProgram(motionPathPar(a.motionPath || DEFAULT_MOTION_PATH))
+    : presetProgram(a.effect, a.variant, a.direction)
 }
 
 /** Timing > Repeat of an effect: a number of times, until the next click, or until the slide ends. */

@@ -21,17 +21,17 @@ The tab strip (macOS starts at Home; Windows adds a File tab):
 - **Insert**: text box, table (rows/columns selectable), pictures, page number, a jump button (click it while presenting to jump to a slide) and more.
 - **Draw**: the **pen** (hand-draw on the slide, saved as ink on the page) and the **highlighter** (translucent, thicker strokes), with pen width; click the tool again to cancel.
 - **Design**: themes, color scheme and background; masters and layouts.
-- **Transitions**: pick a transition for the current slide (in effect in PowerPoint's presenter), with apply-to-all; None removes it.
+- **Transitions**: pick how the current slide comes in. **Effect Options** sets the direction; next to it are the length and the sound. **After** moves the show on by itself once that time is up. **Apply To All** gives every slide the same transition; **None** removes it.
 
 ![The Transitions tab](img/slides-transitions.png)
 
-- **Animations**: entrance/emphasis effects for the selected shape, **motion paths** (move along a path); **preview** plays the slide's animations on the canvas; None removes them.
+- **Animations**: **Entrance**, **Emphasis** and **Exit** effects for the selected objects, and **Path Animation** to move them along a path. **Effect Options** sets the direction and whether text comes in at once or paragraph by paragraph; **Trigger** starts an effect with a click on another object. The **Animation Pane** lists the effects in order with their timing. **Preview** plays them on the canvas; **None** removes them.
 
 ![The Animations tab](img/slides-animations.png)
 
 Try it: select the title text box ▸ Animations tab ▸ pick an entrance effect ▸ **Preview** plays it on the canvas.
 
-- **Slide Show**: present from the start or the current slide, plus show settings.
+- **Slide Show**: present from the start or the current slide, plus show settings. A deck saved with slide timings moves on by itself; choose otherwise in **Set Up Slide Show**.
 - **Review**: **new comment** on the current slide (written into the pptx, visible in PowerPoint).
 - **View**: **Normal** (thumbnails + canvas), **Outline** (browse and jump by text), **Slide Sorter** (grid overview, double-click to edit), **Reading** (full-screen, page by page; Esc exits); plus **Slide Master**, **Presenter View**, **Custom Show**, **Hide Slide**, and toggles for **Ruler**, **Gridlines**, **Guides**, **Notes** and the **Thumbnail Pane**. Zoom in/out/100% and **Fit Window** live here too.
   - Those toggles are per session — they come back on their default when you reopen the app. The exceptions are the ones you would not want to lose: **guide positions** are saved with the deck, and the thumbnail pane remembers its width.

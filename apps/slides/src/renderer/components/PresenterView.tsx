@@ -12,14 +12,21 @@
  * + page progress navigation, right column next-slide preview + notes (adjustable font size;
  * the splitter between the frame and the column drags or arrow-keys its width, remembered per
  * install), bottom full-width thumbnail strip with click-to-jump.
- * Keyboard: →/space/enter/PgDn next step; ←/PgUp previous page; Home/End first/last; B/. black
- * screen, W/, white screen; digits + Enter go to that slide number; Esc exit.
+ * Keyboard: →/space/enter/PgDn next step; ←/PgUp step back; Home/End first/last; B/. black
+ * screen, W/, white screen; digits + Enter go to that slide number; Esc exit. Steps, transitions
+ * and page turns go as in SlideShowView.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { RenderSlide } from '@genoffice/pptx-render'
-import type { AnimationItem, ShowSyncState } from '../../shared/ipc'
+import type { AnimationItem, ShapeKey, ShowSyncState, ShowTiming } from '../../shared/ipc'
+import { hitTrigger } from '../animation-play'
 import { AnimatedSlideStage, useAnimPlayer } from './AnimatedSlide'
 import { ShowMediaLayer } from './ShowMediaLayer'
+import { MorphStage, morphOption } from './MorphStage'
+import { needsParts, snapshotStage, TransitionCanvas } from './TransitionCanvas'
+import { useTransitionSound } from './use-transition-sound'
+import { turnSyncOf, usePageTurn, type PageTurn } from '../show-turn'
+import { showClickAction } from '../slideshow-utils'
 import { useI18n } from '../i18n/locale'
 import { SlideThumb } from '../SlideThumb'
 import { InkLayer, type InkStroke } from './ShowInk'
@@ -28,6 +35,7 @@ import {
   INITIAL_SHOW_KEYS,
   reduceAudienceNav,
   reduceShowKey,
+  slideClickPoint,
   toggleScreen,
   type ShowKeyState,
   type ShowScreen,
@@ -35,8 +43,7 @@ import {
 import { liftShowCurtain } from '../show-actions'
 import {
   DEFAULT_SHOW_SETUP,
-  planAutoAdvance,
-  slideAutoDelayMs,
+  slideAutoMs,
   useAutoAdvance,
   type ShowSetup,
 } from '../show-auto-advance'
@@ -112,11 +119,16 @@ export function PresenterView({
     setBlank(k.screen)
   }, [])
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
+  /** Children stay hidden (black root only) until the snap's resize settled — same
+   *  windowed-flash guard as SlideShowView's covered gate */
+  const [covered, setCovered] = useState(false)
   /** Per-page animation lists + notes (prefetched once on entry, zero IPC on page turns) */
   const [allAnims, setAllAnims] = useState<AnimationItem[][] | null>(null)
   const [allNotes, setAllNotes] = useState<string[]>([])
-  /** Per-page saved auto-advance times in ms (prefetched once, timings mode only) */
-  const [advanceTimes, setAdvanceTimes] = useState<Array<number | null>>([])
+  /** Per-page transition, sound and advance settings (prefetched once) */
+  const [timings, setTimings] = useState<ShowTiming[] | null>(null)
+  /** Per-page element Morph pairing keys (prefetched once) */
+  const keysRef = useRef<ShapeKey[][]>([])
   /** How the current page was entered: forward = initial state playing step by step, others = all-finished state */
   const navModeRef = useRef<'fresh' | 'all'>('fresh')
   /** Whether an external audience window was opened (swap-displays button availability) */
@@ -163,37 +175,61 @@ export function PresenterView({
 
   useEffect(() => {
     let cancelled = false
-    void Promise.all(slides.map((_, i) => window.slidesApi.getAnimations(i))).then((lists) => {
-      if (!cancelled) setAllAnims(lists)
+    void Promise.all(slides.map((_, i) => window.slidesApi.getAnimations(i)))
+      .catch(() => [])
+      .then((lists) => {
+        if (!cancelled) setAllAnims(lists)
+      })
+    void window.slidesApi
+      .getShowTimings()
+      .catch(() => [])
+      .then((list) => {
+        if (!cancelled) setTimings(list)
+      })
+    void Promise.all(slides.map((_, i) => window.slidesApi.getShapeKeys(i))).then((keys) => {
+      if (!cancelled) keysRef.current = keys
     })
     void Promise.all(slides.map((_, i) => window.slidesApi.getNotes(i))).then((notes) => {
       if (!cancelled) setAllNotes(notes)
     })
-    // Saved auto-advance times: one read, only when the show plays them (stale preloads lack the API)
-    if (setup.advance === 'timings') {
-      void window.slidesApi
-        .getAdvanceTimes?.()
-        .then((times) => {
-          if (!cancelled) setAdvanceTimes(times)
-        })
-        .catch(() => {})
-    }
     return () => {
       cancelled = true
     }
-    // setup is fixed for the view's lifetime
-  }, [slides]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [slides])
 
-  const slide = slides[order[pos]!]
-  const player = useAnimPlayer(slide?.heightPx ?? 540, slide?.widthPx ?? 960)
+  const curIdx = order[pos]!
+  const slide = slides[curIdx]
+  const player = useAnimPlayer()
+  /** The page turn under way: what plays over the page come to, here and in the audience window */
+  const { turn, entering, stageRef, leftRef, go, finish } = usePageTurn(curIdx)
 
-  // Load the page's animations when the page changes/prefetch completes (forward = initial state, back/jump = finished state);
-  // loadedRef ticks with player.epoch; the broadcast effect uses it to read the "in place" page number
-  const loadedRef = useRef<{ idx: number; fresh: boolean }>({ idx: order[pos]!, fresh: true })
-  useEffect(() => {
-    loadedRef.current = { idx: order[pos]!, fresh: navModeRef.current === 'fresh' }
-    player.load(allAnims?.[order[pos]!] ?? [], navModeRef.current)
-  }, [allAnims, pos, order, player.load]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The slide the show opens on comes in as any other does, out of black
+  const ready = covered && timings != null && allAnims != null
+  const [open, setOpen] = useState(false)
+  useLayoutEffect(() => {
+    if (!ready || open) return
+    setOpen(true)
+    go({ to: curIdx, from: null, transition: timings?.[curIdx]?.transition })
+  }, [ready, open, curIdx, timings, go])
+
+  // Load the page's animations on every turn (forward = initial state, back = finished state);
+  // the page of that visit is what the broadcast tells of once the player has it
+  const loadedRef = useRef<{ idx: number; fresh: boolean }>({ idx: curIdx, fresh: true })
+  useLayoutEffect(() => {
+    if (!open) return
+    loadedRef.current = { idx: curIdx, fresh: navModeRef.current === 'fresh' }
+    player.load(allAnims?.[curIdx] ?? [], navModeRef.current, {
+      clickable: true,
+      held: entering,
+      visit: turn.nonce,
+    })
+  }, [allAnims, turn.nonce, open, player.load]) // eslint-disable-line react-hooks/exhaustive-deps
+  // effects that begin by themselves wait for the transition to end
+  useLayoutEffect(() => {
+    if (!entering) player.begin()
+  }, [entering, player.epoch, player.begin]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useTransitionSound(open ? curIdx : undefined, timings, navModeRef, turn.nonce, ended)
 
   // ── Multi-screen: open the audience window on entry, close on exit ─────────────
   useEffect(() => {
@@ -211,19 +247,34 @@ export function PresenterView({
     }
   }, [])
 
-  // Broadcast show state: epoch change = the new page's animations are loaded and loadedRef matches the player cursor
+  // Broadcast show state, once the player has the page of this visit: its cursor is told with the page
+  const lastPlayRef = useRef<PageTurn['play']>(null)
+  if (turn.play) lastPlayRef.current = turn.play
   useEffect(() => {
+    if (!open || player.visit !== turn.nonce) return
     const state: ShowSyncState = {
       idx: loadedRef.current.idx,
       fresh: loadedRef.current.fresh,
+      turn: turnSyncOf(turn, lastPlayRef.current),
       played: player.played,
       playing: player.playing,
+      triggers: player.triggerSync,
       ended,
       black: blank === 'black',
       white: blank === 'white',
     }
     window.slidesApi.presenterSync(state)
-  }, [player.epoch, player.played, player.playing, ended, blank])
+  }, [
+    open,
+    turn,
+    player.visit,
+    player.epoch,
+    player.played,
+    player.playing,
+    player.triggerSync,
+    ended,
+    blank,
+  ])
 
   // Clear ink on page turn (the audience side clears in sync)
   useEffect(() => {
@@ -237,9 +288,6 @@ export function PresenterView({
 
   // System full screen: requested on entry; kept when switching to normal show (SlideShowView takes over seamlessly)
   const keepFsRef = useRef(false)
-  /** Children stay hidden (black root only) until the snap's resize settled — same
-   *  windowed-flash guard as SlideShowView's covered gate */
-  const [covered, setCovered] = useState(false)
   useEffect(() => {
     // Same cover mechanics as SlideShowView: one main-side call bleeds the view over
     // the tab strip and snaps the window (macOS simpleFullScreen, no Space animation);
@@ -289,53 +337,111 @@ export function PresenterView({
     return () => window.removeEventListener('resize', onResize)
   }, [])
 
-  const goTo = useCallback((nextPos: number, fresh: boolean) => {
-    navModeRef.current = fresh ? 'fresh' : 'all'
-    setPos(nextPos)
-  }, [])
+  /** 'on' plays the page from its beginning, with its transition; 'back' steps back out of this one */
+  const goTo = useCallback(
+    (nextPos: number, how: 'on' | 'back') => {
+      const target = order[nextPos]
+      if (target == null) return
+      navModeRef.current = how === 'on' ? 'fresh' : 'all'
+      go({
+        to: target,
+        from: curIdx,
+        transition: timings?.[how === 'on' ? target : curIdx]?.transition,
+        back: how === 'back',
+      })
+      setPos(nextPos)
+    },
+    [order, curIdx, timings, go],
+  )
+
+  /** What a press on or back does before it can move the page: ends the transition, or steps the page's effects */
+  const playOn = useCallback((): boolean => {
+    if (entering) {
+      finish(true)
+      return true
+    }
+    return player.advance()
+  }, [entering, finish, player.advance]) // eslint-disable-line react-hooks/exhaustive-deps
+  const playBack = useCallback((): boolean => {
+    if (entering) {
+      finish(true)
+      return true
+    }
+    return player.retreat()
+  }, [entering, finish, player.retreat]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const next = useCallback(() => {
     if (ended) {
       exitRef.current()
       return
     }
-    // Advance in-page animations first; turn the page only when this page's animations are done
-    if (player.advance()) return
-    if (pos < order.length - 1) goTo(pos + 1, true)
-    else if (setup.loop && order.length > 1) goTo(0, true)
+    if (playOn()) return
+    if (pos < order.length - 1) goTo(pos + 1, 'on')
+    else if (setup.loop) goTo(0, 'on')
     else setEnded(true)
-  }, [ended, pos, order.length, goTo, player.advance]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ended, pos, order.length, goTo, playOn, setup.loop])
 
   const prev = useCallback(() => {
     if (ended) {
       setEnded(false)
       return
     }
-    if (pos > 0) goTo(pos - 1, false)
-  }, [ended, pos, goTo])
+    if (playBack()) return
+    if (pos > 0) goTo(pos - 1, 'back')
+  }, [ended, pos, goTo, playBack])
+
+  /** A click on the slide, here or in the audience window (0..1 across and down it) */
+  const clickSlide = (at: { x: number; y: number } | null) => {
+    if (blank !== 'none') {
+      setKeys(INITIAL_SHOW_KEYS)
+      return
+    }
+    if (at && slide && !ended && !entering && player.triggerIds.size > 0) {
+      const id = hitTrigger(
+        slide.nodes,
+        at.x * slide.widthPx,
+        at.y * slide.heightPx,
+        player.triggerIds,
+        player.states,
+      )
+      if (id && player.fire(id)) return
+    }
+    // "On Mouse Click" off: a click still plays the page's click animations, but does not turn it
+    if (showClickAction(timings?.[curIdx]?.advanceOnClick, ended) === 'steps') playOn()
+    else next()
+  }
 
   // Set Up Slide Show auto-advance (same rules as SlideShowView); the paused timer holds it too.
   // This view drives the audience window, so the audience follows through the usual sync.
-  const autoPlan = planAutoAdvance({
-    delayMs: slideAutoDelayMs(setup, advanceTimes[order[pos] ?? -1]),
-    held: !covered || paused || blank !== 'none',
-    ended,
-    playing: player.playing,
-    pending: player.pending,
-  })
-  useAutoAdvance(autoPlan, `${pos}|${player.epoch}|${player.played}`, (kind) => {
-    if (kind === 'step') player.advance()
-    else next()
-  })
+  useAutoAdvance(
+    {
+      slideMs: slideAutoMs(setup, timings?.[curIdx]?.advanceMs),
+      held: !open || entering || paused || blank !== 'none',
+      ended,
+      playing: player.playing,
+      stepsMs: player.stepsMs,
+    },
+    `${turn.nonce}|${player.epoch}|${ended}`,
+    (kind) => {
+      if (kind === 'step') player.advance()
+      else next()
+    },
+  )
 
   // Navigation sent back from the audience window (clicks/keys)
   const nextRef = useRef(next)
   nextRef.current = next
   const prevRef = useRef(prev)
   prevRef.current = prev
+  const clickRef = useRef(clickSlide)
+  clickRef.current = clickSlide
   useEffect(
     () =>
       window.slidesApi.onAudienceNav((action) => {
+        if (typeof action === 'object') {
+          clickRef.current(action.click)
+          return
+        }
         const r = reduceAudienceNav(showKeysRef.current, action)
         setKeys(r.state)
         if (r.action.type === 'next') nextRef.current()
@@ -371,17 +477,17 @@ export function PresenterView({
           return
         case 'first':
           setEnded(false)
-          goTo(0, false)
+          goTo(0, 'on')
           return
         case 'last':
           setEnded(false)
-          goTo(order.length - 1, false)
+          goTo(order.length - 1, 'on')
           return
         case 'goto': {
           const p = gotoPosition(r.action.slideNumber, order)
           if (p == null) return
           setEnded(false)
-          goTo(p, false)
+          goTo(p, 'on')
           return
         }
       }
@@ -482,6 +588,12 @@ export function PresenterView({
     onUseSlideShow?.(order[Math.min(pos, order.length - 1)] ?? startAt)
   }
 
+  /** Where on the slide a click is (0..1 across and down it), or null off it */
+  const clickPoint = (e: React.MouseEvent): { x: number; y: number } | null => {
+    const box = stageboxRef.current?.getBoundingClientRect()
+    return box ? slideClickPoint(box, e.clientX, e.clientY) : null
+  }
+
   const bodyIsRtl = () => {
     const body = bodyRef.current
     return body ? getComputedStyle(body).direction === 'rtl' : false
@@ -578,11 +690,7 @@ export function PresenterView({
           </div>
           <div
             className="pv-stage"
-            onClick={
-              tool === 'none'
-                ? () => (blank === 'none' ? next() : setKeys(INITIAL_SHOW_KEYS))
-                : undefined
-            }
+            onClick={tool === 'none' ? (e) => clickSlide(clickPoint(e)) : undefined}
           >
             {ended ? (
               <div className="pv-end">{t('panePresenterEnded')}</div>
@@ -596,23 +704,57 @@ export function PresenterView({
                 onPointerUp={onStagePointerUp}
                 onPointerLeave={onStagePointerLeave}
               >
-                <AnimatedSlideStage
-                  slide={slide}
-                  images={images}
-                  width={fitW}
-                  states={player.states}
-                />
-                <ShowMediaLayer
-                  key={order[pos]!}
-                  slide={slide}
-                  slideIndex={order[pos]!}
-                  width={fitW}
-                  commands={player.mediaCmds}
-                  epoch={player.epoch}
-                  mediaBase={player.mediaBase}
-                  muted
-                  interactive={false}
-                />
+                {!open ? null : turn.play?.kind === 'morph' &&
+                  turn.from != null &&
+                  slides[turn.from] ? (
+                  <MorphStage
+                    key={`morph-${turn.nonce}`}
+                    from={slides[turn.from]!}
+                    to={slides[turn.to]!}
+                    fromKeys={keysRef.current[turn.from] ?? []}
+                    toKeys={keysRef.current[turn.to] ?? []}
+                    images={images}
+                    width={fitW}
+                    durationMs={turn.play.durationMs}
+                    option={morphOption(turn.play.variant)}
+                    onDone={() => finish()}
+                  />
+                ) : (
+                  <React.Fragment key={turn.nonce}>
+                    <AnimatedSlideStage
+                      slide={slide}
+                      images={images}
+                      width={fitW}
+                      states={player.states}
+                      stageRef={(st) => (stageRef.current = st)}
+                    />
+                    <ShowMediaLayer
+                      key={curIdx}
+                      slide={slide}
+                      slideIndex={curIdx}
+                      width={fitW}
+                      commands={player.mediaCmds}
+                      triggerSounds={player.triggerSounds}
+                      epoch={player.epoch}
+                      mediaBase={player.mediaBase}
+                      muted
+                      interactive={false}
+                    />
+                    {turn.play && (
+                      <TransitionCanvas
+                        play={turn.play}
+                        back={turn.back}
+                        prev={leftRef.current}
+                        nextFrame={() =>
+                          snapshotStage(stageRef.current, needsParts(turn.play?.kind))
+                        }
+                        width={fitW}
+                        height={fitH}
+                        onDone={() => finish()}
+                      />
+                    )}
+                  </React.Fragment>
+                )}
                 <InkLayer strokes={strokes} laser={laser} width={fitW} height={fitH} />
                 {blank !== 'none' && (
                   <div
@@ -664,7 +806,7 @@ export function PresenterView({
             <div className="pv-nav">
               <button
                 className="pv-round"
-                disabled={!ended && pos === 0}
+                disabled={!ended && pos === 0 && player.played === 0 && !player.playing}
                 onClick={prev}
                 data-tip={t('panePresenterPrevTip')}
                 aria-label={t('panePresenterPrevTip')}
@@ -745,7 +887,7 @@ export function PresenterView({
             className={`pv-film-item${i === pos ? ' pv-film-cur' : ''}`}
             onClick={() => {
               setEnded(false)
-              goTo(i, false)
+              goTo(i, 'on')
             }}
             data-tip={t('panePresenterFilmSlideN', { n: i + 1 })}
           >

@@ -214,7 +214,7 @@ describe('Effect Options of an animation', () => {
     }
   })
 
-  it('an effect of a shape PowerPoint saved without a text build shows its option and keeps its bytes', () => {
+  it('an effect PowerPoint for Mac saved with an empty text build shows its option and keeps its bytes', () => {
     for (const [effect, variant] of [
       ['blinds', 'vertical'],
       ['shapeIn', 'out+box'],
@@ -223,10 +223,16 @@ describe('Effect Options of an animation', () => {
       ['transparency', '75'],
     ] as const) {
       const ours = sld(anim(effect, variant))
-      const theirs = ours.replace(/<p:iterate type="lt"><p:tmPct val="0"\/><\/p:iterate>/, '')
+      const theirs = ours.replace(
+        /(presetID="[^>]*><p:stCondLst><p:cond delay="0"\/><\/p:stCondLst>)/,
+        '$1<p:iterate type="lt"><p:tmPct val="0"/></p:iterate>',
+      )
+      expect(theirs, effect).not.toBe(ours)
       const [read] = readSlideTimingXml(theirs.replace(/ dur="2000"/g, ' dur="3000"'))
       expect(read, effect).toMatchObject({ effect, variant })
-      if (theirs !== ours) expect(readSlideTimingXml(theirs)[0]!.presetXml, effect).toBeTruthy()
+      expect(readSlideTimingXml(theirs)[0]!.presetXml, effect).toBeTruthy()
+      // the one for Windows writes none, and neither does this app
+      expect(readSlideTimingXml(ours)[0]!.presetXml, effect).toBeUndefined()
     }
   })
 
@@ -288,6 +294,6 @@ describe('Effect Options of an animation', () => {
       expect(end.dx).toBe(0)
       expect(b.x + start.dx).toBeCloseTo(0.5)
     }
-    expect(presetProgram('spin')).toBeNull()
+    expect(animFrameAt(presetProgram('spin')!, 1000, box).rotationDeg).toBeCloseTo(180)
   })
 })

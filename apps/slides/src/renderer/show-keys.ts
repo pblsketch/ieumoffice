@@ -114,3 +114,18 @@ export function pushVisited(stack: readonly number[], pos: number): number[] {
   if (stack[stack.length - 1] === pos) return [...stack]
   return [...stack.slice(-99), pos]
 }
+
+/**
+ * Where a click in the audience window lands on the slide, 0..1 of its box;
+ * null beside the slide, where a click only moves the show on.
+ */
+export function slideClickPoint(
+  box: { left: number; top: number; width: number; height: number },
+  clientX: number,
+  clientY: number,
+): { x: number; y: number } | null {
+  if (box.width <= 0 || box.height <= 0) return null
+  const x = (clientX - box.left) / box.width
+  const y = (clientY - box.top) / box.height
+  return x < 0 || y < 0 || x > 1 || y > 1 ? null : { x, y }
+}

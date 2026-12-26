@@ -410,8 +410,8 @@ Tab bermakna dua perkara yang berbeza: sel seterusnya di dalam jadual, dan menur
 | ---------------------------- | ------------------ | ------------------------------------ |
 | Mula dari awal               | F5                 | F5                                   |
 | Mula dari slaid semasa       | ⇧F5 atau ⌘⏎        | ⇧F5                                  |
-| Slaid seterusnya             | → ↓ ␣ ⏎ Page Down  | Right, Down, Space, Enter, Page Down |
-| Slaid sebelumnya             | ← ↑ Page Up        | Left, Up, Page Up                    |
+| Kesan atau slaid seterusnya  | → ↓ ␣ ⏎ Page Down  | Right, Down, Space, Enter, Page Down |
+| Kesan atau slaid sebelumnya  | ← ↑ Page Up        | Left, Up, Page Up                    |
 | Slaid pertama                | Home               | Home                                 |
 | Slaid terakhir               | End                | End                                  |
 | Pergi ke slaid N             | taip N, kemudian ⏎ | taip N, kemudian Enter               |

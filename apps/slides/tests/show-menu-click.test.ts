@@ -25,7 +25,7 @@ const resolved =
   () =>
     Promise.resolve(v)
 ;(window as unknown as { slidesApi: unknown }).slidesApi = {
-  getTransition: resolved('none'),
+  getShowTimings: resolved([]),
   getAnimations: resolved([]),
   getShapeKeys: resolved([]),
   getSlideLinks: resolved([]),

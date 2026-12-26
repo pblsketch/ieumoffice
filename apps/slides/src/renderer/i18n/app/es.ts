@@ -76,8 +76,7 @@ export const es = {
   appStatusRecordingUnavailable:
     'Grabación de pantalla no disponible (permiso denegado o selección cancelada)',
   appStatusTransitionAll: 'Transición aplicada a todas las diapositivas',
-  appStatusTransitionSet:
-    'Transición establecida (surte efecto en las presentaciones de PowerPoint)',
+  appStatusTransitionSet: 'Transición establecida',
   appStatusAnimRemoved: 'Animaciones quitadas de las formas seleccionadas',
   appStatusAnimSet:
     'Animación establecida (se reproduce paso a paso durante la presentación; también funciona en PowerPoint)',
@@ -210,6 +209,14 @@ export const es = {
   appCtxSetDefaultShape: 'Establecer como forma predeterminada',
   appCtxChangeShape: 'Cambiar forma…',
   appCtxEditPoints: 'Modificar puntos',
+  appCtxPathAddPoint: 'Agregar punto',
+  appCtxPathDeletePoint: 'Eliminar punto',
+  appCtxPathOpen: 'Abrir trayectoria',
+  appCtxPathClose: 'Cerrar trayectoria',
+  appCtxPathSmoothPoint: 'Punto suave',
+  appCtxPathStraightPoint: 'Punto recto',
+  appCtxPathCornerPoint: 'Punto de esquina',
+  appCtxPathExitEditPoint: 'Salir de modificar puntos',
   appCtxGroup: 'Agrupar',
   appCtxSaveAsPicture: 'Guardar como imagen…',
   appStatusPictureSaved: 'Imagen guardada en {path}',

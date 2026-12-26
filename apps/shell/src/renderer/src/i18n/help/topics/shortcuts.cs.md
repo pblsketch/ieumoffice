@@ -410,8 +410,8 @@ Tab znamená dvě různé věci: další buňku v tabulce a přesunutí úrovně
 | ----------------------------- | ----------------- | ------------------------------------ |
 | Spustit od začátku            | F5                | F5                                   |
 | Spustit od aktuálního snímku  | ⇧F5 nebo ⌘⏎       | ⇧F5                                  |
-| Další snímek                  | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
-| Předchozí snímek              | ← ↑ Page Up       | Left, Up, Page Up                    |
+| Další efekt nebo snímek       | → ↓ ␣ ⏎ Page Down | Right, Down, Space, Enter, Page Down |
+| Předchozí efekt nebo snímek   | ← ↑ Page Up       | Left, Up, Page Up                    |
 | První snímek                  | Home              | Home                                 |
 | Poslední snímek               | End               | End                                  |
 | Přejít na snímek N            | napište N, pak ⏎  | napište N, pak Enter                 |

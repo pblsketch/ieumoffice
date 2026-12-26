@@ -118,6 +118,12 @@ export type SlideTransitionVariant =
   | 'particlesOut'
   | 'inWithBounce'
   | 'outWithBounce'
+  | 'zoomAndRotate'
+  /** Clock with more hands than one: the choices of PowerPoint 2007, which the menu no longer has */
+  | 'clockwise2'
+  | 'clockwise3'
+  | 'clockwise4'
+  | 'clockwise8'
 
 type Ns = 'p' | 'p14' | 'p15'
 type Attrs = Record<string, string>
@@ -126,6 +132,8 @@ interface Choice {
   ns: Ns
   el: string
   attrs: Attrs
+  /** Read and played, but not offered */
+  unlisted?: true
 }
 
 /** Attribute values the schema assumes when the file leaves them out. */
@@ -254,6 +262,10 @@ const CHOICES: Record<Exclude<SlideTransitionKind, 'none' | 'morph'>, Choice[]> 
     c('clockwise', 'p', 'wheel', { spokes: '1' }),
     c('counterclockwise', 'p14', 'wheelReverse', { spokes: '1' }),
     c('wedge', 'p', 'wedge'),
+    ...([2, 3, 4, 8] as const).map((n) => ({
+      ...c(`clockwise${n}`, 'p', 'wheel', { spokes: String(n) }),
+      unlisted: true as const,
+    })),
   ],
   ripple: [
     c('center', 'p14', 'ripple', { dir: 'center' }),
@@ -295,7 +307,11 @@ const CHOICES: Record<Exclude<SlideTransitionKind, 'none' | 'morph'>, Choice[]> 
     c('horizontal', 'p', 'comb', { dir: 'horz' }),
     c('vertical', 'p', 'comb', { dir: 'vert' }),
   ],
-  zoom: [c('in', 'p14', 'warp', { dir: 'in' }), c('out', 'p14', 'warp', { dir: 'out' })],
+  zoom: [
+    c('in', 'p14', 'warp', { dir: 'in' }),
+    c('out', 'p14', 'warp', { dir: 'out' }),
+    c('zoomAndRotate', 'p', 'newsflash'),
+  ],
   random: [c(null, 'p', 'random')],
   pan: sides(SIDES_PUSH, 'p14', 'pan'),
   ferrisWheel: sides(['fromRight', 'fromLeft'], 'p14', 'ferris'),
@@ -323,7 +339,7 @@ export const MORPH_OPTIONS: readonly SlideTransitionVariant[] = ['byObject', 'by
 export function transitionVariantsOf(kind: SlideTransitionKind): readonly SlideTransitionVariant[] {
   if (kind === 'morph') return MORPH_OPTIONS
   const list = (CHOICES as Record<string, Choice[] | undefined>)[kind] ?? []
-  return list.flatMap((ch) => (ch.variant ? [ch.variant] : []))
+  return list.flatMap((ch) => (ch.variant && !ch.unlisted ? [ch.variant] : []))
 }
 
 /** The choice a kind is applied with when none is named: the first of its Effect Options. */
@@ -348,8 +364,12 @@ export function resolveTransitionKind(
   return known ? { kind, variant: known } : { kind }
 }
 
-// the direction of these was always written out, default or not
-const EXPLICIT = new Set(['push', 'wipe', 'cover', 'pull', 'split'])
+// the direction of these is always written out, default or not: PowerPoint does not open a file
+// that leaves it off one of the 2010 effects here
+const EXPLICIT = new Set([
+  ...['push', 'wipe', 'cover', 'pull', 'split'],
+  ...['switch', 'flip', 'gallery', 'ferris', 'conveyor'],
+])
 
 /** The effect element of a kind (and choice) and the namespace it needs. */
 export function transitionElement(
@@ -410,44 +430,29 @@ export function readTransitionElement(
   return loose ? { kind: loose.kind, variant: null } : null
 }
 
-/**
- * How long PowerPoint plays each transition when first applied, in ms. The 2010 and
- * 2012 effects are written with it; the older ones leave it to the reader.
- */
 /** What PowerPoint writes for a new Random transition */
 export const TRANSITION_RANDOM_MS = 1500
 
-/**
- * The kinds PowerPoint writes with a speed and no duration; the times in
- * TRANSITION_DEFAULT_MS for these are this app's own.
- */
-export const TRANSITION_SPEED_ONLY: Partial<Record<SlideTransitionKind, 'med' | 'slow'>> = {
-  push: 'slow',
-  wipe: 'slow',
-  randomBars: 'slow',
-  pull: 'med',
-  cover: 'slow',
-  flash: 'slow',
-  clock: 'slow',
-  comb: 'slow',
-}
+/** What the speeds of a transition stand for, which is all the file says of one that takes just as long */
+export const TRANSITION_SPEED_MS = { fast: 500, med: 750, slow: 1000 } as const
 
+/** How long PowerPoint plays each transition when first applied, in ms (PowerPoint for Windows). */
 export const TRANSITION_DEFAULT_MS: Record<
   Exclude<SlideTransitionKind, 'none' | 'random'>,
   number
 > = {
   morph: 2000,
   fade: 700,
-  push: 500,
-  wipe: 600,
+  push: 1000,
+  wipe: 1000,
   split: 1500,
   reveal: 3400,
   cut: 100,
-  randomBars: 500,
+  randomBars: 1000,
   shape: 800,
-  pull: 500,
-  cover: 500,
-  flash: 500,
+  pull: 750,
+  cover: 1000,
+  flash: 1000,
   fallOver: 2000,
   drape: 2000,
   curtains: 6000,
@@ -483,4 +488,28 @@ export const TRANSITION_DEFAULT_MS: Record<
   window: 1500,
   orbit: 1600,
   flyThrough: 800,
+}
+
+type VariantMs = Partial<Record<SlideTransitionVariant, number>>
+
+/** The choices that take another time than the first of their kind. */
+const VARIANT_MS: Partial<Record<SlideTransitionKind, VariantMs>> = {
+  fade: { throughBlack: 1000 },
+  cut: { throughBlack: 500 },
+  shape: { plus: 1000, in: 1200, out: 1200 },
+  pull: { fromTopRight: 1000, fromBottomRight: 1000, fromTopLeft: 1000, fromBottomLeft: 1000 },
+  blinds: { horizontal: 1400 },
+  ripple: { fromBottomLeft: 1500, fromBottomRight: 1500, fromTopRight: 1500, fromTopLeft: 1500 },
+  zoom: { zoomAndRotate: 1500 },
+  rotate: { fromLeft: 1600, fromTop: 1600 },
+  flyThrough: { inWithBounce: 900, outWithBounce: 900 },
+}
+
+/** How long a transition takes when PowerPoint applies that choice of it, in ms. */
+export function transitionDefaultMs(
+  kind: Exclude<SlideTransitionKind, 'none'>,
+  variant?: SlideTransitionVariant | null,
+): number {
+  if (kind === 'random') return TRANSITION_RANDOM_MS
+  return (variant && VARIANT_MS[kind]?.[variant]) ?? TRANSITION_DEFAULT_MS[kind]
 }

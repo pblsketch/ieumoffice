@@ -8,6 +8,14 @@ export const CANVAS_COLORS = {
     chip: 'rgba(0,0,0,0.55)',
     label: '#ffffff',
   },
+  /** the motion path of the picked effect: grey line, green where it starts, red where it ends, as PowerPoint draws it */
+  motionPath: {
+    line: 'rgba(96,96,104,0.95)',
+    start: '#2e9e46',
+    end: '#d23b30',
+    point: '#000000',
+    control: '#ffffff',
+  },
 } as const
 
 /**

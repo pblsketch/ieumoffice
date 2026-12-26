@@ -45,6 +45,10 @@ import {
 } from './table-selection'
 import { EDGE_GRIP_PX, isPromptPlaceholder, textHitAtPoint } from './text-hit-area'
 import type { EditCaret, EditPointsState } from './action-context'
+import { findOnSlide, memberOnSlide } from './group-members'
+import { MotionPathDraw } from './MotionPathDraw'
+import { MotionPathHandles } from './MotionPathHandles'
+import { motionPathFromPx, type PathDrawKind, type PathPointMenuRow } from './motion-path-edit'
 import {
   computeSnap,
   computeSpacingSnap,
@@ -501,6 +505,15 @@ interface Props {
   ) => void
   onEditPointsVertex?: (vertex: number | null) => void
   onEditPointsDragging?: (dragging: boolean) => void
+  /** The motion path of the effect in hand, drawn from its object; `editing` shows its points */
+  motionPath?: { sourceId: string; path: string; editing: boolean } | null
+  onMotionPath?: (path: string) => void
+  /** Edit Points on a motion path: a right-click on one of its points or on its line */
+  onMotionPathMenu?: (rows: PathPointMenuRow[], x: number, y: number) => void
+  /** A motion path being drawn for these objects; null from onPathDraw gives it up */
+  pathDraw?: { sourceIds: string[]; rows: number[] | null; kind: PathDrawKind } | null
+  /** The drawn path for each of those objects: it stays where it was drawn */
+  onPathDraw?: (paths: Record<string, string> | null) => void
 }
 
 /**
@@ -887,6 +900,11 @@ export function SlideCanvas({
   onEditPoints,
   onEditPointsVertex,
   onEditPointsDragging,
+  motionPath,
+  onMotionPath,
+  onMotionPathMenu,
+  pathDraw,
+  onPathDraw,
   ref,
 }: Props) {
   const trRef = useRef<Konva.Transformer>(null)
@@ -1931,6 +1949,28 @@ export function SlideCanvas({
               />
             )
           })()}
+        {motionPath &&
+          onMotionPath &&
+          !editingText &&
+          (() => {
+            const at = findOnSlide(slide.nodes, motionPath.sourceId)
+            if (!at) return null
+            // a member's path starts from where it stands on the slide
+            const { box } = memberOnSlide(at.node, at.groups)
+            return (
+              <MotionPathHandles
+                path={motionPath.path}
+                origin={{ x: box.x + box.w / 2, y: box.y + box.h / 2 }}
+                slideW={slide.widthPx}
+                slideH={slide.heightPx}
+                zoom={zoom}
+                chromeScale={chromeScale}
+                editing={motionPath.editing}
+                onChange={onMotionPath}
+                onMenu={onMotionPathMenu}
+              />
+            )
+          })()}
         {onAdjust &&
           !editPoints &&
           selectedIds.length === 1 &&
@@ -1947,6 +1987,36 @@ export function SlideCanvas({
                 zoom={zoom}
                 chromeScale={chromeScale}
                 onAdjust={(adjust, preview) => onAdjust(id, adjust, preview)}
+              />
+            )
+          })()}
+        {pathDraw &&
+          onPathDraw &&
+          !editingText &&
+          (() => {
+            const frames = pathDraw.sourceIds.flatMap((id) => {
+              const at = findOnSlide(slide.nodes, id)
+              if (!at) return []
+              const { box } = memberOnSlide(at.node, at.groups)
+              const frame = { w: slide.widthPx, h: slide.heightPx }
+              return [{ id, x: box.x + box.w / 2, y: box.y + box.h / 2, ...frame }]
+            })
+            if (!frames.length) return null
+            return (
+              <MotionPathDraw
+                // another tool starts from nothing
+                key={pathDraw.kind}
+                kind={pathDraw.kind}
+                slideW={slide.widthPx}
+                slideH={slide.heightPx}
+                zoom={zoom}
+                chromeScale={chromeScale}
+                onDone={(cmds) =>
+                  onPathDraw(
+                    Object.fromEntries(frames.map((f) => [f.id, motionPathFromPx(cmds, f)])),
+                  )
+                }
+                onCancel={() => onPathDraw(null)}
               />
             )
           })()}

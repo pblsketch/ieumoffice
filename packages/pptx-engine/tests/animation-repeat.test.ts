@@ -37,8 +37,10 @@ describe('an effect that repeats', () => {
   it('leaves the wait of what follows it as set, however often it is written again', () => {
     const next: SlideAnimation = { ...fade, spid: 5, trigger: 'afterPrev', delayMs: 250 }
     let list = [repeated('3000'), next]
-    // written to start once all three passes are over
-    expect(buildTimingXml(list)).toContain('<p:cond delay="1750"/>')
+    // its block starts once all three passes are over, and it waits from there
+    expect(buildTimingXml(list)).toMatch(
+      /<p:cond delay="1500"\/><\/p:stCondLst><p:childTnLst><p:par><p:cTn id="\d+" presetID="10"[^>]*nodeType="afterEffect"><p:stCondLst><p:cond delay="250"\/>/,
+    )
     for (let i = 0; i < 3; i++) list = readSlideTimingXml(body(buildTimingXml(list)))
     expect(list.map((a) => [a.trigger, a.delayMs])).toEqual([
       ['onClick', 0],

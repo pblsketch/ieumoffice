@@ -404,6 +404,15 @@ export const ANIM_PRESETS = {
     'pct',
     '<p:animClr clrSpc="rgb" dir="cw"><p:cBhvr override="childStyle"><p:cTn dur="500" fill="hold"/>{T}{A|style.color}</p:cBhvr><p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn dur="500" fill="hold"/>{T}{A|fillcolor}</p:cBhvr><p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn dur="500" fill="hold"/>{T}{A|fill.type}</p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn dur="500" fill="hold"/>{T}{A|fill.on}</p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set>',
   ),
+  pulse: def(
+    26,
+    'emph',
+    0,
+    500,
+    HOLD,
+    'pct',
+    '<p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn dur="500" tmFilter="0, 0; .2, .5; .8, .5; 1, 0"/>{T}</p:cBhvr></p:animEffect><p:animScale><p:cBhvr><p:cTn dur="250" autoRev="1" fill="hold"/>{T}</p:cBhvr><p:by x="105000" y="105000"/></p:animScale>',
+  ),
   colorPulse: def(
     27,
     'emph',
@@ -412,6 +421,15 @@ export const ANIM_PRESETS = {
     'fill="remove"',
     'pct',
     '<p:animClr clrSpc="rgb" dir="cw"><p:cBhvr override="childStyle"><p:cTn dur="250" autoRev="1" fill="remove"/>{T}{A|style.color}</p:cBhvr><p:to><a:schemeClr val="bg1"/></p:to></p:animClr><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn dur="250" autoRev="1" fill="remove"/>{T}{A|fillcolor}</p:cBhvr><p:to><a:schemeClr val="bg1"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn dur="250" autoRev="1" fill="remove"/>{T}{A|fill.type}</p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn dur="250" autoRev="1" fill="remove"/>{T}{A|fill.on}</p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set>',
+  ),
+  teeter: def(
+    32,
+    'emph',
+    0,
+    1000,
+    HOLD,
+    'pct',
+    '<p:animRot by="120000"><p:cBhvr><p:cTn dur="100" fill="hold">{D|0}</p:cTn>{T}{A|r}</p:cBhvr></p:animRot><p:animRot by="-240000"><p:cBhvr><p:cTn dur="200" fill="hold">{D|200}</p:cTn>{T}{A|r}</p:cBhvr></p:animRot><p:animRot by="240000"><p:cBhvr><p:cTn dur="200" fill="hold">{D|400}</p:cTn>{T}{A|r}</p:cBhvr></p:animRot><p:animRot by="-240000"><p:cBhvr><p:cTn dur="200" fill="hold">{D|600}</p:cTn>{T}{A|r}</p:cBhvr></p:animRot><p:animRot by="120000"><p:cBhvr><p:cTn dur="200" fill="hold">{D|800}</p:cTn>{T}{A|r}</p:cBhvr></p:animRot>',
   ),
   blink: def(
     35,
@@ -698,6 +716,15 @@ export const ANIM_PRESETS = {
     'pct',
     '<p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn dur="1000" accel="50000">{D|0}</p:cTn>{T}</p:cBhvr></p:animEffect>{N}<p:cTn dur="500" accel="50000">{D|0}</p:cTn>{T}{A|ppt_y}</p:cBhvr><p:tavLst>{K|0|ppt_y}{K|100000|ppt_y+.1}</p:tavLst></p:anim>{N}<p:cTn dur="500" decel="50000">{D|500}</p:cTn>{T}{A|ppt_y}</p:cBhvr><p:tavLst>{K|0|ppt_y}{K|100000|ppt_y-.1}</p:tavLst></p:anim>{N}<p:cTn dur="500" accel="50000">{D|500}</p:cTn>{T}{A|ppt_x}</p:cBhvr><p:tavLst>{K|0|ppt_x}{K|100000|ppt_x+.4}</p:tavLst></p:anim>{N}<p:cTn dur="1000"/>{T}{A|ppt_h}</p:cBhvr><p:tavLst>{K|0|ppt_h}{K|100000|ppt_h}</p:tavLst></p:anim>{N}<p:cTn dur="500" accel="50000">{D|0}</p:cTn>{T}{A|ppt_w}</p:cBhvr><p:tavLst>{K|0|ppt_w}{K|100000|ppt_w*.05}</p:tavLst></p:anim>{N}<p:cTn dur="500" decel="50000">{D|500}</p:cTn>{T}{A|ppt_w}</p:cBhvr><p:tavLst>{K|0|ppt_w}{K|100000|ppt_w/.05}</p:tavLst></p:anim>{N}<p:cTn dur="500" accel="50000">{D|500}</p:cTn>{T}{A|style.rotation}</p:cBhvr><p:tavLst>{F|0|0}{F|100000|-90}</p:tavLst></p:anim>{V-|999}',
   ),
+  bounce: def(
+    26,
+    'entr',
+    0,
+    2000,
+    HOLD,
+    'pct',
+    '{V+}<p:animEffect transition="in" filter="wipe(down)"><p:cBhvr><p:cTn dur="580">{D|0}</p:cTn>{T}</p:cBhvr></p:animEffect>{N}<p:cTn dur="1822" tmFilter="0,0; 0.14,0.36; 0.43,0.73; 0.71,0.91; 1.0,1.0">{D|0}</p:cTn>{T}{A|ppt_x}</p:cBhvr><p:tavLst>{K|0|#ppt_x-0.25}{K|100000|#ppt_x}</p:tavLst></p:anim>{N}<p:cTn dur="664" tmFilter="0.0,0.0; 0.25,0.07; 0.50,0.2; 0.75,0.467; 1.0,1.0">{D|0}</p:cTn>{T}{A|ppt_y}</p:cBhvr><p:tavLst>{F|0|0.5|#ppt_y-sin(pi*$)/3}{F|100000|1}</p:tavLst></p:anim>{N}<p:cTn dur="664" tmFilter="0, 0; 0.125,0.2665; 0.25,0.4; 0.375,0.465; 0.5,0.5;  0.625,0.535; 0.75,0.6; 0.875,0.7335; 1,1">{D|664}</p:cTn>{T}{A|ppt_y}</p:cBhvr><p:tavLst>{F|0|0|#ppt_y-sin(pi*$)/9}{F|100000|1}</p:tavLst></p:anim>{N}<p:cTn dur="332" tmFilter="0, 0; 0.125,0.2665; 0.25,0.4; 0.375,0.465; 0.5,0.5;  0.625,0.535; 0.75,0.6; 0.875,0.7335; 1,1">{D|1324}</p:cTn>{T}{A|ppt_y}</p:cBhvr><p:tavLst>{F|0|0|#ppt_y-sin(pi*$)/27}{F|100000|1}</p:tavLst></p:anim>{N}<p:cTn dur="164" tmFilter="0, 0; 0.125,0.2665; 0.25,0.4; 0.375,0.465; 0.5,0.5;  0.625,0.535; 0.75,0.6; 0.875,0.7335; 1,1">{D|1656}</p:cTn>{T}{A|ppt_y}</p:cBhvr><p:tavLst>{F|0|0|#ppt_y-sin(pi*$)/81}{F|100000|1}</p:tavLst></p:anim><p:animScale><p:cBhvr><p:cTn dur="26">{D|650}</p:cTn>{T}</p:cBhvr><p:to x="100000" y="60000"/></p:animScale><p:animScale><p:cBhvr><p:cTn dur="166" decel="50000">{D|676}</p:cTn>{T}</p:cBhvr><p:to x="100000" y="100000"/></p:animScale><p:animScale><p:cBhvr><p:cTn dur="26">{D|1312}</p:cTn>{T}</p:cBhvr><p:to x="100000" y="80000"/></p:animScale><p:animScale><p:cBhvr><p:cTn dur="166" decel="50000">{D|1338}</p:cTn>{T}</p:cBhvr><p:to x="100000" y="100000"/></p:animScale><p:animScale><p:cBhvr><p:cTn dur="26">{D|1642}</p:cTn>{T}</p:cBhvr><p:to x="100000" y="90000"/></p:animScale><p:animScale><p:cBhvr><p:cTn dur="166" decel="50000">{D|1668}</p:cTn>{T}</p:cBhvr><p:to x="100000" y="100000"/></p:animScale><p:animScale><p:cBhvr><p:cTn dur="26">{D|1808}</p:cTn>{T}</p:cBhvr><p:to x="100000" y="95000"/></p:animScale><p:animScale><p:cBhvr><p:cTn dur="166" decel="50000">{D|1834}</p:cTn>{T}</p:cBhvr><p:to x="100000" y="100000"/></p:animScale>',
+  ),
   bounceOut: def(
     26,
     'exit',
@@ -800,7 +827,7 @@ export const ANIM_PRESET_KINDS = Object.keys(ANIM_PRESETS) as AnimPresetKind[]
 const tablePreset = (effect: string): AnimPresetDef | undefined =>
   Object.hasOwn(ANIM_PRESETS, effect)
     ? ANIM_PRESETS[effect as AnimPresetKind]
-    : Object.hasOwn(HAND, effect) && HAND[effect as keyof typeof HAND].body
+    : Object.hasOwn(HAND, effect)
       ? HAND[effect as keyof typeof HAND]
       : undefined
 
@@ -1058,6 +1085,68 @@ const SPIN: Record<string, number> = {
 }
 
 // effects outside the table whose options start from these; the ones with a body are written from it
+/** PowerPoint's presetSubtype per side: 1/4/8/2 (top/bottom/left/right) and their sums for the corners of a fly. */
+export const DIRECTION_SUB: Readonly<Record<string, number>> = {
+  top: 1,
+  bottom: 4,
+  left: 8,
+  right: 2,
+  topLeft: 9,
+  topRight: 3,
+  bottomLeft: 12,
+  bottomRight: 6,
+}
+
+const filterBody = (dir: 'in' | 'out', filter: string): string =>
+  `<p:animEffect transition="${dir}" filter="${filter}"><p:cBhvr><p:cTn dur="500"/>{T}</p:cBhvr></p:animEffect>`
+
+/** Fly In and Out: between the object's place and just off the slide on the side given. */
+function fly(cls: 'entr' | 'exit', side = 'bottom'): AnimPresetDef {
+  const off = {
+    x: /left$/i.test(side) ? '0-#ppt_w/2' : /right$/i.test(side) ? '1+#ppt_w/2' : '#ppt_x',
+    y: side.startsWith('top') ? '0-#ppt_h/2' : side.startsWith('bottom') ? '1+#ppt_h/2' : '#ppt_y',
+  }
+  const move = (a: 'x' | 'y'): string => {
+    // it leaves from where the object is by then: the plain names, not the ones of its place
+    const [from, to, hold] =
+      cls === 'entr'
+        ? [off[a], `#ppt_${a}`, ' fill="hold"']
+        : [`ppt_${a}`, off[a].replaceAll('#', ''), '']
+    return `{N+}<p:cTn dur="500"${hold}/>{T}{A|ppt_${a}}</p:cBhvr><p:tavLst>{K|0|${from}}{K|100000|${to}}</p:tavLst></p:anim>`
+  }
+  const moves = move('x') + move('y')
+  return def(
+    2,
+    cls,
+    DIRECTION_SUB[side]!,
+    500,
+    HOLD,
+    'none',
+    cls === 'entr' ? `{V+}${moves}` : `${moves}{V-|499}`,
+  )
+}
+
+/** The filter names the side a wipe starts from, coming in and going out. */
+const WIPE_FILTER: Record<string, string> = {
+  top: 'up',
+  bottom: 'down',
+  left: 'left',
+  right: 'right',
+}
+
+function wipe(cls: 'entr' | 'exit', side = 'bottom'): AnimPresetDef {
+  const body = filterBody(cls === 'entr' ? 'in' : 'out', `wipe(${WIPE_FILTER[side]})`)
+  return def(
+    22,
+    cls,
+    DIRECTION_SUB[side]!,
+    500,
+    HOLD,
+    'none',
+    cls === 'entr' ? `{V+}${body}` : `${body}{V-|499}`,
+  )
+}
+
 const HAND = {
   splitIn: def(
     16,
@@ -1070,8 +1159,53 @@ const HAND = {
   ),
   zoom: def(23, 'entr', 16, 500, HOLD, 'none', zoomBody('entr', 'nothing', false)),
   zoomOut: def(23, 'exit', 32, 500, HOLD, 'none', zoomBody('exit', 'nothing', false)),
-  grow: def(6, 'emph', 0, 2000, HOLD, 'none', ''),
-  spin: def(8, 'emph', 0, 2000, HOLD, 'none', ''),
+  grow: def(
+    6,
+    'emph',
+    0,
+    2000,
+    HOLD,
+    'none',
+    '<p:animScale><p:cBhvr><p:cTn dur="2000" fill="hold"/>{T}</p:cBhvr><p:by x="150000" y="150000"/></p:animScale>',
+  ),
+  spin: def(
+    8,
+    'emph',
+    0,
+    2000,
+    HOLD,
+    'none',
+    '<p:animRot by="21600000"><p:cBhvr><p:cTn dur="2000" fill="hold"/>{T}{A|r}</p:cBhvr></p:animRot>',
+  ),
+  appear: def(1, 'entr', 0, 0, HOLD, 'none', '{V+}'),
+  disappear: def(1, 'exit', 0, 0, HOLD, 'none', '{V-|0}'),
+  fade: def(10, 'entr', 0, 500, HOLD, 'none', `{V+}${filterBody('in', 'fade')}`),
+  fadeOut: def(10, 'exit', 0, 500, HOLD, 'none', `${filterBody('out', 'fade')}{V-|499}`),
+  flyIn: fly('entr'),
+  flyOut: fly('exit'),
+  wipe: wipe('entr'),
+  wipeOut: wipe('exit'),
+  // a wipe from the top under the name an older version of the app gave it
+  wipeDown: wipe('entr', 'top'),
+  // two looks of this app's own, for the files that have them: PowerPoint has a Float under their id
+  flipIn: def(
+    30,
+    'entr',
+    0,
+    500,
+    HOLD,
+    'none',
+    `{V+}${filterBody('in', 'fade')}<p:animScale><p:cBhvr><p:cTn dur="500" fill="hold"/>{T}</p:cBhvr><p:from x="0" y="100000"/><p:to x="100000" y="100000"/></p:animScale>`,
+  ),
+  shrink: def(
+    30,
+    'exit',
+    0,
+    500,
+    HOLD,
+    'none',
+    '<p:animScale><p:cBhvr><p:cTn dur="500" fill="hold"/>{T}</p:cBhvr><p:from x="100000" y="100000"/><p:to x="1000" y="1000"/></p:animScale><p:animRot by="-5400000"><p:cBhvr><p:cTn dur="500" fill="hold"/>{T}{A|r}</p:cBhvr></p:animRot>{V-|499}',
+  ),
 }
 
 const P = ANIM_PRESETS
@@ -1179,9 +1313,48 @@ export function animVariantOf(effect: string, picks: Record<string, string>): st
 
 const variantDefs = new Map<string, AnimPresetDef>()
 
+export type AnimClass = 'entrance' | 'emphasis' | 'exit' | 'path' | 'media'
+const CLASS = { entr: 'entrance', emph: 'emphasis', exit: 'exit' } as const
+
+/** Effect → class. What is no preset is a move along a path, or a word to a video or a sound. */
+export function animClassOf(effect: string): AnimClass {
+  const def = animPresetOf(effect)
+  return def ? CLASS[def.cls] : effect === 'motionPath' ? 'path' : 'media'
+}
+
+const DIRECTED: Record<string, (side: string) => AnimPresetDef> = {
+  flyIn: (side) => fly('entr', side),
+  flyOut: (side) => fly('exit', side),
+  wipe: (side) => wipe('entr', side),
+  wipeOut: (side) => wipe('exit', side),
+}
+const directedDefs = new Map<string, AnimPresetDef>()
+
+/** Whether `effect` can play from `direction`: the four sides for fly and wipe, the corners for fly alone. */
+export function animDirectionFits(effect: string, direction: string): boolean {
+  if (!Object.hasOwn(DIRECTED, effect)) return false
+  return effect.startsWith('fly')
+    ? Object.hasOwn(DIRECTION_SUB, direction)
+    : Object.hasOwn(WIPE_FILTER, direction)
+}
+
+/** What an effect writes and plays with the direction and the options it has. */
+export function animDefOf(a: {
+  effect: string
+  variant?: string
+  direction?: string
+}): AnimPresetDef | undefined {
+  if (!a.direction || !animDirectionFits(a.effect, a.direction))
+    return animPresetOf(a.effect, a.variant)
+  const key = `${a.effect}:${a.direction}`
+  let made = directedDefs.get(key)
+  if (!made) directedDefs.set(key, (made = DIRECTED[a.effect]!(a.direction)))
+  return made
+}
+
 /**
- * What an effect writes: PowerPoint's preset, with the Effect Options of `variant` when
- * it names any. Undefined for the effects animation.ts writes by hand, options at default.
+ * What an effect writes: PowerPoint's preset, with the Effect Options of `variant` when it names
+ * any, from its own side. Undefined for a path and for what a video or a sound is told.
  */
 export function animPresetOf(effect: string, variant?: string): AnimPresetDef | undefined {
   const canon = variant && animVariantOf(effect, animOptionPicks(effect, variant))

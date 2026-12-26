@@ -72,7 +72,7 @@ export const id = {
   appStatusRecordingUnavailable:
     'Rekaman layar tidak tersedia (izin ditolak atau pemilihan dibatalkan)',
   appStatusTransitionAll: 'Transisi diterapkan ke semua slide',
-  appStatusTransitionSet: 'Transisi diatur (berlaku dalam peragaan slide PowerPoint)',
+  appStatusTransitionSet: 'Transisi diatur',
   appStatusAnimRemoved: 'Animasi dihapus dari bentuk yang dipilih',
   appStatusAnimSet:
     'Animasi diatur (diputar bertahap selama peragaan slide; juga berfungsi di PowerPoint)',
@@ -206,6 +206,14 @@ export const id = {
   appCtxSetDefaultShape: 'Jadikan Bentuk Default',
   appCtxChangeShape: 'Ubah Bentuk…',
   appCtxEditPoints: 'Edit Titik',
+  appCtxPathAddPoint: 'Tambah Titik',
+  appCtxPathDeletePoint: 'Hapus Titik',
+  appCtxPathOpen: 'Buka Jalur',
+  appCtxPathClose: 'Tutup Jalur',
+  appCtxPathSmoothPoint: 'Titik Halus',
+  appCtxPathStraightPoint: 'Titik Lurus',
+  appCtxPathCornerPoint: 'Titik Sudut',
+  appCtxPathExitEditPoint: 'Keluar dari Edit Titik',
   appCtxGroup: 'Kelompokkan',
   appCtxSaveAsPicture: 'Simpan sebagai Gambar…',
   appStatusPictureSaved: 'Gambar disimpan ke {path}',

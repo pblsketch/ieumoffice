@@ -14,6 +14,8 @@ export interface ShowMenuState {
   ended: boolean
   /** Whether the show still has an in-page animation step on the current slide */
   pending: boolean
+  /** Whether one has been played that a step back would undo */
+  stepped: boolean
   hasLastViewed: boolean
   screen: ShowScreen
 }
@@ -38,7 +40,11 @@ export function buildShowMenu(
       disabled: s.ended || (s.pos >= s.count - 1 && !s.pending),
       onClick: a.next,
     },
-    { label: t('paneShowMenuPrev'), disabled: !s.ended && s.pos <= 0, onClick: a.prev },
+    {
+      label: t('paneShowMenuPrev'),
+      disabled: !s.ended && s.pos <= 0 && !s.stepped,
+      onClick: a.prev,
+    },
     { label: t('paneShowMenuLastViewed'), disabled: !s.hasLastViewed, onClick: a.lastViewed },
     { label: t('paneShowMenuSeeAll'), onClick: a.seeAll },
     null,

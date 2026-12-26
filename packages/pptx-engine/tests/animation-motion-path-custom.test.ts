@@ -10,7 +10,7 @@ import {
 import {
   modelMotionPath,
   motionPathPresetOf,
-  motionPathPresetPar,
+  motionPathPar,
   shiftMotionPath,
 } from '../src/anim-paths'
 import { animFrameAt, parProgram } from '../src/anim-behaviors'
@@ -131,14 +131,13 @@ describe('shiftMotionPath', () => {
       'ptsTypes="AAA"',
     )
     const box = { x: 0.25, y: 0.25, w: 0.2, h: 0.1 }
-    const end = (path: string) =>
-      animFrameAt(parProgram(motionPathPresetPar({ id: 0, name: 'p', path }))!, 2000, box)
+    const end = (path: string) => animFrameAt(parProgram(motionPathPar(path))!, 2000, box)
     expect(end('M 0 0 L 0.25 1E-6 E').dy).toBeCloseTo(1e-6)
   })
 
   it('plays a path with a stray number after its close without hanging', () => {
     const box = { x: 0.25, y: 0.25, w: 0.2, h: 0.1 }
-    const par = motionPathPresetPar({ id: 0, name: 'p', path: 'M 0 0 L 0.25 0 Z 5 E' })
+    const par = motionPathPar('M 0 0 L 0.25 0 Z 5 E')
     expect(animFrameAt(parProgram(par)!, 2000, box).dx).toBeCloseTo(0)
   })
 })

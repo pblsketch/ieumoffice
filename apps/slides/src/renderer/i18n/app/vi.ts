@@ -71,8 +71,7 @@ export const vi = {
   appStatusRecordingUnavailable:
     'Tính năng ghi màn hình không khả dụng (bị từ chối quyền hoặc đã hủy lựa chọn)',
   appStatusTransitionAll: 'Đã áp dụng hiệu ứng chuyển tiếp cho tất cả trang chiếu',
-  appStatusTransitionSet:
-    'Đã thiết lập hiệu ứng chuyển tiếp (có hiệu lực khi trình chiếu PowerPoint)',
+  appStatusTransitionSet: 'Đã thiết lập hiệu ứng chuyển tiếp',
   appStatusAnimRemoved: 'Đã xóa hiệu ứng hoạt hình khỏi các hình đã chọn',
   appStatusAnimSet:
     'Đã thiết lập hiệu ứng hoạt hình (phát từng bước khi trình chiếu; cũng hoạt động trong PowerPoint)',
@@ -203,6 +202,14 @@ export const vi = {
   appCtxSetDefaultShape: 'Đặt làm hình mặc định',
   appCtxChangeShape: 'Đổi hình dạng…',
   appCtxEditPoints: 'Chỉnh sửa điểm',
+  appCtxPathAddPoint: 'Thêm điểm',
+  appCtxPathDeletePoint: 'Xóa điểm',
+  appCtxPathOpen: 'Mở đường dẫn',
+  appCtxPathClose: 'Đóng đường dẫn',
+  appCtxPathSmoothPoint: 'Điểm trơn',
+  appCtxPathStraightPoint: 'Điểm thẳng',
+  appCtxPathCornerPoint: 'Điểm góc',
+  appCtxPathExitEditPoint: 'Thoát chỉnh sửa điểm',
   appCtxGroup: 'Nhóm',
   appCtxSaveAsPicture: 'Lưu dưới dạng hình ảnh…',
   appStatusPictureSaved: 'Đã lưu hình ảnh vào {path}',

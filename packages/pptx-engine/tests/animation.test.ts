@@ -81,7 +81,7 @@ describe('shape animations (<p:timing>)', () => {
     const built = stays.replace('<p:tmPct val="0"/>', '<p:tmPct val="10000"/>')
     expect(built).not.toBe(plain)
     const read = (xml: string) => readSlideTimingXml(`</p:cSld>${xml}</p:sld>`)
-    expect(read(stays)[0]!.presetXml).toBeUndefined()
+    expect(buildTimingXml(read(stays))).toBe(stays)
     const [anim] = read(built)
     expect(anim!.effect).toBe('fade')
     expect(anim!.presetXml).toContain('<p:iterate type="lt"><p:tmPct val="10000"/></p:iterate>')
@@ -366,6 +366,7 @@ describe('pruneTimingForSpids (element removal must not leave dangling spTgt ref
       '</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>'
     const slide = {
       bodySuffix: `${sharedPar}</p:sld>`,
+      elements: [],
       structureDirty: false,
     } as never as Parameters<typeof pruneTimingForSpids>[0]
     expect(pruneTimingForSpids(slide, new Set([5]))).toBe(false)
@@ -429,7 +430,9 @@ describe('directions and verbatim presets', () => {
     expect(xml).toContain('presetID="2" presetClass="entr" presetSubtype="8"')
     expect(xml).toContain('filter="wipe(right)"')
     expect(xml).toContain('presetID="22" presetClass="entr" presetSubtype="2"')
-    expect(xml).toContain('0-#ppt_h/2')
+    // coming in from the object's own place, going out from where it is by then
+    expect(xml).toContain('0-#ppt_w/2')
+    expect(xml).toContain('0-ppt_h/2')
     const reopened = await openPptx(await savePptx(opened))
     const back = getSlideAnimations(reopened.deck.slides[0]!)
     expect(back.map((a) => [a.effect, a.direction])).toEqual([
@@ -459,8 +462,10 @@ describe('directions and verbatim presets', () => {
       const xml = slide.bodySuffix
       expect(xml).toContain(`presetID="2" presetClass="entr" presetSubtype="${sub}"`)
       expect(xml).toContain(`presetID="2" presetClass="exit" presetSubtype="${sub}"`)
-      expect(xml).toContain(`<p:val><p:strVal val="${x}"/></p:val>`)
-      expect(xml).toContain(`<p:val><p:strVal val="${y}"/></p:val>`)
+      for (const to of [x, y]) {
+        expect(xml).toContain(`<p:val><p:strVal val="${to}"/></p:val>`)
+        expect(xml).toContain(`<p:val><p:strVal val="${to.replace('#', '')}"/></p:val>`)
+      }
       const back = getSlideAnimations((await openPptx(await savePptx(opened))).deck.slides[0]!)
       expect(back.map((a) => [a.effect, a.direction])).toEqual([
         ['flyIn', direction],

@@ -269,3 +269,4 @@
 | [0276](0276-translated-pdf-keeps-protection.md)               | 암호나 제한이 걸린 PDF의 번역 PDF에는 원본의 암호와 제한을 다시 건다                                              | 2026-12-25 |
 | [0277](0277-slide-text-by-measured-powerpoint-rules.md)       | 슬라이드의 글 배치는 Windows용 PowerPoint에서 잰 규칙을 따른다                                                    | 2026-12-26 |
 | [0278](0278-large-decks-stay-in-their-file.md)                | 큰 슬라이드 덱은 그림과 영상을 파일에 둔 채 연다                                                                  | 2026-12-26 |
+| [0279](0279-slide-motion-as-powerpoint-windows.md)            | 슬라이드의 전환과 애니메이션은 Windows용 PowerPoint에서 잰 대로 재생한다                                          | 2026-12-26 |

@@ -88,17 +88,20 @@ describe('p:bldP animBg', () => {
     expect(getSlideAnimations(slide)).toEqual(anims)
   })
 
-  it('stays on a text build, and goes on an effect appended to the list', () => {
+  it('is on a text build whose background has an effect, and goes on an effect appended to the list', () => {
     const slide = slideOf()
-    const paragraphs = [fade(5, { paragraph: 0 }), fade(5, { paragraph: 1, trigger: 'withPrev' })]
+    const text = [0, 1].map((paragraph) => fade(5, { paragraph, trigger: 'withPrev' }))
+    setSlideAnimations(slide, text)
+    expect(buildList(slide.bodySuffix)).toEqual(['<p:bldP spid="5" grpId="0" build="allAtOnce"/>'])
+    const paragraphs = [fade(5, { background: true }), ...text]
     setSlideAnimations(slide, paragraphs)
     expect(buildList(slide.bodySuffix)).toEqual([
       '<p:bldP spid="5" grpId="0" build="allAtOnce" animBg="1"/>',
     ])
     setSlideAnimations(slide, [...paragraphs, fade(2), fade(9)])
     expect(buildList(slide.bodySuffix)).toEqual([
-      '<p:bldP spid="5" grpId="0" build="allAtOnce" animBg="1"/>',
       '<p:bldP spid="2" grpId="0" animBg="1"/>',
+      '<p:bldP spid="5" grpId="0" build="allAtOnce" animBg="1"/>',
     ])
   })
 
@@ -111,10 +114,30 @@ describe('p:bldP animBg', () => {
     const opened = slideOf(older)
     setSlideAnimations(opened, [fade(3), ...getSlideAnimations(opened)])
     expect(buildList(opened.bodySuffix)).toEqual([
-      '<p:bldP spid="3" grpId="0" animBg="1"/>',
       '<p:bldP spid="2" grpId="0"/>',
+      '<p:bldP spid="3" grpId="0" animBg="1"/>',
       '<p:bldP spid="4" grpId="0" animBg="1"/>',
     ])
+  })
+
+  it("PowerPoint's order: as the objects are stacked, and the builds of one by number", () => {
+    const slide = slideOf()
+    setSlideAnimations(slide, [
+      fade(4),
+      fade(15),
+      fade(2),
+      fade(4, { effect: 'fadeOut' }),
+      fade(2, { effect: 'fadeOut' }),
+    ])
+    const order = (xml: string) =>
+      [...xml.matchAll(/<p:bld(?:P|Graphic) spid="(\d+)" grpId="(\d+)"/g)].map(
+        (m) => `${m[1]}:${m[2]}`,
+      )
+    expect(order(slide.bodySuffix)).toEqual(['2:0', '2:1', '4:0', '4:1', '15:0'])
+    // one more effect at the end goes to its place in the list as well
+    const opened = slideOf(slide.bodySuffix)
+    setSlideAnimations(opened, [...getSlideAnimations(opened), fade(3)])
+    expect(order(opened.bodySuffix)).toEqual(['2:0', '2:1', '3:0', '4:0', '4:1', '15:0'])
   })
 })
 
@@ -174,8 +197,8 @@ describe('targets PowerPoint builds another way', () => {
     expect(getSlideAnimations(opened)).toEqual([fade(10)])
     setSlideAnimations(opened, [...getSlideAnimations(opened), fade(2)])
     expect(buildList(opened.bodySuffix)).toEqual([
-      '<p:bldP spid="10" grpId="0"/>',
       '<p:bldP spid="2" grpId="0" animBg="1"/>',
+      '<p:bldP spid="10" grpId="0"/>',
     ])
   })
 })

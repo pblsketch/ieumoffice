@@ -186,7 +186,7 @@ describe('advance on click', () => {
 
 describe('copying a transition to another slide', () => {
   const diagonal =
-    '<p:transition spd="med" advClick="0" advTm="2000"><p:wheel spokes="3"/></p:transition>'
+    '<p:transition spd="med" advClick="0" advTm="2000"><p:wheel spokes="5"/></p:transition>'
 
   it('carries a choice the model does not list, and the settings around it, unchanged', () => {
     const out = copySlideTransitionXml(body(diagonal), patchSlideTransitionXml(body(''), 'fade'))

@@ -410,8 +410,8 @@ Tab significa duas coisas: a célula seguinte dentro de uma tabela, e despromove
 | ---------------------------- | --------------------- | ------------------------------------ |
 | Começar do início            | F5                    | F5                                   |
 | Começar do diapositivo atual | ⇧F5 ou ⌘⏎             | ⇧F5                                  |
-| Diapositivo seguinte         | → ↓ ␣ ⏎ Page Down     | Right, Down, Space, Enter, Page Down |
-| Diapositivo anterior         | ← ↑ Page Up           | Left, Up, Page Up                    |
+| Próximo efeito ou slide      | → ↓ ␣ ⏎ Page Down     | Right, Down, Space, Enter, Page Down |
+| Efeito ou slide anterior     | ← ↑ Page Up           | Left, Up, Page Up                    |
 | Primeiro diapositivo         | Home                  | Home                                 |
 | Último diapositivo           | End                   | End                                  |
 | Ir para o diapositivo N      | escreva N, e depois ⏎ | escreva N, e depois Enter            |

@@ -363,10 +363,13 @@ export function motionPathPresetFor(a: {
     : undefined
 }
 
-/** A preset's effect node without target or placement, for the player. */
-export const motionPathPresetPar = (preset: MotionPathPreset): string =>
-  `<p:par><p:cTn presetID="${preset.id}" presetClass="path" ${MOTION_PATH_EASE} fill="hold">` +
-  `<p:childTnLst><p:animMotion origin="layout" path="${preset.path}" pathEditMode="relative">` +
+/** The path an effect without one moves along: straight to the right, a quarter of the slide's width. */
+export const DEFAULT_MOTION_PATH = 'M 0 0 L 0.25 0'
+
+/** The effect node of a move along a path, without target or placement, for the player. */
+export const motionPathPar = (path: string): string =>
+  `<p:par><p:cTn presetID="0" presetClass="path" ${MOTION_PATH_EASE} fill="hold">` +
+  `<p:childTnLst><p:animMotion origin="layout" path="${path}" pathEditMode="relative">` +
   '<p:cBhvr><p:cTn dur="2000" fill="hold"/>' +
   '<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>' +
   '</p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par>'

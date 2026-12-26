@@ -19,7 +19,18 @@
  * (presetXml) under the name of the nearest effect of its class.
  */
 import { parRepeat } from './anim-behaviors'
-import { ANIM_PRESET_KINDS, animPresetOf, animVariantsById, expandPresetBody } from './anim-presets'
+import {
+  ANIM_PRESET_KINDS,
+  DEFAULT_MOTION_PATH,
+  DIRECTION_SUB,
+  animClassOf,
+  animDefOf,
+  animDirectionFits,
+  animPresetOf,
+  animVariantsById,
+  expandPresetBody,
+  presetStepMs,
+} from './anim-presets'
 import type { AnimPresetDef, AnimPresetKind } from './anim-presets'
 import {
   MOTION_PATH_EASE,
@@ -31,42 +42,40 @@ import {
 } from './anim-paths'
 import type { MotionPathPreset } from './anim-paths'
 import { outOfGroup } from './connection-sites'
-import type { GroupElement, Slide, SlideElement } from './types'
+import { countTextUnits } from './text-units'
+import type { GroupElement, Slide, SlideElement, TextRun } from './types'
 
-/** The effects written by hand here; the rest of PowerPoint's galleries are AnimPresetKind. */
-type HandEffectKind =
-  // Entrance
-  | 'appear'
-  | 'fade'
-  | 'flyIn'
-  | 'wipe'
-  | 'wipeDown'
-  | 'splitIn'
-  | 'bounce'
-  | 'flipIn'
-  | 'zoom'
-  // Emphasis
-  | 'pulse'
-  | 'spin'
-  | 'grow'
-  | 'teeter'
-  // Exit
-  | 'disappear'
-  | 'fadeOut'
-  | 'flyOut'
-  | 'wipeOut'
-  | 'shrink'
-  | 'zoomOut'
-  // Motion path (move along a path)
-  | 'motionPath'
-  // Media commands (video/audio targets): PowerPoint's Animations → Media group
-  | 'mediaPlay'
-  | 'mediaPause'
-  | 'mediaStop'
+/** The effects older than the galleries in anim-presets, which hold what these write too */
+const EVERYDAY = [
+  'appear',
+  'fade',
+  'flyIn',
+  'wipe',
+  'wipeDown',
+  'splitIn',
+  'flipIn',
+  'zoom',
+  'spin',
+  'grow',
+  'disappear',
+  'fadeOut',
+  'flyOut',
+  'wipeOut',
+  'shrink',
+  'zoomOut',
+] as const
 
-export type AnimEffectKind = HandEffectKind | AnimPresetKind
+/** What is no preset: a move along a path, and what a video or a sound is told (PowerPoint's Media group) */
+const OTHER = {
+  motionPath: { id: 0, cls: 'path', sub: 0 },
+  mediaPlay: { id: 1, cls: 'mediacall', sub: 0 },
+  mediaPause: { id: 2, cls: 'mediacall', sub: 0 },
+  mediaStop: { id: 3, cls: 'mediacall', sub: 0 },
+} as const
 
-const PRESET_CLASS = { entr: 'entrance', emph: 'emphasis', exit: 'exit' } as const
+type OtherKind = keyof typeof OTHER
+
+export type AnimEffectKind = (typeof EVERYDAY)[number] | OtherKind | AnimPresetKind
 
 export type AnimTrigger = 'onClick' | 'withPrev' | 'afterPrev'
 /** Side a fly/wipe effect comes from (entrance) or leaves towards (exit). */
@@ -83,24 +92,19 @@ export const ANIM_DIRECTIONS: readonly AnimDirection[] = [
   'bottomLeft',
   'bottomRight',
 ]
-const isSide = (d: AnimDirection): d is AnimSide =>
-  d === 'top' || d === 'bottom' || d === 'left' || d === 'right'
-
-/** Whether `effect` can play from `direction`: the four sides for fly and wipe, the corners for fly alone. */
-export function animDirectionFits(effect: AnimEffectKind, direction: AnimDirection): boolean {
-  if (effect === 'flyIn' || effect === 'flyOut') return true
-  return (effect === 'wipe' || effect === 'wipeOut') && isSide(direction)
-}
+export { animClassOf, animDirectionFits }
 
 export const ANIM_TRIGGERS: readonly AnimTrigger[] = ['onClick', 'withPrev', 'afterPrev']
-export type AnimClass = 'entrance' | 'emphasis' | 'exit' | 'path' | 'media'
+export type { AnimClass } from './anim-presets'
 
 export interface SlideAnimation {
   /** Target shape's cNvPr id (<p:spTgt spid>) */
   spid: number
   effect: AnimEffectKind
   trigger: AnimTrigger
+  /** One pass, without what repeats and text builds add */
   durationMs: number
+  /** From where the block of effects it plays in starts (see placeAnims) */
   delayMs: number
   /**
    * Motion path (valid when effect='motionPath'): SVG subset M/L/C/Z,
@@ -114,6 +118,8 @@ export interface SlideAnimation {
   pathLocked?: boolean
   /** Per-paragraph animation: 0-based paragraph number (written as pRg st/end); unset = whole shape */
   paragraph?: number
+  /** The fill and the line of the shape alone: what PowerPoint brings in ahead of the paragraphs of a text it builds */
+  background?: true
   /** flyIn/flyOut/wipe/wipeOut only; unset = the effect's PowerPoint default side (bottom) */
   direction?: AnimDirection
   /** Effect Options off their default, as anim-presets names them ('vertical', 'out+box'); unset = all default */
@@ -141,37 +147,6 @@ export interface SlideAnimation {
 /** Whether the effect is a media command (play/pause/stop on a video or audio shape). */
 export function isMediaEffect(effect: AnimEffectKind): boolean {
   return effect === 'mediaPlay' || effect === 'mediaPause' || effect === 'mediaStop'
-}
-
-/** Effect → class (entrance/emphasis/exit/motion path). */
-export function animClassOf(effect: AnimEffectKind): AnimClass {
-  const def = animPresetOf(effect)
-  if (def) return PRESET_CLASS[def.cls]
-  switch (effect) {
-    case 'appear':
-    case 'fade':
-    case 'flyIn':
-    case 'wipe':
-    case 'wipeDown':
-    case 'splitIn':
-    case 'bounce':
-    case 'flipIn':
-    case 'zoom':
-      return 'entrance'
-    case 'pulse':
-    case 'spin':
-    case 'grow':
-    case 'teeter':
-      return 'emphasis'
-    case 'motionPath':
-      return 'path'
-    case 'mediaPlay':
-    case 'mediaPause':
-    case 'mediaStop':
-      return 'media'
-    default:
-      return 'exit'
-  }
 }
 
 /** Extract the element's own <p:cNvPr id> from its raw bytes (the first one is the element itself; group children follow). */
@@ -220,36 +195,6 @@ export function animTargetCentre(target: AnimTarget): { x: number; y: number } {
 
 // ── Write: SlideAnimation[] → <p:timing> ───────────────────────────────
 
-/** presetID/presetClass/presetSubtype (used by PowerPoint's animation pane to show effect names). */
-const PRESET: Record<
-  HandEffectKind,
-  { id: number; cls: 'entr' | 'emph' | 'exit' | 'path' | 'mediacall'; sub: number }
-> = {
-  appear: { id: 1, cls: 'entr', sub: 0 },
-  fade: { id: 10, cls: 'entr', sub: 0 },
-  flyIn: { id: 2, cls: 'entr', sub: 4 }, // from bottom
-  wipe: { id: 22, cls: 'entr', sub: 4 }, // from bottom
-  wipeDown: { id: 22, cls: 'entr', sub: 1 }, // from top
-  splitIn: { id: 16, cls: 'entr', sub: 21 }, // expand left/right from center
-  bounce: { id: 26, cls: 'entr', sub: 0 },
-  flipIn: { id: 30, cls: 'entr', sub: 0 }, // flip in from far to near (Grow & Turn)
-  zoom: { id: 23, cls: 'entr', sub: 16 },
-  pulse: { id: 26, cls: 'emph', sub: 0 },
-  spin: { id: 8, cls: 'emph', sub: 0 },
-  grow: { id: 6, cls: 'emph', sub: 0 },
-  teeter: { id: 32, cls: 'emph', sub: 0 },
-  disappear: { id: 1, cls: 'exit', sub: 0 },
-  fadeOut: { id: 10, cls: 'exit', sub: 0 },
-  flyOut: { id: 2, cls: 'exit', sub: 4 }, // to bottom
-  wipeOut: { id: 22, cls: 'exit', sub: 4 },
-  shrink: { id: 30, cls: 'exit', sub: 0 }, // shrink and rotate (Shrink & Turn)
-  zoomOut: { id: 23, cls: 'exit', sub: 32 },
-  motionPath: { id: 0, cls: 'path', sub: 0 }, // custom path
-  mediaPlay: { id: 1, cls: 'mediacall', sub: 0 },
-  mediaPause: { id: 2, cls: 'mediacall', sub: 0 },
-  mediaStop: { id: 3, cls: 'mediacall', sub: 0 },
-}
-
 const MEDIA_CMD: Record<'mediaPlay' | 'mediaPause' | 'mediaStop', string> = {
   mediaPlay: 'playFrom(0.0)',
   mediaPause: 'togglePause',
@@ -266,12 +211,14 @@ function mediaEffectFromCmd(cmd: string): AnimEffectKind | null {
 
 /** presetClass:presetID(:presetSubtype) → effect (read-back mapping; unmodeled ones map to a same-class approximation). */
 export const ANIM_EFFECTS: readonly AnimEffectKind[] = [
-  ...(Object.keys(PRESET) as HandEffectKind[]),
+  ...EVERYDAY,
+  ...(Object.keys(OTHER) as OtherKind[]),
   ...ANIM_PRESET_KINDS,
 ]
 
+/** presetID, presetClass and presetSubtype: what PowerPoint's animation pane names an effect by. */
 const presetIdsOf = (effect: AnimEffectKind): { id: number; cls: string; sub: number } =>
-  animPresetOf(effect) ?? PRESET[effect as HandEffectKind]
+  animPresetOf(effect) ?? OTHER[effect as OtherKind]
 
 /** The build group a kept effect's node names, as its file numbered it; null when it names none. */
 function keptGrp(a: SlideAnimation): number | null {
@@ -302,13 +249,80 @@ function targetKindOf(el: SlideElement | undefined): TargetKind {
   return drawn ? 'drawn' : 'bare'
 }
 
+/** The paragraphs of an effect's target, known where TARGET_KIND is: a text build lasts as long as they are. */
+const TARGET_TEXT = new WeakMap<SlideAnimation, TextRun[][]>()
+
+const textOf = (el: SlideElement | undefined): TextRun[][] =>
+  el && 'text' in el && el.text ? el.text.paragraphs.map((p) => p.runs) : []
+
+/** Where an effect's target lies in the stack of its slide, known where TARGET_KIND is. */
+const TARGET_PLACE = new WeakMap<SlideAnimation, number>()
+
+/** Looks the targets of the effects up on their slide. */
+function knowTargets(slide: Slide, anims: SlideAnimation[]): void {
+  const targets = animTargets(slide)
+  const places = new Map([...targets.keys()].map((spid, i) => [spid, i]))
+  for (const a of anims) {
+    const el = targets.get(a.spid)?.el
+    TARGET_KIND.set(a, targetKindOf(el))
+    TARGET_TEXT.set(a, textOf(el))
+    const place = places.get(a.spid)
+    if (place != null) TARGET_PLACE.set(a, place)
+  }
+}
+
+/**
+ * A build list in PowerPoint's order: as its objects are stacked on the slide, not as they play,
+ * and the builds of one object by number. An entry of an object not known stays behind the one
+ * it came after.
+ */
+function inStack(entries: string, anims: SlideAnimation[]): string {
+  const places = new Map<number, number>()
+  for (const a of anims) {
+    const place = TARGET_PLACE.get(a)
+    if (place != null) places.set(a.spid, place)
+  }
+  if (!places.size) return entries
+  const number = (xml: string, name: string) =>
+    Number(new RegExp(`\\b${name}="(\\d+)"`).exec(xml)?.[1] ?? 0)
+  let place = -1
+  return [
+    ...entries.matchAll(
+      /<p:bld\w+\b[^>]*\/>|<p:(bld(?:P|Dgm|OleChart|Graphic))\b[^>]*>[\s\S]*?<\/p:\1>/g,
+    ),
+  ]
+    .map(([xml], i) => {
+      const spid = number(xml, 'spid')
+      place = places.get(spid) ?? place
+      return { xml, i, place, spid, grpId: number(xml, 'grpId') }
+    })
+    .sort((x, y) => x.place - y.place || (x.spid === y.spid ? x.grpId - y.grpId : 0) || x.i - y.i)
+    .map((e) => e.xml)
+    .join('')
+}
+
+/** What of its shape an effect plays on: one paragraph of the text, the background, or (neither) all of it */
+type Target = Pick<SlideAnimation, 'spid' | 'paragraph' | 'background'>
+const sameTarget = (x: Target, y: Target): boolean =>
+  x.spid === y.spid &&
+  (x.paragraph ?? null) === (y.paragraph ?? null) &&
+  !x.background === !y.background
+
+/** One of the effects that bring a text in by paragraph */
+const inTextBuild = (a: Target): boolean => a.paragraph != null || !!a.background
+
 const unbuilt = (a: SlideAnimation): boolean => TARGET_KIND.get(a) === 'unbuilt'
 const buildEntryXml = (a: SlideAnimation, grpId: number): string =>
   TARGET_KIND.get(a) === 'chart'
     ? `<p:bldGraphic spid="${a.spid}" grpId="${grpId}"><p:bldAsOne/></p:bldGraphic>`
     : `<p:bldP spid="${a.spid}" grpId="${grpId}"${animBgOf(a)}/>`
-const animBgOf = (a: SlideAnimation): string =>
-  TARGET_KIND.get(a) === 'drawn' ? ' animBg="1"' : ''
+/** Emphasis on the text alone (its font, colour, size, style, weight), by presetID: it leaves the background out */
+const TEXT_ONLY_EMPH = new Set([2, 3, 4, 5, 10, 15, 18, 28, 31])
+function animBgOf(a: SlideAnimation): string {
+  const { id, cls } = a.preset ?? presetIdsOf(a.effect)
+  if (cls === 'emph' && TEXT_ONLY_EMPH.has(id)) return ''
+  return TARGET_KIND.get(a) === 'drawn' ? ' animBg="1"' : ''
+}
 /** The build group on an effect's node. */
 const grpAttr = (p: Placed): string => (unbuilt(p.a) ? '' : ` grpId="${p.grpId}"`)
 
@@ -322,17 +336,29 @@ const hasBuild = (a: SlideAnimation): boolean =>
     : !isMediaEffect(a.effect) && animPresetOf(a.effect, a.variant)?.iter !== '' && !unbuilt(a)
 
 /**
- * Build group numbers of a slide, handed out in list order per shape. Kept effects that
- * shared a group in their file (the paragraphs of one text build) share the new number.
+ * Build group numbers of a slide, handed out in list order per shape. The effects of one text
+ * build share a number, as PowerPoint gives them: the background and every paragraph of a shape
+ * coming in, or going out. So do kept effects that shared one in their file (the series of a chart).
  */
 class BuildGroups {
   private next = new Map<number, number>()
   private kept = new Map<string, number>()
+  /** The last text build of each shape and class: its number, and the parts it has an effect for */
+  private texts = new Map<string, { grpId: number; parts: Set<number> }>()
   take(a: SlideAnimation): number {
     const cur = this.next.get(a.spid) ?? 0
     if (!hasBuild(a)) return cur
     const own = keptGrp(a)
-    if (own != null) {
+    if (inTextBuild(a)) {
+      const key = `${a.spid}:${animClassOf(a.effect)}`
+      const part = a.paragraph ?? -1
+      const text = this.texts.get(key)
+      if (text && !text.parts.has(part)) {
+        text.parts.add(part)
+        return text.grpId
+      }
+      this.texts.set(key, { grpId: cur, parts: new Set([part]) })
+    } else if (own != null) {
       const key = `${a.spid}:${own}`
       const had = this.kept.get(key)
       if (had != null) return had
@@ -368,9 +394,8 @@ function origBuildsOf(bodySuffix: string): OrigBuilds {
 }
 
 const sameEffect = (x: SlideAnimation, y: SlideAnimation): boolean =>
-  x.spid === y.spid &&
+  sameTarget(x, y) &&
   x.effect === y.effect &&
-  (x.paragraph ?? null) === (y.paragraph ?? null) &&
   (x.direction ?? null) === (y.direction ?? null) &&
   (x.variant ?? null) === (y.variant ?? null) &&
   (x.motionPath ?? null) === (y.motionPath ?? null) &&
@@ -378,40 +403,12 @@ const sameEffect = (x: SlideAnimation, y: SlideAnimation): boolean =>
   !x.pathLocked === !y.pathLocked &&
   (x.presetXml ?? null) === (y.presetXml ?? null)
 
-/** The length a new effect of this kind gets: PowerPoint's own for its presets. */
-export function animDefaultDuration(effect: AnimEffectKind): number {
-  const def = animPresetOf(effect)
-  if (def) return def.dur
-  if (effect === 'appear' || effect === 'disappear' || isMediaEffect(effect)) return 0
-  if (effect === 'spin' || effect === 'grow' || effect === 'bounce' || effect === 'motionPath')
-    return 2000
-  return effect === 'pulse' || effect === 'teeter' ? 1000 : 500
-}
+/** The length a new effect of this kind gets: PowerPoint's own. */
+export const animDefaultDuration = (effect: AnimEffectKind): number =>
+  animPresetOf(effect)?.dur ?? (effect === 'motionPath' ? 2000 : 0)
 
-const DIRECTIONAL: ReadonlySet<AnimEffectKind> = new Set(['flyIn', 'flyOut', 'wipe', 'wipeOut'])
-/** PowerPoint's presetSubtype per side: 1/4/8/2 (top/bottom/left/right) and their sums for the corners of a fly. */
-const FLY_SUB: Record<AnimDirection, number> = {
-  top: 1,
-  bottom: 4,
-  left: 8,
-  right: 2,
-  topLeft: 9,
-  topRight: 3,
-  bottomLeft: 12,
-  bottomRight: 6,
-}
-
-function presetSubtypeOf(a: SlideAnimation): number {
-  if (!a.direction || !animDirectionFits(a.effect, a.direction)) return presetIdsOf(a.effect).sub
-  return FLY_SUB[a.direction]
-}
-
-function directionFromPreset(effect: AnimEffectKind, sub: number): AnimDirection | undefined {
-  if (!DIRECTIONAL.has(effect)) return undefined
-  return (Object.keys(FLY_SUB) as AnimDirection[]).find(
-    (d) => FLY_SUB[d] === sub && animDirectionFits(effect, d),
-  )
-}
+const directionFromPreset = (effect: AnimEffectKind, sub: number): AnimDirection | undefined =>
+  ANIM_DIRECTIONS.find((d) => DIRECTION_SUB[d] === sub && animDirectionFits(effect, d))
 
 function modeledEffect(cls: string, id: number): AnimEffectKind | null {
   if (cls === 'path') return 'motionPath'
@@ -422,13 +419,10 @@ function modeledEffect(cls: string, id: number): AnimEffectKind | null {
     'entr:2': 'flyIn',
     'entr:22': 'wipe',
     'entr:16': 'splitIn',
-    'entr:26': 'bounce',
     'entr:30': 'flipIn',
     'entr:23': 'zoom',
-    'emph:26': 'pulse',
     'emph:8': 'spin',
     'emph:6': 'grow',
-    'emph:32': 'teeter',
     'exit:1': 'disappear',
     'exit:10': 'fadeOut',
     'exit:2': 'flyOut',
@@ -463,78 +457,17 @@ interface IdGen {
  * PowerPoint use st="0" for the first paragraph), mapping directly.
  */
 function tgtElXml(a: SlideAnimation): string {
-  const inner =
-    a.paragraph == null
-      ? `<p:spTgt spid="${a.spid}"/>`
-      : `<p:spTgt spid="${a.spid}"><p:txEl><p:pRg st="${a.paragraph}" end="${a.paragraph}"/></p:txEl></p:spTgt>`
-  return `<p:tgtEl>${inner}</p:tgtEl>`
+  const part = a.background
+    ? '<p:bg/>'
+    : a.paragraph != null
+      ? `<p:txEl><p:pRg st="${a.paragraph}" end="${a.paragraph}"/></p:txEl>`
+      : ''
+  return part
+    ? `<p:tgtEl><p:spTgt spid="${a.spid}">${part}</p:spTgt></p:tgtEl>`
+    : `<p:tgtEl><p:spTgt spid="${a.spid}"/></p:tgtEl>`
 }
 
-/** Set style.visibility (entrance=visible / exit=hidden). delay is relative to the effect start. */
-function setVisibilityXml(gen: IdGen, tgt: string, visible: boolean, delayMs: number): string {
-  return (
-    '<p:set><p:cBhvr>' +
-    `<p:cTn id="${gen.next()}" dur="1" fill="hold"><p:stCondLst><p:cond delay="${delayMs}"/></p:stCondLst></p:cTn>` +
-    tgt +
-    '<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst>' +
-    `</p:cBhvr><p:to><p:strVal val="${visible ? 'visible' : 'hidden'}"/></p:to></p:set>`
-  )
-}
-
-/** Attribute keyframe animation (tm is a per-mille time point 0..100000, val a formula string). */
-function keyframeAnimXml(
-  gen: IdGen,
-  tgt: string,
-  dur: number,
-  attr: string,
-  frames: Array<[tm: number, val: string]>,
-): string {
-  const tavs = frames
-    .map(([tm, val]) => `<p:tav tm="${tm}"><p:val><p:strVal val="${val}"/></p:val></p:tav>`)
-    .join('')
-  return (
-    '<p:anim calcmode="lin" valueType="num">' +
-    `<p:cBhvr additive="base"><p:cTn id="${gen.next()}" dur="${dur}" fill="hold"/>` +
-    tgt +
-    `<p:attrNameLst><p:attrName>${attr}</p:attrName></p:attrNameLst></p:cBhvr>` +
-    `<p:tavLst>${tavs}</p:tavLst></p:anim>`
-  )
-}
-
-/** ppt_x/ppt_y translation animation (for fly in/out). */
-function moveAnimXml(
-  gen: IdGen,
-  tgt: string,
-  dur: number,
-  attr: 'ppt_x' | 'ppt_y',
-  from: string,
-  to: string,
-): string {
-  return keyframeAnimXml(gen, tgt, dur, attr, [
-    [0, from],
-    [100000, to],
-  ])
-}
-
-/** Default motionPath (straight line to the right, 1/4 of the slide width). */
-export const DEFAULT_MOTION_PATH = 'M 0 0 L 0.25 0'
-
-/** Off-slide position a fly effect starts from / ends at, per side. */
-function flyOffscreen(d: AnimDirection): { x: string; y: string } {
-  const x = /left$/i.test(d) ? '0-#ppt_w/2' : /right$/i.test(d) ? '1+#ppt_w/2' : '#ppt_x'
-  const y = d.startsWith('top') ? '0-#ppt_h/2' : d.startsWith('bottom') ? '1+#ppt_h/2' : '#ppt_y'
-  return { x, y }
-}
-/** animEffect wipe filter: PowerPoint names the side the wipe starts from, coming in and going out. */
-const WIPE_FILTER: Record<AnimSide, string> = {
-  top: 'up',
-  bottom: 'down',
-  left: 'left',
-  right: 'right',
-}
-
-const wipeSide = (a: SlideAnimation): AnimSide =>
-  a.direction && isSide(a.direction) ? a.direction : 'bottom'
+export { DEFAULT_MOTION_PATH }
 
 /** One `A` for every point of a path: what PowerPoint writes for a path drawn by hand. */
 function pathPointTypes(path: string): string {
@@ -583,156 +516,29 @@ function motionAnimXml(
 function effectBehaviorsXml(gen: IdGen, a: SlideAnimation): string {
   const dur = Math.max(1, Math.round(a.durationMs))
   const target = tgtElXml(a)
-  const def = animPresetOf(a.effect, a.variant)
-  if (def) {
+  const def = animDefOf(a)
+  if (def)
     return scalePresetTimes(expandPresetBody(def.body, target), def.dur, dur).replace(
       /<p:cTn /g,
       () => `<p:cTn id="${gen.next()}" `,
     )
-  }
-  const show = setVisibilityXml(gen, target, true, 0)
-  const hideAtEnd = setVisibilityXml(gen, target, false, Math.max(0, dur - 1))
-  switch (a.effect) {
-    case 'mediaPlay':
-    case 'mediaPause':
-    case 'mediaStop':
-      return (
-        `<p:cmd type="call" cmd="${MEDIA_CMD[a.effect]}"><p:cBhvr>` +
-        `<p:cTn id="${gen.next()}" dur="1" fill="hold"/>${target}</p:cBhvr></p:cmd>`
-      )
-    case 'appear':
-      return show
-    case 'fade':
-      return (
-        show +
-        `<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}"/>${target}</p:cBhvr></p:animEffect>`
-      )
-    case 'flyIn': {
-      const off = flyOffscreen(a.direction ?? 'bottom')
-      return (
-        show +
-        moveAnimXml(gen, target, dur, 'ppt_x', off.x, '#ppt_x') +
-        moveAnimXml(gen, target, dur, 'ppt_y', off.y, '#ppt_y')
-      )
-    }
-    case 'wipe':
-      return (
-        show +
-        `<p:animEffect transition="in" filter="wipe(${WIPE_FILTER[wipeSide(a)]})"><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}"/>${target}</p:cBhvr></p:animEffect>`
-      )
-    case 'wipeDown':
-      return (
-        show +
-        `<p:animEffect transition="in" filter="wipe(up)"><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}"/>${target}</p:cBhvr></p:animEffect>`
-      )
-    case 'splitIn':
-      return (
-        show +
-        `<p:animEffect transition="in" filter="barn(inVertical)"><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}"/>${target}</p:cBhvr></p:animEffect>`
-      )
-    case 'bounce':
-      // Drop from above + damped rebound (ppt_y keyframes approximating PowerPoint's bounce)
-      return (
-        show +
-        keyframeAnimXml(gen, target, dur, 'ppt_y', [
-          [0, '#ppt_y-0.25'],
-          [55000, '#ppt_y'],
-          [70000, '#ppt_y-0.08'],
-          [85000, '#ppt_y'],
-          [92000, '#ppt_y-0.03'],
-          [100000, '#ppt_y'],
-        ])
-      )
-    case 'flipIn':
-      // Expand horizontally from 0 + fade in (approximation of Grow & Turn)
-      return (
-        show +
-        `<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}"/>${target}</p:cBhvr></p:animEffect>` +
-        `<p:animScale><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}" fill="hold"/>${target}</p:cBhvr>` +
-        '<p:from x="0" y="100000"/><p:to x="100000" y="100000"/></p:animScale>'
-      )
-    case 'zoom':
-      return (
-        show +
-        `<p:animScale><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}" fill="hold"/>${target}</p:cBhvr>` +
-        '<p:from x="0" y="0"/><p:to x="100000" y="100000"/></p:animScale>'
-      )
-    case 'pulse':
-      return (
-        `<p:animScale><p:cBhvr><p:cTn id="${gen.next()}" dur="${Math.max(1, Math.round(dur / 2))}" autoRev="1" fill="hold"/>${target}</p:cBhvr>` +
-        '<p:by x="106000" y="106000"/></p:animScale>'
-      )
-    case 'spin':
-      return (
-        `<p:animRot by="21600000"><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}" fill="hold"/>${target}` +
-        '<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst></p:cBhvr></p:animRot>'
-      )
-    case 'grow':
-      return (
-        `<p:animScale><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}" fill="hold"/>${target}</p:cBhvr>` +
-        '<p:by x="150000" y="150000"/></p:animScale>'
-      )
-    case 'teeter':
-      // Teeter: rock left/right around its own angle, then settle back
-      return keyframeAnimXml(gen, target, dur, 'ppt_r', [
-        [0, '#ppt_r'],
-        [12500, '#ppt_r-9'],
-        [37500, '#ppt_r+9'],
-        [62500, '#ppt_r-6'],
-        [87500, '#ppt_r+3'],
-        [100000, '#ppt_r'],
-      ])
-    case 'disappear':
-      return setVisibilityXml(gen, target, false, 0)
-    case 'fadeOut':
-      return (
-        `<p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}"/>${target}</p:cBhvr></p:animEffect>` +
-        hideAtEnd
-      )
-    case 'flyOut': {
-      const off = flyOffscreen(a.direction ?? 'bottom')
-      return (
-        moveAnimXml(gen, target, dur, 'ppt_x', '#ppt_x', off.x) +
-        moveAnimXml(gen, target, dur, 'ppt_y', '#ppt_y', off.y) +
-        hideAtEnd
-      )
-    }
-    case 'wipeOut':
-      return (
-        `<p:animEffect transition="out" filter="wipe(${WIPE_FILTER[wipeSide(a)]})"><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}"/>${target}</p:cBhvr></p:animEffect>` +
-        hideAtEnd
-      )
-    case 'shrink':
-      // Shrink and rotate out (approximation of Shrink & Turn)
-      return (
-        `<p:animScale><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}" fill="hold"/>${target}</p:cBhvr>` +
-        '<p:from x="100000" y="100000"/><p:to x="1000" y="1000"/></p:animScale>' +
-        `<p:animRot by="-5400000"><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}" fill="hold"/>${target}` +
-        '<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst></p:cBhvr></p:animRot>' +
-        hideAtEnd
-      )
-    case 'zoomOut':
-      return (
-        `<p:animScale><p:cBhvr><p:cTn id="${gen.next()}" dur="${dur}" fill="hold"/>${target}</p:cBhvr>` +
-        '<p:from x="100000" y="100000"/><p:to x="1000" y="1000"/></p:animScale>' +
-        hideAtEnd
-      )
-    case 'motionPath':
-      return motionAnimXml(
-        gen,
-        target,
-        dur,
-        a.motionPath ?? DEFAULT_MOTION_PATH,
-        motionPathPresetFor(a),
-        a.pathLocked,
-      )
-    default:
-      return ''
-  }
+  if (a.effect === 'motionPath')
+    return motionAnimXml(
+      gen,
+      target,
+      dur,
+      a.motionPath ?? DEFAULT_MOTION_PATH,
+      motionPathPresetFor(a),
+      a.pathLocked,
+    )
+  return (
+    `<p:cmd type="call" cmd="${MEDIA_CMD[a.effect as keyof typeof MEDIA_CMD]}"><p:cBhvr>` +
+    `<p:cTn id="${gen.next()}" dur="1" fill="hold"/>${target}</p:cBhvr></p:cmd>`
+  )
 }
 
 const BEHAVIOR_TIME_RE =
-  /<p:cTn dur="(\d+)"([^>]*?)(\/?)>(?:<p:stCondLst><p:cond delay="(\d+)"\/><\/p:stCondLst>)?/g
+  /<p:cTn( id="\d+")? dur="(\d+)"([^>]*?)(\/?)>(?:<p:stCondLst><p:cond delay="(\d+)"\/><\/p:stCondLst>)?/g
 
 /**
  * A preset body stretched from its own length to `to` ms: every behaviour keeps its
@@ -741,14 +547,14 @@ const BEHAVIOR_TIME_RE =
 function scalePresetTimes(body: string, from: number, to: number): string {
   if (from <= 0 || to === from) return body
   const at = (ms: number) => Math.round((ms * to) / from)
-  return body.replace(BEHAVIOR_TIME_RE, (_m, durStr, rest, selfClose, delayStr) => {
+  return body.replace(BEHAVIOR_TIME_RE, (_m, id, durStr, rest, selfClose, delayStr) => {
     const delay = Number(delayStr ?? 0)
     const dur = Number(durStr)
-    const start = dur === 1 ? Math.max(0, at(delay + 1) - 1) : at(delay)
-    const length = dur === 1 ? 1 : Math.max(1, at(delay + dur) - start)
+    const start = dur === 1 && delay > 0 ? Math.max(0, at(delay + 1) - 1) : at(delay)
+    const length = dur === 1 ? 1 : Math.max(1, at(dur))
     const cond =
       delayStr === undefined ? '' : `<p:stCondLst><p:cond delay="${start}"/></p:stCondLst>`
-    return `<p:cTn dur="${length}"${rest}${selfClose}>${cond}`
+    return `<p:cTn${id ?? ''} dur="${length}"${rest}${selfClose}>${cond}`
   })
 }
 
@@ -764,59 +570,122 @@ function behaviorsEndMs(body: string): number {
   return end
 }
 
-/**
- * Build the whole <p:timing>. Grouping rules (matching slideshow playback):
- * onClick starts a new "click group"; withPrev joins the current group (start =
- * previous effect's start + delay); afterPrev joins the current group (start =
- * previous effect's end + delay). If the first item is not onClick, group 0
- * plays automatically after the slide transition (stCondLst delay=0).
- */
 interface Placed {
   a: SlideAnimation
-  startMs: number
   grpId: number
 }
 
+/** Effects that play together, and when they do, from the start of their step */
+interface Block {
+  startMs: number
+  items: Placed[]
+}
+
+/** What one click plays, block by block */
+interface Step {
+  /** Not waiting for a click: it starts with the slide, or with the click on a trigger's shape */
+  auto: boolean
+  blocks: Block[]
+}
+
+/** The text build on the node of a kept effect: its unit, and the wait between two of them */
+const ITERATE =
+  /^<p:par>\s*<p:cTn\b(?:(?!<p:childTnLst>)[\s\S])*<p:iterate\b[^>]*\btype="(lt|wd)"[^>]*>\s*<p:tm(Pct|Abs) val="(\d+)"/
+
+/** Animate text > By letter / By word: how many come in, and how long after one the next does (ms). */
+function textBuildOf(a: SlideAnimation, passMs: number): { units: number; stepMs: number } {
+  const paragraphs = TARGET_TEXT.get(a)
+  const kept = a.presetXml ? ITERATE.exec(a.presetXml) : null
+  const def = a.presetXml ? undefined : animPresetOf(a.effect, a.variant)
+  const stepMs = kept
+    ? kept[2] === 'Abs'
+      ? Number(kept[3])
+      : (Number(kept[3]) / 100000) * passMs
+    : def
+      ? presetStepMs(def, passMs)
+      : 0
+  if (!stepMs || !paragraphs) return { units: 1, stepMs: 0 }
+  const own = a.paragraph == null ? paragraphs : paragraphs.slice(a.paragraph, a.paragraph + 1)
+  return { units: countTextUnits(own, kept?.[1] === 'wd' ? 'wd' : 'lt'), stepMs }
+}
+
+/** What an effect takes to play once (ms): one that only shows or hides a millisecond, one that sets a state for good none. */
+function passMsOf(a: SlideAnimation): number {
+  if (a.durationMs > 0) return Math.round(a.durationMs)
+  if (a.presetXml) return behaviorsEndMs(behaviorsOf(a.presetXml))
+  return animPresetOf(a.effect, a.variant) ? 0 : 1
+}
+
 /**
- * Grouping + absolute in-group start: onClick starts a new "click group"; withPrev
- * start = previous start + delay; afterPrev start = previous end + delay.
+ * How long an effect plays for, as PowerPoint counts it for what comes after: its text build to the
+ * last letter, back again when it is rewound, and over when it repeats.
+ */
+function spanMs(a: SlideAnimation): number {
+  const passMs = passMsOf(a)
+  const { units, stepMs } = textBuildOf(a, passMs)
+  // no time of its own: a step for every letter, however often it repeats
+  if (!passMs) return Math.round(units * stepMs)
+  const back = /^<p:par>\s*<p:cTn\b[^>]*\bautoRev="1"/.test(a.presetXml ?? '')
+  const once = (passMs + Math.max(0, units - 1) * stepMs) * (back ? 2 : 1)
+  const ms = Math.round(once * passesOf(a.presetXml))
+  return ms === 1 ? 0 : ms
+}
+
+const delayOf = (a: SlideAnimation): number => Math.max(0, Math.round(a.delayMs))
+
+/**
+ * When effects play, as PowerPoint has it (measured on files it wrote). A step is played in blocks
+ * one after another. On Click opens a step, and After Previous a block, which starts when
+ * everything in the block before has ended. With Previous plays in the block of the effect before
+ * it. A delay counts from the start of the block, not from the effect before. A first effect that
+ * is not On Click plays with the slide.
  * `builds` carries the build groups already handed out (continued on incremental append).
  */
-function placeAnims(
-  anims: SlideAnimation[],
-  builds = new BuildGroups(),
-): Array<{ auto: boolean; items: Placed[] }> {
-  const groups: Array<{ auto: boolean; items: Placed[] }> = []
-  let prevStart = 0
-  let prevEnd = 0
+function placeAnims(anims: SlideAnimation[], builds = new BuildGroups()): Step[] {
+  const steps: Step[] = []
+  let endMs = 0
   for (const a of anims) {
-    if (a.trigger === 'onClick' || groups.length === 0) {
-      groups.push({ auto: a.trigger !== 'onClick', items: [] })
-      prevStart = 0
-      prevEnd = 0
-    }
-    const base = a.trigger === 'afterPrev' ? prevEnd : a.trigger === 'withPrev' ? prevStart : 0
-    const start = base + Math.max(0, Math.round(a.delayMs))
-    const grpId = builds.take(a)
-    groups[groups.length - 1]!.items.push({ a, startMs: start, grpId })
-    prevStart = start
-    prevEnd = start + Math.round(Math.max(1, Math.round(a.durationMs)) * passesOf(a.presetXml))
+    if (a.trigger === 'onClick' || !steps.length) {
+      steps.push({ auto: a.trigger !== 'onClick', blocks: [{ startMs: 0, items: [] }] })
+      endMs = 0
+    } else if (a.trigger === 'afterPrev') steps.at(-1)!.blocks.push({ startMs: endMs, items: [] })
+    const block = steps.at(-1)!.blocks.at(-1)!
+    block.items.push({ a, grpId: builds.take(a) })
+    endMs = Math.max(endMs, block.startMs + delayOf(a) + spanMs(a))
   }
-  return groups
+  return steps
+}
+
+/** When an effect starts, counted from the click (or the slide) that starts its step, and how long it plays */
+export interface AnimTime {
+  startMs: number
+  spanMs: number
+}
+
+/** The times of the slide's effects, in the order of the list. */
+export function animationTimes(slide: Slide, anims: SlideAnimation[]): AnimTime[] {
+  knowTargets(slide, anims)
+  const times = new Map<SlideAnimation, AnimTime>()
+  const main = anims.filter((a) => a.triggerSpid == null)
+  for (const list of [main, ...byTrigger(anims.filter((a) => a.triggerSpid != null)).values()])
+    for (const { blocks } of placeAnims(list))
+      for (const { startMs, items } of blocks)
+        for (const { a } of items)
+          times.set(a, { startMs: startMs + delayOf(a), spanMs: spanMs(a) })
+  return anims.map((a) => times.get(a)!)
 }
 
 /** One effect's <p:par> (cTn with presetID/presetClass + start + behaviors). */
 function effectParXml(gen: IdGen, p: Placed): string {
   if (p.a.presetXml) return placePresetXml(gen, p)
-  const def = animPresetOf(p.a.effect, p.a.variant)
+  const def = animDefOf(p.a)
   if (def) return presetParXml(gen, p, def)
-  const preset = PRESET[p.a.effect as HandEffectKind]
+  const preset = presetIdsOf(p.a.effect)
   const path = motionPathPresetFor(p.a)
   return (
     '<p:par>' +
-    `<p:cTn id="${gen.next()}" presetID="${path?.id ?? preset.id}" presetClass="${preset.cls}" presetSubtype="${presetSubtypeOf(p.a)}"${p.a.effect === 'motionPath' ? ` ${MOTION_PATH_EASE}` : ''} fill="hold"${grpAttr(p)} nodeType="${NODE_TYPE[p.a.trigger]}">` +
-    `<p:stCondLst><p:cond delay="${p.startMs}"/></p:stCondLst>` +
-    (path ? '<p:iterate type="lt"><p:tmPct val="0"/></p:iterate>' : '') +
+    `<p:cTn id="${gen.next()}" presetID="${path?.id ?? preset.id}" presetClass="${preset.cls}" presetSubtype="${preset.sub}"${p.a.effect === 'motionPath' ? ` ${MOTION_PATH_EASE}` : ''} fill="hold"${grpAttr(p)} nodeType="${NODE_TYPE[p.a.trigger]}">` +
+    `<p:stCondLst><p:cond delay="${delayOf(p.a)}"/></p:stCondLst>` +
     `<p:childTnLst>${effectBehaviorsXml(gen, p.a)}</p:childTnLst>` +
     '</p:cTn></p:par>'
   )
@@ -833,13 +702,14 @@ function presetParXml(gen: IdGen, p: Placed, def: AnimPresetDef): string {
     def.iter && !unbuilt(p.a) ? `grpId="${p.grpId}"` : '',
     `nodeType="${NODE_TYPE[p.a.trigger]}"`,
   ]
+  // PowerPoint for Mac writes one with no interval on many more; the one for Windows does not
   const iterate =
-    def.iter === 'pct' || def.iter === 'abs'
+    (def.iter === 'pct' || def.iter === 'abs') && def.step > 0
       ? `<p:iterate type="lt"><p:tm${def.iter === 'pct' ? 'Pct' : 'Abs'} val="${def.step}"/></p:iterate>`
       : ''
   return (
     `<p:par><p:cTn ${attrs.filter(Boolean).join(' ')}>` +
-    `<p:stCondLst><p:cond delay="${p.startMs}"/></p:stCondLst>${iterate}` +
+    `<p:stCondLst><p:cond delay="${delayOf(p.a)}"/></p:stCondLst>${iterate}` +
     `<p:childTnLst>${effectBehaviorsXml(gen, p.a)}</p:childTnLst>` +
     '</p:cTn></p:par>'
   )
@@ -854,15 +724,20 @@ function placementFree(par: string): string {
 }
 
 /** Whether an effect <p:par> is what this file's own writer gives for the effect read from it. */
-function writtenHere(
-  par: string,
-  read: Pick<SlideAnimation, 'spid' | 'effect' | 'durationMs' | 'paragraph'>,
-): boolean {
+function writtenHere(par: string, read: SlideAnimation): boolean {
   let n = 0
-  const a: SlideAnimation = { ...read, trigger: 'onClick', delayMs: 0 }
-  if (a.paragraph == null) delete a.paragraph
-  const own = effectParXml({ next: () => ++n }, { a, startMs: 0, grpId: 0 })
+  const own = effectParXml({ next: () => ++n }, { a: read, grpId: 0 })
   return placementFree(own) === placementFree(par)
+}
+
+/**
+ * The lengths a preset may have been given to come out as these behaviours. Every time in them is
+ * rounded on its own, so that the last one ends a millisecond or two before or after the length.
+ */
+function presetLengths(def: AnimPresetDef, body: string): number[] {
+  if (def.dur === 0) return [0]
+  const end = behaviorsEndMs(body)
+  return [end, end - 1, end + 1, end - 2, end + 2].filter((ms) => ms > 0)
 }
 
 const PRESET_KIND_BY_ID = new Map<string, AnimPresetKind>(
@@ -880,24 +755,26 @@ const PRESET_KIND_BY_ID = new Map<string, AnimPresetKind>(
 function presetKindOfPar(
   par: string,
   kind: AnimEffectKind,
-  spid: number,
-  paragraph: number | undefined,
+  target: Target,
   body: string,
   variant?: string,
 ): SlideAnimation | null {
   const def = animPresetOf(kind, variant)!
-  const a: SlideAnimation = {
-    spid,
-    effect: kind,
-    trigger: 'onClick',
-    durationMs: def.dur === 0 ? 0 : behaviorsEndMs(body),
-    delayMs: 0,
-    ...(paragraph != null ? { paragraph } : {}),
-    ...(variant ? { variant } : {}),
+  const own = placementFree(par)
+  for (const durationMs of presetLengths(def, body)) {
+    const a: SlideAnimation = {
+      ...target,
+      effect: kind,
+      trigger: 'onClick',
+      durationMs,
+      delayMs: 0,
+      ...(variant ? { variant } : {}),
+    }
+    let n = 0
+    const written = presetParXml({ next: () => ++n }, { a, grpId: 0 }, def)
+    if (placementFree(written) === own) return a
   }
-  let n = 0
-  const written = presetParXml({ next: () => ++n }, { a, startMs: 0, grpId: 0 }, def)
-  return placementFree(written) === placementFree(par) ? a : null
+  return null
 }
 
 const behaviorsOf = (par: string): string => par.slice(par.indexOf('<p:childTnLst>'))
@@ -911,26 +788,26 @@ function variantOfPar(
   cls: string,
   pid: number,
   psub: number,
-  spid: number,
-  paragraph: number | undefined,
+  target: Target,
   body: string,
 ): { kind: AnimEffectKind; variant: string } | null {
   const all = animVariantsById(cls, pid).filter((v) => v.def.sub === psub)
   const own = behaviorsOf(placementFree(par))
-  const same = all.find((v) => {
-    const a: SlideAnimation = {
-      spid,
-      effect: v.kind as AnimEffectKind,
-      variant: v.variant,
-      trigger: 'onClick',
-      durationMs: v.def.dur === 0 ? 0 : behaviorsEndMs(body),
-      delayMs: 0,
-      ...(paragraph != null ? { paragraph } : {}),
-    }
-    let n = 0
-    const written = presetParXml({ next: () => ++n }, { a, startMs: 0, grpId: 0 }, v.def)
-    return behaviorsOf(placementFree(written)) === own
-  })
+  const same = all.find((v) =>
+    presetLengths(v.def, body).some((durationMs) => {
+      const a: SlideAnimation = {
+        ...target,
+        effect: v.kind as AnimEffectKind,
+        variant: v.variant,
+        trigger: 'onClick',
+        durationMs,
+        delayMs: 0,
+      }
+      let n = 0
+      const written = presetParXml({ next: () => ++n }, { a, grpId: 0 }, v.def)
+      return behaviorsOf(placementFree(written)) === own
+    }),
+  )
   // an id and subtype no default writes and one variant alone does
   const base = all.length === 1 ? animPresetOf(all[0]!.kind) : undefined
   const named = base && (base.id !== pid || base.sub !== psub) ? all[0] : undefined
@@ -941,11 +818,16 @@ function variantOfPar(
 /**
  * A verbatim effect <p:par> re-placed in the rebuilt sequence: cTn ids are renumbered
  * into the slide's id space and the outer cTn takes the list's trigger, group and
- * start; the behaviors inside keep their original bytes.
+ * start; the behaviors inside keep their original bytes, stretched when the list gives
+ * the effect another length.
  */
 function placePresetXml(gen: IdGen, p: Placed): string {
   const moved = new Map<string, number>()
-  let xml = p.a.presetXml!.replace(/(<p:cTn\b[^>]*?\bid=")(\d+)(")/g, (_m, a, old, b) => {
+  const own = p.a.presetXml!
+  const passMs = behaviorsEndMs(behaviorsOf(own))
+  const to = Math.round(p.a.durationMs)
+  const timed = to > 0 && passMs > 1 ? scalePresetTimes(own, passMs, to) : own
+  let xml = timed.replace(/(<p:cTn\b[^>]*?\bid=")(\d+)(")/g, (_m, a, old, b) => {
     const id = gen.next()
     moved.set(old, id)
     return `${a}${id}${b}`
@@ -961,51 +843,83 @@ function placePresetXml(gen: IdGen, p: Placed): string {
     o = o.replace(/>$/, `${grp} nodeType="${NODE_TYPE[p.a.trigger]}">`)
     return o
   })
-  return xml.replace(/(<p:stCondLst><p:cond delay=")[^"]*(")/, (_m, a, b) => `${a}${p.startMs}${b}`)
-}
-
-/** The two-level <p:par> wrapper of one "click group". */
-function groupParXml(gen: IdGen, g: { auto: boolean; items: Placed[] }): string {
-  const effects = g.items.map((p) => effectParXml(gen, p)).join('')
-  return (
-    '<p:par>' +
-    `<p:cTn id="${gen.next()}" fill="hold">` +
-    `<p:stCondLst><p:cond delay="${g.auto ? '0' : 'indefinite'}"/></p:stCondLst>` +
-    '<p:childTnLst><p:par>' +
-    `<p:cTn id="${gen.next()}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst>` +
-    `<p:childTnLst>${effects}</p:childTnLst></p:cTn>` +
-    '</p:par></p:childTnLst></p:cTn></p:par>'
+  return xml.replace(
+    /(<p:stCondLst><p:cond delay=")[^"]*(")/,
+    (_m, a, b) => `${a}${delayOf(p.a)}${b}`,
   )
 }
 
 /**
- * The build entry of a shape animated paragraph by paragraph. When every paragraph after
- * the first starts with the one before it, the text comes in at once: PowerPoint's
- * Sequence > All at Once, which it writes as build="allAtOnce".
+ * The <p:par> of a step with one for every block in it. `seqId` = the main sequence, whose start
+ * is what starts a step that waits for no click; a trigger's sequence is started by its click.
  */
-const comesAtOnce = (paragraphs: SlideAnimation[]): boolean =>
-  paragraphs.length > 1 && paragraphs.slice(1).every((a) => a.trigger === 'withPrev')
-
-function paragraphBldPXml(
-  spid: number | string,
-  grpId: number,
-  paragraphs: SlideAnimation[],
-): string {
-  const bg = paragraphs[0] ? animBgOf(paragraphs[0]) : ''
-  return comesAtOnce(paragraphs)
-    ? `<p:bldP spid="${spid}" grpId="${grpId}" build="allAtOnce"${bg}/>`
-    : `<p:bldP spid="${spid}" grpId="${grpId}" uiExpand="1" build="p"${bg}/>`
+function stepParXml(gen: IdGen, step: Step, seqId?: number): string {
+  const start = !step.auto
+    ? '<p:cond delay="indefinite"/>'
+    : seqId === undefined
+      ? '<p:cond delay="0"/>'
+      : `<p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="${seqId}"/></p:cond>`
+  const par = (conditions: string, children: () => string): string =>
+    `<p:par><p:cTn id="${gen.next()}" fill="hold"><p:stCondLst>${conditions}</p:stCondLst>` +
+    `<p:childTnLst>${children()}</p:childTnLst></p:cTn></p:par>`
+  return par(start, () =>
+    step.blocks
+      .map((block) =>
+        par(`<p:cond delay="${block.startMs}"/>`, () =>
+          block.items.map((p) => effectParXml(gen, p)).join(''),
+        ),
+      )
+      .join(''),
+  )
 }
 
 /**
- * bldP list for a full rebuild (shapes with paragraph animation get a single
- * summarizing build="p" bldP instead of one plain bldP per grpId).
+ * The build entry of a shape animated paragraph by paragraph. When everything after the first
+ * effect starts with the one before it, the text comes in at once: PowerPoint's Sequence > All at
+ * Once, which it writes as build="allAtOnce". animBg says that the background has an effect too.
  */
+function textEntryXml(effects: SlideAnimation[], grpId: number): string {
+  const atOnce = effects.length > 1 && effects.slice(1).every((a) => a.trigger === 'withPrev')
+  return (
+    `<p:bldP spid="${effects[0]!.spid}" grpId="${grpId}" build="${atOnce ? 'allAtOnce' : 'p'}"` +
+    `${effects.some((a) => a.background) ? ' animBg="1"' : ''}/>`
+  )
+}
+
+/** The entries of the build list for effects placed on a slide: one for each group, as they first play. */
+function buildEntries(
+  placed: Placed[],
+  wasEntry: (a: SlideAnimation) => string | undefined = () => undefined,
+): Map<string, string> {
+  const groups = new Map<string, Placed[]>()
+  for (const p of placed) {
+    if (!hasBuild(p.a)) continue
+    const key = `${p.a.spid}:${p.grpId}`
+    groups.set(key, [...(groups.get(key) ?? []), p])
+  }
+  const attr = (xml: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(xml)?.[1]
+  return new Map(
+    [...groups].map(([key, group]) => {
+      const { a, grpId } = group[0]!
+      const text = inTextBuild(a)
+      const fresh = text
+        ? textEntryXml(
+            group.map((p) => p.a),
+            grpId,
+          )
+        : buildEntryXml(a, grpId)
+      // what a file says of a build beside this (its level, its order) stays while it is that build
+      const was = wasEntry(a)
+      const holds =
+        was && (!text || ['build', 'animBg'].every((n) => attr(was, n) === attr(fresh, n)))
+      return [key, holds ? was.replace(/\bgrpId="\d+"/, `grpId="${grpId}"`) : fresh]
+    }),
+  )
+}
+
+/** The bldP list for a full rebuild. */
 function bldPsXml(all: SlideAnimation[], orig?: OrigBuilds): string {
   const builds = new BuildGroups()
-  const own = all.filter((a) => hasBuild(a) && !a.presetXml)
-  const paraSpids = new Set(own.filter((a) => a.paragraph != null).map((a) => a.spid))
-  const bldSeen = new Set<string>()
   const taken = new Set<SlideAnimation>()
   // the entry an effect had in the file: a kept effect names its group, any other is found by what it is
   const entryOf = (a: SlideAnimation): string | undefined => {
@@ -1017,27 +931,8 @@ function bldPsXml(all: SlideAnimation[], orig?: OrigBuilds): string {
     taken.add(was.a)
     return orig.entries.get(`${a.spid}:${was.grp}`)
   }
-  return all
-    .map((a) => {
-      if (!hasBuild(a)) return ''
-      const grpId = builds.take(a)
-      if (!a.presetXml && paraSpids.has(a.spid)) {
-        const key = `p:${a.spid}`
-        if (bldSeen.has(key)) return ''
-        bldSeen.add(key)
-        return paragraphBldPXml(
-          a.spid,
-          grpId,
-          own.filter((x) => x.spid === a.spid && x.paragraph != null),
-        )
-      }
-      const entry = entryOf(a)
-      const key = `${a.spid}:${grpId}`
-      if (bldSeen.has(key)) return ''
-      bldSeen.add(key)
-      return entry ? entry.replace(/\bgrpId="\d+"/, `grpId="${grpId}"`) : buildEntryXml(a, grpId)
-    })
-    .join('')
+  const placed = all.map((a) => ({ a, grpId: builds.take(a) }))
+  return inStack([...buildEntries(placed, entryOf).values()].join(''), all)
 }
 
 /**
@@ -1076,8 +971,8 @@ export function buildTimingXml(anims: SlideAnimation[]): string {
   const rootId = gen.next() // 1 tmRoot
   const seqId = gen.next() // 2 mainSeq
 
-  const groupXml = placeAnims(anims)
-    .map((g) => groupParXml(gen, g))
+  const stepsXml = placeAnims(anims)
+    .map((step) => stepParXml(gen, step, seqId))
     .join('')
 
   const bldPs = bldPsXml(anims)
@@ -1087,7 +982,7 @@ export function buildTimingXml(anims: SlideAnimation[]): string {
     '<p:timing><p:tnLst><p:par>' +
     `<p:cTn id="${rootId}" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>` +
     '<p:seq concurrent="1" nextAc="seek">' +
-    `<p:cTn id="${seqId}" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${groupXml}</p:childTnLst></p:cTn>` +
+    `<p:cTn id="${seqId}" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${stepsXml}</p:childTnLst></p:cTn>` +
     '<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>' +
     '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst>' +
     `</p:seq>${mediaNodes}</p:childTnLst></p:cTn>` +
@@ -1150,7 +1045,7 @@ function rebuildBldLst(timing: string, anims: SlideAnimation[], orig?: OrigBuild
   if (close < 0) return timing
   const inner = timing.slice(bldOpen.index + bldOpen[0].length, close)
   const kept = inner.replace(/<p:bldP\b[^>]*\/>|<p:bldP\b[^>]*>[\s\S]*?<\/p:bldP>/g, '')
-  const newInner = chartEntries(ours, kept, anims, timing)
+  const newInner = inStack(chartEntries(ours, kept, anims, timing), anims)
   const replacement = newInner ? `<p:bldLst>${newInner}</p:bldLst>` : ''
   return timing.slice(0, bldOpen.index) + replacement + timing.slice(close + '</p:bldLst>'.length)
 }
@@ -1182,16 +1077,21 @@ function rebuildTimingPreservingXml(
   }
 
   const gen = makeGenAfterMaxId(timing)
-  const groupXml = placeAnims(anims)
-    .map((g) => groupParXml(gen, g))
-    .join('')
+  const stepsXml = (seqId: number): string =>
+    placeAnims(anims)
+      .map((step) => stepParXml(gen, step, seqId))
+      .join('')
   if (seqCtnM) {
     const childOpen = timing.indexOf('<p:childTnLst>', seqCtnM.index + seqCtnM[0].length)
     if (childOpen < 0) return null
     const childClose = findBalancedClose(timing, childOpen, 'p:childTnLst')
     if (childClose < 0) return null
+    const seqId = Number(/\bid="(\d+)"/.exec(seqCtnM[0])?.[1] ?? NaN)
+    if (!Number.isFinite(seqId)) return null
     newTiming =
-      timing.slice(0, childOpen + '<p:childTnLst>'.length) + groupXml + timing.slice(childClose)
+      timing.slice(0, childOpen + '<p:childTnLst>'.length) +
+      stepsXml(seqId) +
+      timing.slice(childClose)
   } else {
     // Original timing has no main sequence (only trigger/media nodes): insert a brand-new <p:seq> at the end of the tmRoot childTnLst
     const rootM = /<p:cTn\b[^>]*\bnodeType="tmRoot"[^>]*>/.exec(timing)
@@ -1200,9 +1100,10 @@ function rebuildTimingPreservingXml(
     if (childOpen < 0) return null
     const childClose = findBalancedClose(timing, childOpen, 'p:childTnLst')
     if (childClose < 0) return null
+    const seqId = gen.next()
     const seqXml =
       '<p:seq concurrent="1" nextAc="seek">' +
-      `<p:cTn id="${gen.next()}" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${groupXml}</p:childTnLst></p:cTn>` +
+      `<p:cTn id="${seqId}" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${stepsXml(seqId)}</p:childTnLst></p:cTn>` +
       '<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>' +
       '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst>' +
       '</p:seq>'
@@ -1330,23 +1231,19 @@ function triggerSeqs(timing: string): TriggerSeq[] {
 }
 
 /** One shape's interactive sequence, in the form PowerPoint writes it. */
-function triggerSeqXml(
-  gen: IdGen,
-  spid: number,
-  groups: Array<{ auto: boolean; items: Placed[] }>,
-) {
+function triggerSeqXml(gen: IdGen, spid: number, steps: Step[]): string {
   const click = `<p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl></p:cond>`
   const seqId = gen.next()
-  // the trigger click itself starts the first group
-  const groupXml = groups
-    .map((g, i) => groupParXml(gen, i === 0 ? { ...g, auto: true } : g))
+  // the trigger click itself starts the first step
+  const stepsXml = steps
+    .map((step, i) => stepParXml(gen, i === 0 ? { ...step, auto: true } : step))
     .join('')
   return (
     '<p:seq concurrent="1" nextAc="seek">' +
     `<p:cTn id="${seqId}" restart="whenNotActive" fill="hold" evtFilter="cancelBubble" nodeType="interactiveSeq">` +
     `<p:stCondLst>${click}</p:stCondLst>` +
     '<p:endSync evt="end" delay="0"><p:rtn val="all"/></p:endSync>' +
-    `<p:childTnLst>${groupXml}</p:childTnLst></p:cTn>` +
+    `<p:childTnLst>${stepsXml}</p:childTnLst></p:cTn>` +
     `<p:nextCondLst>${click}</p:nextCondLst>` +
     '</p:seq>'
   )
@@ -1439,12 +1336,7 @@ function sameAnims(a: SlideAnimation[], b: SlideAnimation[]): boolean {
   return a.length === b.length && a.every((x, i) => animEq(x, b[i]!))
 }
 
-/**
- * Read the bodySuffix's animation list (for UI echo + slideshow).
- * Parses every effect cTn carrying presetClass; delay is derived back to the user
- * delay per the write convention (withPrev minus previous start / afterPrev minus
- * previous end).
- */
+/** Read the bodySuffix's animation list (for UI echo + slideshow): every effect cTn carrying presetClass. */
 export function readSlideTimingXml(bodySuffix: string): SlideAnimation[] {
   // p:pRg is the schema's name for a paragraph target and what PowerPoint writes; files this
   // app saved before it wrote that carry p:pgRg. Read as the same thing from the start, so an
@@ -1452,10 +1344,11 @@ export function readSlideTimingXml(bodySuffix: string): SlideAnimation[] {
   const timing = TIMING_RE.exec(bodySuffix)?.[0]?.replace(/<p:pgRg\b/g, '<p:pRg')
   if (!timing) return []
   const seq = mainSeqSpan(timing)
-  const main = seq ? readEffectsIn(timing, seq) : []
+  const around = parsAround(timing)
+  const main = seq ? readEffectsIn(timing, seq, around) : []
   // an effect a shape's click triggers follows the slide's own order, marked with that shape
   const triggered = triggerSeqs(timing).flatMap((t) =>
-    readEffectsIn(timing, t).map((a) => {
+    readEffectsIn(timing, t, around).map((a) => {
       const own = { ...a, triggerSpid: t.spid }
       READ_GRP.set(own, READ_GRP.get(a) ?? null)
       return own
@@ -1463,9 +1356,6 @@ export function readSlideTimingXml(bodySuffix: string): SlideAnimation[] {
   )
   return [...main, ...triggered]
 }
-
-/** A target inside the object other than one of its paragraphs */
-const PART_TARGET_RE = /<p:spTgt\b[^/>]*>\s*<p:(?!txEl>\s*<p:pRg\b)/
 
 /**
  * The diagram shape an effect kept as it came plays on: the model id its target names
@@ -1493,13 +1383,78 @@ function passesOf(par: string | null | undefined): number {
   return typeof repeat === 'number' ? repeat : 1
 }
 
-function readEffectsIn(timing: string, seq: { start: number; end: number }): SlideAnimation[] {
+/** The <p:par> that each <p:par> of a timing is in, by where they start */
+function parsAround(timing: string): Map<number, number> {
+  const around = new Map<number, number>()
+  const open: number[] = []
+  for (const m of timing.matchAll(/<p:par\b[^>]*?(\/?)>|<\/p:par>/g)) {
+    if (m[0] === '</p:par>') {
+      open.pop()
+      continue
+    }
+    if (open.length) around.set(m.index, open.at(-1)!)
+    if (m[1] !== '/') open.push(m.index)
+  }
+  return around
+}
+
+/**
+ * Reads the delays of effects one after another, from where each of them stands in the timing.
+ * PowerPoint gives every block a <p:par> of its own. Files this app saved before it did have one
+ * for a whole step, in which a delay counts from the click.
+ */
+class DelayReader {
+  private par: number | undefined
+  /** From the click: the block, the effect read last, and the end of what the block holds so far */
+  private blockMs = 0
+  private startMs = 0
+  private endMs = 0
+
+  constructor(
+    private readonly timing: string,
+    private readonly around: ReadonlyMap<number, number>,
+  ) {}
+
+  /** `at` = where the effect's own <p:par> starts, `own` = the delay it has there */
+  read(at: number, own: number, trigger: AnimTrigger): number {
+    const par = this.around.get(at)
+    const parMs = par === undefined ? 0 : ownDelayOf(this.timing, par)
+    this.startMs = parMs + own
+    if (par === undefined || par !== this.par) {
+      this.par = par
+      this.blockMs = parMs
+      this.endMs = 0
+    } else if (trigger === 'afterPrev') {
+      this.blockMs = Math.min(this.endMs, this.startMs)
+      this.endMs = 0
+    }
+    return this.startMs - this.blockMs
+  }
+
+  /** What was read last takes this long. No time at all was a millisecond in those files. */
+  lasts(ms: number): void {
+    this.endMs = Math.max(this.endMs, this.startMs + Math.max(1, ms))
+  }
+}
+
+/** The delay of the <p:par> that starts there; none for one that waits for a click */
+const ownDelayOf = (timing: string, at: number): number =>
+  Number(
+    /^<p:par\b[^>]*>\s*<p:cTn\b[^>]*>\s*<p:stCondLst>\s*<p:cond delay="(\d+)"/.exec(
+      timing.slice(at, at + 400),
+    )?.[1] ?? 0,
+  )
+
+function readEffectsIn(
+  timing: string,
+  seq: { start: number; end: number },
+  around: ReadonlyMap<number, number>,
+): SlideAnimation[] {
   const out: SlideAnimation[] = []
+  const delays = new DelayReader(timing, around)
   const re = /<p:cTn\b([^>]*\bpresetClass="[^"]*"[^>]*)>/g
   re.lastIndex = seq.start
   let m: RegExpExecArray | null
-  let prevStart = 0
-  let prevEnd = 0
   while ((m = re.exec(timing)) !== null && m.index < seq.end) {
     const attrs = m[1]!
     const cls = /\bpresetClass="([^"]*)"/.exec(attrs)?.[1] ?? 'entr'
@@ -1515,100 +1470,55 @@ function readEffectsIn(timing: string, seq: { start: number; end: number }): Sli
     const spidM = /<p:spTgt\s[^>]*\bspid="(\d+)"/.exec(body)
     if (!spidM) continue
     const spid = Number(spidM[1])
-    // Start: the effect cTn's own stCondLst (first cond delay at the body start)
-    const startMs = Number(/^\s*<p:stCondLst><p:cond delay="(\d+)"/.exec(body)?.[1] ?? '0')
-    // Duration: the largest numeric dur among the behaviors
-    let durationMs = 0
-    const durRe = /\bdur="(\d+)"/g
-    let dm: RegExpExecArray | null
-    while ((dm = durRe.exec(body)) !== null) durationMs = Math.max(durationMs, Number(dm[1]))
-    // pulse with autoRev: actual duration = dur*2
-    if (/\bautoRev="1"/.test(body)) durationMs *= 2
+    let durationMs = behaviorsEndMs(body)
     let effect = effectFromPreset(cls, pid)
-    let modeled = modeledEffect(cls, pid) != null
-    if (cls === 'mediacall') {
-      // The command string is authoritative over presetID; a playFrom offset (bookmark/trim
-      // start) has no model, so those bytes are kept verbatim
-      const cmd = /<p:cmd\b[^>]*\bcmd="([^"]*)"/.exec(body)?.[1] ?? ''
-      effect = mediaEffectFromCmd(cmd) ?? effect
-      if (cmd.startsWith('playFrom') && cmd !== MEDIA_CMD.mediaPlay) modeled = false
-    }
+    // the command says more than the presetID
+    if (cls === 'mediacall')
+      effect = mediaEffectFromCmd(/<p:cmd\b[^>]*\bcmd="([^"]*)"/.exec(body)?.[1] ?? '') ?? effect
     if (effect === 'appear' || effect === 'disappear' || isMediaEffect(effect)) durationMs = 0
     const parStart = timing.lastIndexOf('<p:par', m.index)
     const parClose = parStart >= 0 ? findBalancedClose(timing, parStart, 'p:par') : -1
+    const parXml = parClose >= 0 ? timing.slice(parStart, parClose + '</p:par>'.length) : null
     const pgM = /<p:pRg\s[^>]*\bst="(\d+)"/.exec(body)
-    const paragraph = pgM ? Number(pgM[1]) : undefined
-    const parXml =
-      parStart >= 0 && parClose >= 0 ? timing.slice(parStart, parClose + '</p:par>'.length) : null
-    const option = parXml ? variantOfPar(parXml, cls, pid, psub, spid, paragraph, body) : null
+    const target: Target = {
+      spid,
+      ...(pgM ? { paragraph: Number(pgM[1]) } : {}),
+      ...(/<p:spTgt\s[^>]*>\s*<p:bg\/>/.test(body) ? { background: true } : {}),
+    }
+    const option = parXml ? variantOfPar(parXml, cls, pid, psub, target, body) : null
     const presetKind = option ? option.kind : PRESET_KIND_BY_ID.get(`${cls}:${pid}`)
-    let ownBuild = false
-    if (presetKind && parXml) {
-      const par = parXml
-      const exact = presetKindOfPar(par, presetKind, spid, paragraph, body, option?.variant)
-      if (exact) {
-        effect = presetKind
-        modeled = true
-        ownBuild = true
-        durationMs = exact.durationMs
-      } else if (option || !modeled || !writtenHere(par, { spid, effect, durationMs, paragraph })) {
-        // a variant of the preset: shown under its name, its bytes kept
-        effect = presetKind
-        modeled = false
-      }
-    }
 
-    if (trigger === 'onClick') {
-      prevStart = 0
-      prevEnd = 0
-    }
-    const base = trigger === 'afterPrev' ? prevEnd : trigger === 'withPrev' ? prevStart : 0
-    const delayMs = Math.max(0, startMs - base)
-    prevStart = startMs
-    prevEnd = startMs + Math.round(Math.max(1, durationMs) * passesOf(parXml))
-
-    const anim: SlideAnimation = { spid, effect, trigger, durationMs, delayMs }
+    const own = Number(/^\s*<p:stCondLst><p:cond delay="(\d+)"/.exec(body)?.[1] ?? '0')
+    const delayMs = delays.read(parStart, own, trigger)
+    const anim: SlideAnimation = { ...target, effect, trigger, durationMs, delayMs }
     const grpAttr = /\bgrpId="(\d+)"/.exec(attrs)?.[1]
     READ_GRP.set(anim, grpAttr === undefined ? null : Number(grpAttr))
-    if (paragraph != null) anim.paragraph = paragraph
+    // a preset and its options, but for a node that is what one of the effects written by hand gives
+    if (presetKind && parXml) {
+      const named = presetKindOfPar(parXml, presetKind, target, body, option?.variant)
+      if (named) anim.durationMs = named.durationMs
+      if (named || option || !modeledEffect(cls, pid) || !writtenHere(parXml, anim))
+        anim.effect = presetKind
+    }
     if (option) anim.variant = option.variant
-    if (effect === 'motionPath') {
+    if (anim.effect === 'motionPath') {
       // Path read-back: drop the " E" end marker added on write, restoring the user path
       const path = /<p:animMotion\b[^>]*\bpath="([^"]*)"/.exec(body)?.[1]
       anim.motionPath = (path ?? DEFAULT_MOTION_PATH).replace(/\s*E$/, '').trim()
       if (/<p:animMotion\b[^>]*\bpathEditMode="fixed"/.test(body)) anim.pathLocked = true
-      // a path PowerPoint wrote (a preset's id, its easing) is not the plain one written here: it keeps its bytes
-      if (parStart >= 0 && parClose >= 0) {
-        const par = timing.slice(parStart, parClose + '</p:par>'.length)
-        const writes = (a: SlideAnimation): boolean => {
-          let n = 0
-          const own = effectParXml(
-            { next: () => ++n },
-            { a: { ...a, trigger: 'onClick', delayMs: 0 }, startMs: 0, grpId: 0 },
-          )
-          return placementFree(own) === placementFree(par)
-        }
-        if (motionPathPresetOf(pid) && writes({ ...anim, pathPreset: pid })) anim.pathPreset = pid
-        else if (!writes(anim)) modeled = false
-      }
+      if (parXml && motionPathPresetOf(pid) && writtenHere(parXml, { ...anim, pathPreset: pid }))
+        anim.pathPreset = pid
     }
-    // a wait between letters or words that is not the preset's own is not written here: it keeps its bytes
-    const head = body.slice(0, Math.max(0, body.indexOf('<p:childTnLst>')))
-    if (!ownBuild && /<p:iterate\b[^>]*>\s*<p:tm(?:Pct|Abs) val="0*[1-9]\d*"/.test(head))
-      modeled = false
-    // a part of the object (a diagram's shape, a chart's series, its background) is not a target written here
-    if (PART_TARGET_RE.test(body)) modeled = false
-    // nor is the sound an effect plays
-    if (/<p:sndTgt\b/.test(body)) modeled = false
-    // nor a repeat
-    if (/\brepeatCount=/.test(attrs)) modeled = false
-    const direction = directionFromPreset(effect, psub)
-    if (direction && psub !== presetIdsOf(effect).sub) anim.direction = direction
-    if (!modeled && parStart >= 0 && parClose >= 0) {
-      anim.presetXml = timing.slice(parStart, parClose + '</p:par>'.length)
+    const direction = directionFromPreset(anim.effect, psub)
+    if (direction && psub !== presetIdsOf(anim.effect).sub) anim.direction = direction
+    // whatever the writer here would not give keeps its bytes: an easing, a repeat, a sound, a wait
+    // between letters, a part of the object, a look PowerPoint draws its own way
+    if (parXml && !writtenHere(parXml, anim)) {
+      anim.presetXml = parXml
       anim.preset = { id: pid, cls, sub: psub }
     }
 
+    delays.lasts(spanMs(anim))
     out.push(anim)
   }
   return out
@@ -1618,7 +1528,7 @@ function readEffectsIn(timing: string, seq: { start: number; end: number }): Sli
 
 function animEq(x: SlideAnimation, y: SlideAnimation): boolean {
   return (
-    x.spid === y.spid &&
+    sameTarget(x, y) &&
     x.effect === y.effect &&
     x.trigger === y.trigger &&
     x.durationMs === y.durationMs &&
@@ -1626,7 +1536,6 @@ function animEq(x: SlideAnimation, y: SlideAnimation): boolean {
     (x.motionPath ?? null) === (y.motionPath ?? null) &&
     (x.pathPreset ?? null) === (y.pathPreset ?? null) &&
     !x.pathLocked === !y.pathLocked &&
-    (x.paragraph ?? null) === (y.paragraph ?? null) &&
     (x.direction ?? null) === (y.direction ?? null) &&
     (x.variant ?? null) === (y.variant ?? null) &&
     (x.presetXml ?? null) === (y.presetXml ?? null) &&
@@ -1673,25 +1582,6 @@ function nthEffectParSpan(timing: string, n: number): { start: number; end: numb
   return null
 }
 
-/** Replay the grouping semantics to compute each animation's absolute in-group start (same as placeAnims). */
-function absStarts(anims: SlideAnimation[]): number[] {
-  const out: number[] = []
-  let prevStart = 0
-  let prevEnd = 0
-  for (const a of anims) {
-    if (a.trigger === 'onClick') {
-      prevStart = 0
-      prevEnd = 0
-    }
-    const base = a.trigger === 'afterPrev' ? prevEnd : a.trigger === 'withPrev' ? prevStart : 0
-    const start = base + Math.max(0, Math.round(a.delayMs))
-    out.push(start)
-    prevStart = start
-    prevEnd = start + Math.round(Math.max(1, Math.round(a.durationMs)) * passesOf(a.presetXml))
-  }
-  return out
-}
-
 /** Largest numeric id already in the timing; incrementally generated cTn ids continue after it (unique within the slide). */
 function makeGenAfterMaxId(timing: string): IdGen {
   let maxId = 0
@@ -1701,44 +1591,28 @@ function makeGenAfterMaxId(timing: string): IdGen {
 }
 
 /** Append bldP into <p:bldLst> (created before </p:timing> if missing). Existing (spid,grpId) pairs are skipped. */
-function appendBldPs(timing: string, items: Placed[]): string {
+function appendBldPs(timing: string, items: Placed[], all: SlideAnimation[]): string {
   const seen = new Set<string>()
   for (const m of timing.matchAll(
     /<p:bld(?:P|Graphic)\b[^>]*\bspid="(\d+)"[^>]*\bgrpId="(\d+)"/g,
   )) {
     seen.add(`${m[1]}:${m[2]}`)
   }
-  // spids already having build="p": write only one paragraph bldP per shape
-  const paraSeen = new Set<string>()
-  for (const m of timing.matchAll(/<p:bldP\b[^>]*\bspid="(\d+)"[^>]*\bbuild="(?:p|allAtOnce)"/g))
-    paraSeen.add(m[1]!)
-  const parts: string[] = []
-  for (const p of items) {
-    if (p.a.paragraph != null) {
-      const k = String(p.a.spid)
-      if (paraSeen.has(k)) continue
-      paraSeen.add(k)
-      parts.push(
-        paragraphBldPXml(
-          p.a.spid,
-          p.grpId,
-          items.filter((x) => x.a.spid === p.a.spid && x.a.paragraph != null).map((x) => x.a),
-        ),
-      )
-    } else {
-      const k = `${p.a.spid}:${p.grpId}`
-      if (seen.has(k)) continue
-      seen.add(k)
-      parts.push(buildEntryXml(p.a, p.grpId))
-    }
-  }
-  const add = parts.join('')
+  const add = [...buildEntries(items)]
+    .flatMap(([key, xml]) => (seen.has(key) ? [] : [xml]))
+    .join('')
   if (!add) return timing
   const bldEnd = timing.lastIndexOf('</p:bldLst>')
-  if (bldEnd >= 0) return timing.slice(0, bldEnd) + add + timing.slice(bldEnd)
+  if (bldEnd >= 0) {
+    const open = /<p:bldLst\b[^>]*>/.exec(timing)!
+    const from = open.index + open[0].length
+    return (
+      timing.slice(0, from) + inStack(timing.slice(from, bldEnd) + add, all) + timing.slice(bldEnd)
+    )
+  }
   const tEnd = timing.lastIndexOf('</p:timing>')
   if (tEnd < 0) return timing
-  return timing.slice(0, tEnd) + `<p:bldLst>${add}</p:bldLst>` + timing.slice(tEnd)
+  return timing.slice(0, tEnd) + `<p:bldLst>${inStack(add, all)}</p:bldLst>` + timing.slice(tEnd)
 }
 
 /**
@@ -1774,25 +1648,10 @@ export function patchSlideTimingIncrementalXml(
   if (anims.length > old.length && old.every((o, i) => animEq(o, anims[i]!))) {
     const added = anims.slice(old.length)
     if (added[0]!.trigger !== 'onClick') return null
-    // Mixing whole-shape and paragraph animations on one shape changes the bldP form
-    // (plain ↔ build="p"); defer to a full rebuild
-    const kindBySpid = new Map<number, number>()
-    for (const a of anims)
-      kindBySpid.set(a.spid, (kindBySpid.get(a.spid) ?? 0) | (a.paragraph == null ? 1 : 2))
-    if (added.some((a) => kindBySpid.get(a.spid) === 3)) return null
-    // one more paragraph on a shape already built by paragraph can change its build
-    // (allAtOnce ↔ p), which the entry already written would not follow
-    const paragraphsOf = (list: SlideAnimation[], spid: number) =>
-      list.filter((a) => a.spid === spid && a.paragraph != null)
-    if (
-      added.some(
-        (a) =>
-          a.paragraph != null &&
-          paragraphsOf(old, a.spid).length > 0 &&
-          comesAtOnce(paragraphsOf(old, a.spid)) !== comesAtOnce(paragraphsOf(anims, a.spid)),
-      )
-    )
-      return null
+    // a shape with a text build of its own, now or then: its entry can change with one effect more
+    const onText = (a: SlideAnimation): boolean =>
+      old.some((o) => o.spid === a.spid && (inTextBuild(o) || inTextBuild(a)))
+    if (added.some(onText)) return null
     // a shape's build ids run on from the main sequence into the triggered ones: one more
     // main effect on a shape that has a triggered effect renumbers those, a full rebuild
     const triggeredSpids = new Set(triggered(all).map((a) => a.spid))
@@ -1807,13 +1666,14 @@ export function patchSlideTimingIncrementalXml(
     const gen = makeGenAfterMaxId(timing)
     const builds = new BuildGroups()
     for (const a of old) builds.take(a)
-    const groups = placeAnims(added, builds)
-    const groupsXml = groups.map((g) => groupParXml(gen, g)).join('')
-    let newTiming = timing.slice(0, childClose) + groupsXml + timing.slice(childClose)
+    const steps = placeAnims(added, builds)
+    const stepsXml = steps.map((step) => stepParXml(gen, step)).join('')
+    let newTiming = timing.slice(0, childClose) + stepsXml + timing.slice(childClose)
     newTiming = appendMissingMediaNodes(newTiming, added, gen)
     newTiming = appendBldPs(
       newTiming,
-      groups.flatMap((g) => g.items.filter((p) => hasBuild(p.a))),
+      steps.flatMap((step) => step.blocks).flatMap((block) => block.items),
+      all,
     )
     return splice(newTiming)
   }
@@ -1825,13 +1685,13 @@ export function patchSlideTimingIncrementalXml(
     const i = diffIdx[0]!
     const o = old[i]!
     const a = anims[i]!
-    // Trigger/target unchanged (a paragraph change affects the bldP form); no later withPrev/afterPrev chain depends on this item's start/end
-    if (o.trigger !== a.trigger || o.spid !== a.spid) return null
-    if ((o.paragraph ?? null) !== (a.paragraph ?? null)) return null
+    // Trigger/target unchanged (another paragraph changes the bldP); no later withPrev/afterPrev chain depends on this item's start/end
+    if (o.trigger !== a.trigger || !sameTarget(o, a)) return null
     const next = anims[i + 1]
     if (next && next.trigger !== 'onClick') return null
     const span = nthEffectParSpan(timing, i)
-    if (!span) return null
+    // in a step this app saved as one block the delay on the node counts from the click
+    if (!span || ownDelayOf(timing, span.start) !== o.delayMs) return null
     const gen = makeGenAfterMaxId(timing)
     // Keep the original cTn's grpId (bldP is keyed on it); recompute from the list only when missing
     const origGrpId = /\bgrpId="(\d+)"/.exec(timing.slice(span.start, span.end))?.[1]
@@ -1842,7 +1702,7 @@ export function patchSlideTimingIncrementalXml(
       origGrpId != null
         ? Number(origGrpId)
         : anims.slice(0, i + 1).reduce((_g, x) => builds.take(x), 0)
-    const par = effectParXml(gen, { a, startMs: absStarts(anims)[i]!, grpId })
+    const par = effectParXml(gen, { a, grpId })
     return splice(timing.slice(0, span.start) + par + timing.slice(span.end))
   }
 
@@ -1858,12 +1718,34 @@ export function patchSlideTimingIncrementalXml(
 export function setSlideAnimations(slide: Slide, anims: SlideAnimation[]): void {
   // nothing to write: the timing stays byte for byte
   if (sameAnims(readSlideTimingXml(slide.bodySuffix), anims)) return
-  const targets = animTargets(slide)
-  for (const a of anims) TARGET_KIND.set(a, targetKindOf(targets.get(a.spid)?.el))
+  knowTargets(slide, anims)
   slide.bodySuffix =
     patchSlideTimingIncrementalXml(slide.bodySuffix, anims) ??
     patchSlideTimingXml(slide.bodySuffix, anims)
   slide.structureDirty = true
+}
+
+/**
+ * Takes effects out of the slide's timing, and lets what followed them in their step close up.
+ * Only where the timing is what the writer here gives for its effects: a timing it does not know
+ * whole just goes without them.
+ */
+function cutFromTiming(slide: Slide, cut: () => boolean): boolean {
+  const alike = (a: string, b: string): boolean => {
+    const unnumbered = (body: string) => body.replace(/(<p:(?:cTn id|r?tn val)=")\d+/g, '$1')
+    return unnumbered(a) === unnumbered(b)
+  }
+  const written = (): string => {
+    const anims = getSlideAnimations(slide)
+    knowTargets(slide, anims)
+    return patchSlideTimingXml(slide.bodySuffix, anims)
+  }
+  const known = alike(written(), slide.bodySuffix)
+  if (!cut()) return false
+  const closed = known ? written() : slide.bodySuffix
+  if (!alike(closed, slide.bodySuffix)) slide.bodySuffix = closed
+  slide.structureDirty = true
+  return true
 }
 
 /**
@@ -1873,8 +1755,12 @@ export function setSlideAnimations(slide: Slide, anims: SlideAnimation[]): void 
  * effect, byte for byte.
  */
 export function dropMediaEffects(slide: Slide, spids: ReadonlySet<number>): void {
-  const timingM = spids.size ? TIMING_RE.exec(slide.bodySuffix) : null
-  if (!timingM) return
+  if (spids.size && TIMING_RE.test(slide.bodySuffix))
+    cutFromTiming(slide, () => cutMediaEffects(slide, spids))
+}
+
+function cutMediaEffects(slide: Slide, spids: ReadonlySet<number>): boolean {
+  const timingM = TIMING_RE.exec(slide.bodySuffix)!
   let timing = timingM[0]
   const cmd = /<p:cmd\b[\s\S]*?<\/p:cmd>/g
   let dropped = false
@@ -1888,7 +1774,7 @@ export function dropMediaEffects(slide: Slide, spids: ReadonlySet<number>): void
     cmd.lastIndex = effect.start
     dropped = true
   }
-  if (!dropped) return
+  if (!dropped) return false
   for (let pass = 0; pass < MAX_TIMING_COLLAPSE_PASSES; pass++) {
     const prev = timing
     timing = timing.replace(/<p:par\b[^>]*>(?:(?!<p:par\b|<\/p:par>)[\s\S])*?<\/p:par>/g, (blk) =>
@@ -1904,7 +1790,7 @@ export function dropMediaEffects(slide: Slide, spids: ReadonlySet<number>): void
     slide.bodySuffix.slice(0, timingM.index) +
     timing +
     slide.bodySuffix.slice(timingM.index + timingM[0].length)
-  slide.structureDirty = true
+  return true
 }
 
 /** The objects a Play, Pause or Stop in the slide's timing names, whatever starts it. */
@@ -2039,7 +1925,11 @@ const MAX_TIMING_COLLAPSE_PASSES = 64
 export function pruneTimingForSpids(slide: Slide, spids: ReadonlySet<number>): boolean {
   if (!spids.size) return false
   const timing = /<p:timing>[\s\S]*?<\/p:timing>/.exec(slide.bodySuffix)?.[0]
-  if (!timing) return false
+  if (!timing || ![...spids].some((spid) => timing.includes(`spid="${spid}"`))) return false
+  return cutFromTiming(slide, () => cutSpids(slide, timing, spids))
+}
+
+function cutSpids(slide: Slide, timing: string, spids: ReadonlySet<number>): boolean {
   let xml = timing
   let changed = false
   const spTgt = /<p:spTgt spid="(\d+)"/g
@@ -2108,9 +1998,8 @@ export function pruneTimingForSpids(slide: Slide, spids: ReadonlySet<number>): b
   }
   slide.bodySuffix =
     /<p:spTgt\b/.test(xml) || /<p:bldDgm\b/.test(xml)
-      ? slide.bodySuffix.replace(timing, xml)
+      ? slide.bodySuffix.replace(timing, () => xml)
       : slide.bodySuffix.replace(timing, '')
-  slide.structureDirty = true
   return true
 }
 

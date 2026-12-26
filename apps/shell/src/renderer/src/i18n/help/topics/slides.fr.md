@@ -21,17 +21,17 @@ La barre d’onglets (macOS commence à Accueil; Windows ajoute un onglet Fichie
 - **Insertion**: zone de texte, tableau (lignes et colonnes au choix), images, numéro de page, un bouton de saut (cliquez dessus pendant la présentation pour aller à une diapositive) et plus encore.
 - **Dessin**: le **stylet** (dessiner à la main sur la diapositive, enregistré comme encre sur la page) et le **surligneur** (traits translucides et plus épais), avec l’épaisseur du trait; cliquez de nouveau sur l’outil pour annuler.
 - **Création**: thèmes, jeu de couleurs et arrière-plan; masques et dispositions.
-- **Transitions**: choisissez une transition pour la diapositive courante (elle prend effet dans le mode Présentateur de PowerPoint), avec application à toutes; Aucune la supprime.
+- **Transitions**: choisissez la façon dont la diapositive courante apparaît. **Options d'effet** règle la direction ; à côté se trouvent la durée et le son. Avec **Après**, le diaporama avance tout seul une fois ce temps écoulé. **Appliquer à toutes** donne la même transition à toutes les diapositives ; **Aucune** la supprime.
 
 ![L’onglet Transitions](img/slides-transitions.png)
 
-- **Animations**: effets d’entrée et d’accentuation pour la forme sélectionnée, **Trajectoires** (se déplacer le long d’un chemin); **Aperçu** joue les animations de la diapositive sur le canevas; Aucune les supprime.
+- **Animations**: effets **Entrée**, **Accentuation** et **Sortie** pour les objets sélectionnés, et **Animation de trajectoire** pour les déplacer le long d’un chemin. **Options d'effet** règle la direction et l’arrivée du texte, d’un bloc ou paragraphe par paragraphe ; **Déclencheur** lance un effet au clic sur un autre objet. Le **Volet Animation** liste les effets dans l’ordre avec leur minutage. **Aperçu** les joue sur le canevas ; **Aucune** les supprime.
 
 ![L’onglet Animations](img/slides-animations.png)
 
 Essayez: sélectionnez la zone de texte du titre ▸ onglet Animations ▸ choisissez un effet d’entrée ▸ **Aperçu** le joue sur le canevas.
 
-- **Diaporama**: présenter depuis le début ou depuis la diapositive courante, plus les paramètres de présentation.
+- **Diaporama**: présenter depuis le début ou depuis la diapositive courante, plus les paramètres de présentation. Un fichier enregistré avec des minutages avance tout seul ; pour changer cela, ouvrez **Configurer le diaporama**.
 - **Révision**: **nouveau commentaire** sur la diapositive courante (écrit dans le pptx, visible dans PowerPoint).
 - **Affichage**: **Normal** (miniatures + canevas), **Mode Plan** (parcourir et sauter par le texte), **Trieuse de diapositives** (vue d’ensemble en grille, double-clic pour éditer), **Mode Lecture** (plein écran, diapositive par diapositive; Échap pour quitter) ; en plus **Masque des diapositives**, **Mode Présentateur**, **Diaporama personnalisé** et **Masquer la diapositive**, ainsi que des cases pour **Règle**, **Quadrillage**, **Repères**, **Notes** et le **Volet Miniatures**. Zoom avant/arrière/100 % et **Ajuster à la fenêtre** se trouvent ici aussi.
   - Ces cases durent le temps d’une session — elles reviennent à leur valeur par défaut quand vous rouvrez l’application. Les exceptions sont celles que vous ne voudriez pas perdre : les positions des **repères** sont enregistrées avec la présentation, et le volet Miniatures retient sa largeur.

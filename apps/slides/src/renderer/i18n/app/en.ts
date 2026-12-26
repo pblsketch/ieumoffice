@@ -69,7 +69,7 @@ export const en = {
   appStatusRecordingUnavailable:
     'Screen recording unavailable (permission denied or selection canceled)',
   appStatusTransitionAll: 'Transition applied to all slides',
-  appStatusTransitionSet: 'Transition set (takes effect in PowerPoint slide shows)',
+  appStatusTransitionSet: 'Transition set',
   appStatusAnimRemoved: 'Animations removed from the selected shapes',
   appStatusAnimSet:
     'Animation set (plays step by step during slide shows; also works in PowerPoint)',
@@ -201,6 +201,14 @@ export const en = {
   appCtxSetDefaultShape: 'Set as Default Shape',
   appCtxChangeShape: 'Change Shape…',
   appCtxEditPoints: 'Edit Points',
+  appCtxPathAddPoint: 'Add Point',
+  appCtxPathDeletePoint: 'Delete Point',
+  appCtxPathOpen: 'Open Path',
+  appCtxPathClose: 'Close Path',
+  appCtxPathSmoothPoint: 'Smooth Point',
+  appCtxPathStraightPoint: 'Straight Point',
+  appCtxPathCornerPoint: 'Corner Point',
+  appCtxPathExitEditPoint: 'Exit Edit Point',
   appCtxGroup: 'Group',
   appCtxSaveAsPicture: 'Save as Picture…',
   appStatusPictureSaved: 'Picture saved to {path}',

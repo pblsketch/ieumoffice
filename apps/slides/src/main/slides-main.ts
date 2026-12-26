@@ -87,6 +87,7 @@ import {
   type RecoveryOpenUntitledRequest,
 } from '@genoffice/electron-utils'
 import {
+  animationsOf,
   resolveGroupChildId,
   runTxn,
   type Op,
@@ -140,6 +141,15 @@ import {
   getSlideNotes,
   getSlideTransition,
   getSlideAdvanceTime,
+  getSlideTransitionOptions,
+  animTargets,
+  mediaCallSpids,
+  readShowSetup,
+  setSlideAnimations,
+  readSlideSoundBytes,
+  readSlideTransitionSoundBytes,
+  readSlideTransitionSoundXml,
+  readThemeScheme,
   elementSpid,
   listEmbeddedFonts,
   openPptx,
@@ -288,6 +298,12 @@ import type {
   SetNotesOp,
   SetSlideHiddenOp,
   SetTransitionOp,
+  SetTransitionOptionsOp,
+  SetTransitionSoundOp,
+  DeckShowSetup,
+  ShowTiming,
+  TransitionInfo,
+  TransitionSound,
   AddSectionOp,
   RenameSectionOp,
   RemoveSectionOp,
@@ -4704,21 +4720,133 @@ export function registerSlidesIpc(): void {
       op.slideIndex === -1 ? slides.map((_, i) => i) : slides[op.slideIndex] ? [op.slideIndex] : []
     if (idxs.length === 0) return false
     const r = sessionTxn(session, {
-      ops: idxs.map((i) => ({ op: 'setTransition', target: { slide: i }, kind: op.kind })),
+      ops: idxs.map((i) => ({
+        op: 'setTransition',
+        target: { slide: i },
+        kind: op.kind,
+        ...(op.variant ? { variant: op.variant } : {}),
+      })),
     })
     return r !== null
   })
 
-  ipcMain.handle('slides:get-transition', (e, slideIndex: number) => {
-    const session = sessions.get(e.sender.id)
-    const slide = session?.opened.deck.slides[slideIndex]
-    return slide ? getSlideTransition(slide) : 'none'
+  // left out for a slide without one
+  const transitionSound = (slide: Slide): { sound?: TransitionSound } => {
+    const sound = readSlideTransitionSoundXml(slide.bodySuffix)
+    if (sound.kind === 'none') return {}
+    return {
+      sound:
+        sound.kind === 'file'
+          ? { kind: 'file', name: sound.name, loop: sound.loop }
+          : { kind: 'stop' },
+    }
+  }
+
+  ipcMain.handle('slides:get-transition-info', (e, slideIndex: number): TransitionInfo => {
+    const slide = sessions.get(e.sender.id)?.opened.deck.slides[slideIndex]
+    return slide
+      ? {
+          kind: getSlideTransition(slide),
+          ...getSlideTransitionOptions(slide),
+          advanceMs: getSlideAdvanceTime(slide),
+          ...transitionSound(slide),
+        }
+      : { kind: 'none', variant: null, durationMs: null, advanceOnClick: true, advanceMs: null }
   })
 
-  // Saved auto-advance times per page (read only; the show's "use saved timings" mode)
-  ipcMain.handle('slides:get-advance-times', (e): Array<number | null> => {
+  ipcMain.handle('slides:get-show-timings', (e): ShowTiming[] =>
+    (sessions.get(e.sender.id)?.opened.deck.slides ?? []).map((slide) => {
+      const { advanceOnClick, ...options } = getSlideTransitionOptions(slide)
+      const called = mediaCallSpids(slide)
+      const targets = called.length ? animTargets(slide) : null
+      return {
+        advanceMs: getSlideAdvanceTime(slide),
+        advanceOnClick,
+        transition: { kind: getSlideTransition(slide), ...options },
+        ...transitionSound(slide),
+        ...(targets
+          ? { mediaCallIds: called.flatMap((spid) => targets.get(spid)?.el.id ?? []) }
+          : {}),
+      }
+    }),
+  )
+
+  ipcMain.handle('slides:get-show-setup', (e): DeckShowSetup | null => {
     const session = sessions.get(e.sender.id)
-    return session ? session.opened.deck.slides.map((slide) => getSlideAdvanceTime(slide)) : []
+    if (!session) return null
+    const { useTimings, loop } = readShowSetup(session.opened)
+    return { useTimings, loop }
+  })
+
+  ipcMain.handle('slides:set-transition-options', (e, op: SetTransitionOptionsOp) => {
+    const session = sessions.get(e.sender.id)
+    if (!session?.opened.deck.slides[op.slideIndex]) return false
+    const target = { slide: op.slideIndex }
+    const { variant, durationMs, advanceOnClick, advanceMs } = op
+    const r = sessionTxn(session, {
+      ops: [
+        ...(variant !== undefined || durationMs !== undefined || advanceOnClick !== undefined
+          ? [{ op: 'setTransitionOptions', target, variant, durationMs, advanceOnClick }]
+          : []),
+        ...(advanceMs !== undefined ? [{ op: 'setAdvanceTime', target, ms: advanceMs }] : []),
+      ],
+    })
+    return r !== null
+  })
+
+  ipcMain.handle('slides:apply-transition-to-all', (e, slideIndex: number) => {
+    const session = sessions.get(e.sender.id)
+    const slides = session?.opened.deck.slides
+    // no other slide to give it to: nothing is written, and the caller is told so
+    if (!session || !slides?.[slideIndex] || slides.length < 2) return false
+    // copied as the file has it, so a direction the model does not list stays what it is
+    const r = sessionTxn(session, {
+      ops: slides.flatMap((_, i) =>
+        i === slideIndex ? [] : [{ op: 'copyTransition', target: { slide: i }, from: slideIndex }],
+      ),
+    })
+    return r !== null
+  })
+
+  ipcMain.handle('slides:set-transition-sound', (e, op: SetTransitionSoundOp) => {
+    const session = sessions.get(e.sender.id)
+    if (!session?.opened.deck.slides[op.slideIndex]) return false
+    const r = sessionTxn(session, {
+      ops: [
+        {
+          op: 'setTransitionSound',
+          target: { slide: op.slideIndex },
+          ...(op.sound !== undefined ? { sound: op.sound } : { loop: op.loop }),
+        },
+      ],
+    })
+    return r !== null
+  })
+
+  ipcMain.handle('slides:pick-sound-file', async (_e, title: string) => {
+    const r = await showOpenDialogWithMemory(dialog, dialogParent(), {
+      title,
+      properties: ['openFile' as const],
+      filters: [{ name: 'WAV', extensions: ['wav'] }],
+    })
+    if (r.canceled || !r.filePaths[0]) return null
+    const bytes = await readFile(r.filePaths[0])
+    return { name: basename(r.filePaths[0]), wavBase64: bytes.toString('base64') }
+  })
+
+  const soundUrl = (bytes: Uint8Array, ext: string): string =>
+    `data:${AV_MIME[ext] ?? 'audio/wav'};base64,${Buffer.from(bytes).toString('base64')}`
+
+  ipcMain.handle('slides:get-transition-sound-url', (e, slideIndex: number) => {
+    const session = sessions.get(e.sender.id)
+    const bytes = session && readSlideTransitionSoundBytes(session.opened, slideIndex)
+    return bytes ? soundUrl(bytes, 'wav') : null
+  })
+
+  ipcMain.handle('slides:get-effect-sound-url', (e, slideIndex: number, rId: string) => {
+    const session = sessions.get(e.sender.id)
+    const sound = session && readSlideSoundBytes(session.opened, slideIndex, rId)
+    return sound ? soundUrl(sound.bytes, sound.ext) : null
   })
 
   // Rehearsal timing save: batch-write each page's auto-advance time (<p:transition advTm>, ms)
@@ -4739,10 +4867,7 @@ export function registerSlidesIpc(): void {
   })
 
   // ── Shape animations (<p:timing>; the spid <-> temporary element id mapping happens here) ──
-  ipcMain.handle('slides:get-animations', (e, slideIndex: number): AnimationItem[] => {
-    const session = sessions.get(e.sender.id)
-    const slide = session?.opened.deck.slides[slideIndex]
-    if (!slide) return []
+  const playItems = (session: Session, slide: Slide, slideIndex: number): AnimationItem[] => {
     const typeLabel: Record<string, string> = {
       text: tm('labelTextBox'),
       shape: tm('labelShape'),
@@ -4752,7 +4877,36 @@ export function registerSlidesIpc(): void {
       chart: tm('labelChart'),
       passthrough: tm('labelObject'),
     }
-    return animationItems(slide, (el) => el?.name || typeLabel[el?.type ?? ''] || tm('labelObject'))
+    return animationItems(
+      slide,
+      (el) => el?.name || typeLabel[el?.type ?? ''] || tm('labelObject'),
+      {
+        colors: readThemeScheme(session.opened)?.colors,
+        render: (alone) =>
+          buildRenderSlide(alone, session.opened.deck.size, {
+            fitWidthPx: session.fitWidthPx,
+            media: makeMediaResolver(session.opened, slide.path),
+            metrics: getFontMetrics(session.opened),
+            slideNo: slideIndex + 1,
+          }),
+      },
+    )
+  }
+
+  ipcMain.handle('slides:get-animations', (e, slideIndex: number): AnimationItem[] => {
+    const session = sessions.get(e.sender.id)
+    const slide = session?.opened.deck.slides[slideIndex]
+    return session && slide ? playItems(session, slide, slideIndex) : []
+  })
+
+  ipcMain.handle('slides:preview-animations', (e, op: SetAnimationsOp): AnimationItem[] => {
+    const session = sessions.get(e.sender.id)
+    const slide = session?.opened.deck.slides[op.slideIndex]
+    if (!session || !slide) return []
+    // written into a slide of its own, which is then forgotten
+    const trial = { ...slide }
+    setSlideAnimations(trial, animationsOf(slide, op.items).anims)
+    return playItems(session, trial, op.slideIndex)
   })
 
   // Pairing keys for Morph transitions: sourceId changes on every reparse, so match across pages by cNvPr id/name

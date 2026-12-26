@@ -21,17 +21,17 @@ Pruh karet (na macOS začíná na Domů; Windows přidává kartu Soubor):
 - **Vložení**: textové pole, tabulka (s volitelným počtem řádků a sloupců), obrázky, číslo snímku, tlačítko pro přesun (stiskněte během přehrávání, chcete-li přejít na konkrétní snímek) a další.
 - **Kreslení**: **pero** (kreslení od ruky na snímek, ukládá se jako stopa pera na stránce) a **zvýrazňovač** (průsvitné, silnější tahy), s tloušťkou pera; opětovné stisknutí nástroje jej zruší.
 - **Návrh**: motivy, barevná schéma a pozadí; předlohy a rozvržení.
-- **Přechody**: vyberte přechod pro aktuální snímek (účinkuje v prezentátoru PowerPointu), s použitím na všechny; Žádný jej odstraní.
+- **Přechody**: vyberte, jak se aktuální snímek objeví. **Možnosti efektu** určuje směr, vedle jsou doba trvání a zvuk. Když zapnete **Po**, prezentace po uplynutí této doby sama přejde dál. **Použít u všech** dá všem snímkům stejný přechod; **Žádný** jej odstraní.
 
 ![Karta Přechody](img/slides-transitions.png)
 
-- **Animace**: efekty vstupu a zvýraznění pro vybraný tvar, **pohybové cesty** (pohyb podél cesty); **náhled** přehraje animace snímku na plátně; Žádný je odstraní.
+- **Animace**: efekty **Úvod**, **Zdůraznění** a **Konec** pro vybrané objekty a **Animace dráhy** pro pohyb podél cesty. **Možnosti efektu** určuje směr a to, zda se text objeví najednou, nebo po odstavcích; **Aktivační událost** spustí efekt kliknutím na jiný objekt. **Podokno animací** ukazuje efekty v pořadí i s časy. **Náhled** je přehraje na plátně; **Žádný** je odstraní.
 
 ![Karta Animace](img/slides-animations.png)
 
 Vyzkoušejte: vyberte textové pole názvu ▸ karta Animace ▸ zvolte vstupní efekt ▸ **Náhled** jej přehraje na plátně.
 
-- **Prezentace**: spuštění od začátku nebo od aktuálního snímku a nastavení prezentace.
+- **Prezentace**: spuštění od začátku nebo od aktuálního snímku a nastavení prezentace. Soubor s uloženým časováním snímků přechází dál sám; změníte to v okně **Nastavit prezentaci**.
 - **Revize**: **nový komentář** k aktuálnímu snímku (zapíše se do souboru.pptx a uvidíte jej v PowerPointu).
 - **Zobrazení**: **Normální** (miniatury a plátno), **Zobrazení osnovy** (prohlížení a přeskakování podle textu), **Řazení snímků** (mřížkový přehled, dvojklik otevře úpravy), **Zobrazení pro čtení** (celá obrazovka, stránka po stránce; Esc ukončí); navíc **Předloha snímků**, **Zobrazení prezentujícího**, **Vlastní prezentace** a **Skrýt snímek** a přepínače **Pravítko**, **Mřížka**, **Vodítka**, **Poznámky** a **Podokno miniatur**. Oddálit/přiblížit/100 % a **Přizpůsobit oknu** jsou tady také.
   - Tyto přepínače platí pro jednu relaci — po opětovném otevření aplikace se vrátí na výchozí hodnotu. Výjimkou jsou ty, o které byste nechtěli přijít: pozice **vodicích čar** se ukládají s prezentací a podokno miniatur si pamatuje svou šířku.

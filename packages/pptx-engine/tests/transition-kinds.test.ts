@@ -130,7 +130,7 @@ describe('how the newer effects are written', () => {
 
 describe('reading what the gallery does not offer', () => {
   it('keeps the kind and reports no choice', () => {
-    const wheel = body('<p:transition><p:wheel spokes="3"/></p:transition>')
+    const wheel = body('<p:transition><p:wheel spokes="5"/></p:transition>')
     expect(readSlideTransitionXml(wheel)).toBe('clock')
     expect(readSlideTransitionVariantXml(wheel)).toBeNull()
     const cut = body('<p:transition><p:cut thruBlk="1"/></p:transition>')
@@ -140,8 +140,23 @@ describe('reading what the gallery does not offer', () => {
     expect(readSlideTransitionVariantXml(flipped)).toBeNull()
   })
 
+  it('names the wheels of older decks, which the menu does not offer', () => {
+    expect(
+      ['1', '2', '3', '4', '8'].map((spokes) =>
+        readSlideTransitionVariantXml(
+          body(`<p:transition><p:wheel spokes="${spokes}"/></p:transition>`),
+        ),
+      ),
+    ).toEqual(['clockwise', 'clockwise2', 'clockwise3', 'clockwise4', 'clockwise8'])
+    // four is what the schema has it as when the file leaves it out
+    expect(readSlideTransitionVariantXml(body('<p:transition><p:wheel/></p:transition>'))).toBe(
+      'clockwise4',
+    )
+    expect(transitionVariantsOf('clock')).toEqual(['clockwise', 'counterclockwise', 'wedge'])
+  })
+
   it('an effect the app does not know reads as none and is not the sound', () => {
-    expect(readSlideTransitionXml(body('<p:transition><p:newsflash/></p:transition>'))).toBe('none')
+    expect(readSlideTransitionXml(body('<p:transition><p14:someday/></p:transition>'))).toBe('none')
     expect(
       readSlideTransitionXml(body('<p:transition><p15:prstTrans prst="someday"/></p:transition>')),
     ).toBe('none')

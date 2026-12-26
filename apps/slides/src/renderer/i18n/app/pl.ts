@@ -76,7 +76,7 @@ export const pl = {
   appStatusRecordingUnavailable:
     'Nagrywanie ekranu jest niedostępne (odmówiono uprawnień lub anulowano wybór)',
   appStatusTransitionAll: 'Zastosowano przejście do wszystkich slajdów',
-  appStatusTransitionSet: 'Ustawiono przejście (działa w pokazach slajdów programu PowerPoint)',
+  appStatusTransitionSet: 'Ustawiono przejście',
   appStatusAnimRemoved: 'Usunięto animacje z zaznaczonych kształtów',
   appStatusAnimSet:
     'Ustawiono animację (odtwarzana krok po kroku podczas pokazu; działa również w programie PowerPoint)',
@@ -210,6 +210,14 @@ export const pl = {
   appCtxSetDefaultShape: 'Ustaw jako kształt domyślny',
   appCtxChangeShape: 'Zmień kształt…',
   appCtxEditPoints: 'Edytuj punkty',
+  appCtxPathAddPoint: 'Dodaj punkt',
+  appCtxPathDeletePoint: 'Usuń punkt',
+  appCtxPathOpen: 'Otwórz ścieżkę',
+  appCtxPathClose: 'Zamknij ścieżkę',
+  appCtxPathSmoothPoint: 'Punkt gładki',
+  appCtxPathStraightPoint: 'Punkt prosty',
+  appCtxPathCornerPoint: 'Punkt narożny',
+  appCtxPathExitEditPoint: 'Zakończ edycję punktów',
   appCtxGroup: 'Grupuj',
   appCtxSaveAsPicture: 'Zapisz jako obraz…',
   appStatusPictureSaved: 'Obraz zapisano w {path}',

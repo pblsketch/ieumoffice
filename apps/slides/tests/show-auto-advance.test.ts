@@ -1,9 +1,6 @@
 // Set Up Slide Show: the auto-advance rules (pure module), the dialog's result,
-// and the show actually turning pages on its own under fake timers.
+// and the show actually moving on its own under fake timers.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import type { RenderSlide } from '@genoffice/pptx-render'
 
 vi.mock('react-konva', () => {
   const stub = () => null
@@ -16,20 +13,32 @@ vi.mock('../src/renderer/components/AnimatedSlide', async (importOriginal) => ({
 vi.mock('../src/renderer/SlideThumb', () => ({ SlideThumb: () => null }))
 
 import {
-  AUTO_STEP_GAP_MS,
   DEFAULT_SHOW_SETUP,
-  MIN_AUTO_DELAY_MS,
+  MIN_SLIDE_MS,
   SHOW_INTERVAL_MAX_SEC,
   SHOW_INTERVAL_MIN_SEC,
+  SlideClock,
   armAutoAdvance,
-  isAutoAdvance,
+  isSetUp,
   parseIntervalSec,
   planAutoAdvance,
-  slideAutoDelayMs,
+  showSetupOf,
+  slideAutoMs,
   type ShowSetup,
 } from '../src/renderer/show-auto-advance'
 import { setupFromDialog } from '../src/renderer/components/SetUpShowDialog'
 import { SlideShowView } from '../src/renderer/components/SlideShowView'
+import {
+  blankSlides,
+  effect,
+  mountView,
+  pass,
+  press,
+  stubShowApi,
+  timing,
+  unmountViews,
+  type ShowDeck,
+} from './show-fixture'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -38,6 +47,7 @@ const interval = (sec: number, loop = false): ShowSetup => ({
   intervalSec: sec,
   loop,
 })
+const manual: ShowSetup = { ...DEFAULT_SHOW_SETUP, advance: 'manual' }
 
 describe('parseIntervalSec', () => {
   it('accepts whole seconds inside the range', () => {
@@ -52,42 +62,90 @@ describe('parseIntervalSec', () => {
   })
 })
 
-describe('slideAutoDelayMs', () => {
+describe('the setup a show starts out with', () => {
+  it('is what the file says of it; a deck that says nothing plays by its timings', () => {
+    expect(showSetupOf(null)).toBe(DEFAULT_SHOW_SETUP)
+    expect(DEFAULT_SHOW_SETUP.advance).toBe('timings')
+    expect(showSetupOf({ useTimings: false, loop: true })).toMatchObject({
+      advance: 'manual',
+      loop: true,
+    })
+    expect(isSetUp(showSetupOf({ useTimings: true, loop: false }))).toBe(false)
+    expect(isSetUp(manual)).toBe(true)
+    expect(isSetUp(showSetupOf({ useTimings: true, loop: true }))).toBe(true)
+  })
+})
+
+describe('slideAutoMs', () => {
   it('manual never advances', () => {
-    expect(isAutoAdvance(DEFAULT_SHOW_SETUP)).toBe(false)
-    expect(slideAutoDelayMs(DEFAULT_SHOW_SETUP, 5000)).toBeNull()
+    expect(slideAutoMs(manual, 5000)).toBeNull()
   })
-  it('interval uses the same delay for every slide, clamped to the range', () => {
-    expect(slideAutoDelayMs(interval(20), null)).toBe(20_000)
-    expect(slideAutoDelayMs(interval(20), 3000)).toBe(20_000)
-    expect(slideAutoDelayMs(interval(0), null)).toBe(SHOW_INTERVAL_MIN_SEC * 1000)
-    expect(slideAutoDelayMs(interval(99_999), null)).toBe(SHOW_INTERVAL_MAX_SEC * 1000)
+  it('interval gives every slide the same time, clamped to the range', () => {
+    expect(slideAutoMs(interval(20), null)).toBe(20_000)
+    expect(slideAutoMs(interval(20), 3000)).toBe(20_000)
+    expect(slideAutoMs(interval(0), null)).toBe(SHOW_INTERVAL_MIN_SEC * 1000)
+    expect(slideAutoMs(interval(99_999), null)).toBe(SHOW_INTERVAL_MAX_SEC * 1000)
   })
-  it('timings play the saved advTm and wait on slides without one', () => {
-    const setup: ShowSetup = { ...DEFAULT_SHOW_SETUP, advance: 'timings' }
-    expect(slideAutoDelayMs(setup, 4200)).toBe(4200)
-    expect(slideAutoDelayMs(setup, null)).toBeNull()
-    expect(slideAutoDelayMs(setup, undefined)).toBeNull()
-    expect(slideAutoDelayMs(setup, 0)).toBe(MIN_AUTO_DELAY_MS)
+  it('timings play the saved time and wait on slides without one', () => {
+    expect(slideAutoMs(DEFAULT_SHOW_SETUP, 4200)).toBe(4200)
+    expect(slideAutoMs(DEFAULT_SHOW_SETUP, 0)).toBe(0)
+    expect(slideAutoMs(DEFAULT_SHOW_SETUP, null)).toBeNull()
+    expect(slideAutoMs(DEFAULT_SHOW_SETUP, undefined)).toBeNull()
   })
 })
 
 describe('planAutoAdvance', () => {
-  const base = { delayMs: 2000, held: false, ended: false, playing: false, pending: false }
-  it('turns the page after the delay once animations are done', () => {
-    expect(planAutoAdvance(base)).toEqual({ kind: 'turn', delayMs: 2000 })
+  const base = { slideMs: 4000, shownMs: 0, held: false, ended: false, playing: false, stepsMs: [] }
+  it('turns the page when the time of the slide is up', () => {
+    expect(planAutoAdvance(base)).toEqual({ kind: 'turn', delayMs: 4000 })
+    expect(planAutoAdvance({ ...base, shownMs: 1500 })).toEqual({ kind: 'turn', delayMs: 2500 })
+    expect(planAutoAdvance({ ...base, shownMs: 9000 })).toEqual({ kind: 'turn', delayMs: 0 })
   })
-  it('plays remaining click steps first', () => {
-    expect(planAutoAdvance({ ...base, pending: true })).toEqual({
+  it('shares what the effects leave of it out evenly: before each click step, and after the last', () => {
+    // 4 s with two steps of half a second: a second before each, and one at the end
+    const two = { ...base, stepsMs: [500, 500] }
+    expect(planAutoAdvance(two)).toEqual({ kind: 'step', delayMs: 1000 })
+    expect(planAutoAdvance({ ...base, shownMs: 1500, stepsMs: [500] })).toEqual({
       kind: 'step',
-      delayMs: AUTO_STEP_GAP_MS,
+      delayMs: 1000,
+    })
+    expect(planAutoAdvance({ ...base, shownMs: 3000 })).toEqual({ kind: 'turn', delayMs: 1000 })
+  })
+  it('effects longer than the slide follow one another with no wait', () => {
+    expect(planAutoAdvance({ ...base, stepsMs: [3000, 3000] })).toEqual({
+      kind: 'step',
+      delayMs: 0,
     })
   })
-  it('does nothing while held, playing, ended or without a delay', () => {
+  it('a slide of no time still shows for a moment', () => {
+    expect(planAutoAdvance({ ...base, slideMs: 0 })).toEqual({
+      kind: 'turn',
+      delayMs: MIN_SLIDE_MS,
+    })
+  })
+  it('does nothing while held, playing, ended or without a time', () => {
     expect(planAutoAdvance({ ...base, held: true })).toBeNull()
-    expect(planAutoAdvance({ ...base, playing: true, pending: true })).toBeNull()
+    expect(planAutoAdvance({ ...base, playing: true, stepsMs: [500] })).toBeNull()
     expect(planAutoAdvance({ ...base, ended: true })).toBeNull()
-    expect(planAutoAdvance({ ...base, delayMs: null })).toBeNull()
+    expect(planAutoAdvance({ ...base, slideMs: null })).toBeNull()
+  })
+})
+
+describe('SlideClock', () => {
+  it('runs from the first moment nothing holds the slide, and stands still over every hold', () => {
+    const clock = new SlideClock()
+    expect(clock.at('1', true, 1000)).toBe(0)
+    expect(clock.at('1', false, 3000)).toBe(0)
+    expect(clock.at('1', false, 3400)).toBe(400)
+    expect(clock.at('1', true, 3500)).toBe(500)
+    expect(clock.at('1', false, 9000)).toBe(500)
+    expect(clock.at('1', false, 9100)).toBe(600)
+  })
+  it('starts at nothing for another slide', () => {
+    const clock = new SlideClock()
+    clock.at('1', false, 0)
+    expect(clock.at('2', false, 700)).toBe(0)
+    expect(clock.at('2', false, 800)).toBe(100)
   })
 })
 
@@ -143,129 +201,121 @@ describe('setupFromDialog', () => {
 
 // ── The show itself ─────────────────────────────────────────────────────────
 
-const resolved =
-  <T>(v: T) =>
-  () =>
-    Promise.resolve(v)
-let savedTimes: Array<number | null> = []
-;(window as unknown as { slidesApi: unknown }).slidesApi = {
-  getTransition: resolved('none'),
-  getAnimations: resolved([]),
-  getShapeKeys: resolved([]),
-  getSlideLinks: resolved([]),
-  getRunLinks: resolved([]),
-  getMediaData: resolved(null),
-  setShowFullScreen: resolved(undefined),
-  getAdvanceTimes: () => Promise.resolve(savedTimes),
-}
-
-const slides = [0, 1, 2].map(
-  () => ({ widthPx: 960, heightPx: 540, nodes: [], hidden: false }) as unknown as RenderSlide,
-)
-
 describe('slide show auto-advance', () => {
-  const roots: Array<{ root: Root; container: HTMLElement }> = []
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => {
-    for (const { root, container } of roots.splice(0)) {
-      act(() => root.unmount())
-      container.remove()
-    }
+    unmountViews()
     vi.useRealTimers()
   })
 
-  async function tick(ms: number) {
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(ms)
-    })
-  }
-
-  async function mountShow(setup: ShowSetup, startAt = 0) {
+  async function mountShow(setup: ShowSetup, startAt = 0, deck: ShowDeck = {}) {
+    stubShowApi(deck)
     const onExit = vi.fn()
-    const container = document.createElement('div')
-    document.body.appendChild(container)
-    const root = createRoot(container)
-    await act(async () => {
-      root.render(
-        createElement(SlideShowView, { slides, images: new Map(), startAt, onExit, setup }),
-      )
+    const slides = blankSlides(3)
+    const host = await mountView(SlideShowView, {
+      slides,
+      images: new Map(),
+      startAt,
+      onExit,
+      setup,
     })
-    roots.push({ root, container })
+    const show = host.querySelector('.slideshow') as HTMLElement
+    const counter = () => show.querySelector('.ss-counter')?.textContent ?? null
     // the reveal waits on a requestAnimationFrame after the fullscreen IPC settles
-    await tick(50)
-    const show = container.querySelector('.slideshow') as HTMLElement
-    expect(counter(show)).toBe(`${startAt + 1} / 3`)
-    return { show, onExit }
+    for (let i = 0; i < 40 && !counter(); i++) await pass(16)
+    expect(counter()).toBe(`${startAt + 1} / 3`)
+    return { show, counter, onExit }
   }
-
-  const counter = (show: HTMLElement) => show.querySelector('.ss-counter')?.textContent ?? null
-  const key = (k: string) =>
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: k }))
-    })
 
   it('manual mode never turns the page on its own', async () => {
-    const { show } = await mountShow(DEFAULT_SHOW_SETUP)
-    await tick(60_000)
-    expect(counter(show)).toBe('1 / 3')
+    const { counter } = await mountShow(manual, 0, { timings: [timing({ advanceMs: 1000 })] })
+    await pass(60_000)
+    expect(counter()).toBe('1 / 3')
   })
 
   it('every N seconds turns the page after N seconds', async () => {
-    const { show } = await mountShow(interval(20))
-    await tick(19_900)
-    expect(counter(show)).toBe('1 / 3')
-    await tick(100)
-    expect(counter(show)).toBe('2 / 3')
-    await tick(20_000)
-    expect(counter(show)).toBe('3 / 3')
+    const { counter } = await mountShow(interval(20))
+    await pass(19_900)
+    expect(counter()).toBe('1 / 3')
+    await pass(150)
+    expect(counter()).toBe('2 / 3')
+    await pass(20_000)
+    expect(counter()).toBe('3 / 3')
   })
 
   it('manual navigation restarts the countdown', async () => {
-    const { show } = await mountShow(interval(2))
-    await tick(1500)
-    key('ArrowRight')
-    expect(counter(show)).toBe('2 / 3')
-    await tick(1500)
-    expect(counter(show)).toBe('2 / 3')
-    await tick(500)
-    expect(counter(show)).toBe('3 / 3')
+    const { counter } = await mountShow(interval(2))
+    await pass(1500)
+    press('ArrowRight')
+    expect(counter()).toBe('2 / 3')
+    await pass(1500)
+    expect(counter()).toBe('2 / 3')
+    await pass(550)
+    expect(counter()).toBe('3 / 3')
   })
 
-  it('a blank screen holds the show until it is lifted', async () => {
-    const { show } = await mountShow(interval(2))
-    key('b')
-    await tick(10_000)
-    expect(counter(show)).toBe('1 / 3')
-    key('b')
+  it('a blank screen holds the show, which goes on with the time it had left', async () => {
+    const { show, counter } = await mountShow(interval(2))
+    await pass(1200)
+    press('b')
+    await pass(10_000)
+    expect(counter()).toBe('1 / 3')
+    press('b')
     expect(show.querySelector('.ss-black')).toBeNull()
-    await tick(2000)
-    expect(counter(show)).toBe('2 / 3')
+    await pass(600)
+    expect(counter()).toBe('1 / 3')
+    await pass(250)
+    expect(counter()).toBe('2 / 3')
   })
 
   it('stops on the end screen without exiting', async () => {
     const { show, onExit } = await mountShow(interval(1), 2)
-    await tick(1000)
+    await pass(1050)
     expect(show.querySelector('.ss-end')).not.toBeNull()
-    await tick(60_000)
+    await pass(60_000)
     expect(onExit).not.toHaveBeenCalled()
   })
 
   it('loop wraps the last slide back to the first', async () => {
-    const { show } = await mountShow(interval(1, true), 2)
-    await tick(1000)
+    const { show, counter } = await mountShow(interval(1, true), 2)
+    await pass(1050)
     expect(show.querySelector('.ss-end')).toBeNull()
-    expect(counter(show)).toBe('1 / 3')
+    expect(counter()).toBe('1 / 3')
   })
 
   it('saved timings advance only the slides that have one', async () => {
-    savedTimes = [1000, null, 1000]
-    const { show } = await mountShow({ ...DEFAULT_SHOW_SETUP, advance: 'timings' })
-    await tick(1000)
-    expect(counter(show)).toBe('2 / 3')
-    await tick(30_000)
-    expect(counter(show)).toBe('2 / 3')
-    key('ArrowRight')
-    await tick(1000)
+    const timed = timing({ advanceMs: 1000 })
+    const { show, counter } = await mountShow(DEFAULT_SHOW_SETUP, 0, {
+      timings: [timed, timing(), timed],
+    })
+    await pass(1050)
+    expect(counter()).toBe('2 / 3')
+    await pass(30_000)
+    expect(counter()).toBe('2 / 3')
+    press('ArrowRight')
+    await pass(1050)
     expect(show.querySelector('.ss-end')).not.toBeNull()
+  })
+
+  it('plays the click steps within the time of the slide', async () => {
+    const { counter } = await mountShow(DEFAULT_SHOW_SETUP, 0, {
+      timings: [timing({ advanceMs: 4000 })],
+      anims: [[effect(), effect({ sourceId: 'b' })]],
+    })
+    await pass(3900)
+    expect(counter()).toBe('1 / 3')
+    await pass(200)
+    expect(counter()).toBe('2 / 3')
+  })
+
+  it('stays past its time for effects that take longer', async () => {
+    const { counter } = await mountShow(DEFAULT_SHOW_SETUP, 0, {
+      timings: [timing({ advanceMs: 1000 })],
+      anims: [[effect({ durationMs: 3000 })]],
+    })
+    await pass(2900)
+    expect(counter()).toBe('1 / 3')
+    await pass(250)
+    expect(counter()).toBe('2 / 3')
   })
 })

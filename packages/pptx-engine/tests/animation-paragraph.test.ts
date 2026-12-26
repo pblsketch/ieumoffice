@@ -11,6 +11,7 @@ import {
   getSlideAnimations,
   openPptx,
   patchSlideTimingIncrementalXml,
+  patchSlideTimingXml,
   readSlideTimingXml,
   savePptx,
   setSlideAnimations,
@@ -40,7 +41,8 @@ describe('paragraph builds (pRg + build="p")', () => {
     expect(xml.match(/<p:spTgt spid="4"><p:txEl><p:pRg/g)!.length).toBe(4)
     // bldP: one build="p" for the whole shape; no longer writes a plain bldP per grpId
     expect(xml.match(/<p:bldP\b/g)!.length).toBe(1)
-    expect(xml).toContain('<p:bldP spid="4" grpId="0" uiExpand="1" build="p"/>')
+    expect(xml).toContain('<p:bldP spid="4" grpId="0" build="p"/>')
+    expect(xml.match(/grpId="0" nodeType="clickEffect"/g)!.length).toBe(2)
     expect(readSlideTimingXml(`</p:cSld>${xml}</p:sld>`)).toEqual(anims)
   })
 
@@ -60,7 +62,7 @@ describe('paragraph builds (pRg + build="p")', () => {
     expect(getSlideAnimations(reopened.deck.slides[0]!)).toEqual(anims)
     // Paragraph shape build="p" and whole-shape plain bldP coexist
     const suffix = reopened.deck.slides[0]!.bodySuffix
-    expect(suffix).toContain(`<p:bldP spid="${spids[0]}" grpId="0" uiExpand="1" build="p"/>`)
+    expect(suffix).toContain(`<p:bldP spid="${spids[0]}" grpId="0" build="p"/>`)
     expect(suffix).toContain(`<p:bldP spid="${spids[1]}" grpId="0"/>`)
   })
 
@@ -76,13 +78,75 @@ describe('paragraph builds (pRg + build="p")', () => {
     expect(readSlideTimingXml(`</p:cSld>${xml}</p:sld>`)).toEqual(anims)
   })
 
-  it('incremental append of paragraph animations keeps bytes and adds one build="p" bldP', () => {
+  it('paragraphs appended to another shape keep the bytes before them and add one build="p" bldP', () => {
     const body = `<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${buildTimingXml([para(4, 0)])}</p:sld>`
-    const out = patchSlideTimingIncrementalXml(body, [para(4, 0), para(4, 1), para(4, 2)])
+    const out = patchSlideTimingIncrementalXml(body, [para(4, 0), para(5, 0), para(5, 1)])
     expect(out).not.toBeNull()
-    expect(readSlideTimingXml(out!)).toEqual([para(4, 0), para(4, 1), para(4, 2)])
-    // Appending does not duplicate the build="p" bldP
-    expect(out!.match(/<p:bldP\b/g)!.length).toBe(1)
+    expect(readSlideTimingXml(out!)).toEqual([para(4, 0), para(5, 0), para(5, 1)])
+    expect(out!.match(/<p:bldP\b/g)!.length).toBe(2)
+  })
+
+  // the slides PowerPoint for Windows writes for a filled shape and for one without a fill
+  it('the background of a filled shape comes in ahead of its paragraphs, in the same build', () => {
+    const background: SlideAnimation = {
+      spid: 4,
+      effect: 'fade',
+      trigger: 'onClick',
+      durationMs: 500,
+      delayMs: 0,
+      background: true,
+    }
+    const anims = [background, para(4, 0), para(4, 2)]
+    const xml = buildTimingXml(anims)
+    expect(xml.match(/<p:tgtEl><p:spTgt spid="4"><p:bg\/><\/p:spTgt><\/p:tgtEl>/g)!.length).toBe(2)
+    expect(xml).toContain('<p:bldLst><p:bldP spid="4" grpId="0" build="p" animBg="1"/></p:bldLst>')
+    expect(xml.match(/ grpId="(\d+)" nodeType/g)).toEqual(Array(3).fill(' grpId="0" nodeType'))
+    expect(readSlideTimingXml(`</p:cSld>${xml}</p:sld>`)).toEqual(anims)
+    const atOnce = [
+      background,
+      para(4, 0, { trigger: 'withPrev' }),
+      para(4, 2, { trigger: 'withPrev' }),
+    ]
+    expect(buildTimingXml(atOnce)).toContain(
+      '<p:bldP spid="4" grpId="0" build="allAtOnce" animBg="1"/>',
+    )
+  })
+
+  it('going out again, and an effect on the whole shape, are builds of their own', () => {
+    const out = (paragraph: number) => para(4, paragraph, { effect: 'fadeOut' })
+    const spin: SlideAnimation = {
+      spid: 4,
+      effect: 'spin',
+      trigger: 'onClick',
+      durationMs: 2000,
+      delayMs: 0,
+    }
+    const xml = buildTimingXml([para(4, 0), para(4, 1), out(0), out(1), spin])
+    expect([...xml.matchAll(/ grpId="(\d+)" nodeType/g)].map((m) => m[1])).toEqual([
+      '0',
+      '0',
+      '1',
+      '1',
+      '2',
+    ])
+    expect(xml).toContain(
+      '<p:bldLst><p:bldP spid="4" grpId="0" build="p"/><p:bldP spid="4" grpId="1" build="p"/><p:bldP spid="4" grpId="2"/></p:bldLst>',
+    )
+  })
+
+  it('what the file says of a build beside this stays while it is that build', () => {
+    const anims = [para(4, 0), para(4, 1)]
+    const levels = buildTimingXml(anims).replace(' build="p"/>', ' build="p" bldLvl="2"/>')
+    const file = `</p:cSld>${levels}</p:sld>`
+    const faded = para(5, 0)
+    expect(patchSlideTimingXml(file, [faded, ...readSlideTimingXml(file)])).toContain(
+      '<p:bldP spid="4" grpId="0" build="p" bldLvl="2"/>',
+    )
+    // now all at once: another build
+    const atOnce = [para(4, 0), para(4, 1, { trigger: 'withPrev' })]
+    expect(patchSlideTimingXml(file, atOnce)).toContain(
+      '<p:bldP spid="4" grpId="0" build="allAtOnce"/>',
+    )
   })
 
   it('All at Once: every paragraph after the first starts with it, and the build says so', () => {
@@ -101,7 +165,7 @@ describe('paragraph builds (pRg + build="p")', () => {
     // a third paragraph on its own click: no longer all at once, so the entry must change
     expect(patchSlideTimingIncrementalXml(body, [...atOnce, para(4, 2)])).toBeNull()
     expect(buildTimingXml([...atOnce, para(4, 2)])).toContain(
-      '<p:bldP spid="4" grpId="0" uiExpand="1" build="p"/>',
+      '<p:bldP spid="4" grpId="0" build="p"/>',
     )
   })
 

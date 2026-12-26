@@ -21,17 +21,17 @@ Sekme şeridi (macOS'ta Giriş ile başlar; Windows bir Dosya sekmesi ekler):
 - **Ekle**: metin kutusu, tablo (satır/sütun seçilebilir), resimler, sayfa numarası, bir atlama düğmesi (sunarken tıklayarak bir slayta atlayın) ve daha fazlası.
 - **Çizim**: **kalem** (slaytın üzerine elle çizin, sayfada mürekkep olarak saklanır) ve **fosforlu kalem** (yarı saydam, daha kalın çizgiler), kalem kalınlığıyla; araçtan çıkmak için tekrar tıklayın.
 - **Tasarım**: temalar, renk düzeni ve arka plan; ana slaytlar ve düzenler.
-- **Geçişler**: geçerli slayt için bir geçiş seçin (PowerPoint'in sunucusunda etkili), tümüne uygula ile; Yok kaldırır.
+- **Geçişler**: geçerli slaytın nasıl geleceğini seçin. **Efekt Seçenekleri** yönü belirler; yanında süre ve ses vardır. **Sonra** açıksa bu süre dolunca gösteri kendiliğinden ilerler. **Tümüne Uygula** tüm slaytlara aynı geçişi verir; **Yok** geçişi kaldırır.
 
 ![Geçişler sekmesi](img/slides-transitions.png)
 
-- **Animasyonlar**: seçili şekil için giriş/vurgu efektleri, **hareket yolları** (bir yol boyunca hareket); **önizleme** slaytın animasyonlarını tuvalde oynatır; Yok kaldırır.
+- **Animasyonlar**: seçili nesneler için **Giriş**, **Vurgu** ve **Çıkış** efektleri ile onları bir yol boyunca taşıyan **Yol Animasyonu**. **Efekt Seçenekleri** yönü ve metnin bir kerede mi yoksa paragraf paragraf mı geleceğini belirler; **Tetikleyici** bir efekti başka bir nesneye tıklanınca başlatır. **Animasyon Bölmesi** efektleri sırayla ve süreleriyle gösterir. **Önizleme** bunları tuvalde oynatır; **Yok** kaldırır.
 
 ![Animasyonlar sekmesi](img/slides-animations.png)
 
 Deneyin: başlık metin kutusunu seçin ▸ Animasyonlar sekmesi ▸ bir giriş efekti seçin ▸ **Önizleme** onu tuvalde oynatır.
 
-- **Slayt Gösterisi**: baştan ya da geçerli slayttan sunun, ayrıca gösteri ayarları.
+- **Slayt Gösterisi**: baştan ya da geçerli slayttan sunun, ayrıca gösteri ayarları. Slayt süreleri kaydedilmiş bir dosya kendiliğinden ilerler; değiştirmek için **Slayt Gösterisini Ayarla** penceresini açın.
 - **Gözden Geçir**: geçerli slayta **yeni açıklama** (pptx içine yazılır, PowerPoint'te görünür).
 - **Görünüm**: **Normal** (küçük resimler + tuval), **Anahat** (metne göre göz atın ve atlayın), **Slayt Sıralayıcı** (ızgara görünümü, düzenlemek için çift tıklayın), **Okuma** (tam ekran, sayfa sayfa; Esc çıkar); ayrıca **Ana Slayt**, **Sunucu Görünümü**, **Özel Gösteri**, **Slaytı Gizle** ve **Cetvel**, **Kılavuz Çizgileri**, **Kılavuzlar**, **Notlar** ile **Küçük Resim Bölmesi** anahtarları. Yakınlaştır/uzaklaştır/%100 ve **Pencereye Sığdır** da buradadır.
   - Bu anahtarlar oturum başına geçerlidir — uygulamayı yeniden açtığınızda varsayılanlarına döner. Kaybetmek istemeyeceğiniz istisnalar: **kılavuz konumları** sunuyla birlikte kaydedilir ve küçük resim bölmesi genişliğini hatırlar.

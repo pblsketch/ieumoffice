@@ -31,7 +31,8 @@ interface Props {
   onCollapse: () => void
 }
 
-function kindKey(node: RenderNode): StringKey {
+/** What an object without a name of its own is called by. */
+export function kindKey(node: RenderNode): StringKey {
   if (node.type === 'group') return 'paneSelKindGroup'
   if (node.type === 'picture') {
     return node.media === 'video'

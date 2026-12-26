@@ -21,17 +21,17 @@ A faixa de separadores (no macOS começa em Página Inicial; o Windows acrescent
 - **Inserir**: caixa de texto, tabela (pode escolher linhas e colunas), imagens, número de página, um botão de salto (clique durante a apresentação para saltar para um slide) e mais.
 - **Desenhar**: a **caneta** (desenhe à mão no slide, guardado como tinta na página) e o **marca-texto** (translúcido, com traços mais grossos), com espessura da caneta; clicar outra vez na ferramenta cancela-a.
 - **Design**: temas, esquema de cores e plano de fundo; mestres e layouts.
-- **Transições**: escolha uma transição para o slide atual (surge na apresentação do PowerPoint), com Aplicar a Todos; Nenhuma remove-a.
+- **Transições**: escolha como o slide atual aparece. **Opções de Efeito** define a direção; ao lado estão a duração e o som. Com **Após**, a apresentação avança sozinha quando esse tempo passa. **Aplicar a Todos** dá a mesma transição a todos os slides; **Nenhuma** remove-a.
 
 ![O separador Transições](img/slides-transitions.png)
 
-- **Animações**: efeitos de entrada e de ênfase para a forma selecionada, **caminhos de movimento** (mover ao longo de um caminho); **Visualizar** reproduz as animações do slide na tela; Nenhuma remove-as.
+- **Animações**: efeitos de **Entrada**, **Ênfase** e **Saída** para os objetos selecionados, e **Animação de trajetória** para os mover ao longo de um caminho. **Opções de Efeito** define a direção e se o texto entra de uma vez ou parágrafo a parágrafo; **Disparador** inicia um efeito com um clique noutro objeto. O **Painel de Animação** lista os efeitos por ordem, com os seus tempos. **Visualizar** reproduz os efeitos na tela; **Nenhuma** remove-os.
 
 ![O separador Animações](img/slides-animations.png)
 
 Experimente: selecione a caixa de texto do título ▸ separador Animações ▸ escolha um efeito de entrada ▸ **Visualizar** reproduz-o na tela.
 
-- **Apresentação de Slides**: apresentar do início ou do slide atual, além das definições da apresentação.
+- **Apresentação de Slides**: apresentar do início ou do slide atual, além das definições da apresentação. Um arquivo guardado com intervalos avança sozinho; para mudar isso, abra **Configurar Apresentação de Slides**.
 - **Revisão**: **novo comentário** no slide atual (gravado no pptx e visível no PowerPoint).
 - **Exibir**: **Normal** (miniaturas + tela), **Estrutura** (navegar e saltar pelo texto), **Classificação de Slides** (visão em grelha, clique duplo para editar), **Modo de Exibição de Leitura** (ecrã inteiro, página a página; Esc sai); além disso **Slide Mestre**, **Modo de Exibição do Apresentador**, **Apresentação Personalizada** e **Ocultar Slide**, e interruptores para **Régua**, **Linhas de Grade**, **Guias**, **Anotações** e o **Painel de Miniaturas**. Reduzir/ampliar/100 % e **Ajustar à Janela** também ficam aqui.
   - Esses interruptores são por sessão — voltam ao valor predefinido quando reabre a aplicação. As exceções são as que não quereria perder: as posições das **guias** são guardadas com a apresentação, e o painel de miniaturas recorda a sua largura.
