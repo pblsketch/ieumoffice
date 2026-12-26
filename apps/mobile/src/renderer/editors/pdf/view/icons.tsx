@@ -10,10 +10,10 @@ export function IconPdfSearch(props: IconProps) {
   )
 }
 
-export function IconPdfOutline(props: IconProps) {
+export function IconPdfBookmark({ filled, ...props }: IconProps & { readonly filled?: boolean }) {
   return (
     <SvgIcon {...props}>
-      <path d="M4 6h3M10 6h10M6 12h3M12 12h8M6 18h3M12 18h8" />
+      <path d="M7 4h10v16l-5-4-5 4z" fill={filled ? 'currentColor' : 'none'} />
     </SvgIcon>
   )
 }

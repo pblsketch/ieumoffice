@@ -298,12 +298,25 @@ impl Notes {
         Ok(file)
     }
 
-    fn end_of(&self, build: &str) -> MobileResult<File> {
-        if !build.starts_with("voice/build/") {
+    /// The names of the folder itself (nothing, or a dot, after it) are no file.
+    fn build_file(&self, build: &str) -> MobileResult<PathBuf> {
+        if !build.starts_with("voice/build/") || Path::new(build).components().count() != 3 {
             return Err(refused("mobile.voice.notAFile"));
         }
-        let path = self.inside(build)?;
+        self.inside(build)
+    }
+
+    fn end_of(&self, build: &str) -> MobileResult<File> {
+        let path = self.build_file(build)?;
         OpenOptions::new().append(true).open(path).map_err(failed)
+    }
+
+    /// Deletes a file that was built and is not needed any more. One that is gone is no failure.
+    pub fn drop_build(&self, build: &str) -> MobileResult<()> {
+        match fs::remove_file(self.build_file(build)?) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(failed(e)),
+            _ => Ok(()),
+        }
     }
 
     pub fn add(&self, build: &str, bytes_base64: &str) -> MobileResult<()> {

@@ -27,6 +27,7 @@ export {
   INK_BAR_TABLET,
   inkPhoneRows,
   inkRowCapacity,
+  inkTabletRow,
   type InkBarEntry,
   type InkPhoneRows,
 } from './barLayout'

@@ -1920,7 +1920,7 @@ describe('note pages', () => {
     expect(q('pdf-ink-note-sheet')).not.toBeNull()
     // lined the first time
     expect(q('pdf-ink-note-paper-lined')?.getAttribute('aria-checked')).toBe('true')
-    expect(q('pdf-ink-note-where')?.textContent).toBe(tk('pdfInkPagesNoteWhere', { n: 1 }))
+    expect(q('pdf-ink-note-insert')?.textContent).toBe(tk('pdfPensPaperInsert', { n: 1 }))
     click('pdf-ink-note-paper-grid')
     click('pdf-ink-note-insert')
     expect(q('pdf-ink-note-sheet')).toBeNull()
@@ -1958,7 +1958,7 @@ describe('note pages', () => {
     click('pdf-pages-pick-0')
     click('pdf-pages-delete')
     click('pdf-pages-note')
-    expect(q('pdf-ink-note-where')?.textContent).toBe(tk('pdfInkPagesNoteWhere', { n: 1 }))
+    expect(q('pdf-ink-note-insert')?.textContent).toBe(tk('pdfPensPaperInsert', { n: 1 }))
     click('pdf-ink-note-insert')
     expect(toasts).toEqual([])
     expect(edit.store.getSnapshot().order).toEqual([0, 1, 3, 2])

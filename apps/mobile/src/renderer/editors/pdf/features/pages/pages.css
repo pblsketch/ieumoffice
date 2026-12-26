@@ -6,7 +6,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--m-space-3);
-  padding-bottom: var(--m-space-3);
 }
 
 .m-pdf-pages[data-busy='true'] {
@@ -158,8 +157,13 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--m-space-1);
-  padding-top: var(--m-space-2);
-  background: var(--surface);
+  padding-block: var(--m-space-2) var(--m-space-3);
+  background: var(--m-surface-raised);
+}
+
+/* The row has the room at the end of the sheet: below the row itself, pages would show through. */
+.mobile-sheet-body:has(.m-pdf-pages-actions) {
+  padding-bottom: 0;
 }
 
 .m-pdf-pages-action {
@@ -177,6 +181,13 @@
   font-size: var(--m-text-caption);
   line-height: var(--m-line-tight);
   text-align: center;
+}
+
+/* Korean breaks between words; Chinese and Japanese have no spaces to break at */
+.m-pdf-pages-status:lang(ko),
+.m-pdf-pages-action:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .m-pdf-pages-action[data-danger='true'] {

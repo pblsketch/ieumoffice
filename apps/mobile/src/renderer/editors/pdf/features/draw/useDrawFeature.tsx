@@ -17,6 +17,7 @@ import type { DrawingInput } from '../../../../../../../pdf/src/shared/ipc'
 import type { PdfFeatureChrome, PdfFeatureContext, PdfFeaturePage } from '../../edit/types'
 import { useInkToolModules } from '../ink/tools'
 import { canvasInkItems, InkPageCanvas, useInkLayer } from '../ink/layer'
+import { withoutListened } from '../recording/heardInk'
 import { DrawPageLayer } from './DrawPageLayer'
 import { isStrokeDrawing } from './drawGeometry'
 import { fingerDrawsWith } from '../../../shared/penInput'
@@ -112,6 +113,9 @@ export function useDrawFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
     onToolPress: tools.onToolPress,
     toolPanel: tools.toolPanel,
     toolHint: tools.toolHint,
+    record: tools.record,
+    viewTools: tools.viewTools,
+    hiddenAnnotIds: tools.hiddenAnnotIds,
     moreItems: tools.moreItems,
     blocksTextSelection: tools.blocksTextSelection || undefined,
     hideDefaultEditToolbar: tools.hideDefaultEditToolbar || undefined,
@@ -121,7 +125,9 @@ export function useDrawFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
       // a page marked for deletion takes no new drawings (the PC op would refuse them)
       const pageActive = active && !edits.deleted.has(page.pageIndex)
       const extra = tools.renderPageOverlay?.(page)
-      const painted = page.rendered ? canvasInkItems(inkLayer.strokesOn(page.pageIndex)) : []
+      const painted = page.rendered
+        ? withoutListened(ctx.services, canvasInkItems(inkLayer.strokesOn(page.pageIndex)))
+        : []
       return (
         <>
           {page.rendered && (picksSaved || movedPages.has(page.pageIndex)) && (

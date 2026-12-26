@@ -2,9 +2,21 @@
    paper and the text selection tint are document colors and stay the same in the
    dark theme — page bitmaps are never recolored. */
 
-.m-pdf-stage {
-  /* document content colors, not chrome: a PDF page is white paper in every theme */
+.m-pdf-stage,
+.m-pdf-look {
+  /* document content colors, not chrome: a PDF page is white paper in every theme, unless the
+     person looks at it on another (view/look/paper.css) */
   --m-pdf-paper: #fff;
+  --m-pdf-paper-ink: #1d1d1f;
+  --m-pdf-paper-cream: #f6eedb;
+  --m-pdf-paper-cream-ink: #3b3324;
+  --m-pdf-paper-dark: #1a1a1a;
+  --m-pdf-paper-dark-ink: #e6e6e6;
+  /* the app's accent as it is on dark, for frames on dark paper in a light app */
+  --m-pdf-accent-on-dark: #a5b4fc;
+}
+
+.m-pdf-stage {
   --m-pdf-text-selection: rgb(56 108 255 / 32%);
 
   position: relative;
@@ -130,6 +142,20 @@
   }
 }
 
+/* a screen for each row: a flick stops at the next one; a zoomed page moves freely */
+.m-pdf-scroll[data-stops='true'] {
+  scroll-snap-type: x mandatory;
+}
+
+.m-pdf-row-stop {
+  position: absolute;
+  inset-block: 0;
+  /* never what a finger comes down on: the rows near the view change under it */
+  pointer-events: none;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
 .m-pdf-pages {
   position: relative;
   transform-origin: 0 0;
@@ -147,6 +173,11 @@
   overflow: hidden;
   background: var(--m-pdf-paper);
   box-shadow: var(--m-elev-1);
+}
+
+/* a menu that lies over the page beside its own (features/ink/menuPlace.ts) */
+.m-pdf-page:has(.m-pdf-page-menu-wide) {
+  overflow: visible;
 }
 
 .m-pdf-page-file {
@@ -339,47 +370,6 @@
   font-size: var(--m-text-body-s);
   line-height: var(--m-line-body);
   color: var(--text-secondary);
-}
-
-.m-pdf-outline {
-  display: flex;
-  flex-direction: column;
-}
-
-.m-pdf-outline-row {
-  --m-pdf-depth: 0;
-
-  display: flex;
-  align-items: center;
-  min-height: var(--m-hit);
-  padding: var(--m-space-2) var(--m-space-4);
-  padding-inline-start: calc(var(--m-space-4) + var(--m-pdf-depth) * var(--m-space-4));
-  border: 0;
-  border-bottom: 1px solid var(--border-subtle);
-  font: inherit;
-  font-size: var(--m-text-body);
-  text-align: start;
-  text-decoration: none;
-  color: var(--text-primary);
-  background: transparent;
-  cursor: pointer;
-}
-
-.m-pdf-outline-row:active {
-  background: var(--pressed);
-}
-
-.m-pdf-outline-row:disabled {
-  color: var(--text-tertiary);
-  cursor: default;
-}
-
-.m-pdf-outline-row.is-bold {
-  font-weight: 600;
-}
-
-.m-pdf-outline-row.is-italic {
-  font-style: italic;
 }
 
 .m-pdf-form {

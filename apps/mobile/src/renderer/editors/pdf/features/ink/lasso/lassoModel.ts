@@ -15,7 +15,8 @@
 //   they are. Rewriting another app's handwriting says the "redrawn" notice once (the caller).
 // - An annotation with replies is picked whole and may only be moved or deleted (spec S13); other
 //   actions leave it and count it in `refused`.
-// - Text boxes are never rotated; the caller hides the rotate handle when one is picked.
+// - Text boxes and strips of tape are never rotated; the caller hides the rotate handle when one
+//   is picked. A strip takes a new color, no width.
 // - A saved arrow stays an arrow and a measuring line stays one; a resize works its number out
 //   again from the new length. A comment written on a saved drawing stays with it through a
 //   rewrite (the save copies it) and never goes into a copy.
@@ -47,10 +48,11 @@ import {
   type TextBoxItem,
 } from '../../../../../../../../pdf/src/renderer/ink/ink-textbox'
 import { formatLength, scaleOfLabel } from '../../../../../../../../pdf/src/renderer/measure'
-import type { DrawingInput } from '../../../../../../../../pdf/src/shared/ipc'
-import type {
-  SavedEditableAnnot,
-  SavedShapeRead,
+import { isVaryingPen, type DrawingInput } from '../../../../../../../../pdf/src/shared/ipc'
+import {
+  tapeOf,
+  type SavedEditableAnnot,
+  type SavedShapeRead,
 } from '../../../../../../../../pdf/src/shared/saved-annots'
 import type { Rgb } from '../../draw/drawGeometry'
 import { inkStrokeTargets, isArrowEnding, type InkStrokeItem } from '../layer/inkItems'
@@ -213,8 +215,9 @@ export function lassoSelection(page: LassoPage, keys: ReadonlySet<string>): Lass
 export const isEmptySelection = (sel: LassoSelection): boolean =>
   sel.strokes.length === 0 && sel.boxes.length === 0
 
-/** Text boxes do not turn (spec S8): no rotate handle when one is picked. */
-export const canRotateSelection = (sel: LassoSelection): boolean => sel.boxes.length === 0
+/** Text boxes (spec S8) and tape do not turn: no rotate handle when one is picked. */
+export const canRotateSelection = (sel: LassoSelection): boolean =>
+  sel.boxes.length === 0 && !sel.strokes.some((s) => s.kind === 'tape')
 
 /** A box in page view units. */
 export interface ViewBox {
@@ -294,15 +297,15 @@ function baseOf(
   }
 }
 
-/** The outlines of a fountain ink rebuilt from its widths (after its paths changed shape). */
+/** The outlines of a fountain or brush ink rebuilt from its widths (its paths changed shape). */
 function withOutlines(d: InkDrawing): InkDrawing {
-  if (d.tool !== 'fountain' || !d.widths || d.widths.length !== d.paths.length) {
+  if (!isVaryingPen(d.tool) || !d.widths || d.widths.length !== d.paths.length) {
     const { outlines: _drop, ...rest } = d
     return rest
   }
   return {
     ...d,
-    outlines: d.paths.map((p, i) => inkOutlineFromWidths(p, d.widths![i]!, d.width)),
+    outlines: d.paths.map((p, i) => inkOutlineFromWidths(p, d.widths![i]!, d.width, d.tool)),
   }
 }
 
@@ -313,6 +316,8 @@ function inkSubset(d: InkDrawing, keep: readonly number[]): InkDrawing {
   else delete out.widths
   if (d.outlines?.length === d.paths.length) out.outlines = keep.map((i) => d.outlines![i]!)
   else delete out.outlines
+  if (d.times?.length === d.paths.length) out.times = keep.map((i) => d.times![i]!)
+  else delete out.times
   return out
 }
 
@@ -329,8 +334,12 @@ function savedInk(a: SavedEditableAnnot, items: readonly InkStrokeItem[]): InkDr
     ...(a.authorRaw !== undefined ? { authorRaw: a.authorRaw } : {}),
     ...(a.creationDateRaw !== undefined ? { creationDateRaw: a.creationDateRaw } : {}),
   }
-  if (first.tool === 'fountain' && items.every((s) => s.widths?.length === s.points.length / 2))
+  if (isVaryingPen(first.tool) && items.every((s) => s.widths?.length === s.points.length / 2))
     d.widths = items.map((s) => [...s.widths!])
+  if (first.recorded && items.every((s) => s.recorded?.id === first.recorded!.id)) {
+    d.recording = first.recorded.id
+    d.times = items.map((s) => s.recorded!.ms)
+  }
   return withOutlines(d)
 }
 
@@ -354,6 +363,7 @@ function savedShape(a: SavedShapeRead, dx: number, dy: number): DrawingInput {
     ...(a.creationDateRaw !== undefined ? { creationDateRaw: a.creationDateRaw } : {}),
   }
   const p = shiftedFlat(a.points, dx, dy)
+  if (a.tape) return { ...tapeOf(a), rect: normRect(p) }
   switch (a.type) {
     case 'square':
       return { ...base, kind: 'rect', rect: normRect(p) }
@@ -492,6 +502,8 @@ export function mapDrawing(d: DrawingInput, f: PdfMap, o: MapOptions): DrawingIn
         rect: normRect(mapFlat([...d.rect], f)),
         fontSize: scaledFontSize(d.fontSize, o),
       }
+    case 'tape':
+      return o.turned ? d : { ...d, rect: normRect(mapFlat([...d.rect], f)) }
     default:
       return d
   }
@@ -505,7 +517,8 @@ export interface LassoStyle {
 
 /** A drawing in a new color and width (a text box takes the color as its text color). */
 export function restyleDrawing(d: DrawingInput, style: LassoStyle): DrawingInput {
-  if (d.kind === 'freetext') return style.color ? { ...d, color: [...style.color] as Rgb } : d
+  if (d.kind === 'freetext' || d.kind === 'tape')
+    return style.color ? { ...d, color: [...style.color] as Rgb } : d
   if (!('width' in d) || !('color' in d)) return d
   const color = style.color ? ([...style.color] as Rgb) : d.color
   if (!style.width) return { ...d, color } as DrawingInput
@@ -784,13 +797,16 @@ export interface LassoClip {
   readonly geom: PageGeom
 }
 
-/** A copy loses what tied it to its source: the rewrite key, author, date, field and signature. */
+/** A copy loses what tied it to its source: the rewrite key, author, date, field, signature and
+    the recording it was written during. */
 function detached(d: DrawingInput): DrawingInput {
   const {
     replaces: _r,
     authorRaw: _a,
     creationDateRaw: _c,
     formFieldName: _f,
+    recording: _rec,
+    times: _t,
     ...rest
   } = d as InkDrawing
   if (rest.kind === 'ink') delete rest.signature
@@ -835,6 +851,7 @@ const drawingPoints = (d: DrawingInput): number[] => {
     case 'rect':
     case 'ellipse':
     case 'freetext':
+    case 'tape':
       return [...d.rect]
     case 'line':
     case 'arrow':

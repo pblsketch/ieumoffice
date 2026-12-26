@@ -9,6 +9,17 @@
     <uses-feature
         android:name="android.hardware.camera.autofocus"
         android:required="false" />
+    <!-- Reading aloud: from Android 11 on, an app sees the phone's speech engines only if it says
+         that it looks for them. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+    <!-- Comes with WorkManager (see below). Nothing in the app goes on after the phone restarts. -->
+    <uses-permission
+        android:name="android.permission.RECEIVE_BOOT_COMPLETED"
+        tools:node="remove" />
     <!-- Optional "All files access" (Android 11+, decision 0218): lets the Folders tab list every
          document on this device. The app asks only when the person taps the allow button and
          works the same without it. -->
@@ -53,5 +64,17 @@
             android:name="com.google.mlkit.common.internal.MlKitInitProvider"
             android:authorities="${applicationId}.mlkitinitprovider"
             tools:node="remove" />
+        <!-- ML Kit's handwriting brings WorkManager, which would start with the app every time.
+             MlKitInkRuntime starts it when it is needed. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
     </application>
 </manifest>

@@ -19,12 +19,18 @@ import type {
   TextInsertFailure,
 } from '../../../../../../pdf/src/shared/ipc'
 import type { SavedPageAnnots } from '../../../../../../pdf/src/shared/saved-annots'
+import type { PictureImage } from '../../../../../../pdf/src/main/picture-annot'
+import type { SavedStudyParts } from '../../../../../../pdf/src/main/read-study-parts'
+import type { PdfiumModule } from '../../../../../../../packages/pdf2docx/src/extract/pdfium'
+import type { FlowPage } from '../flow/types'
 import { ensureWasm } from './assets'
 import { ensureBundledFonts } from './fonts'
 import { SAVE_SINK_DIR, vfsDelete, vfsGet } from './node-shims/vfs'
 
 const savePdf = () => import('../../../../../../pdf/src/main/save-pdf')
 const textEdit = () => import('../../../../../../pdf/src/main/text-edit')
+const textFlow = () => import('../flow/engine')
+const studyParts = () => import('../../../../../../pdf/src/main/read-study-parts')
 
 /** What a save writes, plus the edits the PC code had to skip (as PC SavePdfSkips) */
 export interface PdfSaveResult {
@@ -34,6 +40,7 @@ export interface PdfSaveResult {
   skippedImageEdits: ImageEditFailure[]
   /** The ink-tool stages' skips, present only when something was skipped */
   skippedAnnotMoves?: AnnotMoveFailure[]
+  skippedPictureMoves?: AnnotMoveFailure[]
   skippedRewrites?: AnnotRewriteFailure[]
   skippedFreeTexts?: FreeTextFailure[]
   skippedPageMargins?: PageMarginFailure[]
@@ -85,6 +92,20 @@ export function ownBytes(bytes: Uint8Array): Uint8Array {
   return bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
     ? plain
     : plain.slice()
+}
+
+const withPassword = (password: string | undefined) => (password !== undefined ? { password } : {})
+
+/** `use` with the engine's one PDFium, after the PDFium work already waiting */
+async function onPdfium<T>(
+  use: (m: PdfiumModule, flow: Awaited<ReturnType<typeof textFlow>>) => T,
+): Promise<T> {
+  const [{ loadPdfium, chainPdfium }, flow] = await Promise.all([
+    textEdit(),
+    textFlow(),
+    ensurePdfium(),
+  ])
+  return chainPdfium(async () => use((await loadPdfium()) as unknown as PdfiumModule, flow))
 }
 
 let sinkCounter = 0
@@ -198,7 +219,51 @@ export const pdfEngineCore = {
   ): Promise<SavedPageAnnots[]> {
     const { readEditableAnnots } =
       await import('../../../../../../pdf/src/main/read-editable-annots')
-    return readEditableAnnots(bytes, pages, password !== undefined ? { password } : {})
+    return readEditableAnnots(bytes, pages, withPassword(password))
+  },
+
+  /** The bookmarks and recordings of the file (reading only, as readSavedAnnots) */
+  async readStudyParts(bytes: Uint8Array, password?: string): Promise<SavedStudyParts> {
+    return (await studyParts()).readStudyParts(bytes, withPassword(password))
+  },
+
+  /** A recording's sound file; null when the file has none of this id */
+  async readRecordingSound(
+    bytes: Uint8Array,
+    id: string,
+    password?: string,
+  ): Promise<Uint8Array | null> {
+    const sound = await (await studyParts()).readSoundOf(bytes, id, withPassword(password))
+    return sound && ownBytes(sound)
+  },
+
+  /** The image of a saved picture, to draw it while it is dragged or cropped */
+  async readPictureImage(
+    bytes: Uint8Array,
+    pageIndex: number,
+    objNum: number,
+    password?: string,
+  ): Promise<PictureImage | null> {
+    const { readPictureOf } = await studyParts()
+    return readPictureOf(bytes, pageIndex, objNum, withPassword(password))
+  },
+
+  /**
+   * Keeps the stored document open to give its text a page at a time (../flow). `id` is the
+   * caller's own number for it, so a worker started anew never takes one document for another.
+   * Rejects with pdf2docx's PdfLoadError (`code` 'password-required' or 'corrupt').
+   */
+  async flowOpen(id: number, bytes: Uint8Array, password?: string): Promise<{ pageCount: number }> {
+    return onPdfium((m, flow) => flow.openFlow(m, id, bytes, password))
+  },
+
+  /** One page's text; rejects with `code` FLOW_CLOSED when `id` is not open in this worker */
+  async flowPage(id: number, pageIndex: number): Promise<FlowPage> {
+    return onPdfium((_m, flow) => flow.readFlowPage(id, pageIndex))
+  },
+
+  async flowClose(id: number): Promise<void> {
+    await onPdfium((_m, flow) => flow.closeFlow(id))
   },
 }
 

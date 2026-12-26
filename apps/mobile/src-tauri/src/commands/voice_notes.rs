@@ -156,6 +156,11 @@ pub async fn mobile_voice_build_add_part(
 }
 
 #[tauri::command]
+pub async fn mobile_voice_build_drop(files: Files<'_>, build: String) -> MobileResult<()> {
+    with(files, move |f| f.notes.drop_build(&build)).await
+}
+
+#[tauri::command]
 pub async fn mobile_voice_note_pick(
     files: Files<'_>,
     name: String,

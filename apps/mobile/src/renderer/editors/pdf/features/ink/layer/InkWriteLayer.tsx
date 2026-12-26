@@ -19,7 +19,11 @@ import {
 import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { pdfToView } from '../../../../../../../../pdf/src/renderer/annotations'
 import { cssRgb } from '../../../../../../../../pdf/src/renderer/DrawLayer'
-import type { DrawingInput } from '../../../../../../../../pdf/src/shared/ipc'
+import {
+  DASHED_PEN,
+  isVaryingPen,
+  type DrawingInput,
+} from '../../../../../../../../pdf/src/shared/ipc'
 import type { PdfFeaturePage } from '../../../edit/types'
 import { claimFinger, isPenEraserSignal, type PenInputRouter } from '../../../../shared/penInput'
 import { loadEraserOptions } from '../eraser/eraserPrefs'
@@ -45,6 +49,8 @@ export interface WrittenStroke {
   readonly shape: DrawingInput | null
   readonly startMs: number
   readonly endMs: number
+  /** The recording that ran as the pen went down, and when in it that was (ms). */
+  readonly recorded?: { readonly id: string; readonly ms: number }
 }
 
 export interface InkWriteLayerProps {
@@ -62,6 +68,8 @@ export interface InkWriteLayerProps {
   readonly onEngineFailed: () => void
   /** What the pen's side button erases with (one press is one undo step). */
   readonly eraser: InkEraser
+  /** The recording that runs and its time now; null while none does. */
+  readonly stamp?: () => WrittenStroke['recorded'] | null
 }
 
 type Gesture =
@@ -70,6 +78,7 @@ type Gesture =
       readonly pointerId: number
       readonly session: InkStrokeSession
       readonly startMs: number
+      readonly recorded: WrittenStroke['recorded'] | null
       /** Where the pen rests now (view units) and the timer that snaps when it stays. */
       anchor: [number, number]
       timer: ReturnType<typeof setTimeout> | null
@@ -237,6 +246,7 @@ export function InkWriteLayer(props: InkWriteLayerProps) {
     const unit = p.geom.userUnit ?? 1
     live.setAttribute('visibility', 'visible')
     live.removeAttribute('opacity')
+    live.removeAttribute('stroke-dasharray')
     live.style.mixBlendMode = ''
     if (g.shape) {
       live.setAttribute('d', shapePathD(g.shape, p))
@@ -256,11 +266,12 @@ export function InkWriteLayer(props: InkWriteLayerProps) {
         'd',
         `M${xyp[0]! * s} ${xyp[1]! * s} L${xyp[n - 3]! * s} ${xyp[n - 2]! * s}`,
       )
-    } else if (pen.tool === 'fountain' && isInkEngineReady() && xyp.length >= 3) {
+    } else if (isVaryingPen(pen.tool) && isInkEngineReady() && xyp.length >= 3) {
       const { polygon } = strokeOutline(xyp, {
         width: pen.width * unit,
-        tool: 'fountain',
+        tool: pen.tool,
         usePressure: g.session.usesPressure(),
+        finished: false,
       })
       const parts: string[] = []
       for (let i = 0; i + 1 < polygon.length; i += 2)
@@ -276,6 +287,10 @@ export function InkWriteLayer(props: InkWriteLayerProps) {
       // one point still shows: a zero-length line with round caps is a dot
       if (parts.length === 1) parts.push(parts[0]!)
       live.setAttribute('d', parts.length > 0 ? `M${parts.join(' L')}` : '')
+      if (pen.tool === 'dashed') {
+        const px = pen.width * unit * s
+        live.setAttribute('stroke-dasharray', `${px * DASHED_PEN.on} ${px * DASHED_PEN.off}`)
+      }
     }
     live.setAttribute('fill', 'none')
     live.setAttribute('stroke', color)
@@ -328,8 +343,15 @@ export function InkWriteLayer(props: InkWriteLayerProps) {
     const g: Gesture = {
       kind: 'stroke',
       pointerId,
-      session: new InkStrokeSession(pointerType, pen, smoother(), first),
+      session: new InkStrokeSession(
+        pointerType,
+        pen,
+        smoother(),
+        first,
+        propsRef.current.page.scale,
+      ),
       startMs: Date.now(),
+      recorded: propsRef.current.stamp?.() ?? null,
       anchor: [first.x, first.y],
       timer: null,
       held: false,
@@ -365,7 +387,8 @@ export function InkWriteLayer(props: InkWriteLayerProps) {
         usePressure: g.session.usesPressure(),
         straight: pen.tool === 'highlighter' && (straight === 'always' || g.held),
       })
-      return ink ? { ink, shape: g.shape, startMs: g.startMs, endMs } : null
+      const { shape, startMs, recorded } = g
+      return ink ? { ink, shape, startMs, endMs, ...(recorded && { recorded }) } : null
     }
     if (isInkEngineReady()) {
       const written = build()
@@ -486,6 +509,7 @@ export function InkWriteLayer(props: InkWriteLayerProps) {
     <svg
       ref={svgRef}
       className="m-pdf-ink-write"
+      data-tool={props.pen.tool}
       data-testid={`pdf-ink-write-layer-${pageIndex}`}
       width={width}
       height={height}

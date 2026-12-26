@@ -14,7 +14,14 @@ import {
   type AgentPluginHost,
 } from '../studio-plugin/agent-plugin.mjs'
 import { installFontPresence } from '../studio-plugin/pc-fonts.mjs'
-import { badJob, imageFile, ownIds, printableHtml, sideMm } from '../src/main/print-document'
+import {
+  badJob,
+  imageFile,
+  ownIds,
+  printableHtml,
+  sideMm,
+  solidLinesAsBars,
+} from '../src/main/print-document'
 import {
   createJobCache,
   gatherPageSizes,
@@ -554,6 +561,45 @@ describe('the printable HTML', () => {
     expect(badJob({ mode: 'pdf', pages: [{ ...page, width: -1 }], images: [] })).toMatch(/size/)
     expect(badJob({ mode: 'pdf', pages: [page], images: [3] })).toMatch(/pictures/)
     expect(badJob(null)).toMatch(/not a print job/)
+  })
+})
+
+describe('the lines on the way to a printer', () => {
+  const line = (x1: number, y1: number, x2: number, y2: number, rest = '') =>
+    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#666666" stroke-width="0.48"${rest}/>`
+
+  it('are filled bars of the same place, width and color', () => {
+    expect(solidLinesAsBars(line(10, 20, 110, 20))).toBe(
+      '<rect x="10" y="19.76" width="100" height="0.48" fill="#666666"/>',
+    )
+    expect(solidLinesAsBars(line(10, 120, 10.000001, 20))).toBe(
+      '<rect x="9.76" y="20" width="0.48" height="100" fill="#666666"/>',
+    )
+  })
+
+  it('keep slanted, dashed and marked lines, and everything else, as drawn', () => {
+    const svg = [
+      line(0, 0, 50, 50),
+      line(0, 10, 50, 10, ' stroke-dasharray="3 3"'),
+      line(0, 10, 50, 10, ' marker-end="url(#a)"'),
+      '<text x="1" y="2">가</text><path d="M0 0L9 0" stroke="#000"/>',
+    ].join('')
+    expect(solidLinesAsBars(svg)).toBe(svg)
+  })
+
+  it('take every border of a real table with them', () => {
+    const doc = new HwpDocument(
+      new Uint8Array(
+        readFileSync(join(__dirname, 'fixtures', 'generated-form-tables-hancom.hwpx')),
+      ),
+    )
+    const svg = doc.renderPageSvg(0)
+    const borders = svg.match(/<line /g)!.length
+    expect(borders).toBeGreaterThan(10)
+    const printed = solidLinesAsBars(svg)
+    expect(printed).not.toContain('<line ')
+    expect(printed.match(/<rect /g)!.length - (svg.match(/<rect /g)?.length ?? 0)).toBe(borders)
+    doc.free()
   })
 })
 

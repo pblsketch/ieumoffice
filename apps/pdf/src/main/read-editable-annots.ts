@@ -36,8 +36,10 @@ import { annotsOf, drawsMeasureLabel, pdfTextOf } from './annot-write'
 import { readFreeTextAnnots } from './freetext-annot'
 import { readInkAnnots } from './ink-annot'
 import { marginBoxChanged, marginTest, readOriginalBox } from './page-margin'
+import { readPictureAnnots } from './picture-annot'
 import { decryptDocument } from './pdf-crypt'
 import { hasSignatureMark } from './signature-mark'
+import { isTape } from './tape-annot'
 
 const SHAPE_SUBTYPES: Readonly<Record<string, SavedShapeSubtype>> = {
   Square: 'square',
@@ -68,7 +70,7 @@ export async function readEditableAnnots(
 }
 
 /** The document in its plain form; null when it cannot be read (see readEditableAnnots) */
-async function openForReading(
+export async function openForReading(
   bytes: Uint8Array,
   options: ReadEditableAnnotsOptions,
 ): Promise<PDFDocument | null> {
@@ -224,9 +226,11 @@ function readWholePage(doc: PDFDocument, pageIndex: number): SavedPageAnnots {
     }
   }
 
+  const pictures = readPictureAnnots(doc, pageIndex, (dict) => lockOf(doc, dict).locked === true)
   return {
     pageIndex,
     annots,
+    ...(pictures.length > 0 ? { pictures } : {}),
     originalBox: original
       ? { mediaBox: original.mediaBox, cropBox: original.cropBox, expanded: original.expanded }
       : null,
@@ -286,6 +290,8 @@ function readShape(
     width,
     points,
   }
+  // the strip fills its /Rect; the border rules above are for drawn shapes
+  if (type === 'square' && isTape(dict)) Object.assign(out, { tape: true, points: [...rect] })
   if (type === 'line' || type === 'polyline') {
     const value = dict.lookup(PDFName.of('LE'))
     const le = value instanceof PDFArray ? value : undefined

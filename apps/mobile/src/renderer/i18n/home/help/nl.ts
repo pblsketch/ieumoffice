@@ -44,7 +44,7 @@ export const nl = {
   homeHelpShareBody2:
     'Kies in een lijst op het beginscherm [⋯] > Delen om het oorspronkelijke bestand te sturen. Houd ingedrukt om meerdere bestanden te kiezen en ze samen te sturen.',
   homeHelpShareBody3:
-    'Een bestand dat vanuit een andere app is gestuurd, opent alleen-lezen. Tik op [Kopie bewerken] om het te veranderen. Het origineel blijft zoals het was.',
+    'Ook een bestand uit een andere app kun je veranderen: tik op [Bewerken]. Bij het opslaan wordt een nieuw bestand gemaakt en het origineel blijft zoals het was.',
 
   homeHelpFlowTitle: 'Leesweergave voor HWP',
   homeHelpFlowBody1:
@@ -63,9 +63,9 @@ export const nl = {
 
   homeHelpInkTitle: 'Handschrift in pdf’s',
   homeHelpInkBody1:
-    'Tik in een pdf op [Bewerken] en de schrijfbalk verschijnt. Op een tablet of in een venster van minstens 600 px breed is het een rij bovenaan; op een telefoon is het de onderste balk. Wat daar niet in past, staat onder [Meer hulpmiddelen].',
+    'Tik in een pdf op [Bewerken] en de schrijfbalk verschijnt. Op een breed scherm, zoals dat van een tablet, is het een rij bovenaan; op een smal scherm, zoals dat van een telefoon, is het de onderste balk. Wat daar niet in past, staat onder [Meer hulpmiddelen].',
   homeHelpInkBody2:
-    'Er zijn twee pennen: [Vulpen] en [Balpen]. De vulpen schrijft dikker naarmate je harder drukt; de balpen schrijft altijd even dik. De balk heeft vier penvakken, elk met een soort, kleur en dikte. Tik nogmaals op het gekozen vak om het venster te openen; wat je daar wijzigt, blijft in dat vak bewaard.',
+    'Er zijn vier pennen: [Vulpen], [Balpen], [Penseelpen] en [Stippellijnpen]. De vulpen en de penseelpen schrijven dikker naarmate je harder drukt; de balpen en de stippellijnpen schrijven altijd even dik. De balk heeft vier penvakken, elk met een soort, kleur en dikte. Tik nogmaals op het gekozen vak om het venster te openen; wat je daar wijzigt, blijft in dat vak bewaard. Tik op [+] achter de kleuren voor meer kleuren.',
   homeHelpInkBody3:
     'De [Handmarkeerstift] trekt overal een doorschijnende lijn, los van de tekst. Tik er nogmaals op om kleur en dikte te kiezen; de keuze blijft op dit apparaat. De [Tekstmarkeerstift] kleurt de tekst van het document.',
   homeHelpInkBody4:
@@ -85,11 +85,37 @@ export const nl = {
   homeHelpInkBody11:
     "[⋯] > [Pagina's ordenen] > [Marge toevoegen] maakt rechts of onderaan een pagina ruimte om te schrijven, in drie stappen ([Smal], [Gemiddeld], [Breed]), voor [Deze pagina] of [Alle pagina's]. [Marge verwijderen] vraagt eerst als er iets in de marge staat.",
   homeHelpInkBody12:
-    "[Pagina's ordenen] > [Notitiepagina erna invoegen] voegt na de huidige pagina een even grote pagina in, op [Leeg], [Gelinieerd] of [Geruit] papier. Die is meteen te zien en je kunt er meteen op schrijven.",
+    "[Pagina's ordenen] > [Notitiepagina erna invoegen] voegt na de huidige pagina een even grote pagina in. Kies als papier [Leeg], [Gelinieerd], [Geruit], [Stippen], [Cornell-notities], [Notenbalken], [Takenlijst] of [Weekplan], en stel de regelafstand en de papierkleur in. Die is meteen te zien en je kunt er meteen op schrijven.",
   homeHelpInkBody13:
     'Handschrift wordt in het bestand opgeslagen als je op [Gereed] tikt. Handschrift uit andere apps kun je ook bewerken, maar na een andere kleur of dikte of gedeeltelijk wissen wordt het opnieuw getekend en kan het er iets anders uitzien.',
   homeHelpInkBody14:
-    "Tik op [Paginaminiaturen] om te bladeren met kleine afbeeldingen van de pagina's. In een venster van 840 px of breder is dat een knop bovenaan, en de afbeeldingen blijven naast het document open terwijl je leest en schrijft. Op een smaller scherm staat hij in [⋯]. Ook handschrift dat je nog niet hebt opgeslagen, is op de afbeeldingen te zien.",
+    "Tik op [Paginaminiaturen] om te bladeren met kleine afbeeldingen van de pagina's. Op een breed scherm, zoals dat van een tablet, is dat een knop bovenaan, en de afbeeldingen blijven naast het document open terwijl je leest en schrijft. Op een smaller scherm staat hij in [⋯]. Ook handschrift dat je nog niet hebt opgeslagen, is op de afbeeldingen te zien.",
+  homeHelpInkBody15:
+    'Tik op [Afbeelding] om een foto op je apparaat te kiezen en op de pagina te zetten. Sleep om te verplaatsen, gebruik een hoek om het formaat te wijzigen, draai de foto of snijd die bij met [Bijsnijden]. Ook na het opslaan kun je [Afbeelding] aanzetten en op de foto tikken om die te wijzigen.',
+
+  homeHelpStudyTitle: 'Pdf’s lezen en bestuderen',
+  homeHelpStudyBody1:
+    'Tik tijdens het bekijken van een pdf op [⋯] > [Weergave] om te kiezen hoe de pagina’s worden getoond. [Twee pagina’s] zet twee pagina’s naast elkaar; [Omslag apart] ook, maar laat de eerste pagina apart. Met [Opzij, één voor één] blader je opzij. [Papierkleur] verandert alleen de kleur die je ziet, niet het bestand. Bij [Donker] houden foto’s hun eigen kleuren en wordt een gescande pagina helemaal donker.',
+  homeHelpStudyBody2:
+    'Kies [Alleen tekst] onder [Weergave] om de tekst doorlopend te lezen, op de breedte van het scherm. Met [Tekstgrootte] maak je de letters groter of kleiner. Bij pagina’s waarvan de tekst niet te lezen is, staat [Originele pagina bekijken]. Met [Bewerken] komen de pagina’s terug en met [Gereed] ga je terug naar de tekst.',
+  homeHelpStudyBody3:
+    'Tik op [⋯] > [Voorlezen] om de tekst te horen vanaf waar je bent; de zin die wordt gelezen, is gemarkeerd. In de balk onderaan kun je pauzeren, naar de vorige of volgende zin gaan en de snelheid en stem kiezen. Tik op een zin om vanaf daar te luisteren. Alleen stemmen die op de telefoon staan en geen internet nodig hebben, worden gebruikt.',
+  homeHelpStudyBody4:
+    'Tik op [Bladwijzer op deze pagina] om een bladwijzer op de huidige pagina te zetten en tik nogmaals om die weg te halen. Tik in [⋯] > [Inhoud en bladwijzers] op een regel om naar die pagina te gaan. Met [Inhoud bewerken] kun je de regels van de inhoudsopgave verplaatsen, hernoemen, toevoegen en verwijderen. Bladwijzers worden aan het einde van de inhoudsopgave van de pdf bewaard, dus andere apps tonen ze ook.',
+  homeHelpStudyBody5:
+    'Wil je iets afdekken om uit het hoofd te leren, tik dan op [Bewerken], zet [Tape] aan in de schrijfbalk en veeg over de tekst. Tik in de leesmodus op een stuk tape om te zien wat eronder staat en tik nogmaals om het af te dekken. [Alles tonen] en [Weer afdekken] doen dat voor alles tegelijk. Ook in [Alleen tekst] blijft de tekst afgedekt en [Voorlezen] slaat die over.',
+  homeHelpStudyBody6:
+    'Tape dekt de tekst alleen af en verwijdert die niet. De tekst blijft in het bestand, dus wie het bestand krijgt, kan die ook zien. Verwijder wat anderen niet mogen zien met [Definitief weglakken].',
+  homeHelpStudyBody7:
+    'Tik op [Opnemen] in de schrijfbalk om geluid op te nemen terwijl je schrijft. Als je op [Beëindigen] tikt, komt de opname in de pdf; sla op om die in het bestand te houden. Als je die pdf verstuurt, gaat de opname mee.',
+  homeHelpStudyBody8:
+    'Tik op [⋯] > [Opname beluisteren] om de opname af te spelen. Wat je later schreef, is vaag tot het moment daar is. Tik op een streep om te luisteren vanaf vlak voordat je die schreef. Tijdens het luisteren kun je in [⋯] > [Opnamen] een opname hernoemen of verwijderen.',
+  homeHelpStudyBody9:
+    'Selecteer handschrift met [Lasso] en tik op [Naar tekst] om er tekst van te maken. Verbeter de fouten en tik op [Omzetten in tekstvak] of [Alleen de tekst kopiëren]. [Zoeken] zoekt tegelijk in de tekst van het document en in je handschrift. Handschrift wordt alleen op dit apparaat gelezen. Android downloadt de eerste keer eenmalig herkenningsgegevens.',
+  homeHelpStudyBody10:
+    'Tik op [⋯] > [Omzetten naar Word, Excel of afbeeldingen] om van een pdf een bestand te maken: [Word], [Excel], [Afbeelding] of [Tekst], met alle pagina’s of alleen de gekozen. Dat gebeurt op dit apparaat en het origineel blijft zoals het is. Ingewikkelde pagina’s kunnen er anders uitzien. Handschrift, markeringen, tekstvakken, toegevoegde afbeeldingen en dergelijke ontbreken op pagina’s die als tekst worden overgenomen. Tekst onder tape is daar leesbaar. Kies [Afbeelding] om ze te behouden.',
+  homeHelpStudyBody11:
+    'Op een breed scherm, zoals dat van een tablet, opent [⋯] > [Naast elkaar] een andere pagina van hetzelfde document ernaast. In het venster [Referentie] kun je alleen bladeren, zoomen en links openen, niet schrijven of bewerken. Het gaat ook open tijdens het bewerken, zodat je kunt kijken en schrijven tegelijk. [Pagina’s omwisselen] wisselt de pagina’s om die aan beide kanten te zien zijn.',
 
   homeHelpScanTextTitle: 'Tekst in gescande pdf’s',
   homeHelpScanTextBody1:

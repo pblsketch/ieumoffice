@@ -56,7 +56,10 @@ export function snapshotHasEdits(s: EditSnapshot): boolean {
     s.order !== null ||
     s.metadata !== null ||
     (s.margins?.size ?? 0) > 0 ||
-    (s.annotMoves?.length ?? 0) > 0
+    (s.annotMoves?.length ?? 0) > 0 ||
+    (s.pictureMoves?.length ?? 0) > 0 ||
+    (s.outline ?? null) !== null ||
+    [s.bookmarks, s.recordings].some((b) => b && Object.values(b).some((list) => list.length > 0))
   )
 }
 

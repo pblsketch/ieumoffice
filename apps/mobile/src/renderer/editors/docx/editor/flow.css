@@ -210,6 +210,25 @@
   object-fit: contain;
 }
 
+/* A picture of a whole page, alone on it (pagePictures.ts), lies behind the text at the corner
+   of the paper: here, without pages, it stands in the text as wide as the screen. */
+.m-docx-flow-editor .m-docx-page-picture > .doc-img-wrap {
+  position: static !important;
+  display: block !important;
+  transform: none !important;
+  width: 100%;
+}
+
+.m-docx-flow-editor .m-docx-page-picture img {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+}
+
+.m-docx-flow-editor .m-docx-page-picture > .doc-image-anchor-marker {
+  display: none;
+}
+
 .m-docx-flow-editor img:not([src]) {
   visibility: hidden;
 }

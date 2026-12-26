@@ -7,8 +7,15 @@ import { IconButton, Stepper, Swatch, iconPx } from '../../../../ds'
 import { FontChoices } from '../../../../ds/FontChoices'
 import { useState, type ReactNode } from 'react'
 import type { Params } from '@genoffice/i18n'
-import { COLOR_PRESETS } from '../../../../../../../pdf/src/renderer/color-presets'
+import {
+  COLOR_PRESETS,
+  hexTo255,
+  isHexColor,
+  rgb255ToHex,
+} from '../../../../../../../pdf/src/renderer/color-presets'
 import type { MobileStringKey } from '../../../../i18n/strings'
+import { MoreColors, MoreColorsButton } from '../ink/color/MoreColors'
+import type { Rgb } from '../draw/drawGeometry'
 import { IconTextBack, IconTextBold, IconTextConfirm, IconTextDelete } from './icons'
 import { TEXT_FONTS, TEXT_SIZES, fontCss, type TextFontId } from './textModel'
 
@@ -39,6 +46,9 @@ export interface TextStyleBarProps {
 }
 
 type Panel = 'main' | 'color' | 'font'
+
+const rgbOfHex = (hex: string): Rgb => hexTo255(hex).map((v) => v / 255) as Rgb
+const hexOfRgb = (color: Rgb): string => rgb255ToHex(color.map((v) => v * 255) as Rgb)
 
 const keepFocus = (e: { preventDefault(): void }) => e.preventDefault()
 
@@ -75,6 +85,9 @@ function BarButton({
 
 export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
   const [panel, setPanel] = useState<Panel>('main')
+  const [more, setMore] = useState(false)
+  const rgb = state.color && isHexColor(state.color) ? rgbOfHex(state.color) : null
+  const inRow = COLOR_PRESETS.some((hex) => hex.toLowerCase() === state.color?.toLowerCase())
   const documentLabel = t('pdfTextFontDocument')
   const documentNames = state.documentFontNames?.join(' / ')
   const documentFontLabel = documentNames
@@ -82,7 +95,14 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
     : documentLabel
   const fontLabel = TEXT_FONTS.find((font) => font.id === state.font)?.label ?? documentFontLabel
   const back = (
-    <BarButton label={t('pdfTextBack')} onPress={() => setPanel('main')} testId="pdf-text-back">
+    <BarButton
+      label={t('pdfTextBack')}
+      onPress={() => {
+        setMore(false)
+        setPanel('main')
+      }}
+      testId="pdf-text-back"
+    >
       <IconTextBack size={iconPx('m')} />
     </BarButton>
   )
@@ -203,11 +223,27 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
                 testId={`pdf-text-color-${hex.toLowerCase()}`}
                 onSelect={() => {
                   on.onColor(hex.toLowerCase())
+                  setMore(false)
                   setPanel('main')
                 }}
               />
             ))}
+            <MoreColorsButton
+              t={t}
+              other={inRow ? null : rgb}
+              onOpen={() => setMore((open) => !open)}
+            />
           </div>
+          {more && (
+            <div className="m-pdf-text-more-colors" onPointerDown={keepFocus}>
+              <MoreColors
+                t={t}
+                color={rgb}
+                onPick={(color) => on.onColor(hexOfRgb(color))}
+                onBack={() => setMore(false)}
+              />
+            </div>
+          )}
         </>
       )}
       {panel === 'font' && (

@@ -20,6 +20,7 @@ export function shownPageSlots(edits: PageEdits, documentPages: number): PdfPage
       width: input.width,
       height: input.height,
       ...(input.paper !== undefined ? { paper: input.paper } : {}),
+      ...(input.paperStyle ? { paperStyle: input.paperStyle } : {}),
     })
   }
   if (pending.size === 0) return undefined

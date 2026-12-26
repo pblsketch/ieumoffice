@@ -1,6 +1,6 @@
-// Painting strokes of the stroke list on a page canvas (spec S5, S6): the fountain pen fills its
-// outline, the ballpoint and shapes stroke their centre line with round ends, a one-point stroke
-// is a round dot, and the hand highlighter strokes once per stroke at its opacity, so a stroke
+// Painting strokes of the stroke list on a page canvas (spec S5, S6): the fountain pen and the
+// brush fill their outline, the ballpoint and shapes stroke their centre line with round ends (the
+// dashed pen leaves gaps along it), a one-point stroke is a round dot, a tape is its box, and the hand highlighter strokes once per stroke at its opacity, so a stroke
 // that crosses itself does not get darker (the canvas holding highlighters multiplies with the
 // page, see InkPageCanvas). The same picture the saved appearance draws (apps/pdf ink-annot.ts).
 // A saved shape moved in place keeps its look in the file, so its fill and arrow heads are painted
@@ -9,6 +9,7 @@ import { isInkEngineReady } from '@genoffice/ink-engine'
 import { pdfToView, type PageGeom } from '../../../../../../../../pdf/src/renderer/annotations'
 import { cssRgb } from '../../../../../../../../pdf/src/renderer/DrawLayer'
 import { inkOutlineFromWidths } from '../../../../../../../../pdf/src/renderer/ink/ink-stroke'
+import { DASHED_PEN, isVaryingPen } from '../../../../../../../../pdf/src/shared/ipc'
 import type { InkStrokeItem } from './inkItems'
 
 /** The part of a 2D canvas context the painter uses (a test can count the calls). */
@@ -24,6 +25,7 @@ export type InkPaintContext = Pick<
   | 'save'
   | 'restore'
   | 'setTransform'
+  | 'setLineDash'
   | 'clearRect'
   | 'fillStyle'
   | 'strokeStyle'
@@ -84,8 +86,8 @@ export function paintInkItem(ctx: InkPaintContext, view: InkPaintView, item: Ink
   ctx.beginPath()
   const dot = dotAt(item.points)
   let outline = item.outline
-  if (!outline && item.tool === 'fountain' && item.widths && isInkEngineReady()) {
-    outline = inkOutlineFromWidths(item.points, item.widths, item.width)
+  if (!outline && isVaryingPen(item.tool) && item.widths && isInkEngineReady()) {
+    outline = inkOutlineFromWidths(item.points, item.widths, item.width, item.tool)
   }
   if (outline && outline.length >= 6) {
     trace(ctx, view, outline, true)
@@ -103,6 +105,7 @@ export function paintInkItem(ctx: InkPaintContext, view: InkPaintView, item: Ink
     ctx.lineWidth = px
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
+    if (item.tool === 'dashed') ctx.setLineDash([px * DASHED_PEN.on, px * DASHED_PEN.off])
     ctx.stroke()
   }
   if (item.label && item.points.length >= 4) {

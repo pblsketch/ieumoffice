@@ -563,6 +563,9 @@ export class VoicePhone {
         this.files.delete(build)
         return null
       }
+      case 'mobile_voice_build_drop':
+        this.files.delete(args.build as string)
+        return null
       case 'mobile_voice_note_pick': {
         if (this.place === null) return null
         const name = args.name as string

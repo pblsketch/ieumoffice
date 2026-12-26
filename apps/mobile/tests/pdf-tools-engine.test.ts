@@ -962,6 +962,9 @@ describe('imports', () => {
     '../../editors/sheets/pdf/fonts',
   ]
 
+  /** "change to another format" on packages/pdf2docx, loaded when it is asked for (core.ts only) */
+  const CONVERSIONS = ['../convert/office', '../convert/pictures', '../convert/text']
+
   it('takes only pdf-ops, pdf-lib, PDFium, qpdf, jszip and its own files, never the PC apps', () => {
     const files = engineFiles()
     expect(files.length).toBeGreaterThan(5)
@@ -978,6 +981,7 @@ describe('imports', () => {
           /apps[\\/](pdf[\\/]src[\\/]main|shell)|^electron$|^node:/,
         )
         if (path.endsWith('assets.ts') && OWN_FONT.includes(spec)) continue
+        if (path.endsWith('core.ts') && CONVERSIONS.includes(spec)) continue
         if (spec.startsWith('.')) {
           const target = resolve(dirname(path), spec)
           expect(

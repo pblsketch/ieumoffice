@@ -33,9 +33,7 @@ export const ko = {
   pdfInkPagesReading: '여백을 살피는 중',
   pdfInkPagesNoteAdd: '다음에 노트 쪽 넣기',
   pdfInkPagesPaper: '종이',
-  pdfInkPagesPaperBlank: '빈칸',
+  pdfInkPagesPaperBlank: '빈 종이',
   pdfInkPagesPaperLined: '줄',
   pdfInkPagesPaperGrid: '모눈',
-  pdfInkPagesNoteWhere: '{n}쪽 다음에 같은 크기로 한 쪽 넣습니다.',
-  pdfInkPagesNoteInsert: '넣기',
 } as const satisfies Record<keyof typeof zh, string>

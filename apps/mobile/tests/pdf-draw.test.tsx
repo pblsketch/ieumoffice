@@ -143,6 +143,7 @@ function session(over: Partial<MobileDocSession> = {}): MobileDocSession {
 function fakeHost(fileBytes: Uint8Array) {
   const saved: Uint8Array[] = []
   const toasts: string[] = []
+  const dismissed: (string | undefined)[] = []
   const client = {
     getAppPrefs: async () => ({
       lang: 'ko',
@@ -164,13 +165,14 @@ function fakeHost(fileBytes: Uint8Array) {
     updateSession: () => {},
     setNotice: () => {},
     showToast: (input) => toasts.push(typeof input === 'string' ? input : input.message),
+    dismissToast: (id) => dismissed.push(id),
     contentChanged: () => {},
     refreshHome: async () => {},
     openSession: async () => {},
     translate: (key, params) => translateMobile('ko', key, params),
     windowClass: () => 'compact',
   }
-  return { host, saved, toasts }
+  return { host, saved, toasts, dismissed }
 }
 
 const opened: PdfOpenedDocument[] = []
@@ -704,13 +706,16 @@ describe('drawing in the editor', () => {
         'pdf-tool-eraser',
         'pdf-tool-lasso',
         'pdf-tool-textbox',
+        'pdf-tool-picture',
+        'pdf-tool-tape',
         'pdf-tool-sign',
         'pdf-ink-shapes',
         'pdf-ink-zoom',
+        'pdf-ink-record',
         'pdf-ink-more',
       ])
-      // three groups set apart (pens and pen menu / highlighters, eraser, lasso / text box,
-      // sign, shapes, zoom), [⋯] kept at the end
+      // five groups set apart (pens and pen menu / highlighters, eraser, lasso / text box,
+      // picture, tape / sign, shapes, zoom / record), [⋯] kept at the end
       const groups: string[][] = [[]]
       for (const el of bar.querySelector('.ds-edit-bar-scroll')!.children) {
         if (el.classList.contains('ds-edit-bar-separator')) groups.push([])
@@ -725,7 +730,9 @@ describe('drawing in the editor', () => {
           'pdf-ink-pen-menu',
         ],
         ['pdf-tool-handHighlighter', 'pdf-tool-highlighter', 'pdf-tool-eraser', 'pdf-tool-lasso'],
-        ['pdf-tool-textbox', 'pdf-tool-sign', 'pdf-ink-shapes', 'pdf-ink-zoom'],
+        ['pdf-tool-textbox', 'pdf-tool-picture', 'pdf-tool-tape'],
+        ['pdf-tool-sign', 'pdf-ink-shapes', 'pdf-ink-zoom'],
+        ['pdf-ink-record'],
       ])
       expect(q('pdf-ink-more')!.parentElement).toBe(bar)
       expect(q('pdf-ink-expand')).toBeNull()
@@ -780,8 +787,10 @@ describe('drawing in the editor', () => {
     // first press: the pen draws the last shape (first: a rectangle), the slot steps back
     expect(shapes.querySelector('[data-picture="shapes-rect"]')).not.toBeNull()
     click('[data-testid="pdf-ink-shapes"]')
-    reach('pdf-ink-shapes')
+    // on, it stands in the base row while the others are folded
+    expect(q('pdf-ink-extra-row')).toBeNull()
     expect(q('pdf-ink-shapes')!.getAttribute('aria-pressed')).toBe('true')
+    reach('pdf-ink-preset-2')
     expect(q('pdf-ink-preset-2')!.getAttribute('aria-pressed')).toBe('false')
     expect(q('pdf-ink-shapes-window')).toBeNull()
     stroke(layerOf(host)!, 1, 'pen', [
@@ -1080,6 +1089,22 @@ describe('drawing in the editor', () => {
     const nextHost = mountWorkspace(next.doc)
     pressPen(nextHost)
     expect(next.fake.toasts.filter((m) => m === hint)).toHaveLength(0)
+  })
+
+  it('takes that notice down while a window of the bar is open', async () => {
+    const { doc, fake } = await startDoc()
+    const host = mountWorkspace(doc)
+    const hint = tr('pdfDrawFirstHint')
+    const said = () => fake.toasts.filter((m) => m === hint).length
+    pressPen(host)
+    expect(said()).toBe(1)
+    reach('pdf-ink-pen-menu')
+    click('[data-testid="pdf-ink-pen-menu"]')
+    expect(fake.dismissed).toEqual(['pdfPenFirstHint'])
+    expect(said()).toBe(1)
+    act(() => window.history.back())
+    await settle()
+    expect(said()).toBe(2)
   })
 
   it('draws with a finger before any pen, then only the pen draws until the switch is on', async () => {
@@ -1498,16 +1523,19 @@ describe('handwriting bar', () => {
     const extra = q('pdf-ink-extra-row')!
     // the same dock grows: the fold-out rows sit right above the base row
     expect(extra.closest('[data-testid="pdf-ink-dock"]')).toBe(q('pdf-ink-dock'))
-    // 390px: [Text box] moved out of the base row, nine entries in two even rows
+    // 390px: [Text box] moved out of the base row to what goes onto the page
     expect(rowIds(extra)).toEqual([
       'pdf-tool-textbox',
+      'pdf-tool-picture',
+      'pdf-tool-tape',
+      'pdf-ink-record',
+      'pdf-tool-highlighter',
+      'pdf-tool-sign',
+    ])
+    expect(rowIds(q('pdf-ink-extra-row-1')!)).toEqual([
       'pdf-ink-preset-2',
       'pdf-ink-preset-3',
       'pdf-ink-pen-menu',
-      'pdf-tool-highlighter',
-    ])
-    expect(rowIds(q('pdf-ink-extra-row-1')!)).toEqual([
-      'pdf-tool-sign',
       'pdf-ink-shapes',
       'pdf-ink-zoom',
       'pdf-ink-more',
@@ -1542,22 +1570,22 @@ describe('handwriting bar', () => {
       360: {
         base: ['preset-0', 'preset-1', 'handHighlighter', 'eraser', 'lasso'],
         extra: [
-          ['textbox', 'preset-2', 'preset-3', 'penMenu', 'highlighter'],
-          ['sign', 'shapes', 'zoom', 'more'],
+          ['textbox', 'picture', 'tape', 'highlighter', 'sign'],
+          ['preset-2', 'preset-3', 'penMenu', 'shapes', 'zoom', 'more'],
         ],
       },
       390: {
         base: ['preset-0', 'preset-1', 'handHighlighter', 'eraser', 'lasso'],
         extra: [
-          ['textbox', 'preset-2', 'preset-3', 'penMenu', 'highlighter'],
-          ['sign', 'shapes', 'zoom', 'more'],
+          ['textbox', 'picture', 'tape', 'highlighter', 'sign'],
+          ['preset-2', 'preset-3', 'penMenu', 'shapes', 'zoom', 'more'],
         ],
       },
       412: {
         base: ['preset-0', 'preset-1', 'handHighlighter', 'eraser', 'lasso', 'textbox'],
         extra: [
-          ['preset-2', 'preset-3', 'penMenu', 'highlighter'],
-          ['sign', 'shapes', 'zoom', 'more'],
+          ['picture', 'tape', 'highlighter', 'sign'],
+          ['preset-2', 'preset-3', 'penMenu', 'shapes', 'zoom', 'more'],
         ],
       },
     } as const
@@ -1616,6 +1644,8 @@ describe('handwriting bar', () => {
           'pdf-tool-eraser',
           'pdf-tool-lasso',
           'pdf-tool-textbox',
+          'pdf-tool-picture',
+          'pdf-tool-tape',
           'pdf-tool-sign',
           'pdf-ink-shapes',
           'pdf-ink-zoom',

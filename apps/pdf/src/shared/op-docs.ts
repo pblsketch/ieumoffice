@@ -49,6 +49,16 @@ export const OP_DOCS: Record<string, OpDoc> = {
     group: 'annotate',
     aiCallable: false,
   },
+  placeSavedPicture: {
+    sig: '{annot:{pageIndex,objNum,type:"stamp",rect},box:[x1,y1,x2,y2],angle} — place a picture this app saved anew: its box before turning and the turn in degrees counter-clockwise; the last place counts',
+    group: 'annotate',
+    aiCallable: false,
+  },
+  patchPicture: {
+    sig: '{id,patch:{box?,angle?,image?,format?}} — change a pending picture: its place, or the picture (base64) after a crop',
+    group: 'annotate',
+    aiCallable: false,
+  },
   clearSavedAnnotMove: {
     sig: '{annot:{pageIndex,objNum,type,rect}} — drop the pending in-place move of a saved annotation',
     group: 'annotate',
@@ -60,7 +70,7 @@ export const OP_DOCS: Record<string, OpDoc> = {
     aiCallable: false,
   },
   addDrawing: {
-    sig: '{drawing:{kind:"ink"|"rect"|"ellipse"|"line"|"arrow"|"polygon"|"caret"|"image"|"note"|"freetext",pageIndex,…},formWidgetId?} — geometry payload; use add_note for comments',
+    sig: '{drawing:{kind:"ink"|"rect"|"ellipse"|"line"|"arrow"|"polygon"|"caret"|"image"|"note"|"freetext"|"tape"|"picture",pageIndex,…},formWidgetId?} — geometry payload; use add_note for comments',
     group: 'annotate',
     aiCallable: false,
   },
@@ -182,7 +192,7 @@ export const OP_DOCS: Record<string, OpDoc> = {
 
   // ── page ──────────────────────────────────────────────────────────────
   insertBlankPage: {
-    sig: '{after:pageIndex|null,pageIndex,width,height,paper?:"blank"|"lined"|"grid"} — add a blank page after `after` (null = first); pageIndex must be the next page index; paper makes it a note page; use insert_blank_page',
+    sig: '{after:pageIndex|null,pageIndex,width,height,paper?:"blank"|"lined"|"grid"|"dots"|"cornell"|"staff"|"checklist"|"week",paperStyle?:{spacing?:"narrow"|"wide",tone?:"cream"}} — add a blank page after `after` (null = first); pageIndex must be the next page index; paper makes it a note page; use insert_blank_page',
     group: 'page',
     aiCallable: false,
   },
@@ -223,6 +233,41 @@ export const OP_DOCS: Record<string, OpDoc> = {
   setMetadata: {
     sig: '{metadata:{title?,author?,subject?,keywords?}|null} — empty string clears a field',
     group: 'document',
+  },
+  setOutline: {
+    sig: "{outline:[{title,pageIndex,top?,children?},…]|null} — write the table of contents anew (bookmarks on pages left out); null goes back to the file's",
+    group: 'document',
+    aiCallable: false,
+  },
+  addBookmark: {
+    sig: '{title,pageIndex,top?} — put a bookmark on a page',
+    group: 'document',
+    aiCallable: false,
+  },
+  removeBookmark: {
+    sig: '{id}|{saved:{index,title}} — take away a pending bookmark, or one in the file',
+    group: 'document',
+    aiCallable: false,
+  },
+  renameBookmark: {
+    sig: '{id,title}|{saved:{index,title},title} — give a bookmark another title',
+    group: 'document',
+    aiCallable: false,
+  },
+  addRecording: {
+    sig: '{recording:{id,name,createdMs,durationMs,fileName,mime,bytes}} — keep a sound recording made in this session in the document',
+    group: 'document',
+    aiCallable: false,
+  },
+  removeRecording: {
+    sig: '{id} — take a recording out of the document',
+    group: 'document',
+    aiCallable: false,
+  },
+  renameRecording: {
+    sig: '{id,name} — give a recording another name',
+    group: 'document',
+    aiCallable: false,
   },
 }
 

@@ -11,6 +11,7 @@ import {
   initInkEngine,
   isInkEngineReady,
   lassoSelect,
+  outlineFromWidths,
   planGroups,
   recognizeShape,
   simplifyIndices,
@@ -112,9 +113,25 @@ describe('ink engine', () => {
     expect(Array.from(even.widths)).toEqual([4, 4, 4])
     const marker = strokeOutline(points, { width: 10, tool: 'highlighter' })
     expect(Math.min(...marker.polygon.filter((_, i) => i % 2 === 0))).toBe(0)
-    expect(() => strokeOutline(points, { width: 4, tool: 'brush' as never })).toThrow(
+    expect(() => strokeOutline(points, { width: 4, tool: 'crayon' as never })).toThrow(
       expect.objectContaining({ code: 'bad_input' }),
     )
+  })
+
+  it('outlines a brush, finished or still writing, and a saved one from its widths', () => {
+    const points = Array.from({ length: 41 }, (_, i) => [i, 0, 0.5]).flat()
+    const pen = { width: 4, tool: 'brush' as const }
+    const done = strokeOutline(points, pen)
+    expect(done.widths[0]).toBeLessThan(done.widths[20] * 0.6)
+    expect(done.widths[40]).toBeLessThan(done.widths[20] / 4)
+    const writing = strokeOutline(points, { ...pen, finished: false })
+    expect(writing.widths[40]).toBe(writing.widths[20])
+    const xy = points.filter((_, i) => i % 3 !== 2)
+    expect(outlineFromWidths(xy, done.widths)).toEqual(done.polygon)
+    expect(outlineFromWidths(xy, [])).toHaveLength(0)
+    // a dashed pen is outlined as a ballpoint
+    const ball = strokeOutline(points, { width: 4, tool: 'ballpoint' })
+    expect(strokeOutline(points, { width: 4, tool: 'dashed' })).toEqual(ball)
   })
 
   it('simplifies with a stride', () => {
@@ -129,7 +146,7 @@ describe('ink engine', () => {
     const ends = [0, 0, 0.1, 40, 0, 0.1]
     expect(simplifyStroke(points, { ...fountain, usePressure: false })).toEqual(ends)
     expect(simplifyStroke(points, { width: 2, tool: 'ballpoint' })).toEqual(ends)
-    expect(() => simplifyStroke(points, { width: 2, tool: 'brush' as never })).toThrow(
+    expect(() => simplifyStroke(points, { width: 2, tool: 'crayon' as never })).toThrow(
       InkEngineError,
     )
   })

@@ -12,6 +12,7 @@ import init, {
   wasm_erase_parts,
   wasm_hit_targets,
   wasm_lasso_select,
+  wasm_outline_from_widths,
   wasm_plan_groups,
   wasm_recognize_shape,
   wasm_simplify_indices,
@@ -141,18 +142,34 @@ export function smoothStroke(
 
 /**
  * The filled outline of a stroke `[x, y, pressure, …]` and the width at each point. Pressure
- * counts only for the fountain pen with `usePressure` (input that reports pressure).
+ * counts only for the fountain pen and the brush with `usePressure` (input that reports
+ * pressure). `finished: false` while the pen is still down: the brush does not run thin there.
  */
 export function strokeOutline(
   points: Points,
-  { width, tool, usePressure = true }: { width: number; tool: InkTool; usePressure?: boolean },
+  {
+    width,
+    tool,
+    usePressure = true,
+    finished = true,
+  }: { width: number; tool: InkTool; usePressure?: boolean; finished?: boolean },
 ): StrokeOutline {
-  const outline = guarded(() => wasm_stroke_outline(floats(points), width, tool, usePressure))
+  const outline = guarded(() =>
+    wasm_stroke_outline(floats(points), width, tool, usePressure, finished),
+  )
   try {
     return { polygon: outline.polygon(), widths: outline.widths() }
   } finally {
     outline.free()
   }
+}
+
+/**
+ * The outline polygon, with round ends, of a stroke `[x, y, …]` whose width at each point is
+ * known: a saved one, or what an eraser left of it.
+ */
+export function outlineFromWidths(points: Points, widths: Points): Float64Array {
+  return wasm_outline_from_widths(floats(points), floats(widths))
 }
 
 /**

@@ -38,6 +38,4 @@ export const fr = {
   pdfInkPagesPaperBlank: 'Vierge',
   pdfInkPagesPaperLined: 'Lignée',
   pdfInkPagesPaperGrid: 'Quadrillée',
-  pdfInkPagesNoteWhere: 'Insère une page de même taille après la page {n}.',
-  pdfInkPagesNoteInsert: 'Insérer',
 } as const satisfies Record<keyof typeof zh, string>

@@ -4,7 +4,7 @@ export const ko = {
   pdfInkBar: '필기 도구',
   pdfInkPreset: '펜 {n}',
   pdfInkPresetLabel: '펜 {n}: {kind}, {color}, {width}',
-  pdfInkPresetHint: '바꾸면 이 칸에 저장됩니다',
+  pdfInkPresetHint: '바꾸면 이 칸에 기억합니다',
   pdfInkKind: '종류',
   pdfInkFountain: '만년필',
   pdfInkBallpoint: '볼펜',
