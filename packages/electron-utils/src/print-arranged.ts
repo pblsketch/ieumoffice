@@ -618,6 +618,8 @@ export interface PrintLayoutIpcHandlers<E = unknown> {
   ipcMain: PrintLayoutIpcMain
   /** the editor's print job PDF for this request: its range, selection and own layout applied */
   buildJobPdf(event: PrintLayoutInvokeEvent, editor: E | undefined): Promise<Uint8Array>
+  /** the same PDF for a job that goes to a printer, when the editor draws it differently there */
+  buildPrinterPdf?(event: PrintLayoutInvokeEvent, editor: E | undefined): Promise<Uint8Array>
   /**
    * The pages of a job no option rearranges, written into `dir` as the editor draws them.
    * With it such a job prints its text as text; without it, or with null for a job it
@@ -974,7 +976,9 @@ export function registerPrintLayoutIpc<E = unknown>(
         if (printed) return printed
         signal.throwIfAborted()
       }
-      const jobPdf = await handlers.buildJobPdf(event, req.editor as E | undefined)
+      const editor = req.editor as E | undefined
+      const jobPdf = await (handlers.buildPrinterPdf?.(event, editor) ??
+        handlers.buildJobPdf(event, editor))
       signal.throwIfAborted()
       return printArranged({
         ...common,

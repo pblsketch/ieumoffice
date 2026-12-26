@@ -65,7 +65,7 @@ vi.mock('@genoffice/file-parse', () => ({
 }))
 
 import { createHwpView } from '../src/main/hwp-main'
-import { printableHtml } from '../src/main/print-document'
+import { printableHtml, printJobToPdf, printJobToPrinter } from '../src/main/print-document'
 import type { PrintWindow } from '../src/main/print-document'
 import { hwpJobPdf, registerHwpPrintLayout } from '../src/main/print-layout'
 import type { PrintJob } from '../src/shared/ipc'
@@ -328,6 +328,52 @@ describe('the Hangul print layout channels', () => {
     expect(pick).toHaveBeenLastCalledWith(event)
     expect(runner.requests.map((r) => r.kind)).toEqual(['pdf'])
     expect([...readFileSync(target)]).toEqual([1, 2, 3])
+  })
+
+  it('draw table borders as filled bars for a printer only, never in a saved PDF', async () => {
+    const border = '<line x1="10" y1="20" x2="110" y2="20" stroke="#000000" stroke-width="0.48"/>'
+    const job: PrintJob = {
+      mode: 'pdf',
+      pages: [{ svg: `<svg>${border}</svg>`, width: 793.7, height: 1122.5 }],
+      images: [],
+    }
+    const ipc = new FakeIpcMain()
+    const wins: JobWindow[] = []
+    const plain = new FacesWindow()
+    registerHwpPrintLayout({
+      ipcMain: ipc,
+      createJobWindow: () => {
+        wins.push(new JobWindow())
+        return wins.at(-1) as unknown as PrintWindow
+      },
+      createPrintWindow: () => plain,
+      pickSavePath: async () => join(dir, 'out.pdf'),
+      runner: fakeRunner(),
+      platform: 'win32',
+    })
+    const reversed = { options: options((o) => (o.reverse = true)), editor: job }
+    await ipc.invoke('hwp:print-layout-print', event, reversed)
+    await ipc.invoke('hwp:print-layout-save', event, reversed)
+    await ipc.invoke('hwp:print-layout-preview', event, reversed)
+    expect(wins.map((w) => w.html!.includes(border))).toEqual([false, true, true])
+    expect(wins[0]!.html).toContain('<rect x="10" y="19.76" width="100" height="0.48"')
+
+    await ipc.invoke('hwp:print-layout-print', event, {
+      options: createDefaultOptions(),
+      editor: job,
+      job: { deviceName: '' },
+    })
+    expect(plain.html).not.toContain('<line ')
+
+    const saved = new JobWindow()
+    await printJobToPdf(job, () => saved as unknown as PrintWindow)
+    expect(saved.html).toContain(border)
+    const sent = Object.assign(new JobWindow(), {})
+    Object.assign(sent.webContents, {
+      print: (_options: unknown, done: (ok: boolean, reason: string) => void) => done(true, ''),
+    })
+    await printJobToPrinter(job, () => sent as unknown as PrintWindow)
+    expect(sent.html).not.toContain('<line ')
   })
 
   it('refuse a request whose pages are not a print job', async () => {
