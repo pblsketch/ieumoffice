@@ -96,12 +96,20 @@ export const zhTW = {
   printer: '印表機',
   defaultPrinter: '預設印表機',
   systemDialog: '系統列印對話方塊…',
+  printerPreferences: '印表機設定…',
+  printerPreferencesHint:
+    '裝訂、紙匣等印表機本身的功能在這裡選擇。變更會儲存下來，從其他程式列印時也會套用。',
+  printerPreferencesOnce: '只用於這次列印時，請使用系統列印對話方塊',
+  printerPreferencesSystemHint:
+    '裝訂、紙匣等印表機功能，請在按下列印後開啟的對話方塊中，從印表機設定選擇。',
+  printerPreferencesFailed: '無法開啟印表機設定。',
   copies: '份數',
   collate: '逐份列印',
   duplex: '雙面列印',
   duplexOff: '單面',
   duplexLong: '雙面（長邊翻頁）',
   duplexShort: '雙面（短邊翻頁）',
+  duplexPrinter: '依印表機設定',
   duplexHintPortraitLong: '像書一樣向側面翻頁。',
   duplexHintPortraitShort: '像月曆一樣向上翻頁。',
   duplexHintLandscapeLong:

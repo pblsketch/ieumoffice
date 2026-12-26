@@ -987,6 +987,7 @@ export function PrintPreview({
           faceSizes={faceSizes}
           grayscale={layout.grayscale}
           disabled={printing}
+          onOpenPrinterPreferences={printLayout.openPrinterPreferences}
         />
         <fieldset className="gs-pl-group">
           <legend className="gs-pl-legend">{printLayoutText(lang, 'rangeLabel')}</legend>

@@ -55,6 +55,7 @@ Soubor ▸ Tisk (⌘P/ctrl+P) otevře okno tisku s živým náhledem v každém 
 - **Vodoznak, záhlaví/zápatí, šedotisk a rozlišení**: přidejte textový či obrázkový vodoznak a 6 polí záhlaví a zápatí (název, datum, číslo stránky nebo vlastní text) pouze pro tisk, bez úpravy dokumentu. Stupně šedi a rozlišení (Automaticky, 150, 300 nebo 600 dpi) řídí kvalitu rastru.
 - **Rozsahy stránek a výběr**: Docs a Markdown nově zalomí vybraný text od 1. strany; Slides tiskne zvolené snímky; PDF vybrané stránky; Hangul podporuje Vše, Aktuální stránku i Vlastní rozsah; Sheets tiskne aktivní listy, sešit nebo výběr.
 - **Systémový dialog tisku**: u brožury zapněte oboustranný tisk s překlápěním po krátké hraně a ponechte rozsah i počet stránek na list v systémovém okně beze změny.
+- **Sešívání, zásobníky a další funkce tiskárny (Windows)**: **Nastavení tiskárny** v okně tisku otevře nastavení vybrané tiskárny. Změny se uloží a platí i při tisku z jiných programů. Jen pro jeden tisk vyberte funkci v systémovém dialogu tisku. Je-li oboustranný tisk nastaven na **Podle nastavení tiskárny**, platí nastavení samotné tiskárny.
 
 PDF se tisknou v aktuálním pořadí a natočení stránek.
 

@@ -98,12 +98,20 @@ export const tr = {
   printer: 'Yazıcı',
   defaultPrinter: 'Varsayılan yazıcı',
   systemDialog: 'Sistem yazdırma iletişim kutusu…',
+  printerPreferences: 'Yazıcı ayarları…',
+  printerPreferencesHint:
+    'Zımbalama, tepsiler ve bu yazıcının diğer özelliklerini buradan seçin. Değişiklikler kaydedilir ve başka programlardan yazdırırken de geçerli olur.',
+  printerPreferencesOnce: 'Yalnızca bu yazdırma için sistem yazdırma iletişim kutusunu kullan',
+  printerPreferencesSystemHint:
+    'Zımbalama, tepsiler ve diğer özellikleri, yazdırırken açılan iletişim kutusundaki yazıcı ayarlarından seçin.',
+  printerPreferencesFailed: 'Yazıcı ayarları açılamadı.',
   copies: 'Kopya sayısı',
   collate: 'Sırala',
   duplex: 'Çift taraflı',
   duplexOff: 'Kapalı',
   duplexLong: 'Uzun kenardan çevir',
   duplexShort: 'Kısa kenardan çevir',
+  duplexPrinter: 'Yazıcı ayarına uy',
   duplexHintPortraitLong: 'Sayfalar bir kitap gibi yana çevrilir.',
   duplexHintPortraitShort: 'Sayfalar bir duvar takvimi gibi yukarı çevrilir.',
   duplexHintLandscapeLong:

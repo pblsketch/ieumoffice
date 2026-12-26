@@ -99,12 +99,20 @@ export const fr = {
   printer: 'Imprimante',
   defaultPrinter: 'Imprimante par défaut',
   systemDialog: 'Boîte de dialogue d’impression système…',
+  printerPreferences: 'Paramètres de l’imprimante…',
+  printerPreferencesHint:
+    'Choisissez ici l’agrafage, les bacs et les autres fonctions de cette imprimante. Vos modifications sont enregistrées et s’appliquent aussi aux impressions depuis d’autres programmes.',
+  printerPreferencesOnce: 'Pour cette impression seulement, utiliser la boîte de dialogue système',
+  printerPreferencesSystemHint:
+    'L’agrafage, les bacs et les autres fonctions se choisissent dans les paramètres de l’imprimante de la boîte de dialogue qui s’ouvre à l’impression.',
+  printerPreferencesFailed: 'Impossible d’ouvrir les paramètres de l’imprimante.',
   copies: 'Copies',
   collate: 'Assembler',
   duplex: 'Recto verso',
   duplexOff: 'Désactivé',
   duplexLong: 'Retourner sur le bord long',
   duplexShort: 'Retourner sur le bord court',
+  duplexPrinter: 'Selon l’imprimante',
   duplexHintPortraitLong: 'Les pages se tournent sur le côté, comme un livre.',
   duplexHintPortraitShort: 'Les pages se tournent vers le haut, comme un calendrier mural.',
   duplexHintLandscapeLong:

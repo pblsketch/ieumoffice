@@ -7,6 +7,7 @@ export {
   effectiveCollate,
   forcedDuplex,
   isCollateLocked,
+  jobDuplex,
   labelCellsOf,
   labelPresetText,
   layoutSchematic,
@@ -20,6 +21,7 @@ export {
   showsLivePrintPreview,
   takesNewPrintRoute,
   type DuplexCoupling,
+  type PrintJobDuplex,
   type PrintLayoutCapabilities,
   type PrintLayoutDuplex,
   type PrintLayoutProgress,
@@ -48,6 +50,11 @@ export {
 } from './hooks'
 export { buildOverlayBundle, type OverlayBundle, type OverlayPlacement } from './overlay-render'
 export { PrintJobFields, type PrintJobFieldsProps } from './PrintJobFields'
+export {
+  PrinterPreferences,
+  type OpenPrinterPreferences,
+  type PrinterPreferencesProps,
+} from './PrinterPreferences'
 export {
   LivePrintPreview,
   type LivePreviewBatchResult,

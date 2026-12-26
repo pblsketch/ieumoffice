@@ -153,6 +153,31 @@ describe('sheets Print dialog with the layout panel', () => {
     expect(print.mock.calls[0]![1]).toMatchObject({ duplex: 'longEdge' })
   })
 
+  it('leaves duplex to the printer when asked, and opens that printer’s settings', async () => {
+    const openPrinterPreferences = vi.fn().mockResolvedValue({ ok: true })
+    Object.assign(window.desktopApi.printLayout, { openPrinterPreferences })
+    const { host, print } = spiedHost()
+    await open(host)
+    await act(async () => $<HTMLButtonElement>('[data-print="printer-preferences"]')!.click())
+    expect(openPrinterPreferences).toHaveBeenCalledWith('')
+    const duplex = $<HTMLSelectElement>('select[data-print="duplex"]')!
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(
+        duplex,
+        'printer',
+      )
+      duplex.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    clickPrint()
+    await settle(0)
+    expect(print.mock.calls[0]![1]).toStrictEqual({
+      deviceName: '',
+      copies: 1,
+      collate: true,
+      pages: null,
+    })
+  })
+
   it('a rearranging option locks collate on, swaps in the diagram and prints arranged', async () => {
     const { host, print, printArranged } = spiedHost()
     await open(host)

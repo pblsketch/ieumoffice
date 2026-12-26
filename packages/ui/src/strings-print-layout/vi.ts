@@ -97,12 +97,20 @@ export const vi = {
   printer: 'Máy in',
   defaultPrinter: 'Máy in mặc định',
   systemDialog: 'Hộp thoại in của hệ thống…',
+  printerPreferences: 'Cài đặt máy in…',
+  printerPreferencesHint:
+    'Chọn dập ghim, khay giấy và các tính năng khác của máy in này tại đây. Thay đổi được lưu lại và cũng áp dụng khi in từ chương trình khác.',
+  printerPreferencesOnce: 'Chỉ cho lần in này, dùng hộp thoại in của hệ thống',
+  printerPreferencesSystemHint:
+    'Chọn dập ghim, khay giấy và các tính năng khác trong phần cài đặt máy in của hộp thoại mở ra khi in.',
+  printerPreferencesFailed: 'Không mở được cài đặt máy in.',
   copies: 'Số bản',
   collate: 'Sắp xếp theo bộ',
   duplex: 'In hai mặt',
   duplexOff: 'Tắt',
   duplexLong: 'Lật theo cạnh dài',
   duplexShort: 'Lật theo cạnh ngắn',
+  duplexPrinter: 'Theo cài đặt máy in',
   duplexHintPortraitLong: 'Lật trang sang bên, như sách.',
   duplexHintPortraitShort: 'Lật trang lên trên, như lịch treo tường.',
   duplexHintLandscapeLong:

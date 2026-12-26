@@ -97,12 +97,20 @@ export const th = {
   printer: 'เครื่องพิมพ์',
   defaultPrinter: 'เครื่องพิมพ์เริ่มต้น',
   systemDialog: 'กล่องโต้ตอบการพิมพ์ของระบบ…',
+  printerPreferences: 'การตั้งค่าเครื่องพิมพ์…',
+  printerPreferencesHint:
+    'เลือกการเย็บเล่ม ถาดกระดาษ และความสามารถอื่นของเครื่องพิมพ์นี้ได้ที่นี่ ค่าที่เปลี่ยนจะถูกบันทึกและใช้เมื่อพิมพ์จากโปรแกรมอื่นด้วย',
+  printerPreferencesOnce: 'หากใช้เฉพาะการพิมพ์ครั้งนี้ ให้เลือกในกล่องโต้ตอบการพิมพ์ของระบบ',
+  printerPreferencesSystemHint:
+    'เลือกการเย็บเล่ม ถาดกระดาษ และความสามารถอื่นได้ในการตั้งค่าเครื่องพิมพ์ของกล่องโต้ตอบที่เปิดขึ้นเมื่อสั่งพิมพ์',
+  printerPreferencesFailed: 'เปิดการตั้งค่าเครื่องพิมพ์ไม่ได้',
   copies: 'จำนวนชุด',
   collate: 'เรียงชุด',
   duplex: 'พิมพ์สองหน้า',
   duplexOff: 'ปิด',
   duplexLong: 'พลิกด้านยาว',
   duplexShort: 'พลิกด้านสั้น',
+  duplexPrinter: 'ตามการตั้งค่าเครื่องพิมพ์',
   duplexHintPortraitLong: 'พลิกหน้าไปด้านข้างเหมือนหนังสือ',
   duplexHintPortraitShort: 'พลิกหน้าขึ้นด้านบนเหมือนปฏิทินแขวน',
   duplexHintLandscapeLong:

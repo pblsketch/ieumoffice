@@ -97,12 +97,20 @@ export const hi = {
   printer: 'प्रिंटर',
   defaultPrinter: 'डिफ़ॉल्ट प्रिंटर',
   systemDialog: 'सिस्टम प्रिंट संवाद…',
+  printerPreferences: 'प्रिंटर सेटिंग…',
+  printerPreferencesHint:
+    'स्टेपल, ट्रे और इस प्रिंटर की दूसरी सुविधाएँ यहाँ चुनें। बदलाव सहेजे जाते हैं और दूसरे प्रोग्राम से प्रिंट करने पर भी लागू होते हैं।',
+  printerPreferencesOnce: 'केवल इस प्रिंट के लिए सिस्टम प्रिंट संवाद का उपयोग करें',
+  printerPreferencesSystemHint:
+    'स्टेपल, ट्रे और दूसरी सुविधाएँ प्रिंट करने पर खुलने वाले संवाद की प्रिंटर सेटिंग में चुनें।',
+  printerPreferencesFailed: 'प्रिंटर सेटिंग नहीं खुल सकी।',
   copies: 'प्रतियाँ',
   collate: 'क्रमबद्ध करें',
   duplex: 'दो तरफ़ा',
   duplexOff: 'बंद',
   duplexLong: 'लंबे किनारे पर पलटें',
   duplexShort: 'छोटे किनारे पर पलटें',
+  duplexPrinter: 'प्रिंटर सेटिंग के अनुसार',
   duplexHintPortraitLong: 'पन्ने किताब की तरह बगल में पलटते हैं।',
   duplexHintPortraitShort: 'पन्ने दीवार कैलेंडर की तरह ऊपर पलटते हैं।',
   duplexHintLandscapeLong:

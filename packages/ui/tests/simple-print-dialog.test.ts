@@ -89,6 +89,50 @@ describe('SimplePrintDialog', () => {
     })
   })
 
+  it('sends no duplex value when the printer’s own setting decides', () => {
+    const props = mount()
+    selectValue($<HTMLSelectElement>('select[data-print="duplex"]')!, 'printer')
+    expect($('[data-print="duplex-hint"]')).toBeNull()
+    click($('button[data-pl="print"]'))
+    const { duplex: _duplex, ...job } = DEFAULT_JOB
+    expect(vi.mocked(props.onPrint).mock.calls[0]![2]).toStrictEqual(job)
+  })
+
+  it('opens the settings of the chosen printer and leads to the system dialog', async () => {
+    const onOpenPrinterPreferences = vi
+      .fn<NonNullable<SimplePrintDialogProps['onOpenPrinterPreferences']>>()
+      .mockResolvedValue({ ok: true })
+    mount({
+      onOpenPrinterPreferences,
+      listPrinters: async () => [{ name: 'Office', displayName: 'Office' }],
+    })
+    await act(async () => undefined)
+    const dest = $<HTMLSelectElement>('select[data-print="printer"]')!
+    const button = () => $('button[data-print="printer-preferences"]')
+    await act(async () => button()!.click())
+    selectValue(dest, 'Office')
+    onOpenPrinterPreferences.mockResolvedValue({ ok: false, error: 'unknown printer' })
+    await act(async () => button()!.click())
+    expect(onOpenPrinterPreferences.mock.calls).toEqual([[''], ['Office']])
+    expect($('[data-print="printer-preferences-failed"]')).not.toBeNull()
+
+    click($('button[data-print="use-system-dialog"]'))
+    expect(dest.value).toBe(SYSTEM_DIALOG)
+    expect(button()).toBeNull()
+    expect($('[data-print="system-printer-hint"]')).not.toBeNull()
+
+    selectValue(dest, SAVE_PDF_DEST)
+    expect(button()).toBeNull()
+    expect($('[data-print="system-printer-hint"]')).toBeNull()
+  })
+
+  it('draws nothing about printer settings where the system has no such window', () => {
+    mount()
+    expect($('[data-print="printer-preferences"]')).toBeNull()
+    selectValue($<HTMLSelectElement>('select[data-print="printer"]')!, SYSTEM_DIALOG)
+    expect($('[data-print="system-printer-hint"]')).toBeNull()
+  })
+
   it('integrates Save as PDF and Save as images into the destination dropdown and updates primary button text', () => {
     const onSaveImages = vi.fn()
     const props = mount({ onSaveImages })

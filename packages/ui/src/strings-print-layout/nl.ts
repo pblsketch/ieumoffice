@@ -100,12 +100,20 @@ export const nl = {
   printer: 'Printer',
   defaultPrinter: 'Standaardprinter',
   systemDialog: 'Systeemafdrukvenster…',
+  printerPreferences: 'Printerinstellingen…',
+  printerPreferencesHint:
+    'Kies hier nieten, papierladen en andere functies van deze printer. Wijzigingen worden bewaard en gelden ook als u vanuit andere programma’s afdrukt.',
+  printerPreferencesOnce: 'Alleen voor deze afdruk: het systeemafdrukvenster gebruiken',
+  printerPreferencesSystemHint:
+    'Nieten, papierladen en andere functies kiest u in de printerinstellingen van het venster dat opent wanneer u afdrukt.',
+  printerPreferencesFailed: 'De printerinstellingen konden niet worden geopend.',
   copies: 'Exemplaren',
   collate: 'Sorteren',
   duplex: 'Dubbelzijdig',
   duplexOff: 'Uit',
   duplexLong: 'Omslaan langs lange zijde',
   duplexShort: 'Omslaan langs korte zijde',
+  duplexPrinter: 'Printerinstelling volgen',
   duplexHintPortraitLong: "De pagina's slaan opzij om, zoals een boek.",
   duplexHintPortraitShort: "De pagina's slaan naar boven om, zoals een wandkalender.",
   duplexHintLandscapeLong:

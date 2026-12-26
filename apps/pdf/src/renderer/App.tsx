@@ -16622,6 +16622,7 @@ export default function App() {
                 }
                 initialDestination={printDlgInitialDest}
                 listPrinters={listPdfPrinters}
+                onOpenPrinterPreferences={window.pdfApi?.printLayout?.openPrinterPreferences}
                 pageSizes={printPageSizes}
                 onPrint={confirmPrint}
                 onSavePdf={(pages, options, overlays) =>

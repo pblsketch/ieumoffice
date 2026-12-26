@@ -97,12 +97,20 @@ export const ru = {
   printer: 'Принтер',
   defaultPrinter: 'Принтер по умолчанию',
   systemDialog: 'Системный диалог печати…',
+  printerPreferences: 'Настройки принтера…',
+  printerPreferencesHint:
+    'Здесь выбираются скрепление, лотки и другие функции этого принтера. Изменения сохраняются и действуют при печати из других программ.',
+  printerPreferencesOnce: 'Только для этой печати — через системный диалог',
+  printerPreferencesSystemHint:
+    'Скрепление, лотки и другие функции выбираются в настройках принтера в окне, которое откроется при печати.',
+  printerPreferencesFailed: 'Не удалось открыть настройки принтера.',
   copies: 'Копии',
   collate: 'Разобрать по копиям',
   duplex: 'Двусторонняя печать',
   duplexOff: 'Выкл.',
   duplexLong: 'Переплёт по длинному краю',
   duplexShort: 'Переплёт по короткому краю',
+  duplexPrinter: 'Как в настройках принтера',
   duplexHintPortraitLong: 'Страницы листаются вбок, как книга.',
   duplexHintPortraitShort: 'Страницы листаются вверх, как настенный календарь.',
   duplexHintLandscapeLong:

@@ -4,6 +4,7 @@
 /// contextBridge as plain data; a main process that does not answer reads as
 /// a failure, never a thrown error.
 import type { LabelSpec } from '@genoffice/print-layout/plan'
+import type { PrinterPreferencesResult } from './printer-preferences'
 import {
   PRINT_LAYOUT_SHARED_CHANNELS,
   printLayoutChannels,
@@ -52,6 +53,8 @@ export interface PrintLayoutBridge<E = unknown> {
   setLabelSpec(spec: LabelSpec): Promise<LabelSpecSetResult>
   /** installed OS printers for the in-app print dialog; absent in older mocks */
   listPrinters?(): Promise<PrintLayoutPrinterInfo[]>
+  /** opens the driver's own settings window ('' = OS default printer); Windows only, absent elsewhere */
+  openPrinterPreferences?(deviceName: string): Promise<PrinterPreferencesResult>
   /** app-wide quick-print click preference: true when clicking the print icon prints immediately */
   getQuickPrintPref?(): Promise<boolean>
   setQuickPrintPref?(enabled: boolean): Promise<boolean>
@@ -114,6 +117,17 @@ export function createPrintLayoutBridge<E = unknown>(
         .invoke(PRINT_LAYOUT_SHARED_CHANNELS.listPrinters)
         .then((list: unknown) => (Array.isArray(list) ? (list as PrintLayoutPrinterInfo[]) : []))
         .catch(() => []),
+    ...(process.platform === 'win32'
+      ? {
+          openPrinterPreferences: (deviceName: string) =>
+            ipcRenderer
+              .invoke(PRINT_LAYOUT_SHARED_CHANNELS.printerPreferences, deviceName)
+              .catch((err: unknown): PrinterPreferencesResult => ({
+                ok: false,
+                error: err instanceof Error ? err.message : 'the print service did not answer',
+              })),
+        }
+      : {}),
     getQuickPrintPref: () =>
       ipcRenderer
         .invoke(PRINT_LAYOUT_SHARED_CHANNELS.quickPrintPrefGet)
