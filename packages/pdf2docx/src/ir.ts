@@ -69,6 +69,15 @@ export interface PdfChar {
   noteRef?: string
   /** link annotation covering this char: a URI, or `#_pdfpageN` for an in-document GoTo */
   href?: string
+  /** small raised or lowered text (analyze/raised.ts, Word output only): what
+   * it is, and the size of the characters beside it */
+  vertAlign?: RaisedText
+}
+
+/** A super- or subscript; Word scales it down from `basePt` by itself */
+export interface RaisedText {
+  kind: 'superscript' | 'subscript'
+  basePt: number
 }
 
 /** A run of same-styled, same-script text inside one line. */
@@ -100,6 +109,8 @@ export interface Span {
   invisible?: boolean
   /** hyperlink target — see PdfChar.href */
   href?: string
+  /** see PdfChar.vertAlign */
+  vertAlign?: RaisedText
 }
 
 export interface Line {

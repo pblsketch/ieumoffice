@@ -66,6 +66,7 @@ import {
 import { clusterUnitRows, splitIntoUnits, type LineUnit } from './units'
 import { splitTurnedRuns, turnedBlock } from './turned'
 import { detectRuleSeparatedZones } from './zones'
+import { markRaisedText } from './raised'
 
 export { analyzeChars, dedupeDoubleDrawnChars, normalizeRegionalFontArtifacts } from './chars'
 export { clusterCombiningMarks, groupIntoLines, type RawLine } from './lines'
@@ -490,7 +491,8 @@ export interface AnalyzeOptions {
   /** shared across a document's pages so an ordered list split by a page
    * break keeps its numbering (default: a fresh per-page state) */
   listSeq?: ListSeq
-  /** Word output: drawn bullets become lists (bullets.ts) */
+  /** Word output: drawn bullets become lists (bullets.ts), small raised or
+   * lowered characters super- and subscripts (raised.ts) */
   wordMarks?: boolean
 }
 
@@ -599,6 +601,8 @@ export function analyzePage(extracted: ExtractedPage, opts: AnalyzeOptions = {})
     extracted.heightPt,
   )
   if (noted.footnotes.length > 0) base.footnotes = noted.footnotes
+
+  if (opts.wordMarks) markRaisedText(noted.bodyChars, shapes.strokes)
 
   // P4 style mapping runs before table detection so table-cell text is styled
   // too; lattice grid regions are pre-solved so their borders / cell shading
