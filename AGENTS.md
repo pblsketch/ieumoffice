@@ -95,6 +95,7 @@ openoffice/
 │   ├── pptx-render/AGENTS.md      ← 슬라이드 그리기
 │   ├── xlsx-gateway/AGENTS.md     ← 엑셀 저장 경로
 │   ├── pdf2docx/AGENTS.md         ← PDF → 워드 변환
+│   ├── pdf-ops/AGENTS.md          ← PC와 모바일 공용 PDF 도구(쪽 편집·분할·압축·암호 설정)
 │   ├── pdf-structure/AGENTS.md    ← PDF 문서 나무, Markdown·EPUB 변환, AI 페이지 읽기·번역, 결과 보관소
 │   ├── html2docx/AGENTS.md        ← HTML → 워드 변환
 │   ├── xmind-engine/AGENTS.md     ← 마인드맵 파일 엔진(열기, 원본 보존, 맞추기, 개요 글, 테마 표)
