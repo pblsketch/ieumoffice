@@ -141,7 +141,8 @@ export const cs = {
   voiceNoSpeech: 'Nebyla nalezena žádná řeč.',
   voiceStaysWhileFetchingAndroid: 'Stahování pokračuje, i když aplikaci opustíte.',
   voiceStaysWhileFetchingIos: 'Když aplikaci opustíte, stahování čeká a po návratu pokračuje.',
-  voiceStaysWhileHearingAndroid: 'Přepis pokračuje, i když aplikaci opustíte.',
+  voiceStaysWhileHearingAndroid:
+    'Přepis pokračuje, i když aplikaci opustíte. S otevřenou aplikací bude hotový dřív.',
   voiceStaysWhileHearingIos:
     'Během přepisu zůstává obrazovka zapnutá. Když aplikaci opustíte, přepis čeká a po návratu pokračuje.',
   voiceSendToPc: 'Poslat do počítače',

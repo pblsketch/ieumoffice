@@ -139,7 +139,8 @@ export const vi = {
   voiceStaysWhileFetchingAndroid: 'Việc tải vẫn tiếp tục khi bạn rời ứng dụng.',
   voiceStaysWhileFetchingIos:
     'Việc tải tạm nghỉ khi bạn rời ứng dụng và tiếp tục khi bạn quay lại.',
-  voiceStaysWhileHearingAndroid: 'Việc này vẫn tiếp tục khi bạn rời ứng dụng.',
+  voiceStaysWhileHearingAndroid:
+    'Việc này vẫn tiếp tục khi bạn rời ứng dụng. Nếu để ứng dụng mở, việc này sẽ xong nhanh hơn.',
   voiceStaysWhileHearingIos:
     'Màn hình được giữ sáng khi đang chép lời. Việc này tạm nghỉ khi bạn rời ứng dụng và tiếp tục khi bạn quay lại.',
   voiceSendToPc: 'Gửi đến máy tính',

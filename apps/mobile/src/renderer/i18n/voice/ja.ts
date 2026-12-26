@@ -140,7 +140,8 @@ export const ja = {
   voiceNoSpeech: '話し声が見つかりませんでした。',
   voiceStaysWhileFetchingAndroid: 'アプリを離れてもダウンロードは続きます。',
   voiceStaysWhileFetchingIos: 'アプリを離れると休み、戻ると続きをダウンロードします。',
-  voiceStaysWhileHearingAndroid: 'アプリを離れても続きます。',
+  voiceStaysWhileHearingAndroid:
+    'アプリを離れても続きます。アプリを開いたままにすると早く終わります。',
   voiceStaysWhileHearingIos:
     '文字にしている間は画面をつけたままにします。アプリを離れると休み、戻ると続けます。',
   voiceSendToPc: 'パソコンに送る',

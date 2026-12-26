@@ -34,9 +34,10 @@ export interface StorageSectionProps {
   readonly backups?: readonly HwpBackupEntry[]
   /** Everything below together; null until it was read. */
   readonly usedBytes?: number | null
-  /** Told what the app keeps besides the AI results, each time it is read. */
+  /** Told what the app keeps besides the AI results and the voice models, each time it is read. */
   readonly onUsage?: (bytes: number) => void
   readonly onAiResults?: (bytes: number) => void
+  readonly onVoiceModels?: (bytes: number) => void
   readonly onOpenBackups?: () => void
 }
 
@@ -52,6 +53,7 @@ export function StorageSection({
   usedBytes = null,
   onUsage,
   onAiResults,
+  onVoiceModels,
   onOpenBackups,
 }: StorageSectionProps) {
   const { t, lang } = useMobileLocale()
@@ -94,7 +96,7 @@ export function StorageSection({
             backupBytes={backupBytes}
             onUsage={onUsage}
           />
-          <SettingsVoiceNotes host={runtime} />
+          <SettingsVoiceNotes host={runtime} onBytes={onVoiceModels} />
         </>
       ) : (
         <>

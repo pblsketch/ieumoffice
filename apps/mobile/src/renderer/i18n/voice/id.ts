@@ -143,7 +143,8 @@ export const id = {
   voiceStaysWhileFetchingAndroid: 'Unduhan berlanjut saat Anda meninggalkan aplikasi.',
   voiceStaysWhileFetchingIos:
     'Unduhan menunggu saat Anda meninggalkan aplikasi dan berlanjut saat Anda kembali.',
-  voiceStaysWhileHearingAndroid: 'Ini berlanjut saat Anda meninggalkan aplikasi.',
+  voiceStaysWhileHearingAndroid:
+    'Ini berlanjut saat Anda meninggalkan aplikasi. Jika aplikasi tetap terbuka, ini selesai lebih cepat.',
   voiceStaysWhileHearingIos:
     'Layar tetap menyala selama transkripsi. Transkripsi menunggu saat Anda meninggalkan aplikasi dan berlanjut saat Anda kembali.',
   voiceSendToPc: 'Kirim ke komputer',

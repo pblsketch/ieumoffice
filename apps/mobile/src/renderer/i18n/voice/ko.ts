@@ -134,7 +134,7 @@ export const ko = {
   voiceNoSpeech: '말소리를 찾지 못했습니다.',
   voiceStaysWhileFetchingAndroid: '앱을 나가도 계속 받습니다.',
   voiceStaysWhileFetchingIos: '앱을 나가면 쉬었다가 돌아오면 이어서 받습니다.',
-  voiceStaysWhileHearingAndroid: '앱을 나가도 계속 옮깁니다.',
+  voiceStaysWhileHearingAndroid: '앱을 나가도 계속 옮깁니다. 앱을 열어 두면 더 빨리 끝납니다.',
   voiceStaysWhileHearingIos:
     '옮기는 동안 화면을 켜 둡니다. 앱을 나가면 쉬었다가 돌아오면 이어집니다.',
   voiceSendToPc: 'PC로 보내기',

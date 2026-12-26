@@ -11,7 +11,6 @@ import {
   ColorKit,
   ICommandService,
   IUniverInstanceService,
-  RANGE_TYPE,
   extractPureTextFromCell,
   type ICellData,
   type IRange,
@@ -50,6 +49,7 @@ import {
 import { filterCriteriaForText } from '../../../../../../sheets/src/renderer/pick-from-list'
 import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
 import { netAxisDelta } from '../../../../../../sheets/src/renderer/view-transform'
+import { isCellInSelection, selectCell } from './cellSelection'
 import { pcLoadBudget } from './pcGridModules'
 import { pcReorderGate } from '../journal/pcJournalModules'
 import type { MobileGrid } from './mobileGrid'
@@ -118,22 +118,10 @@ function selections(runtime: UniverRuntime) {
   return runtime.univer.__getInjector().get(SheetsSelectionsService)
 }
 
-/** Whether `(row, column)` lies inside any currently active selection range. */
-export function isCellInSelection(runtime: UniverRuntime, row: number, column: number): boolean {
-  return (selections(runtime).getCurrentSelections() ?? []).some(
-    ({ range }) =>
-      row >= range.startRow &&
-      row <= range.endRow &&
-      column >= range.startColumn &&
-      column <= range.endColumn,
-  )
-}
-
 /**
  * Selects the cell under the long press / right-click, unless `keepSelection`
  * is true and the cell is already inside the selection (preserving multi-cell
- * selections like Excel). Expands to the full merged range when hitting a
- * merged cell. Does not focus Univer's hidden editor input.
+ * selections like Excel).
  */
 export function selectCellForMenu(
   runtime: UniverRuntime,
@@ -142,54 +130,7 @@ export function selectCellForMenu(
   keepSelection = false,
 ): void {
   if (keepSelection && isCellInSelection(runtime, row, column)) return
-  const injector = runtime.univer.__getInjector()
-  const target = getSheetCommandTarget(injector.get(IUniverInstanceService))
-  if (!target) return
-  const { worksheet, unitId, subUnitId } = target
-  const maxRow = worksheet.getRowCount() - 1
-  const maxCol = worksheet.getColumnCount() - 1
-  if (row < 0 || column < 0 || row > maxRow || column > maxCol) return
-
-  const merge = worksheet
-    .getMergeData()
-    .find(
-      (area) =>
-        row >= area.startRow &&
-        row <= area.endRow &&
-        column >= area.startColumn &&
-        column <= area.endColumn,
-    )
-  const range: IRange = merge
-    ? {
-        startRow: merge.startRow,
-        endRow: merge.endRow,
-        startColumn: merge.startColumn,
-        endColumn: merge.endColumn,
-        rangeType: RANGE_TYPE.NORMAL,
-      }
-    : {
-        startRow: row,
-        endRow: row,
-        startColumn: column,
-        endColumn: column,
-        rangeType: RANGE_TYPE.NORMAL,
-      }
-  injector.get(SheetsSelectionsService).setSelections(unitId, subUnitId, [
-    {
-      range,
-      primary: {
-        actualRow: range.startRow,
-        actualColumn: range.startColumn,
-        startRow: range.startRow,
-        endRow: range.endRow,
-        startColumn: range.startColumn,
-        endColumn: range.endColumn,
-        isMerged: merge !== undefined,
-        isMergedMainCell: merge !== undefined,
-      },
-      style: null,
-    },
-  ])
+  selectCell(runtime, row, column)
 }
 
 /** Formats one IRange in Excel A1 notation (`B4` or `B4:D10`). */

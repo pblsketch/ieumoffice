@@ -454,6 +454,14 @@ internal object CaptureMetadataBuilder {
 }
 
 /**
+ * How many shots a closed book camera leaves. [answered] is what it said itself, when the person
+ * left it. Coming back by the app's icon closes it without an answer: the main screen takes the front
+ * alone. What was shot until then is on the disk all the same, and may not count as cancelled.
+ */
+internal fun shotsAfterCamera(answered: Int?, incomingDir: File): Int =
+    answered?.coerceAtLeast(0) ?: AtomicCaptureWriter.countCompletedShotsIn(incomingDir)
+
+/**
  * Writes each captured original and its `.meta.json` sidecar atomically into `incoming/`.
  *
  * Crash safety (spec section 11):

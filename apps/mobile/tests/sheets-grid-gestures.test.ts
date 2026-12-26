@@ -166,8 +166,10 @@ describe('scrolling the edited cell into view', () => {
     ).toBe(200)
   })
 
-  it('uses the canvas edge when the formula and keyboard bars already took up space', () => {
-    const executeCommand = vi.fn()
+  it('uses the canvas edge when the formula and keyboard bars already took up space', async () => {
+    const executeCommand = vi.fn(async () => true)
+    const refreshEditCellPosition = vi.fn()
+    const fitTextSize = vi.fn()
     const runtime = {
       univer: {
         __getInjector: () => ({
@@ -177,6 +179,9 @@ describe('scrolling the edited cell into view', () => {
               canvasOffset: { top: 49 },
               scaleY: 1,
             }),
+            isVisible: () => ({ visible: true }),
+            refreshEditCellPosition,
+            fitTextSize,
           }),
         }),
       },
@@ -193,6 +198,9 @@ describe('scrolling the edited cell into view', () => {
       expect(executeCommand).toHaveBeenCalledWith('sheet.command.set-scroll-relative', {
         offsetY: 30,
       })
+      // the box one types in goes along
+      await vi.waitFor(() => expect(fitTextSize).toHaveBeenCalledOnce())
+      expect(refreshEditCellPosition).toHaveBeenCalledWith(false)
     } finally {
       vi.unstubAllGlobals()
     }
@@ -340,38 +348,32 @@ describe('the gesture layer on the grid element', () => {
     return event
   }
 
-  it('accepts a double tap and refuses two swipes, from the events Univer also gets', async () => {
+  // What a tap does to a real sheet: sheets-taps-chromium.test.ts.
+  it('leaves presses that are not on a cell alone', async () => {
     const { installGestureLayer } = await import('../src/renderer/editors/sheets/grid/gestureLayer')
     const element = document.createElement('div')
     const target = document.createElement('canvas')
     element.appendChild(target)
     document.body.appendChild(element)
-    // No sheet render: the header menu and the handle guard stay out of the way.
+    // No sheet render: there is no cell anywhere.
     const runtime = {
       univer: { __getInjector: () => ({ get: () => ({ getCurrentUnitOfType: () => null }) }) },
     } as never
     let clock = 0
+    const onDoubleTap = vi.fn()
     const layer = installGestureLayer(element, runtime, {
       isViewMode: () => false,
       onHeaderLongPress: () => undefined,
+      onDoubleTap,
       now: () => clock,
     })
-    target.dispatchEvent(pointer('pointerdown', 100, 100))
-    clock = 60
-    target.dispatchEvent(pointer('pointerup', 101, 100))
-    clock = 200
-    target.dispatchEvent(pointer('pointerdown', 102, 101))
-    expect(layer.acceptsDoubleTap()).toBe(true)
-    target.dispatchEvent(pointer('pointerup', 102, 101))
-
-    clock = 1000
-    target.dispatchEvent(pointer('pointerdown', 100, 300))
-    target.dispatchEvent(pointer('pointermove', 100, 200))
-    clock = 1080
-    target.dispatchEvent(pointer('pointerup', 100, 150))
-    clock = 1200
-    target.dispatchEvent(pointer('pointerdown', 100, 300))
-    expect(layer.acceptsDoubleTap()).toBe(false)
+    for (const at of [0, 200]) {
+      clock = at
+      target.dispatchEvent(pointer('pointerdown', 100, 100))
+      clock = at + 60
+      target.dispatchEvent(pointer('pointerup', 101, 100))
+    }
+    expect(onDoubleTap).not.toHaveBeenCalled()
     layer.dispose()
     element.remove()
   })

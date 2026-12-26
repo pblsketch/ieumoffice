@@ -49,13 +49,13 @@ import {
 import { LONG_PRESS_MS, TAP_SLOP_PX } from '../src/renderer/editors/sheets/grid/gestureJudge'
 import {
   CELL_MENU_COMMANDS,
-  isCellInSelection,
   runCellMenuAction,
   selectCellForMenu,
   selectionA1Label,
   type CellMenuAction,
 } from '../src/renderer/editors/sheets/grid/cellMenu'
 import { CellMenuSheet } from '../src/renderer/editors/sheets/grid/CellMenuSheet'
+import { isCellInSelection } from '../src/renderer/editors/sheets/grid/cellSelection'
 import type { MobileGrid } from '../src/renderer/editors/sheets/grid/mobileGrid'
 
 const mounts: Array<{ div: HTMLElement; root: Root }> = []

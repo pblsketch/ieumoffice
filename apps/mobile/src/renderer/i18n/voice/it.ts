@@ -147,7 +147,8 @@ export const it = {
   voiceNoSpeech: 'Nessun parlato trovato.',
   voiceStaysWhileFetchingAndroid: 'Il download continua anche se esci dall’app.',
   voiceStaysWhileFetchingIos: 'Il download attende quando esci dall’app e riprende quando torni.',
-  voiceStaysWhileHearingAndroid: 'La trascrizione continua anche se esci dall’app.',
+  voiceStaysWhileHearingAndroid:
+    'La trascrizione continua anche se esci dall’app. Con l’app aperta finisce prima.',
   voiceStaysWhileHearingIos:
     'Lo schermo resta acceso durante la trascrizione. Attende quando esci dall’app e riprende quando torni.',
   voiceSendToPc: 'Invia al computer',

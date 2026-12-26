@@ -139,7 +139,8 @@ export const tr = {
   voiceNoSpeech: 'Konuşma bulunamadı.',
   voiceStaysWhileFetchingAndroid: 'Uygulamadan çıksanız da indirme sürer.',
   voiceStaysWhileFetchingIos: 'Uygulamadan çıkınca indirme bekler, dönünce sürer.',
-  voiceStaysWhileHearingAndroid: 'Uygulamadan çıksanız da bu iş sürer.',
+  voiceStaysWhileHearingAndroid:
+    'Uygulamadan çıksanız da bu iş sürer. Uygulama açık kalırsa daha çabuk biter.',
   voiceStaysWhileHearingIos:
     'Yazıya dökülürken ekran açık kalır. Uygulamadan çıkınca bekler, dönünce sürer.',
   voiceSendToPc: 'Bilgisayara gönder',

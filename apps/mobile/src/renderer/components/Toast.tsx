@@ -53,7 +53,10 @@ export interface ToastHostProps {
  * keyboard. Status toasts use role="status"; errors use role="alert".
  */
 export function ToastHost({ toast, onDismiss }: ToastHostProps) {
-  const [held, setHeld] = useState(false)
+  // Which toast is held, not only that one is: pressing its button takes it away with the focus on
+  // it, and no blur comes. The next one would then stay for good.
+  const [heldKey, setHeldKey] = useState<number | null>(null)
+  const held = toast !== null && heldKey === toast.key
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -76,11 +79,11 @@ export function ToastHost({ toast, onDismiss }: ToastHostProps) {
       role={isError ? 'alert' : 'status'}
       aria-live={isError ? 'assertive' : 'polite'}
       data-testid="mobile-toast"
-      onPointerDown={() => setHeld(true)}
-      onPointerUp={() => setHeld(false)}
-      onPointerCancel={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={() => setHeld(false)}
+      onPointerDown={() => setHeldKey(toast.key)}
+      onPointerUp={() => setHeldKey(null)}
+      onPointerCancel={() => setHeldKey(null)}
+      onFocus={() => setHeldKey(toast.key)}
+      onBlur={() => setHeldKey(null)}
     >
       {!isError && <IconCheck size={iconPx('s')} />}
       <span className="mobile-toast-text">{toast.message}</span>

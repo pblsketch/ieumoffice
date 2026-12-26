@@ -631,6 +631,8 @@ export class VoicePhone {
       case 'mobile_get_app_prefs':
       case 'mobile_set_app_prefs':
         return this.prefs
+      case 'mobile_home_storage_usage':
+        return { recoveryBytes: 0, tempBytes: 0, backupBytes: 0 }
       case 'mobile_get_ai_settings':
       case 'mobile_set_ai_settings':
         return {

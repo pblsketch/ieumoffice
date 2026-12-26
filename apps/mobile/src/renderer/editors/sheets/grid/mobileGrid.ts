@@ -20,11 +20,12 @@ import { installFormulaBarSync } from './formulaBarSync'
 import { installPinchZoom } from './pinchZoom'
 import { installSheetWheelScroll } from './wheelScroll'
 import { installConditionalFormatPaint } from './conditionalFormatPaint'
-import { installViewportStreaming, openLazyWorkbookOnPhone } from './lazyWorkbook'
+import { installViewportStreaming, openLazyWorkbookOnPhone, type SheetView } from './lazyWorkbook'
 import { pcUniverSync } from './pcGridModules'
 import { installNoAutoFillOptions } from './autoFillOptions'
 import { installSheetPictures } from './sheetPictures'
 import { installEditJournal } from '../journal/editJournal'
+import { createDoubleTapEdit } from './doubleTapEdit'
 import { installEditReveal } from './editReveal'
 import { installGestureLayer } from './gestureLayer'
 import { installProtectionGuard, type ProtectionGuard } from './protectionGuard'
@@ -111,7 +112,8 @@ export interface MobileGrid {
   takeNotice(): string | null
   /** iOS is in the middle of typing into the editor's input, which must keep its focus (iosTyping.ts). */
   typing(): boolean
-  load(file: WorkbookFile): Promise<void>
+  /** `view`: where to show it, for a file that is opened again after a save. */
+  load(file: WorkbookFile, view?: SheetView | null): Promise<void>
   setViewMode(view: boolean): void
   /** Re-measure after the element moved or the viewport changed size. */
   relayout(): void
@@ -232,12 +234,14 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     refuseBusy()
   })
   let cellEditing = false
+  const doubleTapEdit = createDoubleTapEdit(runtime)
   const gestures = installGestureLayer(element, runtime, {
     isViewMode: () => viewMode,
     isCellEditing: () => cellEditing,
     onHeaderLongPress: (axis, index, wasSelected) =>
       options.onHeaderLongPress?.(axis, index, wasSelected),
     onCellLongPress: (row, column, wasSelected) => options.onCellMenu?.(row, column, wasSelected),
+    onDoubleTap: () => doubleTapEdit.open(),
   })
   const disposeReveal = installEditReveal(runtime, element)
   const protection = installProtectionGuard(runtime, {
@@ -246,9 +250,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     notify: notice,
   })
   const beforeEdit = api.addEvent(api.Event.BeforeSheetEditStart, (params) => {
-    // Univer reads two quick presses as a double click even when the first
-    // was a swipe; only a judged double tap opens the editor (spec 2.8-1).
-    if (params.eventType === DeviceInputEventType.Dblclick && !gestures.acceptsDoubleTap()) {
+    if (doubleTapEdit.isUniversOwn(params.eventType)) {
       params.cancel = true
       return
     }
@@ -262,9 +264,9 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     options.onEditRequestInView()
   })
   const keyboard = installKeyboardOnlyWhileEditing(() => cellEditing)
-  const editStarted = api.addEvent(api.Event.SheetEditStarted, () => {
+  const editStarted = api.addEvent(api.Event.SheetEditStarted, ({ eventType }) => {
     cellEditing = true
-    keyboard.editingStarted(!iosTyping.typing())
+    keyboard.editingStarted(!iosTyping.typing() && eventType !== DeviceInputEventType.Keyboard)
     options.onCellEditing(true)
   })
   const editEnded = api.addEvent(api.Event.SheetEditEnded, () => {
@@ -289,13 +291,13 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       return taken
     },
     typing: iosTyping.typing,
-    async load(file) {
+    async load(file, view = null) {
       quietFocus?.end()
       const quiet = holdKeyboardDuringLoad(element, () => cellEditing)
       quietFocus = quiet
       // the previous file's pictures go with its workbook (a save reopens the saved file here)
       pictures.clear()
-      await openLazyWorkbookOnPhone(runtime, lazyWorkbookRef, file, options.onMessage)
+      await openLazyWorkbookOnPhone(runtime, lazyWorkbookRef, file, options.onMessage, view)
       // as the desktop's open: after the first window is in
       if (!disposed) pictures.queue()
       if (disposed) quiet.end()

@@ -145,7 +145,8 @@ export const pl = {
   voiceNoSpeech: 'Nie znaleziono mowy.',
   voiceStaysWhileFetchingAndroid: 'Pobieranie trwa także po wyjściu z aplikacji.',
   voiceStaysWhileFetchingIos: 'Po wyjściu z aplikacji pobieranie czeka, a po powrocie rusza dalej.',
-  voiceStaysWhileHearingAndroid: 'Transkrypcja trwa także po wyjściu z aplikacji.',
+  voiceStaysWhileHearingAndroid:
+    'Transkrypcja trwa także po wyjściu z aplikacji. Przy otwartej aplikacji skończy się szybciej.',
   voiceStaysWhileHearingIos:
     'Podczas transkrypcji ekran pozostaje włączony. Po wyjściu z aplikacji czeka ona, a po powrocie rusza dalej.',
   voiceSendToPc: 'Wyślij na komputer',

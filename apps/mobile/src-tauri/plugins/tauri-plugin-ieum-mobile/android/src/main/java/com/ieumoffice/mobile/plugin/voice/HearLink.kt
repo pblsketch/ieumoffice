@@ -28,6 +28,9 @@ internal class HearLink(private val context: Context, private val changed: () ->
     /** When the service was last attached to (wall clock), to find its end among the system's. */
     private var since = 0L
 
+    /** Whether the app is on the screen. */
+    private var inFront = false
+
     private val watcher = object : IVoiceWatcher.Stub() {
         override fun told(line: String) {
             main.post {
@@ -42,6 +45,8 @@ internal class HearLink(private val context: Context, private val changed: () ->
             val connected = IVoiceHearing.Stub.asInterface(service) ?: return
             hearing = connected
             since = System.currentTimeMillis()
+            // It may have begun just before the app was left.
+            ask { connected.front(inFront) }
             ask { connected.watch(watcher) }
             report()
             changed()
@@ -65,14 +70,15 @@ internal class HearLink(private val context: Context, private val changed: () ->
     /** [job] null fetches the models only. [done] gets null, or the word that says why not. */
     fun begin(job: String?, wifiOnly: Boolean?, language: String?, done: (String?) -> Unit) {
         val answer = Handler(Looper.getMainLooper()) { message: Message ->
+            // The start said where the app was when it was asked for, which may be over.
+            ask { it.front(inFront) }
             done(message.data.getString(VoiceHearService.REFUSAL))
             changed()
             true
         }
+        val intent = VoiceHearService.begin(context, job, wifiOnly, language, inFront, Messenger(answer))
         try {
-            context.startForegroundService(
-                VoiceHearService.begin(context, job, wifiOnly, language, Messenger(answer)),
-            )
+            if (inFront) context.startService(intent) else context.startForegroundService(intent)
         } catch (e: RuntimeException) {
             // ForegroundServiceStartNotAllowedException
             Log.w(LOG_TAG, "could not start writing down: ${e.javaClass.simpleName}")
@@ -85,6 +91,11 @@ internal class HearLink(private val context: Context, private val changed: () ->
         ask { JSONObject(it.report()) }?.takeIf { it.has("waiting") }.also { last = it }
 
     fun takeEnds(): List<JSONObject> = ends.take()
+
+    fun front(inFront: Boolean) {
+        this.inFront = inFront
+        ask { it.front(inFront) }
+    }
 
     fun stop(session: String) {
         ask { it.stop(session) }

@@ -138,7 +138,8 @@ export const ar = {
   voiceNoSpeech: 'لم يُعثر على كلام.',
   voiceStaysWhileFetchingAndroid: 'يستمر التنزيل عند مغادرة التطبيق.',
   voiceStaysWhileFetchingIos: 'ينتظر التنزيل عند مغادرة التطبيق ويتابع عند عودتك.',
-  voiceStaysWhileHearingAndroid: 'يستمر هذا عند مغادرة التطبيق.',
+  voiceStaysWhileHearingAndroid:
+    'يستمر هذا عند مغادرة التطبيق. ويكتمل أسرع إذا بقي التطبيق مفتوحًا.',
   voiceStaysWhileHearingIos:
     'تبقى الشاشة مضاءة أثناء التحويل إلى نص. ينتظر عند مغادرة التطبيق ويتابع عند عودتك.',
   voiceSendToPc: 'إرسال إلى الكمبيوتر',

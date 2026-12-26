@@ -3,7 +3,7 @@
  * whenever the visible area changes while it lasts (the keyboard slides in
  * after the editor opens), the grid scrolls by what `revealScrollDelta` asks.
  */
-import { IEditorBridgeService } from '@univerjs/sheets-ui'
+import { IEditorBridgeService, SheetCellEditorResizeService } from '@univerjs/sheets-ui'
 import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
 import { revealScrollDelta } from './revealCell'
 
@@ -27,10 +27,19 @@ export function revealEditedCell(runtime: UniverRuntime, element: HTMLElement): 
     viewBottom: Math.min(gridArea.bottom, viewportBottom),
   })
   if (delta === 0) return 0
-  void runtime.univerAPI.executeCommand(SCROLL_RELATIVE_COMMAND, {
-    offsetY: delta / (scaleY || 1),
-  })
+  void runtime.univerAPI
+    .executeCommand(SCROLL_RELATIVE_COMMAND, { offsetY: delta / (scaleY || 1) })
+    .then(() => followCell(runtime))
   return delta
+}
+
+/** Puts the box one types in back over its cell. Univer leaves it where it was when the sheet moves. */
+function followCell(runtime: UniverRuntime): void {
+  const injector = runtime.univer.__getInjector()
+  const bridge = injector.get(IEditorBridgeService)
+  if (!bridge.isVisible().visible) return
+  bridge.refreshEditCellPosition(false)
+  injector.get(SheetCellEditorResizeService).fitTextSize()
 }
 
 export function installEditReveal(runtime: UniverRuntime, element: HTMLElement): () => void {

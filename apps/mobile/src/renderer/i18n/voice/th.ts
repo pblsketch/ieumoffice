@@ -134,7 +134,7 @@ export const th = {
   voiceNoSpeech: 'ไม่พบเสียงพูด',
   voiceStaysWhileFetchingAndroid: 'ออกจากแอปแล้วก็ยังดาวน์โหลดต่อ',
   voiceStaysWhileFetchingIos: 'การดาวน์โหลดจะพักเมื่อคุณออกจากแอป และทำต่อเมื่อกลับมา',
-  voiceStaysWhileHearingAndroid: 'ออกจากแอปแล้วก็ยังถอดเสียงต่อ',
+  voiceStaysWhileHearingAndroid: 'ออกจากแอปแล้วก็ยังถอดเสียงต่อ ถ้าเปิดแอปค้างไว้จะเสร็จเร็วขึ้น',
   voiceStaysWhileHearingIos:
     'หน้าจอจะเปิดค้างไว้ระหว่างถอดเสียง จะพักเมื่อคุณออกจากแอป และทำต่อเมื่อกลับมา',
   voiceSendToPc: 'ส่งไปยังคอมพิวเตอร์',

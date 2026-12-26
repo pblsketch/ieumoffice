@@ -405,13 +405,17 @@ describe('the settings', () => {
     await press(named('설정'))
     await press('settings-open-storage')
     await until(() => byId('voice-settings-models'))
-    expect(byId('voice-settings-models')!.textContent).toContain('495MB')
+    expect(byId('voice-settings-models')!.textContent).toContain('472.1MB')
+    const total = () => document.querySelector('.home-set-total-size')?.textContent
+    await until(() => total() !== undefined)
+    expect(total()).toContain('472.1MB')
     await press(byId('voice-settings-models')!.querySelector('button'))
     expect(command('mobile_voice_models_remove')).toEqual([])
     const asked = document.querySelector('[role="alertdialog"]')!
     expect(asked.textContent).toContain('녹음과 글은 그대로 있습니다.')
     await press([...asked.querySelectorAll('button')].at(-1))
     await until(() => byId('voice-settings-models')!.textContent!.includes('받지 않음'))
+    expect(total()).not.toContain('MB')
   })
 })
 

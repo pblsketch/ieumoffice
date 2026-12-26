@@ -13,7 +13,7 @@
  * picture layer draws into, grid/sheetPictures.ts). Nothing here inserts or
  * edits a drawing: the phone shows the file's pictures read-only.
  */
-import { LocaleType, mergeLocales } from '@univerjs/core'
+import { IContextService, LocaleType, mergeLocales } from '@univerjs/core'
 import { UniverDocsPlugin } from '@univerjs/docs'
 import { UniverDocsDrawingPlugin } from '@univerjs/docs-drawing'
 import { UniverDocsUIPlugin } from '@univerjs/docs-ui'
@@ -22,7 +22,7 @@ import { UniverDrawingUIPlugin } from '@univerjs/drawing-ui'
 import { UniverFormulaEnginePlugin } from '@univerjs/engine-formula'
 import { UniverRenderEnginePlugin } from '@univerjs/engine-render'
 import { UniverNetworkPlugin } from '@univerjs/network'
-import { UniverSheetsPlugin } from '@univerjs/sheets'
+import { SELECTIONS_ENABLED, UniverSheetsPlugin } from '@univerjs/sheets'
 import { UniverSheetsConditionalFormattingPlugin } from '@univerjs/sheets-conditional-formatting'
 import { UniverSheetsConditionalFormattingMobileUIPlugin } from '@univerjs/sheets-conditional-formatting-ui'
 import { UniverDataValidationPlugin } from '@univerjs/data-validation'
@@ -183,6 +183,10 @@ export function createMobileUniver(options: MobileUniverOptions): UniverRuntime 
       UniverSheetsDrawingUIPlugin,
     ] as never,
   })
+  // Without this Univer moves the frame of a selection but never draws a new one, so it was gone
+  // after every edit (Enter clears the selection before it goes on) and after a jump to a cell. The
+  // desktop's selection turns it on; the mobile one does not.
+  runtime.univer.__getInjector().get(IContextService).setContextValue(SELECTIONS_ENABLED, true)
   return runtime
 }
 
