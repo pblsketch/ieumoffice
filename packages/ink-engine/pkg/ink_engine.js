@@ -217,6 +217,29 @@ export function wasm_lasso_select(ring_xy, targets_json, ratio) {
 }
 
 /**
+ * @param {Float64Array | number[]} points_xy
+ * @param {Float64Array | number[]} widths
+ * @returns {Float64Array}
+ */
+export function wasm_outline_from_widths(points_xy, widths) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(points_xy, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(widths, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.wasm_outline_from_widths(ptr0, len0, ptr1, len1);
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
  * @param {string} strokes_json
  * @param {string} options_json
  * @returns {string}
@@ -371,11 +394,13 @@ export function wasm_straight_line(points_xy) {
  * @param {number} width
  * @param {string} tool_name
  * @param {boolean} use_pressure
+ * @param {boolean} finished
  * @returns {WasmOutline}
  */
-export function wasm_stroke_outline(points, width, tool_name, use_pressure) {
+export function wasm_stroke_outline(points, width, tool_name, use_pressure, finished) {
     const val3 = +width;
     const val4 = +use_pressure;
+    const val5 = +finished;
     let ptr0, len0, ptr1, len1;
     try {
         ptr0 = passArrayF64ToWasm0(points, wasm.__wbindgen_malloc);
@@ -387,7 +412,7 @@ export function wasm_stroke_outline(points, width, tool_name, use_pressure) {
         if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
         throw e;
     }
-    const ret = wasm.wasm_stroke_outline(ptr0, len0, val3, ptr1, len1, val4);
+    const ret = wasm.wasm_stroke_outline(ptr0, len0, val3, ptr1, len1, val4, val5);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }

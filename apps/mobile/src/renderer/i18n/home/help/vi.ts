@@ -39,7 +39,7 @@ export const vi = {
   homeHelpShareBody2:
     'Trong danh sách ở màn hình chính, chọn [⋯] > Chia sẻ để gửi tệp gốc. Nhấn giữ để chọn nhiều tệp và gửi cùng lúc.',
   homeHelpShareBody3:
-    'Tệp được gửi từ ứng dụng khác sẽ mở ở chế độ chỉ đọc. Để thay đổi, chạm vào [Sửa bản sao]. Bản gốc vẫn giữ nguyên.',
+    'Bạn cũng sửa được tệp gửi từ ứng dụng khác: chạm [Chỉnh sửa]. Khi lưu, ứng dụng tạo một tệp mới và bản gốc vẫn giữ nguyên.',
 
   homeHelpFlowTitle: 'Chế độ đọc cho HWP',
   homeHelpFlowBody1:
@@ -58,9 +58,9 @@ export const vi = {
 
   homeHelpInkTitle: 'Viết tay trên PDF',
   homeHelpInkBody1:
-    'Chạm vào [Chỉnh sửa] trong PDF để hiện thanh viết. Trên máy tính bảng hoặc cửa sổ rộng từ 600px trở lên, thanh là một hàng ở trên cùng; trên điện thoại, đó là thanh dưới cùng. Những công cụ không vừa thanh điện thoại nằm trong [Thêm công cụ].',
+    'Chạm vào [Chỉnh sửa] trong PDF để hiện thanh viết. Trên màn hình rộng như máy tính bảng, thanh là một hàng ở trên cùng; trên màn hình hẹp như điện thoại, đó là thanh dưới cùng. Những công cụ không vừa thanh điện thoại nằm trong [Thêm công cụ].',
   homeHelpInkBody2:
-    'Có hai loại bút: [Bút máy] và [Bút bi]. Bút máy viết đậm hơn khi bạn ấn mạnh hơn; bút bi luôn viết cùng một độ dày. Thanh có bốn ô bút, mỗi ô giữ loại bút, màu và độ dày. Chạm lại ô đã chọn để mở cửa sổ của nó; thay đổi ở đó được lưu vào ô ấy.',
+    'Có bốn loại bút: [Bút máy], [Bút bi], [Bút lông] và [Bút nét đứt]. Bút máy và bút lông viết đậm hơn khi bạn ấn mạnh hơn; bút bi và bút nét đứt luôn viết cùng một độ dày. Thanh có bốn ô bút, mỗi ô giữ loại bút, màu và độ dày. Chạm lại ô đã chọn để mở cửa sổ của nó; thay đổi ở đó được lưu vào ô ấy. Chạm [+] ở cuối dãy màu để chọn thêm màu.',
   homeHelpInkBody3:
     '[Bút dạ quang tay] kẻ một đường trong suốt ở bất cứ đâu, không bám theo chữ. Chạm lại để chọn màu và độ dày; lựa chọn được nhớ trên thiết bị này. [Bút dạ quang chữ] tô màu chữ của tài liệu.',
   homeHelpInkBody4:
@@ -80,11 +80,37 @@ export const vi = {
   homeHelpInkBody11:
     '[⋯] > [Sắp xếp trang] > [Thêm lề] tạo chỗ viết ở bên phải hoặc bên dưới trang, với ba mức ([Hẹp], [Vừa], [Rộng]), cho [Trang này] hoặc [Tất cả các trang]. [Bỏ lề] sẽ hỏi trước nếu trong lề có gì đó.',
   homeHelpInkBody12:
-    '[Sắp xếp trang] > [Chèn trang ghi chú phía sau] thêm một trang cùng cỡ sau trang hiện tại, với giấy [Trống], [Kẻ dòng] hoặc [Kẻ ô]. Trang mới hiện ra ngay và viết lên được ngay.',
+    '[Sắp xếp trang] > [Chèn trang ghi chú phía sau] thêm một trang cùng cỡ sau trang hiện tại. Chọn giấy [Trống], [Kẻ dòng], [Kẻ ô], [Chấm], [Ghi chú Cornell], [Khuông nhạc], [Việc cần làm] hoặc [Kế hoạch tuần]; bạn cũng đặt được khoảng cách dòng và màu giấy. Trang mới hiện ra ngay và viết lên được ngay.',
   homeHelpInkBody13:
     'Chữ viết tay được lưu vào tệp khi bạn chạm [Xong]. Chữ viết từ ứng dụng khác cũng sửa được, nhưng sau khi đổi màu, độ dày hoặc tẩy một phần, nó được vẽ lại và có thể trông hơi khác.',
   homeHelpInkBody14:
-    'Để di chuyển bằng các hình nhỏ của trang, chạm [Hình thu nhỏ trang]. Trong cửa sổ rộng từ 840px trở lên, đó là nút ở phía trên, và các hình vẫn mở cạnh tài liệu khi bạn đọc và viết. Trên màn hình hẹp hơn, mục này nằm trong [⋯]. Chữ viết chưa lưu cũng hiện trên các hình.',
+    'Để di chuyển bằng các hình nhỏ của trang, chạm [Hình thu nhỏ trang]. Trên màn hình rộng như máy tính bảng, đó là nút ở phía trên, và các hình vẫn mở cạnh tài liệu khi bạn đọc và viết. Trên màn hình hẹp hơn, mục này nằm trong [⋯]. Chữ viết chưa lưu cũng hiện trên các hình.',
+  homeHelpInkBody15:
+    'Chạm [Ảnh] để chọn ảnh trên thiết bị và đặt vào trang. Kéo để di chuyển, kéo góc để đổi cỡ, xoay, hoặc cắt bằng [Cắt]. Sau khi lưu, bật [Ảnh] rồi chạm vào ảnh để sửa tiếp.',
+
+  homeHelpStudyTitle: 'Đọc và học với PDF',
+  homeHelpStudyBody1:
+    'Khi xem PDF, chạm [⋯] > [Cách xem] để chọn cách hiện trang. [Hai trang] đặt hai trang cạnh nhau; [Bìa riêng] cũng vậy nhưng để riêng trang đầu. Với [Sang ngang từng trang], bạn lật trang sang ngang. [Màu giấy] chỉ đổi màu bạn thấy, tệp vẫn giữ nguyên. Với [Tối], ảnh vẫn giữ màu gốc, còn trang quét thì tối cả trang.',
+  homeHelpStudyBody2:
+    'Chọn [Chỉ văn bản] trong [Cách xem] để đọc chữ liền mạch, vừa với chiều rộng màn hình. [Cỡ chữ] làm chữ to hoặc nhỏ hơn. Trang không đọc được chữ sẽ có [Xem trang gốc]. Chạm [Chỉnh sửa] để trở lại dạng trang, và [Xong] để quay về phần chữ.',
+  homeHelpStudyBody3:
+    'Chạm [⋯] > [Đọc to] để nghe đọc từ chỗ bạn đang xem; câu đang đọc được tô màu. Ở thanh phía dưới, bạn có thể tạm dừng, sang câu trước hoặc câu sau, chọn tốc độ và giọng đọc. Chạm một câu để đọc từ đó. Ứng dụng chỉ dùng các giọng đã cài trên điện thoại và không cần internet.',
+  homeHelpStudyBody4:
+    'Chạm [Dấu trang ở trang này] để đánh dấu trang hiện tại, chạm lần nữa để bỏ. Trong [⋯] > [Mục lục và dấu trang], chạm một mục để đến trang của nó. Với [Sửa mục lục], bạn có thể đổi thứ tự, đổi tên, thêm và xóa các mục của mục lục. Dấu trang được lưu ở cuối mục lục của PDF nên ứng dụng khác cũng hiện.',
+  homeHelpStudyBody5:
+    'Để che phần cần học thuộc, chạm [Chỉnh sửa], bật [Băng dính] trên thanh viết tay rồi kéo qua chữ. Ở chế độ xem, chạm vào băng dính để thấy chỗ đó, chạm lần nữa để che lại. [Hiện tất cả] và [Che lại] đổi tất cả cùng lúc. Chữ cũng được che trong [Chỉ văn bản], và [Đọc to] bỏ qua phần bị che.',
+  homeHelpStudyBody6:
+    'Băng dính chỉ che chữ chứ không xóa. Chữ bị che vẫn nằm trong tệp, nên người nhận tệp cũng xem được. Nội dung không được để người khác thấy thì hãy xóa bằng [Che xóa vĩnh viễn].',
+  homeHelpStudyBody7:
+    'Chạm [Ghi âm] trên thanh viết tay để ghi âm trong khi viết. Khi chạm [Kết thúc], bản ghi được đưa vào PDF; hãy lưu để giữ nó trong tệp. Nếu bạn gửi PDF đó, bản ghi cũng đi cùng.',
+  homeHelpStudyBody8:
+    'Chạm [⋯] > [Nghe bản ghi] để phát. Những gì viết sau hiện mờ cho đến đúng lúc được viết. Chạm vào một nét để nghe từ ngay trước khi viết nét đó. Trong lúc nghe, mở [⋯] > [Danh sách bản ghi] để đổi tên hoặc xóa bản ghi.',
+  homeHelpStudyBody9:
+    'Chọn chữ viết tay bằng [Dây thòng lọng] rồi chạm [Thành chữ] để đổi thành văn bản. Sửa chỗ sai rồi chạm [Chuyển thành hộp văn bản] hoặc [Chỉ sao chép văn bản]. [Tìm kiếm] tìm cả chữ trong tài liệu lẫn chữ viết tay. Chữ viết tay chỉ được đọc trên thiết bị này. Android tải dữ liệu nhận dạng một lần khi dùng lần đầu.',
+  homeHelpStudyBody10:
+    'Chạm [⋯] > [Chuyển sang Word, Excel hoặc hình ảnh] để tạo tệp [Word], [Excel], [Hình ảnh] hoặc [Văn bản] từ PDF, với mọi trang hoặc chỉ các trang bạn chọn. Việc đổi diễn ra trên thiết bị này và bản gốc giữ nguyên. Trang phức tạp có thể trông khác đi. Chữ viết tay, phần tô sáng, hộp văn bản, ảnh đã thêm, v.v. không có trên các trang được chuyển thành văn bản. Văn bản bị băng dính che vẫn đọc được ở đó. Để giữ lại, hãy chọn [Hình ảnh].',
+  homeHelpStudyBody11:
+    'Trên màn hình rộng như máy tính bảng, [⋯] > [Xem cạnh nhau] mở một trang khác của cùng tài liệu ở bên cạnh. Trong khung [Tham khảo], bạn chỉ cuộn, phóng to và mở liên kết được, không viết hay sửa được. Khung này mở được cả khi đang chỉnh sửa, nên bạn có thể vừa xem vừa viết. [Đổi hai trang] đổi chỗ trang đang hiện ở hai bên.',
 
   homeHelpScanTextTitle: 'Chữ trong PDF quét',
   homeHelpScanTextBody1:

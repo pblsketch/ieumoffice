@@ -69,11 +69,38 @@ export interface PenPictureProps {
  * A pen pointing down. In the bar the body starts above the top of the picture's button (the
  * button clips it); a band near the top and the tip carry the slot's color. The fountain pen has
  * a split nib with a breather hole; the ballpoint a cone whose
- * lower part is in its color.
+ * lower part is in its color; the brush a soft pointed tip; the dashed pen a cone over a broken line.
  */
 export function PenPicture({ kind, color, whole = false }: PenPictureProps) {
   const ink = cssRgb(color)
   const { width, height } = PEN_PICTURE_SIZE
+  if (kind === 'brush') {
+    return (
+      <Frame width={width} height={height} name="pen-brush" color={ink}>
+        <path
+          className="m-ink-pic-paper"
+          d={whole ? 'M7 11 Q7 9 9 9 H15 Q17 9 17 11 V33 H7 Z' : 'M7 -2 V33 H17 V-2'}
+        />
+        <rect x={7} y={14} width={10} height={6} style={inked(ink)} />
+        <path className="m-ink-pic-paper" d="M7 33 H17 L16 39 H8 Z" />
+        <path d="M8 39 H16 C17 46 14 51 11.5 57 C10 51 7.5 46 8 39 Z" style={inked(ink)} />
+      </Frame>
+    )
+  }
+  if (kind === 'dashed') {
+    return (
+      <Frame width={width} height={height} name="pen-dashed" color={ink}>
+        <path
+          className="m-ink-pic-paper"
+          d={whole ? 'M5 11 Q5 9 7 9 H17 Q19 9 19 11 V30 H5 Z' : 'M5 -2 V30 H19 V-2'}
+        />
+        <rect x={5} y={14} width={14} height={6} style={inked(ink)} />
+        <path className="m-ink-pic-paper" d="M5 30 L8.5 40 H15.5 L19 30 Z" />
+        <path d="M8.5 40 H15.5 L13 47.5 H11 Z" style={inked(ink)} />
+        <path d="M2 55 H7 M10 55 H15 M18 55 H22" stroke={ink} strokeWidth={2.4} />
+      </Frame>
+    )
+  }
   const name = kind === 'fountain' ? 'pen-fountain' : 'pen-ballpoint'
   // the body: a whole pen closes its top with rounded corners; in the bar it runs out of the top
   const body =
@@ -271,6 +298,50 @@ export function ZoomWritingPicture() {
         className="m-ink-pic-solid"
         d="M19.4 21.6 L21.6 19.4 L27.6 25.4 Q28.7 26.5 27.6 27.6 Q26.5 28.7 25.4 27.6 Z"
       />
+    </Frame>
+  )
+}
+
+/** A picture: a frame with a sun over hills. */
+export function PicturePicture() {
+  const s = TOOL_PICTURE_PX
+  return (
+    <Frame width={s} height={s} name="picture">
+      <rect className="m-ink-pic-paper" x={4.5} y={6.5} width={23} height={19} rx={2} />
+      <circle cx={11} cy={12.5} r={2.2} />
+      <path d="M5 22.5 L12 16.5 L16.5 20.5 L21 15 L27 21.5" />
+    </Frame>
+  )
+}
+
+/** A roll of tape in its color, with its loose end. */
+export function TapePicture({ color }: { readonly color: Rgb }) {
+  const ink = cssRgb(color)
+  const s = TOOL_PICTURE_PX
+  return (
+    <Frame width={s} height={s} name="tape" color={ink}>
+      <circle cx={13} cy={14} r={9.5} style={inked(ink)} />
+      <circle className="m-ink-pic-paper" cx={13} cy={14} r={4} />
+      <path d="M13 23.5 H27.5 L26 26 L27.5 28.5 H13" style={inked(ink)} />
+      <path d="M13 23.5 V28.5" />
+    </Frame>
+  )
+}
+
+/** A microphone, red while it records. */
+export function RecordPicture({ live = false }: { readonly live?: boolean }) {
+  const s = TOOL_PICTURE_PX
+  return (
+    <Frame width={s} height={s} name={live ? 'record-live' : 'record'}>
+      <rect
+        className={live ? 'm-ink-pic-live' : 'm-ink-pic-paper'}
+        x={11.5}
+        y={4}
+        width={9}
+        height={15}
+        rx={4.5}
+      />
+      <path d="M7 15.5 A9 9 0 0 0 25 15.5 M16 24.5 V28.5 M11.5 28.5 H20.5" />
     </Frame>
   )
 }

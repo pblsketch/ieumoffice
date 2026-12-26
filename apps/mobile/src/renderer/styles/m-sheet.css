@@ -116,6 +116,11 @@
   gap: var(--m-space-half);
 }
 
+/* groups that follow each other without a line between them */
+.mobile-menu-section + .mobile-menu-section {
+  margin-block-start: var(--m-space-3);
+}
+
 .mobile-menu-section-title {
   margin-block: var(--m-space-1);
   margin-inline: var(--m-space-3) 0;

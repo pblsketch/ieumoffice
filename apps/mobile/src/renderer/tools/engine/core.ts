@@ -7,9 +7,11 @@
  * Every tool is @genoffice/pdf-ops, the same code the PC tools window runs:
  * runPdfTool / runSplitPdfTool with the mirror page engine, mergePdfInOrder
  * and imagesToPdfFrom so inputs are read one at a time, qpdf for passwords,
- * PDFium for repair and blank pages. No network, no AI; inputs are only read.
+ * PDFium for repair and blank pages. "Change to another format" is ../convert,
+ * loaded when it is asked for. No network, no AI; inputs are only read.
  */
 import {
+  PdfiumOpenError,
   PdfToolRefusal,
   WrongPasswordError,
   checkOptions,
@@ -21,10 +23,13 @@ import {
   mergePdfInOrder,
   mirrorPageEngine,
   outputNames,
+  pagesToText,
+  parsePageRange,
   pdfiumOpens,
   qpdfDecrypt,
   qpdfEncrypt,
   readImageInfo,
+  readPdfTextWith,
   repairPdfBytes,
   runPdfTool,
   runSplitPdfTool,
@@ -46,20 +51,31 @@ import {
   MARGIN_POINTS,
   PAPER_POINTS,
 } from '@genoffice/pdf-ops'
-import { scanPdfPagesForOcr } from './ocr'
+import { hasVisibleText, scanPdfPagesForOcr } from './ocr'
 import type { PictureOps } from './picture'
 import { isOutOfMemory } from './protocol'
 import type {
+  ConvertedPage,
+  ConvertFormat,
+  ConvertOptions,
+  ConvertOutcome,
   OcrPageRender,
   OcrScanOptions,
   OcrScanOutcome,
   ToolFile,
   ToolResultFile,
+  ToolResultMime,
   ToolRunOutcome,
 } from './types'
 
 /** The PDFium calls the tools use: text, blank pages, repair and the password check */
-export type EnginePdfium = BlankPagesPdfium & RepairPdfium & PdfTextPdfium & FlattenPdfium
+export type EnginePdfium = BlankPagesPdfium &
+  RepairPdfium &
+  PdfTextPdfium &
+  FlattenPdfium & {
+    /** 0 when there is no such page; `size`: two floats */
+    _FPDF_GetPageSizeByIndexF(document: number, index: number, size: number): number
+  }
 
 /** qpdf's module factory and where its wasm is (a bundled asset URL, or a path in Node) */
 export interface QpdfKit {
@@ -112,6 +128,12 @@ export interface EngineCore {
     onRenderedPage: (page: OcrPageRender) => Promise<void>,
     onProgress?: (done: number, total: number) => void,
   ): Promise<OcrScanOutcome>
+  convert(
+    bytes: Uint8Array,
+    name: string,
+    options: ConvertOptions,
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<ConvertOutcome>
   zip(files: readonly ToolResultFile[], zipName: string): Promise<ToolResultFile>
 }
 
@@ -130,6 +152,16 @@ function failureOf(err: unknown): ToolRunOutcome {
 }
 
 const FAILED: ToolRunOutcome = { ok: false, reason: 'failed' }
+
+const MIME_OF: Record<ConvertFormat, ToolResultMime> = {
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  txt: 'text/plain',
+}
+/** kinds that are packed already: a ZIP keeps them as they are */
+const PACKED: readonly ToolResultMime[] = [MIME_OF.docx, MIME_OF.xlsx, MIME_OF.png, MIME_OF.jpg]
 
 function hex(bytes: Uint8Array): string {
   let out = ''
@@ -166,6 +198,16 @@ function uniqueName(name: string, taken: Set<string>): string {
   }
   taken.add(candidate.toLowerCase())
   return candidate
+}
+
+/** Whether the document has this page (1-based) and not only a number for it. Cheaper than opening it. */
+function hasPage(m: EnginePdfium, doc: number, page: number): boolean {
+  const size = m._malloc(8)
+  try {
+    return m._FPDF_GetPageSizeByIndexF(doc, page - 1, size) !== 0
+  } finally {
+    m._free(size)
+  }
 }
 
 export function createEngineCore(deps: CoreDeps): EngineCore {
@@ -329,6 +371,157 @@ export function createEngineCore(deps: CoreDeps): EngineCore {
     }
   }
 
+  /** "Change to another format"; throws what `convert` turns into a reason */
+  async function convertPages(
+    bytes: Uint8Array,
+    name: string,
+    options: ConvertOptions,
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<ConvertOutcome> {
+    const m = await loadPdfium()
+    const { format } = options
+    const password = options.password ? options.password : null
+    /** what `ask` says of an open page; undefined for a page that is lost */
+    const onPage = <T>(doc: number, number: number, ask: (page: number) => T): T | undefined => {
+      const page = m._FPDF_LoadPage(doc, number - 1)
+      if (!page) return undefined
+      try {
+        return ask(page)
+      } finally {
+        m._FPDF_ClosePage(page)
+      }
+    }
+
+    const drawing = format === 'png' || format === 'jpg'
+    const typed = options.pages?.trim() ?? ''
+    const asked = await withPdfiumDocument(m, bytes, password, (doc) => {
+      const count = m._FPDF_GetPageCount(doc)
+      const chosen = parsePageRange(typed || `1-${count}`, count)
+      return {
+        pageCount: count,
+        choice: chosen,
+        lost: new Set(chosen.ok ? chosen.pages.filter((n) => !hasPage(m, doc, n)) : []),
+        // asked first, as reading a long scan to find no text in it takes minutes
+        readable:
+          chosen.ok &&
+          !drawing &&
+          chosen.pages.some((n) => onPage(doc, n, (page) => hasVisibleText(m, page))),
+      }
+    })
+    const { pageCount, choice, lost, readable } = asked
+    if (!choice.ok) return { ok: false, reason: typed ? 'bad-pages' : 'failed' }
+    const { pages } = choice
+    if (lost.size === pages.length) return { ok: false, reason: 'failed' }
+    if (!readable && !drawing && !(format === 'docx' && options.scanAsPictures)) {
+      return { ok: false, reason: 'no-text' }
+    }
+
+    const made = (
+      files: { name: string; bytes: Uint8Array }[],
+      results: ConvertedPage[],
+      scannedDocument = false,
+      warnings: string[] = [],
+    ): ConvertOutcome => ({
+      ok: true,
+      files: files.map((file) => ({ ...file, mime: MIME_OF[format] })),
+      pageCount,
+      pages: results,
+      scannedDocument,
+      warnings,
+    })
+
+    if (format === 'txt') {
+      const { pagesAsText } = await import('../convert/text')
+      const read = await pagesAsText(
+        m as unknown as Parameters<typeof pagesAsText>[0],
+        bytes,
+        pages,
+        password,
+        async (others) => {
+          const secret = password ? { password } : {}
+          return (await readPdfTextWith(m, bytes, { pages: others, ...secret })).pages
+        },
+        onProgress,
+      )
+      const bare = new Set(read.filter((p) => p.text.trim() === '').map((p) => p.page))
+      if (bare.size === pages.length) return { ok: false, reason: 'no-text' }
+      // a page without text is a scan if something is on it, else it is blank
+      const results = await withPdfiumDocument(m, bytes, password, (doc) =>
+        pages.map((page): ConvertedPage => {
+          if (!bare.has(page)) return { page, status: 'ok' }
+          const objects = onPage(doc, page, (handle) => m._FPDFPage_CountObjects(handle))
+          // pdf2docx's name for it, as in the Word and Excel files
+          if (objects === undefined) return { page, status: 'lost', reason: 'page-missing' }
+          return { page, status: objects > 0 ? 'scanned' : 'ok' }
+        }),
+      )
+      return made(
+        [
+          {
+            name: outputNames('toText', name, 1, {})[0]!,
+            bytes: new TextEncoder().encode(pagesToText(read)),
+          },
+        ],
+        results,
+        results.filter((p) => p.status === 'scanned').length > pages.length / 2,
+      )
+    }
+
+    if (drawing) {
+      const { pagesToPictures } = await import('../convert/pictures')
+      const drawn = await pagesToPictures(
+        m,
+        (use) => withPdfiumDocument(m, bytes, password, use),
+        pages,
+        { ...options, format },
+        deps.pictures.recode,
+        onProgress,
+      )
+      if (drawn.pictures.length === 0) return { ok: false, reason: 'failed' }
+      const base = outputNames('pdfToImages', name, 1, { imageOutMode: 'folder' })[0]!
+      const digits = Math.max(2, String(pages[pages.length - 1]).length)
+      return made(
+        drawn.pictures.map(({ page, bytes: picture }) => ({
+          name:
+            pageCount === 1
+              ? `${base}.${format}`
+              : `${base}-${String(page).padStart(digits, '0')}.${format}`,
+          bytes: picture,
+        })),
+        drawn.pages,
+      )
+    }
+
+    const { pdfToOffice } = await import('../convert/office')
+    const file = await pdfToOffice(
+      m as unknown as Parameters<typeof pdfToOffice>[0],
+      bytes,
+      format,
+      pages,
+      password ?? undefined,
+      onProgress,
+    )
+    // cells take no picture of a page: a workbook of nothing but excuses is no result
+    if (format === 'xlsx' && file.pages.every((p) => p.status !== 'ok')) {
+      // recognizing the text helps a scan, not a page that is lost or written from top to bottom
+      const beyondHelp = ({ status, reason }: ConvertedPage) =>
+        status === 'lost' || reason === 'vertical-text'
+      const reason = file.pages.every(beyondHelp) ? 'failed' : 'no-text'
+      return { ok: false, reason }
+    }
+    return made(
+      [
+        {
+          name: outputNames('convertFromPdf', name, 1, { targetFormat: format })[0]!,
+          bytes: file.bytes,
+        },
+      ],
+      file.pages,
+      file.scannedDocument,
+      file.warnings,
+    )
+  }
+
   return {
     async inspect(bytes, mime, tool) {
       const kind = toolInputKind(tool)
@@ -418,11 +611,27 @@ export function createEngineCore(deps: CoreDeps): EngineCore {
       }
     },
 
+    async convert(bytes, name, options, onProgress) {
+      try {
+        return await convertPages(bytes, name, options, onProgress)
+      } catch (err) {
+        if (err instanceof PdfiumOpenError && err.code === 'wrong-password') {
+          return { ok: false, reason: 'wrong-password' }
+        }
+        return { ok: false, reason: isOutOfMemory(err) ? 'too-large' : 'failed' }
+      }
+    },
+
     async zip(files, zipName) {
       const { default: JSZip } = await import('jszip')
       const zip = new JSZip()
       const taken = new Set<string>()
-      for (const file of files) zip.file(uniqueName(file.name, taken), file.bytes, { binary: true })
+      for (const file of files) {
+        zip.file(uniqueName(file.name, taken), file.bytes, {
+          binary: true,
+          ...(PACKED.includes(file.mime) ? { compression: 'STORE' as const } : {}),
+        })
+      }
       const bytes = await zip.generateAsync({
         type: 'uint8array',
         compression: 'DEFLATE',

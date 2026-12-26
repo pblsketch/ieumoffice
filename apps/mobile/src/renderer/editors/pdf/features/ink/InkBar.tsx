@@ -10,7 +10,8 @@
 // A pen slot pressed again opens its window (tablet: under the bar; phone: over it); [Shapes]
 // draws the last shape and, pressed again, opens the shape window; [Zoom writing] turns the zoom
 // writing box on and off; the pen menu opens as a window on a tablet and as a sheet on a phone;
-// the bar's [⋯] opens the document entries in a sheet. A tool may put a one-line hint by the bar
+// the bar's [⋯] opens the document entries in a sheet. [Record] is no tool: it runs beside them, and
+// its window opens on a press while it runs. A tool may put a one-line hint by the bar
 // (the lasso, while nothing is picked).
 //
 // Nothing here sits in the pages' flow: the bar is one dock in the stage column (above the pages
@@ -35,6 +36,7 @@ import {
 } from './barLayout'
 import { IconInkCollapse, IconInkExpand, IconInkMore } from './icons'
 import { PenMenu } from './PenMenu'
+import { RecordBarButton } from './RecordBarButton'
 import { presetLabel, PresetWindow } from './PresetWindow'
 import { ShapesWindow } from './ShapesWindow'
 import {
@@ -43,22 +45,25 @@ import {
   LassoPicture,
   PenMenuPicture,
   PenPicture,
+  PicturePicture,
+  RecordPicture,
   ShapesPicture,
   SignPicture,
+  TapePicture,
   TextBoxPicture,
   TextHighlighterPicture,
   ZoomWritingPicture,
 } from './toolPictures'
-import type { PdfInkState } from './types'
+import type { InkRecordButton, PdfInkState } from './types'
 import type { InkStateActions } from './useInkState'
 
 type T = (key: MobileStringKey, params?: Params) => string
 
 /**
  * Which window of the bar is open: the chosen slot's, the shape choice, the pen menu, the tool's
- * own, or [⋯].
+ * own, the recording's, or [⋯].
  */
-export type InkWindow = 'preset' | 'shapes' | 'menu' | 'tool' | 'more' | null
+export type InkWindow = 'preset' | 'shapes' | 'menu' | 'tool' | 'record' | 'more' | null
 
 const TOOL_LABELS: Readonly<Record<Exclude<PdfToolId, 'pen'>, MobileStringKey>> = {
   handHighlighter: 'pdfInkToolHandHighlighter',
@@ -66,6 +71,8 @@ const TOOL_LABELS: Readonly<Record<Exclude<PdfToolId, 'pen'>, MobileStringKey>> 
   eraser: 'pdfInkToolEraser',
   lasso: 'pdfInkToolLasso',
   textbox: 'pdfInkToolTextBox',
+  picture: 'pdfPictureTool',
+  tape: 'pdfTapeTool',
   sign: 'pdfInkToolSign',
 }
 
@@ -82,6 +89,10 @@ function toolPicture(tool: Exclude<PdfToolId, 'pen'>, ink: PdfInkState): ReactNo
       return <LassoPicture />
     case 'textbox':
       return <TextBoxPicture />
+    case 'picture':
+      return <PicturePicture />
+    case 'tape':
+      return <TapePicture color={ink.tapeColor} />
     case 'sign':
       return <SignPicture />
   }
@@ -104,6 +115,8 @@ export interface InkBarProps {
   readonly moreItems: readonly EditorQuickActionItem[]
   /** A one-line hint of the tool that is on, shown by the bar while no window is open. */
   readonly toolHint?: string | null
+  /** [Record], when the document can be recorded with. */
+  readonly record?: InkRecordButton | null
   /** Turns a tool on, or every tool off (the frame tells the feature). */
   onTool(tool: PdfToolId | null): void
 }
@@ -114,6 +127,9 @@ export function InkBar(props: InkBarProps) {
   const [expanded, setExpanded] = useState(false)
   const dockRef = useRef<HTMLDivElement | null>(null)
   const phone = layout === 'bottom'
+  const record = props.record ?? null
+  const recordRuns = record !== null && record.state !== 'off'
+  const recordPanel = record?.panel ?? null
   // the page previews or the AI panel can take a good part of a wide window from the row
   const [rowWidth, setRowWidth] = useState(0)
   /** What its tools have of it, without the safe areas and [⋯]. */
@@ -130,10 +146,45 @@ export function InkBar(props: InkBarProps) {
     measure()
     return () => observer.disconnect()
   }, [layout])
-  const showNames = props.showNames && (rowWidth || width) >= INK_BAR_NAMES_MIN_PX
+  // names that do not all fit are left out until the row or its words change
+  const namesFor = `${toolRoom || rowWidth || width}|${t('pdfInkBar')}|${record?.state ?? ''}`
+  const [namesOverflow, setNamesOverflow] = useState('')
+  const showNames =
+    props.showNames && (rowWidth || width) >= INK_BAR_NAMES_MIN_PX && namesOverflow !== namesFor
+  useLayoutEffect(() => {
+    const row = dockRef.current?.querySelector('.ds-edit-bar-scroll')
+    if (showNames && row && row.scrollWidth > row.clientWidth + 1) setNamesOverflow(namesFor)
+  }, [showNames, namesFor])
   // the pen menu and [⋯] are sheets on a phone ([⋯] on a tablet too); the rest float by the bar
   const inlineOpen =
-    open === 'preset' || open === 'shapes' || open === 'tool' || (open === 'menu' && !phone)
+    open === 'preset' ||
+    open === 'shapes' ||
+    open === 'tool' ||
+    open === 'record' ||
+    (open === 'menu' && !phone)
+  // a window opens under the button that was pressed (ink.css keeps it on the screen); a tool that
+  // stands in [⋯] has its window under that
+  useLayoutEffect(() => {
+    const dock = dockRef.current
+    if (!dock || phone || !inlineOpen) return
+    const id =
+      open === 'preset'
+        ? `pdf-ink-preset-${ink.presetIndex}`
+        : open === 'tool'
+          ? `pdf-tool-${activeTool}`
+          : { shapes: 'pdf-ink-shapes', record: 'pdf-ink-record', menu: 'pdf-ink-pen-menu' }[open]
+    const button =
+      dock.querySelector(`[data-testid="${id}"]`) ??
+      dock.querySelector('[data-testid="pdf-ink-more"]')
+    if (!button) return
+    const [row, at] = [dock.getBoundingClientRect(), button.getBoundingClientRect()]
+    const start =
+      getComputedStyle(dock).direction === 'rtl' ? row.right - at.right : at.left - row.left
+    dock.style.setProperty('--m-ink-window-at', `${start}px`)
+  })
+  const { setBarWindow } = ink
+  useEffect(() => setBarWindow(open !== null), [setBarWindow, open])
+  useEffect(() => () => setBarWindow(false), [setBarWindow])
   // [Shapes] is on while the pen draws a shape instead of strokes
   const shapesOn = activeTool === 'pen' && ink.shape !== null
 
@@ -152,6 +203,9 @@ export function InkBar(props: InkBarProps) {
   useEffect(() => {
     if (open === 'tool' && toolPanel === null) setOpen(null)
   }, [open, toolPanel])
+  useEffect(() => {
+    if (open === 'record' && recordPanel === null) setOpen(null)
+  }, [open, recordPanel])
 
   // Back closes a window (a tool on holds no history entry of its own: a save reloads the
   // document and turns the tools off without moving the history)
@@ -219,6 +273,17 @@ export function InkBar(props: InkBarProps) {
     setOpen(null)
     fold()
     ink.setZoomWriting(!ink.zoomWriting)
+  }
+
+  const pressRecord = () => {
+    if (!record) return
+    if (recordRuns) {
+      toggle('record')
+      return
+    }
+    setOpen(null)
+    fold()
+    record.onPress()
   }
 
   const pressTool = (tool: Exclude<PdfToolId, 'pen'>) => {
@@ -304,6 +369,29 @@ export function InkBar(props: InkBarProps) {
           onPress: pressZoom,
           testId: 'pdf-ink-zoom',
         }
+      case 'record':
+        if (record && recordRuns) {
+          return {
+            id: 'record',
+            kind: 'custom',
+            content: (
+              <RecordBarButton
+                record={record}
+                expanded={open === 'record'}
+                small={phone}
+                onPress={pressRecord}
+              />
+            ),
+          }
+        }
+        return {
+          id: 'record',
+          label: record?.label ?? '',
+          icon: <RecordPicture />,
+          showLabel: showNames,
+          onPress: pressRecord,
+          testId: 'pdf-ink-record',
+        }
       case 'more':
         return {
           id: 'more',
@@ -326,7 +414,11 @@ export function InkBar(props: InkBarProps) {
     )
 
   const index = ink.presetIndex
-  const phoneRows = inkPhoneRows(width)
+  // Zoom writing is no tool: its own strip shows that it is on. A pen from the fold-out part takes
+  // no other tool's place either: the lasso and the text box are what one reaches for between lines
+  const isToolOn = (entry: InkBarEntry): boolean =>
+    entry.kind === 'tool' ? activeTool === entry.tool : entry.kind === 'shapes' && shapesOn
+  const phoneRows = inkPhoneRows(width, recordRuns ? 'runs' : record && 'off', isToolOn)
   const windows = (
     <>
       {open === 'preset' && (
@@ -350,6 +442,11 @@ export function InkBar(props: InkBarProps) {
       {open === 'tool' && toolPanel !== null && (
         <div className="m-pdf-ink-window" data-testid="pdf-ink-tool-window">
           {toolPanel}
+        </div>
+      )}
+      {open === 'record' && recordPanel !== null && (
+        <div className="m-pdf-ink-window" data-testid="pdf-ink-record-window">
+          {recordPanel}
         </div>
       )}
       {open === 'menu' && !phone && (
@@ -389,12 +486,15 @@ export function InkBar(props: InkBarProps) {
     )
   }
 
-  const tablet = inkTabletRow(toolRoom || inkTabletRoom(rowWidth || width), (entry) =>
-    entry.kind === 'tool'
-      ? activeTool === entry.tool
-      : entry.kind === 'shapes'
-        ? shapesOn
-        : ink.zoomWriting,
+  const tablet = inkTabletRow(
+    toolRoom || inkTabletRoom(rowWidth || width),
+    (entry) =>
+      entry.kind === 'record'
+        ? recordRuns
+        : entry.kind === 'zoom'
+          ? ink.zoomWriting
+          : isToolOn(entry),
+    record !== null,
   )
   const foldedTools: EditorQuickActionItem[] = phone
     ? []

@@ -37,6 +37,4 @@ export const cs = {
   pdfInkPagesPaperBlank: 'Prázdný',
   pdfInkPagesPaperLined: 'Linkovaný',
   pdfInkPagesPaperGrid: 'Čtverečkovaný',
-  pdfInkPagesNoteWhere: 'Vloží za stránku {n} stránku stejné velikosti.',
-  pdfInkPagesNoteInsert: 'Vložit',
 } as const satisfies Record<keyof typeof zh, string>

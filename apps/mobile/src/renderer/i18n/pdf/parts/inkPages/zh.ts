@@ -36,6 +36,4 @@ export const zh = {
   pdfInkPagesPaperBlank: '空白',
   pdfInkPagesPaperLined: '横线',
   pdfInkPagesPaperGrid: '方格',
-  pdfInkPagesNoteWhere: '在第 {n} 页后插入一页相同大小的页面。',
-  pdfInkPagesNoteInsert: '插入',
 } as const

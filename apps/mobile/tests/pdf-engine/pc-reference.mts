@@ -16,8 +16,8 @@ import { syncBuiltinESMExports } from 'node:module'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BUNDLED_FONTS, type BundledFont } from '../../src/renderer/editors/pdf/engine/fontTable'
-import { MANIFEST_FILE, PC_RESULTS_FILE, seedOf } from './cases'
-import type { ParityCase, ParityManifest, ParityOutcome } from './cases'
+import { MANIFEST_FILE, PC_RESULTS_FILE, parseManifest, seedOf } from './cases'
+import type { ParityCase, ParityOutcome } from './cases'
 import { deterministicRandom, installFixedClock } from './deterministic'
 
 const runDir = resolve(process.argv[2] ?? '')
@@ -110,9 +110,7 @@ const { blankPdfBuffer } = await import('../../../pdf/src/main/blank-pdf')
 const { flattenAnnotsBytes } = await import('../../../pdf/src/main/annot-flatten')
 const { stripCommentAnnotsBytes } = await import('../../../pdf/src/main/annot-strip')
 
-const manifest = JSON.parse(
-  fs.readFileSync(join(runDir, MANIFEST_FILE), 'utf8') as string,
-) as ParityManifest
+const manifest = parseManifest(fs.readFileSync(join(runDir, MANIFEST_FILE), 'utf8') as string)
 const read = (name: string) => new Uint8Array(fs.readFileSync(join(runDir, name)) as Buffer)
 
 async function run(c: ParityCase, index: number): Promise<{ bytes?: Uint8Array; value?: unknown }> {

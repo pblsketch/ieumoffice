@@ -547,14 +547,30 @@ POSSIBILITY OF SUCH DAMAGE.
 Google ML Kit (IeumOffice Mobile for Android)
 
 The Android build of IeumOffice Mobile includes Google ML Kit Document Scanner
-(`com.google.android.gms:play-services-mlkit-document-scanner:16.0.0`) and
+(`com.google.android.gms:play-services-mlkit-document-scanner:16.0.0`),
 Google ML Kit Text Recognition v2 Korean
-(`com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2`).
+(`com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2`), and
+Google ML Kit Digital Ink Recognition
+(`com.google.mlkit:digital-ink-recognition:19.0.0`, for handwriting in PDFs).
 These are proprietary Google SDK binaries distributed via Google Maven, not
 open-source software under the Apache License 2.0, and their use is governed by
 the Google APIs Terms of Service and Google ML Kit Terms & Privacy
 (https://developers.google.com/ml-kit/terms). They are not included in the
 desktop or iOS builds.
+
+Google ML Kit Digital Ink Recognition brings these libraries into the Android
+build, all licensed under the Apache License, Version 2.0:
+
+- AndroidX WorkManager (`androidx.work:work-runtime:2.7.0`), AndroidX Room
+  (`androidx.room:room-runtime:2.2.5`) and AndroidX SQLite
+  (`androidx.sqlite:sqlite:2.1.0`, `androidx.sqlite:sqlite-framework:2.1.0`),
+  Copyright The Android Open Source Project.
+- OkHttp (`com.squareup.okhttp3:okhttp:3.12.1`) and Okio
+  (`com.squareup.okio:okio:2.0.0`), Copyright Square, Inc.
+
+OkHttp contains a list compiled from the Public Suffix List
+(https://publicsuffix.org/list/public_suffix_list.dat), which is subject to the
+terms of the Mozilla Public License, v. 2.0 (https://mozilla.org/MPL/2.0/).
 
 AndroidX CameraX (IeumOffice Mobile for Android)
 

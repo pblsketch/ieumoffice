@@ -20,7 +20,6 @@ import { geomDispSize, geomUserBox } from '../../../../../../../../pdf/src/share
 import {
   savedOtherSubtypeOf,
   type DrawingInput,
-  type NotePaper,
   type PageMarginInput,
   type SavedDrawnSubtype,
 } from '../../../../../../../../pdf/src/shared/ipc'
@@ -30,6 +29,7 @@ import type {
   SavedOriginalBox,
   SavedPageAnnots,
 } from '../../../../../../../../pdf/src/shared/saved-annots'
+import { turnedBounds } from '../picture/pictureModel'
 import {
   savedAnnotKey,
   type LocalAnnotMove,
@@ -172,6 +172,8 @@ export const MARGIN_ITEM_KINDS = [
   'note',
   'textBox',
   'shape',
+  'picture',
+  'tape',
   'signature',
   'link',
   'other',
@@ -265,13 +267,15 @@ function normalized(r: readonly number[]): PdfRect {
   ]
 }
 
-/** The page area of a pending drawing that is not a stroke (note, link, picture, text box). */
+/** The page area of a pending drawing that is not a stroke (note, link, stamp, picture, box). */
 function drawingArea(input: DrawingInput): PdfRect | null {
   switch (input.kind) {
     case 'link':
     case 'image':
     case 'freetext':
       return normalized(input.rect)
+    case 'picture':
+      return turnedBounds(input)
     case 'caret':
       return [input.point[0], input.point[1], input.point[0], input.point[1]]
     case 'note':
@@ -300,6 +304,10 @@ function drawingKind(input: DrawingInput): MarginItemKind {
       return 'note'
     case 'image':
       return 'signature'
+    case 'picture':
+      return 'picture'
+    case 'tape':
+      return 'tape'
     case 'link':
       return 'link'
     default:
@@ -308,6 +316,7 @@ function drawingKind(input: DrawingInput): MarginItemKind {
 }
 
 function savedKind(a: SavedEditableAnnot): MarginItemKind {
+  if ('tape' in a && a.tape) return 'tape'
   if (a.signature) return 'signature'
   if (a.type === 'ink') return a.inkHighlight ? 'highlighter' : 'pen'
   return a.type === 'freetext' ? 'textBox' : 'shape'
@@ -463,12 +472,34 @@ function takeLeaving(
     bump(out.counts, drawnTypeKind(annot.type))
   }
 
+  // this app's pictures, where they stand now: one may have been moved into the margin or out
+  const pictures = new Set<number>()
+  for (const picture of fact?.saved?.pictures ?? []) {
+    const { objNum, locked } = picture
+    pictures.add(objNum)
+    if (deleting.has(objNum)) continue
+    const move = edits.pictureMoves?.find(
+      (m) => m.annot.pageIndex === page && m.annot.objNum === objNum,
+    )
+    if ((!savedMargin && !move) || !rectLeaves(turnedBounds(move ?? picture))) continue
+    if (locked) {
+      bump(out.blocked, 'locked')
+      continue
+    }
+    out.ops.push({
+      op: 'deleteSavedAnnot',
+      annot: { pageIndex: page, objNum, type: 'stamp', rect: [...picture.rect] },
+    })
+    bump(out.counts, 'picture')
+  }
+
   // ── everything else the file has in the margin ──
   if (savedMargin) {
     const markups = new Map((fact?.markups ?? []).map((a) => [a.objNum, a]))
     const notes = new Map((fact?.notes ?? []).map((a) => [a.objNum, a]))
     for (const { objNum, subtype, rect, locked } of fact?.saved?.marginAnnots ?? []) {
       if (objNum !== null && (deleting.has(objNum) || editable.has(objNum))) continue
+      if (objNum !== null && pictures.has(objNum)) continue
       if (!rectLeaves(rect)) continue
       if (locked && subtypeKind(subtype) !== 'formField') {
         bump(out.blocked, 'locked')
@@ -648,25 +679,5 @@ export function countedKinds(
 
 // ── note pages ─────────────────────────────────────────────────────────────
 
-export const NOTE_PAPERS: readonly NotePaper[] = ['blank', 'lined', 'grid']
-
 /** localStorage key: the paper last picked for a note page (device only, spec S16 7). */
 export const NOTE_PAPER_KEY = 'ieum.mobile.pdf.notePaper'
-
-/** The remembered paper; lined the first time. */
-export function loadNotePaper(): NotePaper {
-  try {
-    const v = typeof window !== 'undefined' ? window.localStorage.getItem(NOTE_PAPER_KEY) : null
-    return NOTE_PAPERS.includes(v as NotePaper) ? (v as NotePaper) : 'lined'
-  } catch {
-    return 'lined'
-  }
-}
-
-export function saveNotePaper(paper: NotePaper): void {
-  try {
-    window.localStorage.setItem(NOTE_PAPER_KEY, paper)
-  } catch {
-    // storage off (private mode): the choice is just not remembered
-  }
-}

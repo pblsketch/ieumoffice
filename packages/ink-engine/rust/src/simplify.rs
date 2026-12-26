@@ -42,7 +42,7 @@ pub fn simplify_stroke(
         return (0..n).collect();
     }
     let centers: Vec<Point> = points.iter().map(|p| Point::new(p[0], p[1])).collect();
-    let widths = point_widths(points, width, tool, use_pressure);
+    let widths = point_widths(points, width, tool, use_pressure, true);
     // Half a width change on each edge: with a wide pen the edges stay as close as the points.
     let tolerance = (width * WIDTH_TOLERANCE)
         .min(epsilon * 2.0)

@@ -1028,6 +1028,25 @@ describe('edit bar', () => {
     expect(edit.querySelector('[data-testid="pdf-ink-bar"]')).not.toBeNull()
   })
 
+  it('greys undo and redo out while there is nothing to take back or do again', async () => {
+    const { doc, edit } = await startDoc(await textPdf(['Hello']))
+    const host = mountWorkspace(doc)
+    const off = () =>
+      (['undo', 'redo'] as const).map(
+        (key) =>
+          host.querySelector<HTMLButtonElement>(
+            `.mobile-header-actions button[aria-label="${t(key)}"]`,
+          )!.disabled,
+      )
+    expect(off()).toEqual([true, true])
+    act(() => void edit.services.dispatch([rectOp()]))
+    expect(off()).toEqual([false, true])
+    act(() => void edit.services.undo())
+    expect(off()).toEqual([true, false])
+    act(() => void edit.services.redo())
+    expect(off()).toEqual([false, true])
+  })
+
   it('offers undo and redo in the app bar and the frame entries in the More sheet', async () => {
     const { doc, edit } = await startDoc(await textPdf(['Hello']))
     const host = mountWorkspace(doc)

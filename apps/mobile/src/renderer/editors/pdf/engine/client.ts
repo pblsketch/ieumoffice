@@ -104,6 +104,8 @@ export function createPdfEngineClient(options: PdfEngineClientOptions = {}): Pdf
 
   const call = (op: PdfEngineOp, args: unknown[]): Promise<unknown> =>
     new Promise((resolve, reject) => {
+      // a worker that is not there holds no document open: do not start one to close it
+      if (op === 'flowClose' && !worker) return resolve(undefined)
       clearIdle()
       const id = nextId++
       pending.set(id, { resolve, reject })

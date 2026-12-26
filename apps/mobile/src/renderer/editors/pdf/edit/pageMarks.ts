@@ -2,9 +2,10 @@
 // the feature layers draw over the page, in the same order, on one canvas. Each layer keeps the
 // look of its page; this file repeats it without handles, targets and drags:
 //   form fields and check marks (features/form), text highlights and memo pins (features/annot),
-//   handwriting, shapes and moved saved annotations (features/ink/layer), signatures
-//   (features/sign), text and text boxes (features/text), links (features/link) and redaction
-//   marks (features/redact).
+//   pictures (features/ink/picture), handwriting, shapes and moved saved annotations (features/ink/layer), signatures
+//   (features/sign), text and text boxes (features/text), tape over all of these
+//   (features/ink/tape, the file's too, and never lifted), links (features/link) and redaction marks
+//   (features/redact).
 // Not painted: styles inside one line of changed page text, which nobody can tell apart at this
 // size.
 import type { CSSProperties } from 'react'
@@ -32,6 +33,8 @@ import {
   pendingInkItems,
   type InkStrokeItem,
 } from '../features/ink/layer'
+import { smallPicture, type PictureSource } from '../features/ink/picture/pictureImage'
+import { frameOf } from '../features/ink/picture/pictureModel'
 import { draftBoxOf, draftOwner } from '../features/text/draftBox'
 import {
   FREETEXT_LINE_HEIGHT,
@@ -50,6 +53,10 @@ export interface PageMarksInput {
   readonly edits: EditSnapshot
   /** The page's saved annotations as read; undefined while they are not. */
   readonly saved: (pageIndex: number) => readonly SavedEditableAnnot[] | undefined
+  /** The image of a picture of the file that stands elsewhere now, once it is read. */
+  readonly savedPicture?: (objNum: number) => PictureSource | undefined
+  /** The strips of tape in the file, which the page bitmaps leave out. */
+  readonly savedTapes?: ReadonlyMap<number, readonly SavedEditableAnnot[]>
   /** Form fields the page bitmaps leave to the form layer, by page. */
   readonly widgets?: ReadonlyMap<number, readonly FormWidget[]>
   readonly redactions?: readonly RedactionInput[]
@@ -88,7 +95,14 @@ export function createPageMarks(input: PageMarksInput): PdfPageMarks {
     for (const move of edits.annotMoves ?? []) {
       add(move.annot.pageIndex, move, input.saved(move.annot.pageIndex))
     }
+    for (const move of edits.pictureMoves ?? [])
+      add(move.annot.pageIndex, move, input.savedPicture?.(move.annot.objNum))
     for (const drawing of edits.drawings) add(drawing.input.pageIndex, drawing)
+    if (input.savedTapes?.size) {
+      const gone = new Set(edits.annotDeletes.map((d) => d.annot.objNum))
+      for (const [pageIndex, strips] of input.savedTapes)
+        add(pageIndex, ...strips.filter((strip) => !gone.has(strip.objNum)))
+    }
     for (const edit of edits.textEdits) add(edit.input.pageIndex, edit)
     for (const insert of edits.textInserts) add(insert.input.pageIndex, insert)
     if (input.draft) add(input.draft.pageIndex, input.draft)
@@ -99,10 +113,13 @@ export function createPageMarks(input: PageMarksInput): PdfPageMarks {
   return {
     on: (pageIndex) => (byPage ??= collect()).get(pageIndex) ?? none,
     paintAdded(ctx, page, added) {
-      const { drawings, annotMoves } = input.edits
+      const { edits } = input
+      const { drawings, annotMoves } = edits
       const here = drawings.filter((d) => d.input.pageIndex === page.pageIndex)
       // shapes, signatures, memos and moved annotations lie over the pens or among them
       if (here.some((d) => d.input.kind !== 'ink')) return false
+      if (input.savedTapes?.has(page.pageIndex)) return false
+      if (edits.pictureMoves?.some((m) => m.annot.pageIndex === page.pageIndex)) return false
       if ((annotMoves ?? []).some((m) => m.annot.pageIndex === page.pageIndex)) return false
       const pens = new Set<unknown>(
         here.filter(({ input: d }) => d.kind === 'ink' && d.tool !== 'highlighter'),
@@ -137,19 +154,42 @@ export function createPageMarks(input: PageMarksInput): PdfPageMarks {
       }
 
       const drawings = here(edits.drawings)
-      const moved = (edits.annotMoves ?? []).some((m) => m.annot.pageIndex === pageIndex)
-      const saved = moved ? input.saved(pageIndex) : undefined
-      paintStrokes(
-        ctx,
-        page,
-        pageInkStrokes({
-          pageIndex,
-          drawings,
-          saved,
-          annotDeletes: edits.annotDeletes,
-          annotMoves: edits.annotMoves,
+      const placed = [
+        ...(edits.pictureMoves ?? []).flatMap((move) => {
+          const source = input.savedPicture?.(move.annot.objNum)
+          return source && move.annot.pageIndex === pageIndex ? [{ place: move, source }] : []
         }),
-      )
+        ...drawings.flatMap(({ input: d }) =>
+          d.kind === 'picture' ? [{ place: d, source: d }] : [],
+        ),
+      ]
+      for (const { place, source } of placed) {
+        const small = smallPicture(source, again)
+        if (!small) continue
+        const { cx, cy, w, h, deg } = frameOf(place, geom)
+        const lay = (on: Ctx, blend: GlobalCompositeOperation) => {
+          on.save()
+          on.globalCompositeOperation = blend
+          on.translate(cx * scale, cy * scale)
+          on.rotate((deg * Math.PI) / 180)
+          on.drawImage(small, (-w / 2) * scale, (-h / 2) * scale, w * scale, h * scale)
+          on.restore()
+        }
+        if (page.pictures) {
+          lay(page.pictures(), 'source-over')
+          lay(ctx, 'destination-out')
+        } else lay(ctx, 'source-over')
+      }
+      const moved = (edits.annotMoves ?? []).some((m) => m.annot.pageIndex === pageIndex)
+      const saved = moved ? input.saved(pageIndex) : input.savedTapes?.get(pageIndex)
+      const strokes = pageInkStrokes({
+        pageIndex,
+        drawings,
+        saved,
+        annotDeletes: edits.annotDeletes,
+        annotMoves: edits.annotMoves,
+      })
+      paintStrokes(ctx, page, strokes)
       for (const { input: d } of drawings) {
         if (d.kind === 'image') picture(d.image, d.rect)
         // a reply sits in the memo it answers
@@ -209,6 +249,7 @@ export function createPageMarks(input: PageMarksInput): PdfPageMarks {
       }
 
       if (input.draft?.pageIndex === pageIndex) paintDraft(ctx, input.draft, page)
+      for (const strip of strokes) if (strip.painter === 'tape') paintInkItem(ctx, page, strip)
 
       for (const { input: d } of drawings) {
         if (d.kind !== 'link') continue

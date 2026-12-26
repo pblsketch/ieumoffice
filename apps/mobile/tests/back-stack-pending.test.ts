@@ -54,6 +54,23 @@ function fakeWindow() {
 }
 
 describe('back stack with backs answered later', () => {
+  it('puts a layer under what is open on the one it belongs to', () => {
+    const fake = fakeWindow()
+    const stack = createBackStack(fake.win)
+    const calls: string[] = []
+    const screen = stack.push(() => calls.push('screen'))
+    const sheet = stack.push(() => calls.push('sheet'))
+    const editing = stack.push(() => calls.push('editing'), [screen])
+    fake.systemBack()
+    stack.remove(sheet)
+    fake.flush()
+    fake.systemBack()
+    stack.remove(editing)
+    fake.flush()
+    fake.systemBack()
+    expect(calls).toEqual(['sheet', 'editing', 'screen'])
+  })
+
   it('keeps one entry per layer when a sheet closes and another opens in the same tap', () => {
     const fake = fakeWindow()
     const stack = createBackStack(fake.win)

@@ -88,17 +88,23 @@
   background: var(--m-pdf-paper);
 }
 
+/* On a low screen (a phone held sideways) it gives way until a third of the screen is left for the
+   page: under the app bar are the row of tools and the strip's own bar. */
 .m-pdf-zoom-area {
+  --m-pdf-zoom-room: calc(
+    100dvh * 2 / 3 - var(--m-safe-top) - var(--m-appbar-h) - 2 * (var(--m-hit) + var(--m-space-4)) -
+      var(--m-space-2) - var(--m-safe-bottom)
+  );
   position: relative;
   flex: 1;
   min-width: 0;
-  height: calc(var(--m-hit) * 3.5);
+  height: clamp(var(--m-hit), var(--m-pdf-zoom-room), var(--m-hit) * 3.5);
   overflow: hidden;
   background: var(--m-pdf-paper);
 }
 
 .m-pdf-zoom-dock[data-layout='tablet'] .m-pdf-zoom-area {
-  height: calc(var(--m-hit) * 5);
+  height: clamp(var(--m-hit), var(--m-pdf-zoom-room), var(--m-hit) * 5);
 }
 
 .m-pdf-zoom-picture,

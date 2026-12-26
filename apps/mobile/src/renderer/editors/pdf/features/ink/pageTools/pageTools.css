@@ -1,6 +1,10 @@
 /* Page margins and note pages (spec S11): the two sheets, the remove question, and the marks
    on the pages while editing. */
 
+.m-pdf-ink-pages:lang(ko) {
+  word-break: keep-all;
+}
+
 .m-pdf-ink-pages {
   display: flex;
   flex-direction: column;
@@ -32,10 +36,22 @@
   gap: var(--m-space-2);
 }
 
-.m-pdf-ink-pages-hint {
-  margin: 0;
-  font-size: var(--m-text-body-s);
+/* the two tones share the row */
+.m-pdf-ink-pages-tones .ds-choice-group {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* a paper as a small page */
+.m-pdf-ink-pages-paper {
+  display: block;
+  width: var(--m-space-10);
+  max-width: 100%;
+  height: auto;
   color: var(--text-secondary);
+}
+
+.m-pdf-ink-pages-paper-art {
+  opacity: 0.55;
 }
 
 .m-pdf-ink-pages-actions {

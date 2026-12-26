@@ -5,7 +5,7 @@ use crate::erase::{InkPath, Target, erase_parts, hit_targets};
 use crate::geom::Point;
 use crate::group::{GroupOptions, GroupStroke, plan_groups};
 use crate::lasso::lasso_select;
-use crate::outline::{Tool, stroke_outline};
+use crate::outline::{Tool, outline_from_widths, outline_so_far};
 use crate::shape::{ShapeOptions, recognize_shape, straight_line};
 use crate::simplify::{simplify_indices, simplify_stroke};
 use crate::smooth::{SmoothedPoint, Smoother, Strength, smooth_stroke};
@@ -126,12 +126,27 @@ pub fn wasm_stroke_outline(
     width: f64,
     tool_name: &str,
     use_pressure: bool,
+    finished: bool,
 ) -> Result<WasmOutline, JsValue> {
-    let outline = stroke_outline(&tuples::<3>(points), width, tool(tool_name)?, use_pressure);
+    let outline = outline_so_far(
+        &tuples::<3>(points),
+        width,
+        tool(tool_name)?,
+        use_pressure,
+        finished,
+    );
     Ok(WasmOutline {
         polygon: outline.polygon.iter().flat_map(|p| [p.x, p.y]).collect(),
         widths: outline.widths,
     })
+}
+
+#[wasm_bindgen]
+pub fn wasm_outline_from_widths(points_xy: &[f64], widths: &[f64]) -> Vec<f64> {
+    outline_from_widths(&points(points_xy), widths)
+        .iter()
+        .flat_map(|p| [p.x, p.y])
+        .collect()
 }
 
 #[wasm_bindgen]

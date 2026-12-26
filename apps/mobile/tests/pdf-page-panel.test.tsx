@@ -280,11 +280,12 @@ describe('the docked panel of wide windows', () => {
         (el) => el.dataset.item,
       )
     const all = row()
-    expect(all).toHaveLength(13)
-    expect(all.slice(-3)).toEqual(['sign', 'shapes', 'zoom'])
+    expect(all).toHaveLength(14)
+    expect(all.slice(-4)).toEqual(['picture', 'tape', 'sign', 'shapes'])
     await openPanel()
     expect(row()).toEqual(all.slice(0, 11))
     click(q('pdf-ink-more'))
+    expect(q('pdf-ink-more-tape')!.textContent).toBe(ko('pdfTapeTool'))
     expect(q('pdf-ink-more-shapes')!.textContent).toBe(ko('pdfInkShapes'))
     expect(q('pdf-ink-more-zoom')).not.toBeNull()
     // the one that is on stands in the row, another gives way
@@ -830,7 +831,7 @@ describe('the sheet of narrow windows', () => {
     const { doc } = await open(await pdf(2))
     mount(doc)
     click(q('editor-more-btn'))
-    expect(q('editor-more-pdfGoToPage')).not.toBeNull()
+    expect(q('editor-more-pdfOutline')).not.toBeNull()
     expect(q('editor-more-pdfPageThumbs')).toBeNull()
   }, 60_000)
 

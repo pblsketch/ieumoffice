@@ -9,14 +9,14 @@ import type { MobileStringKey } from '../../../../../i18n/strings'
 import { useBackLayer } from '../../../../../shell/backStack'
 import type { NotePaper } from '../../../../../../../../pdf/src/shared/ipc'
 import {
-  IconPaperBlank,
-  IconPaperGrid,
-  IconPaperLined,
-  IconScopeAll,
-  IconScopeCurrent,
-  IconSideBottom,
-  IconSideRight,
-} from './icons'
+  hasSpacing,
+  PaperPicture,
+  PAPERS,
+  type PaperChoice,
+  type PaperSpacing,
+  type PaperTone,
+} from './notePaper'
+import { IconScopeAll, IconScopeCurrent, IconSideBottom, IconSideRight } from './icons'
 import type { MarginScope, MarginSide, MarginStep } from './marginPlan'
 
 type T = (key: MobileStringKey, params?: Params) => string
@@ -152,23 +152,24 @@ export function MarginSheet(props: MarginSheetProps) {
   )
 }
 
-const PAPERS: readonly {
-  paper: NotePaper
-  key: MobileStringKey
-  Icon: typeof IconPaperBlank
-}[] = [
-  { paper: 'blank', key: 'pdfInkPagesPaperBlank', Icon: IconPaperBlank },
-  { paper: 'lined', key: 'pdfInkPagesPaperLined', Icon: IconPaperLined },
-  { paper: 'grid', key: 'pdfInkPagesPaperGrid', Icon: IconPaperGrid },
+const SPACINGS: readonly { readonly spacing: PaperSpacing; readonly key: MobileStringKey }[] = [
+  { spacing: 'narrow', key: 'pdfInkPagesStepNarrow' },
+  { spacing: 'medium', key: 'pdfInkPagesStepMedium' },
+  { spacing: 'wide', key: 'pdfInkPagesStepWide' },
+]
+
+const TONES: readonly { readonly tone: PaperTone; readonly key: MobileStringKey }[] = [
+  { tone: 'white', key: 'pdfPensColorWhite' },
+  { tone: 'cream', key: 'pdfPensPaperCream' },
 ]
 
 export interface NotePageSheetProps {
   readonly open: boolean
   readonly t: T
-  readonly paper: NotePaper
+  readonly paper: PaperChoice
   /** The 1-based position of the page the note page goes after. */
   readonly afterNumber: number
-  readonly onPaper: (paper: NotePaper) => void
+  readonly onPaper: (paper: PaperChoice) => void
   readonly onInsert: () => void
   readonly onClose: () => void
 }
@@ -185,23 +186,55 @@ export function NotePageSheet(props: NotePageSheetProps) {
       testId="pdf-ink-note-sheet"
     >
       <div className="m-pdf-ink-pages">
-        <div className="m-pdf-ink-pages-tiles m-pdf-ink-pages-papers">
-          <ChoiceGroup<NotePaper>
-            label={t('pdfInkPagesPaper')}
-            tiles="thirds"
-            value={paper}
-            onChange={props.onPaper}
-            options={PAPERS.map(({ paper: p, key, Icon }) => ({
-              value: p,
-              label: t(key),
-              icon: <Icon size={iconPx('xl')} />,
-              testId: `pdf-ink-note-paper-${p}`,
-            }))}
-          />
-        </div>
-        <p className="m-pdf-ink-pages-hint" data-testid="pdf-ink-note-where">
-          {t('pdfInkPagesNoteWhere', { n: props.afterNumber })}
-        </p>
+        <section className="m-pdf-ink-pages-group">
+          <h3 className="m-pdf-ink-pages-label">{t('pdfInkPagesPaper')}</h3>
+          <div className="m-pdf-ink-pages-tiles m-pdf-ink-pages-papers">
+            <ChoiceGroup<NotePaper>
+              label={t('pdfInkPagesPaper')}
+              tiles="quarters"
+              value={paper.paper}
+              onChange={(p) => props.onPaper({ ...paper, paper: p })}
+              options={PAPERS.map(({ paper: p, key }) => ({
+                value: p,
+                label: t(key),
+                icon: <PaperPicture paper={p} />,
+                testId: `pdf-ink-note-paper-${p}`,
+              }))}
+            />
+          </div>
+        </section>
+        {hasSpacing(paper.paper) && (
+          <section className="m-pdf-ink-pages-group">
+            <h3 className="m-pdf-ink-pages-label">{t('pdfPensPaperSpacing')}</h3>
+            <ChoiceGroup<PaperSpacing>
+              label={t('pdfPensPaperSpacing')}
+              tiles="thirds"
+              value={paper.spacing}
+              onChange={(spacing) => props.onPaper({ ...paper, spacing })}
+              options={SPACINGS.map(({ spacing, key }) => ({
+                value: spacing,
+                label: t(key),
+                testId: `pdf-ink-note-spacing-${spacing}`,
+              }))}
+            />
+          </section>
+        )}
+        <section className="m-pdf-ink-pages-group">
+          <h3 className="m-pdf-ink-pages-label">{t('pdfPensPaperTone')}</h3>
+          <div className="m-pdf-ink-pages-tones">
+            <ChoiceGroup<PaperTone>
+              label={t('pdfPensPaperTone')}
+              tiles="narrow"
+              value={paper.tone}
+              onChange={(tone) => props.onPaper({ ...paper, tone })}
+              options={TONES.map(({ tone, key }) => ({
+                value: tone,
+                label: t(key),
+                testId: `pdf-ink-note-tone-${tone}`,
+              }))}
+            />
+          </div>
+        </section>
         <div className="m-pdf-ink-pages-actions">
           <Button
             type="button"
@@ -210,7 +243,7 @@ export function NotePageSheet(props: NotePageSheetProps) {
             onClick={props.onInsert}
             data-testid="pdf-ink-note-insert"
           >
-            {t('pdfInkPagesNoteInsert')}
+            {t('pdfPensPaperInsert', { n: props.afterNumber })}
           </Button>
         </div>
       </div>

@@ -58,6 +58,7 @@
 /* the menu floats in the page box, out of the flow */
 .m-pdf-lasso-menu {
   position: absolute;
+  width: max-content;
   z-index: var(--m-z-page-5);
   display: flex;
   flex-direction: column;
@@ -79,6 +80,28 @@
 .m-pdf-lasso-fold {
   justify-content: center;
   padding-block: var(--m-space-1);
+  border-top: 1px solid var(--border);
+}
+
+/* the buttons (with large letters), the colors and [+] wrap on a phone's page rather than reach
+   past it */
+.m-pdf-lasso-menu {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.m-pdf-lasso-row,
+.m-pdf-lasso-fold {
+  flex-wrap: wrap;
+}
+
+/* six of them stand side by side on a page of 344px */
+.m-pdf-lasso-row {
+  column-gap: var(--m-space-1);
+}
+
+.m-pdf-lasso-more-colors {
+  padding-block: var(--m-space-2);
   border-top: 1px solid var(--border);
 }
 

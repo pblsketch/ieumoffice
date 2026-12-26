@@ -16,6 +16,9 @@ import type {
   OutlineEntryInput,
   PageImageRef,
   PageMarginInput,
+  PicturePlace,
+  RecordingInput,
+  SavedBookmarkRef,
   SavedDrawnSubtype,
   SavedOtherSubtype,
 } from '../shared/ipc'
@@ -100,6 +103,27 @@ export interface LocalAnnotMove {
   annot: SavedDrawnAnnot
   dx: number
   dy: number
+}
+
+/** Pending new place of a saved picture of this app; a later one takes its place */
+export interface LocalPictureMove extends PicturePlace {
+  id: string
+  annot: SavedOtherAnnot
+}
+
+/** Pending changes of the bookmarks on pages (ipc.ts BookmarkEdits) */
+export interface LocalBookmarkEdits {
+  added: { id: string; title: string; pageIndex: number; top?: number | null }[]
+  removed: SavedBookmarkRef[]
+  renamed: (SavedBookmarkRef & { to: string })[]
+}
+
+/** Pending changes of the document's recordings (ipc.ts RecordingEdits) */
+export interface LocalRecordingEdits {
+  added: RecordingInput[]
+  /** Ids of recordings in the file */
+  removed: string[]
+  renamed: { id: string; name: string }[]
 }
 
 /** Every SavedDrawnSubtype, for telling drawn annotations from markups and notes */
@@ -236,6 +260,14 @@ export interface EditSnapshot {
    */
   margins?: Map<number, PageMarginInput>
   annotMoves?: LocalAnnotMove[]
+  /**
+   * Only the mobile editor has these tools; a bucket is added when first used. `outline` is the
+   * whole table of contents written anew, bookmarks on pages left out; null keeps the file's.
+   */
+  pictureMoves?: LocalPictureMove[]
+  bookmarks?: LocalBookmarkEdits
+  outline?: OutlineEntryInput[] | null
+  recordings?: LocalRecordingEdits
 }
 
 /** What a running save wrote, captured when the save starts. The post-save reload

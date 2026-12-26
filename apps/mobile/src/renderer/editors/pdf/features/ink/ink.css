@@ -132,6 +132,11 @@
   fill: currentColor;
 }
 
+/* the microphone while it records */
+.m-ink-pic-live {
+  fill: var(--danger);
+}
+
 /* the fountain nib's slit and breather hole are cut out of the colored nib */
 .m-ink-pic-cut {
   stroke: var(--m-ink-pic-paper, var(--surface));
@@ -196,6 +201,26 @@
   color: var(--text-secondary);
 }
 
+.m-pdf-ink-record-time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* a phone's rows keep their places while it records: the time stands under the microphone */
+.m-pdf-ink-record[data-small] {
+  flex-direction: column;
+  gap: 0;
+}
+
+.m-pdf-ink-record[data-small] > .m-ink-pic {
+  width: var(--m-icon-m);
+  height: var(--m-icon-m);
+}
+
+.m-pdf-ink-record[data-small] > .m-pdf-ink-record-time {
+  font-size: var(--m-text-caption);
+  line-height: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .m-pdf-ink-slot > .m-ink-pic {
     transition: none;
@@ -236,14 +261,29 @@
   top: calc(100% + var(--m-space-2));
 }
 
+/* the search field stands there while searching */
+.m-pdf-findbar ~ .m-pdf-ink-dock[data-layout='top'] .m-pdf-ink-hint {
+  display: none;
+}
+
 .m-pdf-ink-dock[data-layout='bottom'] .m-pdf-ink-hint {
   bottom: calc(100% + var(--m-space-2));
+}
+
+/* four tiles in a row, two where large text would leave them a letter wide */
+:is(.m-pdf-ink-preset-window, .m-pdf-ink-pages) .ds-choice-group-quarters {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(3.5rem, calc((100% - 3 * var(--m-space-2)) / 4)), 1fr)
+  );
 }
 
 /* a small window by the bar: under it on a tablet, over it on a phone. It scrolls when the screen
    is lower than it (a phone held sideways): 100% is the height of the bar it hangs on. */
 .m-pdf-ink-window {
+  --m-ink-window-w: calc(var(--m-measure) * 0.65);
   position: absolute;
+  overflow-wrap: break-word;
   box-sizing: border-box;
   max-block-size: calc(
     100dvh - var(--m-safe-top) - var(--m-appbar-h) - 100% - var(--m-space-2) - var(--m-space-2)
@@ -252,7 +292,7 @@
   overscroll-behavior: contain;
   inset-inline-start: calc(var(--m-space-2) + var(--m-safe-left));
   inset-inline-end: calc(var(--m-space-2) + var(--m-safe-right));
-  max-inline-size: calc(var(--m-measure) * 0.65);
+  max-inline-size: var(--m-ink-window-w);
   display: flex;
   flex-direction: column;
   gap: var(--m-space-2);
@@ -263,8 +303,21 @@
   box-shadow: var(--m-elev-2);
 }
 
+/* Korean breaks between words; Chinese and Japanese have no spaces to break at */
+.m-pdf-ink-window:lang(ko) {
+  word-break: keep-all;
+}
+
 .m-pdf-ink-dock[data-layout='top'] .m-pdf-ink-window {
   top: calc(100% + var(--m-space-2));
+  /* under its button (InkBar.tsx), as far as the edges of the screen allow */
+  inset-inline-start: max(
+    var(--m-space-2) + var(--m-safe-left),
+    min(
+      var(--m-ink-window-at, 0px),
+      100% - var(--m-ink-window-w) - var(--m-space-2) - var(--m-safe-right)
+    )
+  );
   /* the bottom inset is inside the phone bar's own height, but not in this row's */
   max-block-size: calc(
     100dvh - var(--m-safe-top) - var(--m-appbar-h) - 100% - var(--m-space-2) - var(--m-space-2) -
@@ -289,7 +342,7 @@
 }
 
 .m-pdf-ink-menu-window {
-  max-inline-size: var(--m-measure);
+  --m-ink-window-w: var(--m-measure);
 }
 
 .m-pdf-ink-window-head {

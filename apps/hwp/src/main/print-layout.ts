@@ -11,6 +11,7 @@ import { uprightPaperPt } from '@genoffice/electron-utils/print-upright'
 import {
   badJob,
   pageMm,
+  pagesForPrinter,
   printableHtml,
   printJobToPdf,
   writeJobImages,
@@ -34,20 +35,27 @@ export async function hwpPlainPages(editor: unknown, dir: string): Promise<Plain
   const { pages, images } = editor as PrintJob
   const names = await writeJobImages(dir, images)
   return {
-    html: printableHtml(pages, (index) => names[index] ?? '', true),
+    html: printableHtml(pagesForPrinter(pages), (index) => names[index] ?? '', true),
     ...uprightPaperPt(pageMm(pages[0]!), 'mm'),
   }
 }
 
-/** The renderer's pages as the print job PDF; a request that is not a print job is refused. */
+/**
+ * The renderer's pages as the print job PDF; a request that is not a print job is refused.
+ * `forPrinter` draws the lines the way a printer keeps them; a save or a preview does not.
+ */
 export async function hwpJobPdf(
   editor: unknown,
   createWindow: () => PrintWindow,
+  forPrinter = false,
 ): Promise<Uint8Array> {
   const bad = badJob(editor)
   if (bad) throw new Error(`hwp: ${bad}`)
   const { pages, images } = editor as PrintJob
-  const pdf = await printJobToPdf({ mode: 'pdf', pages, images }, createWindow)
+  const pdf = await printJobToPdf(
+    { mode: 'pdf', pages: forPrinter ? pagesForPrinter(pages) : pages, images },
+    createWindow,
+  )
   return new Uint8Array(pdf.buffer, pdf.byteOffset, pdf.byteLength)
 }
 
@@ -73,6 +81,7 @@ export function registerHwpPrintLayout(setup: HwpPrintLayoutSetup): () => void {
   return registerPrintLayoutIpc<PrintJob>('hwp', {
     ipcMain: setup.ipcMain,
     buildJobPdf: (_event, editor) => hwpJobPdf(editor, setup.createJobWindow),
+    buildPrinterPdf: (_event, editor) => hwpJobPdf(editor, setup.createJobWindow, true),
     writePlainPages: (_event, editor, dir) => hwpPlainPages(editor, dir),
     createPrintWindow: setup.createPrintWindow,
     pickSavePath: (event) => setup.pickSavePath(event),

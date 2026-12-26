@@ -7,11 +7,14 @@
  * engine worker share it. The save calls drawNotePaper on each new blank page.
  */
 import { PDFArray, PDFName, PDFNumber, PDFStream, type PDFPage, type PDFRef } from 'pdf-lib'
-import type { NotePaper } from '../shared/ipc'
+import type { NotePaper, NotePaperStyle } from '../shared/ipc'
 import {
+  NOTE_DOT_RADIUS,
   NOTE_PAPER_COLOR,
   NOTE_PAPER_LINE_WIDTH,
+  notePaperArt,
   notePaperLines,
+  type NotePaperLine,
   type NotePaperOptions,
 } from '../shared/note-paper-lines'
 
@@ -55,6 +58,40 @@ export function notePaperOperators(
   return `${out.join('\n')}\n`
 }
 
+/** Operators of any paper in any spacing and tone; null when there is nothing to draw */
+function artOperators(
+  paper: NotePaper | undefined,
+  box: Box,
+  rotation: number,
+  style: NotePaperStyle,
+): string | null {
+  const art = notePaperArt(paper, box, rotation, style)
+  if (!art) return null
+  const gray = NOTE_PAPER_COLOR.map(fmt).join(' ')
+  const out: string[] = ['q']
+  if (art.fill) {
+    const [x, y] = [Math.min(box[0], box[2]), Math.min(box[1], box[3])]
+    const [w, h] = [Math.abs(box[2] - box[0]), Math.abs(box[3] - box[1])]
+    out.push(`${art.fill.join(' ')} rg ${[x, y, w, h].map(fmt).join(' ')} re f`)
+  }
+  const strokes = (lines: readonly NotePaperLine[], width: number) => {
+    if (lines.length === 0) return
+    out.push(`${gray} RG ${fmt(width)} w`)
+    for (const l of lines) out.push(`${fmt(l.x1)} ${fmt(l.y1)} m ${fmt(l.x2)} ${fmt(l.y2)} l`)
+    out.push('S')
+  }
+  strokes(art.lines, NOTE_PAPER_LINE_WIDTH)
+  strokes(art.rules, NOTE_PAPER_LINE_WIDTH * 2)
+  if (art.dots.length > 0) {
+    // a line of no length with round caps is a dot
+    out.push(`${gray} RG 1 J ${fmt(NOTE_DOT_RADIUS * 2)} w`)
+    for (const [x, y] of art.dots) out.push(`${fmt(x)} ${fmt(y)} m ${fmt(x)} ${fmt(y)} l`)
+    out.push('S')
+  }
+  out.push('Q')
+  return `${out.join('\n')}\n`
+}
+
 function boxNumbers(page: PDFPage, name: 'MediaBox' | 'CropBox'): Box | null {
   const value = page.node.getInheritableAttribute(PDFName.of(name))
   if (value === undefined) return null
@@ -76,12 +113,19 @@ function boxNumbers(page: PDFPage, name: 'MediaBox' | 'CropBox'): Box | null {
 export function drawNotePaper(
   page: PDFPage,
   paper: NotePaper | undefined,
-  options: NotePaperOptions = {},
+  options: NotePaperOptions & { style?: NotePaperStyle } = {},
 ): boolean {
-  if (paper !== 'lined' && paper !== 'grid') return false
+  const { style } = options
+  const plain = !style?.spacing && !style?.tone
+  if (paper === undefined || (paper === 'blank' && plain)) return false
   const box = boxNumbers(page, 'CropBox') ?? boxNumbers(page, 'MediaBox')
   if (!box) throw new Error('Page has no readable page box')
-  const ops = notePaperOperators(paper, box, page.getRotation().angle, options)
+  const rotation = page.getRotation().angle
+  // plain ruled and grid paper keep the operators files were saved with so far
+  const ops =
+    plain && (paper === 'lined' || paper === 'grid')
+      ? notePaperOperators(paper, box, rotation, options)
+      : artOperators(paper, box, rotation, style ?? {})
   if (ops === null) return false
   const context = page.doc.context
   const ref = context.register(context.flateStream(ops))

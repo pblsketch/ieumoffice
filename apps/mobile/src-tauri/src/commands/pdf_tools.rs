@@ -13,8 +13,17 @@ use tauri::{AppHandle, Runtime};
 use tauri_plugin_ieum_mobile::fs::{NativeFileBridge, NativeFsError, NativeFsErrorKind};
 use tauri_plugin_ieum_mobile::resolve_file_bridge;
 
-/// MIME types a PDF tool result may carry (PDF, extracted text, split ZIP).
-pub const PDF_TOOLS_ALLOWED_MIMES: [&str; 3] = ["application/pdf", "text/plain", "application/zip"];
+/// MIME types a PDF tool result may carry: PDF, extracted text, several files as a ZIP, and what
+/// "change to another format" makes (Word, Excel, pictures of pages).
+pub const PDF_TOOLS_ALLOWED_MIMES: [&str; 7] = [
+    "application/pdf",
+    "text/plain",
+    "application/zip",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "image/png",
+    "image/jpeg",
+];
 
 /// Result of saving a copy: the file name the OS reports for the picked location.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -341,6 +350,21 @@ mod tests {
         share_tool_result(&bridge, "a.txt", "text/plain", &b64(b"hello")).unwrap();
         share_tool_result(&bridge, "a-split.zip", "application/zip", &b64(b"PK\x03\x04")).unwrap();
         assert_eq!(bridge.shared.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn every_kind_of_result_can_be_shared_and_saved() {
+        let bridge = RecordingBridge::default();
+        for mime in PDF_TOOLS_ALLOWED_MIMES {
+            share_tool_result(&bridge, "a", mime, &b64(b"x")).unwrap();
+            save_tool_result_copy(&bridge, "a", mime, &b64(b"x")).unwrap();
+        }
+        let shared: Vec<String> =
+            bridge.shared.lock().unwrap().iter().map(|(_, mime, _)| mime.clone()).collect();
+        let saved: Vec<String> =
+            bridge.save_requests.lock().unwrap().iter().map(|(_, mime)| mime.clone()).collect();
+        assert_eq!(shared, PDF_TOOLS_ALLOWED_MIMES);
+        assert_eq!(saved, PDF_TOOLS_ALLOWED_MIMES);
     }
 
     #[test]

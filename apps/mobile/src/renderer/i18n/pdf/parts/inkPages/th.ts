@@ -37,6 +37,4 @@ export const th = {
   pdfInkPagesPaperBlank: 'ว่าง',
   pdfInkPagesPaperLined: 'มีเส้น',
   pdfInkPagesPaperGrid: 'ตาราง',
-  pdfInkPagesNoteWhere: 'แทรกหนึ่งหน้าขนาดเดียวกันหลังหน้า {n}',
-  pdfInkPagesNoteInsert: 'แทรก',
 } as const satisfies Record<keyof typeof zh, string>

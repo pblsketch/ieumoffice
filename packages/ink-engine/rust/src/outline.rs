@@ -17,6 +17,9 @@ pub enum Tool {
     Ballpoint,
     /// Even width, flat ends.
     Highlighter,
+    /// Width follows the pressure much farther than the fountain pen's; the start is blunt and the
+    /// end runs thin.
+    Brush,
 }
 
 impl Tool {
@@ -25,6 +28,9 @@ impl Tool {
             "fountain" => Some(Self::Fountain),
             "ballpoint" => Some(Self::Ballpoint),
             "highlighter" => Some(Self::Highlighter),
+            "brush" => Some(Self::Brush),
+            // An even pen; whoever draws it leaves the gaps along the centre line.
+            "dashed" => Some(Self::Ballpoint),
             _ => None,
         }
     }
@@ -58,31 +64,122 @@ pub fn fountain_width(width: f64, pressure: f64) -> f64 {
     (width * (0.4 + 0.6 * pressure)).max(width.min(0.5))
 }
 
-/// Width at each point `[x, y, pressure]` of a stroke.
-pub fn point_widths(points: &[[f64; 3]], width: f64, tool: Tool, use_pressure: bool) -> Vec<f64> {
-    points
+/// Width of a brush at `pressure` (0..1) for a brush of `width`: a hair when it barely touches,
+/// half as wide again as `width` when pressed all the way.
+pub fn brush_width(width: f64, pressure: f64) -> f64 {
+    let pressure = if pressure.is_finite() {
+        pressure.clamp(0.0, 1.0)
+    } else {
+        0.5
+    };
+    width * (0.15 + 1.35 * pressure.powf(1.3))
+}
+
+/// Share of its width a brush has where it lands: blunt, so strokes that start at one corner of
+/// a letter meet there.
+const BRUSH_LANDING: f64 = 0.55;
+/// Share of its width a brush keeps where it leaves the paper.
+const BRUSH_TIP: f64 = 0.08;
+
+/// How much of its width a brush has at each point: it lands within a width and thins out over
+/// the last four. A mark no longer than the brush is wide is a dab and keeps all of it; up to
+/// twice that the ends thin little by little. A stroke still being written (`finished` false)
+/// keeps its width at the pen.
+fn brush_taper(points: &[[f64; 3]], width: f64, finished: bool) -> Vec<f64> {
+    let mut length = 0.0;
+    let mut last: Option<Point> = None;
+    let way: Vec<f64> = points
         .iter()
-        .map(|p| match tool {
-            Tool::Fountain if use_pressure => fountain_width(width, p[2]),
-            _ => width,
+        .map(|p| {
+            let c = Point::new(p[0], p[1]);
+            if c.is_finite() {
+                length += last.map_or(0.0, |l| l.distance(c));
+                last = Some(c);
+            }
+            length
+        })
+        .collect();
+    let thinned = (length / width - 1.0).clamp(0.0, 1.0);
+    if thinned == 0.0 {
+        return vec![1.0; points.len()];
+    }
+    // from `tip` to all of it, without a corner where the full width begins
+    let swell =
+        |tip: f64, way: f64, sharp: f64| tip + (1.0 - tip) * (1.0 - (1.0 - way).powf(sharp));
+    let lead = width.min(length * 0.25);
+    let tail = (width * 4.0).min(length * 0.5);
+    way.into_iter()
+        .map(|at| {
+            let landing = swell(BRUSH_LANDING, (at / lead).min(1.0), 2.0);
+            let leaving = if finished {
+                swell(BRUSH_TIP, ((length - at) / tail).clamp(0.0, 1.0), 1.6)
+            } else {
+                1.0
+            };
+            1.0 - thinned * (1.0 - landing.min(leaving))
         })
         .collect()
 }
 
-/// `points` are `[x, y, pressure]`. Pressure counts only for the fountain pen with
-/// `use_pressure` (pens and fingers that report no pressure draw an even line).
+/// Width at each point `[x, y, pressure]` of a stroke (`finished`: see `brush_taper`).
+pub fn point_widths(
+    points: &[[f64; 3]],
+    width: f64,
+    tool: Tool,
+    use_pressure: bool,
+    finished: bool,
+) -> Vec<f64> {
+    match tool {
+        Tool::Brush => points
+            .iter()
+            .zip(brush_taper(points, width, finished))
+            .map(|(p, share)| brush_width(width, if use_pressure { p[2] } else { 0.5 }) * share)
+            .collect(),
+        Tool::Fountain if use_pressure => {
+            points.iter().map(|p| fountain_width(width, p[2])).collect()
+        }
+        _ => vec![width; points.len()],
+    }
+}
+
+/// `points` are `[x, y, pressure]`. Pressure counts only for the fountain pen and the brush
+/// with `use_pressure` (pens and fingers that report no pressure draw an even line).
 pub fn stroke_outline(points: &[[f64; 3]], width: f64, tool: Tool, use_pressure: bool) -> Outline {
+    outline_so_far(points, width, tool, use_pressure, true)
+}
+
+/// As `stroke_outline`, for a stroke that may still be being written (`finished` false).
+pub fn outline_so_far(
+    points: &[[f64; 3]],
+    width: f64,
+    tool: Tool,
+    use_pressure: bool,
+    finished: bool,
+) -> Outline {
     if points.is_empty() || !width.is_finite() || width <= 0.0 {
         return Outline::default();
     }
-    let widths = point_widths(points, width, tool, use_pressure);
+    let widths = point_widths(points, width, tool, use_pressure, finished);
+    let centers = points.iter().map(|p| Point::new(p[0], p[1]));
+    Outline {
+        polygon: around(centers, &widths, tool != Tool::Highlighter),
+        widths,
+    }
+}
 
+/// The outline, with round ends, of a stroke whose width at each point is known (a saved one).
+/// A point without a width is left out.
+pub fn outline_from_widths(points: &[Point], widths: &[f64]) -> Vec<Point> {
+    around(points.iter().copied(), widths, true)
+}
+
+/// The polygon around `points` that is `widths` wide.
+fn around(points: impl Iterator<Item = Point>, widths: &[f64], round: bool) -> Vec<Point> {
     // Merge repeated points, keeping the widest width among them.
-    let mut centers: Vec<Point> = Vec::with_capacity(points.len());
-    let mut radii: Vec<f64> = Vec::with_capacity(points.len());
-    for (p, w) in points.iter().zip(&widths) {
-        let c = Point::new(p[0], p[1]);
-        if !c.is_finite() {
+    let mut centers: Vec<Point> = Vec::with_capacity(widths.len());
+    let mut radii: Vec<f64> = Vec::with_capacity(widths.len());
+    for (c, w) in points.zip(widths) {
+        if !c.is_finite() || !w.is_finite() {
             continue;
         }
         let r = w * 0.5;
@@ -97,12 +194,11 @@ pub fn stroke_outline(points: &[[f64; 3]], width: f64, tool: Tool, use_pressure:
         radii.push(r);
     }
 
-    let polygon = match centers.len() {
+    match centers.len() {
         0 => Vec::new(),
         1 => circle(centers[0], radii[0]),
-        _ => ribbon(&centers, &radii, tool != Tool::Highlighter),
-    };
-    Outline { polygon, widths }
+        _ => ribbon(&centers, &radii, round),
+    }
 }
 
 /// Winds the same way as `ribbon`.

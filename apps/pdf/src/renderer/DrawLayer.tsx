@@ -4,7 +4,7 @@ import { pdfToView, viewToPdf } from './annotations'
 import type { PageGeom } from './annotations'
 import { FreeTextSvg } from './ink/FreeTextSvg'
 import { highlighterTargetPx, isHighlighterDrawing } from './ink/ink-pick'
-import type { DrawingInput } from '../shared/ipc'
+import { DASHED_PEN, isVaryingPen, type DrawingInput } from '../shared/ipc'
 
 export type DrawTool =
   | 'ink'
@@ -145,6 +145,38 @@ function drawingShape(
     )
   }
   if (d.kind === 'freetext') return freeTextShape(d, geom, scale, hit)
+  if (d.kind === 'picture') {
+    if (hit) return null
+    const [x1, y1, x2, y2] = d.box
+    const [cx, cy] = toView(geom, scale, (x1 + x2) / 2, (y1 + y2) / 2)
+    const k = scale * (geom.userUnit ?? 1)
+    const [w, h] = [Math.abs(x2 - x1) * k, Math.abs(y2 - y1) * k]
+    return (
+      <image
+        href={`data:image/${d.format};base64,${d.image}`}
+        x={cx - w / 2}
+        y={cy - h / 2}
+        width={w}
+        height={h}
+        preserveAspectRatio="none"
+        // the page turns clockwise, the picture counter-clockwise
+        transform={`rotate(${geom.rot - d.angle} ${cx} ${cy})`}
+      />
+    )
+  }
+  if (d.kind === 'tape') {
+    const [ax, ay] = toView(geom, scale, d.rect[0], d.rect[1])
+    const [bx, by] = toView(geom, scale, d.rect[2], d.rect[3])
+    return (
+      <rect
+        x={Math.min(ax, bx)}
+        y={Math.min(ay, by)}
+        width={Math.abs(bx - ax)}
+        height={Math.abs(by - ay)}
+        fill={hit ? 'transparent' : cssRgb(d.color)}
+      />
+    )
+  }
   const stroke = hit ? 'transparent' : cssRgb(d.color)
   // widths are PDF units: the page's user unit scales them like the coordinates
   const k = scale * (geom.userUnit ?? 1)
@@ -153,8 +185,8 @@ function drawingShape(
     : Math.max(16, d.width * k * 4)
   const w = hit ? hitWidth : d.width * k
   if (d.kind === 'ink') {
-    // the fountain pen fills the outline its save appearance fills (spec S13)
-    if (!hit && d.tool === 'fountain' && d.outlines?.length === d.paths.length) {
+    // the fountain pen and the brush fill the outline their save appearance fills (spec S13)
+    if (!hit && isVaryingPen(d.tool) && d.outlines?.length === d.paths.length) {
       return (
         <path
           d={d.outlines
@@ -191,6 +223,11 @@ function drawingShape(
               strokeWidth={w}
               strokeLinecap="round"
               strokeLinejoin="round"
+              strokeDasharray={
+                !hit && d.tool === 'dashed'
+                  ? `${w * DASHED_PEN.on} ${w * DASHED_PEN.off}`
+                  : undefined
+              }
               // per stroke, not for the group: crossing strokes darken, as in the saved file
               opacity={!hit && isHighlighterDrawing(d) ? HIGHLIGHTER_PREVIEW_OPACITY : undefined}
             />

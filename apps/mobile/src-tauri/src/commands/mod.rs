@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod files;
+pub mod handwriting;
 pub mod home;
 pub mod html;
 pub mod input_access;
@@ -11,6 +12,7 @@ pub mod readers;
 pub mod scan;
 pub mod search;
 pub mod sheets;
+pub mod speech;
 pub mod voice;
 pub mod voice_hear;
 pub mod voice_notes;

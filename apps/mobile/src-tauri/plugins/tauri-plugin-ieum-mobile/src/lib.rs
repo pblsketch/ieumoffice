@@ -1,11 +1,13 @@
 pub mod app_update;
 pub mod auth;
 pub mod fs;
+pub mod handwriting;
 pub mod held;
 pub mod input_access;
 pub mod recorder;
 pub mod scan;
 pub mod sounds;
+pub mod speech;
 pub mod transcribe;
 
 use crate::auth::{HostAuthBridge, NativeAuthBridge};
@@ -14,6 +16,8 @@ use crate::recorder::{HostRecorderBridge, NativeRecorderBridge};
 use crate::scan::{HostScanBridge, NativeScanBridge};
 use crate::sounds::{HostSoundsBridge, NativeSoundsBridge};
 use crate::transcribe::{HostHearingBridge, NativeHearingBridge};
+pub use handwriting::{init_handwriting, resolve_handwriting_bridge};
+pub use speech::{init_speech, resolve_speech_bridge};
 use std::sync::Arc;
 use tauri::{
     AppHandle, Manager, Runtime,

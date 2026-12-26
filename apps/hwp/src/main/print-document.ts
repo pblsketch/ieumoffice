@@ -39,6 +39,41 @@ export function ownIds(svg: string, prefix: string): string {
     .replace(/\bhref="#([^"]+)"/g, (_, id: string) => `href="#${prefix}${id}"`)
 }
 
+/** A line exactly as the engine draws a solid one: no dash, no marker, nothing else on it. */
+const SOLID_LINE =
+  /<line x1="(-?[\d.]+)" y1="(-?[\d.]+)" x2="(-?[\d.]+)" y2="(-?[\d.]+)" stroke="([^"]+)" stroke-width="([\d.]+)"\/>/g
+
+/** Ends this close (px) are level: the engine's own sums leave that much behind. */
+const LEVEL_PX = 0.005
+
+const coord = (value: number) => String(Math.round(value * 10_000) / 10_000)
+
+/**
+ * The page with its level and upright solid lines as filled bars of the same place and
+ * width. A table border is often 0.12 mm (0.36 pt); as a stroke it is smoothed into
+ * grey on the way to the printer, and a black-and-white laser printer breaks grey into
+ * dots, so the border can fade or vanish. A fill is what letters are and stays solid.
+ */
+export function solidLinesAsBars(svg: string): string {
+  return svg.replace(SOLID_LINE, (line, ...found: string[]) => {
+    const [x1, y1, x2, y2, , width] = found.map(Number)
+    const stroke = found[4]
+    const bar = (x: number, y: number, w: number, h: number) =>
+      `<rect x="${coord(x)}" y="${coord(y)}" width="${coord(w)}" height="${coord(h)}" fill="${stroke}"/>`
+    if (Math.abs(y1 - y2) <= LEVEL_PX) {
+      return bar(Math.min(x1, x2), (y1 + y2) / 2 - width / 2, Math.abs(x2 - x1), width)
+    }
+    if (Math.abs(x1 - x2) <= LEVEL_PX) {
+      return bar((x1 + x2) / 2 - width / 2, Math.min(y1, y2), width, Math.abs(y2 - y1))
+    }
+    return line
+  })
+}
+
+/** The pages as they go to a printer; a saved PDF keeps them as the editor draws them. */
+export const pagesForPrinter = (pages: PrintPage[]): PrintPage[] =>
+  pages.map((page) => ({ ...page, svg: solidLinesAsBars(page.svg) }))
+
 /** The picture types written out as files; any other picture stays in the page. */
 const IMAGE_FILE_EXT: Record<string, string> = {
   'image/png': 'png',
@@ -217,7 +252,7 @@ export function printJobToPrinter(
   createWindow: () => PrintWindow,
 ): Promise<boolean> {
   return withPrintWindow(
-    job,
+    { ...job, pages: pagesForPrinter(job.pages) },
     createWindow,
     (win) =>
       new Promise<boolean>((resolve, reject) => {

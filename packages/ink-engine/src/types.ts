@@ -1,8 +1,12 @@
 /** How much the smoother evens out the hand. Stronger also lags more (prediction hides it). */
 export type SmoothingStrength = 'low' | 'medium' | 'high'
 
-/** Fountain pen (width follows pressure), ballpoint (even, round ends), highlighter (even, flat ends). */
-export type InkTool = 'fountain' | 'ballpoint' | 'highlighter'
+/**
+ * Fountain pen (width follows pressure), ballpoint (even, round ends), highlighter (even, flat
+ * ends), brush (width follows pressure much farther, thin ends), dashed (outlined as a ballpoint;
+ * the drawing leaves the gaps).
+ */
+export type InkTool = 'fountain' | 'ballpoint' | 'highlighter' | 'brush' | 'dashed'
 
 export type XY = [number, number]
 

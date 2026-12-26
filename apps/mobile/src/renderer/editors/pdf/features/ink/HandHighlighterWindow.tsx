@@ -1,9 +1,11 @@
 // The hand highlighter's window (spec S6): pressing [Hand highlighter] again opens it to choose a
 // color from the text highlighter's palette and one of three widths. The bar places it like the
 // pen slot window (tablet: under the bar; phone: over it); a choice stays on this device.
+import { useState } from 'react'
 import { ChoiceGroup, Swatch } from '../../../../ds'
 import type { Params } from '@genoffice/i18n'
 import type { MobileStringKey } from '../../../../i18n/strings'
+import { MoreColors, MoreColorsButton } from './color/MoreColors'
 import {
   HAND_HIGHLIGHTER_PALETTE,
   HAND_HIGHLIGHTER_WIDTHS,
@@ -30,7 +32,19 @@ export interface HandHighlighterWindowProps {
 }
 
 export function HandHighlighterWindow({ t, style, onChange }: HandHighlighterWindowProps) {
+  const [more, setMore] = useState(false)
   const colorIndex = handHighlighterColorIndex(style.color)
+  if (more) {
+    return (
+      <MoreColors
+        t={t}
+        color={style.color}
+        hint={t('pdfInkHandHighlighterHint')}
+        onPick={(color) => onChange({ ...style, color })}
+        onBack={() => setMore(false)}
+      />
+    )
+  }
   return (
     <div
       className="m-pdf-ink-hand-highlighter"
@@ -54,6 +68,11 @@ export function HandHighlighterWindow({ t, style, onChange }: HandHighlighterWin
             testId={`pdf-ink-hand-highlighter-color-${i}`}
           />
         ))}
+        <MoreColorsButton
+          t={t}
+          other={colorIndex < 0 ? style.color : null}
+          onOpen={() => setMore(true)}
+        />
       </div>
       <span className="m-pdf-ink-label">{t('pdfInkWidth')}</span>
       <ChoiceGroup

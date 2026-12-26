@@ -140,6 +140,7 @@
 - **고급 인쇄 배치 Rust WASM(`packages/print-layout/wasm`)에서 `fdeflate`를 비필터 회색조 비트맵에 바로 쓰면 PDF가 수십 배 커진다.** `fdeflate`는 PNG 행 필터(Up)가 만든 `0x00` 연속에 특화돼 있어, 필터 없는 흰 바탕(`0xFF` 연속)의 PDF `DeviceGray` 이미지 스트림이나 ASCII 내용 스트림을 거의 압축하지 못한다(50면 기준 1.5 MB → 51 MB). → PNG `IDAT`(Up 필터 적용)에만 `fdeflate`를 쓰고, PDF `FlateDecode` 스트림(`GrayPdfBuilder`, `arrange_pdf`의 다중 내용 스트림)은 `flate2`의 `zlib-rs` fast 레벨을 쓴다(결정 0158).
 - **`lopdf`로 `/Rotate`만 고쳐 저장하면 `/MediaBox`의 배정밀도 소수가 반올림된다.** `lopdf::Object::Real`이 `f32`라 `595.2755905511812`가 `595.2756`으로 줄어든다. → `rotateLandscapeFaces`는 원본 PDF의 수정 대상 페이지 사전 바이트에서 `/Rotate`만 패치해 증분 갱신(classic `xref` 또는 `/XRef` 스트림)으로 붙여 써서 나머지 객체와 `/MediaBox` 정밀도를 그대로 보존한다(결정 0158).
 - **부하가 큰 PC에서 vitest가 "Timeout waiting for worker to respond"를 낸다.** 그 파일은 시작하지 못한 것이라 통과도 실패도 아니다. → `--pool=threads --maxWorkers=1`(또는 `--pool=forks`)로 그 파일만 다시 돌린다. 2026-11-13~14에 여러 편집기 시험을 동시에 돌리다 수십 개 파일이 이렇게 빠졌다.
+- **한글 문서의 표 테두리가 종이에서 흐리거나 안 보인다(0.14.4, Intel Mac·캐논 레이저 신고).** 엔진은 테두리를 SVG `<line>`으로 그려 PDF에서 선 긋기가 된다. 0.12mm 선은 0.36pt뿐이라 그림으로 바뀔 때 가장자리가 회색으로 번지고, 흑백 레이저는 회색을 점으로 찍는다. PDFium으로 재면 200dpi에서 가장 진한 곳이 77(0이 검정)이었고, 같은 자리의 채운 사각형은 0이었다. 그래서 프린터로 보낼 때만 곧은 실선을 `<rect>`로 바꾼다(`apps/hwp/src/main/print-document.ts`의 `solidLinesAsBars`). 저장하는 PDF와 미리 보기는 바꾸지 않는다. 공용 인쇄 모듈에는 편집기가 프린터용 PDF를 따로 줄 수 있는 `buildPrinterPdf`가 있다.
 
 ## ODT
 

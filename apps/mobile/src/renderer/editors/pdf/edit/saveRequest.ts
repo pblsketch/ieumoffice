@@ -7,12 +7,18 @@ import type { EditSnapshot } from '../../../../../../pdf/src/renderer/edit-state
 import type {
   AnnotDeleteInput,
   AnnotMoveInput,
+  BookmarkEdits,
+  DrawingInput,
   NoteEditInput,
+  OutlineEntryInput,
+  PictureMoveInput,
+  RecordingEdits,
   RedactionInput,
   SavePdfRequest,
   StaticFormFillRecord,
 } from '../../../../../../pdf/src/shared/ipc'
 import type { PdfOpenedDocument } from '../view'
+import { bookmarksNow } from '../view/bookmarks'
 import { pendingPageGeometry } from './shownPages'
 import type { PdfAnnotationChoice, PdfRequestExtras } from './types'
 
@@ -46,6 +52,62 @@ export function resultingStaticFormFills(
 }
 
 /**
+ * Drawings in the order they lie on each other: pictures under what is written on them, tape over
+ * everything. Without either it is the same list.
+ */
+function layered(drawings: DrawingInput[]): DrawingInput[] {
+  const level = ({ kind }: DrawingInput) => (kind === 'picture' ? 0 : kind === 'tape' ? 2 : 1)
+  if (drawings.every((d) => level(d) === 1)) return drawings
+  return [0, 1, 2].flatMap((at) => drawings.filter((d) => level(d) === at))
+}
+
+/**
+ * The contents without the entries of the pages this save deletes; what is under one of them comes
+ * up a step in its place, for its own pages stay.
+ */
+function withoutDeleted(
+  entries: readonly OutlineEntryInput[],
+  deleted: ReadonlySet<number>,
+): OutlineEntryInput[] {
+  return entries.flatMap((entry) => {
+    const children = withoutDeleted(entry.children ?? [], deleted)
+    if (!entry.nowhere && deleted.has(entry.pageIndex)) return children
+    return [entry.children ? { ...entry, children } : entry]
+  })
+}
+
+/** The request's outline or bookmark part: contents written anew take the bookmarks along. */
+function outlineParts(
+  edits: EditSnapshot,
+  extras: PdfRequestExtras,
+): Pick<SavePdfRequest, 'outline' | 'bookmarks'> {
+  if (edits.outline) {
+    const marks = bookmarksNow(edits, extras.savedBookmarks ?? []).flatMap(
+      ({ title, pageIndex, top }): OutlineEntryInput[] =>
+        pageIndex === null ? [] : [{ title, pageIndex, top, bookmark: true }],
+    )
+    return { outline: withoutDeleted([...edits.outline, ...marks], edits.deleted) }
+  }
+  const { added = [], removed = [], renamed = [] } = edits.bookmarks ?? {}
+  const bookmarks: BookmarkEdits = {
+    ...(removed.length > 0 ? { remove: removed } : {}),
+    ...(renamed.length > 0 ? { rename: renamed } : {}),
+    ...(added.length > 0 ? { add: added.map(({ id: _id, ...mark }) => mark) } : {}),
+  }
+  return Object.keys(bookmarks).length > 0 ? { bookmarks } : {}
+}
+
+function recordingPart(edits: EditSnapshot): Pick<SavePdfRequest, 'recordings'> {
+  const { added = [], removed = [], renamed = [] } = edits.recordings ?? {}
+  const recordings: RecordingEdits = {
+    ...(removed.length > 0 ? { remove: removed } : {}),
+    ...(renamed.length > 0 ? { rename: renamed } : {}),
+    ...(added.length > 0 ? { add: added } : {}),
+  }
+  return Object.keys(recordings).length > 0 ? { recordings } : {}
+}
+
+/**
  * The save request of `edits` over `model` (no path: the mobile engine saves bytes).
  * A protected session keeps the file's own /Encrypt entries (`protectionDirty: false`)
  * and opens the source with the password the document was opened with.
@@ -70,6 +132,8 @@ export function buildSavePdfRequest(
           rect: d.annot.rect,
           // A note thread's comments all share the root's rect; contents disambiguates
           ...(d.annot.type === 'note' ? { contents: d.annot.contents } : {}),
+          // a saved picture that was cropped: the new one is written when the old one is gone
+          ...(d.replaceKey !== undefined ? { replaceKey: d.replaceKey } : {}),
         },
     ),
     ...(edits.annotMoves?.length
@@ -85,6 +149,17 @@ export function buildSavePdfRequest(
           })),
         }
       : {}),
+    ...(edits.pictureMoves?.length
+      ? {
+          pictureMoves: edits.pictureMoves.map(({ annot, box, angle }): PictureMoveInput => ({
+            pageIndex: annot.pageIndex,
+            objNum: annot.objNum,
+            rect: annot.rect,
+            box,
+            angle,
+          })),
+        }
+      : {}),
     noteEdits: edits.noteEdits.map((e): NoteEditInput => ({
       pageIndex: e.annot.pageIndex,
       objNum: e.annot.objNum,
@@ -94,13 +169,15 @@ export function buildSavePdfRequest(
     })),
     // pen strokes written in a row share one Ink annotation (spec S13 "groups"); a request with
     // no such strokes is the same list as before (ink-group.ts)
-    drawings: groupInkForSave(
-      edits.drawings.map((d) => d.input),
-      (pageIndex) => {
-        // a note page added while editing is not in the file: its size is the pending page's
-        const page = model.pages[pageIndex] ?? pendingPageGeometry(edits, pageIndex)
-        return page ? [page.width, page.height] : [595, 842]
-      },
+    drawings: layered(
+      groupInkForSave(
+        edits.drawings.map((d) => d.input),
+        (pageIndex) => {
+          // a note page added while editing is not in the file: its size is the pending page's
+          const page = model.pages[pageIndex] ?? pendingPageGeometry(edits, pageIndex)
+          return page ? [page.width, page.height] : [595, 842]
+        },
+      ),
     ),
     textEdits: edits.textEdits.map((e) => e.input),
     textInserts: edits.textInserts.map((insert) => insert.input),
@@ -117,6 +194,8 @@ export function buildSavePdfRequest(
     deletedPages: [...edits.deleted],
     ...(edits.order ? { pageOrder: visiblePageList(edits, model.pages.length) } : {}),
     ...(edits.metadata ? { metadata: edits.metadata } : {}),
+    ...outlineParts(edits, extras),
+    ...recordingPart(edits),
     // false = keep the file's own /Encrypt entries (the mobile editor never changes protection)
     protectionDirty: false,
     ...(model.encrypted ? { decryption: { userPassword: model.password ?? '' } } : {}),

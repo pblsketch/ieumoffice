@@ -22,7 +22,11 @@ import {
 } from '@genoffice/ink-engine'
 import { viewToPdf, type PageGeom } from '../../../../../../../../pdf/src/renderer/annotations'
 import { reportsPressure } from '../../../../../../../../pdf/src/renderer/ink/ink-stroke'
-import type { DrawingInput, InkTool } from '../../../../../../../../pdf/src/shared/ipc'
+import {
+  isVaryingPen,
+  type DrawingInput,
+  type InkTool,
+} from '../../../../../../../../pdf/src/shared/ipc'
 import type { Rgb } from '../../draw/drawGeometry'
 
 export type InkDrawing = Extract<DrawingInput, { kind: 'ink' }>
@@ -55,6 +59,51 @@ export interface InkPenStyle {
   readonly width: number
 }
 
+/** Hand speeds (CSS px per ms) a brush answers to, and the way (px) it takes to follow a change. */
+const BRUSH_SPEED = 0.7
+const BRUSH_EASE_PX = 12
+
+/**
+ * What a brush is pressed with by a finger or a pen that reports no pressure: a slow hand presses
+ * hard, a quick one lightly. One pressure for each sample of `samples` ([x, y, t, p, …] in units
+ * of which one is `scale` CSS px), easing from one speed to the next.
+ */
+export function pressureFromSpeed(samples: ArrayLike<number>, scale = 1): number[] {
+  const out: number[] = []
+  let eased = NaN
+  for (let i = 0; i + 3 < samples.length; i += 4) {
+    if (i > 0) {
+      const way =
+        Math.hypot(samples[i]! - samples[i - 4]!, samples[i + 1]! - samples[i - 3]!) * scale
+      const time = samples[i + 2]! - samples[i - 2]!
+      if (time > 0) {
+        const pressed = 0.2 + 0.65 * Math.exp(-way / time / BRUSH_SPEED)
+        eased = Number.isNaN(eased)
+          ? pressed
+          : eased + (pressed - eased) * (1 - Math.exp(-way / BRUSH_EASE_PX))
+      }
+    }
+    out.push(eased)
+  }
+  // what came before the first known speed has that one
+  const known = out.find((p) => !Number.isNaN(p)) ?? 0.5
+  return out.map((p) => (Number.isNaN(p) ? known : p))
+}
+
+/** `xyp` with points put in where it goes farther than `step` at once, on the line between. */
+function closer(xyp: readonly number[], step: number): number[] {
+  const out = xyp.slice(0, 3)
+  for (let i = 3; i + 2 < xyp.length; i += 3) {
+    const from = xyp.slice(i - 3, i)
+    const to = xyp.slice(i, i + 3)
+    const parts = Math.ceil(Math.hypot(to[0]! - from[0]!, to[1]! - from[1]!) / step)
+    for (let k = 1; k < parts; k++)
+      for (let j = 0; j < 3; j++) out.push(from[j]! + ((to[j]! - from[j]!) * k) / parts)
+    out.push(...to)
+  }
+  return out
+}
+
 /**
  * The stroke being written: raw samples in, the smoothed line out. `smoother` is the layer's
  * reusable engine smoother (null when the engine is not loaded yet: the raw samples are kept and
@@ -75,6 +124,8 @@ export class InkStrokeSession {
     readonly style: InkPenStyle,
     private readonly smoother: InkSmoother | null,
     first: InkSample,
+    /** CSS pixels per view unit (the zoom), for the speed of the hand. */
+    private readonly scale = 1,
   ) {
     this.add(first, 'begin')
   }
@@ -101,23 +152,35 @@ export class InkStrokeSession {
     }
   }
 
-  /** The input reported real pressure (a pen with pressure: the fountain pen follows it). */
+  /**
+   * The pressures of the line mean something: the input reported real ones (a pen with pressure:
+   * the fountain pen follows it), or the brush was given some by the speed of the hand.
+   */
   usesPressure(): boolean {
+    return this.style.tool === 'brush' || this.reported()
+  }
+
+  private reported(): boolean {
     return reportsPressure(this.pointerType, this.pressures)
+  }
+
+  /** [x, y, t, p, …] as [x, y, pressure, …]. */
+  private pressed(samples: ArrayLike<number>): number[] {
+    const bySpeed =
+      this.style.tool === 'brush' && !this.reported()
+        ? pressureFromSpeed(samples, this.scale)
+        : null
+    const out: number[] = []
+    for (let i = 0; i + 3 < samples.length; i += 4)
+      out.push(samples[i]!, samples[i + 1]!, bySpeed ? bySpeed[i >> 2]! : samples[i + 3]!)
+    return out
   }
 
   /** The line as drawn so far: [x, y, pressure, …] view units, the prediction appended when asked. */
   xyp(withPrediction = false): number[] {
     const source = this.smoother && this.smoothed.length > 0 ? this.smoothed : this.raw
-    const out: number[] = []
-    for (let i = 0; i + 3 < source.length; i += 4)
-      out.push(source[i]!, source[i + 1]!, source[i + 3]!)
-    if (withPrediction) {
-      const ahead = this.predicted()
-      for (let i = 0; i + 3 < ahead.length; i += 4)
-        out.push(ahead[i]!, ahead[i + 1]!, ahead[i + 3]!)
-    }
-    return out
+    const ahead = withPrediction ? this.predicted() : []
+    return this.pressed(ahead.length > 0 ? [...source, ...Array.from(ahead)] : source)
   }
 
   /** The line as drawn so far: [x, y, …] view units. */
@@ -148,9 +211,7 @@ export class InkStrokeSession {
   finalXyp(strength: SmoothingStrength, scale: number): number[] {
     if (this.smoother || this.raw.length <= 8 || !isInkEngineReady()) return this.xyp()
     const line = smoothStroke(this.raw, strength, 1 / Math.max(scale, 0.01))
-    const out: number[] = []
-    for (let i = 0; i + 3 < line.length; i += 4) out.push(line[i]!, line[i + 1]!, line[i + 3]!)
-    return out.length >= 3 ? out : this.xyp()
+    return line.length >= 4 ? this.pressed(line) : this.xyp()
   }
 
   private add(sample: InkSample, step: 'begin' | 'extend' | 'finish'): void {
@@ -191,7 +252,7 @@ export interface WrittenInkRequest {
   /** The stroke's points [x, y, pressure, …], view units. */
   readonly xyp: readonly number[]
   readonly geom: PageGeom
-  /** The input reported pressure (only the fountain pen uses it). */
+  /** The pressures count (`InkStrokeSession.usesPressure`; the fountain pen and the brush). */
   readonly usePressure: boolean
   /** Write one straight line from the stroke's start to its end (the hand highlighter). */
   readonly straight?: boolean
@@ -199,7 +260,7 @@ export interface WrittenInkRequest {
 
 /**
  * The save request's new-format ink for one finished stroke (spec S13): the centre line, and for
- * the fountain pen the width at each point and the filled outline. A tap keeps its one point
+ * the fountain pen and the brush the width at each point and the filled outline. A tap keeps its one point
  * (spec S4 "dots"); the save writes it as a dot. Null only when there is no point at all.
  */
 export function writtenInk(r: WrittenInkRequest): InkDrawing | null {
@@ -217,8 +278,10 @@ export function writtenInk(r: WrittenInkRequest): InkDrawing | null {
     for (let i = 0; i < xyp.length; i += 3) xy.push(xyp[i]!, xyp[i + 1]!)
     const line = straightLine(xy)
     if (line) xyp = [line[0], line[1], 0.5, line[2], line[3], 0.5]
-  } else if (xyp.length > 6) {
-    xyp = simplifyStroke(xyp, pen)
+  } else {
+    // a brush runs thin over its last few widths: a quick flick has too few points to show it
+    if (tool === 'brush') xyp = closer(xyp, pen.width)
+    if (xyp.length > 6) xyp = simplifyStroke(xyp, pen)
   }
   const xy: number[] = []
   for (let i = 0; i < xyp.length; i += 3) xy.push(xyp[i]!, xyp[i + 1]!)
@@ -230,7 +293,7 @@ export function writtenInk(r: WrittenInkRequest): InkDrawing | null {
     paths: [toPdfPath(r.geom, xy)],
     tool,
   }
-  if (tool === 'fountain') {
+  if (isVaryingPen(tool)) {
     // the outline is built where the stroke was drawn and mapped point by point (rotation kept)
     const { polygon, widths } = strokeOutline(xyp, pen)
     drawing.widths = [Array.from(widths, (w) => w / unit)]

@@ -22,6 +22,8 @@ import type { RgbaThumb } from './core'
 import type {
   BlankCandidateView,
   BlankPagesOutcome,
+  ConvertOptions,
+  ConvertOutcome,
   InspectResult,
   OcrPageCallbackResult,
   OcrPageRender,
@@ -411,6 +413,43 @@ export function createPdfToolsEngine(options: PdfToolsEngineOptions = {}): PdfTo
             } else {
               job.message(message, ctx)
             }
+          },
+          end: job.end,
+        })
+      })
+    },
+
+    convert(
+      file: ToolFile,
+      convertOptions: ConvertOptions,
+      onProgress?: (done: number, total: number) => void,
+    ) {
+      return new Promise<ConvertOutcome>((resolve) => {
+        const job = oneFileJob(
+          file,
+          (bytes, id) => ({
+            type: 'convert',
+            job: id,
+            name: file.name,
+            bytes,
+            options: convertOptions,
+          }),
+          {
+            done(result, ctx) {
+              if (result.kind !== 'convert') return
+              const outcome = result.result
+              if (!outcome.ok && outcome.reason === 'too-large') ctx.recycle()
+              resolve(outcome)
+              ctx.finish()
+            },
+            end: (reason) => resolve({ ok: false, reason }),
+          },
+        )
+        enqueue({
+          begin: job.begin,
+          message(message, ctx) {
+            if (message.type === 'progress') onProgress?.(message.done, message.total)
+            else job.message(message, ctx)
           },
           end: job.end,
         })
