@@ -20,3 +20,4 @@ export {
   type Translations,
 } from './derive'
 export { sha256Hex } from './hash'
+export { lostPagesOf, pageSeats, withEmptySeats } from './page-seats'

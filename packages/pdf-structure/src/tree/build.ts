@@ -64,6 +64,7 @@ function isTocPage(page: IrPage): boolean {
 function pageStatus(page: IrPage, toc: boolean): PageStatus {
   if (page.ocrRecovered) return 'ocr'
   if (page.scanned) return 'scanned'
+  if (page.lost) return 'lost'
   if (page.degraded) return 'degraded'
   return toc ? 'toc' : 'text'
 }

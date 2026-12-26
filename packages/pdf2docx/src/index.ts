@@ -14,6 +14,7 @@
 import { extractIrDocument, isScannedDocument, type ConvertOptions } from './pipeline'
 import type { PageResult } from './pipeline'
 import { rebuildDocx } from './rebuild'
+import { withoutLostPages } from './extract/lost-page'
 
 export type { PdfiumModule, PdfLoadErrorCode } from './extract/pdfium'
 export { PdfLoadError } from './extract/pdfium'
@@ -48,7 +49,7 @@ export async function convertPdfToDocx(
     ...opts,
     wordMarks: true,
   })
-  const docx = await rebuildDocx(irPages, { furnitureHf })
+  const docx = await rebuildDocx(withoutLostPages(irPages), { furnitureHf })
   return {
     docx,
     pages: irPages.length,

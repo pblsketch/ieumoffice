@@ -255,7 +255,8 @@ export interface TocEntry {
   targetPage?: number
 }
 
-export type PageStatus = 'text' | 'ocr' | 'scanned' | 'degraded' | 'toc' | 'ai'
+/** 'lost': counted in the document, but its page is not in the file (no blocks) */
+export type PageStatus = 'text' | 'ocr' | 'scanned' | 'degraded' | 'toc' | 'ai' | 'lost'
 
 export interface PageInfo {
   /** 1-based page number in the original document */
@@ -263,7 +264,7 @@ export interface PageInfo {
   /** content hash (text + images); independent of the page's position */
   fingerprint: string
   status: PageStatus
-  /** IR degrade reason, when status is 'degraded' */
+  /** IR degrade reason, when status is 'degraded' or 'lost' */
   reason?: string
   widthPt: number
   heightPt: number

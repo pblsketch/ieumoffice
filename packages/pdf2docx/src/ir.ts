@@ -458,6 +458,8 @@ export interface IrPage {
   hasStructTree: boolean
   /** why the page degraded (for warnings), e.g. 'bad-tounicode' | 'rotated' | 'vertical-text' */
   degradedReason?: string
+  /** the page object is not in the file: `degraded`, with neither blocks nor a render */
+  lost?: boolean
   /** present iff scanned or degraded */
   render?: PageRender
   /** full-page background fill color (hex RRGGBB); absent when white/none */

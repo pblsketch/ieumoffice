@@ -18,6 +18,7 @@ import {
 import type { PdfChar, PageRender, RawPath, RawSubpath } from '../ir'
 import { pageAnchorName } from '../ir'
 import { isEastAsianScript, scriptOf } from '../script'
+import { PageOpenError } from './lost-page'
 import type { PdfiumModule } from './pdfium'
 import {
   BITMAP_FORMAT_BGR,
@@ -75,6 +76,8 @@ export interface ExtractedPage {
   degraded: boolean
   degradedReason?: string
   scanned: boolean
+  /** the page object is not in the file: an empty seat (lost-page.ts) */
+  lost?: boolean
   hasStructTree: boolean
   render?: PageRender
   /** vector-illustration regions rasterized into `images` (their chars/paths are dropped) */
@@ -2708,7 +2711,7 @@ export function extractPage(
   options: ExtractOptions = {},
 ): ExtractedPage {
   const page = m._FPDF_LoadPage(doc, pageIndex)
-  if (!page) throw new Error(`could not load page ${pageIndex + 1}`)
+  if (!page) throw new PageOpenError(pageIndex)
   try {
     const widthPt = m._FPDF_GetPageWidthF(page)
     const heightPt = m._FPDF_GetPageHeightF(page)
