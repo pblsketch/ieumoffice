@@ -228,8 +228,18 @@ export function createPdfEditExtension(
     // the tools live in the handwriting bar; only undo and redo go to the app bar
     const quickActions: EditorQuickActionItem[] = editing
       ? [
-          { id: 'undo', label: t('undo'), onPress: () => void session.services.undo() },
-          { id: 'redo', label: t('redo'), onPress: () => void session.services.redo() },
+          {
+            id: 'undo',
+            label: t('undo'),
+            disabled: !session.services.canUndo(),
+            onPress: () => void session.services.undo(),
+          },
+          {
+            id: 'redo',
+            label: t('redo'),
+            disabled: !session.services.canRedo(),
+            onPress: () => void session.services.redo(),
+          },
         ]
       : []
 
