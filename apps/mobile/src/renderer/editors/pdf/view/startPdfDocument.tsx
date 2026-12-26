@@ -341,7 +341,9 @@ export function startPdfDocument(
       canEdit: effectiveCanEdit,
       lang,
       t,
-      viewer: textShown ? shownView : viewerRef.current,
+      // One handle that never changes: what the editing side makes keeps the handle and comes back as
+      // props of the viewer, so a handle made in each render would keep every render before it alive.
+      viewer: shownView,
       currentPage,
       enterEdit: frame.onEnterEdit,
     })
