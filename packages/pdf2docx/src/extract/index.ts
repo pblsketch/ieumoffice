@@ -46,6 +46,7 @@ import { familyFromPsName, italicFromPsName, SUBSET_PREFIX, weightFromPsName } f
 import type { PsNameWeight } from './fontname'
 import { encodeRgbaPng } from './png'
 import { liesOnItsHead, setUpright } from './upside-down'
+import { isWrittenDown } from './written-down'
 
 export { withPdfDocument, withAlloc, PdfLoadError } from './pdfium'
 export type { PdfiumModule, PdfLoadErrorCode } from './pdfium'
@@ -3062,6 +3063,11 @@ export function extractPage(
       const before = chars.length
       chars = chars.filter((c) => c.isGenerated || Math.abs(c.angle) <= ANGLED_CHAR_RAD)
       rotatedDropped = before - chars.length
+    }
+    // after the turns above: what still runs from top to bottom was written so
+    if (!quality.scanned && !quality.degraded && isWrittenDown(chars)) {
+      quality.degraded = true
+      quality.reason = 'vertical-text'
     }
     const needsRender = quality.scanned || quality.degraded
     const render = needsRender
