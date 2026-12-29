@@ -1213,6 +1213,28 @@ function cellEdit(
   raw: Scalar,
   style?: WorkbookStyleEdit,
 ): CellEdit {
+  const cell = `${columnLabel(column)}${row + 1}`
+  const invalid = (message: string): never => {
+    throw new CliError(
+      EXIT.usage,
+      `${sheet}!${cell}: ${message}`,
+      { sheet, cell },
+      {
+        reason: 'invalid_argument',
+      },
+    )
+  }
+  if (
+    raw !== null &&
+    typeof raw !== 'string' &&
+    typeof raw !== 'boolean' &&
+    typeof raw !== 'number'
+  ) {
+    invalid('must be a string, finite number, boolean or null')
+  }
+  if (typeof raw === 'number' && !Number.isFinite(raw)) {
+    invalid('must be a finite number')
+  }
   const formula = typeof raw === 'string' && raw.startsWith('=') ? raw : undefined
   return {
     sheetName: sheet,

@@ -380,7 +380,9 @@ async function createXlsx(
       reason: 'invalid_argument',
     })
   }
-  const tables = readTables(source, basename(source, extname(source)), { decimal })
+  const { tables, sheetsObject } = readTables(source, basename(source, extname(source)), {
+    decimal,
+  })
   // Validate every name before the first write, including --force and later worksheets.
   for (const [index, table] of tables.entries()) {
     for (const character of table.name) {
@@ -399,6 +401,8 @@ async function createXlsx(
         )
       }
     }
+    const location = sheetsObject ? `${source}: sheets[${index}].rows` : `${source}: rows`
+    validateTableRows(table.rows, location)
   }
   const [first, ...rest] = tables
   if (!first)
@@ -457,10 +461,17 @@ function readTables(
   source: string,
   fallbackName: string,
   opts: CsvTableOptions = {},
-): TableInput[] {
+): { tables: TableInput[]; sheetsObject: boolean } {
   const sheetName = sheetNameFromStem(fallbackName)
   if (extname(source).toLowerCase() === '.csv') {
-    return [csvTable(readFileSync(source), sheetName, opts)]
+    const bytes = readFileSync(source)
+    try {
+      return { tables: [csvTable(bytes, sheetName, opts)], sheetsObject: false }
+    } catch (err) {
+      throw new CliError(EXIT.usage, `${source}: ${errorMessage(err)}`, undefined, {
+        reason: 'invalid_argument',
+      })
+    }
   }
   let parsed: unknown
   try {
@@ -473,7 +484,11 @@ function readTables(
       { reason: 'invalid_json' },
     )
   }
-  if (Array.isArray(parsed)) return [{ name: sheetName, rows: parsed as TableInput['rows'] }]
+  if (Array.isArray(parsed))
+    return {
+      tables: [{ name: sheetName, rows: parsed as TableInput['rows'] }],
+      sheetsObject: false,
+    }
   const sheets = (parsed as { sheets?: unknown })?.sheets
   if (!Array.isArray(sheets) || sheets.length === 0) {
     throw new CliError(
@@ -483,13 +498,47 @@ function readTables(
       { reason: 'invalid_argument' },
     )
   }
-  return sheets.map((s, i) => {
-    const t = s as Partial<TableInput>
-    if (typeof t.name !== 'string' || !Array.isArray(t.rows)) {
-      throw new CliError(EXIT.usage, `${source}: sheets[${i}] needs "name" and "rows"`)
+  return {
+    sheetsObject: true,
+    tables: sheets.map((s, i) => {
+      const t = s as Partial<TableInput> | null
+      if (
+        !t ||
+        typeof t !== 'object' ||
+        Array.isArray(t) ||
+        typeof t.name !== 'string' ||
+        !Array.isArray(t.rows)
+      ) {
+        throw new CliError(
+          EXIT.usage,
+          `${source}: sheets[${i}] needs "name" and "rows"`,
+          undefined,
+          {
+            reason: 'invalid_argument',
+          },
+        )
+      }
+      return { name: t.name, rows: t.rows }
+    }),
+  }
+}
+
+/** Validate row shape and grid limits before any workbook is written. Cell values go through cellEdit. */
+function validateTableRows(rows: unknown[], location: string): void {
+  const invalid = (message: string): never => {
+    throw new CliError(EXIT.usage, `${location}: ${message}`, undefined, {
+      reason: 'invalid_argument',
+    })
+  }
+  if (rows.length > 1_048_576) invalid('exceeds the worksheet limit of 1048576 rows')
+  for (const [rowIndex, row] of rows.entries()) {
+    if (!Array.isArray(row)) return invalid(`row ${rowIndex + 1} must be an array`)
+    let width = row.length
+    while (width > 0 && (row[width - 1] === null || row[width - 1] === undefined)) width--
+    if (width > 16_384) {
+      invalid(`row ${rowIndex + 1} exceeds the worksheet limit of 16384 columns (XFD)`)
     }
-    return { name: t.name, rows: t.rows }
-  })
+  }
 }
 
 async function createDocx(
