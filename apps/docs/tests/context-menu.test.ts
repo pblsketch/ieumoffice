@@ -371,6 +371,43 @@ describe('EditorContextMenu — Word hyperlink / field / spelling items', () => 
     editor.destroy()
   })
 
+  it.each([
+    ['has the text respelled after a suggestion is applied', false],
+    ['leaves the focus where the user has gone meanwhile', true],
+  ])('%s', async (_name, leaves) => {
+    vi.useFakeTimers()
+    const editor = createEditor()
+    document.body.append(editor.view.dom)
+    const other = document.body.appendChild(document.createElement('input'))
+    const onRespell = vi.fn()
+    // Blink replaces the word under the selection
+    const spellReplace = async (word: string) => {
+      const { from, to } = editor.state.selection
+      editor.view.dispatch(editor.state.tr.insertText(word, from, to))
+    }
+    Object.assign(window.desktop, { spellReplace })
+    const { container, unmount } = render(
+      createElement(
+        EditorContextMenu,
+        menuProps(editor, {
+          menu: { x: 10, y: 10, pos: 2, spell: { word: 'EVs', suggestions: ['Eves'] } },
+          onRespell,
+        }),
+      ),
+    )
+    act(() => byLabel(container, 'Eves')!.click())
+    if (leaves) other.focus()
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(editor.state.doc.textContent).toBe('Eves market research')
+    expect(onRespell).toHaveBeenCalledTimes(leaves ? 0 : 1)
+    expect(document.activeElement).toBe(leaves ? other : editor.view.dom)
+    unmount()
+    other.remove()
+    editor.destroy()
+    Object.assign(window.desktop, { spellReplace: undefined })
+    vi.useRealTimers()
+  })
+
   it('offers only Open / Copy on a TOC entry and keeps Hyperlink… off links', () => {
     const editor = linkEditor()
     const toc = render(

@@ -198,6 +198,10 @@ export function EditorContextMenu({
       spell.word,
       replacement,
       window.desktop.spellReplace,
+      // the respell takes the focus: not when the user has gone elsewhere since
+      () => {
+        if (editor.view.hasFocus()) onRespell?.()
+      },
     )
   }
   const addToDictionary = () => {

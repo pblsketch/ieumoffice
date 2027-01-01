@@ -136,6 +136,34 @@ describe('applySpellingSuggestion', () => {
     expect(editor.state.doc.textContent).toBe('a maison b')
   })
 
+  // the caller has the text respelled then: too early, the respell would take the
+  // selection Blink replaces; not at all, the other misspellings stay unmarked
+  it.each([
+    ['Blink replaces the word', true],
+    ['ProseMirror has to', false],
+  ])('reports once, with the word in, when %s', async (_name, acts) => {
+    vi.useFakeTimers()
+    const editor = makeEditor('a mison b')
+    const seen: string[] = []
+    const blink = acts ? blinkStandIn(editor) : async () => {}
+    applySpellingSuggestion(editor, 1 + 4, 'mison', 'maison', blink, () =>
+      seen.push(editor.state.doc.textContent),
+    )
+    expect(seen).toEqual([])
+    await settle()
+    expect(seen).toEqual(['a maison b'])
+  })
+
+  it('reports nothing once the editor is gone', async () => {
+    vi.useFakeTimers()
+    const editor = makeEditor('a mison b')
+    const settled = vi.fn()
+    applySpellingSuggestion(editor, 1 + 4, 'mison', 'maison', async () => {}, settled)
+    editor.destroy()
+    await settle()
+    expect(settled).not.toHaveBeenCalled()
+  })
+
   it('does nothing when the click position is unknown and Blink does not act', async () => {
     vi.useFakeTimers()
     const editor = makeEditor('a mison b')

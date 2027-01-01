@@ -70,6 +70,11 @@ const BLINK_REPLACE_GRACE_MS = 150
  * node (siblings keep their squiggles) and ProseMirror records the DOM change
  * as one undo step; the ProseMirror path stays as the fallback when Blink
  * finds no marker under the caret.
+ *
+ * Blink checks the edited text again on idle and drops that check when the
+ * selection changes first, e.g. with a click right after the pick; the fallback
+ * gets no check at all. Either way the other misspellings stay unmarked, so
+ * `onSettled` lets the caller have the text respelled once the word is in.
  */
 export function applySpellingSuggestion(
   editor: Editor,
@@ -77,12 +82,16 @@ export function applySpellingSuggestion(
   word: string,
   replacement: string,
   blinkReplace?: (replacement: string) => Promise<void>,
+  onSettled?: () => void,
 ): void {
   const range = pos != null ? misspelledRangeAt(editor.state.doc, pos, word) : null
   const fallback = () => {
     if (range) replaceMisspelledWord(editor, range.from, word, replacement)
   }
-  if (!blinkReplace) return fallback()
+  if (!blinkReplace) {
+    fallback()
+    return onSettled?.()
+  }
   // Blink replaces the marker under the selection, and a right-click inside a
   // range keeps that range: aim it at the clicked word first
   if (range) editor.commands.setTextSelection(range)
@@ -93,7 +102,9 @@ export function applySpellingSuggestion(
     .catch(() => undefined)
     .then(() => {
       setTimeout(() => {
-        if (!editor.isDestroyed && editor.state.doc === before) fallback()
+        if (editor.isDestroyed) return
+        if (editor.state.doc === before) fallback()
+        onSettled?.()
       }, BLINK_REPLACE_GRACE_MS)
     })
 }
