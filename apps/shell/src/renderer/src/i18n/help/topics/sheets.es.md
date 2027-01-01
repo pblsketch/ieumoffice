@@ -26,7 +26,7 @@ Sheets es el editor de hojas de cálculo; el cálculo se ejecuta en un proceso s
   - Los dos botones de proteger se aplican de inmediato: no hay ningún cuadro de diálogo que cancelar, solo una nota en la barra de estado indicando que se escribirá al guardar.
   - **Permitir editar rangos** marca las celdas que siguen siendo editables mientras el resto de la hoja queda bloqueada.
 - **Vista**: interruptores de cuadrícula, **barra de fórmulas**, encabezados y resaltado de fila y columna activas; zoom; **Normal** y **Vista previa de salto de página**. Las líneas de cuadrícula y los encabezados se guardan con la hoja; el resaltado es una preferencia tuya.
-- **Diseño de gráfico**: aparece cuando hay un gráfico seleccionado: tipo de gráfico, estilos y colores, edición del rango de datos.
+- **Diseño de gráfico**: aparece cuando hay un gráfico seleccionado: tipo de gráfico, estilos y colores, edición del rango de datos. **Tamaño de fuente** fija el tamaño del texto del título, los ejes, la leyenda y las etiquetas, uno a uno o todos a la vez.
 
 La pestaña Datos, botón por botón (de izquierda a derecha en la imagen):
 

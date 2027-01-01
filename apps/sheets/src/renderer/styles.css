@@ -3384,6 +3384,27 @@ textarea:focus {
   font-size: 12px;
 }
 
+.chart-format-pane .chart-text-sizes-step {
+  display: flex;
+  gap: 4px;
+}
+
+.chart-format-pane .chart-text-sizes-step button {
+  height: 28px;
+  flex: 1 1 0;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chart-format-pane .chart-text-sizes-step button:hover {
+  background: var(--hover);
+}
+
 .chart-format-pane input[type='range'] {
   width: 110px;
 }
@@ -3622,8 +3643,15 @@ textarea:focus {
   padding: 0 12px;
 }
 
+.chart-svg .axis-title-cat {
+  font-size: calc(var(--chart-cat-title-pt, 10) * var(--chart-pt, 1px));
+}
+
+.chart-svg .axis-title-val {
+  font-size: calc(var(--chart-val-title-pt, 10) * var(--chart-pt, 1px));
+}
+
 .chart-svg .axis-title {
-  font-size: calc(var(--chart-title-pt, 10) * var(--chart-pt, 1px));
   fill: var(--chart-title-color, var(--chart-ink, var(--sheets-chart-label)));
 }
 

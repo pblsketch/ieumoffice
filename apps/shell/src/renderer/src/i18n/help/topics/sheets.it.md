@@ -26,7 +26,7 @@ Sheets è l'editor di fogli di calcolo; il calcolo avviene in un processo separa
   - I due pulsanti di protezione si applicano subito — non c'è alcuna finestra da annullare, solo una nota nella barra di stato che verrà scritta al salvataggio.
   - **Consenti modifica intervalli** contrassegna le celle che restano modificabili mentre il resto del foglio è bloccato.
 - **Visualizza**: interruttori per linee della griglia, **barra delle formule**, intestazioni ed evidenziazione di riga e colonna attive; zoom; **Normale** e **Anteprima interruzioni di pagina**. Griglia e intestazioni vengono salvate con il foglio; l'evidenziazione è una preferenza personale.
-- **Struttura grafico**: compare con un grafico selezionato — tipo di grafico, stili e colori, modifica dell'intervallo di dati.
+- **Struttura grafico**: compare con un grafico selezionato — tipo di grafico, stili e colori, modifica dell'intervallo di dati. **Dimensione carattere** imposta la dimensione del testo di titolo, assi, legenda ed etichette, uno per uno o tutti insieme.
 
 La scheda Dati, pulsante per pulsante (da sinistra a destra nell'immagine):
 

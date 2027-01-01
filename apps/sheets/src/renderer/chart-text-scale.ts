@@ -93,8 +93,8 @@ export function chartTextStyle(
   if (category?.labelColor) style['--chart-cat-color'] = category.labelColor
   if (value?.labelSize) style['--chart-val-pt'] = value.labelSize
   if (value?.labelColor) style['--chart-val-color'] = value.labelColor
-  const titlePt = value?.titleSize ?? category?.titleSize
-  if (titlePt) style['--chart-title-pt'] = titlePt
+  if (category?.titleSize) style['--chart-cat-title-pt'] = category.titleSize
+  if (value?.titleSize) style['--chart-val-title-pt'] = value.titleSize
   const titleColor = value?.titleColor ?? category?.titleColor
   if (titleColor) style['--chart-title-color'] = titleColor
   return style as CSSProperties
@@ -129,21 +129,92 @@ function round(value: number): number {
   return Number(value.toFixed(3))
 }
 
-/// Bottom band under the plot: tick line(s) from y=292/298, then the axis
-/// title at 317 (333 past a group band). Two point-sized tick lines can
-/// run into the title; the title then moves down and the viewBox grows.
+/// Where the text under a plot stands, in viewBox units: the (first) tick
+/// line, the axis title, and the height the viewBox needs for them.
+export interface BottomAxis {
+  readonly tickY: number
+  readonly bottomY: number
+  readonly viewBoxHeight: number
+}
+
+/// Ascent and descent of the chart font, in em.
+const ASCENT = 0.85
+const DESCENT = 0.3
+
+/// Bottom band under the plot, whose floor is 280: tick line(s) from
+/// y=292/298, then the axis title at 317 (333 past a group band). Text too
+/// large for those places moves down, and the viewBox grows with it.
 export function bottomAxisLayout(
   wrapped: boolean,
   hasTitle: boolean,
   groupBand: boolean,
   tickFont: number,
   titleFont: number,
-): { bottomY: number; viewBoxHeight: number } {
-  const bottomY = groupBand ? 333 : 317
-  const viewBoxHeight = groupBand ? 336 : 320
-  if (!wrapped || !hasTitle) return { bottomY, viewBoxHeight }
-  const secondLine = 292 + 1.1 * tickFont
-  const shifted = Math.max(bottomY, round(secondLine + 0.3 * tickFont + 0.85 * titleFont))
-  if (shifted <= bottomY) return { bottomY, viewBoxHeight }
-  return { bottomY: shifted, viewBoxHeight: Math.ceil(shifted + 4) }
+): BottomAxis {
+  const tickY = round(
+    wrapped ? Math.max(292, 283 + 0.75 * tickFont) : Math.max(298, 284 + 0.8 * tickFont),
+  )
+  const lastLine = wrapped ? tickY + 1.1 * tickFont : tickY
+  return under(
+    lastLine,
+    hasTitle,
+    groupBand ? 333 : 317,
+    groupBand ? 336 : 320,
+    tickFont,
+    titleFont,
+    tickY,
+  )
+}
+
+/// The same under horizontal bars: one line of value ticks below `floor`.
+export function valueTicksBelow(
+  floor: number,
+  hasTitle: boolean,
+  tickFont: number,
+  titleFont: number,
+): BottomAxis {
+  const tickY = round(Math.max(floor + 12, floor + 3 + 0.8 * tickFont))
+  return under(tickY, hasTitle, 317, 320, tickFont, titleFont, tickY)
+}
+
+function under(
+  lastLine: number,
+  hasTitle: boolean,
+  titleY: number,
+  height: number,
+  tickFont: number,
+  titleFont: number,
+  tickY: number,
+): BottomAxis {
+  const ticksEnd = lastLine + DESCENT * tickFont
+  const bottomY = hasTitle ? round(Math.max(titleY, ticksEnd + ASCENT * titleFont)) : titleY
+  // the usual places already leave the usual sizes room
+  const end = hasTitle && bottomY > titleY ? bottomY + Math.max(4, DESCENT * titleFont) : ticksEnd
+  return { tickY, bottomY, viewBoxHeight: Math.max(height, Math.ceil(end - 1)) }
+}
+
+/// A taller viewBox is drawn smaller, so its text takes more units and may
+/// need it taller still. Text too large for any frame settles at twice the
+/// usual height and runs over.
+export function settledBottomAxis(
+  unitAt: (viewBoxHeight: number) => number,
+  layoutAt: (unit: number) => BottomAxis,
+): BottomAxis {
+  let bottom = layoutAt(unitAt(320))
+  for (let round = 0; round < 12; round += 1) {
+    const next = layoutAt(unitAt(bottom.viewBoxHeight))
+    if (next.viewBoxHeight <= bottom.viewBoxHeight) return next
+    if (next.viewBoxHeight > 640) return bottom
+    bottom = next
+  }
+  return bottom
+}
+
+/// How many average Latin glyphs wide a label is: a Hangul, kana or Han
+/// letter takes the room of about 1.7.
+export function glyphCount(text: string): number {
+  let count = 0
+  for (const letter of text)
+    count += letter >= '\u1100' && !/\p{Script=Latin}/u.test(letter) ? 1.7 : 1
+  return count
 }

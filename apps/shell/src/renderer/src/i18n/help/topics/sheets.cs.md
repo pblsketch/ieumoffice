@@ -26,7 +26,7 @@ Sheets je tabulkový editor; výpočty zajišťuje samostatný proces s enginem 
   - Obě tlačítka pro zamčení se provedou ihned — není tu žádný dialog, který byste mohli zrušit, jen poznámka ve stavovém řádku, že se to zapíše při uložení.
   - **Povolit úpravy oblastí** označuje buňky, které zůstanou upravitelné, zatímco zbytek listu je zamčený.
 - **Zobrazení**: přepínače mřížky, **řádku vzorců**, záhlaví a zvýraznění aktivního řádku a sloupce; přiblížení; **Normálně** a **Zobrazit konce stránek**. Mřížka a záhlaví se ukládají s listem; zvýraznění je vaše vlastní předvolba.
-- **Návrh grafu**: zobrazí se po výběru grafu — typ grafu, styly a barvy, úprava rozsahu dat.
+- **Návrh grafu**: zobrazí se po výběru grafu — typ grafu, styly a barvy, úprava rozsahu dat. **Velikost písma** nastaví velikost textu názvu, os, legendy a popisků, jednotlivě nebo najednou.
 
 Karta Data, tlačítko po tlačítku (zleva doprava na obrázku):
 

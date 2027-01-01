@@ -2227,3 +2227,17 @@ fn parse_font_underline_keeps_its_variant() {
     assert!(foreign.underline);
     assert_eq!(foreign.underline_style, None);
 }
+
+/// A typed title names its size in its text, a legend in its txPr; the axes'
+/// titles and labels each have their own.
+#[test]
+fn chart_text_sizes_come_from_where_excel_writes_them() {
+    let body = r#"<c:title><c:tx><c:rich><a:bodyPr/><a:p><a:pPr><a:defRPr sz="2000"/></a:pPr><a:r><a:rPr lang="en-US" b="1"/><a:t>T</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:barChart><c:ser><c:idx val="0"/></c:ser></c:barChart><c:catAx><c:axId val="1"/><c:axPos val="b"/><c:title><c:tx><c:rich><a:p><a:r><a:rPr sz="1300"/><a:t>X</a:t></a:r></a:p></c:rich></c:tx></c:title><c:txPr><a:p><a:pPr><a:defRPr sz="1100"/></a:pPr></a:p></c:txPr></c:catAx></c:plotArea><c:legend><c:legendPos val="b"/><c:txPr><a:p><a:pPr><a:defRPr sz="1600"/></a:pPr></a:p></c:txPr></c:legend>"#;
+    let chart = metadata(body);
+    assert_eq!(chart.title_style.and_then(|style| style.size), Some(20.0));
+    assert_eq!(chart.legend_style.and_then(|style| style.size), Some(16.0));
+    let axis = chart.x_axis.unwrap();
+    assert_eq!(axis.title_size, Some(13.0));
+    assert_eq!(axis.label_size, Some(11.0));
+    assert!(metadata("<c:plotArea/>").legend_style.is_none());
+}

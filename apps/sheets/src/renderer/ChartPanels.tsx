@@ -3,11 +3,15 @@ import { useEffect, useState } from 'react'
 import { Dropdown } from '@genoffice/ui'
 
 import {
+  chartStateTextParts,
+  chartStateTextSizes,
   comboSeriesSetDefaults,
   transposeChartSeries,
   type ChartVisualState,
 } from '@genoffice/xlsx-gateway/domain/chart-visual'
+import { MAX_CHART_TEXT_PT, MIN_CHART_TEXT_PT } from '@genoffice/xlsx-gateway/shared/edit-schemas'
 import { ColorDropdown } from './ColorDropdown'
+import { stepFontSize } from './font-size-ladder'
 import { useI18n, type StringKey, type TFunc } from './i18n/locale'
 import {
   DEFAULT_ALL_VALUE,
@@ -113,6 +117,78 @@ function BoundInput({
     </label>
   )
 }
+
+type ChartTextPart = ReturnType<typeof chartStateTextParts>[number]
+
+const TEXT_PART_LABEL: Record<ChartTextPart, StringKey> = {
+  title: 'appChartTitleEl',
+  catAxisTitle: 'appCategoryAxisTitle',
+  valAxisTitle: 'appValueAxisTitle',
+  catAxis: 'appCategoryAxis',
+  valAxis: 'appValueAxis',
+  legend: 'appLegendEl',
+  dataLabels: 'appDataLabels',
+}
+
+/// What Excel gives the text of a new chart that names no size.
+const AUTO_TEXT_PT: Record<ChartTextPart, number> = {
+  title: 14,
+  catAxisTitle: 10,
+  valAxisTitle: 10,
+  catAxis: 9,
+  valAxis: 9,
+  legend: 9,
+  dataLabels: 9,
+}
+
+/// One size per part of the chart's text, and all of them a step up or down.
+function TextSizesSection({
+  chart,
+  onEdit,
+}: {
+  readonly chart: ChartVisualState
+  readonly onEdit: (edit: ChartEditData) => void
+}): React.JSX.Element | null {
+  const { t } = useI18n()
+  const parts = chartStateTextParts(chart)
+  const sizes = chartStateTextSizes(chart)
+  if (parts.length === 0) return null
+  const step = (direction: 1 | -1) =>
+    onEdit({
+      textSizes: Object.fromEntries(
+        parts.map((part) => [
+          part,
+          clampTextPt(stepFontSize(sizes[part] ?? AUTO_TEXT_PT[part], direction)),
+        ]),
+      ),
+    })
+  return (
+    <div className="pane-section">
+      <strong>{t('appFontSizeTip')}</strong>
+      <div className="chart-text-sizes-step">
+        <button type="button" onClick={() => step(1)}>
+          {t('appIncreaseFontSize')}
+        </button>
+        <button type="button" onClick={() => step(-1)}>
+          {t('appDecreaseFontSize')}
+        </button>
+      </div>
+      {parts.map((part) => (
+        <BoundInput
+          key={part}
+          label={t(TEXT_PART_LABEL[part])}
+          value={sizes[part]}
+          onCommit={(pt) => {
+            if (pt !== null) onEdit({ textSizes: { [part]: clampTextPt(pt) } })
+          }}
+        />
+      ))}
+    </div>
+  )
+}
+
+const clampTextPt = (pt: number): number =>
+  Math.min(MAX_CHART_TEXT_PT, Math.max(MIN_CHART_TEXT_PT, Math.round(pt * 10) / 10))
 
 /// Range that commits on release (pointer up / blur), not per tick — a drag
 /// must land as one undo step, not dozens.
@@ -381,6 +457,7 @@ export function ChartFormatPane({
           }}
         />
       </div>
+      <TextSizesSection chart={chart} onEdit={onEdit} />
       <div className="pane-section">
         <strong>{t('appLegendAndLabels')}</strong>
         <label>

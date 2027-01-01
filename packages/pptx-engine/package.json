@@ -26,6 +26,7 @@
     "./background-promote": "./src/background-promote.ts",
     "./chart-subkind": "./src/chart-subkind.ts",
     "./chart-text-size": "./src/chart-text-size.ts",
+    "./chart-text-xml": "./src/chart-text-xml.ts",
     "./pattern-presets": "./src/pattern-presets.ts",
     "./preset-shape": "./src/preset-shape.ts",
     "./preset-shapes": "./src/preset-shapes.ts",

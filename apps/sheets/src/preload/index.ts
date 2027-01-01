@@ -4166,6 +4166,7 @@ function parseChart(input: unknown): NonNullable<WorkbookVisualObject['chart']> 
   const secondaryYAxis = parseChartAxisInfo(input.secondaryYAxis)
   const titleStyle = parseChartTitleStyle(input.titleStyle)
   const dataLabelStyle = parseChartTitleStyle(input.dataLabelStyle)
+  const legendStyle = parseChartTitleStyle(input.legendStyle)
   if (!isOptionalString(input.scatterStyle)) {
     throw new Error('Invalid workbook chart response.')
   }
@@ -4255,6 +4256,7 @@ function parseChart(input: unknown): NonNullable<WorkbookVisualObject['chart']> 
     ...(secondaryYAxis === undefined ? {} : { secondaryYAxis }),
     ...(titleStyle === undefined ? {} : { titleStyle }),
     ...(dataLabelStyle === undefined ? {} : { dataLabelStyle }),
+    ...(legendStyle === undefined ? {} : { legendStyle }),
     ...(input.scatterStyle === undefined ? {} : { scatterStyle: input.scatterStyle }),
     ...(input.lineMarkers === undefined ? {} : { lineMarkers: input.lineMarkers }),
     ...(input.dispBlanksAs === undefined ? {} : { dispBlanksAs: input.dispBlanksAs }),
