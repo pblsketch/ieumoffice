@@ -29,16 +29,16 @@ export const MAX_CHART_TEXT_PT = 400
 /** The parts with text the chart shows. */
 export function chartTextPartsOf(model: ChartModel): ChartTextPart[] {
   const { catAxis, valAxis } = model
-  const shown = (axis: typeof catAxis) =>
-    model.kind !== 'pie' && !axis?.hidden && !axis?.tickLblHidden
+  const isBare = model.kind === 'pie' || model.kind === 'treemap' || model.kind === 'sunburst'
+  const shown = (axis: typeof catAxis) => !isBare && !axis?.hidden && !axis?.tickLblHidden
   const has: Record<ChartTextPart, boolean> = {
     title: !!model.title,
     // a radar chart has no room for axis titles, and shows none
     catAxisTitle: model.kind !== 'radar' && !!catAxis?.title && !catAxis.hidden,
     valAxisTitle: model.kind !== 'radar' && !!valAxis?.title && !valAxis.hidden,
     catAxis: shown(catAxis),
-    // a surface seen from above has its value axis end on
-    valAxis: shown(valAxis) && (!model.surface || model.surface.threeD),
+    // a funnel has no value axis, and a surface seen from above has it end on
+    valAxis: shown(valAxis) && model.kind !== 'funnel' && (!model.surface || model.surface.threeD),
     legend: !!model.legendPos,
     dataLabels: !!model.dataLabels,
     dataTable: !!model.dataTable,
@@ -156,5 +156,80 @@ export function withChartTextSizes(xml: string, sizes: ChartTextSizes): string {
     // the chart's own title stands before the plot, an axis's within it
     resize(xml.slice(0, plotAt), 'title', 'title', TAIL.end) +
     resize(legend, 'dTable', 'dataTable', TAIL.end)
+  )
+}
+
+/** Every `<cx:tag>` of a part of the 2014 extension, whole. */
+const cxElements = (tag: string) =>
+  new RegExp(`<cx:(${tag})(?:\\s[^>]*)?(?:/>|>.*?</cx:\\1>)`, 'gs')
+
+/**
+ * A cx:txPr or cx:rich at `sz`. These charts are drawn from the runs, and from the end of a
+ * paragraph that has none: the paragraph's default run, which the older charts go by, is passed
+ * over (PowerPoint, measured).
+ */
+const sizedCxText = (text: string, sz: number): string =>
+  text
+    .replace(/<a:p\/>/g, '<a:p></a:p>')
+    .replace(/<a:r>(?!\s*<a:rPr\b)/g, '<a:r><a:rPr/>')
+    .replace(/<a:p>(?:(?!<a:endParaRPr\b|<\/a:p>).)*<\/a:p>/gs, (p) =>
+      p.replace(/<\/a:p>$/, '<a:endParaRPr lang="en-US"/></a:p>'),
+    )
+    .replace(/<a:(?:rPr|endParaRPr|defRPr)\b[^>]*>/g, (tag) => withSize(tag, sz))
+
+const newCxText = (sz: number): string =>
+  `<cx:txPr><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US" sz="${sz}"/></a:p></cx:txPr>`
+
+/** What follows the text in each element, by the schema. */
+const CX_TAIL = {
+  end: /(?:<cx:extLst>(?:(?!<cx:extLst>).)*<\/cx:extLst>)?<\/cx:\w+>$/s,
+  labels:
+    /(?:<cx:(?:visibility|separator|dataLabel|dataLabelHidden|extLst)\b.*)?<\/cx:dataLabels>$/s,
+}
+
+function sizedCx(xml: string, sz: number, tail: RegExp, member?: string): string {
+  const empty = /^<(cx:\w+)([^>]*?)\s*\/>$/.exec(xml)
+  if (empty) return `<${empty[1]}${empty[2]}>${newCxText(sz)}</${empty[1]}>`
+  const resize = (part: string) =>
+    part.replace(cxElements('txPr|rich'), (text) => sizedCxText(text, sz))
+  const members: string[] = []
+  const own = member
+    ? xml.replace(cxElements(member), (found) => {
+        members.push(member === 'title' ? found : resize(found))
+        return '<held/>'
+      })
+    : xml
+  const withText = /<cx:(?:txPr|rich)[\s>]/.test(own)
+    ? resize(own)
+    : own.replace(tail, (rest) => newCxText(sz) + rest)
+  return withText.replace(/<held\/>/g, () => members.shift()!)
+}
+
+/** `withChartTextSizes` for a chart part of the 2014 extension. */
+export function withChartexTextSizes(xml: string, sizes: ChartTextSizes): string {
+  const plotAt = xml.indexOf('<cx:plotArea>')
+  if (plotAt < 0) return xml
+  const resize = (
+    within: string,
+    tag: string,
+    part: ChartTextPart,
+    tail: RegExp,
+    member?: string,
+  ) => {
+    const pt = sizes[part]
+    if (pt === undefined) return within
+    return within.replace(cxElements(tag), (found) =>
+      sizedCx(found, Math.round(pt * 100), tail, member),
+    )
+  }
+  const plot = xml.slice(plotAt).replace(cxElements('axis'), (axis) => {
+    const isCategory = axis.includes('<cx:catScaling')
+    const titled = resize(axis, 'title', isCategory ? 'catAxisTitle' : 'valAxisTitle', CX_TAIL.end)
+    return resize(titled, 'axis', isCategory ? 'catAxis' : 'valAxis', CX_TAIL.end, 'title')
+  })
+  const labelled = resize(plot, 'dataLabels', 'dataLabels', CX_TAIL.labels, 'dataLabel')
+  return (
+    resize(xml.slice(0, plotAt), 'title', 'title', CX_TAIL.end) +
+    resize(labelled, 'legend', 'legend', CX_TAIL.end)
   )
 }

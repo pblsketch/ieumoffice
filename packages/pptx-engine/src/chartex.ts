@@ -63,6 +63,44 @@ function collectAT(node: unknown): string[] {
   return out
 }
 
+const list = (v: any): any[] => (Array.isArray(v) ? v : v == null ? [] : [v])
+
+/** The size an element's text is drawn at, in points: that of its first run, or of the end of a
+ *  paragraph with none. The paragraph's default run is not followed (PowerPoint, measured) */
+function textPt(node: any): number | undefined {
+  const paragraphs = [node?.['cx:txPr'], node?.['cx:tx']?.['cx:rich']].flatMap((text) =>
+    list(text?.['a:p']),
+  )
+  const sizes = [
+    ...paragraphs.flatMap((p) => list(p?.['a:r']).map((r) => r?.['a:rPr']?.['@_sz'])),
+    ...paragraphs.map((p) => p?.['a:endParaRPr']?.['@_sz']),
+  ]
+  const pt =
+    parseInt(
+      sizes.find((sz) => sz != null),
+      10,
+    ) / 100
+  return pt >= 1 && pt <= 4000 ? pt : undefined
+}
+
+/** What an axis says of its text: its title, the sizes, and whether its labels are shown */
+function axisText(axis: any): NonNullable<ChartModel['catAxis']> {
+  const title = axis?.['cx:title']
+  const words = collectAT(title?.['cx:tx']).join('') || title?.['cx:tx']?.['cx:txData']?.['cx:v']
+  const name = typeof words === 'object' ? words?.['#text'] : words
+  const titleSizePt = textPt(title)
+  const labelSizePt = textPt(axis)
+  return {
+    ...(name ? { title: String(name) } : {}),
+    ...(titleSizePt ? { titleSizePt } : {}),
+    ...(labelSizePt ? { labelSizePt } : {}),
+    ...(axis?.['@_hidden'] === '1' || axis?.['@_hidden'] === 'true' ? { hidden: true } : {}),
+    ...(axis?.['cx:tickLabels'] === undefined ? { tickLblHidden: true } : {}),
+  }
+}
+
+const LEGEND_SIDES = ['t', 'b', 'l', 'r']
+
 /** cx layoutId → chart kind; a clusteredColumn with a paretoLine beside it is a Pareto */
 const KIND_OF_LAYOUT: Record<string, ChartModel['kind']> = {
   funnel: 'funnel',
@@ -172,6 +210,23 @@ export function parseChartExXml(xml: string, theme?: Theme): ChartModel | null {
     model.title = typed || 'Chart Title'
     // PowerPoint draws the title of these charts regular, typed or not, unless a run says bold
     model.titleBold = / b="1"/.test(/<cx:title\b[\s\S]*?<\/cx:title>/.exec(xml)?.[0] ?? '')
+    const titlePt = textPt(title)
+    if (titlePt) model.titlePt = titlePt
+  }
+  const legend = space?.['cx:chart']?.['cx:legend']
+  if (legend !== undefined) {
+    const side = legend?.['@_pos'] ?? 'r'
+    model.legendPos = (LEGEND_SIDES.includes(side) ? side : 'r') as NonNullable<
+      ChartModel['legendPos']
+    >
+    const legendPt = textPt(legend)
+    if (legendPt) model.legendPt = legendPt
+  }
+  const labels = allSeries.map((s) => s?.['cx:dataLabels']).find((l) => l !== undefined)
+  if (labels !== undefined) {
+    model.dataLabels = true
+    const dataLabelPt = textPt(labels)
+    if (dataLabelPt) model.dataLabelPt = dataLabelPt
   }
   if (layoutId === 'sunburst' || layoutId === 'treemap') {
     model.sunburst = { levels: strLvls, sizes: values }
@@ -188,11 +243,14 @@ export function parseChartExXml(xml: string, theme?: Theme): ChartModel | null {
   if (layoutId !== 'sunburst' && layoutId !== 'treemap') {
     const axesRaw = space?.['cx:chart']?.['cx:plotArea']?.['cx:axis']
     const axes: any[] = Array.isArray(axesRaw) ? axesRaw : axesRaw ? [axesRaw] : []
+    const catAxis = axes.find((a) => a?.['cx:catScaling'] !== undefined)
+    const valAxis = axes.find((a) => a?.['cx:valScaling'] !== undefined)
+    if (catAxis) model.catAxis = axisText(catAxis)
+    if (valAxis) model.valAxis = axisText(valAxis)
     const gap = parseFloat(
       axes.find((a) => a?.['cx:catScaling'])?.['cx:catScaling']?.['@_gapWidth'],
     )
     if (Number.isFinite(gap) && gap >= 0) model.gapWidthPct = gap * 100
-    if (ser?.['cx:dataLabels'] !== undefined) model.dataLabels = true
   }
   if (theme) {
     const accents = ['accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6']

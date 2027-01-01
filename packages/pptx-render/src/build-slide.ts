@@ -1287,7 +1287,7 @@ function chartStyleInfo(m: ChartElement['chart']): import('./render-tree').Chart
     ...(m.gapWidthPct != null ? { gapWidthPct: m.gapWidthPct } : {}),
     ...(m.overlapPct ? { overlapPct: m.overlapPct } : {}),
     ...(m.valAxis?.hidden ? { valAxisHidden: true } : {}),
-    ...(isChartexKind(m.kind) ? {} : { textSizes: drawnTextSizes(m) }),
+    textSizes: drawnTextSizes(m),
   }
 }
 
@@ -1310,6 +1310,18 @@ function drawnTextSizes(m: ChartElement['chart']): ChartTextSizes {
   }
   // a radar's ticks along its spoke are smaller than its other text
   if (m.kind === 'radar' && !stated.valAxis) drawn.valAxis = text * 0.9
+  if (isChartexKind(m.kind)) {
+    const other = text * 0.9
+    Object.assign(drawn, {
+      catAxisTitle: other,
+      valAxisTitle: other,
+      catAxis: other,
+      valAxis: other,
+      legend: other,
+      dataLabels: m.kind === 'sunburst' ? text * 0.8 : other,
+      ...stated,
+    })
+  }
   return Object.fromEntries(
     chartTextPartsOf(m).map((part) => [part, Math.round(drawn[part] * 10) / 10]),
   )

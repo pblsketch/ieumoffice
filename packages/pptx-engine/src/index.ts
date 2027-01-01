@@ -194,6 +194,7 @@ import {
   chartTextPartsOf,
   chartTextSizes,
   withChartTextSizes,
+  withChartexTextSizes,
   type ChartTextSizes,
 } from './chart-text-size'
 export {
@@ -203,6 +204,7 @@ export {
   chartTextPartsOf,
   chartTextSizes,
   withChartTextSizes,
+  withChartexTextSizes,
   type ChartTextPart,
   type ChartTextSizes,
 } from './chart-text-size'
@@ -4623,11 +4625,13 @@ export function editChartElement(
   if (textSizes && Object.keys(patch).length === 1) {
     const shown = chartTextPartsOf(chartEl.chart)
     if (!shown.some((part) => textSizes[part] !== undefined)) return false
-    if (/\/chartEx\d+\.xml$/.test(chartPartPath(opened, slide, found.xml) ?? '')) return false
     const path = ensureOwnedChartPart(opened, slide, found)
     const xml = path && archive.readText(path)
     if (!xml) return false
-    archive.entries.set(path, Buffer.from(withChartTextSizes(xml, textSizes), 'utf8'))
+    const isChartex = isChartexPart(path)
+    const resized = (isChartex ? withChartexTextSizes : withChartTextSizes)(xml, textSizes)
+    archive.entries.set(path, Buffer.from(resized, 'utf8'))
+    if (isChartex) dropSavedPicture(found)
     slide.structureDirty = true
     return true
   }
@@ -4808,20 +4812,16 @@ export function editChartElement(
 
   // A chart of the 2014 extension is rebuilt as one: its data, title and layout
   // can change; a change to or from a classic kind would need another part type
-  const chartex = /\/chartEx\d+\.xml$/.test(chartPath)
-  if (chartex !== isChartexKind(kind)) return false
+  if (isChartexPart(chartPath) !== isChartexKind(kind)) return false
   if (isChartexKind(kind)) {
     const source = { ...(title !== undefined ? { title } : {}), categories, series }
     const workbookRId = writeChartWorkbook(opened, chartPath, { kind, categories, series })
-    archive.entries.set(
-      chartPath,
-      Buffer.from(buildChartexPartXml(source, kind, workbookRId), 'utf8'),
-    )
-    // the picture beside it shows the chart as it was
-    if (found.member) {
-      patchGroupMemberXml(found.member.grp, found.member.chain, dropSavedChartPictures)
-    } else chartEl.anchor.originalXml = dropSavedChartPictures(chartEl.anchor.originalXml)
-    delete chartEl.savedPicture
+    const rebuilt = withChartexTextSizes(buildChartexPartXml(source, kind, workbookRId), {
+      ...chartTextSizes(existing),
+      ...textSizes,
+    })
+    archive.entries.set(chartPath, Buffer.from(rebuilt, 'utf8'))
+    dropSavedPicture(found)
     slide.structureDirty = true
     return true
   }
@@ -4880,6 +4880,15 @@ export function editChartElement(
   archive.entries.set(chartPath, Buffer.from(rebuilt, 'utf8'))
   slide.structureDirty = true
   return true
+}
+
+const isChartexPart = (path: string): boolean => /\/chartEx\d+\.xml$/.test(path)
+
+/** The picture kept beside a chart of the 2014 extension shows the chart as it was. */
+function dropSavedPicture({ el, member }: NonNullable<ReturnType<typeof findChart>>): void {
+  if (member) patchGroupMemberXml(member.grp, member.chain, dropSavedChartPictures)
+  else el.anchor.originalXml = dropSavedChartPictures(el.anchor.originalXml)
+  delete el.savedPicture
 }
 
 /** Whether a chart part's chartSpace-level c:txPr names its own RGB text fill. */

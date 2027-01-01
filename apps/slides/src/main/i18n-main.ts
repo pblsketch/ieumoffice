@@ -51,6 +51,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       '这个图表来自外部文件。编辑后将按本应用的模型重建,数字格式、趋势线、误差线、逐点样式等精细格式会丢失。',
     chartSimplifyOk: '继续编辑',
+    chartIncrease: '增加',
+    chartDecrease: '减少',
+    chartTotal: '汇总',
     untitledDraft: '未命名演示',
     labelTextBox: '文本框',
     labelShape: '形状',
@@ -162,6 +165,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'This chart comes from an external file. Editing rebuilds it with this app’s model; fine-grained formatting such as number formats, trendlines, error bars and per-point styles will be lost.',
     chartSimplifyOk: 'Edit anyway',
+    chartIncrease: 'Increase',
+    chartDecrease: 'Decrease',
+    chartTotal: 'Total',
     untitledDraft: 'Untitled Presentation',
     labelTextBox: 'Text Box',
     labelShape: 'Shape',
@@ -273,6 +279,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Biểu đồ này đến từ một tệp bên ngoài. Chỉnh sửa sẽ dựng lại biểu đồ theo mô hình của ứng dụng này; các định dạng chi tiết như định dạng số, đường xu hướng, thanh sai số và kiểu theo từng điểm sẽ bị mất.',
     chartSimplifyOk: 'Vẫn chỉnh sửa',
+    chartIncrease: 'Tăng',
+    chartDecrease: 'Giảm',
+    chartTotal: 'Tổng',
     untitledDraft: 'Bản trình bày chưa có tiêu đề',
     labelTextBox: 'Hộp văn bản',
     labelShape: 'Hình dạng',
@@ -388,6 +397,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Bu grafik harici bir dosyadan geliyor. Düzenleme onu bu uygulamanın modeliyle yeniden kurar; sayı biçimleri, eğilim çizgileri, hata çubukları ve nokta bazlı stiller gibi ayrıntılı biçimlendirmeler kaybolur.',
     chartSimplifyOk: 'Yine de düzenle',
+    chartIncrease: 'Artış',
+    chartDecrease: 'Azalış',
+    chartTotal: 'Toplam',
     untitledDraft: 'Adsız Sunum',
     labelTextBox: 'Metin Kutusu',
     labelShape: 'Şekil',
@@ -499,6 +511,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'このグラフは外部ファイル由来です。編集すると本アプリのモデルで再構築され、表示形式・近似曲線・誤差範囲・要素ごとの書式などの詳細な書式は失われます。',
     chartSimplifyOk: '編集を続行',
+    chartIncrease: '増加',
+    chartDecrease: '減少',
+    chartTotal: '合計',
     untitledDraft: '無題のプレゼンテーション',
     labelTextBox: 'テキスト ボックス',
     labelShape: '図形',
@@ -614,6 +629,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       '이 차트는 외부 파일에서 가져왔습니다. 편집하면 이 앱의 모델로 재구성되어 숫자 서식, 추세선, 오차 막대, 요소별 스타일 등 세부 서식이 손실됩니다.',
     chartSimplifyOk: '계속 편집',
+    chartIncrease: '증가',
+    chartDecrease: '감소',
+    chartTotal: '합계',
     untitledDraft: '제목 없는 프레젠테이션',
     labelTextBox: '텍스트 상자',
     labelShape: '도형',
@@ -726,6 +744,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Ce graphique provient d’un fichier externe. La modification le reconstruit avec le modèle de l’application ; les formats numériques, courbes de tendance, barres d’erreur et styles par point seront perdus.',
     chartSimplifyOk: 'Modifier quand même',
+    chartIncrease: 'Augmentation',
+    chartDecrease: 'Diminution',
+    chartTotal: 'Total',
     untitledDraft: 'Présentation sans titre',
     labelTextBox: 'Zone de texte',
     labelShape: 'Forme',
@@ -843,6 +864,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Dieses Diagramm stammt aus einer externen Datei. Beim Bearbeiten wird es mit dem Modell dieser App neu aufgebaut; Zahlenformate, Trendlinien, Fehlerbalken und punktbezogene Stile gehen verloren.',
     chartSimplifyOk: 'Trotzdem bearbeiten',
+    chartIncrease: 'Zunahme',
+    chartDecrease: 'Abnahme',
+    chartTotal: 'Summe',
     untitledDraft: 'Unbenannte Präsentation',
     labelTextBox: 'Textfeld',
     labelShape: 'Form',
@@ -959,6 +983,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Este gráfico proviene de un archivo externo. Al editarlo se reconstruye con el modelo de esta aplicación; se perderán formatos numéricos, líneas de tendencia, barras de error y estilos por punto.',
     chartSimplifyOk: 'Editar de todos modos',
+    chartIncrease: 'Aumento',
+    chartDecrease: 'Disminución',
+    chartTotal: 'Total',
     untitledDraft: 'Presentación sin título',
     labelTextBox: 'Cuadro de texto',
     labelShape: 'Forma',
@@ -1075,6 +1102,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'แผนภูมินี้มาจากไฟล์ภายนอก เมื่อแก้ไขจะถูกสร้างใหม่ตามโมเดลของแอปนี้ รูปแบบตัวเลข เส้นแนวโน้ม แถบค่าคลาดเคลื่อน และสไตล์รายจุดจะสูญหาย',
     chartSimplifyOk: 'แก้ไขต่อไป',
+    chartIncrease: 'เพิ่มขึ้น',
+    chartDecrease: 'ลดลง',
+    chartTotal: 'ผลรวม',
     untitledDraft: 'งานนำเสนอที่ไม่มีชื่อ',
     labelTextBox: 'กล่องข้อความ',
     labelShape: 'รูปร่าง',
@@ -1187,6 +1217,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Bagan ini berasal dari file eksternal. Mengedit akan membangunnya ulang dengan model aplikasi ini; format angka, garis tren, bilah kesalahan, dan gaya per titik akan hilang.',
     chartSimplifyOk: 'Tetap edit',
+    chartIncrease: 'Kenaikan',
+    chartDecrease: 'Penurunan',
+    chartTotal: 'Total',
     untitledDraft: 'Presentasi Tanpa Judul',
     labelTextBox: 'Kotak Teks',
     labelShape: 'Bentuk',
@@ -1303,6 +1336,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Эта диаграмма из внешнего файла. При редактировании она будет перестроена по модели приложения; числовые форматы, линии тренда, планки погрешностей и стили отдельных точек будут потеряны.',
     chartSimplifyOk: 'Всё равно изменить',
+    chartIncrease: 'Увеличение',
+    chartDecrease: 'Уменьшение',
+    chartTotal: 'Итог',
     untitledDraft: 'Презентация без названия',
     labelTextBox: 'Текстовое поле',
     labelShape: 'Фигура',
@@ -1418,6 +1454,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'هذا المخطط من ملف خارجي. عند التحرير سيُعاد بناؤه وفق نموذج هذا التطبيق؛ وستُفقد التنسيقات الدقيقة مثل تنسيقات الأرقام وخطوط الاتجاه وأشرطة الخطأ وأنماط النقاط.',
     chartSimplifyOk: 'تحرير على أي حال',
+    chartIncrease: 'زيادة',
+    chartDecrease: 'نقصان',
+    chartTotal: 'الإجمالي',
     untitledDraft: 'عرض تقديمي بلا عنوان',
     labelTextBox: 'مربع نص',
     labelShape: 'شكل',
@@ -1530,6 +1569,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Este gráfico vem de um arquivo externo. Ao editar, ele é reconstruído com o modelo deste aplicativo; formatos numéricos, linhas de tendência, barras de erro e estilos por ponto serão perdidos.',
     chartSimplifyOk: 'Editar mesmo assim',
+    chartIncrease: 'Aumento',
+    chartDecrease: 'Diminuição',
+    chartTotal: 'Total',
     untitledDraft: 'Apresentação sem Título',
     labelTextBox: 'Caixa de Texto',
     labelShape: 'Forma',
@@ -1646,6 +1688,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Questo grafico proviene da un file esterno. Modificandolo verrà ricostruito con il modello di questa app; formati numerici, linee di tendenza, barre di errore e stili per punto andranno persi.',
     chartSimplifyOk: 'Modifica comunque',
+    chartIncrease: 'Aumento',
+    chartDecrease: 'Diminuzione',
+    chartTotal: 'Totale',
     untitledDraft: 'Presentazione senza titolo',
     labelTextBox: 'Casella di testo',
     labelShape: 'Forma',
@@ -1763,6 +1808,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Ten wykres pochodzi z zewnętrznego pliku. Edycja przebuduje go według modelu tej aplikacji; formaty liczb, linie trendu, słupki błędów i style punktów zostaną utracone.',
     chartSimplifyOk: 'Edytuj mimo to',
+    chartIncrease: 'Wzrost',
+    chartDecrease: 'Spadek',
+    chartTotal: 'Suma',
     untitledDraft: 'Prezentacja bez tytułu',
     labelTextBox: 'Pole tekstowe',
     labelShape: 'Kształt',
@@ -1878,6 +1926,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Tento graf pochází z externího souboru. Úprava ho znovu sestaví podle modelu této aplikace; podrobné formátování, jako jsou formáty čísel, spojnice trendu, chybové úsečky a styly jednotlivých bodů, bude ztraceno.',
     chartSimplifyOk: 'Přesto upravit',
+    chartIncrease: 'Zvýšení',
+    chartDecrease: 'Snížení',
+    chartTotal: 'Celkem',
     untitledDraft: 'Prezentace bez názvu',
     labelTextBox: 'Textové pole',
     labelShape: 'Obrazec',
@@ -1992,6 +2043,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Deze grafiek komt uit een extern bestand. Bij bewerken wordt hij opnieuw opgebouwd met het model van deze app; getalnotaties, trendlijnen, foutbalken en stijlen per punt gaan verloren.',
     chartSimplifyOk: 'Toch bewerken',
+    chartIncrease: 'Toename',
+    chartDecrease: 'Afname',
+    chartTotal: 'Totaal',
     untitledDraft: 'Naamloze presentatie',
     labelTextBox: 'Tekstvak',
     labelShape: 'Vorm',
@@ -2107,6 +2161,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'Carta ini daripada fail luaran. Pengeditan akan membinanya semula dengan model aplikasi ini; format nombor, garis arah aliran, bar ralat dan gaya per titik akan hilang.',
     chartSimplifyOk: 'Edit juga',
+    chartIncrease: 'Peningkatan',
+    chartDecrease: 'Penurunan',
+    chartTotal: 'Jumlah',
     untitledDraft: 'Persembahan Tanpa Tajuk',
     labelTextBox: 'Kotak Teks',
     labelShape: 'Bentuk',
@@ -2221,6 +2278,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'תרשים זה מגיע מקובץ חיצוני. עריכה תבנה אותו מחדש לפי המודל של האפליקציה; עיצובי מספרים, קווי מגמה, פסי שגיאה וסגנונות לפי נקודה יאבדו.',
     chartSimplifyOk: 'ערוך בכל זאת',
+    chartIncrease: 'עלייה',
+    chartDecrease: 'ירידה',
+    chartTotal: 'סה״כ',
     untitledDraft: 'מצגת ללא שם',
     labelTextBox: 'תיבת טקסט',
     labelShape: 'צורה',
@@ -2332,6 +2392,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       'यह चार्ट बाहरी फ़ाइल से है। संपादन करने पर इसे इस ऐप के मॉडल से फिर बनाया जाएगा; संख्या प्रारूप, ट्रेंडलाइन, त्रुटि बार और प्रति-बिंदु शैलियाँ खो जाएँगी।',
     chartSimplifyOk: 'फिर भी संपादित करें',
+    chartIncrease: 'वृद्धि',
+    chartDecrease: 'कमी',
+    chartTotal: 'कुल',
     untitledDraft: 'बिना शीर्षक प्रस्तुति',
     labelTextBox: 'टेक्स्ट बॉक्स',
     labelShape: 'आकृति',
@@ -2446,6 +2509,9 @@ export const tMain = createI18n({
     chartSimplifyBody:
       '這個圖表來自外部檔案。編輯後將按本應用程式的模型重建,數字格式、趨勢線、誤差線、逐點樣式等精細格式會遺失。',
     chartSimplifyOk: '繼續編輯',
+    chartIncrease: '增加',
+    chartDecrease: '減少',
+    chartTotal: '總計',
     untitledDraft: '未命名簡報',
     labelTextBox: '文字方塊',
     labelShape: '圖案',

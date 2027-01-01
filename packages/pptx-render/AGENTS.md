@@ -83,7 +83,7 @@
 2026-12-25에 원본 `61b91fd`와 맞췄다(결정 0274). 남은 차이는 아래다.
 
 - **위 "PowerPoint와 맞추는 글 배치"의 규칙은 모두 우리 것이다.** 원본은 Mac용 PowerPoint에서 잰 규칙을 쓰고, 한글 덱에서 줄이 다르게 나뉜다. 원본을 받아올 때 `tests/ppt-parity.test.ts`와 `tests/line-breaks.test.ts`가 통과해야 한다.
-- **2014 차트 확장은 고치기 전까지 파일에 든 그림으로 그린다.** `build-slide.ts`의 `savedChartNode`가 그림을 `bgFill`로 넣고 나머지 그리기 요소를 비운다. 틀의 가로세로 비가 그림과 2% 넘게 다르면 직접 그린다. 시험: `tests/chartex-saved-picture.test.ts`.
+- **2014 차트 확장은 고치기 전까지 파일에 든 그림으로 그린다.** `build-slide.ts`의 `savedChartNode`가 그림을 `bgFill`로 넣고 나머지 그리기 요소를 비운다. 틀의 가로세로 비가 그림과 2% 넘게 다르면 직접 그린다. 시험: `tests/chartex-saved-picture.test.ts`. 직접 그릴 때의 글자 크기는 `chartexTextPx`, 범례는 `withChartexLegend`가 맡는다. 폭포의 범례 낱말(증가·감소·합계)은 파일에 없어, 앱이 `setWaterfallWords`로 화면 언어의 말을 준다.
 - **JPEG 크기는 `image-dpi.ts`의 `jpegSize` 하나로 읽는다.** 원본의 `imageAspect`는 표식 앞의 채움 바이트(`0xFF`)를 건너뛰지 않는다.
 - **PowerPoint와 견주는 시험**(`tests/ppt-parity.test.ts`)과 견본·정답은 우리 것이다.
 
