@@ -36,6 +36,7 @@ interface Taken {
 }
 const engine = vi.hoisted(() => ({
   taken: [] as unknown[],
+  isThere: true,
   hasModel: true,
   refuse: null as unknown,
 }))
@@ -43,10 +44,9 @@ const taken = engine.taken as Taken[]
 vi.mock('@genoffice/speech', async (original) => {
   const real = await original<typeof import('@genoffice/speech')>()
   const speech = {
-    available: () => true,
+    canWrite: () => engine.isThere,
     models: {
       find: async () => (engine.hasModel ? 'model' : null),
-      missing: async () => (engine.hasModel ? [] : [real.TRANSCRIBE_MODEL]),
       get: async () => {},
     },
     dictate: (_language: string, options: Taken['options']) => {
@@ -85,11 +85,11 @@ function page() {
 }
 const settled = () => new Promise((done) => setTimeout(done, 0))
 
-registerDictationIpc(true)
+registerDictationIpc()
 beforeEach(async () => {
   for (const { end } of taken.splice(0)) end()
   await settled()
-  Object.assign(engine, { hasModel: true, refuse: null })
+  Object.assign(engine, { isThere: true, hasModel: true, refuse: null })
   electron.access = 'granted'
 })
 
@@ -176,11 +176,13 @@ describe('dictation in the shell', () => {
     expect(taken[0]!.finish).toHaveBeenCalled()
   })
 
-  it('is not there in an app that does not offer it', async () => {
-    registerDictationIpc(false)
+  it('is not there on a computer without an engine', async () => {
     const one = page()
-    expect(await one.call(CHANNELS.state)).toMatchObject({ available: false })
-    expect(await one.call(CHANNELS.start, 'ko')).toMatchObject({ ok: false })
-    registerDictationIpc(true)
+    expect(await one.call(CHANNELS.state, 'ko')).toMatchObject({ available: true })
+    Object.assign(engine, { isThere: false, hasModel: false })
+    expect(await one.call(CHANNELS.state, 'ko')).toMatchObject({
+      available: false,
+      missingBytes: 0,
+    })
   })
 })
