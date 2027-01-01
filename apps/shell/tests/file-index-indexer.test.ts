@@ -81,3 +81,37 @@ describe('FileIndexer wedged-worker recovery', () => {
     expect(store.listAll().get(notesPath())?.status).toBe('ok')
   })
 })
+
+describe('FileIndexer queue', () => {
+  it('reads the other files when the first one is indexed by name only', async () => {
+    // the folders are walked in this order, so the file that is not on this PC comes first
+    const first = join(dir, 'first')
+    const second = join(dir, 'second')
+    mkdirSync(first)
+    mkdirSync(second)
+    const cloudFile = join(first, 'cloud.md')
+    writeFileSync(cloudFile, 'x')
+    const localFiles = ['a.md', 'b.md', 'c.md'].map((name) => join(second, name))
+    for (const path of localFiles) writeFileSync(path, 'x')
+    indexer = new FileIndexer(
+      store,
+      WORKER,
+      {
+        roots: () => [first, second],
+        extraPaths: () => [],
+        nameOnly: async () => new Set([cloudFile]),
+      },
+      undefined,
+      undefined,
+      { useSidecar: false },
+    )
+    await indexer.scan()
+    await vi.waitFor(() => expect(indexer!.progress().pending).toBe(0), {
+      timeout: 4_000,
+      interval: 25,
+    })
+    const rows = store.listAll()
+    expect(rows.get(cloudFile)?.status).toBe('cloud')
+    expect(localFiles.map((path) => rows.get(path)?.status)).toEqual(['ok', 'ok', 'ok'])
+  })
+})

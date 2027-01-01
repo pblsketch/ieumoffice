@@ -306,8 +306,11 @@ export class FileIndexer {
           }
         }
       }
-      const slots = Array.from({ length: workerCount }, () => runSlot())
-      await Promise.all(slots)
+      // a file indexed by name only is done before the next one is queued: the slots end early,
+      // and the files queued since then are still waiting here
+      while (this.queue.length && !this.stopped) {
+        await Promise.all(Array.from({ length: workerCount }, () => runSlot()))
+      }
     } finally {
       this.draining = false
     }
