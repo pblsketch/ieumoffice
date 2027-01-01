@@ -14,6 +14,10 @@ export default defineConfig({
         '../pptx-engine/src/background-promote.ts',
       ),
       '@genoffice/pptx-engine/chart-subkind': resolve(here, '../pptx-engine/src/chart-subkind.ts'),
+      '@genoffice/pptx-engine/chart-text-size': resolve(
+        here,
+        '../pptx-engine/src/chart-text-size.ts',
+      ),
       '@genoffice/pptx-engine/preset-shape': resolve(here, '../pptx-engine/src/preset-shape.ts'),
       '@genoffice/pptx-engine/text-warp': resolve(here, '../pptx-engine/src/text-warp.ts'),
       '@genoffice/pptx-engine/custgeom': resolve(here, '../pptx-engine/src/custgeom.ts'),

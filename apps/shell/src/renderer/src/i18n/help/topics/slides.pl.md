@@ -63,7 +63,7 @@ Menu zależy od miejsca, w którym klikniesz prawym przyciskiem:
 ## Treść
 
 - Ramki tekstowe, kształty (wypełnienie/obrys/cień), obrazy (przytnij/zastąp), tabele, wykresy (kolumnowy/paskowy/liniowy/kołowy..., z edytowalnymi danymi).
-- Karta **Projekt wykresu**: pojawia się po zaznaczeniu wykresu. **Szybki układ** ustawia za jednym razem tytuł, legendę i etykiety, a **Zmień typ wykresu** zmienia rodzaj. W zaznaczonym wykresie kliknięcie słupka lub linii wybiera serię, a kolejne tylko ten jeden element, któremu można nadać własny kolor.
+- Karta **Projekt wykresu**: pojawia się po zaznaczeniu wykresu. **Szybki układ** ustawia za jednym razem tytuł, legendę i etykiety, a **Zmień typ wykresu** zmienia rodzaj. W zaznaczonym wykresie kliknięcie słupka lub linii wybiera serię, a kolejne tylko ten jeden element, któremu można nadać własny kolor. **Rozmiar czcionki** ustawia rozmiar tekstu tytułu, osi, legendy i etykiet, osobno lub razem.
 - Karta **Projekt grafiki SmartArt**: pojawia się po zaznaczeniu grafiki SmartArt. Dodawaj i przenoś elementy oraz zmieniaj układ, kolory i styl. Kliknij element dwukrotnie, aby zmienić tekst na miejscu, albo otwórz **Okienko tekstu**, aby edytować go jako listę. Zaznacz pole tekstowe i wybierz **Konwertuj na grafikę SmartArt** na karcie Narzędzia główne, aby zamienić listę w grafikę SmartArt.
 - Wzorce slajdów i układy: ujednolicają czcionki, symbole zastępcze i tła; nowe slajdy dziedziczą wybrany układ.
 - Kolory i czcionki motywu stosują się zgodnie z motywem.

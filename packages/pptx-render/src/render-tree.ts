@@ -12,6 +12,7 @@
  */
 import type {
   ArrowEnd,
+  ChartTextSizes,
   Fill,
   GeometryFill,
   Stroke,
@@ -807,6 +808,9 @@ export interface ChartStyleInfo {
   gapWidthPct?: number
   overlapPct?: number
   valAxisHidden?: boolean
+  /** The size each part of the chart's text is drawn at, in points; only the parts it shows.
+   *  Absent for a chart whose sizes cannot be set (the 2014 kinds) */
+  textSizes?: ChartTextSizes
 }
 
 export interface ChartRenderNode extends RenderNodeBase {

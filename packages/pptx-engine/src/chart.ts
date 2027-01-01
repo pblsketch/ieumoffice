@@ -1804,12 +1804,12 @@ function parseAxis(ax: any, theme?: Theme): ChartAxisStyle | undefined {
     const tp0 = Array.isArray(tp0raw) ? tp0raw[0] : tp0raw
     const tr0 = Array.isArray(tp0?.['a:r']) ? tp0['a:r'][0] : tp0?.['a:r']
     const txp = titleNode?.['c:txPr']?.['a:p']
+    const paraRPr = tp0?.['a:pPr']?.['a:defRPr']
     const rPr =
-      tr0?.['a:rPr'] ??
-      tp0?.['a:pPr']?.['a:defRPr'] ??
-      (Array.isArray(txp) ? txp[0] : txp)?.['a:pPr']?.['a:defRPr']
+      tr0?.['a:rPr'] ?? paraRPr ?? (Array.isArray(txp) ? txp[0] : txp)?.['a:pPr']?.['a:defRPr']
     if (rPr) {
-      const sz = parseInt(rPr['@_sz'], 10)
+      // a run that only names its language takes the size of its paragraph
+      const sz = parseInt(rPr['@_sz'] ?? paraRPr?.['@_sz'], 10)
       if (Number.isFinite(sz) && sz > 0) out.titleSizePt = sz / 100
       if (rPr['@_b'] === '1') out.titleBold = true
       if (rPr['@_i'] === '1') out.titleItalic = true

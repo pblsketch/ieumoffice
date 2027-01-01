@@ -92,6 +92,11 @@ function chartTextPt(model: ChartModel): number {
   return model.defaultTextPt ?? 10
 }
 
+/** The legend's text size; one that states none has the size of the chart's other text. */
+function legendTextPx(model: ChartModel, otherPx: number, vp: Viewport): number {
+  return model.legendPt ? ptToPx(model.legendPt, vp.scale) : otherPx
+}
+
 /** Chart text typeface: the part's own txPr font (Arial, theme minor …), else Calibri. */
 function chartFont(model: ChartModel): string {
   return model.fontFamily ?? LABEL_FONT
@@ -2265,11 +2270,11 @@ function buildOfPieNode(
   const secColors = secVals.map((_, k) => colorOf(cut + k))
 
   const node = emptyChartNode(id, sourceId, box)
-  const labelSizePx = ptToPx(chartTextPt(model), vp.scale)
+  const legendSizePx = legendTextPx(model, ptToPx(chartTextPt(model), vp.scale), vp)
   const labelColor = model.valAxis?.labelColor ?? chartLabelDefault(model)
   const style: RunStyle = {
     fontFamily: chartFont(model),
-    fontSizePx: labelSizePx,
+    fontSizePx: legendSizePx,
     bold: false,
     italic: false,
   }
@@ -2285,10 +2290,10 @@ function buildOfPieNode(
           items.map((it) => measure(it.label)),
           0,
         ) +
-          labelSizePx * 2.2,
+          legendSizePx * 2.2,
       )
     : 0
-  const legendRowH = labelSizePx * 1.5
+  const legendRowH = legendSizePx * 1.5
   let plotX = pad
   let plotY = pad
   let plotW = box.w - pad * 2
@@ -2370,27 +2375,27 @@ function buildOfPieNode(
     )
   }
   if (legendPos) {
-    const sw = labelSizePx * 0.5
+    const sw = legendSizePx * 0.5
     const entry = (x: number, y: number, it: { label: string; color: string }) => {
       node.swatches.push({
         x,
-        y: y + labelSizePx * 0.25,
+        y: y + legendSizePx * 0.25,
         w: sw,
-        h: labelSizePx * 0.5,
+        h: legendSizePx * 0.5,
         color: it.color,
       })
       node.labels.push({
         text: it.label,
         x: x + sw + 4,
         y,
-        fontSizePx: labelSizePx,
+        fontSizePx: legendSizePx,
         color: model.legendColor ?? labelColor,
       })
     }
     if (legendPos === 't' || legendPos === 'b') {
-      const itemWs = items.map((it) => sw + 4 + measure(it.label) + labelSizePx * 0.5)
+      const itemWs = items.map((it) => sw + 4 + measure(it.label) + legendSizePx * 0.5)
       let x = Math.max((box.w - itemWs.reduce((a, b) => a + b, 0)) / 2, pad)
-      const y = legendPos === 't' ? pad * 0.5 : box.h - pad * 0.5 - labelSizePx * 1.2
+      const y = legendPos === 't' ? pad * 0.5 : box.h - pad * 0.5 - legendSizePx * 1.2
       items.forEach((it, i) => {
         entry(x, y, it)
         x += itemWs[i]!
@@ -2443,11 +2448,12 @@ function buildPieNode(
     wedges: [],
   }
 
-  const labelSizePx = ptToPx(chartTextPt(model), vp.scale)
+  const textPx = ptToPx(chartTextPt(model), vp.scale)
+  const legendSizePx = legendTextPx(model, textPx, vp)
   const labelColor = model.valAxis?.labelColor ?? chartLabelDefault(model)
   const style: RunStyle = {
     fontFamily: chartFont(model),
-    fontSizePx: labelSizePx,
+    fontSizePx: legendSizePx,
     bold: false,
     italic: false,
   }
@@ -2490,9 +2496,9 @@ function buildPieNode(
   // Side legend geometry (probe, 10–24pt): swatch 0.55em + 0.25em gap + text + 16px frame
   // margin; rows step 1.2em + 8px (px at 96dpi on a 13.33" slide, hence EMU-scaled)
   const px96 = (n: number) => emuToPx(n * 9525, vp.scale)
-  const legendRowH = labelSizePx * 1.2 + px96(8)
-  const sw = labelSizePx * 0.55
-  const swGap = labelSizePx * 0.25
+  const legendRowH = legendSizePx * 1.2 + px96(8)
+  const sw = legendSizePx * 0.55
+  const swGap = legendSizePx * 0.25
   let plotW = box.w - pad * 2
   let plotH = box.h - pad * 2
   let plotX = pad
@@ -2517,7 +2523,7 @@ function buildPieNode(
   }
   const legendRowsOf = legendBand(
     model.legendLayout ? [] : legendItems.map((it) => measure(it.label)),
-    labelSizePx,
+    legendSizePx,
     box.w,
     0,
   )
@@ -2644,7 +2650,7 @@ function buildPieNode(
         .join(', ')
       const text = composeDataLabel(model, 0, i, valueText)
       const dlPt = ov?.sizePt ?? model.dataLabelPt
-      const dlSize = dlPt ? ptToPx(dlPt, vp.scale) : labelSizePx * 0.9
+      const dlSize = dlPt ? ptToPx(dlPt, vp.scale) : textPx * 0.9
       const dlBold = ov?.text != null ? !!ov.bold : !!model.dataLabelBold
       const dlW = metrics.measure(text, { ...style, fontSizePx: dlSize, bold: dlBold })
       if (text)
@@ -2677,22 +2683,22 @@ function buildPieNode(
       const txX = rtl ? x + itemW - sw - swGap - textW : x + sw + swGap
       node.swatches.push({
         x: swX,
-        y: y + labelSizePx * 0.25,
+        y: y + legendSizePx * 0.25,
         w: sw,
-        h: labelSizePx * 0.5,
+        h: legendSizePx * 0.5,
         color: it.color,
       })
       node.labels.push({
         text: it.label,
         x: txX,
         y,
-        fontSizePx: labelSizePx,
+        fontSizePx: legendSizePx,
         color: model.legendColor ?? labelColor,
       })
     }
     if (legendPos === 't' || legendPos === 'b') {
       const textWs = legendItems.map((it) => measure(it.label))
-      const itemWs = textWs.map((w) => sw + swGap + w + labelSizePx * 0.5)
+      const itemWs = textWs.map((w) => sw + swGap + w + legendSizePx * 0.5)
       const totalW = itemWs.reduce((a, b) => a + b, 0)
       const rect =
         lay?.w !== undefined && lay.x !== undefined && lay.xMode === 'edge'
@@ -2705,7 +2711,7 @@ function buildPieNode(
       if (rect && totalW > rect.w) {
         // The authored rect cannot fit one row: flow one entry per row, aligned
         // to the reading direction (PowerPoint wraps inside the legend frame)
-        const rowH = labelSizePx * 1.5
+        const rowH = legendSizePx * 1.5
         legendItems.forEach((it, i) => {
           const w = itemWs[i]!
           // over-wide entries clamp to the rect's left edge instead of spilling out
@@ -2725,7 +2731,7 @@ function buildPieNode(
         const y0 =
           legendPos === 't'
             ? pad * 0.5 + titleTopPx
-            : box.h - pad * 0.5 - labelSizePx * 1.2 - (rows - 1) * legendRowH
+            : box.h - pad * 0.5 - legendSizePx * 1.2 - (rows - 1) * legendRowH
         legendItems.forEach((it, i) => {
           const row = Math.floor(i / legendRowsOf.cols)
           const y = y0 + row * legendRowH
@@ -2742,7 +2748,7 @@ function buildPieNode(
           ? rect.y
           : legendPos === 't'
             ? pad * 0.5 + titleTopPx
-            : box.h - pad * 0.5 - labelSizePx * 1.2
+            : box.h - pad * 0.5 - legendSizePx * 1.2
         const ordered = rtl ? [...legendItems.keys()].reverse() : [...legendItems.keys()]
         for (const i of ordered) {
           entry(x, y, legendItems[i]!, itemWs[i]!, textWs[i]!)
@@ -2755,7 +2761,7 @@ function buildPieNode(
       for (const it of legendItems) {
         node.swatches.push({
           x,
-          y: y + labelSizePx * 0.25,
+          y: y + legendSizePx * 0.25,
           w: sw,
           h: sw,
           color: it.color,
@@ -2764,7 +2770,7 @@ function buildPieNode(
           text: it.label,
           x: x + sw + swGap,
           y,
-          fontSizePx: labelSizePx,
+          fontSizePx: legendSizePx,
           color: model.legendColor ?? labelColor,
         })
         y += legendRowH
@@ -3005,9 +3011,10 @@ function buildStage3DNode(
   // ── Room: the gutters of the two label rows, the legend and the series names ──
   const pad = Math.max(4, box.w * 0.01)
   const legendPos = model.legendPos
+  const legendSizePx = legendTextPx(model, labelSizePx, vp)
   const legendH =
     legendPos === 't' || legendPos === 'b'
-      ? seriesLegendBand(model, labelSizePx, measure, box.w, legendPadPx(vp)).h
+      ? seriesLegendBand(model, legendSizePx, measure, box.w, legendPadPx(vp)).h
       : 0
   const valLabelsOff =
     !!model.valAxis?.hidden || !!model.valAxis?.tickLblHidden || !!model.valAxis?.tickLblGarbage
@@ -3026,9 +3033,9 @@ function buildStage3DNode(
       )
   const legendW =
     legendPos === 'r' || legendPos === 'l' || legendPos === 'tr'
-      ? labelSizePx +
+      ? legendSizePx +
         arrayMax(
-          model.series.map((s) => measure(s.name ?? '', labelSizePx)),
+          model.series.map((s) => measure(s.name ?? '', legendSizePx)),
           0,
         ) +
         12
@@ -3321,7 +3328,7 @@ function buildStage3DNode(
   const addLegend = () => {
     const legendYOff =
       legendPos === 'r' || legendPos === 'l'
-        ? Math.max((room.h - model.series.length * labelSizePx * 1.5) / 2, 0)
+        ? Math.max((room.h - model.series.length * legendSizePx * 1.5) / 2, 0)
         : 0
     addSeriesLegend(
       node,
@@ -3331,7 +3338,7 @@ function buildStage3DNode(
         : model,
       box,
       { x: room.x, y: room.y + legendYOff, w: box.w - room.x - pad - legendW, h: room.h },
-      labelSizePx,
+      legendSizePx,
       measure,
       pad,
       seriesColor,
@@ -4289,9 +4296,10 @@ function buildHBarNode(
   // Layout: left category-label width + bottom value-tick row + legend
   const pad = Math.max(4, box.w * 0.01)
   const legendPos = model.legendPos
+  const legendSizePx = legendTextPx(model, labelSizePx, vp)
   const legendH =
     legendPos === 't' || legendPos === 'b'
-      ? seriesLegendBand(model, labelSizePx, measure, box.w, legendPadPx(vp)).h
+      ? seriesLegendBand(model, legendSizePx, measure, box.w, legendPadPx(vp)).h
       : 0
   const catLabelsOff =
     !!model.catAxis?.hidden || !!model.catAxis?.tickLblHidden || !!model.catAxis?.tickLblGarbage
@@ -4329,10 +4337,10 @@ function buildHBarNode(
     (legendPos === 'r' || legendPos === 'l' || legendPos === 'tr') &&
     !model.legendOverlay &&
     model.series.some((s) => s.name)
-      ? labelSizePx * 0.5 +
+      ? legendSizePx * 0.5 +
         4 +
         arrayMax(
-          model.series.map((s) => measure(s.name ?? '', labelSizePx)),
+          model.series.map((s) => measure(s.name ?? '', legendSizePx)),
           0,
         ) +
         8
@@ -4650,7 +4658,7 @@ function buildHBarNode(
     model,
     box,
     plot,
-    labelSizePx,
+    legendSizePx,
     measure,
     pad,
     seriesColor,
@@ -4672,6 +4680,10 @@ function buildScatterNode(
 ): ChartRenderNode | null {
   const node = emptyChartNode(id, sourceId, box)
   const labelSizePx = ptToPx(model.valAxis?.labelSizePt ?? chartTextPt(model), vp.scale)
+  const xLabelSizePx = model.catAxis?.labelSizePt
+    ? ptToPx(model.catAxis.labelSizePt, vp.scale)
+    : labelSizePx
+  const dlSizePx = model.dataLabelPt ? ptToPx(model.dataLabelPt, vp.scale) : labelSizePx * 0.9
   const labelColor = model.valAxis?.labelColor ?? chartLabelDefault(model)
   const yLabelsOff =
     !!model.valAxis?.hidden || !!model.valAxis?.tickLblHidden || !!model.valAxis?.tickLblGarbage
@@ -4734,9 +4746,10 @@ function buildScatterNode(
 
   const pad = Math.max(4, box.w * 0.01)
   const legendPos = model.legendPos
+  const legendSizePx = legendTextPx(model, labelSizePx, vp)
   const legendH =
     legendPos === 't' || legendPos === 'b'
-      ? seriesLegendBand(model, labelSizePx, measure, box.w, legendPadPx(vp)).h
+      ? seriesLegendBand(model, legendSizePx, measure, box.w, legendPadPx(vp)).h
       : 0
   const yLabelW = arrayMax(
     yTicksR.ticks.map((t) => measure(fmtNum(t), labelSizePx)),
@@ -4744,23 +4757,26 @@ function buildScatterNode(
   )
   // room for the axis titles: the Y one stands on its side left of the labels, the X one
   // lies under them
-  const titleSizePx = labelSizePx
-  const yTitleW = model.valAxis?.title ? titleSizePx * 1.2 + labelSizePx * 0.4 : 0
-  const xTitleH = model.catAxis?.title ? titleSizePx * 1.2 + labelSizePx * 0.3 : 0
+  const titlePxOf = (a: ChartModel['valAxis']) =>
+    a?.titleSizePt ? ptToPx(a.titleSizePt, vp.scale) : labelSizePx
+  const yTitlePx = titlePxOf(model.valAxis)
+  const xTitlePx = titlePxOf(model.catAxis)
+  const yTitleW = model.valAxis?.title ? yTitlePx * 1.2 + labelSizePx * 0.4 : 0
+  const xTitleH = model.catAxis?.title ? xTitlePx * 1.2 + xLabelSizePx * 0.3 : 0
   const plotX = pad + yTitleW + yLabelW + 10
   const plotY = pad + (legendPos === 't' ? legendH + 4 : 0) + labelSizePx * 0.6
   // a legend at the right stands beside the plot, inside the chart
   const legendSideW =
     legendPos === 'r' && model.series.some((ser) => ser.name)
       ? arrayMax(
-          model.series.map((ser) => measure(ser.name ?? '', labelSizePx)),
+          model.series.map((ser) => measure(ser.name ?? '', legendSizePx)),
           0,
         ) +
-        labelSizePx * 1.6 +
+        legendSizePx * 1.6 +
         8
       : 0
   const plotR = box.w - pad - labelSizePx * 0.7 - legendSideW
-  const plotB = box.h - pad - labelSizePx * 1.5 - xTitleH - (legendPos === 'b' ? legendH : 0)
+  const plotB = box.h - pad - xLabelSizePx * 1.5 - xTitleH - (legendPos === 'b' ? legendH : 0)
   const plot = {
     x: plotX,
     y: plotY,
@@ -4843,9 +4859,9 @@ function buildScatterNode(
     const text = fmtNum(t)
     node.labels.push({
       text,
-      x: x - measure(text, labelSizePx) / 2,
-      y: plot.y + plot.h + labelSizePx * 0.35,
-      fontSizePx: labelSizePx,
+      x: x - measure(text, xLabelSizePx) / 2,
+      y: plot.y + plot.h + xLabelSizePx * 0.35,
+      fontSizePx: xLabelSizePx,
       color: model.catAxis?.labelColor ?? labelColor,
     })
   })
@@ -4901,9 +4917,9 @@ function buildScatterNode(
     const a = model.catAxis
     node.labels.push({
       text: a.title!,
-      x: plot.x + (plot.w - measure(a.title!, titleSizePx)) / 2,
-      y: box.h - pad - (legendPos === 'b' ? legendH : 0) - titleSizePx * 1.2,
-      fontSizePx: titleSizePx,
+      x: plot.x + (plot.w - measure(a.title!, xTitlePx)) / 2,
+      y: box.h - pad - (legendPos === 'b' ? legendH : 0) - xTitlePx * 1.2,
+      fontSizePx: xTitlePx,
       color: a.titleColor ?? labelColor,
       ...(a.titleBold ? { bold: true } : {}),
     })
@@ -4913,8 +4929,8 @@ function buildScatterNode(
     node.labels.push({
       text: a.title!,
       x: pad,
-      y: plot.y + plot.h / 2 + measure(a.title!, titleSizePx) / 2,
-      fontSizePx: titleSizePx,
+      y: plot.y + plot.h / 2 + measure(a.title!, yTitlePx) / 2,
+      fontSizePx: yTitlePx,
       color: a.titleColor ?? labelColor,
       ...(a.titleBold ? { bold: true } : {}),
       rotationDeg: -90,
@@ -4982,8 +4998,8 @@ function buildScatterNode(
         node.labels.push({
           text: cellLab,
           x: x + r + 4,
-          y: y - labelSizePx * 0.55,
-          fontSizePx: labelSizePx * 0.9,
+          y: y - dlSizePx * 0.61,
+          fontSizePx: dlSizePx,
           color: model.defaultTextColor ?? '#404040',
         })
       }
@@ -5002,9 +5018,9 @@ function buildScatterNode(
             : markerR
         node.labels.push({
           text,
-          x: right ? x + reach + 4 : x - measure(text, labelSizePx * 0.9) / 2,
-          y: right ? y - labelSizePx * 0.55 : y - labelSizePx * 1.3,
-          fontSizePx: labelSizePx * 0.9,
+          x: right ? x + reach + 4 : x - measure(text, dlSizePx) / 2,
+          y: right ? y - dlSizePx * 0.61 : y - dlSizePx * 1.44,
+          fontSizePx: dlSizePx,
           color: model.defaultTextColor ?? '#404040',
         })
       }
@@ -5028,7 +5044,7 @@ function buildScatterNode(
     }
   })
 
-  addSeriesLegend(node, model, box, plot, labelSizePx, measure, pad, seriesColor)
+  addSeriesLegend(node, model, box, plot, legendSizePx, measure, pad, seriesColor)
   return node
 }
 
@@ -5239,6 +5255,9 @@ function buildRadarNode(
   const node = emptyChartNode(id, sourceId, box)
 
   const labelSizePx = ptToPx(model.valAxis?.labelSizePt ?? chartTextPt(model), vp.scale)
+  const catSizePx = model.catAxis?.labelSizePt
+    ? ptToPx(model.catAxis.labelSizePt, vp.scale)
+    : labelSizePx
   const labelColor = model.valAxis?.labelColor ?? chartLabelDefault(model)
   const catLabelColor = model.catAxis?.labelColor ?? labelColor
   const style = (sizePx: number): RunStyle => ({
@@ -5265,27 +5284,28 @@ function buildRadarNode(
 
   const pad = Math.max(6, Math.min(box.w, box.h) * 0.03)
   const legendPos = model.legendPos
+  const legendSizePx = legendTextPx(model, labelSizePx, vp)
   const legendH =
     legendPos === 't' || legendPos === 'b'
-      ? seriesLegendBand(model, labelSizePx, measure, box.w, legendPadPx(vp)).h
+      ? seriesLegendBand(model, legendSizePx, measure, box.w, legendPadPx(vp)).h
       : 0
   const maxCatW = arrayMax(
-    model.categories.map((c) => measure(c, labelSizePx)),
+    model.categories.map((c) => measure(c, catSizePx)),
     0,
   )
   const sideLegendW =
     legendPos === 'l' || legendPos === 'r' || legendPos === 'tr'
       ? arrayMax(
-          model.series.map((s) => measure(s.name ?? '', labelSizePx)),
+          model.series.map((s) => measure(s.name ?? '', legendSizePx)),
           0,
         ) +
-        labelSizePx * 2.2
+        legendSizePx * 2.2
       : 0
   const plotW = box.w - pad * 2 - sideLegendW - maxCatW * 2
-  const plotH = box.h - pad * 2 - legendH - labelSizePx * 2.4
+  const plotH = box.h - pad * 2 - legendH - catSizePx * 2.4
   const R = Math.max(Math.min(plotW, plotH) / 2, 5)
   const cx = pad + maxCatW + plotW / 2 + (legendPos === 'l' ? sideLegendW : 0)
-  const cy = pad + labelSizePx * 1.2 + (legendPos === 't' ? legendH : 0) + plotH / 2
+  const cy = pad + catSizePx * 1.2 + (legendPos === 't' ? legendH : 0) + plotH / 2
   const plot = { x: cx - R, y: cy - R, w: R * 2, h: R * 2 }
 
   // Vertex directions: from 12 o'clock, clockwise
@@ -5311,6 +5331,7 @@ function buildRadarNode(
   }
 
   // Value tick labels (along the 12 o'clock spoke)
+  const tickSizePx = model.valAxis?.labelSizePt ? labelSizePx : labelSizePx * 0.9
   for (const t of ticks) {
     const [x, y] = ptAt(0, t)
     const text = fmtNum(t)
@@ -5318,7 +5339,7 @@ function buildRadarNode(
       text,
       x: x - measure(text, labelSizePx) - 4,
       y: y - labelSizePx * 0.55,
-      fontSizePx: labelSizePx * 0.9,
+      fontSizePx: tickSizePx,
       color: labelColor,
     })
   }
@@ -5326,17 +5347,17 @@ function buildRadarNode(
   // Category labels (outside the vertices, alignment adjusted by direction)
   model.categories.forEach((cat, i) => {
     const a = angleOf(i)
-    const lx = cx + Math.cos(a) * (R + labelSizePx * 0.5)
-    const ly = cy + Math.sin(a) * (R + labelSizePx * 0.5)
-    const w = measure(cat, labelSizePx)
+    const lx = cx + Math.cos(a) * (R + catSizePx * 0.5)
+    const ly = cy + Math.sin(a) * (R + catSizePx * 0.5)
+    const w = measure(cat, catSizePx)
     const alignX = Math.cos(a) > 0.3 ? lx : Math.cos(a) < -0.3 ? lx - w : lx - w / 2
     const alignY =
-      Math.sin(a) > 0.3 ? ly : Math.sin(a) < -0.3 ? ly - labelSizePx : ly - labelSizePx * 0.55
+      Math.sin(a) > 0.3 ? ly : Math.sin(a) < -0.3 ? ly - catSizePx : ly - catSizePx * 0.55
     node.labels.push({
       text: cat,
       x: alignX,
       y: alignY,
-      fontSizePx: labelSizePx,
+      fontSizePx: catSizePx,
       color: catLabelColor,
     })
   })
@@ -5392,7 +5413,7 @@ function buildRadarNode(
     }
   })
 
-  addSeriesLegend(node, model, box, plot, labelSizePx, measure, pad, seriesColor)
+  addSeriesLegend(node, model, box, plot, legendSizePx, measure, pad, seriesColor)
   return node
 }
 
@@ -5479,10 +5500,14 @@ function buildSurfaceNode(
 
   const labelSizePx = ptToPx(model.valAxis?.labelSizePt ?? chartTextPt(model), vp.scale)
   const labelColor = model.valAxis?.labelColor ?? chartLabelDefault(model)
-  const measure = (text: string) =>
+  const catSizePx = model.catAxis?.labelSizePt
+    ? ptToPx(model.catAxis.labelSizePt, vp.scale)
+    : labelSizePx
+  const legendSizePx = legendTextPx(model, labelSizePx, vp)
+  const measure = (text: string, sizePx = labelSizePx) =>
     metrics.measure(text, {
       fontFamily: chartFont(model),
-      fontSizePx: labelSizePx,
+      fontSizePx: sizePx,
       bold: false,
       italic: false,
     })
@@ -5508,8 +5533,8 @@ function buildSurfaceNode(
     label: `${fmtNum(lo)}-${fmtNum(ticks[band + 1]!)}`,
     color: bandColor(band),
   }))
-  const sw = labelSizePx * 0.5
-  const itemW = (label: string) => sw + 4 + measure(label) + labelSizePx * 0.5
+  const sw = legendSizePx * 0.5
+  const itemW = (label: string) => sw + 4 + measure(label, legendSizePx) + legendSizePx * 0.5
   const sideLegend = legendPos === 'l' || legendPos === 'r' || legendPos === 'tr'
   const sideLegendW = sideLegend
     ? arrayMax(
@@ -5517,11 +5542,14 @@ function buildSurfaceNode(
         0,
       ) + 8
     : 0
-  const rowLegendH = legendPos === 't' || legendPos === 'b' ? labelSizePx * 1.6 : 0
+  const rowLegendH = legendPos === 't' || legendPos === 'b' ? legendSizePx * 1.6 : 0
 
   const pad = Math.max(6, Math.min(box.w, box.h) * 0.03)
   const names = model.series.map((s) => s.name ?? '')
-  const nameW = arrayMax(names.map(measure), 0)
+  const nameW = arrayMax(
+    names.map((name) => measure(name, catSizePx)),
+    0,
+  )
   const tickW = arrayMax(
     ticks.map((t) => measure(fmtNum(t))),
     0,
@@ -5532,7 +5560,7 @@ function buildSurfaceNode(
     x: pad + leftW + (legendPos === 'l' ? sideLegendW : 0),
     y: pad + (legendPos === 't' ? rowLegendH : 0) + labelSizePx * 0.5,
     w: box.w - pad * 2 - leftW - rightW - sideLegendW,
-    h: box.h - pad * 2 - rowLegendH - labelSizePx * (threeD ? 2.6 : 2.1),
+    h: box.h - pad * 2 - rowLegendH - catSizePx * (threeD ? 2.6 : 2.1),
   }
   if (area.w < 10 || area.h < 10) return node
 
@@ -5664,24 +5692,36 @@ function buildSurfaceNode(
     })
   }
 
-  const text = (label: string, x: number, y: number, color = labelColor) =>
-    node.labels.push({ text: label, x, y, fontSizePx: labelSizePx, color })
+  const text = (
+    label: string,
+    x: number,
+    y: number,
+    color = labelColor,
+    fontSizePx = labelSizePx,
+  ) => node.labels.push({ text: label, x, y, fontSizePx, color })
   const catColor = model.catAxis?.labelColor ?? labelColor
   const frontD = 1 - backD
   const frontX = 1 - backX
   model.categories.slice(0, cols).forEach((cat, c) => {
     const [x, y] = project(colX(c), threeD ? frontD : 0, 0)
-    text(cat, x - measure(cat) / 2, y + labelSizePx * (threeD ? 0.9 : 0.4), catColor)
+    text(
+      cat,
+      x - measure(cat, catSizePx) / 2,
+      y + catSizePx * (threeD ? 0.9 : 0.4),
+      catColor,
+      catSizePx,
+    )
   })
   names.forEach((name, r) => {
     if (!name) return
     if (threeD) {
       const [x, y] = project(frontX, rowD(r), 0)
       const right = project(frontX, 0.5, 0)[0] >= project(backX, 0.5, 0)[0]
-      text(name, right ? x + 10 : x - 10 - measure(name), y - labelSizePx * 0.4, catColor)
+      const nameX = right ? x + 10 : x - 10 - measure(name, catSizePx)
+      text(name, nameX, y - catSizePx * 0.4, catColor, catSizePx)
     } else {
       const [x, y] = project(0, rowD(r), 0)
-      text(name, x - 6 - measure(name), y - labelSizePx * 0.55, catColor)
+      text(name, x - 6 - measure(name, catSizePx), y - catSizePx * 0.55, catColor, catSizePx)
     }
   })
   if (threeD) {
@@ -5702,23 +5742,23 @@ function buildSurfaceNode(
     const entry = (b: (typeof bands)[number], x: number, y: number) => {
       node.swatches.push({
         x,
-        y: y + labelSizePx * 0.3,
+        y: y + legendSizePx * 0.3,
         w: sw,
-        h: labelSizePx * 0.5,
+        h: legendSizePx * 0.5,
         color: b.color,
       })
-      text(b.label, x + sw + 4, y, legendColor)
+      text(b.label, x + sw + 4, y, legendColor, legendSizePx)
     }
     if (sideLegend) {
       const x = legendPos === 'l' ? pad : box.w - pad - sideLegendW + 8
-      let y = Math.max(pad, (box.h - bands.length * labelSizePx * 1.5) / 2)
+      let y = Math.max(pad, (box.h - bands.length * legendSizePx * 1.5) / 2)
       for (const b of [...bands].reverse()) {
         entry(b, x, y)
-        y += labelSizePx * 1.5
+        y += legendSizePx * 1.5
       }
     } else {
       let x = Math.max((box.w - bands.reduce((sum, b) => sum + itemW(b.label), 0)) / 2, pad)
-      const y = legendPos === 't' ? pad : box.h - pad - labelSizePx * 1.2
+      const y = legendPos === 't' ? pad : box.h - pad - legendSizePx * 1.2
       for (const b of bands) {
         entry(b, x, y)
         x += itemW(b.label)

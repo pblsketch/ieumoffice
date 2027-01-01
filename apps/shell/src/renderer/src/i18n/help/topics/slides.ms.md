@@ -61,7 +61,7 @@ Menu berubah mengikut tempat anda klik kanan:
 ## Kandungan
 
 - Kotak teks, bentuk dengan isian, garis dan bayangan, imej yang boleh dipotong atau ditukar, jadual, serta carta lajur, bar, garis, atau pai dengan data yang boleh disunting.
-- Tab **Reka Bentuk Carta**: muncul apabila carta dipilih. **Tataletak Pantas** menyusun tajuk, petunjuk dan label sekali gus, dan **Tukar Jenis Carta** menukar jenisnya. Dalam carta yang dipilih, klik bar atau garis untuk memilih sirinya, dan klik sekali lagi untuk memilih yang itu sahaja dan memberinya warna sendiri.
+- Tab **Reka Bentuk Carta**: muncul apabila carta dipilih. **Tataletak Pantas** menyusun tajuk, petunjuk dan label sekali gus, dan **Tukar Jenis Carta** menukar jenisnya. Dalam carta yang dipilih, klik bar atau garis untuk memilih sirinya, dan klik sekali lagi untuk memilih yang itu sahaja dan memberinya warna sendiri. **Saiz Fon** menetapkan saiz teks tajuk, paksi, petunjuk dan label, satu demi satu atau semuanya sekali.
 - Tab **Reka Bentuk SmartArt**: muncul apabila grafik SmartArt dipilih. Tambah atau alihkan item, dan tukar reka letak, warna serta gaya. Klik dua kali item untuk mengedit teksnya di situ, atau buka **Anak Tetingkap Teks** untuk mengeditnya sebagai senarai. Pilih kotak teks dan pilih **Tukar kepada SmartArt** pada tab Laman Utama untuk menukar senarainya menjadi SmartArt.
 - Induk dan susun atur menyatukan fon, ruang letak, dan latar belakang, manakala slaid baharu mewarisi susun atur yang dipilih.
 - Warna dan fon tema mengikut tema tersebut.

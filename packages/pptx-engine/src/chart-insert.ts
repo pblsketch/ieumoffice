@@ -23,6 +23,7 @@ import { appendRawElements, type OpenedPptx } from './index'
 import { nextCNvPrId } from './insert'
 import { collectPart, importSlideParts } from './slide-transfer'
 import { relTarget } from './dgm-write'
+import { isChartexKind } from './chart-subkind'
 import {
   CHART_WORKBOOK_REL_TYPE,
   XLSX_CONTENT_TYPE,
@@ -116,20 +117,6 @@ export type NewChartKind =
   | 'area3DPercentStacked'
   /** Kinds of the 2014 chart extension: written as a chartEx part, not a c:chartSpace */
   | ChartexLayout
-
-const CHARTEX_KINDS: ReadonlySet<string> = new Set<ChartexLayout>([
-  'waterfall',
-  'funnel',
-  'treemap',
-  'sunburst',
-  'boxWhisker',
-  'histogram',
-  'pareto',
-])
-
-export function isChartexKind(kind: string | undefined): kind is ChartexLayout {
-  return kind != null && CHARTEX_KINDS.has(kind)
-}
 
 export interface ChartLabelSpec {
   /** Every point, every point of the last series, or the last point of every series */

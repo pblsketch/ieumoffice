@@ -4046,9 +4046,12 @@ export function registerSlidesIpc(): void {
     const at = (el: SlideElement | undefined): SlideElement | undefined =>
       place.reduce((m, i) => (m as { children?: SlideElement[] } | undefined)?.children?.[i], el)
     // Confirm before the first edit of a chart from an imported file: editing rebuilds it from the template,
-    // and unmodeled fine-grained formatting (number formats/trendlines/error bars/per-point styles) is lost
+    // and unmodeled fine-grained formatting (number formats/trendlines/error bars/per-point styles) is lost.
+    // Text sizes alone are written into the chart as it is, and lose nothing
+    const { slideIndex: _slide, sourceId: _source, groupId: _group, textSizes, ...rebuilding } = op
+    const isRebuilt = Object.values(rebuilding).some((value) => value !== undefined)
     const chartEl = at(top) as { type?: string; descr?: string } | undefined
-    if (chartEl?.type === 'chart' && chartEl.descr !== 'aislides-chart') {
+    if (isRebuilt && chartEl?.type === 'chart' && chartEl.descr !== 'aislides-chart') {
       const parent = dialogParent()
       const options = {
         type: 'warning' as const,
@@ -4100,6 +4103,7 @@ export function registerSlidesIpc(): void {
       ...(op.pointColors ? { pointColors: op.pointColors } : {}),
       ...(op.seriesColors ? { seriesColors: op.seriesColors } : {}),
       ...(op.seriesShapes ? { seriesShapes: op.seriesShapes } : {}),
+      ...(textSizes ? { textSizes } : {}),
     }
     const r = sessionTxn(session, {
       ops: [

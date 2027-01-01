@@ -13,6 +13,7 @@ import type {
   GroupElement,
   TableElement,
   ChartElement,
+  ChartTextSizes,
   PassthroughElement,
   CustomGeometry,
 } from '@genoffice/pptx-engine'
@@ -33,9 +34,11 @@ import {
   chartLabelSpec,
   comboSubKind,
   isAreaColumnCombo,
+  isChartexKind,
   lineSubKind,
   scatterSubKind,
 } from '@genoffice/pptx-engine/chart-subkind'
+import { chartTextPartsOf, chartTextSizes } from '@genoffice/pptx-engine/chart-text-size'
 import { buildChartNode, dressChartNode, emptyChartNode } from './build-chart'
 import type {
   RenderSlide,
@@ -1284,7 +1287,32 @@ function chartStyleInfo(m: ChartElement['chart']): import('./render-tree').Chart
     ...(m.gapWidthPct != null ? { gapWidthPct: m.gapWidthPct } : {}),
     ...(m.overlapPct ? { overlapPct: m.overlapPct } : {}),
     ...(m.valAxis?.hidden ? { valAxisHidden: true } : {}),
+    ...(isChartexKind(m.kind) ? {} : { textSizes: drawnTextSizes(m) }),
   }
+}
+
+/** The sizes the builders draw a chart's text at, its own or the defaults they fall back to. */
+function drawnTextSizes(m: ChartElement['chart']): ChartTextSizes {
+  const stated = chartTextSizes(m)
+  const text = m.defaultTextPt ?? 10
+  const valAxis = m.kind === 'pie' ? text : (stated.valAxis ?? text)
+  const catAxis = stated.catAxis ?? valAxis
+  const drawn: Required<ChartTextSizes> = {
+    title: 18,
+    catAxisTitle: catAxis,
+    valAxisTitle: valAxis,
+    catAxis,
+    valAxis,
+    legend: valAxis,
+    dataLabels: m.bar3D || m.line3D || m.area3D ? valAxis : valAxis * 0.9,
+    dataTable: text,
+    ...stated,
+  }
+  // a radar's ticks along its spoke are smaller than its other text
+  if (m.kind === 'radar' && !stated.valAxis) drawn.valAxis = text * 0.9
+  return Object.fromEntries(
+    chartTextPartsOf(m).map((part) => [part, Math.round(drawn[part] * 10) / 10]),
+  )
 }
 
 function buildChip(el: PassthroughElement, box: PlacedBox): ChipRenderNode {

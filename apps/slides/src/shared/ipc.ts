@@ -18,6 +18,7 @@ import type { SlideTemplatePreviewRole } from '@genoffice/pipelines/slides/templ
 import type {
   PictureFormatPatch,
   ArrowEnd,
+  ChartTextSizes,
   CustGeomPathCmd,
   HandoutSetup,
   MediaPlayback,
@@ -2242,6 +2243,8 @@ export interface EditChartOp {
   pointColors?: Record<number, Record<number, string | null>>
   /** One series' color, by data row */
   seriesColors?: Record<number, string>
+  /** Text sizes in points, part by part */
+  textSizes?: ChartTextSizes
   /** 3-D columns and bars: the solid one series is drawn as, by data row (c:ser/c:shape) */
   seriesShapes?: Record<
     number,

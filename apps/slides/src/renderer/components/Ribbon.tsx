@@ -65,6 +65,7 @@ import {
   IconShapes,
   IconShapeStyle,
   IconFillColor,
+  IconGrowFont,
 } from './icons'
 // brand-supplied Review AI icon art (44px = 22px @2x), color baked in
 import iconSpelling from '../assets/icon-spelling.png'
@@ -81,6 +82,7 @@ import { ChartTypeDialog, isSurfaceKind, readsColumnsByPosition } from './ChartT
 import { quickLayoutActive, quickLayoutOp, quickLayoutsFor } from '../chart-quick-layouts'
 import { isChartexKind } from '../insert-presets'
 import { ArrowStyles } from './LineEnds'
+import { ChartTextSizesPanel } from './ChartTextSizes'
 import {
   BIG,
   Group,
@@ -1072,8 +1074,11 @@ export function Ribbon({
   // Insert tab dropdown galleries (at most one open at a time)
   const [insertDrop, setInsertDrop] = useState<InsertDropKey | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
-  // Chart design: dropdown panels (add chart element / change colors, at most one open at a time)
-  const [chartDrop, setChartDrop] = useState<'elements' | 'layouts' | 'colors' | null>(null)
+  // Chart design: dropdown panels (add chart element / layouts / text sizes / change colors, at most one open at a time)
+  const [chartDrop, setChartDrop] = useState<'elements' | 'layouts' | 'sizes' | 'colors' | null>(
+    null,
+  )
+  const chartTextSizes = contextChartStyle?.textSizes
   const chartEx = isChartexKind(contextChartStyle?.kind)
   const surfaceChart = isSurfaceKind(contextChartStyle?.presetKind)
   // a stock chart's marks and a surface's bands are not coloured series by series
@@ -2410,6 +2415,35 @@ export function Ribbon({
                         {t('ribbonQuickLayoutN', { n: layout.n })}
                       </button>
                     ))}
+                  </div>
+                )}
+              </div>
+              <div className="rb-drop-wrap">
+                <button
+                  className={`rb-big ${chartDrop === 'sizes' ? 'active' : ''}`}
+                  disabled={!onEditChart || !chartTextSizes}
+                  data-tip={t('ribbonFontSizeTip')}
+                  onMouseDown={(e) => {
+                    e.stopPropagation()
+                    closeSiblingPanels(e, closePanels, 'chart')
+                  }}
+                  onClick={() => setChartDrop((v) => (v === 'sizes' ? null : 'sizes'))}
+                >
+                  <span className="rb-big-icon">
+                    <IconGrowFont size={BIG} />
+                    <RbCaret />
+                  </span>
+                  <span>{t('ribbonChartTextSize')}</span>
+                </button>
+                {chartDrop === 'sizes' && chartTextSizes && (
+                  <div
+                    className="rb-drop rb-chart-elem-drop"
+                    onMouseDown={(e) => e.stopPropagation()}
+                  >
+                    <ChartTextSizesPanel
+                      sizes={chartTextSizes}
+                      onChange={(textSizes) => onEditChart?.({ textSizes })}
+                    />
                   </div>
                 )}
               </div>

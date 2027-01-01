@@ -370,6 +370,7 @@ const ROWS: Record<RibbonTab, Row[]> = {
   chartDesign: [
     'ribbonAddChartElement',
     'ribbonQuickLayout',
+    'ribbonChartTextSize',
     'ribbonChangeColors',
     'ribbonSwitchRowCol',
     'ribbonEditData',

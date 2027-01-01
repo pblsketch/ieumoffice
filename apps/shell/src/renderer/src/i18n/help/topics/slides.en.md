@@ -63,7 +63,7 @@ The menu follows where you right-click:
 ## Content
 
 - Text boxes, shapes (fill/stroke/shadow), pictures (crop/replace), tables, charts (column/bar/line/pie..., editable data).
-- **Chart Design** tab: appears when a chart is selected. **Quick Layout** arranges the title, legend and labels in one go, and **Change Chart Type** switches to another kind. In a selected chart, click a bar or line to pick its series, and once more to pick that one alone and give it its own color.
+- **Chart Design** tab: appears when a chart is selected. **Quick Layout** arranges the title, legend and labels in one go, and **Change Chart Type** switches to another kind. In a selected chart, click a bar or line to pick its series, and once more to pick that one alone and give it its own color. **Font Size** sets the text size of the title, axes, legend and labels, one by one or all together.
 - **SmartArt Design** tab: appears when a SmartArt graphic is selected. Add or move items and change the layout, colors and style. Double-click an item to edit its text in place, or open the **Text Pane** to edit it as a list. Select a text box and choose **Convert to SmartArt** on the Home tab to turn its list into SmartArt.
 - Masters and layouts: unify fonts, placeholders and backgrounds; new slides inherit the chosen layout.
 - Theme colors and fonts follow the theme.
