@@ -5,6 +5,7 @@
 // electron-builder mac extraResources reads, so the host-arch dev build and
 // this fat release build are interchangeable at packaging time. Both mac
 // arch packages (arm64 + x64) ship the same fat sidecar.
+// GENOFFICE_MAC_ARCH=arm64|x64 builds that CPU alone (tools/mac-cpus.cjs).
 //
 // Dev builds stay on plain `native:build` (host arch only, no extra rustup
 // targets required); this script is only called by the release packaging
@@ -15,6 +16,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import macCpus from '../../../tools/mac-cpus.cjs'
 
 function fatal(msg) {
   console.error(`[sidecar-universal] ERROR: ${msg}`)
@@ -27,7 +29,7 @@ if (process.platform !== 'darwin') fatal('macOS only (needs lipo)')
 // note in native/xlsx-engine/.cargo/config.toml), so run from apps/sheets
 // exactly like the native:build script does.
 const sheetsDir = join(dirname(fileURLToPath(import.meta.url)), '..')
-const TARGETS = ['x86_64-apple-darwin', 'aarch64-apple-darwin']
+const TARGETS = macCpus.macTriples(process.env)
 
 for (const target of TARGETS) {
   console.log(`[sidecar-universal] cargo build --target ${target}`)
@@ -62,7 +64,7 @@ execFileSync(
 )
 
 const archs = execFileSync('lipo', ['-archs', out], { encoding: 'utf8' }).trim()
-if (!archs.includes('x86_64') || !archs.includes('arm64')) {
-  fatal(`merge produced "${archs}" — expected x86_64 + arm64`)
+if (archs.split(/\s+/).length !== TARGETS.length) {
+  fatal(`merge produced "${archs}" — expected ${TARGETS.join(' + ')}`)
 }
 console.log(`[sidecar-universal] ${out} (${archs})`)

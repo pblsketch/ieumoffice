@@ -114,6 +114,10 @@ fn ios_version() -> String {
 }
 
 /// Builds the crate by itself and returns the folder the result lies in.
+///
+/// `IEUM_VOICE_TARGET_DIR` is where cargo keeps what it compiled, a folder in it for each
+/// library (default: `OUT_DIR`, which goes with the plugin). The iPhone build sets it to
+/// keep the speech engine from one run to the next (mobile-ios-testflight.yml).
 fn build_library(library: &Library, plugin: &Path, kind: &str, features: &[&str]) -> PathBuf {
     let folder = plugin.join(library.folder);
     let core = plugin.join("../../../../../packages/voice-recorder/native/core");
@@ -129,8 +133,12 @@ fn build_library(library: &Library, plugin: &Path, kind: &str, features: &[&str]
     ] {
         println!("cargo:rerun-if-changed={}", watched.display());
     }
+    println!("cargo:rerun-if-env-changed=IEUM_VOICE_TARGET_DIR");
     let target = var("TARGET");
-    let out = PathBuf::from(var("OUT_DIR")).join(library.folder);
+    let out = env::var_os("IEUM_VOICE_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(var("OUT_DIR")))
+        .join(library.folder);
     let mut cargo = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
     cargo
         .current_dir(&folder)

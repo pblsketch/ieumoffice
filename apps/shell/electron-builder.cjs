@@ -13,6 +13,7 @@ const { dirname, join } = require('node:path')
 const { voiceParts, voiceReleased, assertVoicePartsPresent, addVcRuntime } = require(
   join(__dirname, 'voice-packaging.cjs'),
 )
+const { onlyMacArch, lipoNames } = require(join(__dirname, '../../tools/mac-cpus.cjs'))
 
 // Product identity of the installed app. PRODUCT_NAME must equal PRODUCT_NAME
 // in packages/i18n/src/product.ts and "productName" in ./package.json, and the
@@ -33,12 +34,17 @@ const REPO_OWNER = 'pblsketch'
 const REPO_NAME = 'ieumoffice'
 const MAINTAINER = 'pblsketch <pblsketch@users.noreply.github.com>'
 
-// GENOFFICE_MAC_X64=1 — package the Intel (x64) dmg/zip alongside arm64.
-// The release build on GitHub's Mac runner sets it (.github/workflows/
-// mac-build.yml, decision 0065); both are the same unsigned beta, signed ad
-// hoc. Off by default, so a local `dist:mac` stays one arm64 package that
-// needs no universal sidecar.
+// GENOFFICE_MAC_X64=1 — package the Intel (x64) dmg/zip alongside arm64 in one
+// run (decision 0065; codemagic.yaml). Off by default, so a local `dist:mac`
+// stays one arm64 package that needs no universal sidecar.
 const includeMacX64 = process.env.GENOFFICE_MAC_X64 === '1'
+// GENOFFICE_MAC_ARCH=arm64|x64 — that package only, with programs of its CPU.
+// The release build (.github/workflows/mac-build.yml) makes the two packages in
+// two jobs and tools/merge-mac-feeds.mjs joins their update feeds (decision 0306).
+const onlyMac = onlyMacArch(process.env)
+const macArchs = onlyMac ? [onlyMac] : includeMacX64 ? ['arm64', 'x64'] : ['arm64']
+// What the bundled programs have to hold; a local `dist:mac` is not checked.
+const macCpus = onlyMac || includeMacX64 ? lipoNames(macArchs) : []
 
 // GENOFFICE_WIN_ARM64=1 — package the Windows ARM64 installer instead of x64.
 // CI runs it as a second electron-builder pass (own BUILD_DIR) after the
@@ -61,6 +67,7 @@ const WIN_SIDECAR = `../sheets/native/xlsx-engine/target/${winSidecarTarget}/rel
 const WIN_PARSE_SIDECAR = winArm64
   ? '../../packages/file-parse/native/parse-sidecar/target/aarch64-pc-windows-msvc/release/ieum-parse-sidecar.exe'
   : '../../packages/file-parse/native/parse-sidecar/target/release/ieum-parse-sidecar.exe'
+const MAC_XLSX_SIDECAR = '../sheets/native/xlsx-engine/target/release/xlsx-sidecar'
 const UNIX_PARSE_SIDECAR =
   '../../packages/file-parse/native/parse-sidecar/target/release/ieum-parse-sidecar'
 
@@ -186,43 +193,26 @@ function assertUniversalVisionOcr() {
 // Runs from the beforePack hook, not at module load: gen-third-party-notices
 // requires this config to read extraResources, and the dist:* scripts run
 // notices before build:all, when the out dirs legitimately don't exist yet.
-// When the mac build packages BOTH arches (GENOFFICE_MAC_X64=1) its
-// extraResources entry is a single path shared by the two packs, so the
-// sidecar there must be a lipo fat binary — a host-arch-only build (the plain
-// `native:build` dev path) would silently ship an arm64 sidecar inside the
-// Intel dmg, where every workbook open fails. Runs from beforePack, dual-arch
-// mac packs only.
-function assertUniversalSidecar() {
-  const sidecar = join(__dirname, '../sheets/native/xlsx-engine/target/release/xlsx-sidecar')
-  if (!existsSync(sidecar)) {
-    throw new Error(
-      `mac extraResources source missing: ${sidecar} (run "npm run native:build:universal -w @genoffice/sheets" first)`,
-    )
-  }
-  const archs = execFileSync('lipo', ['-archs', sidecar], { encoding: 'utf8' }).trim().split(/\s+/)
-  for (const want of ['x86_64', 'arm64']) {
-    if (!archs.includes(want)) {
-      throw new Error(
-        `xlsx-sidecar is [${archs.join(', ')}] but both mac arch packages ship it — ` +
-          'run "npm run native:build:universal -w @genoffice/sheets" before packaging mac',
-      )
+// The mac extraResources entry of each sidecar is a single path, so what lies
+// there must hold the CPU of every package of this run: both for
+// GENOFFICE_MAC_X64=1 (a lipo fat binary), its own for GENOFFICE_MAC_ARCH. A
+// host-only build (the plain `native:build` dev path) would silently ship an
+// arm64 sidecar inside the Intel dmg, where every workbook open fails. Runs
+// from beforePack, release packs only.
+function assertMacSidecars() {
+  for (const [name, path, workspace] of [
+    ['xlsx-sidecar', MAC_XLSX_SIDECAR, '@genoffice/sheets'],
+    ['ieum-parse-sidecar', UNIX_PARSE_SIDECAR, '@genoffice/file-parse'],
+  ]) {
+    const sidecar = join(__dirname, path)
+    const build = `run "npm run native:build:universal -w ${workspace}" before packaging mac`
+    if (!existsSync(sidecar)) {
+      throw new Error(`mac extraResources source missing: ${sidecar} (${build})`)
     }
-  }
-}
-
-function assertUniversalParseSidecar() {
-  const sidecar = join(__dirname, UNIX_PARSE_SIDECAR)
-  if (!existsSync(sidecar)) {
-    throw new Error(
-      `mac extraResources source missing: ${sidecar} (run "npm run native:build:universal -w @genoffice/file-parse" first)`,
-    )
-  }
-  const archs = execFileSync('lipo', ['-archs', sidecar], { encoding: 'utf8' }).trim().split(/\s+/)
-  for (const want of ['x86_64', 'arm64']) {
-    if (!archs.includes(want)) {
+    const held = execFileSync('lipo', ['-archs', sidecar], { encoding: 'utf8' }).trim().split(/\s+/)
+    if (!macCpus.every((cpu) => held.includes(cpu))) {
       throw new Error(
-        `ieum-parse-sidecar is [${archs.join(', ')}] but both mac arch packages ship it — ` +
-          'run "npm run native:build:universal -w @genoffice/file-parse" before packaging mac',
+        `${name} is [${held.join(', ')}] but it ships for ${macCpus.join(' + ')} (${build})`,
       )
     }
   }
@@ -1057,15 +1047,14 @@ const config = {
   npmRebuild: false,
   mac: {
     // Two separate arch packages (NOT universal): arm64 keeps the exact
-    // artifact names and update-feed entries it always had, x64 (via
-    // GENOFFICE_MAC_X64=1, see includeMacX64 above) adds the Intel package:
-    // IeumOffice-<v>-x64.dmg (config.dmg.artifactName below) and the
-    // arch-less IeumOffice-<v>-mac.zip. Both zips land in one latest-mac.yml,
-    // which a Mac install only reads for the version. Dual-arch packs ship the
-    // same lipo fat xlsx-sidecar (see assertUniversalSidecar above).
+    // artifact names and update-feed entries it always had, x64 (see macArchs
+    // above) is the Intel package: IeumOffice-<v>-x64.dmg
+    // (config.dmg.artifactName below) and the arch-less IeumOffice-<v>-mac.zip.
+    // A release has one latest-mac.yml that names both zips; the updater of
+    // each installed app takes its own.
     target: [
-      { target: 'dmg', arch: includeMacX64 ? ['arm64', 'x64'] : ['arm64'] },
-      { target: 'zip', arch: includeMacX64 ? ['arm64', 'x64'] : ['arm64'] },
+      { target: 'dmg', arch: macArchs },
+      { target: 'zip', arch: macArchs },
     ],
     category: 'public.app-category.productivity',
     fileAssociations: FILE_ASSOCIATIONS,
@@ -1338,14 +1327,19 @@ const config = {
     assertExtraResourceSources()
     ensureThirdPartyNotices()
     assertModuleTreesPresent()
-    assertVoicePartsPresent({ ...packOf(context), bothMacCpus: includeMacX64, winArm64 })
+    assertVoicePartsPresent({ ...packOf(context), macCpus, winArm64 })
     assertPdfStructureProcessBuilt()
     assertRenderPagesScriptBuilt()
     ensureCliBundleCarriesAppVersion()
     if (context.electronPlatformName === 'darwin') {
-      if (includeMacX64) {
-        assertUniversalSidecar()
-        assertUniversalParseSidecar()
+      if (macCpus.length > 0) {
+        // a command-line --x64 or --arm64 must not pack what was not checked
+        const arch = ARCH_NAMES[context.arch]
+        if (!macArchs.includes(arch)) {
+          throw new Error(`packing ${arch}, but this run is for ${macArchs.join(' + ')}`)
+        }
+        assertMacSidecars()
+        // takes seconds to compile, so every release pack has the one with both CPUs
         assertUniversalVisionOcr()
       } else if (!existsSync(join(__dirname, UNIX_PARSE_SIDECAR))) {
         throw new Error(

@@ -5,8 +5,10 @@ name: macOS build retry
 # the annotation "The job was not acquired by Runner of type hosted". Every
 # arm64 label (macos-15, macos-26, macos-latest) draws from the same pool, so
 # changing the label does not help. This re-runs such a run's failed jobs
-# once, and only when the failure carries that annotation: a build or test
-# that really failed, or a run someone cancelled, is left alone. The build
+# once, and only when every one of them carries that annotation: a build or test
+# that really failed, or a run someone cancelled, is left alone. The two
+# packages are two jobs (decision 0306), so one of them may have finished; its
+# files are kept, and the re-run goes on to join both. The build
 # now runs on the Intel pool by default; this matters for a run started by
 # hand with runner macos-15 and for the pull-request builds' history.
 #
@@ -44,14 +46,18 @@ jobs:
           jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" \
             --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')
           starved=0
+          other=0
           for job in $jobs; do
             messages=$(gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message')
             if grep -q 'was not acquired by Runner' <<<"$messages"; then
               starved=1
               echo "job $job never got a runner"
+            else
+              other=1
+              echo "job $job ended for another reason"
             fi
           done
-          if [ "$starved" = 0 ]; then
+          if [ "$starved" = 0 ] || [ "$other" = 1 ]; then
             echo "run $RUN_ID failed for another reason; not re-running"
             exit 0
           fi

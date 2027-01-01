@@ -100,9 +100,10 @@ function voiceParts({ released, winArm64 = false }) {
 
 /**
  * electron-builder only mentions a source that is not there, and packs without it.
- * @param {{ platform: string, arch: string, bothMacCpus: boolean, winArm64: boolean }} pack
+ * @param {{ platform: string, arch: string, macCpus: string[], winArm64: boolean }} pack
+ *   macCpus: what `lipo -archs` has to name in the programs of a Mac package
  */
-function assertVoicePartsPresent({ platform, arch, bothMacCpus, winArm64 }) {
+function assertVoicePartsPresent({ platform, arch, macCpus, winArm64 }) {
   if (!voiceReleased()) return
   const parts = voiceParts({ released: true, winArm64 })
   const own = { win32: parts.win, darwin: parts.mac, linux: parts.linux }[platform] ?? []
@@ -113,10 +114,10 @@ function assertVoicePartsPresent({ platform, arch, bothMacCpus, winArm64 }) {
     if (!existsSync(there)) {
       throw new Error(`voice notes: ${there} is missing (run "node tools/prepare-voice.mjs" first)`)
     }
-    if (platform === 'darwin' && bothMacCpus && from.startsWith(TARGET)) {
-      const held = execFileSync('lipo', ['-archs', path], { encoding: 'utf8' })
-      if (!/x86_64/.test(held) || !/arm64/.test(held)) {
-        throw new Error(`${path} is [${held.trim()}] but both mac packages ship it`)
+    if (platform === 'darwin' && macCpus.length > 0 && from.startsWith(TARGET)) {
+      const held = execFileSync('lipo', ['-archs', path], { encoding: 'utf8' }).trim().split(/\s+/)
+      if (!macCpus.every((cpu) => held.includes(cpu))) {
+        throw new Error(`${path} is [${held.join(', ')}], but it ships for ${macCpus.join(' + ')}`)
       }
     }
   }

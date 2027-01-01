@@ -35,6 +35,10 @@ jobs:
     env:
       # The mobile Vite bundle exceeds Node's default heap cap on macOS runners.
       NODE_OPTIONS: --max-old-space-size=6144
+      # The build scripts of the app build three libraries with cargos of their own. Beside the
+      # app's target folder, not in it, the Rust cache can keep what they compile, too.
+      IEUM_SHEETS_ENGINE_TARGET_DIR: ${{ github.workspace }}/apps/mobile/src-tauri/target-sheets
+      IEUM_VOICE_TARGET_DIR: ${{ github.workspace }}/apps/mobile/src-tauri/target-voice
     steps:
       # Other branches may carry another edition of the app under the same bundle id.
       - name: Uploads come from main only
@@ -113,6 +117,37 @@ jobs:
           # swift-rs needs llvm-objcopy, or Xcode 27 hides the plugins' @_cdecl symbols at link time.
           components: llvm-tools
 
+      # Published crates only (decision 0306), the speech engine's C++ among them: they are most of
+      # the build. The app's own crates, its frontend, Xcode's DerivedData and gen/ are never
+      # cached, because the IPA must hold nothing of an earlier commit, and because a cache of a
+      # public repository can be read by anyone's pull request. C and C++ are compiled against
+      # Xcode's SDK, so another Xcode starts over; the Rust version is in the key already.
+      - name: Name the Xcode for the cache
+        id: xcode
+        run: echo "build=$(xcodebuild -version | awk '/Build version/ { print $NF }')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the published Rust crates
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          key: xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('apps/mobile/src-tauri/plugins/tauri-plugin-ieum-mobile/voice_libraries.rs') }}
+          cache-bin: false
+          # another branch could not read it, and the repository has 10 GB for all caches
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          workspaces: |
+            apps/mobile/src-tauri
+            apps/mobile/src-tauri/src/sheets/engine-lib -> ../../../target-sheets
+            apps/mobile/src-tauri/plugins/tauri-plugin-ieum-mobile/voice -> ../../../target-voice/voice
+            apps/mobile/src-tauri/plugins/tauri-plugin-ieum-mobile/hear -> ../../../target-voice/hear
+
+      - name: Take our own crates out of the cache
+        working-directory: apps/mobile/src-tauri
+        run: |
+          plugin=plugins/tauri-plugin-ieum-mobile
+          node ../../../tools/drop-own-crates.mjs . \
+            src/sheets/engine-lib="$IEUM_SHEETS_ENGINE_TARGET_DIR" \
+            "$plugin/voice=$IEUM_VOICE_TARGET_DIR/voice" \
+            "$plugin/hear=$IEUM_VOICE_TARGET_DIR/hear"
+
       - name: Install dependencies
         run: npm ci
 
@@ -121,6 +156,27 @@ jobs:
           npm run studio -w @genoffice/hwp
           npm run build -w @genoffice/mobile
           test -f apps/mobile/dist/studio/index.html
+
+      # `tauri ios init` installs what it misses with Homebrew, which has no finished packages for
+      # Intel Macs any more and compiled these for 19 minutes. XcodeGen's own release holds both
+      # CPUs. libimobiledevice only reads the log of a connected iPhone; init looks for its
+      # idevicesyslog and nothing here runs it, so a stand-in that fails is enough.
+      - name: Install XcodeGen
+        env:
+          XCODEGEN: 2.49.1
+          XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/xcodegen.zip"
+          curl -fsSL --retry 3 -o "$zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $zip" | shasum -a 256 -c -
+          unzip -q "$zip" -d "$RUNNER_TEMP"
+          bin="$RUNNER_TEMP/xcodegen/bin"
+          printf '#!/bin/sh\necho "not installed on this runner" >&2\nexit 1\n' > "$bin/idevicesyslog"
+          chmod +x "$bin/idevicesyslog"
+          "$bin/xcodegen" --version
+          echo "$bin" >> "$GITHUB_PATH"
 
       - name: Initialize iOS project and inject native config
         working-directory: apps/mobile

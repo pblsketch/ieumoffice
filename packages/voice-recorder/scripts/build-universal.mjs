@@ -2,6 +2,7 @@
 /**
  * Builds the voice programs for a release on a Mac: both CPUs in one file each,
  * at native/target/release/. The two Mac packages ship the same files.
+ * GENOFFICE_MAC_ARCH=arm64|x64 builds that CPU alone (tools/mac-cpus.cjs).
  *
  * Every slice goes through build-native.mjs, which keeps local paths out of it.
  * Needs both targets:
@@ -11,10 +12,11 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import macCpus from '../../../tools/mac-cpus.cjs'
 
 const scripts = dirname(fileURLToPath(import.meta.url))
 const target = join(scripts, '..', 'native', 'target')
-const TRIPLES = ['x86_64-apple-darwin', 'aarch64-apple-darwin']
+const TRIPLES = macCpus.macTriples(process.env)
 const PROGRAMS = ['ieum-voice-tool', 'ieum-voice-recorder']
 
 if (process.platform !== 'darwin') throw new Error('macOS only: this needs lipo')
@@ -32,8 +34,8 @@ for (const name of PROGRAMS) {
   rmSync(out, { force: true })
   execFileSync('lipo', ['-create', ...slices, '-output', out], { stdio: 'inherit' })
   const held = execFileSync('lipo', ['-archs', out], { encoding: 'utf8' }).trim().split(/\s+/)
-  if (!held.includes('x86_64') || !held.includes('arm64')) {
-    throw new Error(`${name} holds [${held.join(', ')}], not both CPUs`)
+  if (held.length !== TRIPLES.length) {
+    throw new Error(`${name} holds [${held.join(', ')}], not ${TRIPLES.join(' + ')}`)
   }
   console.log(`[voice-native] ${out} (${held.join(', ')})`)
 }

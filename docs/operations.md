@@ -189,7 +189,7 @@ npm run growth:report    # 전일 대비 증감과 7일 추이 보기
 1. GitHub 저장소의 Actions 탭 → **macOS build** → **Run workflow**. 가지는 릴리스 태그가 가리킬 커밋이 있는 가지를 고른다.
 2. 끝나면 실행 결과의 Artifacts에서 `ieumoffice-mac`을 내려받는다. 안에 `IeumOffice-<버전>-arm64.dmg`, `IeumOffice-<버전>-x64.dmg`, `IeumOffice-<버전>-arm64-mac.zip`, `IeumOffice-<버전>-mac.zip`(Intel), `latest-mac.yml`(베타 버전 번호면 `beta-mac.yml`)이 있다.
 
-- 빌드는 `GENOFFICE_MAC_X64=1`로 두 앱을 묶는다. 두 앱이 한 자리를 나눠 쓰는 엑셀 처리 프로그램, 문서 추출 사이드카(`ieum-parse-sidecar`), 글자 인식 도우미는 두 CPU를 담은 파일(`native:build:universal`, lipo)이어야 한다. 빌드는 두 앱 모두 ad hoc 서명이 되었는지, 들어 있는 프로그램이 그 앱의 CPU를 담는지 검사하고, 두 앱을 창 없이 띄워(Intel판은 Rosetta로) Markdown·CSV 파일을 PDF로 내보내 본다. 하나라도 실패하면 결과를 올리지 않는다.
+- 빌드는 CPU마다 작업 하나씩 나란히 돈다(결정 0306). 작업마다 `GENOFFICE_MAC_ARCH`로 자기 앱 하나만 묶고, 엑셀 처리 프로그램·문서 추출 사이드카·음성 프로그램도 그 CPU용만 짓는다. 작업마다 서명·공증, 들어 있는 프로그램의 CPU, 업데이트 zip과 바꿔 끼우기를 검사하고, 그 실행기에서 돌 수 있는 앱은 창 없이 띄워 Markdown·CSV 파일을 PDF로 내보내 본다. `collect` 작업이 두 결과를 `ieumoffice-mac` 하나로 모으고 업데이트 피드를 합친다(`tools/merge-mac-feeds.mjs`). 하나라도 실패하면 `ieumoffice-mac`이 생기지 않는다. `mac-part-*`는 합치기 전의 조각이라 릴리스에 올리지 않는다.
 - 비밀 값을 쓰지 않는다. **release_tag**를 적고 `main`에서 실행하면, 빌드가 통과한 뒤 그 태그의 이미 공개된 릴리스에 dmg, zip, `latest-mac.yml`을 붙인다(빌드한 버전과 태그가 같을 때만). 비워 두면 결과물만 남는다. 순서는 `docs/releasing.ko.md`의 "Mac 설치 파일"이다.
 - Mac에서 직접 만들 때: `npm ci`, `npm run build:all`, `npm run dist:mac -w @genoffice/shell -- --publish never`(Apple Silicon만). Intel용까지 묶으려면 그 전에 `npm run native:build:universal -w @genoffice/sheets`와 `npm run native:build:universal -w @genoffice/file-parse`를 하고 `GENOFFICE_MAC_X64=1`을 켠다. 루트의 `npm run dist:mac`은 원본의 경로라 쓰지 않는다.
 

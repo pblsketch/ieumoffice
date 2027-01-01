@@ -4,6 +4,7 @@
 // --remap-path-prefix and local path-leak checks on every slice) and
 // lipo-merge them into native/parse-sidecar/target/release/ieum-parse-sidecar.
 // Both mac arch packages (arm64 + x64) ship the same fat sidecar.
+// GENOFFICE_MAC_ARCH=arm64|x64 builds that CPU alone (tools/mac-cpus.cjs).
 //
 // Dev builds stay on plain `native:build` (host arch only, no extra rustup
 // targets required); this script is called by release packaging (root dist:mac
@@ -14,6 +15,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import macCpus from '../../../tools/mac-cpus.cjs'
 
 function fatal(msg) {
   console.error(`[parse-sidecar-universal] ERROR: ${msg}`)
@@ -25,7 +27,7 @@ if (process.platform !== 'darwin') fatal('macOS only (needs lipo)')
 const scriptsDir = dirname(fileURLToPath(import.meta.url))
 const packageDir = join(scriptsDir, '..')
 const buildScript = join(scriptsDir, 'build-sidecar.mjs')
-const TARGETS = ['x86_64-apple-darwin', 'aarch64-apple-darwin']
+const TARGETS = macCpus.macTriples(process.env)
 
 for (const target of TARGETS) {
   console.log(`[parse-sidecar-universal] building target ${target}`)
@@ -52,7 +54,7 @@ execFileSync(
 )
 
 const archs = execFileSync('lipo', ['-archs', out], { encoding: 'utf8' }).trim()
-if (!archs.includes('x86_64') || !archs.includes('arm64')) {
-  fatal(`merge produced "${archs}" — expected x86_64 + arm64`)
+if (archs.split(/\s+/).length !== TARGETS.length) {
+  fatal(`merge produced "${archs}" — expected ${TARGETS.join(' + ')}`)
 }
 console.log(`[parse-sidecar-universal] ${out} (${archs})`)
