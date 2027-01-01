@@ -6,6 +6,9 @@
  */
 import {
   CELL_BEVELS,
+  CHART_TEXT_PARTS,
+  MAX_CHART_TEXT_PT,
+  MIN_CHART_TEXT_PT,
   type PatternFillPatch,
   applyParagraphFormat,
   drawTable,
@@ -666,11 +669,28 @@ register({
         )
       }
     }
+    const sizes = (op.patch as { textSizes?: unknown }).textSizes
+    if (sizes !== undefined) {
+      const isSize = (pt: unknown) =>
+        typeof pt === 'number' && pt >= MIN_CHART_TEXT_PT && pt <= MAX_CHART_TEXT_PT
+      const isPart = (part: string) => (CHART_TEXT_PARTS as readonly string[]).includes(part)
+      if (
+        typeof sizes !== 'object' ||
+        sizes === null ||
+        !Object.entries(sizes).every(([part, pt]) => isPart(part) && isSize(pt))
+      ) {
+        throw new GuidedError(
+          `op "setChart": "textSizes" maps ${CHART_TEXT_PARTS.join(', ')} to ${MIN_CHART_TEXT_PT}-${MAX_CHART_TEXT_PT} (points).`,
+        )
+      }
+    }
   },
   apply(op, ctx): OpRecord {
     const { index, slide, el, groupId } = resolveChart(ctx, op)
-    // Mark aislides-chart on first edit (the conversion itself is lossless; no re-prompt after one confirmation)
-    markChartEditable(slide, el.id, groupId)
+    // Mark aislides-chart on first edit (the conversion itself is lossless; no re-prompt after one
+    // confirmation). Sizes alone do not rebuild the chart, which stays the other program's
+    if (Object.keys(op.patch as object).some((key) => key !== 'textSizes'))
+      markChartEditable(slide, el.id, groupId)
     if (
       !editChartElement(
         ctx.opened,

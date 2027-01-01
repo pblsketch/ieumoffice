@@ -10833,6 +10833,23 @@ body.show-curtain::after {
 .rb-chart-elem-drop .rb-drop-title {
   margin: 2px 0 0;
 }
+.rb-chart-sizes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rb-chart-sizes .rb-icon {
+  gap: 4px;
+  font-size: 12px;
+}
+.rb-chart-size {
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 12px;
+}
+.rb-chart-size .rb-input-sm {
+  width: 64px;
+}
 /* Change-colors dropdown (color card grid) */
 .rb-chart-colors-drop {
   display: flex;

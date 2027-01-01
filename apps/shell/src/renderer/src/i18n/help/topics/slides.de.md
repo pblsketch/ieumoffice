@@ -63,7 +63,7 @@ Das Menü richtet sich danach, wo Sie rechtsklicken:
 ## Inhalte
 
 - Textfelder, Formen (Füllung/Kontur/Schatten), Bilder (zuschneiden/ersetzen), Tabellen, Diagramme (Säule/Balken/Linie/Kreis, …, Daten editierbar).
-- Registerkarte **Diagrammentwurf**: erscheint, wenn ein Diagramm ausgewählt ist. **Schnelllayout** ordnet Titel, Legende und Beschriftungen in einem Schritt an, **Diagrammtyp ändern** wechselt die Diagrammart. Im ausgewählten Diagramm wählt ein Klick auf einen Balken oder eine Linie die Reihe, ein weiterer nur dieses eine Element, das dann eine eigene Farbe erhalten kann.
+- Registerkarte **Diagrammentwurf**: erscheint, wenn ein Diagramm ausgewählt ist. **Schnelllayout** ordnet Titel, Legende und Beschriftungen in einem Schritt an, **Diagrammtyp ändern** wechselt die Diagrammart. Im ausgewählten Diagramm wählt ein Klick auf einen Balken oder eine Linie die Reihe, ein weiterer nur dieses eine Element, das dann eine eigene Farbe erhalten kann. **Schriftgrad** legt die Textgröße von Titel, Achsen, Legende und Beschriftungen fest, einzeln oder alle zusammen.
 - Registerkarte **SmartArt-Design**: erscheint, wenn eine SmartArt-Grafik ausgewählt ist. Hier fügen Sie Elemente hinzu, verschieben sie und ändern Layout, Farben und Formatvorlage. Ein Doppelklick auf ein Element bearbeitet dessen Text an Ort und Stelle, **Textbereich** zeigt alles als Liste. Mit **In SmartArt konvertieren** auf der Registerkarte Start wird die Liste eines ausgewählten Textfelds zu SmartArt.
 - Master und Layouts: Schriftarten, Platzhalter und Hintergründe vereinheitlichen; neue Folien übernehmen das gewählte Layout.
 - Designfarben und -schriften folgen dem Design.

@@ -63,7 +63,7 @@ Menü sağ tıkladığınız yeri izler:
 ## İçerik
 
 - Metin kutuları, şekiller (dolgu/çizgi/gölge), resimler (kırp/değiştir), tablolar, grafikler (sütun/çubuk/çizgi/pasta..., düzenlenebilir veri).
-- **Grafik Tasarımı** sekmesi: bir grafik seçildiğinde görünür. **Hızlı Düzen** başlığı, göstergeyi ve etiketleri tek seferde yerleştirir, **Grafik Türünü Değiştir** ise türü değiştirir. Seçili grafikte bir çubuğa veya çizgiye tıklayınca serisi, bir kez daha tıklayınca yalnızca o öğe seçilir ve ona ayrı bir renk verilebilir.
+- **Grafik Tasarımı** sekmesi: bir grafik seçildiğinde görünür. **Hızlı Düzen** başlığı, göstergeyi ve etiketleri tek seferde yerleştirir, **Grafik Türünü Değiştir** ise türü değiştirir. Seçili grafikte bir çubuğa veya çizgiye tıklayınca serisi, bir kez daha tıklayınca yalnızca o öğe seçilir ve ona ayrı bir renk verilebilir. **Yazı Tipi Boyutu** başlığın, eksenlerin, göstergenin ve etiketlerin metin boyutunu tek tek veya hep birlikte ayarlar.
 - **SmartArt Tasarımı** sekmesi: bir SmartArt grafiği seçildiğinde görünür. Öğe ekleyin veya taşıyın; düzeni, renkleri ve stili değiştirin. Metni yerinde düzenlemek için öğeye çift tıklayın, liste olarak düzenlemek için **Metin Bölmesi** öğesini açın. Bir metin kutusunu seçip Giriş sekmesinde **SmartArt'a Dönüştür** komutunu seçerseniz içindeki liste SmartArt olur.
 - Ana slaytlar ve düzenler: yazı tiplerini, yer tutucuları ve arka planları birleştirin; yeni slaytlar seçilen düzeni devralır.
 - Tema renkleri ve yazı tipleri temayı izler.

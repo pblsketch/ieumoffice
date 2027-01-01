@@ -152,6 +152,42 @@ describe('a chart that is a member of a group', () => {
     expect(chartNode(redone, chartEl().id).styleInfo?.title).toBe('Sales')
   })
 
+  it('from another program takes text sizes without being rebuilt or asking first', async () => {
+    const mark = ' descr="aislides-chart"'
+    const grp = top() as GroupElement
+    expect(grp.anchor.originalXml).toContain(mark)
+    const JSZip = (await import('jszip')).default
+    const zip = await JSZip.loadAsync(await savePptx(session.opened))
+    const slide = 'ppt/slides/slide1.xml'
+    zip.file(slide, (await zip.file(slide)!.async('string')).replace(mark, ''))
+    const part = 'ppt/charts/chart1.xml'
+    const own = '<c:numFmt formatCode="0.000&quot; kg&quot;" sourceLinked="0"/>'
+    const before = (await zip.file(part)!.async('string')).replace(
+      '<c:axPos val="b"/>',
+      `<c:axPos val="b"/>${own}`,
+    )
+    expect(before).toContain(own)
+    zip.file(part, before)
+    session.opened = await openPptx(await zip.generateAsync({ type: 'uint8array' }))
+
+    // the mocked dialog has no message box: asking would throw
+    const edited = await ipc<Edited>('slides:edit-chart', {
+      slideIndex: 0,
+      sourceId: chartEl().id,
+      groupId: top().id,
+      textSizes: { catAxis: 24 },
+    })
+    const node = chartNode(edited!.slide, edited!.sourceId!)
+    expect(node.styleInfo?.textSizes?.catAxis).toBe(24)
+    expect(node.appCreated).toBeFalsy()
+    const partNow = () => Buffer.from(session.opened.archive.entries.get(part)!).toString('utf8')
+    const after = partNow()
+    expect(after).toContain(own)
+    expect(after).toContain('sz="2400"')
+    await ipc('slides:undo')
+    expect(partNow()).toBe(before)
+  })
+
   it('is not reached without its group', async () => {
     const edited = await ipc<Edited>('slides:edit-chart', {
       slideIndex: 0,
@@ -187,8 +223,13 @@ describe('the chart commands with a chart member selected', () => {
       sourceId: 'c1',
       groupId: 'g1',
     })
-    expect(ctx.setEnteredGroupId).toHaveBeenCalledWith('g2')
-    expect(ctx.setSelectedIds).toHaveBeenCalledWith(['c2'])
+    const enter = vi.mocked(ctx.setEnteredGroupId).mock.calls[0]![0] as (
+      id: string | null,
+    ) => unknown
+    expect([enter('g1'), enter(null)]).toEqual(['g2', null])
+    // selected still, or already followed to its new id; what was selected meanwhile stays
+    const select = vi.mocked(ctx.setSelectedIds).mock.calls[0]![0] as (ids: string[]) => string[]
+    expect([['c1'], ['c2'], [], ['other']].map(select)).toEqual([['c2'], ['c2'], [], ['other']])
 
     await openChartDataDialog(ctx)
     expect(getChartData).toHaveBeenCalledWith(3, 'c1', 'g1')

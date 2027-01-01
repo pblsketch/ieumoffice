@@ -63,7 +63,7 @@ Menu đi theo chỗ bạn nhấp chuột phải:
 ## Nội dung
 
 - Hộp văn bản, hình dạng (tô/đường viền/đổ bóng), hình ảnh (cắt/thay thế), bảng, biểu đồ (cột/bar/đường/tròn..., dữ liệu sửa được).
-- Thẻ **Thiết kế biểu đồ**: xuất hiện khi chọn một biểu đồ. **Bố trí Nhanh** sắp xếp tiêu đề, chú giải và nhãn trong một lần, còn **Đổi loại biểu đồ** đổi loại. Trong biểu đồ đã chọn, bấm vào một cột hoặc đường để chọn chuỗi của nó, bấm lần nữa để chỉ chọn riêng phần đó và đặt màu riêng.
+- Thẻ **Thiết kế biểu đồ**: xuất hiện khi chọn một biểu đồ. **Bố trí Nhanh** sắp xếp tiêu đề, chú giải và nhãn trong một lần, còn **Đổi loại biểu đồ** đổi loại. Trong biểu đồ đã chọn, bấm vào một cột hoặc đường để chọn chuỗi của nó, bấm lần nữa để chỉ chọn riêng phần đó và đặt màu riêng. **Cỡ chữ** đặt cỡ chữ của tiêu đề, trục, chú giải và nhãn, từng phần hoặc tất cả cùng lúc.
 - Thẻ **Thiết kế SmartArt**: xuất hiện khi chọn một đồ họa SmartArt. Thêm hoặc di chuyển mục, đổi bố cục, màu và kiểu. Bấm đúp vào một mục để sửa chữ ngay tại chỗ, hoặc mở **Ngăn văn bản** để sửa dưới dạng danh sách. Chọn một hộp văn bản rồi chọn **Chuyển đổi thành SmartArt** trên thẻ Trang chủ để biến danh sách thành SmartArt.
 - Bố cục chủ và bố cục: thống nhất phông chữ, vị trí và nền; trang chiếu mới kế thừa bố cục đã chọn.
 - Màu và phông chữ chủ đề đi theo chủ đề.

@@ -1,5 +1,21 @@
 import type { ChartModel } from './chart'
 import type { ChartLabelSpec } from './chart-insert'
+import type { ChartexLayout } from './chartex-build'
+
+/** The kinds of the 2014 chart extension, drawn from a chartEx part */
+const CHARTEX_KINDS: ReadonlySet<string> = new Set<ChartexLayout>([
+  'waterfall',
+  'funnel',
+  'treemap',
+  'sunburst',
+  'boxWhisker',
+  'histogram',
+  'pareto',
+])
+
+export function isChartexKind(kind: string | undefined): kind is ChartexLayout {
+  return kind != null && CHARTEX_KINDS.has(kind)
+}
 
 type LineSubKind = '' | 'Markers' | 'NoMarkers'
 export type ScatterSubKind =

@@ -63,7 +63,7 @@ Het menu volgt de plek waar je met de rechtermuisknop klikt:
 ## Inhoud
 
 - Tekstvakken, vormen (vulling/omtrek/schaduw), afbeeldingen (bijsnijden/vervangen), tabellen, grafieken (kolom/staaf/lijn/cirkel..., bewerkbare gegevens).
-- Tabblad **Grafiekontwerp**: verschijnt als een grafiek is geselecteerd. **Snelle indeling** schikt titel, legenda en labels in één keer en **Ander grafiektype** kiest een ander type. Klik in de geselecteerde grafiek op een staaf of lijn om de reeks te kiezen en nog een keer om alleen dat onderdeel te kiezen en een eigen kleur te geven.
+- Tabblad **Grafiekontwerp**: verschijnt als een grafiek is geselecteerd. **Snelle indeling** schikt titel, legenda en labels in één keer en **Ander grafiektype** kiest een ander type. Klik in de geselecteerde grafiek op een staaf of lijn om de reeks te kiezen en nog een keer om alleen dat onderdeel te kiezen en een eigen kleur te geven. **Tekengrootte** bepaalt de tekstgrootte van titel, assen, legenda en labels, een voor een of allemaal tegelijk.
 - Tabblad **SmartArt-ontwerp**: verschijnt als een SmartArt-afbeelding is geselecteerd. Voeg items toe of verplaats ze en wijzig de indeling, kleuren en stijl. Dubbelklik op een item om de tekst ter plekke te bewerken, of open **Tekstvenster** om die als lijst te bewerken. Selecteer een tekstvak en kies **Converteren naar SmartArt** op het tabblad Start om de lijst om te zetten in SmartArt.
 - Masters en indelingen: verenigen lettertypen, plaatshouders en achtergronden; nieuwe dia's overnemen de gekozen indeling.
 - Themakleuren en -lettertypen volgen het thema.

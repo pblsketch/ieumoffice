@@ -181,7 +181,6 @@ import {
   cloneSlideChartParts,
   isBar3DKind,
   isChartRelType,
-  isChartexKind,
   retargetRelationshipTarget,
   writeChartWorkbook,
   type ChartBlanksAs,
@@ -191,10 +190,27 @@ import {
   type NewChartOptions,
 } from './chart-insert'
 import { hasOfficeStyle } from './chart-office-style'
+import {
+  chartTextPartsOf,
+  chartTextSizes,
+  withChartTextSizes,
+  type ChartTextSizes,
+} from './chart-text-size'
+export {
+  CHART_TEXT_PARTS,
+  MAX_CHART_TEXT_PT,
+  MIN_CHART_TEXT_PT,
+  chartTextPartsOf,
+  chartTextSizes,
+  withChartTextSizes,
+  type ChartTextPart,
+  type ChartTextSizes,
+} from './chart-text-size'
 export {
   chartLabelSpec,
   comboSubKind,
   isAreaColumnCombo,
+  isChartexKind,
   lineSubKind,
   scatterSubKind,
 } from './chart-subkind'
@@ -203,6 +219,7 @@ import {
   chartLabelSpec,
   comboSubKind,
   isAreaColumnCombo,
+  isChartexKind,
   lineSubKind,
   scatterSubKind,
 } from './chart-subkind'
@@ -631,7 +648,6 @@ export {
 export {
   addChart,
   buildChartSpaceXml,
-  isChartexKind,
   writeChartWorkbook,
   type ChartLabelSpec,
   type NewChartKind,
@@ -4591,6 +4607,9 @@ export function editChartElement(
     seriesColors?: Record<number, string>
     /** 3-D columns and bars: the solid one series is drawn as, by data row */
     seriesShapes?: Record<number, ChartBarShape>
+    /** Text sizes by part. Given alone they are written into the chart part as it is, which a
+     *  chart from another program can take too */
+    textSizes?: ChartTextSizes
   },
   groupId?: string,
 ): boolean {
@@ -4599,9 +4618,21 @@ export function editChartElement(
   const found = findChart(slide, elementId, groupId)
   if (!found) return false
   const chartEl = found.el
+  const { archive } = opened
+  const { textSizes } = patch
+  if (textSizes && Object.keys(patch).length === 1) {
+    const shown = chartTextPartsOf(chartEl.chart)
+    if (!shown.some((part) => textSizes[part] !== undefined)) return false
+    if (/\/chartEx\d+\.xml$/.test(chartPartPath(opened, slide, found.xml) ?? '')) return false
+    const path = ensureOwnedChartPart(opened, slide, found)
+    const xml = path && archive.readText(path)
+    if (!xml) return false
+    archive.entries.set(path, Buffer.from(withChartTextSizes(xml, textSizes), 'utf8'))
+    slide.structureDirty = true
+    return true
+  }
   if (chartEl.descr !== 'aislides-chart') return false // only charts created by this app are editable
 
-  const { archive } = opened
   const chartPath = ensureOwnedChartPart(opened, slide, found)
   if (!chartPath) return false
 
@@ -4842,7 +4873,11 @@ export function editChartElement(
     ...(dataLabelFormat ? { dataLabelFormat } : {}),
   }
   const workbookRId = writeChartWorkbook(opened, chartPath, opts)
-  archive.entries.set(chartPath, Buffer.from(buildChartSpaceXml(opts, workbookRId), 'utf8'))
+  const rebuilt = withChartTextSizes(buildChartSpaceXml(opts, workbookRId), {
+    ...chartTextSizes(existing),
+    ...textSizes,
+  })
+  archive.entries.set(chartPath, Buffer.from(rebuilt, 'utf8'))
   slide.structureDirty = true
   return true
 }

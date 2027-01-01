@@ -63,7 +63,7 @@ Le menu dépend de l’endroit du clic droit:
 ## Contenu
 
 - Zones de texte, formes (remplissage/contour/ombre), images (rogner/remplacer), tableaux, graphiques (colonnes/barres/lignes/secteurs…, données modifiables).
-- Onglet **Création de graphique** : apparaît quand un graphique est sélectionné. **Disposition rapide** dispose en une fois le titre, la légende et les étiquettes, et **Modifier le type de graphique** change de type. Dans le graphique sélectionné, un clic sur une barre ou une ligne choisit sa série, un second clic ce seul élément, auquel vous pouvez donner sa propre couleur.
+- Onglet **Création de graphique** : apparaît quand un graphique est sélectionné. **Disposition rapide** dispose en une fois le titre, la légende et les étiquettes, et **Modifier le type de graphique** change de type. Dans le graphique sélectionné, un clic sur une barre ou une ligne choisit sa série, un second clic ce seul élément, auquel vous pouvez donner sa propre couleur. **Taille de police** règle la taille du texte du titre, des axes, de la légende et des étiquettes, séparément ou tous ensemble.
 - Onglet **Création SmartArt** : apparaît quand un graphique SmartArt est sélectionné. Ajoutez ou déplacez des éléments, changez la disposition, les couleurs et le style. Double-cliquez sur un élément pour modifier son texte sur place, ou ouvrez **Volet Texte** pour le modifier en liste. Sélectionnez une zone de texte et choisissez **Convertir en SmartArt** dans l’onglet Accueil pour transformer sa liste en SmartArt.
 - Masques et dispositions: unifier polices, espaces réservés et arrière-plans; les nouvelles diapositives héritent de la disposition choisie.
 - Les couleurs et polices du thème suivent le thème.

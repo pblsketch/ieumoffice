@@ -63,7 +63,7 @@ El menú depende de dónde haga clic derecho:
 ## Contenido
 
 - Cuadros de texto, formas (relleno/contorno/sombra), imágenes (recortar/reemplazar), tablas, gráficos (columnas/barras/líneas/circulos, …, con datos editables).
-- Pestaña **Diseño de gráfico**: aparece al seleccionar un gráfico. **Diseño rápido** coloca de una vez el título, la leyenda y las etiquetas, y **Cambiar tipo de gráfico** cambia el tipo. En el gráfico seleccionado, un clic en una barra o línea elige su serie y otro clic solo ese elemento, al que puede dar su propio color.
+- Pestaña **Diseño de gráfico**: aparece al seleccionar un gráfico. **Diseño rápido** coloca de una vez el título, la leyenda y las etiquetas, y **Cambiar tipo de gráfico** cambia el tipo. En el gráfico seleccionado, un clic en una barra o línea elige su serie y otro clic solo ese elemento, al que puede dar su propio color. **Tamaño de fuente** fija el tamaño del texto del título, los ejes, la leyenda y las etiquetas, uno a uno o todos a la vez.
 - Pestaña **Diseño de SmartArt**: aparece al seleccionar un gráfico SmartArt. Agregue o mueva elementos y cambie el diseño, los colores y el estilo. Haga doble clic en un elemento para editar su texto ahí mismo, o abra **Panel de texto** para editarlo como lista. Seleccione un cuadro de texto y elija **Convertir a SmartArt** en la pestaña Inicio para convertir su lista en SmartArt.
 - Patrones y diseños: unifican fuentes, marcadores de posición y fondos; las diapositivas nuevas heredan el diseño elegido.
 - Los colores y las fuentes del tema siguen al tema.

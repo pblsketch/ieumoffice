@@ -93,6 +93,11 @@ import {
   type PreparedInfographic,
 } from './infographic-writes'
 import { nodeIds } from './infographic-evidence'
+import {
+  CHART_TEXT_PARTS,
+  MAX_CHART_TEXT_PT,
+  MIN_CHART_TEXT_PT,
+} from '@genoffice/pptx-engine/chart-text-size'
 import { INFOGRAPHIC_KINDS } from '@genoffice/pipelines/infographics'
 import type { SlidesAiFontRoles } from '@genoffice/ui/slides-ai-fonts'
 
@@ -926,6 +931,13 @@ const TOOLS: AgentToolDef[] = [
         },
         dataLabels: { type: 'boolean', description: 'Data labels toggle (optional)' },
         gridlines: { type: 'boolean', description: 'Value-axis gridlines toggle (optional)' },
+        textSizes: {
+          type: 'object',
+          properties: Object.fromEntries(
+            CHART_TEXT_PARTS.map((part) => [part, { type: 'number' }]),
+          ),
+          description: `Text sizes in points, ${MIN_CHART_TEXT_PT}-${MAX_CHART_TEXT_PT} (optional); pass only the parts to change, and only parts the chart shows`,
+        },
         switchRowCol: {
           type: 'boolean',
           description: 'Switch rows/columns: categories ↔ series (optional)',
@@ -3753,6 +3765,28 @@ async function executeTool(
       if (typeof call.input.dataLabels === 'boolean') op.dataLabels = call.input.dataLabels
       if (typeof call.input.gridlines === 'boolean') op.gridlines = call.input.gridlines
       if (call.input.switchRowCol === true) op.switchRowCol = true
+      if (call.input.textSizes != null) {
+        const sizes = call.input.textSizes as Record<string, unknown>
+        const shown = node?.type === 'chart' ? node.styleInfo?.textSizes : undefined
+        if (!shown)
+          return fail(t('aiFailChartEdit'), 'The text sizes of this kind of chart cannot be set')
+        const given = Object.entries(sizes)
+        const bad = given.filter(
+          ([part, pt]) =>
+            !(CHART_TEXT_PARTS as readonly string[]).includes(part) ||
+            typeof pt !== 'number' ||
+            !(pt >= MIN_CHART_TEXT_PT && pt <= MAX_CHART_TEXT_PT),
+        )
+        // a part this same call brings in (a title, an axis title, labels) is not shown yet
+        const alone = Object.keys(op).every((key) => key === 'slideIndex' || key === 'sourceId')
+        const absent = alone ? given.filter(([part]) => !(part in shown)) : []
+        if (!given.length || bad.length || absent.length)
+          return fail(
+            t('aiFailChartEdit'),
+            `textSizes takes ${MIN_CHART_TEXT_PT}-${MAX_CHART_TEXT_PT} points for the parts this chart shows. Now: ${JSON.stringify(shown)}. Nothing was changed.`,
+          )
+        op.textSizes = sizes
+      }
       const updated = await window.slidesApi.editChart(op)
       if (!updated)
         return fail(

@@ -36,6 +36,10 @@ const workspaceAlias = {
     here,
     '../../packages/pptx-engine/src/chart-subkind.ts',
   ),
+  '@genoffice/pptx-engine/chart-text-size': resolve(
+    here,
+    '../../packages/pptx-engine/src/chart-text-size.ts',
+  ),
   '@genoffice/pptx-engine/preset-shape': resolve(
     here,
     '../../packages/pptx-engine/src/preset-shape.ts',

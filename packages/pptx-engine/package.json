@@ -25,6 +25,7 @@
     "./anim-behaviors": "./src/anim-behaviors.ts",
     "./background-promote": "./src/background-promote.ts",
     "./chart-subkind": "./src/chart-subkind.ts",
+    "./chart-text-size": "./src/chart-text-size.ts",
     "./pattern-presets": "./src/pattern-presets.ts",
     "./preset-shape": "./src/preset-shape.ts",
     "./preset-shapes": "./src/preset-shapes.ts",

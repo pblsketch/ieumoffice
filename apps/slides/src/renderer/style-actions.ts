@@ -417,20 +417,24 @@ export async function onEditChart(
   op: Omit<EditChartOp, 'slideIndex' | 'sourceId'>,
 ): Promise<string | null> {
   if (!ctx.selectedNode || ctx.selectedNode.type !== 'chart') return null
-  const groupId = ctx.groupIdOf(ctx.selectedNode.sourceId)
+  const edited = ctx.selectedNode.sourceId
+  const groupId = ctx.groupIdOf(edited)
   const result = await window.slidesApi.editChart({
     ...op,
     slideIndex: ctx.current,
-    sourceId: ctx.selectedNode.sourceId,
+    sourceId: edited,
     ...(groupId ? { groupId } : {}),
   })
   if (!result) return null
   ctx.applySlide(ctx.current, result.slide)
   // Element ids change after reparse: re-select so the "Chart Design" tab doesn't jump away;
-  // a chart in a group stays the selected member of it
-  if (result.groupId) ctx.setEnteredGroupId(result.groupId)
-  if (result.sourceId) ctx.setSelectedIds([result.sourceId])
-  return result.sourceId
+  // a chart in a group stays the selected member of it. What was selected meanwhile stays: the
+  // press that leaves a field of the ribbon, and so makes the edit, can be one on another object
+  const { sourceId } = result
+  if (result.groupId) ctx.setEnteredGroupId((entered) => entered && result.groupId!)
+  if (sourceId)
+    ctx.setSelectedIds((ids) => (ids.includes(edited) || ids.includes(sourceId) ? [sourceId] : ids))
+  return sourceId
 }
 
 /** Open the chart data edit dialog */

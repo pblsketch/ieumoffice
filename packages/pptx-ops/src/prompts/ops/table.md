@@ -272,3 +272,6 @@ Common mistakes
 Changes a chart's type, data, colors or elements. The `edit_chart` tool exposes
 this with a validated schema. With `group`, `target.el` is a chart member of
 that group, at any depth; it is edited where it is and stays in the group.
+`patch.textSizes` maps parts of the chart's text (`title`, `catAxisTitle`,
+`valAxisTitle`, `catAxis`, `valAxis`, `legend`, `dataLabels`, `dataTable`) to points;
+alone it changes only those sizes and does not rebuild the chart.
