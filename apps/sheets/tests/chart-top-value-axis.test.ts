@@ -42,7 +42,9 @@ describe('horizontal bar chart value axis side (c:valAx/c:axPos)', () => {
     expect(Math.max(...ticks)).toBeLessThan(Math.min(...bars))
     expect(markup).not.toContain('y="298"')
     // The value title rides above the ticks instead of the bottom edge.
-    expect(markup).toMatch(/y="12" text-anchor="middle" class="axis-title">Days per patient</)
+    expect(markup).toMatch(
+      /y="12" text-anchor="middle" class="axis-title axis-title-val">Days per patient</,
+    )
     expect(markup).not.toContain('y="317"')
     expect(markup).toContain('Okanogan')
   })

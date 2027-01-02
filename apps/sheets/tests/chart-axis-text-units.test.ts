@@ -50,16 +50,11 @@ describe('chart text sizing in points', () => {
   })
 
   it('moves the bottom axis title below two-line ticks only when they would meet', () => {
-    expect(bottomAxisLayout(false, true, false, 12, 13.3)).toEqual({
-      bottomY: 317,
-      viewBoxHeight: 320,
-    })
-    expect(bottomAxisLayout(true, false, false, 17, 19)).toEqual({
-      bottomY: 317,
-      viewBoxHeight: 320,
-    })
+    const usual = { bottomY: 317, viewBoxHeight: 320 }
+    expect(bottomAxisLayout(false, true, false, 12, 13.3)).toEqual({ tickY: 298, ...usual })
+    expect(bottomAxisLayout(true, false, false, 17, 19)).toMatchObject(usual)
     // 9pt ticks at scale 1 still clear the title.
-    expect(bottomAxisLayout(true, true, false, 9, 10)).toEqual({ bottomY: 317, viewBoxHeight: 320 })
+    expect(bottomAxisLayout(true, true, false, 9, 10)).toEqual({ tickY: 292, ...usual })
     const shifted = bottomAxisLayout(true, true, false, 17, 19)
     expect(shifted.bottomY).toBeGreaterThan(317)
     expect(shifted.viewBoxHeight).toBeGreaterThanOrEqual(Math.ceil(shifted.bottomY + 4))
@@ -75,7 +70,9 @@ describe('chart text sizing in points', () => {
     expect(style['--chart-cat-pt']).toBe(9)
     expect(style['--chart-cat-color']).toBe('#BFBFBF')
     expect(style['--chart-val-pt']).toBe(11)
-    expect(style['--chart-title-pt']).toBe(10)
+    expect(style['--chart-val-title-pt']).toBe(10)
+    // a title that names no size keeps Excel's own, whatever the other one says
+    expect(style['--chart-cat-title-pt']).toBeUndefined()
   })
 })
 

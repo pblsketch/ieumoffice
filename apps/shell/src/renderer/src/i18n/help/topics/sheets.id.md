@@ -26,7 +26,7 @@ Sheets adalah editor spreadsheet; perhitungan dijalankan di proses mesin Rust te
   - Kedua tombol proteksi langsung berlaku — tidak ada dialog untuk dibatalkan, hanya catatan di bilah status bahwa perubahan itu akan ditulis saat disimpan.
   - **Izinkan Edit Rentang** menandai sel yang tetap dapat disunting sementara sisa lembar terkunci.
 - **Tampilan**: tombol garis kisi, **Bilah Rumus**, judul, dan penyorotan baris & kolom aktif; zoom; **Normal** dan **Pratinjau Hentian Halaman**. Garis kisi dan judul disimpan bersama lembar; penyorotan adalah preferensi Anda sendiri.
-- **Desain Bagan**: muncul saat bagan dipilih — jenis bagan, gaya dan warna, sunting rentang data.
+- **Desain Bagan**: muncul saat bagan dipilih — jenis bagan, gaya dan warna, sunting rentang data. **Ukuran font** mengatur ukuran teks judul, sumbu, legenda, dan label, satu per satu atau sekaligus.
 
 Tab Data, tombol demi tombol (dari kiri ke kanan pada gambar):
 

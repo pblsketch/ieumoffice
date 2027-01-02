@@ -302,6 +302,17 @@ function buildChartNodeTitled(
   return node
 }
 
+/** The builders of the kinds of the 2014 extension */
+const CHARTEX_BUILDERS: Partial<Record<ChartModel['kind'], typeof buildFunnelNode>> = {
+  funnel: buildFunnelNode,
+  sunburst: buildSunburstNode,
+  treemap: buildTreemapNode,
+  waterfall: buildWaterfallNode,
+  histogram: buildBinnedNode,
+  pareto: buildBinnedNode,
+  boxWhisker: buildBoxWhiskerNode,
+}
+
 const ROT_BAND_MAX_FRAC = 0.4
 // Data-table header cells: line pitch and padding fitted on 2/7/10-line PowerPoint headers
 const DT_HEADER_PITCH_EM = 1.6
@@ -675,6 +686,18 @@ function shiftChartNode(node: ChartRenderNode, dy: number): void {
   if (node.plotRect) node.plotRect.y += dy
 }
 
+/** The same to the right, for the kinds of the 2014 extension: they have no paths and no picks */
+function shiftChartNodeRight(node: ChartRenderNode, dx: number): void {
+  for (const line of [...node.gridLines, ...node.axisLines]) {
+    line.x1 += dx
+    line.x2 += dx
+  }
+  for (const at of [...node.labels, ...node.bars, ...node.markers, ...node.swatches]) at.x += dx
+  for (const p of node.polylines)
+    for (let i = 0; i < p.points.length; i += 2) p.points[i] = p.points[i]! + dx
+  for (const w of node.wedges ?? []) w.cx += dx
+}
+
 function pickRect(
   node: ChartRenderNode,
   row: number,
@@ -803,13 +826,11 @@ function buildChartNodeInner(
   if (model.kind === 'scatter') return buildScatterNode(id, sourceId, model, box, vp, metrics)
   if (model.kind === 'radar') return buildRadarNode(id, sourceId, model, box, vp, metrics)
   if (model.kind === 'surface') return buildSurfaceNode(id, sourceId, model, box, vp, metrics)
-  if (model.kind === 'funnel') return buildFunnelNode(id, sourceId, model, box, vp, metrics)
-  if (model.kind === 'sunburst') return buildSunburstNode(id, sourceId, model, box, vp, metrics)
-  if (model.kind === 'treemap') return buildTreemapNode(id, sourceId, model, box, vp, metrics)
-  if (model.kind === 'waterfall') return buildWaterfallNode(id, sourceId, model, box, vp, metrics)
-  if (model.kind === 'histogram' || model.kind === 'pareto')
-    return buildBinnedNode(id, sourceId, model, box, vp, metrics)
-  if (model.kind === 'boxWhisker') return buildBoxWhiskerNode(id, sourceId, model, box, vp, metrics)
+  const buildChartex = CHARTEX_BUILDERS[model.kind]
+  if (buildChartex)
+    return withChartexLegend(model, box, vp, metrics, (plotBox) =>
+      buildChartex(id, sourceId, model, plotBox, vp, metrics),
+    )
   // 3-D bars in every grouping and direction, 3-D lines and 3-D areas stand on the stage,
   // together where a plot area holds more than one of them; a chart that mixes them with a
   // flat type, or horizontal bars with another type, stays on the flat pipeline
@@ -5064,21 +5085,24 @@ function buildFunnelNode(
   if (maxVal <= 0) return null
   const node = emptyChartNode(id, sourceId, box)
 
-  const labelSizePx = ptToPx(chartTextPt(model), vp.scale) * 0.9
+  const { catPx: labelSizePx, labelPx } = chartexTextPx(model, vp)
   const style: RunStyle = {
     fontFamily: chartFont(model),
     fontSizePx: labelSizePx,
     bold: false,
     italic: false,
   }
-  const measure = (text: string) => metrics.measure(text, style)
+  const measure = (text: string, fontSizePx = labelSizePx) =>
+    metrics.measure(text, { ...style, fontSizePx })
   const color = model.series[0]!.color ?? chartPalette(model)[0]!
   const pad = Math.max(6, Math.min(box.w, box.h) * 0.03)
 
-  const labelW = arrayMax(
-    model.categories.map((c) => measure(c)),
-    0,
-  )
+  const labelW = isAxisBare(model.catAxis)
+    ? 0
+    : arrayMax(
+        model.categories.map((c) => measure(c)),
+        0,
+      )
   const plotX = pad + labelW + labelSizePx
   const plotW = box.w - plotX - pad
   const plotH = box.h - pad * 2
@@ -5089,7 +5113,7 @@ function buildFunnelNode(
   vals.forEach((v, i) => {
     const y = pad + i * slotH + (slotH - barH) / 2
     const cat = model.categories[i] ?? ''
-    if (cat) {
+    if (cat && !isAxisBare(model.catAxis)) {
       node.labels.push({
         text: cat,
         x: pad + labelW - measure(cat),
@@ -5101,6 +5125,16 @@ function buildFunnelNode(
     if (v == null || v <= 0) return
     const w = (plotW * v) / maxVal
     node.bars.push({ x: plotX + (plotW - w) / 2, y, w, h: barH, color })
+    if (model.dataLabels) {
+      const text = fmtNum(v)
+      node.labels.push({
+        text,
+        x: plotX + (plotW - measure(text, labelPx)) / 2,
+        y: y + barH / 2 - labelPx * 0.6,
+        fontSizePx: labelPx,
+        color: '#FFFFFF',
+      })
+    }
   })
   return node
 }
@@ -5157,7 +5191,9 @@ function buildSunburstNode(
   }
   sortRec(root)
 
-  const labelSizePx = ptToPx(chartTextPt(model), vp.scale) * 0.8
+  const labelSizePx = model.dataLabelPt
+    ? ptToPx(model.dataLabelPt, vp.scale)
+    : ptToPx(chartTextPt(model), vp.scale) * 0.8
   const style: RunStyle = {
     fontFamily: chartFont(model),
     fontSizePx: labelSizePx,
@@ -6157,6 +6193,107 @@ const CX_AXIS_TEXT = '#595959'
 const CX_GRID = '#D9D9D9'
 const CX_RULE = '#404040'
 
+/** The sizes the text of a chart of the 2014 extension is drawn at: its own, or nine tenths of
+ *  the chart's text */
+function chartexTextPx(model: ChartModel, vp: Viewport) {
+  const otherPx = ptToPx(chartTextPt(model), vp.scale) * 0.9
+  const px = (pt: number | undefined) => (pt ? ptToPx(pt, vp.scale) : otherPx)
+  return {
+    catPx: px(model.catAxis?.labelSizePt),
+    valPx: px(model.valAxis?.labelSizePt),
+    catTitlePx: px(model.catAxis?.titleSizePt),
+    valTitlePx: px(model.valAxis?.titleSizePt),
+    labelPx: px(model.dataLabelPt),
+    legendPx: px(model.legendPt),
+  }
+}
+
+const isAxisBare = (axis: ChartModel['catAxis']): boolean => !!axis?.hidden || !!axis?.tickLblHidden
+
+/** What a waterfall's legend calls its rises, falls and totals. PowerPoint writes them in its own
+ *  language and not into the file: the app that draws says them in the user's */
+let waterfallWords = (): readonly string[] => ['Increase', 'Decrease', 'Total']
+export function setWaterfallWords(words: () => readonly string[]): void {
+  waterfallWords = words
+}
+
+/** The names and colours the legend of a chart of the 2014 extension lists */
+function chartexLegendEntries(model: ChartModel): Array<{ text: string; color: string }> {
+  const palette = chartPalette(model)
+  const names =
+    model.kind === 'waterfall'
+      ? waterfallWords()
+      : model.sunburst
+        ? [...new Set(model.sunburst.levels.at(-1)?.filter(Boolean))]
+        : model.series.map((s) => s.name ?? '')
+  return names
+    .map((text, i) => ({
+      text,
+      color: model.series[i]?.color ?? palette[i % palette.length]!,
+    }))
+    .filter((entry) => entry.text)
+}
+
+/** The plot of a chart of the 2014 extension with its legend beside it, where the file puts it */
+function withChartexLegend(
+  model: ChartModel,
+  box: PlacedBox,
+  vp: Viewport,
+  metrics: FontMetricsProvider,
+  buildPlot: (box: PlacedBox) => ChartRenderNode | null,
+): ChartRenderNode | null {
+  const side = model.legendPos
+  const entries = side ? chartexLegendEntries(model) : []
+  if (!entries.length) return buildPlot(box)
+  const { legendPx } = chartexTextPx(model, vp)
+  const pad = Math.max(6, Math.min(box.w, box.h) * 0.03)
+  const textWs = entries.map(({ text }) =>
+    metrics.measure(text, {
+      fontFamily: chartFont(model),
+      fontSizePx: legendPx,
+      bold: false,
+      italic: false,
+    }),
+  )
+  const keyW = legendPx * 0.7
+  const itemWs = textWs.map((w) => w + keyW + legendPx * 0.7)
+  const isRow = side === 't' || side === 'b'
+  const band = isRow
+    ? legendBand(textWs, legendPx, box.w - pad * 2, 0, keyW)
+    : { cols: 1, rows: entries.length, h: 0 }
+  const bandW = isRow ? 0 : arrayMax(itemWs, 0) + pad
+  const node = buildPlot({
+    ...box,
+    w: Math.max(10, box.w - bandW),
+    h: Math.max(10, box.h - band.h),
+  })
+  if (!node) return null
+  if (side === 't') shiftChartNode(node, band.h)
+  if (side === 'l') shiftChartNodeRight(node, bandW)
+  node.box = box
+  const sideTop = Math.max(pad, (box.h - entries.length * legendPx * LEGEND_ROW_EM) / 2)
+  entries.forEach(({ text, color }, i) => {
+    const spot = isRow
+      ? legendBandSpot(i, band, itemWs, legendPx, box, pad, side === 't' ? pad * 0.5 : null)
+      : { x: side === 'l' ? pad : box.w - bandW, y: sideTop + i * legendPx * LEGEND_ROW_EM }
+    node.swatches.push({
+      x: spot.x,
+      y: spot.y + legendPx * 0.35,
+      w: legendPx * 0.5,
+      h: legendPx * 0.5,
+      color,
+    })
+    node.labels.push({
+      text,
+      x: spot.x + keyW,
+      y: spot.y,
+      fontSizePx: legendPx,
+      color: CX_AXIS_TEXT,
+    })
+  })
+  return node
+}
+
 /** Value axis on the left, a slot per category along the bottom: the frame the column-like
  *  chartEx kinds share. Returns the plot rectangle and the value → y mapping. */
 function columnFrame(
@@ -6170,34 +6307,49 @@ function columnFrame(
   hi: number,
   rightLabels: string[] = [],
 ) {
-  const sizePx = ptToPx(chartTextPt(model), vp.scale) * 0.9
-  const style: RunStyle = {
-    fontFamily: chartFont(model),
-    fontSizePx: sizePx,
-    bold: false,
-    italic: false,
-  }
-  const measure = (text: string) => metrics.measure(text, style)
+  const { catPx, valPx, catTitlePx, valTitlePx } = chartexTextPx(model, vp)
+  const measure = (text: string, fontSizePx = catPx) =>
+    metrics.measure(text, {
+      fontFamily: chartFont(model),
+      fontSizePx,
+      bold: false,
+      italic: false,
+    })
+  const isCatBare = isAxisBare(model.catAxis)
+  const isValBare = isAxisBare(model.valAxis)
+  const catTitle = model.catAxis?.hidden ? undefined : model.catAxis?.title
+  const valTitle = model.valAxis?.hidden ? undefined : model.valAxis?.title
+  const catTitleH = catTitle ? catTitlePx * 1.5 : 0
+  const valTitleW = valTitle ? valTitlePx * 1.5 : 0
   const pad = Math.max(6, Math.min(box.w, box.h) * 0.03)
   const { min, max, ticks } = ppTicks(Math.min(lo, 0), Math.max(hi, 0), true, true)
-  const tickText = ticks.map(fmtNum)
-  const leftW = arrayMax(tickText.map(measure), 0) + sizePx * 0.5
-  const rightW = rightLabels.length ? arrayMax(rightLabels.map(measure), 0) + sizePx * 0.5 : 0
+  const tickText = isValBare ? [] : ticks.map(fmtNum)
+  const widest = (texts: string[]) =>
+    texts.length
+      ? arrayMax(
+          texts.map((text) => measure(text, valPx)),
+          0,
+        ) +
+        valPx * 0.5
+      : 0
+  const leftW = widest(tickText)
+  const rightW = widest(rightLabels)
   const plot = {
-    x: pad + leftW,
-    y: pad + sizePx * 0.6,
-    w: Math.max(1, box.w - pad * 2 - leftW - rightW),
-    h: Math.max(1, box.h - pad * 2 - sizePx * 2.2),
+    x: pad + valTitleW + leftW,
+    y: pad + valPx * 0.6,
+    w: Math.max(1, box.w - pad * 2 - valTitleW - leftW - rightW),
+    h: Math.max(1, box.h - pad * 2 - valPx * 0.6 - (isCatBare ? 0 : catPx * 1.6) - catTitleH),
   }
   const y = (v: number) => plot.y + plot.h * (1 - (v - min) / (max - min || 1))
   ticks.forEach((t, i) => {
     const ty = y(t)
     node.gridLines.push({ x1: plot.x, y1: ty, x2: plot.x + plot.w, y2: ty, color: CX_GRID })
+    if (isValBare) return
     node.labels.push({
       text: tickText[i]!,
-      x: plot.x - sizePx * 0.5 - measure(tickText[i]!),
-      y: ty - sizePx * 0.6,
-      fontSizePx: sizePx,
+      x: plot.x - valPx * 0.5 - measure(tickText[i]!, valPx),
+      y: ty - valPx * 0.6,
+      fontSizePx: valPx,
       color: CX_AXIS_TEXT,
     })
   })
@@ -6205,9 +6357,9 @@ function columnFrame(
     const ty = plot.y + plot.h * (1 - i / Math.max(1, rightLabels.length - 1))
     node.labels.push({
       text,
-      x: plot.x + plot.w + sizePx * 0.5,
-      y: ty - sizePx * 0.6,
-      fontSizePx: sizePx,
+      x: plot.x + plot.w + valPx * 0.5,
+      y: ty - valPx * 0.6,
+      fontSizePx: valPx,
       color: CX_AXIS_TEXT,
     })
   })
@@ -6221,17 +6373,34 @@ function columnFrame(
   })
   const slotW = plot.w / Math.max(1, cats.length)
   cats.forEach((cat, i) => {
-    if (!cat) return
+    if (!cat || isCatBare) return
     const text = truncateToWidth(cat, slotW - 2, measure)
     node.labels.push({
       text,
       x: plot.x + slotW * (i + 0.5) - measure(text) / 2,
-      y: plot.y + plot.h + sizePx * 0.5,
-      fontSizePx: sizePx,
+      y: plot.y + plot.h + catPx * 0.5,
+      fontSizePx: catPx,
       color: CX_AXIS_TEXT,
     })
   })
-  return { plot, y, slotW, sizePx, measure }
+  if (catTitle)
+    node.labels.push({
+      text: catTitle,
+      x: plot.x + (plot.w - measure(catTitle, catTitlePx)) / 2,
+      y: box.h - pad - catTitlePx * 1.2,
+      fontSizePx: catTitlePx,
+      color: CX_AXIS_TEXT,
+    })
+  if (valTitle)
+    node.labels.push({
+      text: valTitle,
+      x: pad,
+      y: plot.y + (plot.h + measure(valTitle, valTitlePx)) / 2,
+      fontSizePx: valTitlePx,
+      color: CX_AXIS_TEXT,
+      rotationDeg: -90,
+    })
+  return { plot, y, slotW, sizePx: catPx, measure }
 }
 
 /** Width of a column in a slot for a gap given in percent of the column width */
@@ -6274,11 +6443,12 @@ function buildWaterfallNode(
     }
     if (model.dataLabels) {
       const text = fmtNum(s.v)
+      const { labelPx } = chartexTextPx(model, vp)
       node.labels.push({
         text,
-        x: x + w / 2 - f.measure(text) / 2,
-        y: s.v < 0 && !s.total ? top + h + f.sizePx * 0.1 : top - f.sizePx * 1.3,
-        fontSizePx: f.sizePx,
+        x: x + (w - f.measure(text, labelPx)) / 2,
+        y: s.v < 0 && !s.total ? top + h + labelPx * 0.1 : top - labelPx * 1.3,
+        fontSizePx: labelPx,
         color: CX_AXIS_TEXT,
       })
     }
@@ -6563,7 +6733,7 @@ function buildTreemapNode(
   const tm = model.sunburst
   if (!tm) return null
   const node = emptyChartNode(id, sourceId, box)
-  const sizePx = ptToPx(chartTextPt(model), vp.scale) * 0.9
+  const { labelPx: sizePx } = chartexTextPx(model, vp)
   const style: RunStyle = {
     fontFamily: chartFont(model),
     fontSizePx: sizePx,

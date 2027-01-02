@@ -37,6 +37,9 @@ import {
   CHAR_EM,
   axisSideReservePt,
   bottomAxisLayout,
+  glyphCount,
+  settledBottomAxis,
+  valueTicksBelow,
   chartAreaInk,
   chartTextStyle,
   chartTextUnit,
@@ -2469,7 +2472,7 @@ export function ChartVisual({
         <figcaption
           className={selectedEl?.kind === 'title' ? 'chart-el-selected' : undefined}
           style={{
-            ...(chart.titleStyle?.size ? { fontSize: `${chart.titleStyle.size}pt` } : {}),
+            ...htmlTextSize(chart.titleStyle, textBox),
             ...(chart.titleStyle?.bold === false ? { fontWeight: 400 } : {}),
             ...(chart.titleStyle?.color ? { color: chart.titleStyle.color } : {}),
           }}
@@ -2495,6 +2498,8 @@ export function ChartVisual({
             dataLabelPosition={chart.dataLabelPosition}
             dataLabelFormat={chart.dataLabelFormat}
             dataLabelStyle={chart.dataLabelStyle}
+            textBox={textBox}
+            legendStyle={chart.legendStyle}
             holeSizePct={chart.holeSizePct}
             categoryFormat={categoryFormat}
             onElement={selectElement}
@@ -2602,6 +2607,7 @@ export function ChartVisual({
               lineSwatches={legendUsesLineSwatches(types)}
               lineSwatchIndices={isCombo ? comboLineIdx : undefined}
               selected={selectedEl?.kind === 'legend'}
+              textStyle={htmlTextSize(chart.legendStyle, textBox)}
               onSelect={
                 selectElement
                   ? (event) => {
@@ -2831,6 +2837,7 @@ function AxisTitleTexts({
   bottomUnits,
   titleFont = 10,
   labelFont = 9,
+  isSideways = false,
 }: {
   readonly bottom?: string | null | undefined
   readonly left?: string | null | undefined
@@ -2846,7 +2853,11 @@ function AxisTitleTexts({
   readonly bottomUnits?: string | undefined
   readonly titleFont?: number
   readonly labelFont?: number
+  /// Horizontal bars: the category title stands at the left.
+  readonly isSideways?: boolean
 }): React.JSX.Element {
+  const classOf = (isCategory: boolean) =>
+    `axis-title ${isCategory ? 'axis-title-cat' : 'axis-title-val'}`
   // Rotated text hangs left of its baseline by the ascent; the unit label
   // column follows the title column.
   const leftX = leftEdge + 2 + 0.9 * titleFont
@@ -2856,7 +2867,7 @@ function AxisTitleTexts({
   return (
     <g>
       {bottom ? (
-        <text x="320" y={bottomY} textAnchor="middle" className="axis-title">
+        <text x="320" y={bottomY} textAnchor="middle" className={classOf(!isSideways)}>
           {truncateLabel(bottom, 60)}
         </text>
       ) : null}
@@ -2871,7 +2882,7 @@ function AxisTitleTexts({
           y="155"
           transform={`rotate(-90 ${leftX} 155)`}
           textAnchor="middle"
-          className="axis-title"
+          className={classOf(isSideways)}
         >
           {truncateLabel(left, 40)}
         </text>
@@ -3194,19 +3205,25 @@ function SeriesLegend({
   seriesList,
   selected,
   onSelect,
+  textStyle,
   lineSwatches = false,
   lineSwatchIndices,
 }: {
   readonly seriesList: readonly ChartSeries[]
   readonly selected?: boolean | undefined
   readonly onSelect?: ((event: React.MouseEvent) => void) | undefined
+  readonly textStyle?: React.CSSProperties | undefined
   /// Line-family charts: swatches mirror the drawn stroke color.
   readonly lineSwatches?: boolean | undefined
   /// Combo charts: the series drawn as lines.
   readonly lineSwatchIndices?: ReadonlySet<number> | undefined
 }): React.JSX.Element {
   return (
-    <div className={`chart-legend${selected ? ' chart-el-selected' : ''}`} onClick={onSelect}>
+    <div
+      className={`chart-legend${selected ? ' chart-el-selected' : ''}`}
+      style={textStyle}
+      onClick={onSelect}
+    >
       {seriesList.slice(0, 8).map((series, index) => (
         <span key={`${series.name}-${index}`}>
           <i
@@ -3404,18 +3421,44 @@ export function BarChart({
       categoryHidden ? undefined : primary.categoryGroups,
       pointCount,
     )
-    const unit = chartTextUnit(textBox, 600, 320)
+    const valueTitlePt = valueAxis?.titleSize ?? AXIS_TITLE_PT
+    const valuePt = valueAxis?.labelSize ?? AXIS_LABEL_PT
+    // The value scale sits along the bottom unless c:axPos puts it on top
+    // (Excel's placement for maxMin categories crossing at autoZero); the
+    // tick gutter and the value title move with it.
+    const valueAxisTop = valueAxis?.position === 't'
+    const plotTopAt = (unit: number): number =>
+      !valueAxisTop
+        ? 12
+        : axisTitles?.value
+          ? Math.max(40, (1.2 * valueTitlePt + 1.1 * valuePt) * unit + 6)
+          : Math.max(26, 1.1 * valuePt * unit + 6)
+    const below = settledBottomAxis(
+      (height) => chartTextUnit(textBox, 600, height),
+      (unit) => {
+        const floor = plotTopAt(unit) + 274
+        return valueAxisTop
+          ? { tickY: 0, bottomY: 0, viewBoxHeight: Math.max(320, Math.ceil(floor + 6)) }
+          : valueTicksBelow(floor, Boolean(axisTitles?.value), valuePt * unit, valueTitlePt * unit)
+      },
+    )
+    const unit = chartTextUnit(textBox, 600, below.viewBoxHeight)
     const catFont = (categoryAxis?.labelSize ?? AXIS_LABEL_PT) * unit
+    const catTitleFont = (categoryAxis?.titleSize ?? AXIS_TITLE_PT) * unit
     const charUnits = CHAR_EM * catFont
     // Excel gives the category labels the width they need up to about a
     // third of the chart, wrapping to two lines past that; the plot takes
     // the rest. A rotated category title and the outer tier column (62
     // units) sit left of the labels.
-    const labelLeft = (axisTitles?.category ? 26 : 6) + (rowGroups.length > 0 ? 62 : 0)
+    const labelLeft =
+      (axisTitles?.category ? Math.max(26, 1.2 * catTitleFont + 6) : 6) +
+      (rowGroups.length > 0 ? 62 : 0)
     const widest = categoryHidden
       ? 0
-      : Math.max(0, ...Array.from({ length: pointCount }, (_, i) => categories[i]?.length ?? 0)) *
-        charUnits
+      : Math.max(
+          0,
+          ...Array.from({ length: pointCount }, (_, i) => glyphCount(categories[i] ?? '')),
+        ) * charUnits
     const labelWidth = Math.min(200, Math.max(30, widest + 2))
     const labelRight = labelLeft + labelWidth
     const plotLeft = labelRight + 10
@@ -3433,11 +3476,7 @@ export function BarChart({
       valueAxis?.displayUnit ? tick / valueAxis.displayUnit : tick
     const textStyle = chartTextStyle(unit, categoryAxis, valueAxis)
     const barHeight = barThickness(3, rowHeight, isStacked ? 1 : seriesList.length, gap)
-    // The value scale sits along the bottom unless c:axPos puts it on top
-    // (Excel's placement for maxMin categories crossing at autoZero); the
-    // tick gutter and the value title move with it.
-    const valueAxisTop = valueAxis?.position === 't'
-    const plotTop = valueAxisTop ? (axisTitles?.value ? 40 : 26) : 12
+    const plotTop = plotTopAt(unit)
     const plotBottom = plotTop + 274
     const rowsTop = plotTop + 2
     // Excel draws bar-chart categories bottom-up and series 0 nearest the
@@ -3488,7 +3527,12 @@ export function BarChart({
       )
     }
     return (
-      <svg className="chart-svg" viewBox="0 0 600 320" role="img" style={textStyle}>
+      <svg
+        className="chart-svg"
+        viewBox={`0 0 600 ${below.viewBoxHeight}`}
+        role="img"
+        style={textStyle}
+      >
         {plotAreaFill && (
           <rect x={plotLeft} y={plotTop} width={548 - plotLeft} height="274" fill={plotAreaFill} />
         )}
@@ -3507,7 +3551,7 @@ export function BarChart({
             {valueAxis?.hidden !== true && (
               <text
                 x={plotX(tick)}
-                y={valueAxisTop ? plotTop - 6 : plotBottom + 12}
+                y={valueAxisTop ? plotTop - 6 : below.tickY}
                 textAnchor="middle"
                 className="axis-label"
               >
@@ -3618,9 +3662,10 @@ export function BarChart({
         <AxisTitleTexts
           bottom={axisTitles?.value}
           left={axisTitles?.category}
-          bottomY={valueAxisTop ? 12 : 317}
+          bottomY={valueAxisTop ? Math.max(12, 0.9 * valueTitlePt * unit) : below.bottomY}
           bottomUnits={valueAxis?.displayUnitLabel}
-          titleFont={(categoryAxis?.titleSize ?? AXIS_TITLE_PT) * unit}
+          titleFont={catTitleFont}
+          isSideways
         />
       </svg>
     )
@@ -3697,12 +3742,16 @@ export function BarChart({
       ),
     )
   const catPt = categoryAxis?.labelSize ?? AXIS_LABEL_PT
-  const bottom = bottomAxisLayout(
-    categoryTicksWrap(categories, pointCount, columnWidth, CHAR_EM * catPt * layoutFor(320).unit),
-    Boolean(axisTitles?.category),
-    shiftBottomTitle,
-    catPt * layoutFor(320).unit,
-    (categoryAxis?.titleSize ?? AXIS_TITLE_PT) * layoutFor(320).unit,
+  const bottom = settledBottomAxis(
+    (height) => layoutFor(height).unit,
+    (unit) =>
+      bottomAxisLayout(
+        categoryTicksWrap(categories, pointCount, columnWidth, CHAR_EM * catPt * unit),
+        Boolean(axisTitles?.category),
+        shiftBottomTitle,
+        catPt * unit,
+        (categoryAxis?.titleSize ?? AXIS_TITLE_PT) * unit,
+      ),
   )
   const viewBoxHeight = bottom.viewBoxHeight
   const { unit, extra } = layoutFor(viewBoxHeight)
@@ -3800,6 +3849,7 @@ export function BarChart({
                 stride={tickStride}
                 index={index}
                 fontUnits={catFont}
+                lineY={bottom.tickY}
                 onClick={selectCategoryAxis}
               />
             )}
@@ -4138,6 +4188,15 @@ function labelTextStyle(style: ChartMetadata['dataLabelStyle']): React.CSSProper
   }
 }
 
+/// The title and the legend stand outside the SVG: points at the sheet's zoom.
+function htmlTextSize(
+  style: ChartMetadata['legendStyle'],
+  box: ChartTextBox | undefined,
+): React.CSSProperties | undefined {
+  if (!style?.size) return undefined
+  return { fontSize: `${Number((style.size * (box?.zoom ?? 1)).toFixed(2))}pt` }
+}
+
 function formatLabelValue(
   value: number,
   formatCode: string | undefined,
@@ -4216,7 +4275,7 @@ export function categoryTickStride(
       slotWidth,
       charUnits,
     )) {
-      widest = Math.max(widest, Math.min(line.length, 16) * charUnits)
+      widest = Math.max(widest, Math.min(glyphCount(line), 16) * charUnits)
     }
   }
   return Math.max(1, Math.ceil((widest + 2) / slotWidth))
@@ -4248,6 +4307,7 @@ function CategoryTick({
   stride,
   index,
   fontUnits = 10,
+  lineY,
   onClick,
 }: {
   readonly x: number
@@ -4257,17 +4317,17 @@ function CategoryTick({
   readonly index: number
   /// Tick font size in viewBox units (glyph budget and line pitch).
   readonly fontUnits?: number
+  /// Baseline of the (first) line, from bottomAxisLayout.
+  readonly lineY: number
   readonly onClick?: ((event: React.MouseEvent) => void) | undefined
 }): React.JSX.Element | null {
   if (index % stride !== 0) return null
   const charUnits = CHAR_EM * fontUnits
   const budget = Math.max(5, Math.min(16, Math.floor((slotWidth * stride) / charUnits)))
   const lines = categoryTickLines(label, slotWidth * stride, charUnits)
-  // Two-line ticks start higher; the plot floor is 280, so line one at 292
-  // stays below the bars. bottomAxisLayout moves the axis title down when
-  // the second line would reach it.
+  // Every label of the axis starts on one line, as Excel aligns them.
   return (
-    <text x={x} y={lines.length === 1 ? 298 : 292} textAnchor="middle" onClick={onClick}>
+    <text x={x} y={lineY} textAnchor="middle" onClick={onClick}>
       {lines.length === 1 ? (
         truncateLabel(lines[0] ?? '', budget)
       ) : (
@@ -4530,17 +4590,16 @@ export function LineChart({
     )
   const catPt = categoryAxis?.labelSize ?? AXIS_LABEL_PT
   const slotWidth = 500 / Math.max(1, count)
-  const bottom = bottomAxisLayout(
-    categoryTicksWrap(
-      categories,
-      primary.values.length,
-      slotWidth,
-      CHAR_EM * catPt * layoutFor(320).unit,
-    ),
-    Boolean(axisTitles?.category),
-    shiftBottomTitle,
-    catPt * layoutFor(320).unit,
-    (categoryAxis?.titleSize ?? AXIS_TITLE_PT) * layoutFor(320).unit,
+  const bottom = settledBottomAxis(
+    (height) => layoutFor(height).unit,
+    (unit) =>
+      bottomAxisLayout(
+        categoryTicksWrap(categories, primary.values.length, slotWidth, CHAR_EM * catPt * unit),
+        Boolean(axisTitles?.category),
+        shiftBottomTitle,
+        catPt * unit,
+        (categoryAxis?.titleSize ?? AXIS_TITLE_PT) * unit,
+      ),
   )
   const viewBoxHeight = bottom.viewBoxHeight
   const { unit, extra } = layoutFor(viewBoxHeight)
@@ -4693,6 +4752,7 @@ export function LineChart({
             stride={tickStride}
             index={index}
             fontUnits={catFont}
+            lineY={bottom.tickY}
             onClick={
               onElement
                 ? (event) => {
@@ -4843,17 +4903,16 @@ function AreaChart({
     )
   const catPt = categoryAxis?.labelSize ?? AXIS_LABEL_PT
   const slotWidth = 500 / Math.max(1, count)
-  const bottom = bottomAxisLayout(
-    categoryTicksWrap(
-      categories,
-      primary.values.length,
-      slotWidth,
-      CHAR_EM * catPt * layoutFor(320).unit,
-    ),
-    Boolean(axisTitles?.category),
-    false,
-    catPt * layoutFor(320).unit,
-    (categoryAxis?.titleSize ?? AXIS_TITLE_PT) * layoutFor(320).unit,
+  const bottom = settledBottomAxis(
+    (height) => layoutFor(height).unit,
+    (unit) =>
+      bottomAxisLayout(
+        categoryTicksWrap(categories, primary.values.length, slotWidth, CHAR_EM * catPt * unit),
+        Boolean(axisTitles?.category),
+        false,
+        catPt * unit,
+        (categoryAxis?.titleSize ?? AXIS_TITLE_PT) * unit,
+      ),
   )
   const { unit, extra } = layoutFor(bottom.viewBoxHeight)
   const catFont = catPt * unit
@@ -4983,6 +5042,7 @@ function AreaChart({
             stride={tickStride}
             index={index}
             fontUnits={catFont}
+            lineY={bottom.tickY}
           />
         ))}
       {dataLabels === 'value' &&
@@ -5204,22 +5264,40 @@ export function ScatterChart({
   const plotY = (value: number): number =>
     280 - Math.max(0, Math.min(1, (value - boundsY.min) / (boundsY.max - boundsY.min))) * 240
   const yNumberFormat = valueAxis?.numFmt ?? seriesList[0]?.numberFormat
-  const { unit, extra } = valueAxisLayout(
-    textBox,
-    320,
-    valueLabelEm(boundsY.ticks, valueAxis?.displayUnit, yNumberFormat, valueAxis?.hidden === true),
-    valueAxis?.labelSize ?? AXIS_LABEL_PT,
-    axisSideReservePt(
-      axisTitles?.value,
-      valueAxis?.displayUnitLabel,
-      valueAxis?.titleSize ?? AXIS_TITLE_PT,
+  const layoutFor = (viewBoxHeight: number): { unit: number; extra: number } =>
+    valueAxisLayout(
+      textBox,
+      viewBoxHeight,
+      valueLabelEm(
+        boundsY.ticks,
+        valueAxis?.displayUnit,
+        yNumberFormat,
+        valueAxis?.hidden === true,
+      ),
       valueAxis?.labelSize ?? AXIS_LABEL_PT,
-    ),
+      axisSideReservePt(
+        axisTitles?.value,
+        valueAxis?.displayUnitLabel,
+        valueAxis?.titleSize ?? AXIS_TITLE_PT,
+        valueAxis?.labelSize ?? AXIS_LABEL_PT,
+      ),
+    )
+  const bottom = settledBottomAxis(
+    (height) => layoutFor(height).unit,
+    (unit) =>
+      bottomAxisLayout(
+        false,
+        Boolean(axisTitles?.category),
+        false,
+        (categoryAxis?.labelSize ?? AXIS_LABEL_PT) * unit,
+        (categoryAxis?.titleSize ?? AXIS_TITLE_PT) * unit,
+      ),
   )
+  const { unit, extra } = layoutFor(bottom.viewBoxHeight)
   return (
     <svg
       className="chart-svg"
-      viewBox={`${-extra} 0 ${600 + extra} 320`}
+      viewBox={`${-extra} 0 ${600 + extra} ${bottom.viewBoxHeight}`}
       role="img"
       style={chartTextStyle(unit, categoryAxis, valueAxis)}
     >
@@ -5256,9 +5334,10 @@ export function ScatterChart({
           {xAxis?.hidden !== true && (
             <text
               x={plotX(tick)}
-              y="296"
+              y={bottom.tickY - 2}
               textAnchor="middle"
               className="axis-label"
+              style={{ fontSize: 'calc(var(--chart-cat-pt, 9) * var(--chart-pt, 1px))' }}
               onClick={
                 onElement
                   ? (event) => {
@@ -5335,6 +5414,7 @@ export function ScatterChart({
       <AxisTitleTexts
         bottom={axisTitles?.category}
         left={axisTitles?.value}
+        bottomY={bottom.bottomY}
         leftEdge={-extra}
         leftUnits={valueAxis?.displayUnitLabel}
         titleFont={(valueAxis?.titleSize ?? AXIS_TITLE_PT) * unit}
@@ -5444,7 +5524,7 @@ function pieSliceLabels(
   return labels
 }
 
-function PieChart({
+export function PieChart({
   series,
   isDoughnut,
   legend,
@@ -5452,8 +5532,10 @@ function PieChart({
   dataLabelPosition,
   dataLabelFormat,
   dataLabelStyle,
+  legendStyle,
   holeSizePct,
   categoryFormat,
+  textBox,
   onElement,
   selectedEl,
   clickFilter,
@@ -5465,8 +5547,10 @@ function PieChart({
   readonly dataLabelPosition?: ChartLabelPosition
   readonly dataLabelFormat?: string | undefined
   readonly dataLabelStyle?: ChartMetadata['dataLabelStyle']
+  readonly legendStyle?: ChartMetadata['legendStyle']
   readonly holeSizePct?: number | undefined
   readonly categoryFormat?: string | undefined
+  readonly textBox?: ChartTextBox | undefined
 } & ChartElementProps): React.JSX.Element {
   const { values } = series
   const label = (value: string): string =>
@@ -5535,9 +5619,16 @@ function PieChart({
           dataLabelFormat,
         )
       : []
+  const unit = chartTextUnit(textBox, 420, 320)
+  const labelFont = (dataLabelStyle?.size ?? 0) * unit
   return (
     <div className={`pie-layout pie-legend-${legend ?? 'right'}`}>
-      <svg className="chart-svg pie-svg" viewBox="0 0 420 320" role="img">
+      <svg
+        className="chart-svg pie-svg"
+        viewBox="0 0 420 320"
+        role="img"
+        style={chartTextStyle(unit, undefined, undefined)}
+      >
         {slices.map((slice) => {
           const mid = (slice.start + slice.end) / 2
           const offset = offsets[slice.index] ?? 0
@@ -5584,13 +5675,22 @@ function PieChart({
             )}
             <text
               x={label.x}
-              y={label.y + (label.lines.length > 1 ? -2 : 3)}
+              y={
+                label.y +
+                (label.lines.length > 1
+                  ? Math.min(-2, -0.2 * labelFont)
+                  : Math.max(3, 0.35 * labelFont))
+              }
               textAnchor={label.anchor}
               className={label.inside ? 'pie-label-inside' : 'pie-label-outside'}
               style={labelTextStyle(dataLabelStyle)}
             >
               {label.lines.map((line, lineIndex) => (
-                <tspan key={lineIndex} x={label.x} dy={lineIndex === 0 ? 0 : 12}>
+                <tspan
+                  key={lineIndex}
+                  x={label.x}
+                  dy={lineIndex === 0 ? 0 : Math.max(12, 1.15 * labelFont)}
+                >
                   {line}
                 </tspan>
               ))}
@@ -5601,6 +5701,7 @@ function PieChart({
       {legend !== 'none' && (
         <div
           className={`chart-legend${selectedEl?.kind === 'legend' ? ' chart-el-selected' : ''}`}
+          style={htmlTextSize(legendStyle, textBox)}
           onClick={
             onElement
               ? (event) => {

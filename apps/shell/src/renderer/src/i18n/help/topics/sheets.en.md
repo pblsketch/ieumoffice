@@ -26,7 +26,7 @@ Sheets is the spreadsheet editor; calculation runs in a separate Rust engine pro
   - The two protect buttons apply immediately — there is no dialog to cancel, only a status-bar note that it will be written on save.
   - **Allow Edit Ranges** marks the cells that stay editable while the rest of the sheet is locked.
 - **View**: gridlines, formula bar, headings and cross-highlight toggles; zoom; **Normal** and **Page Break Preview**. Gridlines and headings are saved with the sheet; cross-highlight is a preference of your own.
-- **Chart Design**: appears with a chart selected — chart type, styles and colors, edit the data range.
+- **Chart Design**: appears with a chart selected — chart type, styles and colors, edit the data range. **Font size** sets the text size of the title, axes, legend and labels, one by one or all together.
 
 The Data tab, button by button (left to right in the picture):
 

@@ -26,7 +26,7 @@ O Sheets é o editor de folhas de cálculo; os cálculos correm num processo sep
   - Os dois botões de proteção aplicam-se de imediato — não há nenhuma caixa de diálogo para cancelar, apenas uma nota na barra de estado a indicar que será escrito ao guardar.
   - **Permitir Edição de Intervalos** marca as células que continuam editáveis enquanto o resto da folha fica bloqueada.
 - **Exibir**: interruptores de linhas de grade, **Barra de Fórmulas**, títulos e realce da linha e coluna ativas; zoom; **Normal** e **Visualização de Quebra de Página**. As linhas de grade e os títulos são guardados com a folha; o realce é uma preferência sua.
-- **Design do Gráfico**: aparece com um gráfico selecionado — tipo de gráfico, estilos e cores, editar o intervalo de dados.
+- **Design do Gráfico**: aparece com um gráfico selecionado — tipo de gráfico, estilos e cores, editar o intervalo de dados. **Tamanho da fonte** define o tamanho do texto do título, dos eixos, da legenda e dos rótulos, um a um ou todos juntos.
 
 O separador Dados, botão a botão (da esquerda para a direita na figura):
 

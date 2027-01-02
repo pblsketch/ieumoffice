@@ -478,7 +478,15 @@ pub(crate) fn chart_document(
         _ => Some("end"),
     };
     if let Some(position) = legend {
-        let legend_text = styles.text(Some(10.0), false, None);
+        let legend_text = styles.text(
+            chart
+                .legend_style
+                .as_ref()
+                .and_then(|style| style.size)
+                .or(Some(10.0)),
+            false,
+            None,
+        );
         let legend_style = styles.add(
             r#" chart:auto-position="true""#,
             r#" draw:stroke="none" draw:fill="none""#,

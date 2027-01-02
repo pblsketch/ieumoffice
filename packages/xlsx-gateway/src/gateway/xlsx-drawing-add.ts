@@ -2,6 +2,8 @@
 /// OOXML parts: a chart part, a drawing part (created or extended), the
 /// worksheet/drawing relationships, and the [Content_Types].xml overrides.
 
+import { withChartTextSizes } from '@genoffice/pptx-engine/chart-text-xml'
+import type { ChartTextSizesEdit } from '../shared/edit-schemas'
 import { bareCategories, bareNumbers } from './xlsx-chart'
 import { ensureRelationshipNamespace } from './xlsx-namespace'
 import { nextFreeRelationshipId } from './xlsx-sheets'
@@ -70,6 +72,7 @@ export interface ChartAdd {
     | undefined
   readonly gapWidthPct?: number | undefined
   readonly holeSizePct?: number | undefined
+  readonly textSizes?: ChartTextSizesEdit | undefined
   readonly altText?: string | undefined
   readonly editAs?: 'twoCell' | 'oneCell' | 'absolute' | undefined
   /// Part path of the PivotTable this chart is bound to
@@ -713,7 +716,7 @@ export function buildChartXml(chart: ChartAdd): string {
     chart.pivotSourceName === undefined
       ? ''
       : '<c:pivotFmts><c:pivotFmt><c:idx val="0"/></c:pivotFmt></c:pivotFmts>'
-  return (
+  const xml =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
     '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"' +
     ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"' +
@@ -730,7 +733,7 @@ export function buildChartXml(chart: ChartAdd): string {
     '<c:plotVisOnly val="1"/>' +
     '</c:chart>' +
     '</c:chartSpace>'
-  )
+  return chart.textSizes ? withChartTextSizes(xml, chart.textSizes) : xml
 }
 
 /// Same flag set xlsx-chart.ts writes, so later edits recognize the element.

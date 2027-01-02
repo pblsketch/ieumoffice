@@ -1,5 +1,6 @@
 import * as numfmt from 'numfmt'
 
+import type { ChartTextSizesEdit } from '../shared/edit-schemas'
 import { MAX_GRID_ROWS } from '../shared/grid-bounds'
 import { columnLabel, parseAddress, parseRange, type RangeBounds } from './cell-address'
 
@@ -133,6 +134,8 @@ export interface ChartVisualState {
   titleStyle?: ChartTextStyleState | undefined
   /// c:dLbls/c:txPr//a:defRPr shorthand.
   dataLabelStyle?: ChartTextStyleState | undefined
+  /// c:legend/c:txPr//a:defRPr shorthand.
+  legendStyle?: ChartTextStyleState | undefined
   /// c:chartSpace/c:spPr fill behind the whole chart (flat color).
   chartAreaFill?: string | undefined
   /// c:plotArea/c:spPr fill behind the plot rectangle (flat color).
@@ -352,6 +355,7 @@ export interface ChartStateEdit {
   /// null resets that bound to auto.
   valueAxis?: { min?: number | null | undefined; max?: number | null | undefined } | undefined
   gapWidthPct?: number | undefined
+  textSizes?: ChartTextSizesEdit | undefined
   holeSizePct?: number | undefined
   /// Pie whole-ring explosion (series 0).
   explosionPct?: number | undefined
@@ -508,6 +512,83 @@ function mergeValueAxis(
   return Object.keys(merged).length === 0 ? undefined : merged
 }
 
+/// The sizes a chart names itself, by what they are the size of.
+export function chartStateTextSizes(chart: ChartVisualState): ChartTextSizesEdit {
+  // the axes are kept by their side: a horizontal bar has its categories on the left
+  const isSideways = chart.barDirection === 'bar' && chart.chartTypes.includes('barChart')
+  const category = isSideways ? chart.yAxis : chart.xAxis
+  const value = isSideways ? chart.xAxis : chart.yAxis
+  const sizes: Record<keyof ChartTextSizesEdit, number | undefined> = {
+    title: chart.titleStyle?.size,
+    catAxisTitle: category?.titleSize,
+    valAxisTitle: value?.titleSize,
+    catAxis: category?.labelSize,
+    valAxis: value?.labelSize,
+    legend: chart.legendStyle?.size,
+    dataLabels: chart.dataLabelStyle?.size,
+  }
+  return Object.fromEntries(Object.entries(sizes).filter(([, pt]) => pt !== undefined))
+}
+
+/// The parts with text the chart shows.
+export function chartStateTextParts(chart: ChartVisualState): (keyof ChartTextSizesEdit)[] {
+  const isSideways = chart.barDirection === 'bar' && chart.chartTypes.includes('barChart')
+  const category = isSideways ? chart.yAxis : chart.xAxis
+  const value = isSideways ? chart.xAxis : chart.yAxis
+  const hasAxes = !chart.chartTypes.some((type) => /pie|doughnut/i.test(type))
+  const shown: Record<keyof ChartTextSizesEdit, boolean> = {
+    title: chart.title !== '',
+    catAxisTitle: hasAxes && !!(category?.title ?? chart.axisTitles?.category),
+    valAxisTitle: hasAxes && !!(value?.title ?? chart.axisTitles?.value),
+    catAxis: hasAxes && !category?.hidden,
+    valAxis: hasAxes && !value?.hidden,
+    legend: chart.legend !== undefined && chart.legend !== 'none',
+    dataLabels: chart.dataLabels !== undefined && chart.dataLabels !== 'none',
+  }
+  return (Object.keys(shown) as (keyof ChartTextSizesEdit)[]).filter((part) => shown[part])
+}
+
+const NEW_AXIS: ChartAxisInfoState = { majorGridlines: false, hidden: false, reversed: false }
+
+function withTextSizes(
+  chart: ChartVisualState,
+  sizes: ChartTextSizesEdit | undefined,
+): ChartVisualState {
+  if (!sizes) return chart
+  const styled = (style: ChartTextStyleState | undefined, size: number | undefined) =>
+    size === undefined ? style : { ...style, size }
+  const sized = (
+    axis: ChartAxisInfoState | undefined,
+    labelSize: number | undefined,
+    titleSize: number | undefined,
+  ) =>
+    labelSize === undefined && titleSize === undefined
+      ? axis
+      : {
+          ...(axis ?? NEW_AXIS),
+          ...(labelSize === undefined ? {} : { labelSize }),
+          ...(titleSize === undefined ? {} : { titleSize }),
+        }
+  const isSideways = chart.barDirection === 'bar' && chart.chartTypes.includes('barChart')
+  const category = (axis: ChartAxisInfoState | undefined) =>
+    sized(axis, sizes.catAxis, sizes.catAxisTitle)
+  const value = (axis: ChartAxisInfoState | undefined) =>
+    sized(axis, sizes.valAxis, sizes.valAxisTitle)
+  const next: ChartVisualState = {
+    ...chart,
+    titleStyle: styled(chart.titleStyle, sizes.title),
+    legendStyle: styled(chart.legendStyle, sizes.legend),
+    dataLabelStyle: styled(chart.dataLabelStyle, sizes.dataLabels),
+    xAxis: isSideways ? value(chart.xAxis) : category(chart.xAxis),
+    yAxis: isSideways ? category(chart.yAxis) : value(chart.yAxis),
+    secondaryYAxis: chart.secondaryYAxis && value(chart.secondaryYAxis),
+  }
+  // what stays unset is left out, as the file's own state has it
+  return Object.fromEntries(
+    Object.entries(next).filter(([, entry]) => entry !== undefined),
+  ) as unknown as ChartVisualState
+}
+
 /// Applies an edit over a chart state (immutably). Both the on-screen
 /// preview of pending file-chart edits and the baked edits of in-memory
 /// charts run through here, so they cannot drift apart.
@@ -547,7 +628,7 @@ export function applyChartStateEdit(
       }))
     : chart.series
   const valueAxis = mergeValueAxis(chart.valueAxis, edit.valueAxis)
-  return {
+  const next: ChartVisualState = {
     ...chart,
     ...(derivedTypes === undefined ? {} : { chartTypes: derivedTypes }),
     ...(edit.title === undefined ? {} : { title: edit.title }),
@@ -598,6 +679,7 @@ export function applyChartStateEdit(
       }
     }),
   }
+  return withTextSizes(next, edit.textSizes)
 }
 
 export interface ParsedChartData {

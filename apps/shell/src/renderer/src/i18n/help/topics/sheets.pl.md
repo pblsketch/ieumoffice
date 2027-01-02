@@ -26,7 +26,7 @@ Sheets to edytor arkuszy kalkulacyjnych; obliczenia obsługuje osobny proces sil
   - Oba przyciski ochrony działają natychmiast — nie ma okna dialogowego, które można by anulować, tylko uwaga na pasku stanu, że zostanie zapisane przy zapisie.
   - **Zezwalaj na edytowanie zakresów** zaznacza komórki, które pozostają edytowalne, podczas gdy reszta arkusza jest zablokowana.
 - **Widok**: przełączniki linii siatki, **pasku formuły**, nagłówków i wyróżniania aktywnego wiersza i kolumny; powiększenie; **Normalny** i **Podgląd podziału na strony**. Linie siatki i nagłówki są zapisywane wraz z arkuszem; wyróżnianie to własne ustawienie.
-- **Projekt wykresu**: pojawia się po zaznaczeniu wykresu — typ wykresu, style i kolory, edycja zakresu danych.
+- **Projekt wykresu**: pojawia się po zaznaczeniu wykresu — typ wykresu, style i kolory, edycja zakresu danych. **Rozmiar czcionki** ustawia rozmiar tekstu tytułu, osi, legendy i etykiet, osobno lub razem.
 
 Karta Dane, przycisk po przycisku (od lewej do prawej na obrazku):
 

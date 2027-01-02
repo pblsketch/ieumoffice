@@ -1,3 +1,8 @@
+import {
+  statedChartTextSizes,
+  withChartTextSizes,
+  type ChartTextSizes,
+} from '@genoffice/pptx-engine/chart-text-xml'
 import type { WorkbookChartEdit } from '../shared/edit-schemas'
 
 /// Surgical edits to a chart part (xl/charts/chartN.xml): title text, chart
@@ -219,7 +224,27 @@ export function applyChartEdit(chartXml: string, edit: WorkbookChartEdit): strin
       xml = setSeriesData(xml, entry)
     }
   }
-  return xml
+  const sizes = { ...sizesWrittenAnew(chartXml, edit), ...edit.textSizes }
+  if (Object.keys(sizes).length === 0) return xml
+  if (!xml.includes('<c:plotArea')) throw new ChartEditError('Chart part has no plot area.')
+  return withChartTextSizes(xml, sizes)
+}
+
+/// The sizes of what this edit writes anew (a legend that moves, a title that
+/// is typed), which would come out at the default.
+function sizesWrittenAnew(chartXml: string, edit: WorkbookChartEdit): ChartTextSizes {
+  const isAnew: Partial<Record<keyof ChartTextSizes, boolean>> = {
+    title: edit.title !== undefined,
+    catAxisTitle: edit.axisTitles?.category !== undefined,
+    valAxisTitle: edit.axisTitles?.value !== undefined,
+    legend: edit.legend !== undefined,
+    dataLabels: edit.dataLabels !== undefined,
+  }
+  return Object.fromEntries(
+    Object.entries(statedChartTextSizes(chartXml)).filter(
+      ([part]) => isAnew[part as keyof ChartTextSizes],
+    ),
+  )
 }
 
 function spliceMatch(xml: string, match: RegExpExecArray, replacement: string): string {

@@ -25,7 +25,7 @@ import {
 } from '@genoffice/xlsx-gateway/domain/cell-address'
 import { offsetFormulaRefs } from '@genoffice/xlsx-gateway/domain/formula-shift'
 import { fillDisplayColor, resolveStyleColor } from '@genoffice/xlsx-gateway/domain/style-color'
-import { splitSheetRef } from '@genoffice/xlsx-gateway/domain/chart-visual'
+import { chartStateTextSizes, splitSheetRef } from '@genoffice/xlsx-gateway/domain/chart-visual'
 import {
   CHART_CATEGORY_WIRE_MAX,
   CHART_COPY_MAX_VALUES,
@@ -732,6 +732,9 @@ export function recordChartEdit(
     ...(previous?.axisTitles || edit.axisTitles
       ? { axisTitles: { ...previous?.axisTitles, ...edit.axisTitles } }
       : {}),
+    ...(previous?.textSizes || edit.textSizes
+      ? { textSizes: { ...previous?.textSizes, ...edit.textSizes } }
+      : {}),
     ...(previous?.valueAxis || edit.valueAxis
       ? { valueAxis: { ...previous?.valueAxis, ...edit.valueAxis } }
       : {}),
@@ -1255,6 +1258,7 @@ export function toSaveVisualAdds(journal: EditJournal): WorkbookVisualAdd[] {
         ? { value: clampWireText(visual.chart.axisTitles.value, CHART_TEXT_WIRE_MAX) }
         : {}),
     }
+    const textSizes = chartStateTextSizes(visual.chart)
     const chartProperties = visualAddProperties(visual)
     const copyOf = cellCopies(visual.chart.series)
     additions.push({
@@ -1326,6 +1330,7 @@ export function toSaveVisualAdds(journal: EditJournal): WorkbookVisualAdd[] {
         ...(visual.chart.holeSizePct === undefined
           ? {}
           : { holeSizePct: Math.round(visual.chart.holeSizePct) }),
+        ...(Object.keys(textSizes).length === 0 ? {} : { textSizes }),
         // PivotChart marker rides along so the save writes c:pivotSource.
         ...(visual.chart.pivotTablePath === undefined
           ? {}

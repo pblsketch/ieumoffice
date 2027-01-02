@@ -26,7 +26,7 @@ Sheets est l’éditeur de tableurs ; le calcul s’exécute dans un processus s
   - Les deux boutons de protection s’appliquent immédiatement — aucune boîte de dialogue à annuler, seulement une note dans la barre d’état indiquant que l’écriture aura lieu à l’enregistrement.
   - **Permettre la modification des plages** marque les cellules qui restent modifiables pendant que le reste de la feuille est verrouillé.
 - **Affichage** : interrupteurs quadrillage, **barre de formule**, en-têtes et surlignage de la ligne et de la colonne actives ; zoom ; **Normal** et **Aperçu des sauts de page**. Le quadrillage et les en-têtes sont enregistrés avec la feuille ; le surlignage est une préférence qui vous est propre.
-- **Création de graphique** : apparaît lorsqu’un graphique est sélectionné — type de graphique, styles et couleurs, modification de la plage de données.
+- **Création de graphique** : apparaît lorsqu’un graphique est sélectionné — type de graphique, styles et couleurs, modification de la plage de données. **Taille de police** règle la taille du texte du titre, des axes, de la légende et des étiquettes, séparément ou tous ensemble.
 
 L’onglet Données, bouton par bouton (de gauche à droite sur l’image) :
 
