@@ -21,6 +21,7 @@ import { sheetQualifier } from './moved-cells'
 import {
   CellValueType,
   Direction,
+  extractPureTextFromCell,
   ICommandService,
   IUniverInstanceService,
   type ICellData,
@@ -319,9 +320,10 @@ export function transformCell(
   const value: ICellData = formula
     ? { f: formula, si: null, v: null, p: null }
     : { v: source?.v ?? null, t: source?.t ?? null, f: null, si: null, p: source?.p ?? null }
+  const richText = source?.p?.body !== undefined
   const plainValue: ICellData = {
-    v: source?.v ?? null,
-    t: source?.t ?? null,
+    v: richText ? extractPureTextFromCell(source) : (source?.v ?? null),
+    t: richText ? CellValueType.STRING : (source?.t ?? null),
     f: null,
     si: null,
     p: null,
