@@ -18,6 +18,12 @@ describe('a link preview of a page with ">" in its tags', () => {
     expect(titleOf(`<meta name=x content="open><meta property=og:title content=Next>`)).toBe('Next')
   })
 
+  it('answers at once for a page made of tags that never end', () => {
+    const began = Date.now()
+    for (const tag of ['<meta a="', "<meta a='b' c=\"", '<meta x ']) titleOf(tag.repeat(50_000))
+    expect(Date.now() - began).toBeLessThan(1_000)
+  })
+
   it('answers at once for a tag that never ends', () => {
     const began = Date.now()
     titleOf(`<meta ${'a="" '.repeat(50_000)}`)

@@ -1498,6 +1498,23 @@ describe('bibliography under a numbered or bracketed heading', () => {
     doc.free()
   })
 
+  it('takes the chapter itself, not its line in a typed table of contents', () => {
+    const contents = ['차례', '1. 서론', '5. 참고문헌', '6. 부록', '1. 서론', '2020년에 시작했다.']
+    const list = ['5. 참고문헌', '홍길동(2020). 읽기의 힘. 창비.']
+    const doc = makeDoc([...contents, ...list])
+    expect(detectUnmarkedBibliography(doc)).toMatchObject({
+      found: true,
+      range: { startPara: contents.length, endPara: contents.length + 1 },
+    })
+    doc.free()
+  })
+
+  it('finds no bibliography in a typed table of contents alone', () => {
+    const doc = makeDoc(['차례', '4. 결론', '5. 참고문헌', '6. 부록', '1. 서론', '본문.'])
+    expect(detectUnmarkedBibliography(doc)).toEqual({ found: false })
+    doc.free()
+  })
+
   it('does not take a sentence about references for the heading', () => {
     const doc = makeDoc(['참고문헌은 다음과 같다', '홍길동(2020). 읽기의 힘. 창비.'])
     expect(detectUnmarkedBibliography(doc)).toEqual({ found: false })

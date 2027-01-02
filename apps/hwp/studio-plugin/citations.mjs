@@ -2537,6 +2537,8 @@ function isProtectedRangePara(sec, para, ranges) {
   return ranges.some((r) => isParaInsideRange(sec, para, r))
 }
 
+const hasYear = (text) => FOUR_DIGIT_YEAR_SUFFIX_RE.test(text) || NO_DATE_TOKEN_RE.test(text)
+
 /**
  * Detect an existing unmarked bibliography block below an explicit heading
  * (`참고문헌`, `References`, `Bibliography`). Never includes table control
@@ -2551,6 +2553,8 @@ export function detectUnmarkedBibliography(doc) {
     MARK_PREFIXES.indexBlock,
   ]).ranges
   const controlsByPara = bodyControlsByPara(doc)
+  // A typed table of contents names a numbered chapter too, so the last one is the chapter.
+  let numbered = null
 
   const secCount = doc.getSectionCount()
   for (let sec = 0; sec < secCount; sec++) {
@@ -2594,16 +2598,18 @@ export function detectUnmarkedBibliography(doc) {
       if (lines.length === 0) continue
 
       const endPara = lines[lines.length - 1].para
-      return {
+      const found = {
         found: true,
         headingPara: { sec, para: hPara, text: hText },
         range: { sec, startPara: hPara, endPara },
         lines,
       }
+      if (PLAIN_BIB_HEADING_RE.test(hText)) return found
+      if (lines.some(({ text }) => hasYear(text))) numbered = found
     }
   }
 
-  return { found: false }
+  return numbered ?? { found: false }
 }
 
 /**

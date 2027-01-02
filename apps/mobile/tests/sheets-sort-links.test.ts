@@ -79,12 +79,12 @@ async function openBook(spec: BookSpec) {
   // The streamed file's cells are in the grid, and none of it is an edit.
   const maxRow = Math.max(...Object.keys(spec.cells).map((address) => parseCell(address).row))
   const maxColumn = Math.max(...Object.keys(spec.cells).map((address) => parseCell(address).column))
-  const matrix: (LinkCell | null)[][] = Array.from({ length: maxRow + 1 }, () =>
-    Array<LinkCell | null>(maxColumn + 1).fill(null),
+  const matrix = Array.from({ length: maxRow + 1 }, () =>
+    Array.from({ length: maxColumn + 1 }, (): { v: LinkCell | null } => ({ v: null })),
   )
   for (const [address, value] of Object.entries(spec.cells)) {
     const { row, column } = parseCell(address)
-    matrix[row]![column] = value
+    matrix[row]![column] = { v: value }
   }
   journalSuppression.active = true
   try {

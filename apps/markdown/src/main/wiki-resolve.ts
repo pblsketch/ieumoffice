@@ -256,14 +256,20 @@ export async function resolveWikiLinks(
           const relDir = slashes(relative(options.root, dir))
           // Match bare stems in candidatePaths order regardless of directory listing order.
           const preferred = new Map<string, string>()
+          const preferredAlike = new Map<string, string>()
           for (const file of listing.files) {
             const ext = extname(file)
             const rank = NOTE_EXTS.indexOf(ext.toLowerCase())
             if (rank < 0) continue
             const stem = basename(file, ext)
-            const prior = preferred.get(stem)
-            if (!prior || rank < NOTE_EXTS.indexOf(extname(prior).toLowerCase()))
-              preferred.set(stem, file)
+            for (const [notes, name] of [
+              [preferred, stem],
+              [preferredAlike, folded(stem)],
+            ] as const) {
+              const prior = notes.get(name)
+              if (!prior || rank < NOTE_EXTS.indexOf(extname(prior).toLowerCase()))
+                notes.set(name, file)
+            }
           }
           for (const file of listing.files) {
             // indexed under both spellings: a bare `[[Name]]` matches the stem,
@@ -282,13 +288,15 @@ export async function resolveWikiLinks(
                 }
               }
             }
-            const [fileAlike, stemAlike] = [folded(file), folded(stem)]
+            const stemAlike = folded(stem)
+            const namesAlike = [folded(file)]
+            if (!explicitFile(extname(stem)) && (preferredAlike.get(stemAlike) ?? file) === file)
+              namesAlike.push(stemAlike)
             const dirAlike = wantedPathsAlike.length > 0 ? `/${folded(relDir)}/` : ''
             for (const key of [
-              fileAlike,
-              stemAlike,
+              ...namesAlike,
               ...wantedPathsAlike.filter((path) =>
-                [fileAlike, stemAlike].some((name) => `${dirAlike}${name}`.endsWith(`/${path}`)),
+                namesAlike.some((name) => `${dirAlike}${name}`.endsWith(`/${path}`)),
               ),
             ]) {
               if (wantedAlike.has(key) && !alike.has(key)) alike.set(key, join(dir, file))

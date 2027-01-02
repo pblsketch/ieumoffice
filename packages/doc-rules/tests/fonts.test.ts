@@ -50,10 +50,13 @@ describe('fonts', () => {
     }
   })
 
+  it('knows the HY fonts by the English names other programs write', () => {
+    for (const name of ['HYSinMyeongJo-Medium', 'HYGothic-Medium', 'HYHeadLine M', 'HyhwpEQ']) {
+      expect(isHangulOnlyFont(name), name).toBe(true)
+    }
+  })
+
   it('does not mistake an ordinary Latin name for an HY-vendor font', () => {
-    // Real "HY" fonts are always "HY" immediately followed by Hangul
-    // (HY신명조, HY헤드라인M). A document naming "Hyundai Sans" or "Hybrid
-    // Text" should not be flagged as using a Korean-word-processor-only font.
     expect(isHangulOnlyFont('Hyundai Sans Text')).toBe(false)
     expect(isHangulOnlyFont('Hybrid Text')).toBe(false)
     expect(isHangulOnlyFont('Hyperion')).toBe(false)

@@ -267,6 +267,13 @@ describe('a name in another case or form', () => {
     expect(await pathOf('mac/회의록')).toBe(join(root, 'Mac', `${NFD}.md`))
   })
 
+  it('leads to the note, not to a picture of the same name beside it', async () => {
+    write('Photos/Garden Map.jpg')
+    write('Photos/garden map.md')
+    expect(await pathOf('GARDEN MAP')).toBe(join(root, 'Photos', 'garden map.md'))
+    expect(await pathOf('GARDEN MAP.JPG')).toBe(join(root, 'Photos', 'Garden Map.jpg'))
+  })
+
   it('gives way to the same name further down', async () => {
     expect(await pathOf('project plan')).toBe(join(root, 'Work', 'deep', 'project plan.md'))
   })

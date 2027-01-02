@@ -37,8 +37,7 @@ describe('the desktop code behind the phone edit journal', () => {
     // deleted lines (line-changes.ts), sizes of any number of lines, and the kind of a typed value.
     // 2026-12-28: an edit names the formulas it leaves with an old result. Carried over.
     // 2026-12-31 (#1357): a sort takes the links along with their cells, and lines that come or
-    // go move the links' places (moved-links.ts). Not carried over yet: the phone's sort still
-    // leaves links in their old rows (docs/tracking/status.md, next mobile version).
+    // go move the links' places (moved-links.ts). Carried over in the phone's own moved-links.ts.
     expect(
       blockDigest(
         'App.tsx',

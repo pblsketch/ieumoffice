@@ -86,9 +86,12 @@ export function decodeEntities(text: string): string {
   })
 }
 
-/** Start tags of one element. A quoted value may hold a `>`; a tag with an unclosed quote ends at the first. */
-const META_TAGS = /<meta\b(?:(?:[^>=]|=(?!\s*["'])|=\s*"[^"]*"|=\s*'[^']*')*|[^>]*)>/gi
-const LINK_TAGS = /<link\b(?:(?:[^>=]|=(?!\s*["'])|=\s*"[^"]*"|=\s*'[^']*')*|[^>]*)>/gi
+/**
+ * Start tags of one element. A quoted value may hold a `>`; a tag with an unclosed quote ends at the
+ * first. Outside quotes a `<` ends the search: a page of unfinished tags is not read to its end for each.
+ */
+const META_TAGS = /<meta\b(?:(?:[^<>=]|=(?!\s*["'])|=\s*"[^"]*"|=\s*'[^']*')*|[^<>]*)>/gi
+const LINK_TAGS = /<link\b(?:(?:[^<>=]|=(?!\s*["'])|=\s*"[^"]*"|=\s*'[^']*')*|[^<>]*)>/gi
 
 /** The attributes of one start tag, names in lower case. */
 function attributesOf(tag: string): Map<string, string> {
