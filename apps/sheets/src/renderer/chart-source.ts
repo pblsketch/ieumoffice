@@ -66,7 +66,12 @@ export function areaRef({ startRow, startColumn, endRow, endColumn }: CellBounds
  * Values straight from the grid. The view may show others: a number format or
  * the formula view puts text ("12.5%", "=B5*C5") where the chart needs numbers.
  */
-export function chartGridOf(worksheet: UniverWorksheet, bounds: CellBounds): StreamedChartGrid {
+export function chartGridOf(
+  worksheet: UniverWorksheet,
+  bounds: CellBounds,
+  /** Formula results to take over the grid's, which may still be the file's. */
+  resultAt?: (row: number, column: number) => ChartGridValue,
+): StreamedChartGrid {
   const rows = worksheet.getSheet().getCellMatrix().getMatrix()
   const values: ChartGridValue[][] = []
   let pendingFormula = false
@@ -74,6 +79,11 @@ export function chartGridOf(worksheet: UniverWorksheet, bounds: CellBounds): Str
     const cells = rows[row]
     const line: ChartGridValue[] = []
     for (let column = bounds.startColumn; column <= bounds.endColumn; column += 1) {
+      const result = resultAt?.(row, column)
+      if (result !== undefined) {
+        line.push(result)
+        continue
+      }
       const cell = cells?.[column]
       line.push(cell?.p?.body?.dataStream.replace(/\r\n$/, '') ?? cell?.v ?? null)
       if (cell && cell.v == null && (cell.f != null || cell.si != null)) pendingFormula = true

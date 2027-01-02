@@ -29,6 +29,7 @@ import {
 } from './macro-recorder.mjs'
 import { currentOutlineStyleMaps, planHeadLevelChange, planMappedLevelChange } from './outline.mjs'
 import { cellsIn, layCells, layCellsAt, withCells } from './carried-cells.mjs'
+import { removeSectionBreak, splitSectionAtCaret } from './sections.mjs'
 import { autoFillBlock } from './table-auto-fill.mjs'
 import { createTableCommands } from './table-commands.mjs'
 import { createTableDialogs } from './table-dialogs.mjs'
@@ -81,6 +82,8 @@ export {
   dragKeepsRatio,
   ratioResizedBox,
 } from './object-drag.mjs'
+export { joinSectionsAtCaret } from './sections.mjs'
+export { installTableFormulas } from './table-formulas.mjs'
 export { blockRange } from './table-grid.mjs'
 export { rightClickInTable } from './table-menus.mjs'
 
@@ -1108,6 +1111,7 @@ export const ADDED_SHORTCUTS = [
   [{ key: 'f9', code: 'F9' }, 'ieum:hanja'],
   // the character keys of a selection (Hangul: 보통 모양, 위 첨자, 아래 첨자, 진하게, 기울임, 밑줄)
   [{ key: 'c', code: 'KeyC', alt: true, shift: true }, 'ieum:normal-shape'],
+  [{ key: 'enter', alt: true, shift: true }, 'ieum:section-break'],
   [{ key: 'p', code: 'KeyP', alt: true, shift: true }, 'format:superscript'],
   [{ key: 's', code: 'KeyS', alt: true, shift: true }, 'format:subscript'],
   [{ key: 'b', code: 'KeyB', alt: true, shift: true }, 'format:bold'],
@@ -4753,6 +4757,32 @@ export function hancomCommands(locale, studio = {}) {
       },
     },
     {
+      id: 'ieum:section-break',
+      label: ko ? '구역 나누기' : 'Section Break',
+      shortcutLabel: 'Alt+Shift+Enter',
+      canExecute: (ctx) => ctx.hasDocument && !ctx.inTable && !ctx.isFormMode,
+      execute(services) {
+        splitSectionAtCaret(services)
+        services.getInputHandler()?.focus?.()
+      },
+    },
+    {
+      id: 'ieum:section-merge',
+      label: ko ? '구역 지우기' : 'Remove Section Break',
+      canExecute: (ctx) => ctx.hasDocument && !ctx.inTable && !ctx.isFormMode,
+      execute(services) {
+        if (!removeSectionBreak(services)) {
+          toastSink?.({
+            message: ko
+              ? '앞 구역과 합칩니다. 둘째 구역부터 쓸 수 있습니다.'
+              : 'Joins a section to the one before it. Put the caret in the second section or later.',
+            durationMs: 4000,
+          })
+        }
+        services.getInputHandler()?.focus?.()
+      },
+    },
+    {
       id: 'ieum:table-transpose',
       opensDialog: true,
       label: ko ? '표 뒤집기' : 'Flip Table',
@@ -5078,6 +5108,8 @@ export function changeHeadLevel(services, delta) {
  */
 export const MENU_ITEMS = [
   ['ieum:page-number', 'page:new-page-num', '쪽 번호 매기기', 'Page Numbering'],
+  ['ieum:section-break', 'page:column-break', '구역 나누기', 'Section Break'],
+  ['ieum:section-merge', 'ieum:section-break', '구역 지우기', 'Remove Section Break'],
   ['ieum:find-backward', 'edit:find-again', '거꾸로 찾기', 'Find Backward'],
   ['ieum:insert-date', 'insert:symbols', '날짜/시간 문자열', 'Date String'],
   ['ieum:hanja', 'ieum:insert-date', '한자로 바꾸기', 'Convert to Hanja'],

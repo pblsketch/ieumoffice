@@ -56,6 +56,7 @@ Her düzenleyicide — Docs, Sheets, Slides, PDF, Markdown, Hangul, HTML, Mind M
 - **Sayfa aralıkları ve seçim**: Docs ve Markdown seçili metni 1. sayfadan yeniden sayfalandırır; Slides seçili slaytları; PDF seçili sayfaları; Hangul Tümü, Geçerli sayfa veya Özel aralık seçeneklerini; Sheets etkin sayfaları, çalışma kitabını veya seçimi yazdırır.
 - **Sistem yazdırma penceresi**: kitapçık için kısa kenardan çevirmeli çift taraflı yazdırmayı seçin; sistem penceresindeki sayfa aralığı ve yaprak başına sayfa ayarlarına dokunmayın.
 - **Zımbalama, tepsiler ve diğer yazıcı özellikleri (Windows)**: Yazdırma penceresindeki **Yazıcı ayarları**, seçilen yazıcının ayarlarını açar. Oradaki değişiklikler kaydedilir ve başka programlardan yazdırırken de geçerli olur. Yalnızca tek bir yazdırma için sistem yazdırma penceresinden seçin. Çift taraflı yazdırma **Yazıcı ayarına uy** olduğunda yazıcının kendi ayarı kullanılır.
+- **Çift taraflı yazdırma**: Son seçtiğiniz çift taraflı ayarı, tüm düzenleyicilerde bir sonraki yazdırmada ve hızlı yazdırmada da kullanılır.
 
 PDF’ler mevcut sayfa sırası ve döndürmeleriyle yazdırılır.
 

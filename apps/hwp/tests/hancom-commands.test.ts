@@ -336,6 +336,7 @@ describe('the menu items of the new commands', () => {
     const studio = [
       'page:new-page-num',
       'page:x',
+      'page:column-break',
       'edit:find-again',
       'insert:symbols',
       'table:cell-props',

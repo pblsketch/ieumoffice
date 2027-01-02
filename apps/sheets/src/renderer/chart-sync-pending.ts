@@ -49,6 +49,8 @@ export function buildStreamedChartGrid(
     row: number,
     column: number,
   ) => { found: true; value: ChartGridValue } | { found: false },
+  /// A formula's result the caller knows and the cells do not show yet.
+  resultAt?: (row: number, column: number) => ChartGridValue,
 ): StreamedChartGrid {
   const cells = new Map<string, ChartGridValue>()
   const pending = new Set<string>()
@@ -64,6 +66,8 @@ export function buildStreamedChartGrid(
     for (let column = bounds.startColumn; column <= bounds.endColumn; column += 1) {
       const fill = fillAt(row, column)
       if (fill.found) put({ row, column, value: fill.value })
+      const result = resultAt?.(row, column)
+      if (result !== undefined) put({ row, column, value: result })
     }
   }
   const values: ChartGridValue[][] = []

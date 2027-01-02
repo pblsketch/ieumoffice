@@ -25,7 +25,9 @@ import {
   LiveSplit,
   createZoomWheelClassifier,
   wheelZoomStepPercent,
+  connectPrintDuplex,
   printLayoutText,
+  quickPrintDuplex,
   type TemplateDocument,
 } from '@genoffice/ui'
 import { createDefaultOptions } from '@genoffice/print-layout/plan'
@@ -198,6 +200,8 @@ function followEditorLink(event: MouseEvent<HTMLDivElement>): void {
 }
 
 export default function App() {
+  // a print starts from the duplex choice made last, in any editor
+  useEffect(() => connectPrintDuplex(window.markdownApi?.printLayout), [])
   const { lang, t } = useI18n()
   // Fallback focus ping: the shell is told whenever this window gains focus
   useSplitPaneFocusPing()
@@ -1252,7 +1256,7 @@ export default function App() {
           options: { ...MARKDOWN_PRINT_OPTIONS, pageSize: 'A4', landscape: false },
           name: snap.title,
         },
-        job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+        job: { deviceName: '', copies: 1, collate: true, ...quickPrintDuplex() },
       })
       if (result.ok) {
         setQuickPrintNotice(printLayoutText(lang, 'quickPrintSent', { printer: printerLabel }))

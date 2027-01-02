@@ -146,7 +146,7 @@ export function PrintDialog({
         : options,
     [options, cleanTitle],
   )
-  const { duplex, setDuplex } = useDuplexCoupling(effectiveOptions, 'simplex')
+  const { duplex, setDuplex } = useDuplexCoupling(effectiveOptions)
   const [selection, setSelection] = useState<SelectionState>({ status: 'idle' })
   const [jobProgress, setJobProgress] = useState<PrintLayoutProgress | null>(null)
   const [jobError, setJobError] = useState<string | null>(null)

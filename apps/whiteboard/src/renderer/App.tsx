@@ -10,7 +10,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import {
   aiVisible,
+  connectPrintDuplex,
   printLayoutText,
+  quickPrintDuplex,
   tweaksText,
   useAppChoice,
   useAutoSavePref,
@@ -54,6 +56,8 @@ const RECOVERY_INTERVAL_MS = 20_000
 const TOAST_MS = 4000
 
 export default function App(): ReactElement {
+  // a print starts from the duplex choice made last, in any editor
+  useEffect(() => connectPrintDuplex(window.whiteboardApi?.exporting?.printLayout), [])
   const { lang, t } = useI18n()
   const appChoice = useAppChoice(window.aiOfficeEditorChoice)
   const showAi = aiVisible(appChoice)
@@ -374,7 +378,7 @@ export default function App(): ReactElement {
       const result = await window.whiteboardApi.exporting.printLayout.print({
         options: createDefaultOptions(),
         editor: { pages, title },
-        job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+        job: { deviceName: '', copies: 1, collate: true, ...quickPrintDuplex() },
       })
       if (result.ok) {
         showToast(printLayoutText(lang, 'quickPrintSent', { printer: printerLabel }))

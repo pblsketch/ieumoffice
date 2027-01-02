@@ -56,6 +56,7 @@ Arquivo ▸ Imprimir (⌘P/ctrl+P) abre uma janela de impressão com pré-visual
 - **Intervalos de páginas e seleção**: Docs e Markdown paginam o texto selecionado a partir da página 1; Slides imprime slides selecionados; PDF imprime páginas selecionadas; Hangul aceita Tudo, Página atual ou Intervalo personalizado; Sheets imprime planilhas ativas, pasta inteira ou seleção.
 - **Diálogo do sistema**: para livretos, ative frente e verso pela borda curta e mantenha intervalo e páginas por folha inalterados no diálogo do sistema.
 - **Grampeamento, bandejas e outros recursos da impressora (Windows)**: **Configurações da impressora**, na janela de impressão, abre os ajustes da impressora escolhida. As alterações são salvas e também valem ao imprimir de outros programas. Para uma única impressão, escolha no diálogo do sistema. Com frente e verso em **Conforme a impressora**, vale o ajuste da própria impressora.
+- **Impressão frente e verso**: a última opção de frente e verso escolhida vale também para a próxima impressão e para a impressão rápida, em todos os editores.
 
 Os PDFs são impressos na ordem e rotação atuais das páginas.
 

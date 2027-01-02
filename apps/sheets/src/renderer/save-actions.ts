@@ -17,6 +17,7 @@ import {
   hasUncarriedChanges,
   isSheetRemoved,
   journalSize,
+  holdsSameCells,
   snapshotJournalCells,
   type EditJournal,
   type JournalCellSnapshot,
@@ -59,6 +60,9 @@ import {
 } from './univer-sync'
 import type { LazyWorkbookState, UniverRuntime } from './univer-state'
 
+/** How often a save starts over on cells typed while it read the charts. */
+const SAVE_SETTLE_TRIES = 3
+
 /** The App refs/state the save flow needs; built fresh per call. */
 export interface SaveContext {
   univerRef: { readonly current: UniverRuntime | null }
@@ -79,6 +83,9 @@ export interface SaveContext {
   requestSaveAs?: () => void
   /** pending-edit badge; the reopen resets it to 0 before late edits are carried over */
   setPendingEdits?: (count: number) => void
+  /** Brings the charts' copies of their cells up to date, given the formula results the save
+      writes; resolves to whether that gave way to other work (optional in tests). */
+  syncCharts?: (results: SaveFormulaValues | null) => Promise<boolean>
   /** live cell readout, for the cached values of formulas an MCP batch wrote (optional in tests) */
   readCells?: (addresses: string[], sheetId: string) => Record<string, CellState>
   /** Saving swaps the session and reinstalls the workbook, which resets the
@@ -189,16 +196,28 @@ export async function handleSave(
   // does not wait; the app calculates it again when it is restored.
   const runtime = ctx.univerRef.current
   let refreshed: SaveFormulaValues | null = null
-  if (mode !== 'recovery' && runtime && editsReachFormulas(state)) {
-    if ((mode === 'save' || mode === 'save-as') && !quiet) {
-      ctx.setMessage(t('appSavingEdits', { count: journalSize(state.editJournal) }))
+  if (mode !== 'recovery' && runtime) {
+    for (let left = SAVE_SETTLE_TRIES; ; left -= 1) {
+      if (editsReachFormulas(state)) {
+        if ((mode === 'save' || mode === 'save-as') && !quiet) {
+          ctx.setMessage(t('appSavingEdits', { count: journalSize(state.editJournal) }))
+        }
+        refreshed = await refreshedFormulaValues(
+          runtime,
+          state,
+          () => ctx.lazyWorkbookRef.current === state,
+        )
+        if (ctx.lazyWorkbookRef.current !== state) return { ok: false }
+      }
+      // The charts' points follow the results. Reading them gives way to typing,
+      // and what was typed then needs results of its own; somebody who types on
+      // and on gets a save whose charts follow with the next one.
+      if (!ctx.syncCharts || left === 0) break
+      const before = snapshotJournalCells(state.editJournal)
+      const gaveWay = await ctx.syncCharts(refreshed).catch(() => true)
+      if (ctx.lazyWorkbookRef.current !== state) return { ok: false }
+      if (!gaveWay || holdsSameCells(state.editJournal, before)) break
     }
-    refreshed = await refreshedFormulaValues(
-      runtime,
-      state,
-      () => ctx.lazyWorkbookRef.current === state,
-    )
-    if (ctx.lazyWorkbookRef.current !== state) return { ok: false }
   }
   // The live formulas have followed the rows and columns that moved since.
   const live = state.live?.ready ? state.live : undefined

@@ -151,6 +151,11 @@
  *   paragraph and a composition that replaces or takes the whole text now keep the look the
  *   text ended in (studio-plugin/emptied-look.mjs); the undo puts the paragraph back whole.
  *
+ * studio-section-join
+ *   Backspace at the start of a section and Delete at the end of the one before did nothing, so a
+ *   section could not be taken away. Hangul 2024 takes the break away and joins the two paragraphs;
+ *   both keys now do (studio-plugin/sections.mjs), in one undo step.
+ *
  * studio-format-caret, studio-format-caret-place
  *   A character or paragraph format leaves the caret where it is in the text, so the studio
  *   did not ask the engine for its place again: after an alignment (or a font size over a
@@ -1165,7 +1170,7 @@ const PATCHES = {
           "import { FindDialog, navigateToSearchHit } from '@/ui/find-dialog';\n" +
           "import { TableCreateDialog } from '@/ui/table-create-dialog';\n" +
           "import { showToast } from '@/ui/toast';\n" +
-          `import { hancomCommands, installCellAddress, installHancomMainKeys, installHancomMenuItems, installHanjaKey, installStyleKeyHints } from '${HANCOM_KEYS_MODULE}';`,
+          `import { hancomCommands, installCellAddress, installHancomMainKeys, installHancomMenuItems, installHanjaKey, installStyleKeyHints, installTableFormulas } from '${HANCOM_KEYS_MODULE}';`,
       },
       // the new commands, with the studio parts they build on, and their menu items
       {
@@ -1180,6 +1185,8 @@ const PATCHES = {
           'installHancomMenuItems(document, getLocale());\n' +
           "// the caret's cell in the status bar, as Hangul shows it\n" +
           'installCellAddress(document, eventBus, () => inputHandler, getLocale());\n' +
+          "// a table's formulas follow the cells they read (issue 1638)\n" +
+          'installTableFormulas(window, eventBus, () => inputHandler);\n' +
           "// Ctrl+1..0 beside the toolbar's style names while its list is in use\n" +
           'installStyleKeyHints(document);\n' +
           '// the keys the main process takes first and hands back for the table (decision 0060)\n' +
@@ -2778,6 +2785,43 @@ const PATCHES = {
           '        }',
           '        // [Task #2370] 이미 빈 칸만 골랐으면 문서가 그대로다 → 기록하지 않는다.',
           '        if (!emptyBlockCells(wasm, block, ieumCells)) return null;',
+        ].join('\n'),
+      },
+    ],
+  },
+  // Backspace at the start of a section and Delete at the end of the one before take the break
+  // away, as in Hangul (studio-plugin/sections.mjs); the studio did nothing there
+  'studio-section-join': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]input-handler-text\.ts$/,
+    edits: [
+      {
+        find: "import type { NavigationKeyInput } from './navigation-keymap';",
+        replace:
+          "import type { NavigationKeyInput } from './navigation-keymap';\n" +
+          `import { joinSectionsAtCaret } from '${HANCOM_KEYS_MODULE}';`,
+      },
+      {
+        find: [
+          "      this.executeOperation({ kind: 'command', command: new MergeParagraphCommand({ sectionIndex: sec, paragraphIndex: para, charOffset: 0 }) });",
+          '    }',
+        ].join('\n'),
+        replace: [
+          "      this.executeOperation({ kind: 'command', command: new MergeParagraphCommand({ sectionIndex: sec, paragraphIndex: para, charOffset: 0 }) });",
+          '    } else {',
+          "      joinSectionsAtCaret(this, pos, 'backward');",
+          '    }',
+        ].join('\n'),
+      },
+      {
+        find: [
+          "        this.executeOperation({ kind: 'command', command: new MergeNextParagraphCommand(pos) });",
+          '      }',
+        ].join('\n'),
+        replace: [
+          "        this.executeOperation({ kind: 'command', command: new MergeNextParagraphCommand(pos) });",
+          '      } else {',
+          "        joinSectionsAtCaret(this, pos, 'forward');",
+          '      }',
         ].join('\n'),
       },
     ],
@@ -5113,6 +5157,7 @@ export const STUDIO_PATCHES = /** @type {const} */ ([
   'studio-cell-edits',
   'studio-cell-block-format-undo',
   'studio-emptied-look',
+  'studio-section-join',
   'studio-format-caret',
   'studio-format-caret-place',
   'studio-note-text',

@@ -157,6 +157,7 @@ const METHODS = [
   'setDocOutlineMap',
   'caretPosition',
   'caretPage',
+  'settleTableFormulas',
   'changeOutlineLevel',
   'moveOutlineSection',
   'runMacro',

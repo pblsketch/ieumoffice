@@ -86,6 +86,43 @@ describe.skipIf(!xlsxSidecarPath())('sheet recalc', () => {
     expect(r.json().detail).toMatchObject({ formulas: 6, recalculated: 0, uncomputed: [] })
   })
 
+  // Open XML SDK writers bind SpreadsheetML to a prefix (issue #1638)
+  it('recalculates a worksheet whose elements carry a prefix', async () => {
+    const dir = tempDir()
+    const sheets = {
+      whole:
+        '<x:worksheet xmlns:x="NS"><x:sheetData><x:row r="1"><x:c r="A1"><x:v>2</x:v></x:c>' +
+        '<x:c r="B1"><x:f>A1+3</x:f><x:v>99</x:v></x:c></x:row></x:sheetData></x:worksheet>',
+      // valid, and nothing writes it: the file keeps its value and the report says so
+      cellOnly:
+        '<worksheet xmlns="NS" xmlns:x="NS"><sheetData><row r="1"><x:c r="A1"><v>2</v></x:c>' +
+        '<x:c r="B1"><f>A1+3</f><v>99</v></x:c></row></sheetData></worksheet>',
+    }
+    const report: Record<string, unknown> = {}
+    for (const [name, xml] of Object.entries(sheets)) {
+      const zip = await JSZip.loadAsync(await blankWorkbook('Data'))
+      const path = Object.keys(zip.files).find((part) =>
+        /^xl\/worksheets\/sheet\d+\.xml$/.test(part),
+      )!
+      zip.file(
+        path,
+        xml.replaceAll('NS', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'),
+      )
+      const source = join(dir, `${name}.xlsx`)
+      const out = join(dir, `${name}-out.xlsx`)
+      writeFileSync(source, await zip.generateAsync({ type: 'nodebuffer' }))
+      const r = await run(['sheet', 'recalc', source, '--out', out, '--json'])
+      const { formulas, recalculated, uncomputed } = r.json().detail
+      const written = await (await JSZip.loadAsync(readFileSync(out))).file(path)!.async('string')
+      const cached = /r="B1".*?<(?:x:)?v>(.*?)</.exec(written)?.[1]
+      report[name] = { formulas, recalculated, uncomputed, cached }
+    }
+    expect(report).toEqual({
+      whole: { formulas: 1, recalculated: 1, uncomputed: [], cached: '5' },
+      cellOnly: { formulas: 1, recalculated: 0, uncomputed: ['Data!B1'], cached: '99' },
+    })
+  })
+
   it('refuses a 1904 date system workbook, which the engine does not implement', async () => {
     const dir = tempDir()
     const r = await run([

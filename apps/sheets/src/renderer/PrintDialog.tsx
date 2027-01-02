@@ -208,7 +208,7 @@ export function PrintDialog({
         : layout,
     [layout, documentTitle],
   )
-  const { duplex, setDuplex } = useDuplexCoupling(effectiveLayout, 'simplex')
+  const { duplex, setDuplex } = useDuplexCoupling(effectiveLayout)
   const [layoutProgress, setLayoutProgress] = useState<PrintLayoutProgress | null>(null)
   const layoutRunning = useRef(false)
 

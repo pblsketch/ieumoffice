@@ -51,6 +51,7 @@ import {
   type OdsConversionResult,
 } from '../../../../apps/sheets/src/main/xlsx-sidecar-client'
 import { planExternalLinkBreak } from '@genoffice/xlsx-gateway/gateway/xlsx-external-links'
+import { normalizeOoxmlPartPrefix } from '@genoffice/xlsx-gateway/gateway/xlsx-namespace'
 import { CliError, EXIT } from '../result'
 import { resolveSheetName, sheetNotFoundHints } from '../suggest'
 import { xlsxSidecarPath } from '../resources'
@@ -1548,6 +1549,11 @@ function decodeXmlText(text: string): string {
     )
 }
 
+/** A part's text, with SpreadsheetML as its default namespace where a writer bound a prefix. */
+async function partText(zip: JSZip, path: string): Promise<string> {
+  return normalizeOoxmlPartPrefix((await zip.file(path)?.async('string')) ?? '')
+}
+
 /**
  * The cached <v> type and text of the formula cells an update report names,
  * keyed sheet|row|column. The report carries display text only, so the file's
@@ -1566,8 +1572,8 @@ async function cachedFormulaValues(
     wantedBySheet.set(cell.sheet, wanted)
   }
   const zip = await loadUserZip(source)
-  const workbook = (await zip.file('xl/workbook.xml')?.async('string')) ?? ''
-  const relationships = (await zip.file('xl/_rels/workbook.xml.rels')?.async('string')) ?? ''
+  const workbook = await partText(zip, 'xl/workbook.xml')
+  const relationships = await partText(zip, 'xl/_rels/workbook.xml.rels')
   const targets = new Map(
     parseRelationships(relationships)
       .filter((rel) => rel.id !== undefined && !rel.external)
@@ -1582,7 +1588,7 @@ async function cachedFormulaValues(
   for (const [sheet, wanted] of wantedBySheet) {
     const part = partBySheet.get(sheet)
     if (part === undefined) continue
-    const xml = (await zip.file(part)?.async('string')) ?? ''
+    const xml = await partText(zip, part)
     for (const match of xml.matchAll(cellPattern)) {
       const opening = /^<c\b([^>]*)>/.exec(match[0])?.[1] ?? ''
       const address = /\br="([^"]+)"/.exec(opening)?.[1]
@@ -1769,7 +1775,9 @@ export async function recalcWorkbook(path: string, outputPath: string): Promise<
   const address = (cell: { sheet: string; row: number; column: number }) =>
     `${cell.sheet}!${toA1Address(cell.row, cell.column)}`
   const bySheet = new Map<string, { row: number; column: number; value: FormulaCachedValue }[]>()
+  const sent = new Set<string>()
   const write = (cell: RecalcCell) => {
+    sent.add(address(cell))
     const list = bySheet.get(cell.sheet) ?? []
     // a formula that computes the empty string (IF(A1="","",…)) caches it as text, not as
     // nothing: an uncached cell is one the engine left without an answer
@@ -1836,6 +1844,11 @@ export async function recalcWorkbook(path: string, outputPath: string): Promise<
     }
   }
   for (const cell of scan.uncached) if (!unparsed.has(cell)) uncomputed.push(cell)
+  for (const cell of scan.unwritable) {
+    if (!sent.has(cell)) continue
+    recalculated -= 1
+    if (!uncomputed.includes(cell)) uncomputed.push(cell)
+  }
   return {
     formulas: scan.formulas,
     recalculated,
@@ -1861,10 +1874,12 @@ async function scanFormulaCaches(source: Buffer): Promise<{
   formulas: number
   errors: Record<string, string[]>
   uncached: string[]
+  /** cells the writer leaves alone: their elements carry a prefix the worksheet as a whole does not */
+  unwritable: string[]
 }> {
   const zip = await loadUserZip(source)
-  const workbook = (await zip.file('xl/workbook.xml')?.async('string')) ?? ''
-  const relationships = (await zip.file('xl/_rels/workbook.xml.rels')?.async('string')) ?? ''
+  const workbook = await partText(zip, 'xl/workbook.xml')
+  const relationships = await partText(zip, 'xl/_rels/workbook.xml.rels')
   const targets = new Map(
     parseRelationships(relationships)
       .filter((rel) => rel.id !== undefined && !rel.external)
@@ -1873,23 +1888,26 @@ async function scanFormulaCaches(source: Buffer): Promise<{
   let formulas = 0
   const errors: Record<string, string[]> = {}
   const uncached: string[] = []
-  const cellPattern = /<c\b[^>]*?(?:\/>|>(?:(?!<\/c>)[\s\S])*<\/c>)/g
+  const unwritable: string[] = []
+  const cellPattern = /<((?:[\w.-]+:)?)c\b[^>]*?(?:\/>|>(?:(?!<\/\1c>)[\s\S])*<\/\1c>)/g
   for (const element of parseSheetElements(workbook)) {
     const part = element.relationshipId ? targets.get(element.relationshipId) : undefined
     if (part === undefined) continue
-    const xml = (await zip.file(part)?.async('string')) ?? ''
+    const xml = await partText(zip, part)
     for (const match of xml.matchAll(cellPattern)) {
-      if (!/<f\b/.test(match[0])) continue
+      const formula = /<((?:[\w.-]+:)?)f\b/.exec(match[0])
+      if (!formula) continue
       formulas += 1
-      const opening = /^<c\b([^>]*)>/.exec(match[0])?.[1] ?? ''
+      const opening = /^<(?:[\w.-]+:)?c\b([^>]*)>/.exec(match[0])?.[1] ?? ''
       const at = `${element.name}!${/\br="([^"]+)"/.exec(opening)?.[1] ?? '?'}`
-      const value = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(match[0])?.[1]
+      const value = /<((?:[\w.-]+:)?)v\b[^>]*>([\s\S]*?)<\/\1v>/.exec(match[0])?.[2]
+      if (match[1] || formula[1]) unwritable.push(at)
       const type = /\bt="(\w+)"/.exec(opening)?.[1]
       if (!holdsValue({ type, text: value })) uncached.push(at)
       else if (type === 'e') (errors[decodeXmlText(value!)] ??= []).push(at)
     }
   }
-  return { formulas, errors, uncached }
+  return { formulas, errors, uncached, unwritable }
 }
 
 /** Breaks the given 1-based link indices: every formula referencing them
@@ -2173,7 +2191,7 @@ async function workbookHasFormulas(buffer: Buffer): Promise<boolean> {
   for (const name of Object.keys(zip.files)) {
     if (!name.startsWith('xl/worksheets/') || !name.endsWith('.xml')) continue
     const part = zip.file(name)
-    if (part && /<f[\s/>]/.test(await part.async('string'))) return true
+    if (part && /<(?!xm:)(?:[\w.-]+:)?f[\s/>]/.test(await part.async('string'))) return true
   }
   return false
 }

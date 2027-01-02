@@ -8,7 +8,14 @@ import {
   useSyncExternalStore,
   type ReactElement,
 } from 'react'
-import { aiVisible, printLayoutText, useAppChoice, useSplitPaneFocusPing } from '@genoffice/ui'
+import {
+  aiVisible,
+  connectPrintDuplex,
+  printLayoutText,
+  quickPrintDuplex,
+  useAppChoice,
+  useSplitPaneFocusPing,
+} from '@genoffice/ui'
 import { createDefaultOptions } from '@genoffice/print-layout/plan'
 import type { ImageCommand } from '@genoffice/image-engine'
 import { saveFormatOfPath } from '../shared/formats'
@@ -91,6 +98,8 @@ function useLatest<A extends unknown[], R>(run: (...args: A) => R): (...args: A)
 }
 
 export default function App(): ReactElement {
+  // a print starts from the duplex choice made last, in any editor
+  useEffect(() => connectPrintDuplex(window.imageApi?.print?.layout), [])
   const { lang, t } = useI18n()
   const engine = useMemo(() => EngineClient.start(), [])
   const doc = useMemo(() => new ImageDocument(engine), [engine])
@@ -391,7 +400,7 @@ export default function App(): ReactElement {
       const done = await window.imageApi.print.layout.print({
         options: createDefaultOptions(),
         editor: await printJob(),
-        job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+        job: { deviceName: '', copies: 1, collate: true, ...quickPrintDuplex() },
       })
       if (done.ok) setToast({ text: printLayoutText(lang, 'quickPrintSent', { printer }) })
       else if (!('aborted' in done)) setToast({ text: t('failPrint', { error: done.error }) })

@@ -21,6 +21,7 @@ GenOffice membuka dan menyunting dokumen Hangul `.hwp` dan `.hwpx` dalam tab, de
 
 - Buka lajur Memo daripada bar atas atau **Sisip > Memo** untuk membaca, menambah, menyunting dan memadam memo teks biasa di sebelah dokumen.
 - Menyokong pintasan penyuntingan dokumen Hangul, penanda perenggan pembaris mendatar, Salin Format (**Alt+C**), penukaran Hanja (**F9** / kekunci Hanja) dan Maklumat Dokumen (**Ctrl+Q,I**).
+- Dalam teks kandungan, **Page ▸ Section Break** (**Alt+Shift+Enter**) memulakan bahagian baharu. Untuk membuang bahagian, pilih **Page ▸ Remove Section Break** atau tekan Backspace di permulaan bahagian itu. Formula jadual dikira semula apabila anda meninggalkan sel yang diubah, dan apabila menyimpan atau mencetak.
 - **Paparan ▸ Pecahkan Tetingkap Kiri-Kanan / Atas-Bawah** memaparkan satu dokumen dalam dua anak tetingkap. Setiap anak tetingkap menatal sendiri; kursor dan buat asal dikongsi, jadi memotong dalam satu anak tetingkap dan menampal dalam yang lain terus mengubah kedua-duanya. Klik anak tetingkap yang lain untuk terus menyunting di situ. Seret garisan di antara anak tetingkap untuk mengubah saiz; tolak hingga ke tepi atau pilih **Buang Pemecahan** untuk menutup salah satunya.
 - Panel AI pilihan dan [arahan terminal](help://cli) (`ieumoffice hwp read`, `ieumoffice hwp apply`) boleh membaca dan menyunting teks, gaya, jadual, persamaan, susun atur halaman, rangka dan hasil carian; setiap suntingan AI ialah satu langkah buat asal.
 

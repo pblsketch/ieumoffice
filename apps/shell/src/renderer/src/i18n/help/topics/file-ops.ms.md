@@ -56,6 +56,7 @@ Fail ▸ Cetak (⌘P/ctrl+P) membuka tetingkap cetakan dengan pratonton langsung
 - **Julat halaman dan pilihan**: Docs dan Markdown menyusun semula teks pilihan bermula halaman 1; Slides mencetak slaid dipilih; PDF mencetak halaman dipilih; Hangul menyokong Semua, Halaman semasa atau Julat tersuai; Sheets mencetak helaian aktif, buku kerja atau pilihan.
 - **Dialog cetakan sistem**: bagi buku kecil, pilih cetakan dua muka pusing di tepi pendek dan biarkan julat halaman serta halaman sehelai dalam tetingkap sistem seperti asal.
 - **Kokot, dulang dan ciri pencetak lain (Windows)**: **Tetapan pencetak** dalam tetingkap cetak membuka tetapan pencetak yang dipilih. Perubahan di situ disimpan dan turut digunakan apabila mencetak daripada program lain. Untuk satu cetakan sahaja, pilih dalam dialog cetakan sistem. Jika dua muka ditetapkan kepada **Ikut tetapan pencetak**, tetapan pencetak itu sendiri digunakan.
+- **Cetakan dua muka**: tetapan dua muka yang terakhir anda pilih digunakan juga untuk cetakan seterusnya dan cetakan pantas, dalam semua editor.
 
 PDF dicetak mengikut turutan dan putaran halaman semasa.
 

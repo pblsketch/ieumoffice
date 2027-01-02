@@ -3145,6 +3145,19 @@ function journalLeaves(journal: EditJournal): unknown[] {
   return leaves
 }
 
+/// Whether the journal's cells, rows and columns are the ones of `snapshot`.
+export function holdsSameCells(journal: EditJournal, snapshot: JournalCellSnapshot): boolean {
+  for (const [sheetId, entries] of journal.cells) {
+    const then = snapshot.cells.get(sheetId)
+    if ((then?.size ?? 0) !== entries.size) return false
+    for (const [key, entry] of entries) if (then?.get(key) !== entry) return false
+  }
+  for (const [sheetId, ops] of journal.structuralOps) {
+    if ((snapshot.structuralOps.get(sheetId)?.length ?? 0) !== ops.length) return false
+  }
+  return true
+}
+
 /// Whether something a reopen cannot carry over was recorded after `snapshot`.
 export function hasUncarriedChanges(journal: EditJournal, snapshot: JournalCellSnapshot): boolean {
   const now = journalLeaves(journal)

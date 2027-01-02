@@ -385,7 +385,9 @@ import {
   rememberAiPanelOpen,
   presentationKeyOf,
   printLayoutIssueText,
+  connectPrintDuplex,
   printLayoutText,
+  quickPrintDuplex,
   QuickPrintButton,
   shortcutLetterOf,
   useAutoSavePref,
@@ -745,6 +747,8 @@ const AI_SELECTION_ACTIONS: ReadonlySet<SelectionBarAction> = new Set([
 ])
 
 export default function App() {
+  // a print starts from the duplex choice made last, in any editor
+  useEffect(() => connectPrintDuplex(window.pdfApi?.printLayout), [])
   const { lang, t } = useI18n()
   // Fallback focus ping: the shell is told whenever this window gains focus
   useSplitPaneFocusPing()
@@ -9845,7 +9849,7 @@ export default function App() {
     if (!filePath || pageCount <= 0) return
     showNotice(printLayoutText(lang, 'quickPrintSending', { printer: printerLabel }))
     await runArrangedJob('print', createDefaultOptions(), null, {
-      job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+      job: { deviceName: '', copies: 1, collate: true, ...quickPrintDuplex() },
     })
   }
 

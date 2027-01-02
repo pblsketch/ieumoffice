@@ -9,7 +9,7 @@ import type {
   PrintLayoutOptions,
 } from '@genoffice/print-layout/plan'
 
-/** App-wide channels: the typed-in label grid, quick-print toggle, and installed printer list, one for every editor. */
+/** App-wide channels: the typed-in label grid, quick-print toggle, last duplex choice, and installed printer list, one for every editor. */
 export const PRINT_LAYOUT_SHARED_CHANNELS = {
   labelSpecGet: 'print-layout:label-spec-get',
   labelSpecSet: 'print-layout:label-spec-set',
@@ -18,7 +18,17 @@ export const PRINT_LAYOUT_SHARED_CHANNELS = {
   quickPrintPrefGet: 'print-layout:quick-print-pref-get',
   quickPrintPrefSet: 'print-layout:quick-print-pref-set',
   quickPrintPrefChanged: 'print-layout:quick-print-pref-changed',
+  duplexGet: 'print-layout:duplex-get',
+  duplexSet: 'print-layout:duplex-set',
+  duplexChanged: 'print-layout:duplex-changed',
 } as const
+
+/** What a print dialog's duplex field holds; 'printer' leaves it to the printer's own settings. */
+export type PrintDuplexChoice = 'simplex' | 'longEdge' | 'shortEdge' | 'printer'
+
+export function isPrintDuplexChoice(value: unknown): value is PrintDuplexChoice {
+  return value === 'simplex' || value === 'longEdge' || value === 'shortEdge' || value === 'printer'
+}
 
 /** One installed OS printer returned by `print-layout:printers`. */
 export interface PrintLayoutPrinterInfo {

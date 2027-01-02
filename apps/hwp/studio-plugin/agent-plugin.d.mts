@@ -2631,6 +2631,8 @@ export interface AgentPluginSurface {
   caretPosition(): OutlineCaret | null
   /** 0-based page index where the caret or active selection focus is rendered, or null */
   caretPage(): number | null
+  /** Calculates the formulas of the tables typed in since; true when a result changed. */
+  settleTableFormulas(): boolean
   /** promote or demote an outline heading (and subtree by default) in one undo step */
   changeOutlineLevel(
     params: ChangeOutlineLevelParams,

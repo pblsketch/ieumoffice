@@ -69,6 +69,7 @@
 **엑셀 다시 계산(`sheet recalc`).** `sheet recalc <file.xlsx> [--out <경로>] [--force]`는 모든 수식을 PC 안의 계산기로 다시 계산해 저장된 값(`<v>`)에만 쓴다. 수식 글은 그대로다.
 
 - `detail`은 `formulas`, `recalculated`, `errors`(오류 이름별 `시트!A1` 목록), `uncomputed`, `disagreed`, `spills`다. 파일에 값이 있는데 계산기가 오류를 내면 파일의 값을 두고 `disagreed`에 적는다.
+- 시트 전체에 접두사가 붙은 파일(`<x:worksheet>`)도 센다. 일부 요소에만 접두사가 붙은 칸은 쓰지 못해 파일의 값을 두고 `uncomputed`에 적는다.
 - 경고 코드는 `formulas_not_computed`, `engine_disagrees`, `spills_not_refreshed`다. 수식이 오류를 내도 종료 코드는 0이다. 1904 날짜 체계 문서는 종료 코드 3, `unsupported`다.
 - `--dry-run`은 받지 않는다. 거절하지도 않으니 함께 주면 그대로 쓴다.
 

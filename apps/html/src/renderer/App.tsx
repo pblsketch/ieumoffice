@@ -30,7 +30,9 @@ import {
   useSplitPaneRole,
   createZoomWheelClassifier,
   wheelZoomStepPercent,
+  connectPrintDuplex,
   printLayoutText,
+  quickPrintDuplex,
   VersionTimelineDrawer,
   tweaksText,
   versionTimelineText,
@@ -271,6 +273,8 @@ async function writeClip(clip: { html: string; text: string }): Promise<boolean>
 }
 
 export default function App() {
+  // a print starts from the duplex choice made last, in any editor
+  useEffect(() => connectPrintDuplex(window.htmlApi?.printLayout), [])
   const { lang, t } = useI18n()
   const tRef = useRef(t)
   tRef.current = t
@@ -2512,7 +2516,7 @@ export default function App() {
             deriveAutoFileName(textRef.current) ||
             t('untitled'),
         },
-        job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+        job: { deviceName: '', copies: 1, collate: true, ...quickPrintDuplex() },
       })
       if (result.ok) {
         setNotice(printLayoutText(lang, 'quickPrintSent', { printer: printerLabel }))

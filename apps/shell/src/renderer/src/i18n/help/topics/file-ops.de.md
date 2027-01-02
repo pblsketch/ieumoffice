@@ -56,6 +56,7 @@ Datei ▸ Drucken (⌘P/Strg+P) öffnet in jedem Editor — Docs, Sheets, Slides
 - **Seitenbereiche und Auswahl**: Docs und Markdown paginieren markierten Text ab Seite 1 neu; Slides druckt gewählte Folien; PDF gewählte Seiten; Hangul unterstützt Alle, Aktuelle Seite oder Bereich; Sheets druckt aktive Blätter, Arbeitsmappe oder Auswahl.
 - **Systemdruckdialog**: Wählen Sie für Broschüren den Duplexdruck über die kurze Kante und lassen Sie Seitenbereich sowie Seiten pro Blatt im Systemdialog unverändert.
 - **Heften, Papierfächer und andere Druckerfunktionen (Windows)**: **Druckereinstellungen** im Druckfenster öffnet die Einstellungen des gewählten Druckers. Änderungen dort werden gespeichert und gelten auch beim Drucken aus anderen Programmen. Nur für einen Druck wählen Sie die Funktion im Systemdruckdialog. Steht der beidseitige Druck auf **Druckereinstellung verwenden**, gilt die Duplexeinstellung des Druckers.
+- **Beidseitiger Druck**: Die zuletzt gewählte Einstellung für beidseitigen Druck gilt auch für den nächsten Druck und den Schnelldruck, in allen Editoren.
 
 PDFs werden in der aktuellen Seitenreihenfolge und Drehung gedruckt.
 
