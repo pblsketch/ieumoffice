@@ -42,6 +42,16 @@ function encodeUtf8WithBom(text: string): Uint8Array {
   return out
 }
 
+describe('year of a RIS record', () => {
+  const yearOf = (tags: string): string | undefined =>
+    parseRis(`TY  - JOUR\nTI  - T\n${tags}\nER  - `).entries[0]?.year
+
+  it('comes from the full date when there is no year of its own', () => {
+    expect(yearOf('DA  - 2020/01/02')).toBe('2020')
+    expect(yearOf('DA  - 2021/01/02\nPY  - 2020')).toBe('2020')
+  })
+})
+
 describe('untrusted input guards and sanitization', () => {
   it('exports the default import limits and supported format list', () => {
     expect(MAX_IMPORT_BYTES).toBe(2 * 1024 * 1024)
@@ -331,6 +341,30 @@ describe('BibTeX import and export', () => {
   })
 })
 
+describe('LaTeX accents in imported names', () => {
+  const family = (name: string): string | undefined => {
+    const res = parseBibTeX(`@book{k, author = {${name}, A.}, title = {T}}`)
+    const author = res.entries[0]?.authors[0]
+    return typeof author === 'object' ? author.family : undefined
+  }
+
+  it.each([
+    [String.raw`Erd{\H{o}}s`, 'Erdős'],
+    [String.raw`Erd\H{o}s`, 'Erdős'],
+    [String.raw`{\v{S}}imek`, 'Šimek'],
+    [String.raw`{\v S}imek`, 'Šimek'],
+    [String.raw`{\c{S}}ahin`, 'Şahin'],
+    [String.raw`{\c{C}}elik`, 'Çelik'],
+    [String.raw`D{\'\i}az`, 'Díaz'],
+    [String.raw`D\'{\i}az`, 'Díaz'],
+    [String.raw`W{\k{e}}grzyn`, 'Węgrzyn'],
+    [String.raw`{\.Z}uk`, 'Żuk'],
+    [String.raw`K{\"o}nig`, 'König'],
+  ])('reads %s as %s', (source, name) => {
+    expect(family(source)).toBe(name)
+  })
+})
+
 describe('RIS import and export', () => {
   it('parses standard RIS and single-space Korean library catalog RIS with continuations', () => {
     const risText = encodeUtf8WithBom(`
@@ -447,6 +481,32 @@ ER -
       tags: ['methods', 'statistics'],
       memo: 'Textbook',
     })
+  })
+})
+
+describe('characters LaTeX gives a meaning in exported BibTeX', () => {
+  const roundtrip = (title: string): { text: string; title?: string } => {
+    const text = exportBibTeX([makeEntry({ key: 'k', type: 'book', title, authors: ['Kim, C'] })])
+    return { text, title: parseBibTeX(text).entries[0]?.title }
+  }
+
+  it('escapes them and reads them back', () => {
+    const { text, title } = roundtrip('C# & a_b, 50% of $5 ~ $6')
+    expect(text).toContain(String.raw`title = {C\# \& a\_b, 50\% of \$5 \~{} \$6}`)
+    expect(title).toBe('C# & a_b, 50% of $5 ~ $6')
+  })
+
+  it('leaves a formula alone', () => {
+    const { text, title } = roundtrip(String.raw`The $\alpha_1$ study_2`)
+    expect(text).toContain(String.raw`title = {The $\alpha_1$ study\_2}`)
+    expect(title).toBe(String.raw`The $\alpha_1$ study_2`)
+  })
+
+  it('leaves an address alone', () => {
+    const text = exportBibTeX([
+      makeEntry({ key: 'k', type: 'webpage', title: 'T', url: 'https://e.com/~a_b?x=1&y=2#z' }),
+    ])
+    expect(text).toContain('url = {https://e.com/~a_b?x=1&y=2#z}')
   })
 })
 
@@ -658,6 +718,39 @@ describe('auto-detection and format dispatch', () => {
   })
 })
 
+describe('journal sources written the Korean way', () => {
+  it.each([
+    '교육학연구, 12(3), 45~67.',
+    '교육학연구, 12(3), 45∼67쪽.',
+    '교육학연구, 제12권 제3호, 45-67쪽.',
+    '교육학연구 12권 3호, pp. 45-67.',
+    '교육학연구, 12(3), pp. 45–67.',
+  ])('reads "%s"', (source) => {
+    const res = parseDocumentReferenceLines([`홍길동(2020). 디지털 교육의 방향. ${source}`])
+    expect(res.entries[0]).toMatchObject({
+      type: 'article',
+      containerTitle: '교육학연구',
+      volume: '12',
+      issue: '3',
+      pages: '45-67',
+    })
+  })
+
+  it('reads a volume or an issue without the rest', () => {
+    const res = parseDocumentReferenceLines([
+      '홍길동(2020). 첫 제목. 교육학연구, 제12권, 45-67쪽.',
+      '홍길동(2021). 둘째 제목. 교육학연구, 12권 3호.',
+    ])
+    expect(res.entries[0]).toMatchObject({ type: 'article', volume: '12', pages: '45-67' })
+    expect(res.entries[1]).toMatchObject({ type: 'article', volume: '12', issue: '3' })
+  })
+
+  it('still reads a book as a book', () => {
+    const res = parseDocumentReferenceLines(['홍길동(2020). 세 권으로 읽는 역사. 서울: 창비.'])
+    expect(res.entries[0]).toMatchObject({ type: 'book', place: '서울', publisher: '창비' })
+  })
+})
+
 describe('extended format variants and edge cases', () => {
   it('handles BibTeX parenthesized entries, all entry types, and bare numeric values', () => {
     const bib = `
@@ -793,6 +886,36 @@ PB  - Science Press`
   })
 })
 
+describe('reference addresses with parentheses in them', () => {
+  const read = (line: string) => parseDocumentReferenceLines([line]).entries[0]
+
+  it('keeps a DOI with parentheses whole and still reads the journal', () => {
+    const line = 'Huang, C. (2020). Clinical features. The Lancet, 395(10223), 497-506. '
+    for (const doi of [
+      'https://doi.org/10.1016/S0140-6736(20)30183-5',
+      'doi:10.1016/S0140-6736(20)30183-5.',
+    ]) {
+      expect(read(line + doi)).toMatchObject({
+        type: 'article',
+        containerTitle: 'The Lancet',
+        volume: '395',
+        pages: '497-506',
+        doi: '10.1016/S0140-6736(20)30183-5',
+      })
+    }
+  })
+
+  it('keeps an address with parentheses whole', () => {
+    const entry = read('Kim, C. (2020). A page. Press. https://example.com/a_(b)')
+    expect(entry?.url).toBe('https://example.com/a_(b)')
+  })
+
+  it('leaves out a parenthesis around the address', () => {
+    const entry = read('Kim, C. (2020). A page. Press (https://example.com/a).')
+    expect(entry?.url).toBe('https://example.com/a')
+  })
+})
+
 describe('document reference list rule parser', () => {
   it('parses Korean academic, APA, Chicago, IEEE, and MLA lines and isolates unparsed lines', () => {
     const lines = [
@@ -905,6 +1028,23 @@ describe('document reference list rule parser', () => {
       issue: '2',
       pages: '30-48',
     })
+  })
+})
+
+describe('reference titles that end in a question or exclamation mark', () => {
+  it('keeps the mark', () => {
+    const res = parseDocumentReferenceLines([
+      'Smith, J. (2020). Is it real? Journal of Tests, 12(3), 45-67.',
+      '홍길동(2020). 왜 읽는가? 창비.',
+      '김철수(2021). 읽어라!. 창비.',
+      '이영희(2022). 읽기의 힘. 창비.',
+    ])
+    expect(res.entries.map((e) => e.title)).toEqual([
+      'Is it real?',
+      '왜 읽는가?',
+      '읽어라!',
+      '읽기의 힘',
+    ])
   })
 })
 
@@ -1039,6 +1179,26 @@ describe('duplicate detection and import preview planning', () => {
 
     const dupList = findDuplicateEntries(candidates, existing)
     expect(dupList).toHaveLength(2)
+  })
+})
+
+describe('Korean names with a space in a RIS file', () => {
+  it('reads them as people', () => {
+    const names = ['김 철수', '홍 길 동', '남궁 민수', '이영희']
+    const res = parseRis(
+      `TY  - JOUR\n${names.map((n) => `AU  - ${n}`).join('\n')}\nTI  - 제목\nER  - `,
+    )
+    expect(res.entries[0]?.authors).toEqual([
+      { literal: '김철수' },
+      { literal: '홍길동' },
+      { literal: '남궁민수' },
+      { literal: '이영희' },
+    ])
+  })
+
+  it('still reads an organization as one', () => {
+    const res = parseRis('TY  - RPRT\nAU  - 한국 교육개발원\nTI  - 보고서\nER  - ')
+    expect(res.entries[0]?.authors).toEqual([{ literal: '한국 교육개발원', isOrganization: true }])
   })
 })
 
@@ -1295,5 +1455,12 @@ ER  -
     const preview = planImportPreview([nfdCandidate, doiCandidate], [existingKo])
     expect(preview.toAdd).toHaveLength(0)
     expect(preview.duplicates).toHaveLength(2)
+  })
+})
+
+describe('list numbers in front of a reference', () => {
+  it.each(['[1]', '[12] ', '(1) ', '1. ', '1) '])('leaves out "%s"', (number) => {
+    const res = parseDocumentReferenceLines([`${number}홍길동(2020). 읽기의 힘. 창비.`])
+    expect(res.entries[0]?.authors).toEqual([{ literal: '홍길동' }])
   })
 })

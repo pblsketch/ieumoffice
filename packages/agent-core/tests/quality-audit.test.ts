@@ -38,6 +38,15 @@ describe('static quality audit core', () => {
     expect(findings.map((f) => f.code)).toEqual([])
   })
 
+  it('notices a made-up Korean figure and lets a given one be', () => {
+    const codes = (text: string, userPrompt = '') =>
+      auditHtmlQuality(`<p>${text}</p>`, { userPrompt }).map((f) => f.code)
+    for (const text of ['10배 빠른 처리', '10배 빠르게', '10배 이상 빨라진 속도'])
+      expect(codes(text), text).toContain('invented_metric')
+    expect(codes('10배 빠른 처리', '기존보다 10배 빠른 처리라고 써 줘')).toEqual([])
+    expect(codes('110배 빠른 처리')).toEqual([])
+  })
+
   it('detects slide footer_rail_overflow, cjk_fake_italic, and hero_off_center', () => {
     const findings = auditSlideContentQuality([
       {
@@ -82,5 +91,18 @@ describe('static quality audit core', () => {
     expect(codes).toContain('canvas_bounds_overflow')
     expect(codes).toContain('object_overlap')
     expect(codes).toContain('palette_overuse')
+  })
+})
+
+describe('colours written as rgb()', () => {
+  const codes = (css: string) => auditHtmlQuality(`<style>a{${css}}</style>`).map((f) => f.code)
+
+  it('are known as the same colours', () => {
+    for (const css of [
+      'background: linear-gradient(90deg, rgb(99, 102, 241), rgb(6, 182, 212))',
+      'background: linear-gradient(90deg, rgba(99,102,241,.9) 0%, rgb(6 182 212 / 80%) 100%)',
+    ])
+      expect(codes(css), css).toEqual(['default_indigo', 'purple_cyan_gradient'])
+    expect(codes('background: linear-gradient(90deg, rgb(1, 2, 3), rgb(6, 182, 212))')).toEqual([])
   })
 })

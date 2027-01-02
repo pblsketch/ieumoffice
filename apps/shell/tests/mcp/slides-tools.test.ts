@@ -96,6 +96,19 @@ describe('pptx outline mapping', () => {
     expect(slides[1]!.paragraphs).toEqual([{ text: 'Bold line', bold: true }, { text: 'plain' }])
   })
 
+  it('keeps a heading written before the first slide title', () => {
+    const slides = parsePptxOutline('markdown', '## Overview\n- one\n\n# First\n')
+    expect(slides).toEqual([
+      {
+        paragraphs: [
+          { text: 'Overview', bold: true },
+          { text: 'one', bullet: 'char' },
+        ],
+      },
+      { title: 'First', paragraphs: [] },
+    ])
+  })
+
   it('maps the JSON shape including string slide shorthand', () => {
     const slides = parsePptxOutline(
       'json',
@@ -114,6 +127,11 @@ describe('pptx outline mapping', () => {
       { text: 'a', bullet: 'char' },
       { text: 'b', bullet: 'number', level: 2 },
     ])
+  })
+
+  it('reads a tab as one bullet level', () => {
+    const [slide] = parsePptxOutline('markdown', '# T\n- a\n\t- b\n\t\t1. c\n  - d')
+    expect(slide!.paragraphs.map((p) => p.level ?? 0)).toEqual([0, 1, 2, 1])
   })
 
   it('keeps `paragraphs` as plain text while `bullets` renders bullets', () => {

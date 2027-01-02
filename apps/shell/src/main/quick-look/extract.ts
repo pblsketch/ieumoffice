@@ -462,8 +462,13 @@ export function parseSheetsFromText(
   const rawSheets: Array<{ name: string; lines: string[] }> = []
   let current: { name: string; lines: string[] } | null = null
 
-  for (const line of lines) {
-    if (line.startsWith('# ')) {
+  for (const [at, line] of lines.entries()) {
+    // A sheet's heading opens the text or follows a blank line. Any other line that starts
+    // with "# " is a row whose first cell does ("# of units", or a "#" column of numbers),
+    // and so is one with several cells, which a blank row may come before.
+    const heading =
+      line.startsWith('# ') && (at === 0 || (lines[at - 1] === '' && !line.includes(' | ')))
+    if (heading) {
       current = { name: line.slice(2).trim() || `Sheet ${rawSheets.length + 1}`, lines: [] }
       rawSheets.push(current)
       continue
@@ -605,6 +610,20 @@ export function parseMindmapFromText(text: string): {
 }
 
 /**
+ * The cells of a table row. Markdown frames a row with pipes (`| a | b |`), which are no
+ * cells. The rows of the other formats are only joined with ` | `, so there a pipe at an end
+ * stands next to an empty cell, and dropping it would move the rest of the row over.
+ */
+function pipeCells(line: string): string[] {
+  let row = line.trim()
+  const opened = row.startsWith('|') && !line.startsWith(' | ')
+  const closed = row.endsWith('|') && (opened || !line.endsWith(' | '))
+  if (opened) row = row.slice(1)
+  if (closed) row = row.slice(0, -1)
+  return row.split('|').map((c) => c.trim())
+}
+
+/**
  * Parse Word / ODT / HWP / Markdown extracted text into structured document blocks
  * (headings, bullet items, pipe/tab tables, code blocks, and paragraphs).
  */
@@ -657,14 +676,7 @@ export function parseDocBlocksFromText(text: string): {
     const hasPipeCells = line.includes(' | ')
     const hasTabCells = !hasPipeCells && line.includes('\t') && line.split('\t').length >= 2
     if (hasPipeCells || hasTabCells) {
-      const rawCells = hasPipeCells
-        ? line
-            .trim()
-            .replace(/^\|/, '')
-            .replace(/\|$/, '')
-            .split('|')
-            .map((c) => c.trim())
-        : line.split('\t').map((c) => c.trim())
+      const rawCells = hasPipeCells ? pipeCells(line) : line.split('\t').map((c) => c.trim())
       // Skip markdown separator rows like |---|---|
       if (rawCells.every((c) => /^[-:]+$/.test(c))) continue
       if (!tableRows) tableRows = []

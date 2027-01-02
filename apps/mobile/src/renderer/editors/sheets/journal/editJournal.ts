@@ -82,6 +82,7 @@ import { netAxisDelta } from '../../../../../../sheets/src/renderer/view-transfo
 import { columnLabel } from '@genoffice/xlsx-gateway/domain/cell-address'
 import { cfRuleUnsaveableReason, iconSetSaveable } from '@genoffice/xlsx-gateway/gateway/xlsx-cf'
 import { pcLoadBudget, pcUniverSync } from '../grid/pcGridModules'
+import { shiftLinks, sortLinks } from './moved-links'
 import {
   pcAppConstants,
   pcLargeFilter,
@@ -466,6 +467,13 @@ function installJournalListener(
     }
     if (event.id === C.REORDER_RANGE_MUTATION) {
       if (params.range) {
+        const { startRow, endRow } = params.range
+        const from = Array.from(
+          { length: endRow - startRow + 1 },
+          (_row, at) => params.order?.[startRow + at] ?? startRow + at,
+        )
+        // Univer's own sort moves the cells but not their links.
+        sortLinks(state, params.subUnitId, params.range, from)
         pcUniverSyncJournal.journalRangeSnapshot(
           runtime,
           state,
@@ -532,6 +540,7 @@ function installJournalListener(
         structuralSheetName,
         restoring.active,
       )
+      shiftLinks(state, structuralSheetId, structuralOp, undoneRemoval)
       if (undoneRemoval) noteRestoredLines(structuralSheetId, structuralOp)
       linesChanged(
         state,

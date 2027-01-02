@@ -374,7 +374,8 @@ export function extractFrontmatterAndTags(text: string): { frontmatter: string; 
           if (item) tags.add(item.toLowerCase())
         }
       } else {
-        const single = frontmatter.match(/^tags\s*:\s*([^\r\n[]+)/im)
+        // on the same line only: an empty `tags:` must not take the next property for its value
+        const single = frontmatter.match(/^tags[ \t]*:[ \t]*([^\r\n[]+)/im)
         if (single?.[1]) {
           for (const raw of single[1].split(/[,\s]+/)) {
             const cleaned = raw.trim().replace(/^['"#]+|['"]+$/g, '')
@@ -385,9 +386,7 @@ export function extractFrontmatterAndTags(text: string): { frontmatter: string; 
     }
   }
   const cleanBody = stripCodeBlocks(body)
-  for (const match of cleanBody.matchAll(
-    /(?:^|[\s(])#([A-Za-z0-9_\u00C0-\u024F\u3131-\uD7A3/-]+)/g,
-  )) {
+  for (const match of cleanBody.matchAll(/(?:^|[\s(])#([\p{L}\p{M}\p{N}_/-]+)/gu)) {
     const tag = match[1]?.trim().toLowerCase()
     if (tag && !/^\d+$/.test(tag)) tags.add(tag)
   }
@@ -465,9 +464,10 @@ export function extractMarkdownImageRefs(text: string): MarkdownImageRef[] {
     const inner = wikilinkTarget(m[1] ?? '')
     if (inner) push(m[0], inner, true)
   }
-  // Standard Markdown images: ![alt](path/to/image.png "title") or ![alt](<path with space.png>)
+  // Standard Markdown images: ![alt](path/to/image.png "title") or ![alt](<path with space.png>);
+  // a pair of parentheses can be part of the path
   for (const m of clean.matchAll(
-    /!\[[^\]]*\]\(\s*(?:<([^>\r\n]+)>|([^)\s\r\n]+))(?:\s+[^)]*)?\)/g,
+    /!\[[^\]]*\]\(\s*(?:<([^>\r\n]+)>|((?:[^()\s]|\([^()\s]*\))+))(?:\s+[^)]*)?\)/g,
   )) {
     const target = (m[1] ?? m[2] ?? '').trim()
     if (target) push(m[0], target, false)
@@ -753,6 +753,31 @@ function normalizeTagFilter(raw: unknown): string {
   return typeof raw === 'string' ? raw.trim().replace(/^#/, '').toLowerCase() : ''
 }
 
+/**
+ * The lines of the frontmatter and of fenced code blocks: a `# comment` there is no heading.
+ * A fence that is never closed runs to the end of the note, as it does in Obsidian.
+ */
+function linesOutsideText(lines: readonly string[]): Set<number> {
+  const found = new Set<number>()
+  let at = 0
+  if (lines[0]?.replace(/^\uFEFF/, '') === '---') {
+    const end = lines.indexOf('---', 1)
+    for (; at <= end; at++) found.add(at)
+  }
+  let fence = ''
+  for (; at < lines.length; at++) {
+    const mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(lines[at]!)
+    if (fence) {
+      found.add(at)
+      if (mark && mark[1]!.startsWith(fence) && !mark[2]!.trim()) fence = ''
+    } else if (mark && !(mark[1]!.startsWith('`') && mark[2]!.includes('`'))) {
+      found.add(at)
+      fence = mark[1]!
+    }
+  }
+  return found
+}
+
 function insertUnderHeading(source: string, heading: string, content: string): string | null {
   const wanted = heading
     .trim()
@@ -761,9 +786,11 @@ function insertUnderHeading(source: string, heading: string, content: string): s
   if (!wanted) return null
   const lines = source.split(/\r?\n/)
   const eol = source.includes('\r\n') ? '\r\n' : '\n'
+  const notText = linesOutsideText(lines)
   let startLine = -1
   let level = 0
   for (let i = 0; i < lines.length; i++) {
+    if (notText.has(i)) continue
     const m = lines[i]!.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/)
     if (m && m[2]!.trim().toLowerCase() === wanted) {
       startLine = i
@@ -774,6 +801,7 @@ function insertUnderHeading(source: string, heading: string, content: string): s
   if (startLine < 0) return null
   let insertAt = lines.length
   for (let i = startLine + 1; i < lines.length; i++) {
+    if (notText.has(i)) continue
     const m = lines[i]!.match(/^(#{1,6})\s+/)
     if (m && m[1]!.length <= level) {
       insertAt = i

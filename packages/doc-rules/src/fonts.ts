@@ -70,6 +70,16 @@ export const COMPATIBLE_FONTS: readonly string[] = [
  */
 const HANGUL_ONLY_PREFIXES: readonly string[] = ['hy', '한컴']
 
+/**
+ * "Hyundai Sans" and "Hybrid Text" begin with these letters by chance. The real fonts go on
+ * with Hangul (HY신명조), or are written with both letters capital where a program names them
+ * in English (HYSinMyeongJo-Medium); the word processor's equation font is HyhwpEQ.
+ */
+function isLatinNameByChance(name: string): boolean {
+  const written = name.trim()
+  return /^hy\s*[a-z]/i.test(written) && !/^HY/.test(written) && !/^hyhwp/i.test(written)
+}
+
 /** Generic families: not a font choice, so they never count as outside the list. */
 const GENERIC_FONTS: readonly string[] = [
   'serif',
@@ -84,22 +94,41 @@ function fold(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, '')
 }
 
+/**
+ * The names the same fonts have in English. A document keeps whichever the program that made
+ * it uses: Word writes "Malgun Gothic" where the word processor writes "맑은 고딕".
+ */
+const ENGLISH_NAMES: readonly string[] = [
+  // RECOMMENDED_FONTS
+  'HCR Batang',
+  'HCR Dotum',
+  'Malgun Gothic',
+  // COMPATIBLE_FONTS
+  'Batang',
+  'BatangChe',
+  'Dotum',
+  'DotumChe',
+  'Gulim',
+  'GulimChe',
+]
+
 const HANGUL_ONLY_SET = new Set(HANGUL_ONLY_FONTS.map(fold))
 const RECOMMENDED_SET = new Set(RECOMMENDED_FONTS.map(fold))
 const COMPATIBLE_SET = new Set(COMPATIBLE_FONTS.map(fold))
+const ENGLISH_SET = new Set(ENGLISH_NAMES.map(fold))
 const GENERIC_SET = new Set(GENERIC_FONTS.map(fold))
 
 export function isHangulOnlyFont(name: string): boolean {
   const key = fold(name)
   if (key === '') return false
   if (HANGUL_ONLY_SET.has(key)) return true
-  return HANGUL_ONLY_PREFIXES.some((prefix) => key.startsWith(prefix))
+  return !isLatinNameByChance(name) && HANGUL_ONLY_PREFIXES.some((prefix) => key.startsWith(prefix))
 }
 
 /** True when the name is a real font outside the recommended list. */
 export function isOutsideRecommendedFont(name: string): boolean {
   const key = fold(name)
   if (key === '') return false
-  if (RECOMMENDED_SET.has(key) || COMPATIBLE_SET.has(key)) return false
+  if (RECOMMENDED_SET.has(key) || COMPATIBLE_SET.has(key) || ENGLISH_SET.has(key)) return false
   return !GENERIC_SET.has(key)
 }

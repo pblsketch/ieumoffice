@@ -85,13 +85,26 @@ const INVENTED_METRIC_PATTERNS: readonly RegExp[] = [
   /\b10[x×]\s*faster\b/i,
   /\b99\.99?%\s*uptime\b/i,
   /\b100%\s*guaranteed\b/i,
-  /\b10배\s*빠른\b/,
+  // \b knows no Hangul letters
+  /(?<![\d.,])10배\s*(?:이상\s*)?(?:더\s*)?(?:빠[른르]|빨[라리])/,
 ]
 
 const AI_DEFAULT_INDIGO_HEX = /#(?:6366f1|4f46e5|4338ca|3730a3|8b5cf6|7c3aed|a855f7)\b/gi
 
 const PURPLE_CYAN_GRADIENT_RE =
   /linear-gradient\s*\([^)]*(?:#(?:6366f1|4f46e5|8b5cf6|7c3aed|a855f7|3b82f6|2563eb)|purple|indigo|violet)[^)]*(?:#(?:06b6d4|22d3ee|38bdf8|0ea5e9|14b8a6)|cyan|aqua)[^)]*\)/gi
+
+/** `rgb(99, 102, 241)` and `rgb(99 102 241 / 50%)` as `#6366f1`, the way the patterns know colours. */
+function rgbAsHex(styleText: string): string {
+  return styleText.replace(
+    /rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})\s*(?:[,/][^()]*)?\)/gi,
+    (_whole, ...parts: string[]) =>
+      `#${parts
+        .slice(0, 3)
+        .map((part) => Math.min(255, Number(part)).toString(16).padStart(2, '0'))
+        .join('')}`,
+  )
+}
 
 const DECORATIVE_EMOJI_RE = /[✨🚀🎯⚡🔥💡🎉📌✅]/gu
 
@@ -122,12 +135,13 @@ function makeFinding(
 
 function auditCommonTextAndStyle(
   text: string,
-  styleText: string,
+  writtenStyle: string,
   headingOrButtonTexts: readonly string[],
   ctx: QualityAuditContext,
   location?: string,
 ): QualityFinding[] {
   const findings: QualityFinding[] = []
+  const styleText = rgbAsHex(writtenStyle)
   const req = extractRequestedAesthetics(ctx.userPrompt)
   const sourceCorpus = `${ctx.userPrompt ?? ''}\n${ctx.attachmentText ?? ''}`
   let seq = 1
@@ -216,6 +230,16 @@ function auditCommonTextAndStyle(
   return findings
 }
 
+/** Findings of several pages, each checked on its own, with ids that stay apart in one list. */
+function withUniqueIds(findings: readonly QualityFinding[]): QualityFinding[] {
+  const counts = new Map<QualityFindingCode, number>()
+  return findings.map((finding) => {
+    const n = (counts.get(finding.code) ?? 0) + 1
+    counts.set(finding.code, n)
+    return { ...finding, id: `${finding.code}-${n}` }
+  })
+}
+
 /** Static quality audit for HTML documents produced/edited by AI. */
 export function auditHtmlQuality(
   html: string,
@@ -233,7 +257,11 @@ export function auditHtmlQuality(
   const findings = auditCommonTextAndStyle(plainText, html, headingOrButtons, ctx, 'HTML')
   let seq = findings.length + 1
 
-  const withoutRoot = html.replace(/:root\s*\{[^}]*\}/gi, '')
+  // a character reference (&#8217;) and a link inside the page (#cafe) only look like colors
+  const withoutRoot = html
+    .replace(/:root\s*\{[^}]*\}/gi, '')
+    .replace(/&#x?[0-9a-f]+;?/gi, '')
+    .replace(/\s(?:xlink:)?href\s*=\s*(["'])#[^"']*\1/gi, '')
   const hexes = withoutRoot.match(/#[0-9a-f]{3,8}\b/gi) ?? []
   const maxRawHex = ctx.maxRawHexOutsideRoot ?? DEFAULT_MAX_RAW_HEX_OUTSIDE_ROOT
   if (hexes.length > maxRawHex) {
@@ -395,7 +423,7 @@ export function auditWhiteboardQuality(
     }
   }
 
-  return findings
+  return withUniqueIds(findings)
 }
 
 export interface SlideAuditRun {
@@ -497,7 +525,7 @@ export function auditSlideContentQuality(
     }
   }
 
-  return findings
+  return withUniqueIds(findings)
 }
 
 /** Formats P0 findings as a structured `<quality-audit>` reminder for immediate AI self-correction. */

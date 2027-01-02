@@ -136,6 +136,15 @@ function explicitFile(ext: string): boolean {
   )
 }
 
+/**
+ * The file type a target spells out, or ''. A dot in a title (`2026.11.03 Minutes`,
+ * `v1.2 plan`) starts none: a type is a few Latin letters and digits, not digits alone.
+ */
+export function targetExtension(name: string): string {
+  const ext = extname(name)
+  return /^\.(?=[a-z0-9]*[a-z])[a-z0-9]{1,10}$/i.test(ext) ? ext : ''
+}
+
 /** the candidates a bare name can stand for, in the order they are tried */
 function candidatePaths(dir: string, name: string): string[] {
   const ext = extname(name).toLowerCase()
@@ -156,6 +165,9 @@ async function firstExisting(fs: WikiFs, dir: string, name: string): Promise<str
 const hasDir = (name: string): boolean => /[\\/]/.test(name)
 
 const slashes = (path: string): string => path.split(sep).join('/')
+
+/** One spelling for names that differ in case or in how their letters are composed (NFD on a Mac). */
+const folded = (name: string): string => name.normalize('NFC').toLowerCase()
 
 export interface ResolveOptions {
   /** absolute path of the document holding the links; '' for an untitled one */
@@ -225,6 +237,10 @@ export async function resolveWikiLinks(
         if (hasDir(key)) wantedPaths.push(key)
       }
     }
+    /** the nearest file for each wanted name in another case or form; an exact one goes first */
+    const alike = new Map<string, string>()
+    const wantedAlike = new Set([...wanted.keys()].map(folded))
+    const wantedPathsAlike = wantedPaths.map(folded)
     if (wanted.size > 0) {
       let queue: { dir: string; depth: number }[] = [{ dir: options.root, depth: 0 }]
       let budget = MAX_ENTRIES
@@ -240,14 +256,20 @@ export async function resolveWikiLinks(
           const relDir = slashes(relative(options.root, dir))
           // Match bare stems in candidatePaths order regardless of directory listing order.
           const preferred = new Map<string, string>()
+          const preferredAlike = new Map<string, string>()
           for (const file of listing.files) {
             const ext = extname(file)
             const rank = NOTE_EXTS.indexOf(ext.toLowerCase())
             if (rank < 0) continue
             const stem = basename(file, ext)
-            const prior = preferred.get(stem)
-            if (!prior || rank < NOTE_EXTS.indexOf(extname(prior).toLowerCase()))
-              preferred.set(stem, file)
+            for (const [notes, name] of [
+              [preferred, stem],
+              [preferredAlike, folded(stem)],
+            ] as const) {
+              const prior = notes.get(name)
+              if (!prior || rank < NOTE_EXTS.indexOf(extname(prior).toLowerCase()))
+                notes.set(name, file)
+            }
           }
           for (const file of listing.files) {
             // indexed under both spellings: a bare `[[Name]]` matches the stem,
@@ -265,6 +287,19 @@ export async function resolveWikiLinks(
                   if (spelled.endsWith(tail)) names.add(key)
                 }
               }
+            }
+            const stemAlike = folded(stem)
+            const namesAlike = [folded(file)]
+            if (!explicitFile(extname(stem)) && (preferredAlike.get(stemAlike) ?? file) === file)
+              namesAlike.push(stemAlike)
+            const dirAlike = wantedPathsAlike.length > 0 ? `/${folded(relDir)}/` : ''
+            for (const key of [
+              ...namesAlike,
+              ...wantedPathsAlike.filter((path) =>
+                namesAlike.some((name) => `${dirAlike}${name}`.endsWith(`/${path}`)),
+              ),
+            ]) {
+              if (wantedAlike.has(key) && !alike.has(key)) alike.set(key, join(dir, file))
             }
             const satisfied: string[] = []
             for (const key of names) {
@@ -287,6 +322,11 @@ export async function resolveWikiLinks(
           }
         }
         queue = next
+      }
+      for (const [key, items] of wanted) {
+        const path = alike.get(folded(key))
+        if (path === undefined) continue
+        for (const { raw, fragment } of items) out.set(raw, { path, fragment, found: true })
       }
     }
   }

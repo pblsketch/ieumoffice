@@ -1,4 +1,5 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
+import { htmlToText } from '../src/html-text'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -550,6 +551,19 @@ describe('readUrlTool', () => {
   })
 })
 
+describe('a long page cut at a character of two halves', () => {
+  it('starts the next part with the whole character', async () => {
+    const full = `${'x'.repeat(READ_URL_PAGE_CHARS - 1)}😀끝`
+    const { fetchImpl } = recordFetch(() => text(full))
+    const settings = settingsFile()
+    const url = 'https://8.8.8.8/emoji-at-the-cut'
+    const first = await readUrlTool(settings, url, 0, { fetchImpl })
+    expect(first).toMatchObject({ ok: true, truncated: true, nextOffset: READ_URL_PAGE_CHARS - 1 })
+    const second = await readUrlTool(settings, url, READ_URL_PAGE_CHARS - 1, { fetchImpl })
+    expect(second).toMatchObject({ ok: true, text: '😀끝', truncated: false })
+  })
+})
+
 describe('readUrlTool GitHub addresses', () => {
   const blob = (repo: string): string => `https://github.com/acme/${repo}/blob/main/docs/SKILL.md`
 
@@ -674,6 +688,23 @@ describe('readUrlTool GitHub addresses', () => {
     expect(result).toMatchObject({ ok: false, errorCode: 'http_error', status: 404 })
     if (result.ok) throw new Error('expected failure')
     expect(result.error).toContain('404')
+  })
+})
+
+describe('choices of a form in read_url', () => {
+  it('puts each on its own line', () => {
+    const page =
+      '<fieldset><legend>지역</legend><select><option>서울</option><option>부산</option>' +
+      '<option>대구</option></select></fieldset><menu><li>열기</li><li>닫기</li></menu>끝'
+    expect(htmlToText(page, 'https://example.com/').text.split('\n')).toEqual([
+      '지역',
+      '서울',
+      '부산',
+      '대구',
+      '열기',
+      '닫기',
+      '끝',
+    ])
   })
 })
 

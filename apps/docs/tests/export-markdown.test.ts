@@ -56,12 +56,20 @@ describe('restrictedHtmlToMarkdown', () => {
       [
         '\\# not a heading',
         'a\\*b\\_c \\[d\\] \\$5 and \\$10',
-        '\\1. not a list',
+        '1\\. not a list',
         'line\n\\- after break',
         '> q\n> \\# in quote',
         '- x\n  \\> y',
       ].join('\n\n') + '\n',
     )
+  })
+})
+
+describe('lines that start with a number', () => {
+  it('escapes the mark after the number, which is what Markdown can escape', () => {
+    expect(
+      restrictedHtmlToMarkdown('<p>1. 개요</p><p>12) 결론<br>3. 끝</p><p>1.5배</p><p>2026.</p>'),
+    ).toBe('1\\. 개요\n\n12\\) 결론\n3\\. 끝\n\n1.5배\n\n2026.\n')
   })
 })
 
@@ -165,5 +173,15 @@ describe('documentToMarkdown', () => {
     } finally {
       editor.destroy()
     }
+  })
+})
+
+describe('text that looks like a character reference', () => {
+  it('stays the text it is', () => {
+    expect(
+      restrictedHtmlToMarkdown(
+        '<p>Write &amp;lt; or &amp;#60; or &amp;nbsp; here</p><p>R&amp;D; A &amp; B</p>',
+      ),
+    ).toBe('Write \\&lt; or \\&#60; or \\&nbsp; here\n\nR\\&D; A & B\n')
   })
 })

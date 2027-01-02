@@ -660,6 +660,26 @@ describe('bibliography block: insert, refresh, missing-key preservation, unmarke
   })
 })
 
+describe('typed citations with a lead-in', () => {
+  it('finds the author after see, cf. and 참고', () => {
+    const doc = makeDoc([
+      '앞선 연구(see Smith, 2020)가 있다.',
+      '다른 연구(cf. Jones, 2019; 참고: 홍길동, 2021)도 있다.',
+      '표를 보라(표 3, 2020).',
+    ])
+    expect(
+      findPatternCitations(doc).flatMap((hit) =>
+        hit.parsedRefs.map((ref) => [ref.authorHint, ref.year]),
+      ),
+    ).toEqual([
+      ['Smith', '2020'],
+      ['Jones', '2019'],
+      ['홍길동', '2021'],
+    ])
+    doc.free()
+  })
+})
+
 describe('six read-only citation audit checks (auditCitations)', () => {
   it('detects all 6 issue kinds with clickable locations without mutating the document', () => {
     const entries = makeSampleEntries()
@@ -741,6 +761,28 @@ describe('six read-only citation audit checks (auditCitations)', () => {
     } finally {
       doc.free()
     }
+  })
+})
+
+describe('typed citations with several years', () => {
+  it('reads each year as a work of the same author', () => {
+    const doc = makeDoc([
+      '여러 연구(홍길동, 2019, 2021)가 있다.',
+      'Smith (2020a, 2020b) says so.',
+      '한 연구(김철수, 2018, 23쪽)도 있다.',
+    ])
+    expect(
+      findPatternCitations(doc).flatMap((hit) =>
+        hit.parsedRefs.map((ref) => [ref.authorHint, ref.year]),
+      ),
+    ).toEqual([
+      ['홍길동', '2019'],
+      ['홍길동', '2021'],
+      ['Smith', '2020a'],
+      ['Smith', '2020b'],
+      ['김철수', '2018'],
+    ])
+    doc.free()
   })
 })
 
@@ -1420,5 +1462,62 @@ describe('PR review regressions: unified IEEE order, disambiguation sync, preser
     } finally {
       doc.free()
     }
+  })
+})
+
+describe('bibliography under a numbered or bracketed heading', () => {
+  it.each([
+    '5. 참고문헌',
+    'Ⅴ. 참고 문헌',
+    '제5장 참고문헌',
+    '<참고문헌>',
+    '[References]',
+    '참고문헌:',
+  ])('recognises "%s" and keeps it when the list is replaced', (heading) => {
+    const doc = makeDoc(['본문.', heading, '홍길동(2020). 읽기의 힘. 창비.'])
+    const detected = detectUnmarkedBibliography(doc)
+    expect(detected).toMatchObject({ found: true, headingPara: { para: 1, text: heading } })
+
+    const replaced = insertBibliographyBlock(
+      doc,
+      [
+        normalizeBibEntry({
+          key: '홍길동2020',
+          type: 'book',
+          authors: ['홍길동'],
+          year: '2020',
+          title: '읽기의 힘',
+          publisher: '창비',
+          verified: true,
+        }),
+      ],
+      { replaceLegacy: true, includeAllLibrary: true },
+    )
+    expect(replaced.ok).toBe(true)
+    expect(paraText(doc, 0, 1)).toBe(heading)
+    doc.free()
+  })
+
+  it('takes the chapter itself, not its line in a typed table of contents', () => {
+    const contents = ['차례', '1. 서론', '5. 참고문헌', '6. 부록', '1. 서론', '2020년에 시작했다.']
+    const list = ['5. 참고문헌', '홍길동(2020). 읽기의 힘. 창비.']
+    const doc = makeDoc([...contents, ...list])
+    expect(detectUnmarkedBibliography(doc)).toMatchObject({
+      found: true,
+      range: { startPara: contents.length, endPara: contents.length + 1 },
+    })
+    doc.free()
+  })
+
+  it('finds no bibliography in a typed table of contents alone', () => {
+    const doc = makeDoc(['차례', '4. 결론', '5. 참고문헌', '6. 부록', '1. 서론', '본문.'])
+    expect(detectUnmarkedBibliography(doc)).toEqual({ found: false })
+    doc.free()
+  })
+
+  it('does not take a sentence about references for the heading', () => {
+    const doc = makeDoc(['참고문헌은 다음과 같다', '홍길동(2020). 읽기의 힘. 창비.'])
+    expect(detectUnmarkedBibliography(doc)).toEqual({ found: false })
+    doc.free()
   })
 })

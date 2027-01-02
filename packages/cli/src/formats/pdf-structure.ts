@@ -50,7 +50,7 @@ function pageSpans(spec: string): { start: number; end: number }[] {
   const spans: { start: number; end: number }[] = []
   const parts = spec.split(',').map((p) => p.trim())
   for (const part of parts) {
-    const m = /^(\d+)(?:-(\d+))?$/.exec(part)
+    const m = /^(\d+)(?:\s*[-\u2013~\u301C\u223C\uFF5E]\s*(\d+))?$/.exec(part)
     if (!m) {
       throw new CliError(
         EXIT.usage,
@@ -216,8 +216,11 @@ export async function withStoredReadings(
   return { tree: merged, aiPages }
 }
 
-/** Every chosen page is a picture (scanned or unreadable text): the conversion holds no text. */
+/**
+ * Every chosen page is a picture (scanned or unreadable text): the conversion holds no text.
+ * A printed contents page says nothing about the others, as in the converter's own check.
+ */
 export function onlyPageImages(tree: DocumentTree): boolean {
-  const there = tree.pages.filter((p) => p.status !== 'lost')
+  const there = tree.pages.filter((p) => p.status !== 'lost' && p.status !== 'toc')
   return there.length > 0 && there.every((p) => p.status === 'scanned' || p.status === 'degraded')
 }

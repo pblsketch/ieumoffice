@@ -250,6 +250,18 @@ const LATEX_DIACRITICS = Object.freeze({
   },
 })
 
+// Accents LaTeX writes with a letter, `=` or `.`, as the combining mark each one puts on a letter
+const LATEX_COMBINING = Object.freeze({
+  u: '\u0306',
+  v: '\u030C',
+  H: '\u030B',
+  k: '\u0328',
+  r: '\u030A',
+  c: '\u0327',
+  '=': '\u0304',
+  '.': '\u0307',
+})
+
 const ORG_KEYWORD_RE =
   /\b(?:organization|organisation|institute|ministry|university|association|committee|department|commission|council|foundation|agency|bureau|center|centre|society|academy|federation|board|office|authority|bank|fund|union|group|consortium)\b/i
 
@@ -524,6 +536,15 @@ function decodeBibTeXValue(raw) {
   // Protect escaped literal braces before stripping grouping braces.
   text = text.replace(/\\\{/g, '\uE001').replace(/\\\}/g, '\uE002')
 
+  // An accent takes the place of the dot, so the dotless letters under one are plain ones.
+  text = text
+    .replace(/(\\(?:["'`^~=.]|[uvHr](?![A-Za-z]))\s*\{?)\\([ij])(?![A-Za-z])[ \t]*/g, '$1$2')
+    .replace(
+      /\\(?:([uvHkrc])(?:\s*\{([A-Za-z])\}|\s+([A-Za-z]))|([=.])\s*(?:\{([A-Za-z])\}|([A-Za-z])))/g,
+      (_, a1, c1, c2, a2, c3, c4) =>
+        `${c1 ?? c2 ?? c3 ?? c4}${LATEX_COMBINING[a1 ?? a2]}`.normalize('NFC'),
+    )
+
   // Decode accented letters: {\"o}, \"{o}, \"o, {\'e}, \'{e}, \'e, etc.
   text = text.replace(
     /\{\\(["'`^~])\{?([A-Za-z])\}?\}|\\(["'`^~])\{([A-Za-z])\}|\\(["'`^~])([A-Za-z])/g,
@@ -558,8 +579,9 @@ function decodeBibTeXValue(raw) {
     .replace(/\\\$/g, '$')
     .replace(/\\_/g, '_')
     .replace(/\\#/g, '#')
-    .replace(/\\~\{\}/g, '~')
+    .replace(/\\~\{\}/g, '\uE003')
     .replace(/~/g, ' ')
+    .replace(/\uE003/g, '~')
 
   // Convert en-dash and em-dash sequences; normalize numeric page ranges and dashes.
   text = text.replace(/---/g, '\u2014').replace(/--/g, '-')
@@ -998,13 +1020,22 @@ export function parseBibTeX(input, options = {}) {
   return { ok: true, entries, warnings }
 }
 
+/** A formula a .bib file brought along: it holds a command, a subscript or a superscript */
+const BIBTEX_FORMULA_RE = /(\$(?!\s)[^$]*[\\^_][^$]*(?<!\s)\$)/
+
+function escapeBibTeXText(text) {
+  return text
+    .split(BIBTEX_FORMULA_RE)
+    .map((part, index) =>
+      index % 2 === 1 ? part : part.replace(/[&%#$_]/g, '\\$&').replace(/~/g, '\\~{}'),
+    )
+    .join('')
+}
+
 function escapeBibTeXValue(value, preserveUrlChars = false) {
   const cleaned = sanitizeImportedField(value)
-  let escaped = cleaned.replace(/\{/g, '\\{').replace(/\}/g, '\\}')
-  if (!preserveUrlChars) {
-    escaped = escaped.replace(/&/g, '\\&').replace(/%/g, '\\%')
-  }
-  return escaped
+  const escaped = cleaned.replace(/\{/g, '\\{').replace(/\}/g, '\\}')
+  return preserveUrlChars ? escaped : escapeBibTeXText(escaped)
 }
 
 function formatBibTeXAuthor(author) {
@@ -1112,11 +1143,15 @@ export function exportBibTeX(entries, options = {}) {
 
 const RIS_LINE_RE = /^([A-Z][A-Z0-9])\s{1,2}-(?:\s(.*))?$/
 const RIS_KO_SINGLE_NAME_RE = /^[\uAC00-\uD7A3]{2,4}$/
+// A one-syllable surname (or one of the two-syllable ones), a space and the given name
+const RIS_KO_SPACED_NAME_RE =
+  /^(?:[\uAC00-\uD7A3]|남궁|황보|제갈|사공|선우|서문|독고|동방)\s(?:[\uAC00-\uD7A3]{1,2}|[\uAC00-\uD7A3]\s[\uAC00-\uD7A3])$/
 
 /**
  * Parse a single RIS author/editor value (`AU`, `A1`, `ED`, `A2`):
  * - Strings containing a comma (`Smith, John`) are parsed as personal `{ family, given }`.
  * - Comma-less single Korean Hangul names (2-4 syllables) or single tokens keep personal `literal`.
+ * - A Korean name with a space after the surname (`김 철수`) is a person, kept without the space.
  * - Comma-less multi-word strings (e.g. `World Health Organization`) are treated as
  *   organization authors (`{ literal, isOrganization: true }`) rather than split into family/given.
  */
@@ -1128,6 +1163,9 @@ function parseRisAuthor(raw) {
   }
   if (RIS_KO_SINGLE_NAME_RE.test(trimmed) || !/\s/.test(trimmed)) {
     return { literal: trimmed }
+  }
+  if (RIS_KO_SPACED_NAME_RE.test(trimmed)) {
+    return { literal: trimmed.replace(/\s/g, '') }
   }
   return { literal: trimmed, isOrganization: true }
 }
@@ -1152,7 +1190,7 @@ function finalizeRisRecord(record, usedKeys, usedIds, source) {
   const containerTitle = sanitizeOptionalField(
     record.JF?.[0] ?? record.JO?.[0] ?? record.T2?.[0] ?? record.JA?.[0],
   )
-  const year = extractYearValue(record.PY?.[0] ?? record.Y1?.[0])
+  const year = extractYearValue(record.PY?.[0] ?? record.Y1?.[0] ?? record.DA?.[0])
   const volume = sanitizeOptionalField(record.VL?.[0])
   const issue = sanitizeOptionalField(record.IS?.[0])
 
@@ -1838,9 +1876,9 @@ export function exportBibliography(entries, format, options = {}) {
 // ---------------------------------------------------------------------------
 
 const LEADING_NUMBER_RE = /^(?:\[\d+\]|\(\d+\)|\d+[.)])\s+/
-const INLINE_DOI_URL_RE = /https?:\/\/(?:dx\.)?doi\.org\/([^\s,;)\]]+)/i
-const INLINE_DOI_PREFIX_RE = /\bdoi:\s*([^\s,;)\]]+)/i
-const INLINE_URL_RE = /https?:\/\/[^\s<>)\]]+/i
+const INLINE_DOI_URL_RE = /https?:\/\/(?:dx\.)?doi\.org\/([^\s,;\]]+)/i
+const INLINE_DOI_PREFIX_RE = /\bdoi:\s*([^\s,;\]]+)/i
+const INLINE_URL_RE = /https?:\/\/[^\s<>\]]+/i
 const KO_THESIS_RE = /(박사\s*학위\s*논문|석사\s*학위\s*논문|학위\s*논문)/
 const EN_THESIS_RE =
   /(?:unpublished\s+)?(?:doctoral\s+dissertation|ph\.?\s*d\.?\s*(?:dissertation|thesis)|master'?s\s+thesis)/i
@@ -1860,6 +1898,23 @@ function stripTrailingPunct(str) {
   return str.replace(/[.,;:\s]+$/, '').trim()
 }
 
+/**
+ * Split an address off the text it was found in: the sentence's own punctuation and a closing
+ * parenthesis that was not opened inside the address are not part of it.
+ */
+function splitAddress(raw) {
+  let depth = 0
+  let end = raw.length
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === '(') depth += 1
+    else if (raw[i] === ')' && --depth < 0) {
+      end = i
+      break
+    }
+  }
+  return { address: raw.slice(0, end).replace(/[.,;]+$/, ''), rest: raw.slice(end) }
+}
+
 function extractTrailingIdentifiers(line) {
   let working = line
   let doi
@@ -1867,20 +1922,23 @@ function extractTrailingIdentifiers(line) {
 
   const doiUrlMatch = INLINE_DOI_URL_RE.exec(working)
   if (doiUrlMatch) {
-    doi = doiUrlMatch[1].replace(/[.,;]+$/, '')
-    working = `${working.slice(0, doiUrlMatch.index)} ${working.slice(doiUrlMatch.index + doiUrlMatch[0].length)}`
+    const { address, rest } = splitAddress(doiUrlMatch[1])
+    doi = address
+    working = `${working.slice(0, doiUrlMatch.index)} ${rest}${working.slice(doiUrlMatch.index + doiUrlMatch[0].length)}`
   } else {
     const doiPrefixMatch = INLINE_DOI_PREFIX_RE.exec(working)
     if (doiPrefixMatch) {
-      doi = doiPrefixMatch[1].replace(/[.,;]+$/, '')
-      working = `${working.slice(0, doiPrefixMatch.index)} ${working.slice(doiPrefixMatch.index + doiPrefixMatch[0].length)}`
+      const { address, rest } = splitAddress(doiPrefixMatch[1])
+      doi = address
+      working = `${working.slice(0, doiPrefixMatch.index)} ${rest}${working.slice(doiPrefixMatch.index + doiPrefixMatch[0].length)}`
     }
   }
 
   const urlMatch = INLINE_URL_RE.exec(working)
   if (urlMatch) {
-    url = urlMatch[0].replace(/[.,;]+$/, '')
-    working = `${working.slice(0, urlMatch.index)} ${working.slice(urlMatch.index + urlMatch[0].length)}`
+    const { address, rest } = splitAddress(urlMatch[0])
+    url = address
+    working = `${working.slice(0, urlMatch.index)} ${rest}${working.slice(urlMatch.index + urlMatch[0].length)}`
   }
 
   return {
@@ -1989,7 +2047,8 @@ function splitFirstSentence(text) {
       continue
     }
     return {
-      first: cleaned.slice(0, i).trim(),
+      // a question or exclamation mark belongs to the title, a full stop does not
+      first: cleaned.slice(0, ch === '.' ? i : i + 1).trim(),
       rest: cleaned.slice(i + 1).trim(),
       quoted: false,
     }
@@ -2009,6 +2068,18 @@ function looksLikeBookChapterTail(sourcePart) {
   if (/(?:\(편\)|\(엮음\)|\s편)\s*,/.test(sourcePart)) return true
   if (/\(\s*\d+(?:\s*[-–—]\s*\d+)?\s*쪽\s*\)/.test(sourcePart)) return true
   return false
+}
+
+/** A journal source as Korean papers write it, put the way the patterns above read it */
+function normalizeKoreanJournalSource(source) {
+  return source
+    .replace(/(?:제\s*)?(\d+)\s*권\s*,?\s*(?:제\s*)?(\d+(?:\s*[-·]\s*\d+)?)\s*호/, '$1($2)')
+    .replace(/(?:제\s*)?(\d+)\s*권(?=\s*,)/, '$1')
+    .replace(
+      /([,:]\s*)(?:pp?\.\s*)?([\dA-Za-z]+)\s*[-–—~\u223C\uFF5E]\s*([\dA-Za-z]+)\s*쪽?$/,
+      '$1$2-$3',
+    )
+    .replace(/([,:]\s*)(?:pp?\.\s*)?(\d+)\s*쪽$/, '$1$2')
 }
 
 function parseSourceTail(sourcePart, titleWasQuoted, hasUrl, hasDoi) {
@@ -2068,7 +2139,8 @@ function parseSourceTail(sourcePart, titleWasQuoted, hasUrl, hasDoi) {
   }
 
   // "Journal Name, 12(3), 45-67" or "Journal Name 12 (3): 45-67"
-  const vipMatch = JOURNAL_VOL_ISSUE_PAGES_RE.exec(cleaned)
+  const journal = normalizeKoreanJournalSource(cleaned)
+  const vipMatch = JOURNAL_VOL_ISSUE_PAGES_RE.exec(journal)
   if (vipMatch) {
     return {
       type: 'article',
@@ -2080,7 +2152,7 @@ function parseSourceTail(sourcePart, titleWasQuoted, hasUrl, hasDoi) {
   }
 
   // "Journal Name, 12, 45-67"
-  const vpMatch = JOURNAL_VOL_PAGES_RE.exec(cleaned)
+  const vpMatch = JOURNAL_VOL_PAGES_RE.exec(journal)
   if (vpMatch) {
     return {
       type: 'article',
@@ -2091,7 +2163,7 @@ function parseSourceTail(sourcePart, titleWasQuoted, hasUrl, hasDoi) {
   }
 
   // "Journal Name, 12(3)"
-  const viMatch = JOURNAL_VOL_ISSUE_ONLY_RE.exec(cleaned)
+  const viMatch = JOURNAL_VOL_ISSUE_ONLY_RE.exec(journal)
   if (viMatch) {
     return {
       type: 'article',
@@ -2126,7 +2198,11 @@ function parseSourceTail(sourcePart, titleWasQuoted, hasUrl, hasDoi) {
 }
 
 function parseSingleDocumentLine(rawLine) {
-  const withoutNumber = rawLine.replace(LEADING_NUMBER_RE, '').trim()
+  // A number in square brackets is a list number with or without a space after it.
+  const withoutNumber = rawLine
+    .replace(/^\[\d+\]/, '$& ')
+    .replace(LEADING_NUMBER_RE, '')
+    .trim()
   if (withoutNumber.length < 8) {
     return { ok: false, reason: 'too_short' }
   }

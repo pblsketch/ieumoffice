@@ -54,6 +54,22 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   quot: '"',
   apos: "'",
   nbsp: ' ',
+  middot: '·',
+  bull: '•',
+  hellip: '…',
+  ndash: '\u2013',
+  mdash: '\u2014',
+  lsquo: '\u2018',
+  rsquo: '\u2019',
+  ldquo: '\u201c',
+  rdquo: '\u201d',
+  laquo: '«',
+  raquo: '»',
+  times: '×',
+  deg: '°',
+  copy: '©',
+  reg: '®',
+  trade: '™',
 }
 
 /** The text of an attribute or a title, with the character references a page writes in it. */
@@ -69,6 +85,13 @@ export function decodeEntities(text: string): string {
     return NAMED_ENTITIES[ref.toLowerCase()] ?? whole
   })
 }
+
+/**
+ * Start tags of one element. A quoted value may hold a `>`; a tag with an unclosed quote ends at the
+ * first. Outside quotes a `<` ends the search: a page of unfinished tags is not read to its end for each.
+ */
+const META_TAGS = /<meta\b(?:(?:[^<>=]|=(?!\s*["'])|=\s*"[^"]*"|=\s*'[^']*')*|[^<>]*)>/gi
+const LINK_TAGS = /<link\b(?:(?:[^<>=]|=(?!\s*["'])|=\s*"[^"]*"|=\s*'[^']*')*|[^<>]*)>/gi
 
 /** The attributes of one start tag, names in lower case. */
 function attributesOf(tag: string): Map<string, string> {
@@ -103,7 +126,7 @@ function webAddress(value: string, base: string): string | null {
  */
 export function parsePagePreview(html: string, pageUrl: string): PagePreview {
   const meta = new Map<string, string>()
-  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+  for (const match of html.matchAll(META_TAGS)) {
     const attrs = attributesOf(match[0])
     const key = (attrs.get('property') ?? attrs.get('name') ?? '').trim().toLowerCase()
     const content = attrs.get('content')
@@ -118,7 +141,7 @@ export function parsePagePreview(html: string, pageUrl: string): PagePreview {
     if (pictureUrl) break
   }
   if (!pictureUrl) {
-    for (const match of html.matchAll(/<link\b[^>]*>/gi)) {
+    for (const match of html.matchAll(LINK_TAGS)) {
       const attrs = attributesOf(match[0])
       const rel = (attrs.get('rel') ?? '').toLowerCase().split(/\s+/)
       const href = attrs.get('href')

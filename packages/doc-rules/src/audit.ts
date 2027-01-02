@@ -400,13 +400,14 @@ function shorten(text: string, max: number): string {
   return one.length <= max ? one : `${one.slice(0, max)}…`
 }
 
+// the word has to begin there: "목표 3" and "별표 1" name no table of the document
 const TABLE_REF_RE =
-  /(?:<표|\[표|표)\s*(\d+)\s*[>\]]?(?:\s*(?:참조|참고|와\s*같|과\s*같|에서|에\s|을|를|은|는|의))?/g
+  /(?:<표|\[표|(?<![가-힣])표)\s*(\d+)\s*[>\]]?(?:\s*(?:참조|참고|와\s*같|과\s*같|에서|에\s|을|를|은|는|의))?/g
 const FIGURE_REF_RE =
-  /(?:<그림|\[그림|그림)\s*(\d+)\s*[>\]]?(?:\s*(?:참조|참고|와\s*같|과\s*같|에서|에\s|을|를|은|는|의))?/g
+  /(?:<그림|\[그림|(?<![가-힣])그림)\s*(\d+)\s*[>\]]?(?:\s*(?:참조|참고|와\s*같|과\s*같|에서|에\s|을|를|은|는|의))?/g
 const MANUAL_PAGE_REF_RE = /(?:\d+\s*쪽|\d+\s*페이지|다음\s*쪽|앞\s*쪽|이전\s*쪽)/
-const COMPACT_DATE_RE = /\b(19|20)\d{2}\.\d{1,2}\.\d{1,2}\.?(?!\d)/
-const HYPHEN_DATE_RE = /\b(19|20)\d{2}-\d{1,2}-\d{1,2}\b/
+const COMPACT_DATE_RE = /\b(19|20)\d{2}\.\d{1,2}\.\d{1,2}\.?(?!\d)/g
+const HYPHEN_DATE_RE = /\b(19|20)\d{2}-\d{1,2}-\d{1,2}\b/g
 const POLITE_ENDING_RE =
   /(?:합니다|됩니다|바랍니다|드립니다|겠습니다|있습니다|없습니다|십니다)[.?!]?\s*$/
 const TERSE_ENDING_RE = /(?:[가-힣](?:함|임|됨|음)|예정|추진|계획|완료|필요|가능|불가)\.\s*$/
@@ -569,14 +570,15 @@ function checkOfficialStyle(
     const places: Place[] = []
     for (const p of body) {
       const text = p.text
-      const m = text.match(COMPACT_DATE_RE) ?? text.match(HYPHEN_DATE_RE)
-      if (!m) continue
+      const dates = [...text.matchAll(COMPACT_DATE_RE), ...text.matchAll(HYPHEN_DATE_RE)]
       // Skip URLs or ISO timestamps: inspect the whole non-whitespace token holding the match
-      const idx = m.index ?? 0
-      const tokenStart = text.lastIndexOf(' ', idx) + 1
-      const nextSpace = text.indexOf(' ', idx + m[0].length)
-      const token = text.slice(tokenStart, nextSpace === -1 ? text.length : nextSpace)
-      if (/https?:\/\/|T\d{2}:/.test(token)) continue
+      const m = dates.find(({ 0: date, index }) => {
+        const tokenStart = text.lastIndexOf(' ', index) + 1
+        const nextSpace = text.indexOf(' ', index + date.length)
+        const token = text.slice(tokenStart, nextSpace === -1 ? text.length : nextSpace)
+        return !/https?:\/\/|T\d{2}:/.test(token)
+      })
+      if (!m) continue
       places.push({
         anchor: { section: p.section, para: p.index },
         label: m[0],
@@ -690,12 +692,12 @@ function checkOfficialNotation(
   }
 
   if (on('official.attachment-list')) {
-    const { listed, headings } = readAttachments(body)
-    const bySection = new Map(body.map((p) => [p.index, p.section]))
+    // by the place in the body: `index` starts again in every section
+    const { listed, headings } = readAttachments(body.map(({ text }, index) => ({ index, text })))
     add(
       'official.attachment-list',
       attachmentProblems(listed, headings).map((problem) => ({
-        anchor: { section: bySection.get(problem.index), para: problem.index },
+        anchor: at(body[problem.index]!),
         label: problem.label,
       })),
     )

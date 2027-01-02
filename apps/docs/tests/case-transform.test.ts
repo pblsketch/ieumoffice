@@ -18,11 +18,25 @@ describe('transformCase', () => {
     expect(transformCase('\u4e2d\u6587', 'fullWidth')).toBe('\u4e2d\u6587')
   })
 
+  it('starts words after hyphens, brackets and quotes in title case', () => {
+    expect(transformCase('well-known (fact) and/or “quote”', 'title')).toBe(
+      'Well-Known (Fact) And/Or “Quote”',
+    )
+    expect(transformCase("it's DON’T 'hello'", 'title')).toBe("It's Don’t 'Hello'")
+  })
+
   it('half-width is the inverse for ASCII, the space and katakana', () => {
     expect(transformCase('Ａｂｃ　１，２！', 'halfWidth')).toBe('Abc 1,2!')
     expect(transformCase('ガパアー。゛', 'halfWidth')).toBe('ｶﾞﾊﾟｱｰ｡ﾞ')
     const mixed = 'Word 2024 ｶﾞﾊﾟ!'
     expect(transformCase(transformCase(mixed, 'fullWidth'), 'halfWidth')).toBe(mixed)
+  })
+
+  it('starts a sentence after an end mark and a space, not inside a word', () => {
+    expect(transformCase('SEE example.com. then WAIT! ok', 'sentence')).toBe(
+      'See example.com. Then wait! Ok',
+    )
+    expect(transformCase('中文。abc？def', 'sentence')).toBe('中文。Abc？Def')
   })
 
   it('leaves the Shift+F3 ring at lower / upper / title', () => {

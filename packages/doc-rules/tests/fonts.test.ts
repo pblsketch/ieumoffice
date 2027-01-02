@@ -33,6 +33,12 @@ describe('fonts', () => {
     expect(isOutsideRecommendedFont('sans-serif')).toBe(false)
   })
 
+  it('knows the same fonts by their English names', () => {
+    for (const name of ['Malgun Gothic', 'HCR Batang', 'HCR Dotum', 'Batang', 'DotumChe', 'gulim'])
+      expect(isOutsideRecommendedFont(name), name).toBe(false)
+    expect(isOutsideRecommendedFont('Malgun Gothic Semilight X')).toBe(true)
+  })
+
   it('does call an unusual font outside the list', () => {
     expect(isOutsideRecommendedFont('Arial')).toBe(true)
     expect(isOutsideRecommendedFont('신명조')).toBe(true)
@@ -42,5 +48,17 @@ describe('fonts', () => {
     for (const name of HANGUL_ONLY_FONTS) {
       expect(isHangulOnlyFont(name)).toBe(true)
     }
+  })
+
+  it('knows the HY fonts by the English names other programs write', () => {
+    for (const name of ['HYSinMyeongJo-Medium', 'HYGothic-Medium', 'HYHeadLine M', 'HyhwpEQ']) {
+      expect(isHangulOnlyFont(name), name).toBe(true)
+    }
+  })
+
+  it('does not mistake an ordinary Latin name for an HY-vendor font', () => {
+    expect(isHangulOnlyFont('Hyundai Sans Text')).toBe(false)
+    expect(isHangulOnlyFont('Hybrid Text')).toBe(false)
+    expect(isHangulOnlyFont('Hyperion')).toBe(false)
   })
 })

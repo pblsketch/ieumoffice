@@ -63,6 +63,17 @@ describe('autocorrect: smart quotes', () => {
     type(editor, '\u4ed6\u8bf4\u201c\u4f60\u597d\u201d\u3002')
     expect(text(editor)).toBe('\u4ed6\u8bf4\u201c\u4f60\u597d\u201d\u3002')
   })
+  it('opens after an opening bracket of any width', async () => {
+    for (const bracket of ['(', '（', '「', '『', '《', '〈', '【', '〔']) {
+      const editor = await createEditor()
+      type(editor, `${bracket}"말"`)
+      expect(text(editor), bracket).toBe(`${bracket}\u201c말\u201d`)
+    }
+    const closed = await createEditor()
+    type(closed, '「말」"')
+    expect(text(closed)).toBe('「말」\u201d')
+  })
+
   it('is off when the switch is off', async () => {
     setAutocorrectPref('smartQuotes', false)
     const editor = await createEditor()
@@ -126,6 +137,25 @@ describe('autocorrect: automatic lists', () => {
     type(plain, 'see 1. ')
     expect(firstBlock(plain).type.name).toBe('docParagraph')
   })
+  it('Korean numbers start numbered lists in the typed format', async () => {
+    const cases: Array<[string, string]> = [
+      ['가. ', 'N:ganada:%1.:1'],
+      ['다) ', 'N:ganada:%1):3'],
+      ['(나) ', 'N:ganada:(%1):2'],
+      ['ㄴ. ', 'N:chosung:%1.:2'],
+      ['① ', 'N:decimalEnclosedCircle:%1:1'],
+    ]
+    for (const [typed, numId] of cases) {
+      const editor = await createEditor()
+      type(editor, typed)
+      expect(firstBlock(editor).type.name, typed).toBe('docListItem')
+      expect(firstBlock(editor).attrs.numId, typed).toBe(numId)
+    }
+    for (const word of ['갸.', '각.', '(가.', '가나.', 'ㄲ.', '가', '①②', '']) {
+      expect(parseListPrefix(word), word).toBeNull()
+    }
+  })
+
   it('parseListPrefix rejects non-prefixes', () => {
     expect(parseListPrefix('0.')).toBeNull()
     expect(parseListPrefix('12345.')).toBeNull()

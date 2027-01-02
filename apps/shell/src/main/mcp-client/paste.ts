@@ -71,6 +71,7 @@ const KNOWN_FIELDS = new Set([
   'env',
   'url',
   'serverUrl',
+  'httpUrl',
   'headers',
   'http_headers',
   'bearer_token_env_var',
@@ -89,8 +90,10 @@ const REMOTE_TYPES: Record<string, McpTransport> = {
  * or null.
  */
 export function placeholderVariable(value: string): string | null {
-  const match = value.match(/\$\{\s*(?:env:)?\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}/)
-  return match ? (match[1] ?? null) : null
+  const match = value.match(
+    /\$\{\s*(?:input:\s*([\w.-]+)|(?:env:)?\s*([A-Za-z_][A-Za-z0-9_]*))\s*\}/,
+  )
+  return match ? (match[1] ?? match[2] ?? null) : null
 }
 
 /** Values that name a PC variable are emptied (never read, never sent as written) */
@@ -125,6 +128,18 @@ const textRecord = (v: unknown): Record<string, string> =>
       )
     : {}
 
+/**
+ * The comments of a JSON text as spaces, so every other character stays in its line. Text in
+ * quotes is left alone.
+ */
+function withoutComments(text: string): string {
+  const blank = (match: string) => match.replace(/[^\r\n]/g, ' ')
+  return text.replace(
+    /("(?:[^"\\\r\n]|\\.)*")|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,
+    (match, quoted?: string) => (quoted === undefined ? blank(match) : match),
+  )
+}
+
 /** The code inside the first fenced block, when the paste came with prose around it */
 function unfence(text: string): string {
   const fenced = text.match(/```[A-Za-z0-9_-]*[ \t]*\r?\n([\s\S]*?)```/)
@@ -137,7 +152,7 @@ function readServer(
   taken: Set<string>,
 ): PastedServer {
   const command = typeof raw.command === 'string' ? raw.command.trim() : ''
-  const urlField = typeof raw.url === 'string' ? raw.url : raw.serverUrl
+  const urlField = [raw.url, raw.serverUrl, raw.httpUrl].find((u) => typeof u === 'string')
   const url = typeof urlField === 'string' ? urlField.trim() : ''
   const type = typeof raw.type === 'string' ? raw.type : null
   const kind: McpServerKind = command !== '' ? 'local' : 'remote'
@@ -199,6 +214,14 @@ function readServer(
   }
 }
 
+/** The servers of a VS Code `mcp.json` (`servers`) or `settings.json` (`mcp.servers`), or null */
+function serversOfVsCode(raw: Record<string, unknown>): Record<string, unknown> | null {
+  const held = isRecord(raw.mcp) && isRecord(raw.mcp.servers) ? raw.mcp.servers : raw.servers
+  // a server that is itself called "servers" has its own command or address
+  const isList = isRecord(held) && Object.values(held).some(isRecord)
+  return isList && !('command' in held) && !('url' in held) ? held : null
+}
+
 /** The line (from 1) of a JSON syntax error in `text`, from the parser's message */
 function jsonErrorLine(error: unknown, text: string): number | undefined {
   const message = error instanceof Error ? error.message : ''
@@ -241,12 +264,13 @@ export function parseMcpPaste(text: string, taken: Iterable<string> = []): Paste
   let format: 'json' | 'json-bare' | 'toml'
   let entries: Record<string, unknown>
   let ignored: string[]
-  if (body.startsWith('{')) {
+  const json = withoutComments(body)
+  if (json.trimStart().startsWith('{')) {
     let raw: unknown
     try {
-      raw = JSON.parse(body)
+      raw = JSON.parse(json)
     } catch (error) {
-      const line = jsonErrorLine(error, body)
+      const line = jsonErrorLine(error, json)
       return line === undefined
         ? { ok: false, error: 'unreadable' }
         : { ok: false, error: 'unreadable', line: line + linesBefore(text, body) }
@@ -256,6 +280,10 @@ export function parseMcpPaste(text: string, taken: Iterable<string> = []): Paste
       format = 'json'
       entries = raw.mcpServers
       ignored = Object.keys(raw).filter((k) => k !== 'mcpServers')
+    } else if (serversOfVsCode(raw)) {
+      format = 'json'
+      entries = serversOfVsCode(raw)!
+      ignored = Object.keys(raw).filter((k) => k !== 'servers' && k !== 'mcp')
     } else {
       format = 'json-bare'
       entries = raw

@@ -98,6 +98,35 @@ describe('READABILITY_RULES', () => {
     expect(allIds).toContain('readability.long-centered')
   })
 
+  it('does not take "표" inside a word for a table', () => {
+    const mismatches = (text: string) =>
+      audit(
+        baseProfile({
+          paragraphs: [{ index: 0, text, page: 1 }],
+          tables: [
+            {
+              index: 0,
+              anchor: { para: 9 },
+              rows: 2,
+              cols: 2,
+              startPage: 5,
+              endPage: 5,
+              titleAbove: '',
+            },
+          ],
+        }),
+        READABILITY_RULES,
+      ).findings.filter((f) => f.id === 'readability.ref-page-mismatch').length
+    for (const text of [
+      '올해 목표 1건을 이루었다.',
+      '학교 대표 1명이 간다.',
+      '시행령 별표 1에 따른다.',
+    ])
+      expect(mismatches(text), text).toBe(0)
+    for (const text of ['자세한 것은 표 1 참고', '결과(표 1)를 본다.', '내용은 <표 1>과 같다.'])
+      expect(mismatches(text), text).toBe(1)
+  })
+
   it('does not false-positive when optional layout fields are omitted or table is on same page', () => {
     const profile = baseProfile({
       paragraphs: [
@@ -145,6 +174,16 @@ describe('OFFICIAL_STYLE_RULES', () => {
     expect(ids).toContain('official.closing-mark')
   })
 
+  it('does not find old wording inside another word', () => {
+    const wordingOf = (text: string) =>
+      audit(baseProfile({ paragraphs: [{ index: 0, text }] }), OFFICIAL_STYLE_RULES)
+        .findings.find((f) => f.id === 'official.archaic-wording')
+        ?.places.map((p) => p.label)
+    for (const text of ['입금일은 매월 25일입니다.', '출금일, 송금일 안내', '경제반 편성'])
+      expect(wordingOf(text), text).toBeUndefined()
+    expect(wordingOf('(금일) 회의')).toEqual(['금일 → 오늘'])
+  })
+
   it('names the humbling -오- of old letters with its plain form', () => {
     const profile = baseProfile({
       paragraphs: [{ index: 0, text: '1. 행사를 운영하고자 하오니 결재하여 주시기 바랍니다.' }],
@@ -170,5 +209,17 @@ describe('OFFICIAL_STYLE_RULES', () => {
       rules: { 'official.closing-mark': true },
     })
     expect(res.findings).toEqual([])
+  })
+})
+
+describe('dates in web addresses', () => {
+  it('finds a date behind one that is part of a web address', () => {
+    const found = (text: string) =>
+      audit(baseProfile({ paragraphs: [{ index: 0, text }] }), OFFICIAL_STYLE_RULES).findings.find(
+        (f) => f.id === 'official.date-notation',
+      )?.places[0]?.label
+    expect(found('https://a.kr/2026.10.1/ 를 2026.11.3.까지 본다.')).toBe('2026.11.3.')
+    expect(found('https://a.kr/2026-10-1 를 2026-11-03까지 본다.')).toBe('2026-11-03')
+    expect(found('https://a.kr/2026.10.1/ 를 본다.')).toBeUndefined()
   })
 })

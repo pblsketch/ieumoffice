@@ -37,12 +37,28 @@ function urlFileName(url: string): string {
   }
 }
 
-/** The URL's own file name when it carries an image extension, else image.<ext from the MIME type> */
+const extOfMime = (mime: string | null | undefined): string | undefined =>
+  EXT_BY_MIME[(mime ?? '').split(';')[0]!.trim().toLowerCase()]
+
+const sameFormat = (a: string, b: string): boolean => {
+  const plain = (ext: string) => ext.toLowerCase().replace('jpeg', 'jpg').replace('tiff', 'tif')
+  return plain(a) === plain(b)
+}
+
+/**
+ * The URL's own file name when it carries an image extension, else image.<ext from the MIME type>.
+ * Characters Windows refuses in a name become `_`: its save dialog does not open with them. When
+ * the picture that came is of another kind than the name says (a site that answers `photo.jpg`
+ * with WebP), the name gets the extension of what is saved.
+ */
 export function suggestImageFileName(url: string, mime: string | null | undefined): string {
-  const name = urlFileName(url)
-  if (name && IMAGE_FILE.test(name)) return name
-  const key = (mime ?? '').split(';')[0]!.trim().toLowerCase()
-  return `image.${EXT_BY_MIME[key] ?? 'png'}`
+  const name = urlFileName(url).replace(/[<>:"/\\|?*\p{Cc}]/gu, '_')
+  const ext = extOfMime(mime)
+  const own = IMAGE_FILE.exec(name)
+  if (own && own.index > 0) {
+    return !ext || sameFormat(own[1]!, ext) ? name : `${name.slice(0, own.index)}.${ext}`
+  }
+  return `image.${ext ?? 'png'}`
 }
 
 /** Same byte budget as remote image downloads, checked on the encoded text before allocating. */
@@ -66,15 +82,19 @@ export function decodeDataUrl(url: string): { bytes: Buffer; mime: string | null
   // This function's contract is `null` for malformed URLs - the caller turns
   // that into "malformed or oversized data URL" - so trap the throw here
   // instead of leaking "URIError: URI malformed" through every caller.
+  // A base64 payload may carry its `+`, `/` and `=` as escapes too; Buffer would
+  // drop the `%` and take the two digits for data.
   let decodedPayload = payload
-  if (!isBase64) {
+  if (!isBase64 || payload.includes('%')) {
     try {
       decodedPayload = decodeURIComponent(payload)
     } catch {
       return null
     }
   }
-  const bytes = isBase64 ? Buffer.from(payload, 'base64') : Buffer.from(decodedPayload, 'utf8')
+  const bytes = isBase64
+    ? Buffer.from(decodedPayload, 'base64')
+    : Buffer.from(decodedPayload, 'utf8')
   if (bytes.length > MAX_REMOTE_IMAGE_BYTES) return null
   return { bytes, mime }
 }

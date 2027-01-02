@@ -6,8 +6,10 @@ import {
   OBSIDIAN_LISTED_TOOLS,
   obsidianServerInstructions,
 } from '../src/main/mcp-client/obsidian-tools'
+import { extractMarkdownImageRefs } from '../src/main/mcp-client/obsidian-vault'
 import {
   executeObsidianTool,
+  extractFrontmatterAndTags,
   listVaultNotesForPicker,
   suggestVaultName,
   validateVaultFolder,
@@ -130,6 +132,20 @@ describe('validateVaultFolder & suggestVaultName', () => {
   it('suggests case-insensitively unique vault names', () => {
     expect(suggestVaultName('Notes', ['notes', 'Notes-2'])).toBe('Notes-3')
     expect(suggestVaultName('  ', [])).toBe('Vault')
+  })
+})
+
+describe('extractFrontmatterAndTags', () => {
+  it('reads an empty tags property as no tags, not as the property under it', () => {
+    const empty = extractFrontmatterAndTags(
+      '---\ntags:\nauthor: Alice\ncreated: 2026-12-29\n---\nBody #real\n',
+    )
+    expect(empty.tags).toEqual(['real'])
+    expect(extractFrontmatterAndTags('---\r\ntags: \r\nauthor: Bo\r\n---\r\n').tags).toEqual([])
+    expect(extractFrontmatterAndTags('---\ntags: work, home\nauthor: Bo\n---\n').tags).toEqual([
+      'work',
+      'home',
+    ])
   })
 })
 
@@ -317,11 +333,54 @@ describe('security boundaries', () => {
   })
 })
 
+describe('pictures of a note with parentheses in their names', () => {
+  it('finds them with the whole name', () => {
+    const note =
+      '(![첫째](사진(1).png) ![](assets/plan(2)_v(3).jpg "제목") ![](a.png)) ![](<b (4).png>)'
+    expect(extractMarkdownImageRefs(note).map((ref) => ref.target)).toEqual([
+      '사진(1).png',
+      'assets/plan(2)_v(3).jpg',
+      'a.png',
+      'b (4).png',
+    ])
+  })
+})
+
 describe('7 Obsidian tools & multi-vault rules', () => {
   const twoVaults = (): VaultEntryLike[] => [
     { id: 'a', name: 'Personal', path: vaultA, enabled: true },
     { id: 'b', name: 'Work', path: vaultB, enabled: true },
   ]
+
+  it('does not take a comment in a code block or the frontmatter for a heading', async () => {
+    const file = join(vaultA, 'Setup.md')
+    const lines = [
+      '---',
+      '# Install',
+      'author: Alice',
+      '---',
+      '## Install',
+      '```bash',
+      '# fetch the tools',
+      'npm ci',
+      '```',
+      '',
+      '## Run',
+    ]
+    await writeFile(file, lines.join('\n'), 'utf8')
+    const append = (heading: string) =>
+      executeObsidianTool(
+        'append_note',
+        { vault: 'Personal', path: 'Setup.md', heading, content: 'Then restart.' },
+        twoVaults(),
+        makeDeps(),
+      )
+    expect((await append('fetch the tools')).isError).toBe(true)
+    expect((await append('Install')).isError).toBe(false)
+    const expected = [...lines]
+    expected.splice(9, 0, 'Then restart.')
+    expect((await readFile(file, 'utf8')).split('\n')).toEqual(expected)
+  })
 
   it('lists and searches across all active vaults when 2+ vaults are active, and requires vault for single-note tools', async () => {
     const deps = makeDeps()
@@ -373,6 +432,21 @@ describe('7 Obsidian tools & multi-vault rules', () => {
       deps,
     )
     expect(readUnknown.isError).toBe(true)
+  })
+
+  it('finds body tags written in any script', async () => {
+    await writeFile(
+      join(vaultB, 'Tags.md'),
+      '#日記 #さくら #работа #việc-nhà #회의/주간 #123 word#not\n',
+      'utf8',
+    )
+    const listed = await executeObsidianTool(
+      'list_notes',
+      { vault: 'Work' },
+      twoVaults(),
+      makeDeps(),
+    )
+    expect(listed.output).toContain('tags: #日記 #さくら #работа #việc-nhà #회의/주간)')
   })
 
   it('supports create_note (no overwrite + subfolder creation), append_note (EOF & heading), update_note, and delete_note', async () => {

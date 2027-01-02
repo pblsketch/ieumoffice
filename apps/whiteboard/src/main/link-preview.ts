@@ -44,6 +44,22 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   quot: '"',
   apos: "'",
   nbsp: ' ',
+  middot: '·',
+  bull: '•',
+  hellip: '…',
+  ndash: '\u2013',
+  mdash: '\u2014',
+  lsquo: '\u2018',
+  rsquo: '\u2019',
+  ldquo: '\u201c',
+  rdquo: '\u201d',
+  laquo: '«',
+  raquo: '»',
+  times: '×',
+  deg: '°',
+  copy: '©',
+  reg: '®',
+  trade: '™',
 }
 
 export function decodeHtmlEntities(text: string): string {
@@ -58,6 +74,12 @@ export function decodeHtmlEntities(text: string): string {
     return NAMED_ENTITIES[ref.toLowerCase()] ?? whole
   })
 }
+
+/**
+ * Start tags of one element. A quoted value may hold a `>`; a tag with an unclosed quote ends at the
+ * first. Outside quotes a `<` ends the search: a page of unfinished tags is not read to its end for each.
+ */
+const META_TAGS = /<meta\b(?:(?:[^<>=]|=(?!\s*["'])|=\s*"[^"]*"|=\s*'[^']*')*|[^<>]*)>/gi
 
 function attributesOf(tag: string): Map<string, string> {
   const found = new Map<string, string>()
@@ -87,7 +109,7 @@ function resolveHttpUrl(value: string, base: string): string | null {
 
 export function parseLinkPreviewHtml(html: string, pageUrl: string): ParsedPagePreview {
   const meta = new Map<string, string>()
-  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+  for (const match of html.matchAll(META_TAGS)) {
     const attrs = attributesOf(match[0])
     const key = (attrs.get('property') ?? attrs.get('name') ?? '').trim().toLowerCase()
     const content = attrs.get('content')
@@ -152,6 +174,14 @@ async function readHeadBytes(response: Response, limit = PAGE_READ_LIMIT): Promi
   return merged
 }
 
+/** The character set a page names in its header, or else in a meta tag of its first bytes. */
+function pageCharset(contentType: string, bytes: Uint8Array): string {
+  const inHeader = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1]
+  if (inHeader) return inHeader
+  const start = new TextDecoder('latin1').decode(bytes.subarray(0, 4096))
+  return /<meta\b[^>]*charset\s*=\s*["']?([\w-]+)/i.exec(start)?.[1] ?? 'utf-8'
+}
+
 export async function readWhiteboardLinkPreview(rawUrl: unknown): Promise<LinkPreviewResult> {
   if (typeof rawUrl !== 'string') return { ok: false, error: 'invalid url' }
   const trimmed = rawUrl.trim()
@@ -181,10 +211,9 @@ export async function readWhiteboardLinkPreview(rawUrl: unknown): Promise<LinkPr
       return { ok: true, title: null, description: null, imageBytes: null, imageMime: null }
     }
     const headBytes = await readHeadBytes(response, PAGE_READ_LIMIT)
-    const charsetMatch = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)
     let html: string
     try {
-      html = new TextDecoder(charsetMatch?.[1] ?? 'utf-8').decode(headBytes)
+      html = new TextDecoder(pageCharset(contentType, headBytes)).decode(headBytes)
     } catch {
       html = new TextDecoder('utf-8').decode(headBytes)
     }

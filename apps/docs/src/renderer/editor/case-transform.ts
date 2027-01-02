@@ -53,6 +53,9 @@ function toHalfWidth(s: string): string {
   return out
 }
 
+/** The first letter of a word: after a space, a hyphen, a slash, a bracket or an opening quote */
+const WORD_START = /(^|[\s\-/("“‘[{]|(?<!\p{L})')(\p{L})/gu
+
 function toggleCase(s: string): string {
   let out = ''
   for (const ch of s) {
@@ -69,9 +72,12 @@ export function transformCase(s: string, mode: CaseMode): string {
     case 'lower':
       return s.toLowerCase()
     case 'title':
-      return s.toLowerCase().replace(/(^|\s)(\p{L})/gu, (m) => m.toUpperCase())
+      return s.toLowerCase().replace(WORD_START, (m) => m.toUpperCase())
     case 'sentence':
-      return s.toLowerCase().replace(/(^\s*\p{L})|([.!?。!?]\s*\p{L})/gu, (m) => m.toUpperCase())
+      // "example.com" goes on after its full stop; the full-width marks need no space
+      return s
+        .toLowerCase()
+        .replace(/(^\s*\p{L})|([.!?]\s+\p{L})|([。！？]\s*\p{L})/gu, (m) => m.toUpperCase())
     case 'toggle':
       return toggleCase(s)
     case 'halfWidth':

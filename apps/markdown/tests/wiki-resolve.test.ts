@@ -55,6 +55,21 @@ describe('splitTarget', () => {
 })
 
 describe('resolveWikiLinks', () => {
+  it('finds a note with a dot in its title beside a document outside the root', async () => {
+    const beside = mkdtempSync(join(tmpdir(), 'wikiresolve-beside-'))
+    try {
+      writeFileSync(join(beside, '2026.11.03 회의록.md'), '')
+      const map = await resolve(['2026.11.03 회의록'], join(beside, 'note.md'))
+      expect(map.get('2026.11.03 회의록')).toEqual({
+        path: join(beside, '2026.11.03 회의록.md'),
+        fragment: '',
+        found: true,
+      })
+    } finally {
+      rmSync(beside, { recursive: true, force: true })
+    }
+  })
+
   it('a note in the document directory beats one nested deeper', async () => {
     const map = await resolve(['Alpha'], join(root, 'sub', 'note.md'))
     expect(map.get('Alpha')).toEqual({
@@ -233,5 +248,33 @@ describe('staying inside the vault', () => {
       fragment: '',
       found: true,
     })
+  })
+})
+
+describe('a name in another case or form', () => {
+  const NFD = '회의록'.normalize('NFD')
+  beforeAll(() => {
+    write('Work/Project Plan.md')
+    write('Work/deep/project plan.md')
+    write(`Mac/${NFD}.md`)
+  })
+  const pathOf = async (target: string) =>
+    (await resolve([target], join(root, 'Alpha.md'))).get(target)?.path
+
+  it('leads to the nearest note when no name is the same', async () => {
+    expect(await pathOf('PROJECT plan')).toBe(join(root, 'Work', 'Project Plan.md'))
+    expect(await pathOf('회의록')).toBe(join(root, 'Mac', `${NFD}.md`))
+    expect(await pathOf('mac/회의록')).toBe(join(root, 'Mac', `${NFD}.md`))
+  })
+
+  it('leads to the note, not to a picture of the same name beside it', async () => {
+    write('Photos/Garden Map.jpg')
+    write('Photos/garden map.md')
+    expect(await pathOf('GARDEN MAP')).toBe(join(root, 'Photos', 'garden map.md'))
+    expect(await pathOf('GARDEN MAP.JPG')).toBe(join(root, 'Photos', 'Garden Map.jpg'))
+  })
+
+  it('gives way to the same name further down', async () => {
+    expect(await pathOf('project plan')).toBe(join(root, 'Work', 'deep', 'project plan.md'))
   })
 })

@@ -65,7 +65,10 @@ const TITLE_SPACING_AFTER = 1600 // 8pt in doubled HWPUNIT
 const NOTE_NUMBER_CHARS = 2
 const MAX_CIT_TAG_LEN = 54 // Leaves room for dedup suffixes within MAX_MARK_NAME_LEN (64)
 
-const BIB_HEADING_RE = /^(?:참고\s*문헌|References|Bibliography)$/i
+const PLAIN_BIB_HEADING_RE = /^(?:참고\s*문헌|References|Bibliography)$/i
+// The same words with a typed chapter number in front, or in brackets
+const BIB_HEADING_RE =
+  /^(?:제?\s*(?:\d{1,2}|[IVX]{1,5}|[\u2160-\u216B])\s*(?:[.)]|장\.?)\s*)?[<[(【〈「]?\s*(?:참고\s*문헌|References|Bibliography)\s*[>\])】〉」]?\s*:?$/i
 const OTHER_SECTION_HEADING_RE =
   /^(?:부록|Appendix|Appendices|찾아보기|색인|Index|차례|목차|Table\s+of\s+Contents|초록|Abstract|감사의\s*글|Acknowledgements?)(?:\s|$)/i
 const OUTLINE_STYLE_RE = /^(?:개요\s*\d+|제목\s*\d+|Heading\s*\d+)$/i
@@ -2036,11 +2039,14 @@ export function insertCitation(doc, options = {}) {
 // 4. Pattern citation finder (`findPatternCitations`)
 // ---------------------------------------------------------------------------
 
+/** Words that lead into a citation, before its first author */
+const CITATION_LEAD_IN_RE = /^(?:see\s+also|see|cf\.|e\.g\.,?|참고\s*:?)\s+/i
+
 function normalizeAuthorLeadForMatch(raw) {
   if (typeof raw !== 'string') return ''
   let s = raw.trim()
   // Strip common citation prefixes ("see ", "cf. ", "참고: ").
-  s = s.replace(/^(?:see\s+also|see|cf\.|e\.g\.,?|참고\s*:?)\s+/i, '').trim()
+  s = s.replace(CITATION_LEAD_IN_RE, '').trim()
   // Keep only the first author before `&`, `and`, `,`, `외`, `et al.`.
   s = s
     .replace(/\s+et\s+al\.?$/i, '')
@@ -2114,6 +2120,16 @@ function matchEntryByAuthorYear(entries, authorHint, yearToken, disambigMap) {
   return candidates[0].key
 }
 
+/** The years that follow the first one after commas: `2019, 2021` and `2020a, 2020b`, not `2019, 23쪽` */
+function followingYears(rest) {
+  const years = []
+  const next = /\s*,\s*((?:19|20)\d{2})([a-z])?(?=\s*(?:,|$))/iy
+  for (let m = next.exec(rest); m; m = next.exec(rest)) {
+    years.push(`${m[1]}${(m[2] ?? '').toLowerCase()}`)
+  }
+  return years
+}
+
 function parseParentheticalClauses(rawText) {
   const inner = rawText.slice(1, -1).trim()
   if (!inner) return []
@@ -2129,21 +2145,27 @@ function parseParentheticalClauses(rawText) {
     const timeMatch = yearMatch ?? noDateMatch
     if (!timeMatch) continue
 
-    const beforeYear = clause.slice(0, timeMatch.index).replace(/,\s*$/, '').trim()
+    const beforeYear = clause
+      .slice(0, timeMatch.index)
+      .replace(/,\s*$/, '')
+      .replace(CITATION_LEAD_IN_RE, '')
+      .trim()
     if (!beforeYear) continue
     const leadWord = beforeYear.split(/[\s,]/)[0]
     if (!leadWord || NON_AUTHOR_LEAD_RE.test(leadWord)) continue
     // Require either Hangul text or a capitalized Latin surname to avoid matching prose.
     const hasHangul = /[\uAC00-\uD7A3]{2,}/.test(beforeYear)
-    const hasLatinAuthor = /^[A-Z][A-Za-z'’-]+/.test(
-      beforeYear.replace(/^(?:see\s+also|see|cf\.|e\.g\.,?)\s+/i, ''),
-    )
+    const hasLatinAuthor = /^[A-Z][A-Za-z'’-]+/.test(beforeYear)
     if (!hasHangul && !hasLatinAuthor) continue
 
     const yearStr = yearMatch
       ? `${yearMatch[1]}${yearMatch[2] ? yearMatch[2].toLowerCase() : ''}`
       : timeMatch[0]
     parsed.push({ authorHint: beforeYear, year: yearStr })
+    if (!yearMatch) continue
+    for (const year of followingYears(clause.slice(yearMatch.index + yearMatch[0].length))) {
+      parsed.push({ authorHint: beforeYear, year })
+    }
   }
 
   return parsed
@@ -2165,7 +2187,8 @@ function parseNarrativeCitation(rawText) {
       ? noDateMatch[0]
       : undefined
   if (!year) return []
-  return [{ authorHint, year }]
+  const more = yearMatch ? followingYears(inside.slice(yearMatch.index + yearMatch[0].length)) : []
+  return [year, ...more].map((each) => ({ authorHint, year: each }))
 }
 
 function parseIeeeNumbersFromMatch(rawText) {
@@ -2514,6 +2537,8 @@ function isProtectedRangePara(sec, para, ranges) {
   return ranges.some((r) => isParaInsideRange(sec, para, r))
 }
 
+const hasYear = (text) => FOUR_DIGIT_YEAR_SUFFIX_RE.test(text) || NO_DATE_TOKEN_RE.test(text)
+
 /**
  * Detect an existing unmarked bibliography block below an explicit heading
  * (`참고문헌`, `References`, `Bibliography`). Never includes table control
@@ -2528,6 +2553,8 @@ export function detectUnmarkedBibliography(doc) {
     MARK_PREFIXES.indexBlock,
   ]).ranges
   const controlsByPara = bodyControlsByPara(doc)
+  // A typed table of contents names a numbered chapter too, so the last one is the chapter.
+  let numbered = null
 
   const secCount = doc.getSectionCount()
   for (let sec = 0; sec < secCount; sec++) {
@@ -2571,16 +2598,18 @@ export function detectUnmarkedBibliography(doc) {
       if (lines.length === 0) continue
 
       const endPara = lines[lines.length - 1].para
-      return {
+      const found = {
         found: true,
         headingPara: { sec, para: hPara, text: hText },
         range: { sec, startPara: hPara, endPara },
         lines,
       }
+      if (PLAIN_BIB_HEADING_RE.test(hText)) return found
+      if (lines.some(({ text }) => hasYear(text))) numbered = found
     }
   }
 
-  return { found: false }
+  return numbered ?? { found: false }
 }
 
 /**
@@ -3170,7 +3199,13 @@ export function insertBibliographyBlock(doc, entries, options = {}) {
     if (!prep.ok) return prep
   }
 
-  const rawTitle = options.title === undefined ? DEFAULT_BIBLIOGRAPHY_TITLE : options.title
+  // A heading the author numbered or put in brackets is one of a series, so it stays as it was.
+  const legacyTitle = legacy?.headingPara.text
+  const defaultTitle =
+    legacyTitle && !PLAIN_BIB_HEADING_RE.test(legacyTitle)
+      ? legacyTitle
+      : DEFAULT_BIBLIOGRAPHY_TITLE
+  const rawTitle = options.title === undefined ? defaultTitle : options.title
   const written = writeBibliographyIntoSlot(doc, {
     sec: targetSec,
     startPara,
