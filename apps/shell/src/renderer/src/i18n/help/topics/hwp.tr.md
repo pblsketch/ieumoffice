@@ -21,6 +21,7 @@ GenOffice, `.hwp` ve `.hwpx` Hangul belgelerini bir sekmede açar ve düzenler; 
 
 - Belgenin yanında düz metin notları okumak, eklemek, düzenlemek ve silmek için üst çubuktan veya **Ekle > Not** menüsünden Not sütununu açın.
 - Hangul belge düzenleme kısayollarını, yatay cetvel paragraf işaretlerini, Biçim Kopyala (**Alt+C**), Hanja dönüştürme (**F9** / Hanja tuşu) ve Belge Bilgisi (**Ctrl+Q,I**) özelliklerini destekler.
+- Gövde metninde **Page ▸ Section Break** (**Alt+Shift+Enter**) yeni bir bölüm başlatır. Bölümü kaldırmak için **Page ▸ Remove Section Break** seçeneğini kullanın ya da bölümün en başında Backspace tuşuna basın. Tablo formülleri, değiştirilen hücreden çıkınca ve kaydederken ya da yazdırırken yeniden hesaplanır.
 - **Görünüm ▸ Pencereyi Böl: Yan yana / Üst üste** bir belgeyi iki bölmede gösterir. Her bölme ayrı kaydırılır; imleç ve geri alma ortaktır, bu yüzden bir bölmede kesip ötekine yapıştırmak ikisini de hemen değiştirir. Orada düzenlemeye devam etmek için öteki bölmeye tıklayın. Boyutlarını değiştirmek için bölmeler arasındaki çizgiyi sürükleyin; kenara kadar itin veya bölmelerden birini kapatmak için **Bölmeyi Kaldır**'ı seçin.
 - İsteğe bağlı AI paneli ve [terminal komutları](help://cli) (`ieumoffice hwp read`, `ieumoffice hwp apply`) metin, stiller, tablolar, denklemler, sayfa düzeni, anahat ve arama sonuçlarını okuyup düzenleyebilir; her AI düzenlemesi tek bir geri alma adımıdır.
 

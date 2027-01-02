@@ -21,6 +21,7 @@ GenOffice opens and edits `.hwp` and `.hwpx` Hangul documents in a tab, with key
 
 - Open the Memo column from the top bar or **Insert > Memo** to read, add, edit, and delete plain-text memos alongside the document.
 - Supports Hangul editing shortcuts, horizontal ruler paragraph markers, Format Copy (**Alt+C**), Hanja conversion (**F9** / Hanja key), and Document Info (**Ctrl+Q,I**).
+- In the body text, **Page ▸ Section Break** (**Alt+Shift+Enter**) starts a new section. To take a section away, choose **Page ▸ Remove Section Break** or press Backspace at its very start. Table formulas are calculated again when you leave an edited cell, and when you save or print.
 - **View ▸ Split Window Side by Side / Top and Bottom** shows one document in two panes. Each pane scrolls on its own, and the caret and undo are shared, so a cut in one pane and a paste in the other change both panes at once. Click the other pane to keep editing there. Drag the line between the panes to resize them; push it to the edge or choose **Remove Split** to close one.
 - The optional AI panel and [terminal commands](help://cli) (`ieumoffice hwp read`, `ieumoffice hwp apply`) can read and edit text, styles, tables, equations, page layout, outlines, and search results; each AI edit is a single undo step.
 

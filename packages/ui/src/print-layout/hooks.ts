@@ -17,6 +17,7 @@ import {
   type PrintLayoutDuplex,
   type PrintLayoutProgress,
 } from './model'
+import { rememberDuplex, rememberedDuplex } from './duplex-memory'
 
 /** Printer option values that are not device names (Electron: '' = OS default). */
 export const DEFAULT_PRINTER = ''
@@ -96,7 +97,7 @@ export function destinationKindOf(deviceName: string): PrintDestinationKind {
  * In-app destination (OS printer, Save as PDF, Save as images, or System print
  * dialog), copies, collate, duplex, and image export state coupled to the
  * shared page layout options. Starts fresh from defaults every time the dialog
- * mounts.
+ * mounts, except duplex, which starts from what was picked last.
  */
 export function usePrintJob(
   options: PrintLayoutOptions,
@@ -122,7 +123,7 @@ export function usePrintJob(
   const [imageOptions, setImageOptionsRaw] = useState<ImageExportOptions>(
     createDefaultImageExportOptions,
   )
-  const { duplex, setDuplex } = useDuplexCoupling(options, 'simplex')
+  const { duplex, setDuplex } = useDuplexCoupling(options)
   const listRef = useRef(listPrinters)
   listRef.current = listPrinters
 
@@ -228,11 +229,12 @@ export function usePrintLayoutOptions(
 
 /**
  * The word editor's duplex field coupled to the panel (spec 4.6). Pass the
- * panel's options each render; `setDuplex` is for the user's own changes.
+ * panel's options each render; `setDuplex` is for the user's own changes, which
+ * the next print starts from (decision 0281). What an option forces is not kept.
  */
 export function useDuplexCoupling(
   options: PrintLayoutOptions,
-  initial: PrintLayoutDuplex,
+  initial: PrintLayoutDuplex = rememberedDuplex(),
 ): { duplex: PrintLayoutDuplex; setDuplex: (duplex: PrintLayoutDuplex) => void } {
   const [state, setState] = useState<DuplexCoupling>(() => createDuplexCoupling(initial))
   const [seen, setSeen] = useState(options)
@@ -240,10 +242,10 @@ export function useDuplexCoupling(
     setSeen(options)
     setState(coupleDuplex(state, seen, options))
   }
-  const setDuplex = useCallback(
-    (duplex: PrintLayoutDuplex) => setState((s) => setDuplexByUser(s, duplex)),
-    [],
-  )
+  const setDuplex = useCallback((duplex: PrintLayoutDuplex) => {
+    rememberDuplex(duplex)
+    setState((s) => setDuplexByUser(s, duplex))
+  }, [])
   return { duplex: state.duplex, setDuplex }
 }
 

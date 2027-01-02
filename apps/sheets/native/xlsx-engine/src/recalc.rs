@@ -1026,13 +1026,15 @@ fn workbook_has_formulas(path: &Path) -> Result<bool, SidecarError> {
     Ok(false)
 }
 
-/// Streaming `<f>` / `<f ` / `<f/` scan: a worksheet XML can be hundreds of
-/// MB, and only the presence of a formula matters. The three-byte window
-/// carries across chunks and does not match `<filter`, `<formula1` or
-/// `<firstFooter`.
+/// Streaming scan for a formula's start tag: a worksheet XML can be hundreds
+/// of MB, and only the presence of a formula matters. The name being read
+/// carries across chunks. A document may bind SpreadsheetML to a prefix
+/// (`<x:f>`), so any prefix counts but `xm`, whose `f` is the range of a
+/// sparkline or an extended rule.
 fn part_has_formula(part: &mut impl Read) -> Result<bool, SidecarError> {
+    const LONGEST: usize = 64;
     let mut buffer = [0u8; 64 * 1024];
-    let mut window = [0u8; 3];
+    let mut name: Option<Vec<u8>> = None;
     loop {
         let read = part
             .read(&mut buffer)
@@ -1041,9 +1043,24 @@ fn part_has_formula(part: &mut impl Read) -> Result<bool, SidecarError> {
             return Ok(false);
         }
         for &byte in &buffer[..read] {
-            window = [window[1], window[2], byte];
-            if window[0] == b'<' && window[1] == b'f' && matches!(window[2], b'>' | b' ' | b'/') {
-                return Ok(true);
+            if byte == b'<' {
+                let mut reading = name.take().unwrap_or_else(|| Vec::with_capacity(LONGEST));
+                reading.clear();
+                name = Some(reading);
+                continue;
+            }
+            let Some(reading) = name.as_mut() else {
+                continue;
+            };
+            if matches!(byte, b'>' | b'/') || byte.is_ascii_whitespace() {
+                if reading == b"f" || (reading.ends_with(b":f") && reading != b"xm:f") {
+                    return Ok(true);
+                }
+                name = None;
+            } else if reading.len() == LONGEST {
+                name = None;
+            } else {
+                reading.push(byte);
             }
         }
     }
@@ -1961,6 +1978,15 @@ mod tests {
         .unwrap();
         writer.finish().unwrap();
         assert!(!workbook_has_formulas(&plain).unwrap());
+
+        for (body, expected) in [
+            ("<x:c r=\"A1\"><x:f>1+1</x:f></x:c>", true),
+            ("<x:c r=\"A1\"><x:f t=\"shared\" si=\"0\"/></x:c>", true),
+            ("<xm:f>Data!A1:A3</xm:f>", false),
+            ("</x:f><x:formula1>1</x:formula1>", false),
+        ] {
+            assert_eq!(part_has_formula(&mut body.as_bytes()).unwrap(), expected);
+        }
 
         // no formulas: the audit answers empty without importing anything
         let mut cache = RecalcCache::new();

@@ -21,6 +21,7 @@ GenOffice abre y edita documentos Hangul `.hwp` y `.hwpx` en una pestaña, con a
 
 - Abra la columna de notas desde la barra superior o **Insertar > Nota** para leer, añadir, editar y eliminar notas de texto sin formato junto al documento.
 - Admite atajos de edición de documentos Hangul, marcadores de párrafo en la regla horizontal, Copiar formato (**Alt+C**), conversión de Hanja (**F9** / tecla Hanja) e Información del documento (**Ctrl+Q,I**).
+- En el cuerpo del texto, **Page ▸ Section Break** (**Alt+Mayús+Intro**) inicia una sección nueva. Para quitarla, elija **Page ▸ Remove Section Break** o pulse Retroceso justo al principio de la sección. Las fórmulas de las tablas se recalculan al salir de una celda modificada y al guardar o imprimir.
 - **Ver ▸ Dividir ventana lado a lado / arriba y abajo** muestra un documento en dos paneles. Cada panel se desplaza por su cuenta; el cursor y deshacer son compartidos, así que cortar en un panel y pegar en el otro cambia los dos al instante. Haga clic en el otro panel para seguir editando allí. Arrastre la línea entre los paneles para cambiar su tamaño; llévela hasta el borde o elija **Quitar división** para cerrar uno.
 - El panel de IA opcional y los [comandos de terminal](help://cli) (`ieumoffice hwp read`, `ieumoffice hwp apply`) pueden leer y editar texto, estilos, tablas, ecuaciones, diseño de página, esquemas y resultados de búsqueda; cada edición de IA es un solo paso de deshacer.
 

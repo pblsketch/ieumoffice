@@ -56,6 +56,7 @@ Berkas ▸ Cetak (⌘P/ctrl+P) membuka jendela cetak dengan pratinjau langsung d
 - **Rentang halaman dan pilihan**: Docs dan Markdown menata ulang teks terpilih dari halaman 1; Slides mencetak slide terpilih; PDF mencetak halaman terpilih; Hangul mendukung Semua, Halaman saat ini, atau Rentang khusus; Sheets mencetak lembar aktif, seluruh buku kerja, atau pilihan.
 - **Dialog cetak sistem**: untuk buklet, pilih cetak bolak-balik dengan lipatan tepi pendek, dan biarkan rentang halaman serta halaman per lembar di dialog sistem apa adanya.
 - **Staples, baki, dan fitur printer lainnya (Windows)**: **Pengaturan printer** di jendela cetak membuka pengaturan printer yang dipilih. Perubahan di sana disimpan dan juga berlaku saat mencetak dari program lain. Untuk satu cetakan saja, pilih di dialog cetak sistem. Jika cetak dua sisi diatur ke **Ikuti pengaturan printer**, pengaturan printer itu sendiri yang berlaku.
+- **Cetak dua sisi**: pengaturan dua sisi yang terakhir Anda pilih juga dipakai untuk pencetakan berikutnya dan cetak cepat, di semua editor.
 
 PDF dicetak sesuai urutan dan rotasi halaman saat ini.
 

@@ -10,7 +10,9 @@ import '@genoffice/ui/document-password.css'
 import {
   aiPanelInitiallyOpen,
   aiVisible,
+  connectPrintDuplex,
   printLayoutText,
+  quickPrintDuplex,
   QuickPrintButton,
   rememberAiPanelOpen,
   skillTemplateText,
@@ -263,6 +265,8 @@ function bytesOfBase64(text: string): Uint8Array {
 }
 
 export default function App() {
+  // a print starts from the duplex choice made last, in any editor
+  useEffect(() => connectPrintDuplex(window.hwpApi?.printLayout), [])
   const [recoverLateOpen, setRecoverLateOpen] = useState(false)
   const { t, lang } = useI18n()
   const appRef = useRef<HTMLDivElement>(null)
@@ -949,6 +953,8 @@ export default function App() {
       if (stalePromptActiveRef.current) return 'cancel'
       stalePromptActiveRef.current = true
       try {
+        // a cell just typed in: its table's totals go out with the new number (issue 1638)
+        await pluginBridge.settleTableFormulas().catch(() => false)
         let latestManualEdits: Awaited<
           ReturnType<typeof agentBridge.checkStaleItems>
         >['manualEdits'] = []
@@ -1083,7 +1089,7 @@ export default function App() {
         stalePromptActiveRef.current = false
       }
     },
-    [phase, agentBridge, lang],
+    [phase, agentBridge, pluginBridge, lang],
   )
 
   const save = useCallback(
@@ -1694,7 +1700,7 @@ export default function App() {
         const result = await window.hwpApi.printLayout.print({
           options: createDefaultOptions(),
           editor: job,
-          job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+          job: { deviceName: '', copies: 1, collate: true, ...quickPrintDuplex() },
         })
         if (result.ok) {
           setNotice({

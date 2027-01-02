@@ -141,7 +141,9 @@ import { CutoutDialog } from './components/CutoutDialog'
 import {
   createWheelPager,
   createZoomWheelClassifier,
+  connectPrintDuplex,
   printLayoutText,
+  quickPrintDuplex,
   useAlignMarks,
   useAutoSavePref,
   useSplitPaneFocusPing,
@@ -421,6 +423,8 @@ function thumbBox(slide: RenderSlide, width: number) {
 }
 
 export function App() {
+  // a print starts from the duplex choice made last, in any editor
+  useEffect(() => connectPrintDuplex(window.slidesApi?.printLayout), [])
   // Split panes: fallback focus reporting for this screen (decision 0036)
   useSplitPaneFocusPing()
   const { lang } = useI18n()
@@ -3831,7 +3835,7 @@ export function App() {
                 heightPx: first.heightPx,
                 layout: 'full',
               },
-              job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+              job: { deviceName: '', copies: 1, collate: true, ...quickPrintDuplex() },
             })
             if (result.ok) {
               setStatus(printLayoutText(lang, 'quickPrintSent', { printer: printerLabel }))

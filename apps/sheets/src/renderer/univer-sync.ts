@@ -3098,12 +3098,14 @@ export async function readChartGrid(
   runtime: UniverRuntime,
   sheetId: string,
   rangeText: string,
+  /// Formula results the grid may not show (see syncChartDataForSave).
+  resultAt?: (row: number, column: number) => ChartGridValue,
 ): Promise<StreamedChartGrid> {
   const workbook = runtime.univerAPI.getActiveWorkbook()
   const target = workbook?.getSheetBySheetId(sheetId)
   if (!target) throw new Error(`Unknown sheet: ${sheetId}`)
   const bounds = parseRange(rangeText.toUpperCase().replace(/\$/g, ''))
-  if (gridHasWorkbook(state)) return chartGridOf(target, bounds)
+  if (gridHasWorkbook(state)) return chartGridOf(target, bounds, resultAt)
   // The workbook is on its way into the grid. Its loader would have to wait
   // for a long read, and has the same cells soon.
   const rows = bounds.endRow - bounds.startRow + 1
@@ -3136,6 +3138,7 @@ export async function readChartGrid(
       screenCells,
       journalEntriesInRange(state.editJournal, sheetId, part),
       (row, column) => bulkConstantFillValueAt(state.editJournal, sheetId, row, column),
+      resultAt,
     )
     for (const line of grid.values) values.push(line)
     pendingFormula ||= grid.pendingFormula

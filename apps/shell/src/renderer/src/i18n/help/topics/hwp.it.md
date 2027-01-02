@@ -21,6 +21,7 @@ GenOffice apre e modifica documenti Hangul `.hwp` e `.hwpx` in una scheda, con s
 
 - Apri la colonna Promemoria dalla barra superiore o da **Inserisci > Promemoria** per leggere, aggiungere, modificare ed eliminare promemoria in testo semplice accanto al documento.
 - Supporta le scorciatoie di modifica per documenti Hangul, i marcatori di paragrafo sul righello orizzontale, Copia formato (**Alt+C**), la conversione Hanja (**F9** / tasto Hanja) e le Informazioni documento (**Ctrl+Q,I**).
+- Nel corpo del testo, **Page ▸ Section Break** (**Alt+Maiusc+Invio**) inizia una nuova sezione. Per toglierla, scelga **Page ▸ Remove Section Break** o prema Backspace all’inizio esatto della sezione. Le formule delle tabelle vengono ricalcolate quando si lascia una cella modificata e quando si salva o si stampa.
 - **Visualizza ▸ Dividi finestra affiancata / sopra e sotto** mostra un documento in due riquadri. Ogni riquadro scorre per conto suo; il cursore e l’annullamento sono condivisi, quindi tagliare in un riquadro e incollare nell’altro cambia subito entrambi. Fai clic sull’altro riquadro per continuare a modificare lì. Trascina la linea tra i riquadri per ridimensionarli; spingila fino al bordo o scegli **Rimuovi divisione** per chiuderne uno.
 - Il pannello IA facoltativo e i [comandi da terminale](help://cli) (`ieumoffice hwp read`, `ieumoffice hwp apply`) possono leggere e modificare testo, stili, tabelle, equazioni, layout di pagina, struttura e risultati di ricerca; ogni modifica dell'IA costituisce un unico passaggio di annullamento.
 

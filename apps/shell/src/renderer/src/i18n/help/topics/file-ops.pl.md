@@ -56,6 +56,7 @@ Plik ▸ Drukuj (⌘P/ctrl+P) otwiera okno drukowania z podglądem na żywo w ka
 - **Zakresy stron i zaznaczenie**: Docs i Markdown łamią zaznaczony tekst od strony 1; Slides drukuje wybrane slajdy; PDF wybrane strony; Hangul obsługuje Wszystkie, Bieżącą stronę lub Zakres niestandardowy; Sheets drukuje aktywne arkusze, skoroszyt lub zaznaczenie.
 - **Systemowe okno drukowania**: dla broszury włącz druk dwustronny z przewracaniem wzdłuż krótkiej krawędzi i nie zmieniaj zakresu ani liczby stron na arkusz w oknie systemu.
 - **Zszywanie, podajniki i inne funkcje drukarki (Windows)**: **Ustawienia drukarki** w oknie drukowania otwierają ustawienia wybranej drukarki. Zmiany są zapisywane i działają też przy drukowaniu z innych programów. Tylko dla jednego wydruku wybierz funkcję w systemowym oknie drukowania. Gdy druk dwustronny jest ustawiony na **Według ustawień drukarki**, obowiązuje ustawienie samej drukarki.
+- **Druk dwustronny**: ostatnio wybrane ustawienie druku dwustronnego działa też przy następnym wydruku i przy szybkim drukowaniu, we wszystkich edytorach.
 
 Pliki PDF są drukowane w bieżącej kolejności i orientacji stron.
 

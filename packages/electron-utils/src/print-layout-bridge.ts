@@ -6,8 +6,10 @@
 import type { LabelSpec } from '@genoffice/print-layout/plan'
 import type { PrinterPreferencesResult } from './printer-preferences'
 import {
+  isPrintDuplexChoice,
   PRINT_LAYOUT_SHARED_CHANNELS,
   printLayoutChannels,
+  type PrintDuplexChoice,
   type LabelSpecSetResult,
   type PrintLayoutFailure,
   type PrintLayoutPreviewFacesRequest,
@@ -59,6 +61,10 @@ export interface PrintLayoutBridge<E = unknown> {
   getQuickPrintPref?(): Promise<boolean>
   setQuickPrintPref?(enabled: boolean): Promise<boolean>
   onQuickPrintPrefChanged?(listener: (enabled: boolean) => void): () => void
+  /** app-wide: the duplex value picked last in a print dialog; null before the first pick */
+  getPrintDuplex?(): Promise<PrintDuplexChoice | null>
+  setPrintDuplex?(duplex: PrintDuplexChoice): Promise<void>
+  onPrintDuplexChanged?(listener: (duplex: PrintDuplexChoice) => void): () => void
 }
 
 function noAnswer(err: unknown): PrintLayoutFailure {
@@ -145,6 +151,25 @@ export function createPrintLayoutBridge<E = unknown>(
       ipcRenderer.on(PRINT_LAYOUT_SHARED_CHANNELS.quickPrintPrefChanged, handler)
       return () => {
         ipcRenderer.removeListener(PRINT_LAYOUT_SHARED_CHANNELS.quickPrintPrefChanged, handler)
+      }
+    },
+    getPrintDuplex: () =>
+      ipcRenderer
+        .invoke(PRINT_LAYOUT_SHARED_CHANNELS.duplexGet)
+        .then((v: unknown) => (isPrintDuplexChoice(v) ? v : null))
+        .catch(() => null),
+    setPrintDuplex: async (duplex) => {
+      await ipcRenderer
+        .invoke(PRINT_LAYOUT_SHARED_CHANNELS.duplexSet, duplex)
+        .catch(() => undefined)
+    },
+    onPrintDuplexChanged(listener) {
+      const handler = (_event: unknown, value: unknown) => {
+        if (isPrintDuplexChoice(value)) listener(value)
+      }
+      ipcRenderer.on(PRINT_LAYOUT_SHARED_CHANNELS.duplexChanged, handler)
+      return () => {
+        ipcRenderer.removeListener(PRINT_LAYOUT_SHARED_CHANNELS.duplexChanged, handler)
       }
     },
   }

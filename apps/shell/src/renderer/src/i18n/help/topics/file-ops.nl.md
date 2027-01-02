@@ -56,6 +56,7 @@ Bestand ▸ Afdrukken (⌘P/ctrl+P) opent in elke editor — Docs, Sheets, Slide
 - **Paginabereiken en selectie**: Docs en Markdown hernummeren geselecteerde tekst vanaf pagina 1; Slides drukt gekozen dia’s af; PDF gekozen pagina’s; Hangul ondersteunt Alle, Huidige pagina of Aangepast bereik; Sheets drukt actieve bladen, werkmap of selectie af.
 - **Systeemafdrukvenster**: kies voor een boekje dubbelzijdig afdrukken over de korte zijde en laat paginabereik en pagina’s per vel in het systeemvenster ongewijzigd.
 - **Nieten, papierladen en andere printerfuncties (Windows)**: **Printerinstellingen** in het afdrukvenster opent de instellingen van de gekozen printer. Wijzigingen worden bewaard en gelden ook als u vanuit andere programma’s afdrukt. Voor één afdruk kiest u de functie in het systeemafdrukvenster. Staat dubbelzijdig op **Printerinstelling volgen**, dan geldt de instelling van de printer zelf.
+- **Dubbelzijdig afdrukken**: de laatst gekozen instelling voor dubbelzijdig geldt ook voor de volgende afdruk en voor snel afdrukken, in alle editors.
 
 Pdf’s worden afgedrukt in de huidige paginavolgorde en rotatie.
 

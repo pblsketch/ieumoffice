@@ -8,7 +8,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   aiVisible,
+  connectPrintDuplex,
   printLayoutText,
+  quickPrintDuplex,
   QuickPrintButton,
   useAppChoice,
   useAutoSavePref,
@@ -65,6 +67,8 @@ const MENU_ACTIONS: Record<DiagramMenuCommand, DrawioMenuAction> = {
 }
 
 export default function App({ initialTheme }: { initialTheme: UiTheme }) {
+  // a print starts from the duplex choice made last, in any editor
+  useEffect(() => connectPrintDuplex(window.diagramApi?.printLayout), [])
   const { lang, t } = useI18n()
   const dark = useDarkView(initialTheme)
   const [status, setStatus] = useState<Status>('loading')
@@ -418,7 +422,7 @@ export default function App({ initialTheme }: { initialTheme: UiTheme }) {
         const result = await window.diagramApi.printLayout.print({
           options: createDefaultOptions(),
           editor: { pages, title: suggestedName() },
-          job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+          job: { deviceName: '', copies: 1, collate: true, ...quickPrintDuplex() },
         })
         if (result.ok) {
           say(printLayoutText(lang, 'quickPrintSent', { printer: printerLabel }))

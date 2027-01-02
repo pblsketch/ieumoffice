@@ -88,7 +88,9 @@ import {
   calculatesOnOpen,
   openForSave,
   savedCell,
+  savedChartPoints,
   savedFormula,
+  withChart,
   type CalculatedBy,
   type FixtureSheet,
   type SaveSession,
@@ -140,6 +142,46 @@ describe.each<CalculatedBy>(['grid', 'closure', 'sidecar'])(
         expect(await savedCell(bytes, 2, 'A2')).toBe('52')
         expect(await savedCell(bytes, 2, 'B2')).toBe('15')
         expect(book.messages.at(-1)).toBe(t('appSaved'))
+      },
+      TIMEOUT,
+    )
+
+    it(
+      'holds the new points in a chart on another sheet (issue #1638)',
+      async () => {
+        const rows: FixtureSheet[] = [
+          [
+            'Input',
+            {
+              A1: 1,
+              A2: 2,
+              A3: 3,
+              C1: { f: 'A1+10', v: 11 },
+              C2: { f: 'A2+10', v: 12 },
+              C3: { f: 'A3+10', v: 13 },
+            },
+          ],
+          ['Report', { A1: 'chart' }],
+        ]
+        const results = await withChart(await buildWorkbook(rows), 2, {
+          values: 'Input!$C$1:$C$3',
+          points: [11, 12, 13],
+        })
+        session = await openForSave(electron as never, results, by)
+        session.type('Input', 'A2', 7)
+        expect(await session.save()).toMatchObject({ ok: true })
+        expect(await savedCell(session.bytes(), 1, 'C2')).toBe('17')
+        expect(await savedChartPoints(session.bytes())).toEqual([11, 17, 13])
+        await session.dispose()
+
+        const typed = await withChart(await buildWorkbook(rows), 2, {
+          values: 'Input!$A$1:$A$3',
+          points: [1, 2, 3],
+        })
+        session = await openForSave(electron as never, typed, by)
+        session.type('Input', 'A3', 9)
+        await session.save()
+        expect(await savedChartPoints(session.bytes())).toEqual([1, 2, 9])
       },
       TIMEOUT,
     )

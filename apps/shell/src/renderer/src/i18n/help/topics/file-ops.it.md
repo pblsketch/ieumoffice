@@ -56,6 +56,7 @@ File ▸ Stampa (⌘P/ctrl+P) apre una finestra di stampa con anteprima in tempo
 - **Intervalli di pagine e selezione**: Docs e Markdown impaginano il testo selezionato da pagina 1; Slides stampa le diapositive selezionate; PDF le pagine selezionate; Hangul offre Tutte, Pagina corrente o Intervallo personalizzato; Sheets stampa fogli attivi, cartella o selezione.
 - **Finestra di sistema**: per gli opuscoli scegli fronte/retro sul lato corto e lascia invariati intervallo e pagine per foglio nella finestra di sistema.
 - **Pinzatura, vassoi e altre funzioni della stampante (Windows)**: **Impostazioni stampante**, nella finestra di stampa, apre le impostazioni della stampante scelta. Le modifiche vengono salvate e valgono anche quando stampi da altri programmi. Per una sola stampa, scegli nella finestra di sistema. Con il fronte-retro su **Come da stampante** vale l’impostazione della stampante.
+- **Stampa fronte-retro**: l’ultima impostazione fronte-retro scelta vale anche per la stampa successiva e per la stampa rapida, in tutti gli editor.
 
 I PDF vengono stampati con l’ordine e la rotazione correnti.
 

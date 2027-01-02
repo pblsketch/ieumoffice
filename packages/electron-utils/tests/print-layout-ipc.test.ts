@@ -325,6 +325,8 @@ describe('shared label grid store', () => {
       PRINT_LAYOUT_SHARED_CHANNELS.printerPreferences,
       PRINT_LAYOUT_SHARED_CHANNELS.quickPrintPrefGet,
       PRINT_LAYOUT_SHARED_CHANNELS.quickPrintPrefSet,
+      PRINT_LAYOUT_SHARED_CHANNELS.duplexGet,
+      PRINT_LAYOUT_SHARED_CHANNELS.duplexSet,
     ])
     const event = sender(1).event
     expect(await ipc.invoke(PRINT_LAYOUT_SHARED_CHANNELS.listPrinters, event)).toEqual([])
@@ -347,6 +349,13 @@ describe('shared label grid store', () => {
     expect(await ipc.invoke(PRINT_LAYOUT_SHARED_CHANNELS.quickPrintPrefSet, event, false)).toBe(
       false,
     )
+    const { duplexGet, duplexSet } = PRINT_LAYOUT_SHARED_CHANNELS
+    expect(await ipc.invoke(duplexGet, event)).toBeNull()
+    await ipc.invoke(duplexSet, event, 'printer')
+    await ipc.invoke(duplexSet, event, 'sideways')
+    expect(await ipc.invoke(duplexGet, event)).toBe('printer')
+    // and after the app was closed
+    expect(mod.createPrintDuplexStore(join(dir, mod.PRINT_DUPLEX_FILE_NAME)).get()).toBe('printer')
     expect(await ipc.invoke(PRINT_LAYOUT_SHARED_CHANNELS.labelSpecGet, event)).toBeNull()
     expect(await ipc.invoke(PRINT_LAYOUT_SHARED_CHANNELS.labelSpecSet, event, spec)).toEqual({
       ok: true,

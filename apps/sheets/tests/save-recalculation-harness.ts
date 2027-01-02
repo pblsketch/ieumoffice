@@ -126,6 +126,67 @@ export async function buildWorkbook(sheets: readonly FixtureSheet[]): Promise<Bu
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
 
+/** Puts a column chart of `values` (with its points as the file last had them) on a sheet. */
+export async function withChart(
+  bytes: Buffer,
+  sheetNumber: number,
+  { values, points }: { values: string; points: readonly number[] },
+): Promise<Buffer> {
+  const zip = await JSZip.loadAsync(bytes)
+  const chartNs = 'http://schemas.openxmlformats.org/drawingml/2006/chart'
+  const rels = (type: string, target: string): string =>
+    `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RELS}/${type}" Target="${target}"/></Relationships>`
+  const types = await zip.file('[Content_Types].xml')!.async('text')
+  zip.file(
+    '[Content_Types].xml',
+    types.replace(
+      '</Types>',
+      '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' +
+        '<Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/></Types>',
+    ),
+  )
+  const sheet = `xl/worksheets/sheet${sheetNumber}.xml`
+  const xml = await zip.file(sheet)!.async('text')
+  zip.file(
+    sheet,
+    xml.replace('</worksheet>', `<drawing xmlns:r="${RELS}" r:id="rId1"/></worksheet>`),
+  )
+  zip.file(
+    `xl/worksheets/_rels/sheet${sheetNumber}.xml.rels`,
+    rels('drawing', '../drawings/drawing1.xml'),
+  )
+  zip.file('xl/drawings/_rels/drawing1.xml.rels', rels('chart', '../charts/chart1.xml'))
+  zip.file(
+    'xl/drawings/drawing1.xml',
+    `${XML}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:twoCellAnchor>` +
+      '<xdr:from><xdr:col>4</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>' +
+      '<xdr:to><xdr:col>10</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>15</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>' +
+      '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Chart 1"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>' +
+      '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic>' +
+      `<a:graphicData uri="${chartNs}"><c:chart xmlns:c="${chartNs}" xmlns:r="${RELS}" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame>` +
+      '<xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>',
+  )
+  zip.file(
+    'xl/charts/chart1.xml',
+    `${XML}<c:chartSpace xmlns:c="${chartNs}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:plotArea><c:layout/>` +
+      '<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:ser><c:idx val="0"/><c:order val="0"/>' +
+      `<c:val><c:numRef><c:f>${values}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${points.length}"/>` +
+      points.map((point, at) => `<c:pt idx="${at}"><c:v>${point}</c:v></c:pt>`).join('') +
+      '</c:numCache></c:numRef></c:val></c:ser><c:axId val="1"/><c:axId val="2"/></c:barChart>' +
+      '<c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:crossAx val="2"/></c:catAx>' +
+      '<c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:crossAx val="1"/></c:valAx>' +
+      '</c:plotArea></c:chart></c:chartSpace>',
+  )
+  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+}
+
+/** The points the saved file's chart keeps. */
+export async function savedChartPoints(bytes: Buffer): Promise<number[]> {
+  const zip = await JSZip.loadAsync(bytes)
+  const xml = (await zip.file('xl/charts/chart1.xml')?.async('text')) ?? ''
+  return [...xml.matchAll(/<c:pt\b[^>]*><c:v>([^<]*)<\/c:v>/g)].map((match) => Number(match[1]))
+}
+
 function parseAddress(address: string): { row: number; column: number } {
   const match = /^([A-Z]+)(\d+)$/.exec(address)!
   let column = 0
@@ -326,6 +387,16 @@ export async function openForSave(
     },
   } as unknown as LazyWorkbookState
   const ref: { current: LazyWorkbookState | null } = { current: state }
+  const visualSync = await import('../src/renderer/visual-edit-sync')
+  const visuals = {
+    adapterRef: {} as never,
+    univerRef: { current: runtime },
+    lazyWorkbookRef: ref,
+    chartSyncRef: { current: { timer: null, dirty: new Map(), pending: new Map() } },
+    setMessage: () => {},
+    refreshLazyVisuals: () => {},
+    refreshDemoVisuals: () => {},
+  } as Parameters<typeof visualSync.syncChartDataForSave>[0]
   const messages: string[] = []
   const setMessage = (message: string): void => void messages.push(message)
 
@@ -340,6 +411,8 @@ export async function openForSave(
       params.cellValue,
       sharedFormulaResolverFor(runtime, params.subUnitId),
     )
+    const changed = sync.cellValueBounds(params.cellValue)
+    if (changed) visualSync.queueChartDataSync(visuals, params.subUnitId, changed)
     sync.queueFormulaRecalc(runtime, ref, setMessage)
   })
   if (calculatedBy === 'grid') await startFullLoad(runtime, ref, setMessage)
@@ -397,6 +470,7 @@ export async function openForSave(
           univerRef: { current: runtime },
           lazyWorkbookRef: ref,
           setMessage,
+          syncCharts: (results) => visualSync.syncChartDataForSave(visuals, results),
           openLazyWorkbook: async () => true,
           stashViewRestore: () => {},
         },
@@ -407,6 +481,8 @@ export async function openForSave(
     settled,
     async dispose() {
       if (state.recalc.timer) clearTimeout(state.recalc.timer)
+      const { timer } = visuals.chartSyncRef.current
+      if (timer) clearTimeout(timer)
       ref.current = null
       journal.dispose()
       const { disposeFormulaStreamHold } = await import('../src/renderer/formula-stream-hold')

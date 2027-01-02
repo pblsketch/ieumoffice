@@ -21,6 +21,7 @@ GenOffice opent en bewerkt `.hwp`- en `.hwpx`-Hangul-documenten in een tabblad, 
 
 - Open de memokolom via de bovenste balk of **Invoegen > Memo** om platte-tekstmemo's naast het document te lezen, toe te voegen, te bewerken en te verwijderen.
 - Ondersteunt sneltoetsen voor Hangul-documenten, alineamarkeringen op de horizontale liniaal, Opmaak kopiëren (**Alt+C**), Hanja-conversie (**F9** / Hanja-toets) en Documentinfo (**Ctrl+Q,I**).
+- In de hoofdtekst begint **Page ▸ Section Break** (**Alt+Shift+Enter**) een nieuwe sectie. Verwijder een sectie met **Page ▸ Remove Section Break** of druk helemaal aan het begin ervan op Backspace. Tabelformules worden opnieuw berekend als u een gewijzigde cel verlaat en bij opslaan of afdrukken.
 - **Beeld ▸ Venster splitsen naast elkaar / boven en onder** toont één document in twee deelvensters. Elk deelvenster scrolt apart; de cursor en ongedaan maken zijn gedeeld, dus knippen in het ene en plakken in het andere verandert meteen beide. Klik op het andere deelvenster om daar verder te bewerken. Sleep de lijn tussen de deelvensters om ze van grootte te veranderen; duw hem tot de rand of kies **Splitsing opheffen** om er één te sluiten.
 - Het optionele AI-paneel en [terminalopdrachten](help://cli) (`ieumoffice hwp read`, `ieumoffice hwp apply`) kunnen tekst, stijlen, tabellen, vergelijkingen, pagina-indeling, overzichten en zoekresultaten lezen en bewerken; elke AI-bewerking is één stap om ongedaan te maken.
 

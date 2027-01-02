@@ -37,9 +37,11 @@ import { noteDocumentMade } from './document-saved'
 import { printPdfViaCups, type CupsPrintJob } from './print-cups'
 import { printJobOptions, printOutcome, type PrintDuplex } from './print-job'
 import {
+  isPrintDuplexChoice,
   PRINT_LAYOUT_SHARED_CHANNELS,
   printLayoutChannels,
   type LabelSpecSetResult,
+  type PrintDuplexChoice,
   type PrintLayoutFailure,
   type PrintLayoutOverlayData,
   type PrintLayoutPreviewFacesResult,
@@ -1173,7 +1175,48 @@ export function createQuickPrintPrefStore(filePath: string | (() => string)): Qu
   }
 }
 
-function broadcastQuickPrintPref(enabled: boolean): void {
+/** File name of the duplex choice picked last in a print dialog, in userData. */
+export const PRINT_DUPLEX_FILE_NAME = 'print-duplex.json'
+
+const PRINT_DUPLEX_VERSION = 1
+
+export interface PrintDuplexStore {
+  /** null before the first pick */
+  get(): PrintDuplexChoice | null
+  /** false for a value that is none */
+  set(duplex: unknown): duplex is PrintDuplexChoice
+}
+
+/** App-wide: the duplex value the next print dialog opens with. */
+export function createPrintDuplexStore(filePath: string | (() => string)): PrintDuplexStore {
+  const path = () => (typeof filePath === 'function' ? filePath() : filePath)
+  let picked: PrintDuplexChoice | null = null
+  return {
+    get() {
+      if (picked) return picked
+      try {
+        const raw = JSON.parse(readFileSync(path(), 'utf8')) as { duplex?: unknown }
+        return isPrintDuplexChoice(raw?.duplex) ? raw.duplex : null
+      } catch {
+        return null
+      }
+    },
+    set(duplex): duplex is PrintDuplexChoice {
+      if (!isPrintDuplexChoice(duplex)) return false
+      // kept for this run even where the file cannot be written
+      picked = duplex
+      try {
+        writeJsonAtomic(path(), { version: PRINT_DUPLEX_VERSION, duplex })
+      } catch {
+        // the choice lasts until the app closes
+      }
+      return true
+    },
+  }
+}
+
+/** Tells every window of the app. */
+function broadcast(channel: string, value: unknown): void {
   // Load Electron lazily so unit tests running in plain Node never require Electron.
   void import('electron')
     .then((electron) => {
@@ -1181,7 +1224,7 @@ function broadcastQuickPrintPref(enabled: boolean): void {
       if (!Array.isArray(all)) return
       for (const wc of all) {
         if (!wc.isDestroyed()) {
-          wc.send(PRINT_LAYOUT_SHARED_CHANNELS.quickPrintPrefChanged, enabled)
+          wc.send(channel, value)
         }
       }
     })
@@ -1211,12 +1254,13 @@ export function ensurePrintLayoutIpc(setup: PrintLayoutSharedSetup): LabelSpecSt
   const existing = host[SHARED_STORE]
   if (existing) return existing
   const store = createLabelSpecStore(setup.labelSpecPath)
-  const quickPrefPath = () => {
+  const besideLabels = (name: string) => () => {
     const labelPath =
       typeof setup.labelSpecPath === 'function' ? setup.labelSpecPath() : setup.labelSpecPath
-    return join(dirname(labelPath), QUICK_PRINT_PREF_FILE_NAME)
+    return join(dirname(labelPath), name)
   }
-  const quickPref = createQuickPrintPrefStore(quickPrefPath)
+  const quickPref = createQuickPrintPrefStore(besideLabels(QUICK_PRINT_PREF_FILE_NAME))
+  const lastDuplex = createPrintDuplexStore(besideLabels(PRINT_DUPLEX_FILE_NAME))
   setup.ipcMain.handle(PRINT_LAYOUT_SHARED_CHANNELS.labelSpecGet, () => store.get())
   setup.ipcMain.handle(PRINT_LAYOUT_SHARED_CHANNELS.labelSpecSet, (_event, spec: unknown) =>
     store.set(spec),
@@ -1250,10 +1294,14 @@ export function ensurePrintLayoutIpc(setup: PrintLayoutSharedSetup): LabelSpecSt
     PRINT_LAYOUT_SHARED_CHANNELS.quickPrintPrefSet,
     (_event, enabled: unknown) => {
       const next = quickPref.set(enabled === true)
-      broadcastQuickPrintPref(next)
+      broadcast(PRINT_LAYOUT_SHARED_CHANNELS.quickPrintPrefChanged, next)
       return next
     },
   )
+  setup.ipcMain.handle(PRINT_LAYOUT_SHARED_CHANNELS.duplexGet, () => lastDuplex.get())
+  setup.ipcMain.handle(PRINT_LAYOUT_SHARED_CHANNELS.duplexSet, (_event, duplex: unknown) => {
+    if (lastDuplex.set(duplex)) broadcast(PRINT_LAYOUT_SHARED_CHANNELS.duplexChanged, duplex)
+  })
   host[SHARED_STORE] = store
   return store
 }

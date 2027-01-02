@@ -16959,6 +16959,11 @@ export const agentPlugin = {
       }),
 
       /** Read the 0-based page where the caret or active selection focus is rendered, or null. */
+      /**
+       * Calculates the formulas of the tables typed in since (studio-plugin/table-formulas.mjs),
+       * for a save or a print somebody asks for. Tells whether a result changed.
+       */
+      settleTableFormulas: () => globalThis.__ieumSettleTableFormulas?.() === true,
       caretPage: guarded(() => {
         caretPageNow = null
         try {

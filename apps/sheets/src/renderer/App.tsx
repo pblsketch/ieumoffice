@@ -158,7 +158,9 @@ import {
   useSubscriptionUsageUpdates,
   aiChangesLabels,
   isQuestionToolActivity,
+  connectPrintDuplex,
   printLayoutText,
+  quickPrintDuplex,
   useAiInlineQuestions,
   useAiEscapeStop,
   formatStalledRunSummary,
@@ -749,6 +751,7 @@ import {
   applyShapeEdit as applyShapeEditImpl,
   flushPendingChartDataSync,
   queueChartDataSync as queueChartDataSyncImpl,
+  syncChartDataForSave,
   queueChartRefResync,
   readChartVector as readChartVectorImpl,
   type VisualSyncContext,
@@ -916,6 +919,8 @@ export function App({
 }: {
   queuedWorkbookAtBoot?: boolean
 }): React.JSX.Element {
+  // a print starts from the duplex choice made last, in any editor
+  useEffect(() => connectPrintDuplex(window.desktopApi?.printLayout), [])
   // Split panes: fallback focus reporting for this screen (decision 0036)
   useSplitPaneFocusPing()
   const adapterRef = useRef(new InMemoryWorkbookAdapter(initialSnapshot))
@@ -1848,6 +1853,7 @@ export function App({
       openLazyWorkbook,
       setPendingEdits,
       requestSaveAs: () => void handleSaveRef.current('save-as'),
+      syncCharts: (results) => syncChartDataForSave(visualSyncContext(), results),
       readCells: (addresses, sheetId) => readCellsImpl(readContext(), addresses, sheetId),
       stashViewRestore: (view) => {
         viewRestoreRef.current = view
@@ -7285,7 +7291,7 @@ export function App({
               deviceName: '',
               copies: 1,
               collate: true,
-              duplex: 'simplex',
+              ...quickPrintDuplex(),
               pages: null,
             })
             setMessage(msg)

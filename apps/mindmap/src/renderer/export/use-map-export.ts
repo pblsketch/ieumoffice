@@ -21,6 +21,7 @@
  * light or dark (`render.ts`).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { connectPrintDuplex, quickPrintDuplex } from '@genoffice/ui'
 import { createDefaultOptions } from '@genoffice/print-layout/plan'
 import { t as translate, type StringKey } from '../i18n/locale'
 import type { DocumentSession } from '../document/session'
@@ -139,6 +140,8 @@ export interface MapPrintState {
  * it, so a menu command is never lost.
  */
 export function useMapExport(host: MapExportHost): MapExport & { printing: MapPrintState } {
+  // a print starts from the duplex choice made last, in any editor
+  useEffect(() => connectPrintDuplex(window.mindmapApi?.printLayout), [])
   const hostRef = useRef(host)
   hostRef.current = host
   /** the page of an open print dialog */
@@ -266,7 +269,7 @@ export function useMapExport(host: MapExportHost): MapExport & { printing: MapPr
       const result = await window.mindmapApi.printLayout.print({
         options: createDefaultOptions(),
         editor: { html: snapshotPage(taken.snapshot), suggestedName: taken.name },
-        job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+        job: { deviceName: '', copies: 1, collate: true, ...quickPrintDuplex() },
       })
       if (result.ok) return { ok: true }
       if ('aborted' in result) return { ok: true }

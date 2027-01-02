@@ -48,6 +48,14 @@ export {
   type PrintPrinterInfo,
   type UsePrintJobConfig,
 } from './hooks'
+export {
+  connectPrintDuplex,
+  quickPrintDuplex,
+  rememberDuplex,
+  rememberedDuplex,
+  resetPrintDuplex,
+  type PrintDuplexStore,
+} from './duplex-memory'
 export { buildOverlayBundle, type OverlayBundle, type OverlayPlacement } from './overlay-render'
 export { PrintJobFields, type PrintJobFieldsProps } from './PrintJobFields'
 export {

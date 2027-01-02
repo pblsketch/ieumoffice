@@ -21,6 +21,7 @@ GenOffice öffnet und bearbeitet `.hwp`- und `.hwpx`-Hangul-Dokumente in einem T
 
 - Öffnen Sie die Memo-Spalte über die obere Leiste oder **Einfügen > Memo**, um reine Textmemos neben dem Dokument zu lesen, hinzuzufügen, zu bearbeiten und zu löschen.
 - Unterstützt Tastenkürzel für Hangul-Dokumente, Absatzmarkierungen am horizontalen Lineal, Format übertragen (**Alt+C**), Hanja-Umwandlung (**F9** / Hanja-Taste) und Dokumentinformationen (**Strg+Q,I**).
+- Im Fließtext beginnt **Page ▸ Section Break** (**Alt+Umschalt+Eingabe**) einen neuen Abschnitt. Zum Entfernen wählen Sie **Page ▸ Remove Section Break** oder drücken ganz am Anfang des Abschnitts die Rücktaste. Tabellenformeln werden neu berechnet, wenn Sie eine geänderte Zelle verlassen sowie beim Speichern und Drucken.
 - **Ansicht ▸ Fenster teilen: nebeneinander / übereinander** zeigt ein Dokument in zwei Bereichen. Jeder Bereich scrollt für sich; Cursor und Rückgängig sind gemeinsam, daher ändert Ausschneiden in einem Bereich und Einfügen im anderen sofort beide. Klicken Sie in den anderen Bereich, um dort weiterzuarbeiten. Ziehen Sie die Linie zwischen den Bereichen, um die Größe zu ändern; schieben Sie sie an den Rand oder wählen Sie **Teilung aufheben**, um einen zu schließen.
 - Der optionale KI-Bereich und die [Befehlszeilen-Werkzeuge](help://cli) (`ieumoffice hwp read`, `ieumoffice hwp apply`) können Text, Formatvorlagen, Tabellen, Gleichungen, Seitenlayout, Gliederung und Suchergebnisse lesen und bearbeiten; jede KI-Bearbeitung bildet einen einzigen Rückgängig-Schritt.
 

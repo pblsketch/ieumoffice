@@ -7,9 +7,10 @@
 import { parseRange } from '@genoffice/xlsx-gateway/domain/cell-address'
 import { chartCategoryVector, seriesOrientation } from './chart-category-vector'
 import { isSameVector } from './chart-source'
+import { unpackCells } from '../shared/cell-list'
+import type { SaveFormulaValues } from './save-formula-values'
 import {
   applyChartStateEdit,
-  refIntersects,
   splitSheetRef,
   type CellBounds,
   type ChartVisualState,
@@ -93,24 +94,128 @@ export function flushPendingChartDataSync(ctx: VisualSyncContext): void {
   for (const [sheetId, bounds] of pending) queueChartDataSync(ctx, sheetId, bounds)
 }
 
-async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
+/// Brings the charts' copies of their cells up to date before a save reads the
+/// journal. The live sync follows an edit half a second later, and knows no
+/// result the grid does not show: a save in between paired the new cells with
+/// the charts' old points (issue #1638). `results` are the formula results the
+/// save is about to write. Resolves to whether a chart was read at all, which
+/// gives way to other work.
+export async function syncChartDataForSave(
+  ctx: VisualSyncContext,
+  results: SaveFormulaValues | null,
+): Promise<boolean> {
+  const sync = ctx.chartSyncRef.current
+  if (sync.timer) clearTimeout(sync.timer)
+  sync.timer = null
+  for (const [sheetId, bounds] of sync.pending) {
+    sync.dirty.set(sheetId, unionBounds(sync.dirty.get(sheetId), bounds))
+  }
+  sync.pending.clear()
+  return runChartDataSync(ctx, results ?? undefined)
+}
+
+interface SheetArea {
+  readonly sheetId: string
+  readonly bounds: CellBounds
+}
+
+/// Where the results are, and how to look one up.
+function resultLookup(results: SaveFormulaValues | undefined): {
+  areas: SheetArea[]
+  of: (sheetId: string) => ((row: number, column: number) => ChartGridValue) | undefined
+} {
+  const cells = new Map<string, Map<string, ChartGridValue>>()
+  const columns = new Map<string, NonNullable<SaveFormulaValues['columns']>[number][]>()
+  const areas: SheetArea[] = []
+  for (const { sheetId, row, column, value } of results?.values ?? []) {
+    const sheet = cells.get(sheetId) ?? new Map<string, ChartGridValue>()
+    cells.set(sheetId, sheet)
+    sheet.set(`${row}:${column}`, typeof value === 'object' && value ? value.error : value)
+    areas.push({
+      sheetId,
+      bounds: { startRow: row, endRow: row, startColumn: column, endColumn: column },
+    })
+  }
+  for (const filled of results?.columns ?? []) {
+    const { sheetId, row, column, count } = filled
+    columns.set(sheetId, [...(columns.get(sheetId) ?? []), filled])
+    areas.push({
+      sheetId,
+      bounds: { startRow: row, endRow: row + count - 1, startColumn: column, endColumn: column },
+    })
+  }
+  // A column may hold a million results; only one a chart reads is unpacked.
+  const unpacked = new Map<object, ReturnType<typeof unpackCells>>()
+  return {
+    areas,
+    of: (sheetId) => {
+      const own = cells.get(sheetId)
+      const filled = columns.get(sheetId)
+      if (!own && !filled) return undefined
+      return (row, column) => {
+        const value = own?.get(`${row}:${column}`)
+        if (value !== undefined) return value
+        const from = filled?.find(
+          (entry) => entry.column === column && row >= entry.row && row < entry.row + entry.count,
+        )
+        if (!from) return undefined
+        const values = unpacked.get(from) ?? unpackCells(from.values, from.count)
+        unpacked.set(from, values)
+        const result = values[row - from.row]
+        return typeof result === 'object' && result ? result.error : result
+      }
+    },
+  }
+}
+
+async function runChartDataSync(
+  ctx: VisualSyncContext,
+  results?: SaveFormulaValues,
+): Promise<boolean> {
   const runtime = ctx.univerRef.current
   const workbook = runtime?.univerAPI.getActiveWorkbook()
-  if (!runtime || !workbook) return
+  if (!runtime || !workbook) return false
   const dirty = new Map(ctx.chartSyncRef.current.dirty)
   ctx.chartSyncRef.current.dirty.clear()
-  if (dirty.size === 0) return
+  const resultsAt = resultLookup(results)
+  const changedAreas: SheetArea[] = [
+    ...[...dirty].map(([sheetId, bounds]) => ({ sheetId, bounds })),
+    ...resultsAt.areas,
+  ]
+  if (changedAreas.length === 0) return false
   const state = ctx.lazyWorkbookRef.current
   const sheetNames = new Map(
     workbook.getSheets().map((sheet) => [sheet.getSheetId(), sheet.getSheetName()] as const),
   )
   const sheetIdByName = new Map([...sheetNames].map(([id, name]) => [name, id]))
-  const touched = (ref: string | undefined): boolean =>
-    ref !== undefined &&
-    [...dirty].some(([sheetId, bounds]) => {
-      const name = sheetNames.get(sheetId)
-      return name !== undefined && refIntersects(ref, name, bounds)
-    })
+  const refAreas = new Map<string, SheetArea | null>()
+  const areaOf = (ref: string): SheetArea | null => {
+    const known = refAreas.get(ref)
+    if (known !== undefined) return known
+    let area: SheetArea | null = null
+    try {
+      const resolved = resolveRef(ref)
+      if (resolved) area = { sheetId: resolved.sheetId, bounds: parseRange(resolved.range) }
+    } catch {
+      // not one range: no cell of it is known to have changed
+    }
+    refAreas.set(ref, area)
+    return area
+  }
+  const touched = (ref: string | undefined): boolean => {
+    const area = ref === undefined ? null : areaOf(ref)
+    return (
+      area !== null &&
+      changedAreas.some(
+        ({ sheetId, bounds }) =>
+          sheetId === area.sheetId &&
+          area.bounds.startRow <= bounds.endRow &&
+          bounds.startRow <= area.bounds.endRow &&
+          area.bounds.startColumn <= bounds.endColumn &&
+          bounds.startColumn <= area.bounds.endColumn,
+      )
+    )
+  }
   const valuesOrientation = (ref: string | undefined) => {
     const split = ref === undefined ? null : splitSheetRef(ref)
     try {
@@ -132,7 +237,15 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
     const resolved = resolveRef(ref)
     if (!resolved) return null
     try {
-      if (state) return await readChartGrid(state, runtime, resolved.sheetId, resolved.range)
+      if (state) {
+        return await readChartGrid(
+          state,
+          runtime,
+          resolved.sheetId,
+          resolved.range,
+          resultsAt.of(resolved.sheetId),
+        )
+      }
       const target = workbook.getSheetBySheetId(resolved.sheetId)
       if (!target) return null
       const range = target.getRange(resolved.range)
@@ -157,7 +270,9 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
   const holdUntilCalculated = (ref: string): void => {
     if (state && !state.formulaMode) return
     const sheetId = resolveRef(ref)?.sheetId
-    const bounds = sheetId === undefined ? undefined : dirty.get(sheetId)
+    const bounds = changedAreas
+      .filter((area) => area.sheetId === sheetId)
+      .reduce<CellBounds | undefined>((all, area) => unionBounds(all, area.bounds), undefined)
     if (sheetId === undefined || !bounds) return
     const pending = ctx.chartSyncRef.current.pending
     pending.set(sheetId, unionBounds(pending.get(sheetId), bounds))
@@ -261,9 +376,11 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
       }
     }
   }
-  if (!changed) return
-  if (state) ctx.refreshLazyVisuals(state)
-  else ctx.refreshDemoVisuals()
+  if (changed) {
+    if (state) ctx.refreshLazyVisuals(state)
+    else ctx.refreshDemoVisuals()
+  }
+  return reads.size > 0
 }
 
 /// The silent chart↔data sync records no undo step, so an undo/redo that

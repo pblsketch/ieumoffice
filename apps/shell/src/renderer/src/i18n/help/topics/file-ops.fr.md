@@ -56,6 +56,7 @@ Fichier ▸ Imprimer (⌘P/ctrl+P) ouvre une fenêtre d’impression avec aperç
 - **Plages de pages et sélection** : Docs et Markdown réimpriment le texte sélectionné dès la page 1 ; Slides imprime les diapositives choisies ; PDF les pages choisies ; Hangul propose Tout, Page actuelle ou Plage personnalisée ; Sheets imprime la feuille active, le classeur ou la sélection.
 - **Boîte de dialogue système** : pour un livret, activez le recto verso sur le bord court et laissez la plage de pages ainsi que le nombre de pages par feuille inchangés.
 - **Agrafage, bacs et autres fonctions de l’imprimante (Windows)** : **Paramètres de l’imprimante**, dans la fenêtre d’impression, ouvre les réglages de l’imprimante choisie. Vos modifications y sont enregistrées et s’appliquent aussi aux impressions depuis d’autres programmes. Pour une seule impression, passez par la boîte de dialogue système. Avec le recto verso sur **Selon l’imprimante**, c’est le réglage de l’imprimante qui s’applique.
+- **Impression recto verso** : le dernier réglage recto verso choisi sert aussi à l’impression suivante et à l’impression rapide, dans tous les éditeurs.
 
 Les PDF s’impriment selon l’ordre et l’orientation actuels des pages.
 

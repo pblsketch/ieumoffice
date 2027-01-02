@@ -22,7 +22,9 @@ import {
   rememberAiPanelOpen,
   createZoomWheelClassifier,
   presentationKeyOf,
+  connectPrintDuplex,
   printLayoutText,
+  quickPrintDuplex,
   QuickPrintButton,
   useAutoSavePref,
   useAiSidebarEnabled,
@@ -816,6 +818,8 @@ function replacesDocument(result: NonNullable<OpenDocxResult>): boolean {
 }
 
 export function App() {
+  // a print starts from the duplex choice made last, in any editor
+  useEffect(() => connectPrintDuplex(window.desktop?.printLayout), [])
   // subscribe to language switches for re-render; strings all go through module-level t, so memoized callbacks never capture stale closures
   const { lang } = useI18n()
   const [doc, setDoc] = useState<DocState | null>(null)
@@ -3040,7 +3044,7 @@ export function App() {
         const result = await window.desktop.printLayout.print({
           options: createDefaultOptions(),
           editor: { parts: built.parts, name: currentDoc.fileName },
-          job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+          job: { deviceName: '', copies: 1, collate: true, ...quickPrintDuplex() },
         })
         if (result.ok) {
           setStatus(printLayoutText(lang, 'quickPrintSent', { printer: printerLabel }))
