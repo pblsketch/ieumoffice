@@ -26,7 +26,7 @@ Sheets ialah editor hamparan. Pengiraan dijalankan dalam proses berasingan yang 
   - Kedua-dua butang perlindungan berkuat kuasa serta-merta — tiada dialog untuk dibatalkan, hanya nota pada baris status bahawa ia akan ditulis semasa menyimpan.
   - **Benarkan Edit Julat** menanda sel yang kekal boleh disunting sementara bahagian lain helaian dikunci.
 - **PANDANGAN**: suis **Bar formula**, Garis Grid, Tajuk dan Serlahkan baris & lajur aktif; zum; paparan **Biasa** dan **Pratonton Pemisah Halaman**. Garis grid dan tajuk disimpan bersama helaian; penandaan ialah pilihan peribadi anda.
-- **Reka Bentuk Carta**: muncul apabila carta dipilih, serta jenis carta, gaya dan warna, serta suntingan julat data.
+- **Reka Bentuk Carta**: muncul apabila carta dipilih, serta jenis carta, gaya dan warna, serta suntingan julat data. **Saiz fon** menetapkan saiz teks tajuk, paksi, petunjuk dan label, satu demi satu atau semuanya sekali.
 
 Tab Data, butiran demi butiran (dari kiri ke kanan dalam gambar):
 

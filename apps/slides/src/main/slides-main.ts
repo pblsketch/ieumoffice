@@ -205,6 +205,7 @@ import {
   buildRenderSlide,
   EMU_PER_PX_96,
   imageDpiFromBytes,
+  setWaterfallWords,
   type RenderSlide,
 } from '@genoffice/pptx-render'
 import { DEFAULT_PICTURE_DPI, pictureFrame, pictureNaturalSize } from './picture-frame'
@@ -1879,6 +1880,7 @@ let ipcRegistered = false
 export function registerSlidesIpc(): void {
   if (ipcRegistered) return
   ipcRegistered = true
+  setWaterfallWords(() => [tm('chartIncrease'), tm('chartDecrease'), tm('chartTotal')])
 
   // AI-generated slide pages land in app-owned temp directories; sweep
   // expired ones at startup (never at land time — markers can be redeemed

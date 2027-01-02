@@ -3,6 +3,7 @@ import {
   SHEET_PROTECTION_PERMISSIONS,
   type SheetProtectionPermission,
 } from '../gateway/xlsx-protection'
+import { chartTextSizesSchema } from '../shared/edit-schemas'
 import { MAX_GRID_COLUMNS, MAX_GRID_ROWS } from '../shared/grid-bounds'
 import {
   normalizePivotPageFields,
@@ -316,6 +317,8 @@ const editChartSchema = z.object({
       value: z.string().max(255).nullable().optional(),
     })
     .optional(),
+  /** points, for the parts to change */
+  textSizes: chartTextSizesSchema.optional(),
   /** rename a series and/or repoint its data at new single-row/column ranges */
   seriesData: z
     .array(
@@ -2006,10 +2009,11 @@ export function expandToPrimitiveOps(
         operation.axisTitles === undefined &&
         operation.dataLabels === undefined &&
         operation.grouping === undefined &&
+        (!operation.textSizes || Object.keys(operation.textSizes).length === 0) &&
         (!operation.seriesData || operation.seriesData.length === 0)
       ) {
         throw new Error(
-          'edit_chart needs at least one of title / chartType / seriesColors / legend / dataLabels / grouping / axisTitles / seriesData.',
+          'edit_chart needs at least one of title / chartType / seriesColors / legend / dataLabels / grouping / axisTitles / textSizes / seriesData.',
         )
       }
       for (const entry of operation.seriesData ?? []) {
@@ -2161,6 +2165,13 @@ export function layoutOpLabel(op: LayoutOperation): string {
           op.axisTitles.value === null
             ? 'clear value-axis title'
             : `value axis "${op.axisTitles.value}"`,
+        )
+      }
+      if (op.textSizes && Object.keys(op.textSizes).length > 0) {
+        parts.push(
+          `text sizes ${Object.entries(op.textSizes)
+            .map(([part, pt]) => `${part} ${pt}pt`)
+            .join(', ')}`,
         )
       }
       for (const entry of op.seriesData ?? []) {

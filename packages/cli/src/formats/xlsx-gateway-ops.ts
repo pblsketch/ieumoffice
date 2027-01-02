@@ -13,7 +13,10 @@ import {
   parseRange,
   type RangeBounds,
 } from '@genoffice/xlsx-gateway/domain/cell-address'
-import type { ChartVisualState } from '@genoffice/xlsx-gateway/domain/chart-visual'
+import {
+  chartStateTextSizes,
+  type ChartVisualState,
+} from '@genoffice/xlsx-gateway/domain/chart-visual'
 import {
   matchableCellText,
   type WorkbookOperation,
@@ -506,6 +509,7 @@ export async function buildGatewayPayloads(input: GatewayBuildInput): Promise<Ga
           'dataLabels',
           'grouping',
           'axisTitles',
+          'textSizes',
         ] as const) {
           if (op[k] !== undefined) edit[k] = op[k]
         }
@@ -1066,6 +1070,7 @@ export function chartAddFromVisual(chart: ChartVisualState): ChartAdd | null {
     ...(chart.valueAxis === undefined ? {} : { valueAxis: chart.valueAxis }),
     ...(chart.gapWidthPct === undefined ? {} : { gapWidthPct: Math.round(chart.gapWidthPct) }),
     ...(chart.holeSizePct === undefined ? {} : { holeSizePct: Math.round(chart.holeSizePct) }),
+    textSizes: chartStateTextSizes(chart),
   }
 }
 

@@ -145,6 +145,15 @@ pub(crate) fn chart_formula_references(
         .collect()
 }
 
+/// The first font size the text in a node names, in points.
+fn stated_font_size(node: Node<'_, '_>) -> Option<f64> {
+    node.descendants()
+        .filter(|child| child.has_tag_name("defRPr") || child.has_tag_name("rPr"))
+        .find_map(|child| child.attribute("sz"))
+        .and_then(|value| value.parse::<f64>().ok())
+        .map(|value| value / 100.0)
+}
+
 /// Font shorthand of a node's c:txPr//a:defRPr: size, bold, solid fill.
 pub(crate) fn text_style(parent: Node<'_, '_>, colors: &ColorContext) -> Option<ChartTitleStyle> {
     let def = direct_child(parent, "txPr")?
@@ -246,7 +255,23 @@ pub(crate) fn chart_metadata(
     };
     let chart_area_fill = area_fill(Some(document.root_element()));
     let plot_area_fill = area_fill(chart_node.and_then(|chart| direct_child(chart, "plotArea")));
-    let title_style = title_node.and_then(|node| text_style(node, colors));
+    let mut title_style = title_node.and_then(|node| text_style(node, colors));
+    // Typed titles carry their size in the text (c:tx/c:rich), not in c:txPr.
+    if title_style.as_ref().is_none_or(|style| style.size.is_none()) {
+        if let Some(size) = title_node.and_then(stated_font_size) {
+            title_style
+                .get_or_insert(ChartTitleStyle {
+                    size: None,
+                    bold: None,
+                    color: None,
+                })
+                .size = Some(size);
+        }
+    }
+    let legend_style = document
+        .descendants()
+        .find(|node| node.has_tag_name("legend"))
+        .and_then(|node| text_style(node, colors));
     let data_label_style = data_labels_node(document).and_then(|node| text_style(node, colors));
     ChartMetadata {
         chart_types,
@@ -287,6 +312,7 @@ pub(crate) fn chart_metadata(
         chart_area_fill,
         plot_area_fill,
         data_label_style,
+        legend_style,
         series,
     }
 }
@@ -388,13 +414,6 @@ pub(crate) fn axis_infos<'a>(
                 .and_then(|node| node.attribute("val"))
                 .and_then(|value| value.parse::<f64>().ok())
         };
-        let font_size = |node: Node<'_, '_>| {
-            node.descendants()
-                .filter(|child| child.has_tag_name("defRPr") || child.has_tag_name("rPr"))
-                .find_map(|child| child.attribute("sz"))
-                .and_then(|value| value.parse::<f64>().ok())
-                .map(|value| value / 100.0)
-        };
         let label_props = direct_child(axis, "txPr").and_then(|txpr| {
             txpr.descendants()
                 .find(|child| child.has_tag_name("defRPr"))
@@ -462,9 +481,9 @@ pub(crate) fn axis_infos<'a>(
             position: position
                 .filter(|side| matches!(*side, "l" | "r" | "t" | "b"))
                 .map(ToOwned::to_owned),
-            label_size: direct_child(axis, "txPr").and_then(font_size),
+            label_size: direct_child(axis, "txPr").and_then(stated_font_size),
             label_color: label_props.and_then(|props| drawing_fill_color(props, colors)),
-            title_size: direct_child(axis, "title").and_then(font_size),
+            title_size: direct_child(axis, "title").and_then(stated_font_size),
             title_color: direct_child(axis, "title").and_then(|title| {
                 title
                     .descendants()

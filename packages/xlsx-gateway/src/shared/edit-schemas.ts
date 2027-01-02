@@ -1,5 +1,6 @@
 // Zod schemas and limits shared by the xlsx gateway and the sheets app IPC surface.
 import { z } from 'zod'
+import { MAX_CHART_TEXT_PT, MIN_CHART_TEXT_PT } from '@genoffice/pptx-engine/chart-text-xml'
 
 import { PATTERN_TYPES } from '../domain/style-color'
 
@@ -172,6 +173,22 @@ export const CHART_COPY_MAX_VALUES = 100_000
 /// Excel's own limit.
 export const CHART_SERIES_MAX = 255
 
+export { MAX_CHART_TEXT_PT, MIN_CHART_TEXT_PT }
+const chartTextPt = z.number().finite().min(MIN_CHART_TEXT_PT).max(MAX_CHART_TEXT_PT).optional()
+/// Points, part by part; a part left out keeps its size.
+export const chartTextSizesSchema = z
+  .object({
+    title: chartTextPt,
+    catAxisTitle: chartTextPt,
+    valAxisTitle: chartTextPt,
+    catAxis: chartTextPt,
+    valAxis: chartTextPt,
+    legend: chartTextPt,
+    dataLabels: chartTextPt,
+  })
+  .strict()
+export type ChartTextSizesEdit = z.infer<typeof chartTextSizesSchema>
+
 export const workbookChartEditSchema = z
   .object({
     /// Constrained to the charts directory — the renderer chooses the path.
@@ -221,6 +238,7 @@ export const workbookChartEditSchema = z
       .optional(),
     /// Bar family gap between categories, % of one bar width.
     gapWidthPct: z.number().int().min(0).max(500).optional(),
+    textSizes: chartTextSizesSchema.optional(),
     /// Doughnut hole diameter, % of chart size.
     holeSizePct: z.number().int().min(10).max(90).optional(),
     /// Pie whole-ring explosion (series 0), % of radius.
@@ -301,6 +319,7 @@ export const workbookChartEditSchema = z
       edit.gapWidthPct !== undefined ||
       edit.holeSizePct !== undefined ||
       edit.explosionPct !== undefined ||
+      (edit.textSizes && Object.keys(edit.textSizes).length > 0) ||
       (edit.pointExplosions && Object.keys(edit.pointExplosions).length > 0) ||
       (edit.seriesSet && edit.seriesSet.length > 0) ||
       (edit.series && edit.series.length > 0),

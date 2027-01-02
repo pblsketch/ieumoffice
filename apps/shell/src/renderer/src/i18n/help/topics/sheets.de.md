@@ -26,7 +26,7 @@ Sheets ist der Tabellen-Editor; die Berechnung läuft in einem separaten Rust-En
   - Die beiden Schutzknöpfe wirken sofort — es gibt keinen Dialog zum Abbrechen, nur einen Hinweis in der Statusleiste, dass es beim Speichern geschrieben wird.
   - **Bereiche zur Bearbeitung freigeben** markiert die Zellen, die bearbeitbar bleiben, während der Rest des Blatts gesperrt ist.
 - **Ansicht**: Schalter für Gitternetzlinien, **Bearbeitungsleiste**, Überschriften und zum Hervorheben der aktiven Zeile und Spalte; Zoom; **Normal** und **Umbruchvorschau**. Gitternetzlinien und Überschriften werden mit dem Blatt gespeichert; die Hervorhebung ist eine eigene Einstellung.
-- **Diagrammentwurf**: erscheint, wenn ein Diagramm ausgewählt ist — Diagrammtyp, Stile und Farben, Datenbereich bearbeiten.
+- **Diagrammentwurf**: erscheint, wenn ein Diagramm ausgewählt ist — Diagrammtyp, Stile und Farben, Datenbereich bearbeiten. **Schriftgrad** legt die Textgröße von Titel, Achsen, Legende und Beschriftungen fest, einzeln oder alle zusammen.
 
 Der Tab „Daten“, Knopf für Knopf (im Bild von links nach rechts):
 

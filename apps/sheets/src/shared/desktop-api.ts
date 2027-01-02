@@ -27,6 +27,7 @@ import {
   CHART_COPY_MAX_VALUES,
   CHART_SERIES_MAX,
   CHART_TEXT_WIRE_MAX,
+  chartTextSizesSchema,
   drawingAnchorSchema,
   hexColorSchema,
   shapePaintSchema,
@@ -751,6 +752,8 @@ const visualObjectSchema = z
         titleStyle: chartTextStyleSchema.optional(),
         /// c:dLbls/c:txPr — explicit data-label font (Numbers' white labels).
         dataLabelStyle: chartTextStyleSchema.optional(),
+        /// c:legend/c:txPr font.
+        legendStyle: chartTextStyleSchema.optional(),
         /// c:chartSpace/c:spPr and c:plotArea/c:spPr fills (flat colors).
         chartAreaFill: z.string().optional(),
         plotAreaFill: z.string().optional(),
@@ -1889,6 +1892,7 @@ export const workbookVisualAddSchema = z
           .optional(),
         gapWidthPct: z.number().int().min(0).max(500).optional(),
         holeSizePct: z.number().int().min(10).max(90).optional(),
+        textSizes: chartTextSizesSchema.optional(),
         /// PivotChart marker: part path of the PivotTable the chart is bound
         /// to; the save writes chartSpace <c:pivotSource> from it.
         pivotTablePath: z.string().min(1).max(255).optional(),

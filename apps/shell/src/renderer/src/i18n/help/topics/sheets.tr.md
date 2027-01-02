@@ -26,7 +26,7 @@ Sheets elektronik tablo düzenleyicisidir; hesaplama ayrı bir Rust motoru süre
   - İki koruma düğmesi hemen uygulanır — iptal edilecek bir pencere yoktur, yalnızca kaydederken yazılacağını söyleyen bir durum çubuğu notu vardır.
   - **Düzenleme Aralıklarına İzin Ver**, sayfanın geri kalanı kilitliyken düzenlenebilir kalan hücreleri işaretler.
 - **Görünüm**: kılavuz çizgileri, formül çubuğu, başlıklar ve çapraz vurgulama anahtarları; yakınlaştırma; **Normal** ve **Sayfa Sonu Önizlemesi**. Kılavuz çizgileri ve başlıklar sayfayla birlikte kaydedilir; çapraz vurgulama sizin kendi tercihinizdir.
-- **Grafik Tasarımı**: bir grafik seçiliyken görünür — grafik türü, stiller ve renkler, veri aralığını düzenleme.
+- **Grafik Tasarımı**: bir grafik seçiliyken görünür — grafik türü, stiller ve renkler, veri aralığını düzenleme. **Yazı tipi boyutu** başlığın, eksenlerin, göstergenin ve etiketlerin metin boyutunu tek tek veya hep birlikte ayarlar.
 
 Veri sekmesi, düğme düğme (resimde soldan sağa):
 

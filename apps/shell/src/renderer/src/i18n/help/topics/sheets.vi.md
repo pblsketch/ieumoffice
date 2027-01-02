@@ -26,7 +26,7 @@ Sheets là trình soạn thảo bảng tính; việc tính toán chạy trong m�
   - Hai nút bảo vệ có hiệu lực ngay — không có hộp thoại nào để hủy, chỉ có ghi chú trên thanh trạng thái rằng nó sẽ được ghi khi lưu.
   - **Cho phép chỉnh sửa các vùng** đánh dấu những ô vẫn chỉnh sửa được trong khi phần còn lại của trang tính bị khóa.
 - **Xem**: công tắc đường lưới, **thanh công thức**, tiêu đề và làm nổi bật hàng & cột hiện hoạt; thu phóng; **Bình thường** và **Xem trước ngắt trang**. Đường lưới và tiêu đề được lưu cùng trang tính; làm nổi bật là tùy chọn riêng của bạn.
-- **Thiết kế Biểu đồ**: xuất hiện khi đang chọn một biểu đồ — loại biểu đồ, kiểu và màu, chỉnh sửa vùng dữ liệu.
+- **Thiết kế Biểu đồ**: xuất hiện khi đang chọn một biểu đồ — loại biểu đồ, kiểu và màu, chỉnh sửa vùng dữ liệu. **Cỡ chữ** đặt cỡ chữ của tiêu đề, trục, chú giải và nhãn, từng phần hoặc tất cả cùng lúc.
 
 Thẻ "Dữ liệu", từng nút (theo ảnh, từ trái sang phải):
 

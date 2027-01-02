@@ -14,6 +14,7 @@ import {
   type NewChartKind,
   type NewChartOptions,
 } from '@genoffice/pptx-engine'
+import { setWaterfallWords } from '../src/build-chart'
 import { buildRenderSlide } from '../src/build-slide'
 import type { ChartRenderNode } from '../src/render-tree'
 
@@ -124,7 +125,7 @@ describe('the sizes of a chart’s text', () => {
     }
   })
 
-  it('tells only the parts the chart shows, and none for a 2014 kind', async () => {
+  it('tells only the parts the chart shows', async () => {
     const bare = await drawn('bar', undefined, {
       title: '',
       catAxisTitle: '',
@@ -133,7 +134,60 @@ describe('the sizes of a chart’s text', () => {
       dataLabels: false,
     })
     expect(Object.keys(bare.styleInfo!.textSizes!)).toEqual(['catAxis', 'valAxis'])
-    const funnel = await drawn('funnel')
-    expect(funnel.styleInfo!.textSizes).toBeUndefined()
+  })
+
+  // what a part of a 2014 kind is seen by; the sunburst turns its labels and the treemap clips them
+  const CATEGORY = /^Cat[ABC]$/
+  it.each<[NewChartKind, Partial<Record<keyof ChartTextSizes, string | RegExp>>]>([
+    ['treemap', { title: 'Heading' }],
+    ['sunburst', { title: 'Heading', dataLabels: CATEGORY }],
+    ['histogram', { title: 'Heading', catAxis: /^[[(]/, valAxis: /^\d+(\.\d+)?$/ }],
+    ['pareto', { title: 'Heading', catAxis: CATEGORY, valAxis: /^\d+%?$/ }],
+    ['boxWhisker', { title: 'Heading', catAxis: CATEGORY, valAxis: /^\d+$/ }],
+    [
+      'waterfall',
+      {
+        title: 'Heading',
+        catAxis: CATEGORY,
+        valAxis: /^\d+$/,
+        legend: 'Increase',
+        dataLabels: /^(7\.31|3\.17|5\.23)$/,
+      },
+    ],
+    ['funnel', { title: 'Heading', catAxis: CATEGORY, dataLabels: /^(7\.31|3\.17|5\.23)$/ }],
+  ])(
+    '%s, of the 2014 extension: what the style info tells is what is drawn',
+    async (kind, seen) => {
+      for (const sizes of [undefined, SIZES]) {
+        const node = await drawn(kind, sizes)
+        const told = node.styleInfo!.textSizes!
+        for (const [part, text] of Object.entries(seen) as Array<
+          [keyof ChartTextSizes, string | RegExp]
+        >) {
+          expect.soft({ part, at: sizeOf(node, text) }).toEqual({ part, at: [told[part]] })
+          if (sizes) expect.soft(told[part], part).toBe(SIZES[part])
+        }
+      }
+    },
+  )
+
+  it('draws a treemap’s branches and a waterfall’s words in a legend where the file has it', async () => {
+    const tree = await drawn('treemap', { legend: 20, dataLabels: 9 })
+    const entries = tree.labels.filter((l) => Math.round(l.fontSizePx) === 20)
+    expect(entries.map((l) => l.text)).toEqual(['CatA', 'CatB', 'CatC'])
+    expect(tree.swatches.map((s) => s.color)).toHaveLength(3)
+    // above the cells
+    expect(Math.max(...entries.map((l) => l.y + 20))).toBeLessThan(
+      Math.min(...tree.bars.map((b) => b.y)),
+    )
+    setWaterfallWords(() => ['증가', '감소', '합계'])
+    try {
+      const fall = await drawn('waterfall')
+      expect(fall.labels.map((l) => l.text)).toEqual(
+        expect.arrayContaining(['증가', '감소', '합계']),
+      )
+    } finally {
+      setWaterfallWords(() => ['Increase', 'Decrease', 'Total'])
+    }
   })
 })

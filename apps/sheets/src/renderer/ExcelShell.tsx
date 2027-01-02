@@ -2433,6 +2433,14 @@ export function Ribbon({
               onClick={() => {}}
             />
           )}
+          <RibbonButton
+            large
+            label={t('appFontSizeTip')}
+            detail={t('appFontSizeTip')}
+            symbol="A↑"
+            disabled={!canEditChart}
+            onClick={() => onCommand('chart-format-pane')}
+          />
           {canRecolor ? (
             largeMenu(
               t('appChangeColors'),

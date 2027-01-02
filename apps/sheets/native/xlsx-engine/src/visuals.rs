@@ -470,6 +470,9 @@ pub struct ChartMetadata {
     /// c:dLbls/c:txPr//a:defRPr shorthand (Numbers' white inside labels).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data_label_style: Option<ChartTitleStyle>,
+    /// c:legend/c:txPr//a:defRPr shorthand.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub legend_style: Option<ChartTitleStyle>,
     pub series: Vec<ChartSeries>,
 }
 

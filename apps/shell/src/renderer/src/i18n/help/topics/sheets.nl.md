@@ -26,7 +26,7 @@ Sheets is de spreadsheet-editor; de berekeningen draaien in een apart proces met
   - De twee beveiligingsknoppen werken meteen — er is geen dialoog om te annuleren, alleen een aantekening in de statusbalk dat het bij het opslaan wordt weggeschreven.
   - **Bewerken van bereiken toestaan** markeert de cellen die bewerkbaar blijven terwijl de rest van het blad vergrendeld is.
 - **Beeld**: schakelaars voor rasterlijnen, **Formulebalk**, koppen en het markeren van de actieve rij en kolom; zoom; **Normaal** en **Pagina-eindevoorbeeld**. Rasterlijnen en koppen worden met het werkblad opgeslagen; het markeren is een eigen voorkeur.
-- **Grafiekontwerp**: verschijnt als er een grafiek geselecteerd is — grafiektype, stijlen en kleuren, gegevensbereik bewerken.
+- **Grafiekontwerp**: verschijnt als er een grafiek geselecteerd is — grafiektype, stijlen en kleuren, gegevensbereik bewerken. **Tekengrootte** bepaalt de tekstgrootte van titel, assen, legenda en labels, een voor een of allemaal tegelijk.
 
 Het tabblad Gegevens, knop voor knop (van links naar rechts op de afbeelding):
 

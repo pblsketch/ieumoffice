@@ -680,6 +680,7 @@ function applyLayoutOp(snapshot: WorkbookSnapshot, op: LayoutOperation): void {
       ...(op.dataLabels === undefined ? {} : { dataLabels: op.dataLabels }),
       ...(op.grouping === undefined ? {} : { grouping: op.grouping }),
       ...(op.axisTitles === undefined ? {} : { axisTitles: op.axisTitles }),
+      ...(op.textSizes === undefined ? {} : { textSizes: op.textSizes }),
       ...(series.length > 0 ? { series } : {}),
     }
     const chart = applyChartStateEdit(chartVisual.chart, edit)
