@@ -22,6 +22,8 @@ const doc = vi.hoisted(() => ({
   disposed: 0,
   /** The document is changed, and this is what is left unsaved by its save. */
   unsavedAfterSave: null as boolean | null,
+  /** The change above has reached the app, so leaving asks about it. */
+  changed: false,
 }))
 
 vi.mock('../src/renderer/editors/registry', async (importOriginal) => {
@@ -37,7 +39,12 @@ vi.mock('../src/renderer/editors/registry', async (importOriginal) => {
         ...opened,
         start(host) {
           const started = opened.start(host)
-          if (doc.unsavedAfterSave !== null) setTimeout(() => host.markDirty(true), 0)
+          if (doc.unsavedAfterSave !== null) {
+            setTimeout(() => {
+              host.markDirty(true)
+              doc.changed = true
+            }, 0)
+          }
           return {
             ...started,
             editable: doc.editable,
@@ -134,6 +141,7 @@ beforeEach(() => {
     aiAvailable: undefined,
     disposed: 0,
     unsavedAfterSave: null,
+    changed: false,
   })
   Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
 })
@@ -190,6 +198,12 @@ describe('the per-document hooks for the tracks', () => {
     doc.unsavedAfterSave = true
     const div = await renderApp()
     await pressNewDocument(div, 'md', click)
+    // On a busy machine the editor starts later than one settle(), and a document that is not
+    // changed yet closes without asking.
+    await act(async () => {
+      await vi.waitFor(() => expect(doc.changed).toBe(true), { timeout: 4000 })
+      await settle()
+    })
     const saveAndClose = async () => {
       await click(div.querySelector('[data-testid="editor-back-btn"]'))
       await click(div.querySelector('[data-testid="unsaved-switch-modal"] button'))
