@@ -211,3 +211,15 @@ describe('OFFICIAL_STYLE_RULES', () => {
     expect(res.findings).toEqual([])
   })
 })
+
+describe('dates in web addresses', () => {
+  it('finds a date behind one that is part of a web address', () => {
+    const found = (text: string) =>
+      audit(baseProfile({ paragraphs: [{ index: 0, text }] }), OFFICIAL_STYLE_RULES).findings.find(
+        (f) => f.id === 'official.date-notation',
+      )?.places[0]?.label
+    expect(found('https://a.kr/2026.10.1/ 를 2026.11.3.까지 본다.')).toBe('2026.11.3.')
+    expect(found('https://a.kr/2026-10-1 를 2026-11-03까지 본다.')).toBe('2026-11-03')
+    expect(found('https://a.kr/2026.10.1/ 를 본다.')).toBeUndefined()
+  })
+})
