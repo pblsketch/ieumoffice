@@ -880,3 +880,4 @@ export {
 } from './strings-stalled-summary'
 
 export { usePanelDocuments } from './use-panel-documents'
+export { countWords } from './count-words'
