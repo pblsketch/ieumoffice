@@ -2198,7 +2198,11 @@ function parseSourceTail(sourcePart, titleWasQuoted, hasUrl, hasDoi) {
 }
 
 function parseSingleDocumentLine(rawLine) {
-  const withoutNumber = rawLine.replace(LEADING_NUMBER_RE, '').trim()
+  // A number in square brackets is a list number with or without a space after it.
+  const withoutNumber = rawLine
+    .replace(/^\[\d+\]/, '$& ')
+    .replace(LEADING_NUMBER_RE, '')
+    .trim()
   if (withoutNumber.length < 8) {
     return { ok: false, reason: 'too_short' }
   }
