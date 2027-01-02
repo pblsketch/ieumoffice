@@ -66,6 +66,29 @@ describe('FontSizeInput', () => {
     expect(size).toBe(70)
   })
 
+  it('restores the starting size after backspacing through a valid digit', () => {
+    act(() => input().focus())
+    type('7')
+    expect(size).toBe(7)
+    type('')
+    expect(input().value).toBe('')
+    act(() => input().blur())
+    expect(input().value).toBe('70')
+    expect(size).toBe(70)
+  })
+
+  it('restores the size from the most recent focus after a previous edit', () => {
+    act(() => input().focus())
+    type('65')
+    act(() => input().blur())
+    act(() => input().focus())
+    type('6')
+    type('')
+    act(() => input().blur())
+    expect(input().value).toBe('65')
+    expect(size).toBe(65)
+  })
+
   it.each([
     ['2', 6],
     ['0', 6],
