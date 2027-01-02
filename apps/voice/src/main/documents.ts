@@ -75,6 +75,11 @@ export function safeFileName(title: string): string {
     // not half of a character the cut went through, which no file name can hold
     .replace(/[\ud800-\udbff]$/, '')
     .replace(/^[. ]+|[. ]+$/g, '')
+  // Windows reserves these device names whatever follows the dot: CON.docx cannot be made
+  if (
+    /^(?:CON|PRN|AUX|NUL|(?:COM|LPT)[1-9\u00b9\u00b2\u00b3])$/i.test(name.split('.')[0]!.trimEnd())
+  )
+    return `_${name}`
   return name || tm('noteFiles')
 }
 
