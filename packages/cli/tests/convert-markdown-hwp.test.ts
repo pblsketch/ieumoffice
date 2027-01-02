@@ -81,6 +81,18 @@ function note(dir: string, name = 'guide.md', text = MARKDOWN): string {
 }
 
 describe.each(['hwpx', 'hwp'] as const)('convert a Markdown file --to %s', (format) => {
+  it('keeps the year of a paragraph starting with a dotted date', async () => {
+    const input = note(tempDir(), 'date.md', '2026. 3. 31.\n\n1. 첫째\n2. 둘째\n\n2026. 4. 1. 제출')
+    const r = await run(['convert', input, '--to', format, '--json'])
+    expect(r.code).toBe(0)
+    expect(bodyTexts(r.json().output_path).filter(Boolean)).toEqual([
+      '2026. 3. 31.',
+      '첫째',
+      '둘째',
+      '2026. 4. 1. 제출',
+    ])
+  })
+
   it('writes a Hangul document beside it with the same paragraphs and tables', async () => {
     const dir = tempDir()
     const input = note(dir)
