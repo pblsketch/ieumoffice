@@ -2572,10 +2572,12 @@ async function resolveWorksheetPath(
   // Two-step lookup: attribute order varies by producer (openpyxl puts
   // Target before Id), so never assume Id precedes Target.
   const relationshipXml = new RegExp(
-    `<Relationship\\b[^>]*\\bId="${escapeRegExp(relationshipId)}"[^>]*/?>`,
+    `<Relationship\\b[^>]*\\bId=(?:"${escapeRegExp(relationshipId)}"|'${escapeRegExp(relationshipId)}')[^>]*/?>`,
   ).exec(relationshipsXml)?.[0]
   const targetMatch =
-    relationshipXml === undefined ? undefined : /\bTarget="([^"]+)"/.exec(relationshipXml)?.[1]
+    relationshipXml === undefined
+      ? undefined
+      : /\bTarget=(?:"([^"]+)"|'([^']+)')/.exec(relationshipXml)?.slice(1).find(Boolean)
   if (!targetMatch) throw new Error(`Relationship ${relationshipId} was not found.`)
   const target = decodeXmlText(targetMatch).replace(/^\/?xl\//, '')
   return resolveRelTarget('xl/workbook.xml', target)
@@ -3607,5 +3609,9 @@ function escapeXmlAttribute(input: string): string {
 }
 
 function readXmlAttribute(attributes: string, name: string): string | undefined {
-  return new RegExp(`(?:^|\\s)${escapeRegExp(name)}="([^"]*)"`).exec(attributes)?.[1]
+  // XML allows either quote style; Excel writes ", some producers write '.
+  const match = new RegExp(`(?:^|\\s)${escapeRegExp(name)}=(?:"([^"]*)"|'([^']*)')`).exec(
+    attributes,
+  )
+  return match?.[1] ?? match?.[2]
 }
