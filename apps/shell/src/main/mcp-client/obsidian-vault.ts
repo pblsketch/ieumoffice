@@ -464,9 +464,10 @@ export function extractMarkdownImageRefs(text: string): MarkdownImageRef[] {
     const inner = wikilinkTarget(m[1] ?? '')
     if (inner) push(m[0], inner, true)
   }
-  // Standard Markdown images: ![alt](path/to/image.png "title") or ![alt](<path with space.png>)
+  // Standard Markdown images: ![alt](path/to/image.png "title") or ![alt](<path with space.png>);
+  // a pair of parentheses can be part of the path
   for (const m of clean.matchAll(
-    /!\[[^\]]*\]\(\s*(?:<([^>\r\n]+)>|([^)\s\r\n]+))(?:\s+[^)]*)?\)/g,
+    /!\[[^\]]*\]\(\s*(?:<([^>\r\n]+)>|((?:[^()\s]|\([^()\s]*\))+))(?:\s+[^)]*)?\)/g,
   )) {
     const target = (m[1] ?? m[2] ?? '').trim()
     if (target) push(m[0], target, false)
